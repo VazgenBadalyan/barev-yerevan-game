@@ -1,0 +1,478 @@
+#hud.water-day > :not(#status, #vardavar, #touch),
+#hud.water-day #status > :not(#pause, #sound),
+#hud.water-day #touch button {
+  display: none !important;
+}
+#vardavar {
+  --aqua: #65eaff;
+  --navy: #071e34f2;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+#vardavar *[hidden],
+#vardavar[hidden],
+#v-message:empty,
+#v-danger:empty,
+#v-combo:empty {
+  display: none;
+}
+.v-brand,
+.v-site,
+.v-score,
+.v-bar,
+#v-danger,
+.v-bar button {
+  display: flex;
+  align-items: center;
+}
+.v-brand,
+.v-site,
+.v-score,
+#v-card,
+.v-bar,
+#v-danger,
+#v-brief,
+#v-message {
+  background: var(--navy);
+  box-shadow: 0 4px 18px #04223e38;
+}
+.v-brand,
+.v-site,
+.v-score,
+#v-card,
+#v-actions,
+#v-message,
+#v-combo,
+#v-danger {
+  position: absolute;
+  z-index: 2;
+}
+.v-brand {
+  left: var(--pad);
+  top: var(--pad);
+  padding: 10px 27px 10px 13px;
+  gap: 9px;
+  border-radius: 17px 17px 17px 0;
+}
+#vardavar .v-sun {
+  width: 55px;
+  height: 55px;
+}
+.v-brand small {
+  font-size: 10px;
+  letter-spacing: 2.6px;
+  color: var(--aqua);
+}
+.v-brand b,
+#v-card strong,
+#v-combo,
+#v-danger {
+  font:
+    italic 800 37px/0.96 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+}
+.v-site {
+  top: calc(var(--pad) + 74px);
+  left: var(--pad);
+  border-radius: 0 0 13px 13px;
+  padding: 8px 15px;
+  font-size: 13px;
+  gap: 12px;
+}
+#v-step {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--gold);
+}
+.v-score {
+  top: var(--pad);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 28px;
+  gap: 11px;
+  padding: 5px 20px;
+  color: #c0d0df;
+  font-size: 11px;
+  letter-spacing: 1.15px;
+  text-transform: uppercase;
+}
+.v-score b,
+.v-score time {
+  white-space: nowrap;
+  letter-spacing: 0;
+  color: white;
+  font: 700 25px 'Barlow Condensed';
+  font-variant-numeric: tabular-nums;
+}
+.v-score time {
+  background: var(--gold);
+  color: #092238;
+  padding: 4px 11px;
+  border-radius: 20px;
+  margin: 0 2px;
+}
+#v-wet {
+  display: flex;
+  gap: 3px;
+  color: #36526c;
+}
+#v-wet svg {
+  width: 14px;
+  height: 18px;
+}
+#v-wet svg:not(.full) path:last-child {
+  display: none;
+}
+#v-wet .full {
+  color: #ff7744;
+}
+#v-marks i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+#v-marks svg {
+  margin: -20px 0 0 -7px;
+  width: 14px;
+  height: 17px;
+  color: #ff6a29;
+  filter: drop-shadow(0 2px 2px #47240796);
+  stroke: white;
+  stroke-width: 1.6;
+}
+#v-marks .locked:after {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  top: -25px;
+  left: -13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #09bded,
+    0 1px 9px #032d59;
+}
+#v-marks .primed svg {
+  color: red;
+  animation: vd-pulse 0.24s infinite alternate;
+}
+@keyframes vd-pulse {
+  to {
+    transform: scale(1.38);
+  }
+}
+#v-bucket.torrent.ready {
+  background: #40e2fe;
+  color: #082934;
+  box-shadow: 0 0 26px #5addffaa;
+}
+#v-combo {
+  right: var(--pad);
+  top: calc(var(--pad) + 64px);
+  font-size: 26px;
+  text-shadow: 0 2px 6px #001d37;
+  color: var(--gold);
+}
+#v-danger,
+#v-message,
+#v-card,
+#v-actions {
+  left: 50%;
+  transform: translateX(-50%);
+}
+#v-danger {
+  top: calc(var(--pad) + 62px);
+  padding: 8px 19px;
+  color: #fff;
+  background: #cf4314;
+  border-radius: 15px;
+  font-size: 23px;
+}
+#v-danger.safe {
+  background: #007c82;
+}
+#v-message {
+  bottom: calc(var(--pad) + 82px);
+  padding: 9px 16px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+#v-actions {
+  bottom: var(--pad);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+#v-brief {
+  padding: 10px 19px;
+  border-radius: 22px;
+  text-align: center;
+}
+.v-bar {
+  padding: 7px;
+  border-radius: 19px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.v-bar button {
+  height: 50px;
+  gap: 9px;
+  padding: 0 14px 0 10px;
+  border-radius: 13px;
+  font-size: 14px;
+  text-align: left;
+  touch-action: none;
+  background: #21435c;
+}
+.v-bar #v-shot {
+  color: #092239;
+  background: var(--aqua);
+}
+.v-bar #v-shot:hover {
+  background: #c4fdff;
+}
+.v-bar kbd {
+  border: 0;
+  background: #0c243c;
+  color: white;
+  border-radius: 7px;
+  width: 27px;
+  height: 28px;
+  font: 800 15px/28px 'Inter Variable';
+  text-align: center;
+}
+#v-bucket.ready {
+  background: var(--gold);
+  color: #162235;
+}
+#v-reach {
+  display: block;
+  font-size: 11px;
+}
+#v-ammo {
+  display: flex;
+  gap: 2px;
+  margin-top: 5px;
+}
+#v-ammo i {
+  background: #32b7d0;
+  width: 10px;
+  height: 5px;
+  border-radius: 2px;
+}
+#v-ammo i.full {
+  background: #0b3955;
+}
+.v-keys {
+  padding: 0 12px;
+  font-size: 12px;
+  color: #cee1ed;
+  font-weight: 500;
+}
+.v-keys b {
+  color: #fff;
+  font-weight: 850;
+}
+#v-card {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 22px;
+  padding: 30px;
+  width: min(430px, 94%);
+  text-align: center;
+  pointer-events: auto;
+}
+#v-card small {
+  color: var(--aqua);
+  margin-bottom: 12px;
+}
+#v-card p {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+#v-card button {
+  font-weight: 800;
+  border-radius: 17px;
+  padding: 11px 16px;
+  background: none;
+  font-size: 13px;
+}
+#v-card #v-next {
+  background: var(--gold);
+  color: #0a223c;
+}
+#v-card strong {
+  font-size: 46px;
+}
+#vardavar.decision :is(#v-actions, #v-danger, #v-marks, #v-message, #v-combo) {
+  display: none;
+}
+#v-lens.splash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, transparent 35%, #00bdf08a);
+  animation: vd-fade 1.35s ease-out forwards;
+}
+#v-lens.splash i {
+  display: block;
+  position: absolute;
+  aspect-ratio: 0.85;
+  border-radius: 46% 57% 62% 54%;
+  background: radial-gradient(at 32% 23%, #ffffffb8 4%, #82d5e23c 21%, #0260951f 51%, #b5efff94 74%);
+  box-shadow:
+    inset 0 1px 3px #166c8ca8,
+    0 1px 2px white;
+  animation: vd-roll 1.61s ease-in forwards;
+}
+@keyframes vd-fade {
+  65% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vd-roll {
+  to {
+    transform: translateY(8vh) scaleY(1.55);
+  }
+}
+@media (max-width: 900px) {
+  .v-brand,
+  .v-site {
+    transform: scale(0.78);
+    transform-origin: left top;
+  }
+  .v-site {
+    top: calc(var(--pad) + 57px);
+  }
+  .v-score {
+    gap: 7px;
+    left: 55%;
+    padding: 4px 12px;
+  }
+  .v-score span,
+  .v-keys {
+    display: none;
+  }
+  #v-actions {
+    right: var(--pad);
+    left: auto;
+    transform: none;
+  }
+  #v-brief {
+    max-width: 300px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 630px) {
+  .v-score {
+    left: var(--pad);
+    top: calc(var(--pad) + 94px);
+    transform: none;
+  }
+  #v-danger {
+    top: calc(var(--pad) + 148px);
+  }
+  #v-actions {
+    bottom: 12px;
+  }
+  .v-bar kbd {
+    display: none;
+  }
+  .v-bar button {
+    font-size: 12px;
+  }
+  #v-combo {
+    top: 40%;
+  }
+  #v-message {
+    bottom: 140px;
+  }
+}
+@media (pointer: coarse) {
+  .v-keys {
+    display: none;
+  }
+  #v-actions {
+    right: var(--pad);
+    left: auto;
+    transform: none;
+  }
+}
+
+#v-task {
+  position: absolute;
+  top: calc(var(--pad) + 115px);
+  left: var(--pad);
+  color: white;
+  padding: 7px 13px;
+  font-size: 13px;
+  background: #11304dea;
+  border-radius: 12px;
+}
+#v-task.done {
+  color: #91ffe1;
+}
+@media (max-width: 900px) {
+  #v-task {
+    top: calc(var(--pad) + 89px);
+    font-size: 12px;
+  }
+}
+@media (max-width: 630px) {
+  #v-task {
+    top: calc(var(--pad) + 146px);
+  }
+  #v-danger {
+    top: calc(var(--pad) + 181px);
+  }
+}
+#v-hello {
+  position: absolute;
+  bottom: calc(31% + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 11px 17px;
+  border-radius: 13px;
+  background: var(--navy);
+  font:
+    700 18px 'Noto Sans Armenian',
+    sans-serif;
+}
+#v-hello b {
+  color: var(--gold);
+  margin-right: 9px;
+}
+#vardavar.decision #v-hello {
+  display: none;
+}
+@media (max-height: 530px) {
+  #v-hello {
+    bottom: auto;
+    top: 80px;
+    font-size: 13px;
+    left: auto;
+    right: 15px;
+    transform: none;
+  }
+  #v-actions {
+    gap: 5px;
+  }
+  #v-brief {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+  #v-task {
+    top: calc(var(--pad) + 97px);
+  }
+}

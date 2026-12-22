@@ -1,0 +1,44 @@
+// Share, and what it does on each device. A phone opens its own share menu. A
+// browser without one copies the link, so the button always does something.
+export const online = () => /^https?:$/.test(location.protocol)
+export const local = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+
+export function shareButtons(find, { menu, text, copied }) {
+  const share = find('[data-share]'),
+    copy = find('[data-link]'),
+    message = find('[role=status]')
+  const copies = online() && !!navigator.clipboard?.writeText
+  const label = share.textContent
+  const puts = (button, label = button.textContent) => {
+    return async () => {
+      const words = text()
+      try {
+        await navigator.clipboard.writeText(words)
+        message.textContent = local() ? 'Copied. The link opens on this computer until the game is online.' : copied
+        button.textContent = 'Copied ✓'
+        setTimeout(() => (button.textContent = label), 2500)
+      } catch {
+        message.textContent = words
+      }
+    }
+  }
+  share.hidden = !menu && !copies
+  share.onclick = menu
+    ? async () => {
+        try {
+          await menu()
+        } catch (e) {
+          // Some browsers have the menu but refuse to open it.
+          if (e.name === 'AbortError') return
+          return puts(share, label)()
+        }
+      }
+    : puts(share)
+  if (copy) {
+    copy.hidden = !menu || !copies
+    copy.onclick = puts(copy)
+  }
+  if (share.hidden) return null
+  share.classList.add('primary')
+  return share
+}

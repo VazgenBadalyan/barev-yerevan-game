@@ -1,0 +1,286 @@
+#hud.cab > :is(#mission, #hints, #toast, #marker, #prompt, #dialog),
+#hud.cab #status > :is(#travel, #missions),
+#hud.cab.focused #cabKeys,
+#hud.cabStopped > :is(#actions, #miniarea, #speed, #touch, #charge, #reticle, #contact) {
+  display: none !important;
+}
+#driver {
+  --canary: #ffcf47;
+  --tint: #0e1b20ed;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  font-variant-numeric: tabular-nums;
+}
+#driver :is(h2, p) {
+  margin: 0;
+}
+#driver h2 {
+  font: italic 800 34px/1 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+#meter,
+#fareCard,
+#cabNote {
+  position: absolute;
+  background: var(--tint);
+  color: #fffaf0;
+  box-shadow: 0 5px 20px #09141e33;
+  backdrop-filter: blur(10px);
+}
+#meter {
+  left: var(--pad);
+  top: var(--pad);
+  padding: 15px 18px 16px;
+  border-radius: 14px;
+  min-width: 248px;
+  max-width: min(356px, 53vw);
+}
+.taxiLine,
+#driver small,
+#cabRequest {
+  font: 850 11px/1.24 'Inter Variable';
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--canary);
+}
+.taxiLine,
+.fareLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.taxiLine {
+  margin-bottom: 8px;
+}
+.taxiLine i {
+  width: 40px;
+  height: 10px;
+  background: repeating-conic-gradient(#ffd356 0 25%, transparent 25% 50%) 0/10px 10px;
+  opacity: 0.84;
+  margin-right: auto;
+  transform: skew(-13deg);
+}
+#turnCue {
+  font-size: 14px;
+  font-weight: 680;
+  margin-top: 6px;
+}
+.fareLine {
+  font-size: 13px;
+  margin: 11px 0 6px;
+}
+.fareLine strong,
+.cabPaid {
+  color: #9ff0ba;
+}
+#cabTime {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--canary);
+}
+#cabTime.late {
+  color: #ff9581;
+}
+.comfortTrack {
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff2b;
+}
+.comfortTrack div {
+  height: 100%;
+  background: #83e7bb;
+  transition: width 0.16s;
+}
+#cabRequest {
+  margin-top: 12px;
+  letter-spacing: 0.72px;
+  font-size: 10px;
+}
+#fareCard {
+  left: var(--pad);
+  bottom: var(--pad);
+  width: min(462px, calc(100vw - 2 * var(--pad)));
+  border-radius: 17px;
+  padding: 19px 22px 20px;
+  pointer-events: auto;
+}
+#fareCard h2 {
+  margin: 5px 0 8px;
+  font-size: 38px;
+}
+#fareCard p {
+  font-size: 16px;
+  font-weight: 530;
+  line-height: 1.39;
+  letter-spacing: -0.15px;
+}
+#fareCard footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+#driver button {
+  font-weight: 750;
+  padding: 10px;
+  gap: 8px;
+  letter-spacing: -0.25px;
+  background: #ffffff14;
+  border: 1px solid #ffffff25;
+  border-radius: 9px;
+  font-size: 13px;
+  color: inherit;
+  min-height: 40px;
+}
+#driver button.take {
+  background: var(--canary);
+  color: #101a21;
+}
+#driver button:hover {
+  filter: brightness(1.13);
+}
+#driver kbd {
+  background: #ffffff17;
+  color: inherit;
+  border-color: #ffffff4d;
+}
+#driver .take kbd {
+  background: #152026;
+  color: #fff;
+  border-color: transparent;
+}
+.cabPaid {
+  font-weight: 670;
+  font-size: 13px;
+  border-bottom: 1px solid #ffffff2b;
+  margin-bottom: 11px;
+  padding-bottom: 11px;
+}
+#cabPin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: grid;
+  justify-items: center;
+  filter: drop-shadow(0 1px 3px #0006);
+}
+#cabPin b {
+  background: #162328ee;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+#cabPin i {
+  margin-top: 3px;
+  width: 32px;
+  height: 21px;
+  background: var(--canary);
+  clip-path: polygon(0 0, 50% 51%, 100% 0, 100% 43%, 50% 100%, 0 43%);
+}
+#cabKeys,
+#cabNote {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow: 0 2px 5px #13283f;
+}
+#cabKeys {
+  font-size: 12px;
+  font-weight: 700;
+  bottom: var(--pad);
+}
+#cabNote {
+  bottom: 22%;
+  text-align: center;
+  padding: 12px 16px;
+  font-size: 16px;
+  font-weight: 650;
+  border-radius: 13px;
+  max-width: min(85vw, 530px);
+}
+#cabNote:has(button) {
+  padding: 4px;
+}
+#driver[data-mode='pause'] {
+  background: #11212c55;
+}
+@media (max-width: 860px), (pointer: coarse) {
+  #cabKeys,
+  #hud.cab #location,
+  #hud.cab #touch button:is([data-code='KeyE'], [data-code='KeyQ']) {
+    display: none !important;
+  }
+  #meter {
+    padding: 10px 13px;
+    min-width: 186px;
+    max-width: 51vw;
+  }
+  #driver h2,
+  #fareCard h2 {
+    font-size: 25px;
+  }
+  .taxiLine,
+  #driver small,
+  #cabRequest {
+    font-size: 9px;
+    letter-spacing: 0.7px;
+  }
+  .fareLine,
+  .taxiLine {
+    gap: 6px;
+    margin: 3px 0;
+  }
+  .fareLine,
+  #turnCue {
+    font-size: 11px;
+  }
+  #cabTime,
+  #fareCard p,
+  #cabNote {
+    font-size: 13px;
+  }
+  #fareCard {
+    padding: 13px 15px;
+    width: min(382px, calc(100vw - 2 * var(--pad)));
+  }
+  #driver button {
+    padding: 7px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  #fareCard footer {
+    margin-top: 9px;
+  }
+  #hud.cab #status .info,
+  #hud.cab #actions :is(#aim, #spray) {
+    display: none !important;
+  }
+  #hud.cab #actions {
+    top: calc(var(--pad) + 52px);
+    bottom: auto;
+    right: var(--pad);
+  }
+  #hud.cab #radio span {
+    display: none;
+  }
+  #cabNote {
+    min-width: 160px;
+    bottom: 31%;
+  }
+}
+@media (max-height: 500px) {
+  #hud.cabStopped #meter {
+    display: none;
+  }
+  #fareCard {
+    max-height: 89vh;
+    overflow: auto;
+  }
+  #cabNote {
+    bottom: 21%;
+  }
+}

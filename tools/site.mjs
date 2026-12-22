@@ -1,0 +1,119 @@
+// Package the production Vite output for a static server, including subdirectories.
+// Assets that must stay lossless (normal maps, masks, UI) retain the input bytes.
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync, statSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import sharp from 'sharp'
+import { publicLink } from './host-url.mjs'
+import { cardPages } from './card-pages.mjs'
+const dir = 'release/site/'
+const read = file => readFileSync(file, 'utf8')
+const put = (name, str) => writeFileSync(dir + name, str)
+const copy = (path, target = path) => copyFileSync(path, dir + target)
+const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const address = process.env.YEREVAN_URL || ''
+if (address && (!address.endsWith('/') || publicLink(address) !== address || /[<>"']/.test(address)))
+  throw new Error('YEREVAN_URL must be a public HTTPS directory URL with a trailing slash and no parameters')
+const social = address ? '<link rel="canonical" href="' + escape(address) +
+  '"><meta property="og:url" content="' + escape(address) +
+  '"><meta property="og:image" content="' + escape(new URL('cover.jpg', address).href) +
+  '"><meta property="og:image:alt" content="A player in a red jacket looking across Yerevan to Mount Ararat.">' : ''
+// The independent release defaults to fictional faces, even when development
+// textures are present. Opt in only for a deployment with portrait permissions.
+const portraits = process.env.YEREVAN_APPROVED_PORTRAITS === '1'
+const supplied = ['street-artist.jpg', 'armen.png']
+let client = 'dist/'
+if (!portraits && supplied.some(name => existsSync('dist/textures/' + name))) {
+  const { build } = await import('vite')
+  const temp = mkdtempSync(join(tmpdir(), 'barev-player-'))
+  process.once('exit', () => rmSync(temp, { recursive: true, force: true }))
+  await build({
+    define: { 'import.meta.env.ARTIST_PORTRAIT': 'false', 'import.meta.env.HOST_PORTRAIT': 'false' },
+    build: { outDir: temp, copyPublicDir: false, emptyOutDir: false },
+    logLevel: 'error',
+  })
+  client = temp + '/'
+}
+const app = read(client + 'index.html')
+if (!app.includes('id="loading"') || !app.includes('id="progress"')) throw new Error('Missing game loader')
+rmSync(dir, {recursive:true, force:true})
+mkdirSync(dir, {recursive:true})
+const textures = {}
+let saved = 0
+for (const [folder, accepts] of Object.entries({
+  nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^kentron\.json$/,
+  cards:/\.json$/, notes:/\.json$/, photos:/\.jpg$/, basis:/^basis_transcoder\.(wasm|js)$/, models:/^(?!woman-|man-|older-man-).*\.glb$/,
+  textures:/\.(png|jpg)$/
+})) {
+  mkdirSync(dir + folder)
+  const base = folder === 'assets' ? client : 'dist/'
+  for (const name of readdirSync(base + folder)) {
+    if (!portraits && folder === 'textures' && supplied.includes(name)) continue
+    if (!accepts.test(name) || name.startsWith('.')) continue
+    if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'mission-family.jpg'].includes(name)) continue
+    const file = folder + '/' + name
+    const path = base + file
+    if (folder === 'textures' && /^(republic|shops|tuff|dining|ararat|sky|yerevantsis)\./.test(name)) {
+      const output = file.replace(/\.\w+$/, '.webp')
+      const webp = await sharp(path).webp({ quality: name.startsWith('yerevantsis') ? 96 : 91, effort: 5, smartSubsample:true }).toBuffer()
+      if (webp.length < statSync(path).size) {
+        saved += statSync(path).size - webp.length
+        textures[file] = './' + output
+        put(output,webp)
+        continue
+      }
+    }
+    copy(path,file)
+  }
+}
+for (const [pkg,file,out] of [
+  ['@fontsource-variable/inter','inter-latin-wght-normal','inter'],
+  ['@fontsource/barlow-condensed','barlow-condensed-latin-800-italic','barlow'],
+  ['@fontsource/yellowtail','yellowtail-latin-400-normal','script'],
+  ['@fontsource/noto-sans-armenian','noto-sans-armenian-armenian-700-normal','armenian']
+]) copy('node_modules/'+pkg+'/files/'+file+'.woff2',out+'.woff2')
+const repo = process.env.YEREVAN_REPO_URL || ''
+if (repo && (publicLink(repo) !== repo || /[<>"']/.test(repo))) throw new Error('Use a public HTTPS repository URL')
+const community = read('web/contribute.html')
+  .replace('/* buildings */[]', () => JSON.stringify(JSON.parse(read('community/streets.json'))).replaceAll('<','\\u003c'))
+  .replace('<!-- repository -->', () => repo ? '<a href="' + escape(repo) + '">Contribute on the project page ↗</a>' : '')
+put('contribute.html',community)
+copy('web/sun.svg','sun.svg')
+copy('web/welcome.css','welcome.css')
+copy('web/phone.js','phone.js')
+mkdirSync(dir + 'films')
+for (const name of ['fountains.jpg', 'cascade.jpg', 'splash.jpg', 'drive.mp4', 'yerevan.mp4']) {
+  copy('web/films/' + name, 'films/' + name)
+}
+let front = read('web/index.html').replace('<!-- social -->',social)
+// Without a message server the front page does not offer to leave one.
+if (!process.env.YEREVAN_WISHES) front = front.replace(/  <a class="way celebrate"[^]*?<\/a>\n/,'').replace(', leave a message for 2027','')
+put('index.html', front)
+copy('web/ararat.jpg','ararat.jpg')
+await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality:92}).toFile(dir+'cover.jpg')
+const shared = await cardPages(dir, address, escape)
+const support = '<div id="loadHelp"><button id="again" type="button" hidden>Try again</button><a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a></div>'
+const css = '<style>#loading {padding-inline:18px}#loading #bar[hidden]+#progress{margin-top:34px;max-width:400px;justify-self:center;line-height:1.5}#loadHelp {display:flex;justify-content:center;gap:18px;align-items:center;font-size:13px;margin-top:18px;flex-wrap:wrap}#loadHelp a{color:#ffcf50;text-underline-offset:4px}#again{padding:10px 16px;border-radius:8px}</style>'
+const bootstrap = '<script>window.webTextures='+JSON.stringify(textures)+';\n'+read('web/load.js')+'\n</script>'
+put('play.html', app.replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
+  .replace('</head>',css+'</head>').replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+support).replace('</body>',()=>bootstrap+'</body>'))
+const credits = read('CREDITS.md')
+const notices = [
+  read('LICENSE'), read('CDLA-Permissive-2.0.txt'),
+  ...['three','chess.js','@fontsource-variable/inter','@fontsource/barlow-condensed','@fontsource/noto-sans-armenian','@fontsource/yellowtail']
+    .map(pkg => pkg+'\n'+read('node_modules/'+pkg+'/LICENSE')),
+  'Meshoptimizer\n'+read('LICENSE').replace(/Copyright .*contributors/,'Copyright (c) 2016–2024 Arseny Kapoulkine'),
+  'Basis Universal · Binomial LLC\n'+read('public/basis/LICENSE')
+]
+put('licenses.txt',notices.join('\n\n'))
+// Local research notebooks and their large image galleries stay outside the site.
+const links = text => escape(text).replace(/\[([^\]]+)\]\((https?:\/\/[^\s]+?)\)(?=[\s.,]|$)/g,'<a href="$2" rel="noopener noreferrer">$1</a>')
+const sources = credits.split('\n').filter(line=>line.trim()).map(line => {
+  const tag = line.startsWith('#') ? 'h2' : 'p'
+  return '<'+tag+'>'+links(line.replace(/^#+ /,'').replace(/\[([^\]]+)\]\((?!https?:)[^)]+\)/g,'$1').replaceAll('**',''))+'</'+tag+'>'
+}).join('\n')
+put('credits.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Credits · Barev, Yerevan!</title><link rel="icon" href="./sun.svg"><style>body{background:#101c2a;color:#e5eff6;max-width:48rem;padding:2rem 1.3rem;margin:auto;font:16px/1.6 system-ui;overflow-wrap:anywhere}a{color:#ffcf50}h2{line-height:1.25;margin-top:2em}nav{display:flex;flex-wrap:wrap;gap:1em}</style></head><body><nav><a href="./">← Barev, Yerevan!</a><a href="./licenses.txt">Software licenses</a><a href="./map/kentron.json" download>Map data · ODbL</a></nav><h1>Credits &amp; licenses</h1>'+sources+'</body></html>')
+for(const path of [ ...Object.values(textures), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','ararat.jpg' ])
+  if(!existsSync(dir+path))throw new Error(path)
+console.log(shared + ' card pages')
+console.log('Site built in release/site · '+(saved/1048576).toFixed(1)+' MiB saved in initial textures · '+(address||'relative URLs'))

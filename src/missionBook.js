@@ -1,0 +1,73 @@
+// Keep high scores across visits. This is independent from the per-session
+// wallet and the invitation stamps, which control first-finish payouts.
+export const challenges = [
+  [
+    'cake',
+    'Wedding Express',
+    'Paronyan → Dvin',
+    'The cake won’t fit inside. Get three tiers across town on the roof. One catch. No spare cake.',
+    'All tiers intact before the tip expires.',
+    '5',
+  ],
+  [
+    'vardavar',
+    'Vardavar',
+    'Singing Fountains',
+    'Chain three spray hits to power up your bucket. Dodge the crowd, then face Tatik’s balcony ambush.',
+    'Win all three rounds.',
+    '1',
+  ],
+  [
+    'nardi',
+    'Courtyard nardi',
+    'Behind the History Museum',
+    'Pull up a chair for short or long nardi. Pick your opponent and race all fifteen checkers home.',
+    'Beat the courtyard champion for three stars.',
+    '2',
+  ],
+]
+export const encounters = [
+  [
+    'wedding',
+    'A wedding at Dvin',
+    'Dvin',
+    'Follow the dhol into the hall. Join the kochari, try the khorovats and toast Ani and Narek before the first slice.',
+    'Learn the kochari and nail the clink and the cut on your first try.',
+  ],
+  [
+    'khinkali',
+    'Khinkali with Armen',
+    'Lavash',
+    'Find Armen in the dining room. Lift by the knot, sip the broth and keep it off your shirt.',
+    'Keep your shirt clean for all three dumplings.',
+  ],
+  [
+    'water',
+    'Pulpulak trail',
+    'Seven Springs',
+    'Find three different drinking fountains. Each sip gives you a sprint boost to chase the next one.',
+    'Skip fast travel after the first stop.',
+  ],
+]
+export const missions = [...challenges, ...encounters]
+const storageKey = 'yerevan.missionStars.v1'
+export function scoreBook(store) {
+  const scores = {}
+  try {
+    store ??= globalThis.localStorage
+    const saved = JSON.parse(store?.getItem(storageKey) || '{}')
+    for (const [id] of missions) if ([1, 2, 3].includes(saved?.[id])) scores[id] = saved[id]
+  } catch {}
+  return {
+    scores,
+    record(id, stars) {
+      if (!missions.some((m) => m[0] === id) || ![1, 2, 3].includes(stars) || stars <= (scores[id] || 0))
+        return false
+      scores[id] = stars
+      try {
+        store?.setItem(storageKey, JSON.stringify(scores))
+      } catch {}
+      return true
+    },
+  }
+}

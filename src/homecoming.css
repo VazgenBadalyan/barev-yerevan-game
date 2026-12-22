@@ -1,0 +1,166 @@
+#backHome {
+  background: transparent;
+  color: var(--gold);
+  margin: 7px 0 -5px;
+  padding: 4px 0;
+  gap: 14px;
+  font-weight: 800;
+  font-size: 13px;
+}
+#backHome span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff1ce;
+}
+#backHome:hover {
+  text-decoration: underline;
+}
+#hud.travelling #mission {
+  display: none;
+}
+#homeTrip {
+  position: absolute;
+  left: var(--pad);
+  top: var(--pad);
+  width: min(329px, 41vw);
+  border-radius: 13px;
+  background: linear-gradient(112deg, #0b131ef7, #13202de6);
+  padding: 14px 18px 17px;
+  box-shadow: 0 7px 25px #0003;
+  backdrop-filter: blur(10px);
+}
+#homeTrip > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#homeTrip small {
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  white-space: pre;
+}
+#homeTrip > div button {
+  background: transparent;
+  font-size: 23px;
+  width: 32px;
+  height: 30px;
+  margin: -4px -7px 0 0;
+  color: #d5dfe7;
+}
+#homeTrip h2 {
+  font: italic 800 31px/1 'Barlow Condensed';
+  text-transform: uppercase;
+  margin: 4px 0 8px;
+}
+#homeTrip p {
+  font-size: 14px;
+  line-height: 1.46;
+  margin: 0 0 13px;
+  color: #f3f3f4;
+}
+#homeTrip .tripTask,
+.destinations button[data-homecoming] {
+  background: var(--gold);
+  color: #17191c;
+  font-weight: 800;
+}
+#homeTrip .tripTask {
+  font-size: 13px;
+  line-height: 1.18;
+  padding: 8px 13px 8px 9px;
+  gap: 10px;
+  border-radius: 8px;
+  min-height: 39px;
+}
+#homeTrip .tripTask:hover,
+.destinations button[data-homecoming]:hover {
+  background: #ffe595;
+}
+#homeTrip kbd {
+  background: #211c15;
+  border: 0;
+  color: #fff;
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 3px 6px;
+}
+#panel article.keepsake {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(210px, 1fr);
+  align-items: center;
+  gap: 4%;
+  width: min(1020px, 94vw, 147vh);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: clamp(15px, 3vw, 36px);
+}
+.keepsake canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 2px 6px 26px #0006;
+}
+#panel .keepsake h1 {
+  line-height: 0.95;
+  font-size: clamp(38px, 5vw, 70px);
+  margin: 15px 0;
+}
+#panel .keepsake .actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+#panel .keepsake [role='status'] {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px), (max-height: 540px) {
+  #homeTrip {
+    width: min(300px, 50vw);
+    padding: 10px 13px;
+  }
+  #homeTrip p {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  #homeTrip h2 {
+    font-size: 22px;
+  }
+  #homeTrip .tripTask {
+    font-size: 12px;
+    padding: 7px;
+    min-height: 34px;
+  }
+  #backHome {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  #backHome span {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  #homeTrip kbd {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #panel article.keepsake {
+    display: block;
+    width: min(93vw, 540px);
+  }
+  #panel .keepsake section {
+    margin-top: 16px;
+  }
+  #panel .keepsake .actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 510px) {
+  #hud.travelling #homeTrip {
+    top: calc(var(--pad) + 81px);
+    width: min(83vw, 291px);
+  }
+}

@@ -1,0 +1,22 @@
+// The same wish server on Cloudflare Workers with a D1 database. See WISHES.md.
+import { wishServer } from './wishes.js'
+import firstWords from '../public/notes/first.json' with { type: 'json' }
+
+let handle
+export default {
+  fetch(request, env) {
+    if (!env.SALT || !env.APPROVE_KEY || env.APPROVE_KEY.length < 16)
+      return new Response('Message service is being configured', { status: 503 })
+    handle ??= wishServer({
+      key: env.APPROVE_KEY,
+      salt: env.SALT,
+      first: (id) => (Object.hasOwn(firstWords, id) ? firstWords[id].wish : ''),
+      db: {
+        all: async (sql, ...values) => (await env.DB.prepare(sql).bind(...values).all()).results,
+        run: async (sql, ...values) => (await env.DB.prepare(sql).bind(...values).run()).meta.changes,
+      },
+    })
+    const path = new URL(request.url).pathname.replace(/^\/(wishes\/?)?/, '')
+    return handle(request, path, request.headers.get('cf-connecting-ip') || '')
+  },
+}

@@ -1,0 +1,62 @@
+# Messages in the city
+
+Players can leave one line on the spot where they stand: why they remember the place, or a wish for whoever finds it. The writer sees it at once. Everybody else sees it only after you approve it.
+
+Messages are speech bubbles. Walk up to one and it opens, with the comments other people left under it and a field to add your own. A comment waits for your approval too.
+
+- **Hearts.** One tap on the heart in a bubble, or F on a keyboard. A heart has no words, so it counts at once. One browser gives one heart to a message and can take it back.
+- **Photos.** The writer can add one photo from their phone or computer. It waits for your approval with the message.
+- **Sharing.** The words stay on the spot after sending. **Share** sends them with a picture of the place, without the player in it. The picture is made in the browser and never sent to the server.
+- **Answers.** When somebody comments on your message or likes it, the game tells you on your next visit, or within five minutes while you play, and draws the way there.
+
+## Try it on this computer
+
+1. Run `npm run dev`. It prints the game's address and an **Approve messages** link.
+2. In the game stand where you want it and press the yellow **Leave a message** button. Type in the bubble over your head and send it. It then says "Will be posted live for others shortly."
+3. Open the Approve messages link. Your message is under Waiting. After a yes, other players find it as a violet bubble on that spot within a minute. Comments wait in the same list, and each one shows the message it answers. **Find the nearest message** in the same panel leads there.
+
+The link ends with your private key. Anybody who has it can approve messages, so keep it to yourself. The messages and the key stay in the `.wishes` folder, which Git ignores.
+
+## Starter messages
+
+The repository includes one fictional example. Use invented examples for development and keep player submissions out of version control.
+
+While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes go into the game. They live in `community/first-wishes.json`. If you edit that file by hand, run `npm run wishes` afterwards. The code calls every message a wish, from its first version.
+
+## What is stored
+
+- The message, the optional first name and city, the place, the time and your decision.
+- The same for a comment, with the message it belongs to instead of a place. When a message is removed, its comments go too.
+- For a photo, the picture itself. The browser draws it again in a smaller size before sending, and the server cuts out everything that is not picture, such as where and when it was taken and with which phone.
+- For a heart, the message it belongs to and a code made for that one message. Two hearts from the same person look unrelated.
+- A code made from the internet address and a secret. It changes every day and is erased after two days, the next time somebody writes. The address itself is never stored.
+- Refused messages are deleted after 30 days in the same way, and their photos after one day.
+
+The game sends nothing until somebody leaves, likes, reports or removes something. Players who left a message ask every five minutes whether it has answers. It downloads the list of spots once at the start, and the words of a message and its comments only when it is opened. Opening a 2026 highlight loads its picture from the publisher’s site, and pressing play loads YouTube, so those sites see the visit like any other.
+
+## Limits
+
+They are at the top of `server/wishes.js`.
+
+- 120 characters for a message and 40 for the name and city.
+- 100 characters for a comment, 40 comments a day from one internet connection, and the newest 30 under each message.
+- One photo in a message, up to 220 KB after shrinking, 8 photos a day from one internet connection and 1,200 in the city.
+- 400 hearts a day from one internet connection.
+- 5 messages a day in one browser and 20 a day from one internet connection, because many phones share one.
+- Three different people reporting a message take it down until you check it again. For a message with a photo one report is enough.
+- At most 4 messages near one spot and 400 in the city. The choice changes every day.
+
+## Put it online
+
+Without a server the game still has the highlights and the first messages. The buttons for writing one stay hidden.
+
+`server/worker.js` runs the same code on Cloudflare Workers with a D1 database, next to the game itself.
+
+1. Choose a unique Worker name in `wrangler.game.jsonc`. The example deploys to your own workers.dev address. To generate social previews, set `YEREVAN_URL` in the build environment to that HTTPS address with a trailing slash.
+2. Sign in with `npx wrangler login`. Run `npx wrangler deploy -c wrangler.game.jsonc` from a checkout with the dependencies installed. Wrangler builds the game and provisions D1.
+3. Before sharing the site, run `npx wrangler secret put APPROVE_KEY -c wrangler.game.jsonc` and `npx wrangler secret put SALT -c wrangler.game.jsonc`. Use separate long random values from a password manager. Requests to the API require a configured server.
+4. Visit `https://your-address/wishes/approve` and enter the approval key. Check your queue before announcing the site. Keep the key private.
+
+Leave Cloudflare's request logs off. The game promises that it does not keep addresses.
+
+Any other host works too. `wishServer` in `server/wishes.js` needs only a small SQL database and a web request. `server/local.mjs` shows how to run it with Node.

@@ -1,0 +1,155 @@
+// Wishes to find in the city: the first ones, written for the game, and those
+// other people left. The game asks the server once for their spots, and reads a
+// wish only when somebody opens it. Without a server the first ones still work.
+import firstPins from './wishPins.json' with { type: 'json' }
+import { commentId, readSpot, tidy, tidyComment, tidyWish, wishId, wishLimit } from './wishLink.js'
+
+const place = ([id, ...at]) => {
+  const pictured = at.at(-1) === 'photo'
+  return { id: wishId(id), from: 'city', spot: readSpot(pictured ? at.slice(0, -1) : at), ...(/^first-/.test(id) ? { first: true } : {}), ...(pictured ? { pictured } : {}) }
+}
+// The width and height of a photo, so the bubble keeps its shape while it loads.
+export const readShape = (q) => (Array.isArray(q) && q.length === 2 && q.every((n) => Number.isInteger(n) && n > 0 && n < 5000) ? q : null)
+const readTalk = (q) => ({
+  hearts: Math.max(0, Math.floor(Number(q?.hearts)) || 0),
+  comments: (Array.isArray(q?.comments) ? q.comments : []).map((c) => ({ id: commentId(c?.id), ...tidyComment(c) })).filter((c) => c.id && c.words),
+})
+const file = 'notes/first.json'
+
+export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
+  let first = pinned.map(place)
+  const opened = new Map(),
+    talks = new Map(),
+    photos = new Map(),
+    reported = new Set()
+  let server = '',
+    pins = [],
+    changes = 0
+  async function ask(path, options = {}, patience = 10000) {
+    const r = await get(server + path, { ...options, signal: AbortSignal.timeout(patience) })
+    const q = await r.json().catch(() => ({}))
+    if (!r.ok) throw Object.assign(new Error(q.error || 'The city did not answer'), { status: r.status, told: !!q.error })
+    return q
+  }
+  // All the first ones are in one small file.
+  let text
+  const words = () =>
+    (text ??= Promise.resolve()
+      .then(() => get(globalThis.window?.bundleFiles?.[file] || './' + file))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('The first wishes did not load'))))
+      .catch((error) => {
+        text = null
+        throw error
+      }))
+  return {
+    get on() {
+      return !!server
+    },
+    get changes() {
+      return changes
+    },
+    all: () => [...first, ...pins.filter((q) => !reported.has(q.id))],
+    async open(address) {
+      server = address || ''
+      if (!server) return
+      try {
+        const list = await ask('')
+        pins = (Array.isArray(list) ? list.slice(0, 1000) : [])
+          .filter(Array.isArray)
+          .map(place)
+          .filter((q) => q.id && q.spot)
+        // On the maker's own computer the server also sends the first ones,
+        // with the latest edits and those still waiting for a yes.
+        first = first.filter((q) => !pins.some((m) => m.id === q.id))
+        if (pins.length) changes++
+      } catch {
+        // The city simply has no wishes from others this time.
+      }
+    },
+    // One request per wish. A failed one can be tried again.
+    read(id) {
+      if (!opened.has(id)) {
+        const own = first.find((q) => q.id === id)
+        const wish = (own ? words().then((q) => ({ ...own, ...q[id] })) : ask('/' + id).then((q) => ({ ...place([id, ...q.at]), ...tidyWish(q), ...(q.also ? { also: tidy(q.also, wishLimit) } : {}), ...(readShape(q.photo) ? { photo: q.photo } : {}) }))).then((card) => {
+          if (!card.spot || !card.wish) throw new Error('This wish did not load')
+          return card
+        })
+        opened.set(id, wish)
+        wish.catch(() => opened.delete(id))
+      }
+      return opened.get(id)
+    },
+    // Returns the name the city gave the wish, and the lock only its writer has.
+    send: (q, at, photo) => ask('', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...tidyWish(q), at, ...(photo ? { photo } : {}) }) }, photo ? 40000 : 10000),
+    // An address for the photo of a message. Your own needs its lock until it
+    // has a yes.
+    async photo(id, lock) {
+      if (!lock) return server + '/' + id + '/photo'
+      if (!photos.has(id)) {
+        const url = get(server + '/' + id + '/photo', { headers: { 'x-wish-lock': lock } }).then(async (r) => {
+          if (!r.ok) throw new Error('The photo did not load')
+          return URL.createObjectURL(await r.blob())
+        })
+        photos.set(id, url)
+        url.catch(() => photos.delete(id))
+      }
+      return photos.get(id)
+    },
+    // The hearts and comments under a message. Walking past it again within a
+    // minute asks nothing.
+    talk(id) {
+      const none = { hearts: 0, comments: [] }
+      if (!server || !wishId(id)) return Promise.resolve(none)
+      const last = talks.get(id)
+      if (last && Date.now() - last.at < 60000) return last.talk
+      const talk = ask('/' + id + '/comments').then(readTalk, (error) => {
+        // A message that waits for its yes has nothing to show yet.
+        if (error.status === 404) return none
+        talks.delete(id)
+        throw error
+      })
+      talks.set(id, { at: Date.now(), talk })
+      return talk
+    },
+    // The same for your own messages, all in one question.
+    async news(ids) {
+      const wanted = ids.filter(wishId).slice(-20)
+      if (!server || !wanted.length) return []
+      const list = await ask('/news?of=' + wanted.join(','))
+      const found = (Array.isArray(list) ? list : []).filter((q) => Array.isArray(q) && wanted.includes(q[0])).map(([id, q]) => [id, readTalk(q)])
+      for (const [id, talk] of found) talks.set(id, { at: Date.now(), talk: Promise.resolve(talk) })
+      return found
+    },
+    async heart(id, me, on) {
+      talks.delete(id)
+      const { hearts } = await ask('/' + id + '/heart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ me, on }) })
+      return { hearts: Math.max(0, Math.floor(Number(hearts)) || 0) }
+    },
+    comment: (id, q) =>
+      ask('/' + id + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tidyComment(q)) }),
+    forget: (id) => talks.delete(id),
+    async remove(id, lock) {
+      try {
+        await ask('/' + id, { method: 'DELETE', headers: { 'x-wish-lock': lock } })
+      } catch (error) {
+        // Already gone is as good as removed.
+        if (error.status !== 404) throw error
+      }
+    },
+    async report(id) {
+      await ask('/' + id + '/report', { method: 'POST' })
+      reported.add(id)
+      changes++
+    },
+    async shown(id) {
+      try {
+        await ask('/' + id)
+        return true
+      } catch (error) {
+        if (error.status === 404) return false
+        throw error
+      }
+    },
+  }
+}
+export const city = cityWishes()

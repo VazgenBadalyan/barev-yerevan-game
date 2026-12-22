@@ -1,0 +1,246 @@
+/* The main screen on phones and tablets. Everything you look at sits in one block
+   at the top, everything you press is by your thumbs, and the city keeps the
+   middle. Missions, travel, time and sound are one tap away, in the menu. */
+#pause svg:last-child,
+.touchOnly {
+  display: none !important;
+}
+@media (pointer: coarse), (max-width: 670px) {
+  :root {
+    --edge: 14px;
+    --under: 100px;
+  }
+  .touchOnly {
+    display: inline-flex !important;
+  }
+  button:not(.missionList *) > kbd,
+  .pauseMenu :is(.keys, p) {
+    display: none;
+  }
+  .pauseMenu .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .pauseMenu .actions .primary {
+    grid-column: 1 / -1;
+  }
+  .pauseMenu .actions button {
+    min-height: 46px;
+  }
+
+  /* The block at the top */
+  #hud #status {
+    right: var(--edge);
+    top: var(--edge);
+  }
+  #hud #status :is(.info, #missions, #travel, #sound) {
+    display: none;
+  }
+  #hud #pause {
+    width: 38px;
+    height: 34px;
+  }
+  #hud #pause svg:first-child {
+    display: none !important;
+  }
+  #hud #pause svg:last-child {
+    display: block !important;
+  }
+  #hud:not(.cab) #finds {
+    top: 41px;
+    flex-direction: row;
+    gap: 6px;
+  }
+  #status :is(#wish, #leaveMessage) {
+    height: 34px;
+    padding: 0 12px 0 9px;
+    gap: 6px;
+  }
+  #wish i {
+    display: none;
+  }
+  #hud:not(.cab) #miniarea {
+    left: var(--edge);
+    top: var(--edge);
+    right: calc(var(--edge) + 46px);
+    bottom: auto;
+    align-items: flex-start;
+    gap: 9px;
+  }
+  #hud:not(.cab) #radar {
+    border-width: 3px;
+    flex-shrink: 0;
+  }
+  #hud:not(.cab) #mini {
+    width: 69px;
+  }
+  #hud:not(.cab) #location {
+    min-width: 0;
+    margin: 0;
+  }
+  #hud:not(.cab) #place {
+    display: block;
+    overflow: hidden;
+    padding: 0 4px;
+    font-size: 25px;
+    line-height: 34px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* A task, only while there is one */
+  #mission {
+    left: var(--edge);
+    top: var(--under);
+    padding: 9px 14px 10px;
+    max-width: min(calc(100vw - 2 * var(--edge)), 330px);
+  }
+  #hud.cab #mission {
+    top: var(--edge);
+  }
+  #mission.roam,
+  #mission small,
+  #backHome {
+    display: none;
+  }
+  #mission strong {
+    margin: 0 0 3px;
+    font-size: 21px;
+  }
+  #goal {
+    font-size: 12px;
+  }
+  #homeTrip,
+  #wishNote,
+  #round {
+    left: var(--edge);
+    top: var(--under);
+    width: min(calc(100vw - 2 * var(--edge)), 340px);
+  }
+  #toast {
+    top: 178px;
+    width: max-content;
+    max-width: 78vw;
+    padding: 9px 15px;
+    font-size: 13px;
+    text-wrap: balance;
+  }
+  #hud:is(.travelling, .wishing) #toast {
+    top: 46%;
+  }
+
+  /* By your thumbs */
+  #touch {
+    left: var(--edge);
+    right: var(--edge);
+    gap: 8px;
+  }
+  #touch button {
+    width: 54px;
+    height: 54px;
+  }
+  #touch.strolling [data-code='KeyE'],
+  #touch:not(.looking) [data-code='KeyQ'],
+  #actions #aim {
+    display: none;
+  }
+  #actions:not(.riding) {
+    right: calc(var(--edge) + 2 * 62px);
+    bottom: 42px;
+  }
+  #hud:has(#touch.looking) #actions:not(.riding) {
+    right: calc(var(--edge) + 3 * 62px);
+  }
+  #actions:not(.riding) #spray {
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  /* In a car: the radio is one round button, with the speed beside it. */
+  #actions.riding {
+    right: var(--edge);
+    bottom: 108px;
+  }
+  #actions.riding #spray,
+  #radio span {
+    display: none;
+  }
+  #actions #radio {
+    width: 54px;
+    height: 46px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 23px;
+  }
+  #speed {
+    right: calc(var(--edge) + 68px);
+    bottom: 111px;
+  }
+  #hud:not(.focused) #prompt:not(:empty) {
+    left: auto;
+    right: var(--edge);
+    bottom: 122px;
+    transform: none;
+    display: flex;
+    align-items: center;
+    width: auto;
+    max-width: 74vw;
+    min-height: 46px;
+    padding: 6px 20px;
+    border-radius: 23px;
+    color: var(--ink);
+    background: #fffaf0;
+    font-size: 14px;
+    font-weight: 750;
+    pointer-events: auto;
+    touch-action: none;
+    cursor: pointer;
+  }
+  #prompt kbd {
+    display: none;
+  }
+  #actions.riding ~ #prompt:not(:empty) {
+    bottom: 172px !important;
+  }
+}
+@media (max-width: 350px) {
+  .boost {
+    width: 112px;
+  }
+  #status :is(#wish, #leaveMessage) {
+    padding: 0 9px 0 7px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+  #status :is(#wish, #leaveMessage) svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+/* A phone on its side has room for the message between the place and the menu. */
+@media (pointer: coarse) and (max-height: 520px) {
+  #toast {
+    top: 14px;
+    max-width: 34vw;
+  }
+  #dialog {
+    max-width: 46vw;
+    bottom: 24%;
+  }
+  #hud:is(.travelling, .wishing) #toast {
+    top: 14px;
+  }
+  #touch {
+    bottom: 12px;
+  }
+  #actions:not(.riding) {
+    bottom: 34px;
+  }
+  #actions.riding,
+  #speed {
+    bottom: 100px;
+  }
+}

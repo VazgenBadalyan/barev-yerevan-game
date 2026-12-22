@@ -1,0 +1,75 @@
+#assembly {
+  position: fixed;
+  inset: var(--pad);
+  pointer-events: none;
+  color: white;
+  z-index: 8;
+}
+#assembly header,
+#assembly nav,
+#assembly footer {
+  position: absolute;
+  padding: 12px 18px;
+  background: #1d1714e6;
+  border-radius: 9px;
+  box-shadow: 0 3px 16px #2315092b;
+  font-size: clamp(12px, 1.1vw, 16px);
+}
+#assembly header {
+  font-size: 12px;
+  line-height: 1.65;
+  border-left: 3px solid var(--gold);
+}
+#assembly strong,
+#assembly small {
+  display: block;
+  color: var(--gold);
+  letter-spacing: 0.09em;
+  font-size: 14px;
+}
+#assembly small {
+  font-size: 11px;
+  margin: 0 0 6px;
+}
+#assembly nav {
+  right: 0;
+  padding: 4px;
+}
+#assembly footer {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 99%;
+  text-align: center;
+}
+#assembly footer div {
+  margin-top: 9px;
+}
+#assembly b {
+  color: #ffe3a6;
+}
+#assembly button {
+  background: #fff1;
+  color: #fff;
+  border: none;
+  padding: 9px 13px;
+  font: inherit;
+  border-radius: 6px;
+  cursor: pointer;
+  pointer-events: auto;
+  margin: 2px;
+}
+#assembly button:hover,
+#assembly button:focus-visible {
+  background: var(--gold);
+  color: var(--ink);
+}
+@media (max-width: 650px) {
+  #assembly nav {
+    top: 76px;
+  }
+  #assembly button {
+    padding: 8px;
+  }
+}

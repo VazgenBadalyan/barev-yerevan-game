@@ -1,0 +1,30 @@
+{
+  "title": "La Bohème, with drums",
+  "place": "26 Baghramyan Avenue",
+  "when": "4 May 2026",
+  "text": "Macron sang Aznavour at a state dinner, with Pashinyan on drums.",
+  "sources": [
+    "https://www.cp24.com/news/world/2026/05/05/frances-macron-croons-classic-aznavour-ballad-at-state-dinner-in-armenia/"
+  ],
+  "press": {
+    "src": "https://unn.ua/img/2026/05/05/1777970663-4102-large.webp",
+    "about": "Macron at the piano that evening",
+    "by": "UNN",
+    "link": "https://unn.ua/en/news/macron-sang-la-boheme-accompanied-by-pashinyan-on-drums-in-yerevan",
+    "size": [
+      1024,
+      576
+    ]
+  },
+  "video": {
+    "id": "Z-9A2jqEDuM",
+    "by": "AFP News Agency",
+    "play": "Hear them play"
+  },
+  "at": [
+    -6775.9,
+    2058,
+    150,
+    9
+  ]
+}

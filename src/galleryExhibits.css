@@ -1,0 +1,110 @@
+.in-gallery-case #hud {
+  visibility: hidden;
+}
+#gallery-inspect {
+  position: fixed;
+  inset: var(--pad);
+  z-index: 8;
+  color: #fff7da;
+  font:
+    500 clamp(12px, 1.04vw, 17px) / 1.5 'Inter Variable',
+    sans-serif;
+  pointer-events: none;
+}
+#gallery-inspect article,
+#gallery-inspect footer {
+  position: absolute;
+  background: rgba(18, 20, 27, 0.91);
+  border: 1px solid #ffffff29;
+  box-shadow: 0 8px 23px #150e1424;
+  border-radius: 14px;
+  backdrop-filter: blur(14px);
+}
+#gallery-inspect article {
+  top: 50%;
+  left: 2%;
+  transform: translateY(-50%);
+  max-width: 27%;
+  box-sizing: border-box;
+  padding: 1.53em;
+}
+#gallery-inspect small {
+  color: #e8bc78;
+  letter-spacing: 0.19em;
+  font-weight: 750;
+}
+#gallery-inspect strong {
+  display: block;
+  font: 750 1.56em 'Noto Sans Armenian';
+  margin: 0.38em 0;
+}
+#gallery-inspect p {
+  color: #fffbf2da;
+  margin: 0.72em 0 0;
+}
+#gallery-inspect article div {
+  margin-top: 1.12em;
+  padding-top: 1em;
+  border-top: 1px solid #fff3;
+  color: #ffda97;
+}
+#gallery-inspect i {
+  display: inline-block;
+  width: 0.27em;
+  height: 1em;
+  margin: 0 0.95em 0 0.42em;
+  box-shadow:
+    -0.42em 0 0 -0.04em #e7b36b,
+    0.42em 0 0 -0.04em #e7b36b;
+  background: #ffda97;
+  transform: scaleY(var(--response, 1));
+}
+#gallery-inspect footer {
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98%;
+  display: flex;
+  gap: 5px;
+  padding: 6px;
+}
+#gallery-inspect button {
+  color: inherit;
+  background: #ffffff0d;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 0.73em 1em;
+  font: inherit;
+}
+#gallery-inspect b {
+  color: #ffdc87;
+  margin-right: 0.3em;
+}
+#gallery-inspect button:hover {
+  background: #ffffff20;
+}
+@media (max-aspect-ratio: 13/10) {
+  #gallery-inspect article {
+    left: 0;
+    top: 0;
+    transform: none;
+    max-width: 100%;
+    padding: 0.8em 1em;
+  }
+  #gallery-inspect article p,
+  #gallery-inspect small {
+    display: none;
+  }
+  #gallery-inspect article div {
+    margin-top: 0;
+    padding-top: 0;
+    border: 0;
+  }
+  #gallery-inspect strong {
+    font-size: 1.1em;
+    margin: 0;
+  }
+}

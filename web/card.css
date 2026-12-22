@@ -1,0 +1,27 @@
+@font-face{font-family:Inter;src:url('../inter.woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:Barlow;src:url('../barlow.woff2');font-weight:800;font-style:italic;font-display:swap}
+:root{--gold:#ffcf50;--ink:#101c2a;font-family:Inter,system-ui,sans-serif;background:var(--ink);color:#fff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;min-height:100svh;padding:18px clamp(16px,4vw,32px) 24px;display:flex;flex-direction:column}
+a{color:inherit;text-underline-offset:4px}
+header a{display:inline-flex;align-items:center;gap:10px;font-weight:750;font-size:15px;text-decoration:none;padding:6px 0}
+main{flex:1;padding:14px 0 30px}
+h1{margin:0;font:italic 800 clamp(44px,9vw,76px)/.94 Barlow,Impact,sans-serif;text-transform:uppercase}
+h1 img,.view{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 10px 40px #0007;background:#1b2b3d}
+.view{margin-bottom:22px}
+.kicker{display:table;margin:20px 0 0;padding:6px 12px;border-radius:16px;background:var(--gold);color:var(--ink);font-weight:800;font-size:13px}
+.when{margin:12px 0 0;color:var(--gold);font-weight:750;font-size:15px}
+.story{margin:10px 0 0;font-size:clamp(18px,3.4vw,22px);line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere}
+.source,.more,footer{color:#b9c6d1;font-size:13px;line-height:1.5}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 0}
+.links a{padding:15px 22px;border-radius:12px;font-weight:750;text-decoration:none}
+.explore{border:1.5px solid var(--gold);color:var(--gold)}
+.explore:hover{background:#ffcf5022}
+figure{margin:26px 0 0}
+figure img{display:block;max-width:100%;width:auto;max-height:70svh;height:auto;border-radius:12px;background:#1b2b3d}
+figcaption{margin-top:9px;color:#b9c6d1;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.go{background:var(--gold);color:var(--ink)}
+.go:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid #fff;outline-offset:4px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px}
+@media(max-width:520px){.links a{width:100%;text-align:center}}

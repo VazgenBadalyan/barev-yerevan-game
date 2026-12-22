@@ -1,0 +1,483 @@
+import { streetFixtures } from './streaming.js'
+import { market } from './vernissagePlan.js'
+import { pixelRatio } from './frameBudget.js'
+import { openingView } from './opening.js'
+import { terraceGlow } from './terraces.js'
+import { daylight, evening } from './squareShow.js'
+import { centre } from './republicPlan.js'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+
+// The city scene stays at the world origin. Avoid walking every bone in
+// hidden characters and every prop in distant venues each frame. A visible
+// root still updates its whole hierarchy, including bones and light targets.
+class CityScene extends T.Scene {
+  updateMatrixWorld(force) {
+    if (force) return super.updateMatrixWorld(true)
+    this.updateWorldMatrix(false, false)
+    for (const child of this.children) if (child.visible) child.updateMatrixWorld()
+  }
+}
+export const scene = new CityScene()
+export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
+export const renderer = new T.WebGLRenderer({
+  canvas: document.querySelector('#game'),
+  antialias: true,
+  powerPreference: 'high-performance',
+})
+// Reading the shader logs makes the page wait. Contributors still see them.
+renderer.debug.checkShaderErrors = import.meta.env.DEV
+export const opening = openingView(renderer, scene)
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFSoftShadowMap
+renderer.toneMapping = T.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.02
+export const clamp = T.MathUtils.clamp,
+  mix = T.MathUtils.lerp,
+  damp = T.MathUtils.damp,
+  PI = Math.PI,
+  TAU = PI * 2
+export const V = (...args) => new T.Vector3(...args)
+let seed = 4289
+export function withSeed(value, build) {
+  const previous = seed
+  seed = value
+  try {
+    return build()
+  } finally {
+    seed = previous
+  }
+}
+export function rnd(lo = 0, hi = 1) {
+  seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+  return lo + ((hi - lo) * seed) / 4294967296
+}
+export const pick = (arr) => arr[Math.floor(rnd(0, arr.length))]
+export let smoothGraphics = false
+export function resize(budget) {
+  const smooth = budget?.mode === 'Smooth'
+  smoothGraphics = smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
+  const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, smooth, budget?.scale ?? 1)
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
+  if (budget) {
+    const side = smooth ? 1536 : smoothGraphics ? 2048 : 3072
+    if (sun.shadow.mapSize.x !== side) {
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+      sun.shadow.mapSize.set(side, side)
+      renderer.shadowMap.needsUpdate = true
+    }
+  }
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+}
+resize()
+export function paint(w, h, draw) {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  draw(canvas.getContext('2d'), w, h)
+  const tex = new T.CanvasTexture(canvas)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 8
+  return tex
+}
+function stoneTexture() {
+  return paint(1024, 1024, (c, w, h) => {
+    c.fillStyle = '#a2917e'
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 4; j++) {
+        let x = j * 256,
+          y = i * 128,
+          n = rnd(214, 235)
+        c.fillStyle = 'rgb(' + n + ',' + (n - 11) + ',' + (n - 30) + ')'
+        c.fillRect(x + 1, y + 1, 255, 127)
+        c.fillStyle = '#fff9'
+        c.fillRect(x, y + 1, 256, 1.5)
+        for (let k = 0; k < 170; k++) {
+          c.fillStyle = pick(['#60361111', '#896b5810', '#ffffff28', '#75512b10'])
+          c.fillRect(x + rnd(0, 228), y + rnd(1, 127), rnd(1, 28), rnd(0.2, 2.2))
+        }
+      }
+    for (let i = 0; i < 44000; i++) {
+      c.fillStyle = pick(['#33200044', '#69412026', '#fff8', '#fff4'])
+      c.fillRect(rnd(0, w), rnd(0, h), rnd(0.4, 2.8), rnd(0.4, 1.8))
+    }
+  })
+}
+export const textures = {},
+  models = {},
+  mat = {}
+const sun = new T.DirectionalLight(0xffdfa5, 3.8)
+const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
+sun.castShadow = true
+sun.shadow.mapSize.set(3072, 3072)
+Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, near: 1, far: 260 })
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.bias = -0.00012
+sun.shadow.normalBias = 0.033
+scene.add(sun, sun.target, hemi)
+scene.fog = new T.FogExp2(0xdccfca, 0.00297)
+export function sunlight(x, y, z) {
+  const a = Math.round(x / 5) * 5,
+    b = Math.round(z / 5) * 5
+  const square = Math.hypot(centre.x - x, centre.z - z) < 193
+  const radius = square ? 137 : 47
+  if (sun.shadow.camera.right !== radius) {
+    Object.assign(sun.shadow.camera, {
+      left: -radius,
+      right: radius,
+      top: radius,
+      bottom: -radius,
+      far: radius * 2 + 220,
+    })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = square ? 0.065 : 0.033
+  }
+  const k = square ? 1.96 : 1
+  sun.target.position.set(a, y, b)
+  const { morning, noon } = daylight
+  sun.position.set(
+    a + (-76 + 166 * morning + 58 * noon) * k,
+    y + (87 - 17 * morning + 26 * noon) * k,
+    b + (53 - 31 * morning - 9 * noon) * k,
+  )
+  const blend = evening.value
+  sun.intensity = 3.8 - 3.29 * blend
+  sun.color.setHex(0xffdfa5).lerp(morningSun, morning).lerp(noonSun, noon).lerp(nightSun, blend)
+  hemi.intensity = 1.55 + 0.035 * blend
+  hemi.color.setHex(0xc5dfff).lerp(nightSky, blend)
+  scene.environmentIntensity = 0.38 - 0.085 * blend
+  if (blend > 0 && y >= -0.15) {
+    const glow = blend * terraceGlow(x, z)
+    hemi.color.lerp(indoorWhite, 0.83 * glow)
+    hemi.intensity += 0.88 * glow
+    scene.environmentIntensity += 0.16 * glow
+  }
+  // Soft reflected light beneath the market awnings and court floodlights.
+  // The falloff avoids a shader switch or a new light per stall.
+  if (blend > 0 && x > -6000 && x < -5430 && z > 3700 && z < 4300) {
+    const u = market.local(x, z)
+    const edge = Math.min(72 - Math.abs(u.x), u.z + 43, 386 - u.z)
+    const yard = 68 - Math.hypot(u.x - 88, u.z - 97)
+    const warmth = blend * clamp(Math.max(edge, yard) / 45, 0, 1)
+    hemi.color.lerp(indoorWhite, 0.65 * warmth)
+    hemi.intensity += 0.59 * warmth
+    scene.environmentIntensity += 0.11 * warmth
+  }
+  scene.backgroundIntensity = 1.18 * (1 - blend) + 0.054 * blend
+  scene.fog.color.setHex(0xdccfca).lerp(nightFog, blend)
+  if (y < -0.66 && z > 3093 && z < 3523 && x > -6060 && x < -5996) {
+    const k = Math.min(1, (-y - 0.66) * 0.53)
+    hemi.intensity += k * (2.09 - hemi.intensity)
+    hemi.color.lerp(indoorWhite, k)
+    sun.intensity += k * (0.62 - sun.intensity)
+  }
+  mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
+}
+const morningSun = new T.Color(0xffecd8),
+  noonSun = new T.Color(0xfff7ed)
+const indoorWhite = new T.Color(0xfff2e8)
+const nightFog = new T.Color(0x273752),
+  nightSun = new T.Color(0x92b3f0),
+  nightSky = new T.Color(0xc2d2ef)
+export const faces = [23, 40, 30, 12, 15, 43, 41, 20, 21, 34].map((n) => 'local-' + n)
+export const autos = [
+  'electric-gt',
+  'family-sedan2',
+  'hatchback1',
+  'electric-gt2',
+  'suv2',
+  'suv',
+  'electric-gt1',
+]
+// The close view uses full panels and windows even for a parked traffic car.
+export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6]]
+export const trees = ['plane-tree1', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
+export const std = (color, extra = {}) => new T.MeshStandardMaterial({ color, ...extra })
+export const flat = (color, extra = {}) => new T.MeshBasicMaterial({ color, ...extra })
+export async function load(progress) {
+  const manager = new T.LoadingManager()
+  if (window.bundleFiles || window.webTextures)
+    manager.setURLModifier((path) => {
+      const key = path.replace(/^\.\//, '')
+      return window.bundleFiles?.[key] || window.webTextures?.[key] || path
+    })
+  const basis = new KTX2Loader(manager).setTranscoderPath('./basis/').detectSupport(renderer)
+  const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)
+  const tex = new T.TextureLoader(manager)
+  const files = [
+    'sky',
+    'yerevantsis',
+    'tuff',
+    'republic',
+    'shops',
+    'dining',
+    ...(import.meta.env.HOST_PORTRAIT ? ['armen'] : []),
+    'ararat',
+    'concrete_pavement_02',
+    'concrete_pavement_02_n',
+    'pavement_04',
+    'pavement_04_n',
+    'leafy_grass',
+    'grass_ground',
+    'asphalt_02',
+  ]
+  const glbs = [
+    'aram',
+    'reindeer',
+    'roe-deer',
+    'wildflower-patch',
+    'babajanyan',
+    ...faces,
+    ...new Set([...autos, ...closeAutos]),
+    ...trees,
+  ]
+  let n = 0
+  const step = () => progress(++n / (glbs.length + files.length))
+  await Promise.all([
+    ...glbs.map(async (name) => {
+      models[name] = await loader.loadAsync('./models/' + name + '.glb')
+      step()
+    }),
+    ...files.map(async (name) => {
+      const t = (textures[name] = await tex.loadAsync(
+        './textures/' +
+          name +
+          (['yerevantsis', 'tuff', 'republic', 'shops', 'dining', 'armen'].includes(name) ? '.png' : '.jpg'),
+      ))
+      if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
+      if (name !== 'sky') {
+        t.anisotropy = 8
+        t.wrapS = t.wrapT = T.RepeatWrapping
+      }
+      step()
+    }),
+  ])
+  basis.dispose()
+  const sky = textures.sky
+  sky.mapping = T.EquirectangularReflectionMapping
+  scene.environment = sky
+  scene.environmentIntensity = 0.38
+  scene.background = sky
+  scene.backgroundIntensity = 1.18
+  scene.backgroundRotation.y = 1.2
+  scene.environmentRotation.y = 1.2
+  textures.stone = stoneTexture()
+  textures.stone.wrapS = textures.stone.wrapT = T.RepeatWrapping
+  const paving = textures.concrete_pavement_02
+  const ground = std(0xffffff, {
+    map: paving,
+    normalMap: textures.concrete_pavement_02_n,
+    normalScale: new T.Vector2(0.52, 0.52),
+  })
+  ground.color.setRGB(1.34, 1.36, 1.42)
+  Object.assign(mat, {
+    wall: std(0xfff8f0, { map: textures.stone }),
+    floor: ground,
+    brick: std(0xffffff, { map: textures.pavement_04, normalMap: textures.pavement_04_n }),
+    grass: std(0x93ac6d, { map: textures.leafy_grass }),
+    slope: std(0xc8c79d, { map: textures.grass_ground }),
+    road: std(0x9da3ac, { map: textures.asphalt_02 }),
+    plain: std(0xffffff),
+    dark: std(0x26282a, { roughness: 0.63, metalness: 0.38 }),
+    gold: std(0xc99445, { metalness: 0.73, roughness: 0.28 }),
+    bronze: std(0x49382f, { roughness: 0.32, metalness: 0.64 }),
+    glass: std(0x394856, { roughness: 0.17, metalness: 0.5 }),
+    bulb: flat(0xfff0c6),
+    water: std(0x25b7c2, { roughness: 0.18, metalness: 0.26 }),
+  })
+  for (const [m, u] of [
+    [mat.floor, 4.2],
+    [mat.wall, 5],
+    [mat.brick, 4],
+    [mat.grass, 3],
+    [mat.slope, 18],
+    [mat.road, 9],
+  ]) {
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace(
+        '#include <uv_vertex>',
+        `
+   #include <uv_vertex>
+   #ifdef USE_INSTANCING
+    vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+    vec3 n=abs(mat3(instanceMatrix)*normal);
+    vMapUv=(n.y>max(n.x,n.z)?p.xz:n.x>n.z?p.zy:p.xy)/${u.toFixed(1)};
+    #ifdef USE_NORMALMAP
+     vNormalMapUv=vMapUv;
+    #endif
+   #endif`,
+      )
+    }
+    m.customProgramCacheKey = () => String(u)
+  }
+  const shade = paint(128, 128, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+    g.addColorStop(0, '#210f05c0')
+    g.addColorStop(0.48, '#21121974')
+    g.addColorStop(1, '#1c120f00')
+    c.fillStyle = g
+    c.fillRect(0, 0, 128, 128)
+  })
+  mat.shade = flat(0xffffff, {
+    map: shade,
+    transparent: true,
+    opacity: 0.63,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  })
+}
+const bloom = new T.IcosahedronGeometry(0.5, 0),
+  cube = new T.BoxGeometry(),
+  sphere = new T.SphereGeometry(0.5, 10, 6),
+  pole = new T.CylinderGeometry(0.5, 0.5, 1, 12),
+  coneG = new T.CylinderGeometry(0, 0.5, 1, 12)
+const plane = new T.PlaneGeometry(1, 1)
+const tmp = new T.Object3D(),
+  color = new T.Color(),
+  batches = new Map()
+// Keep transforms for movable street furniture without splitting the draw batches.
+let parts
+export function beginProp() {
+  parts = []
+}
+export function endProp(x, z, w, d, y, height, kind) {
+  const object = solid(x, z, w, d, y, height)
+  object.kind = kind
+  object.parts = parts
+  parts = null
+}
+function submit(g, m, x, y, z, w, h, d, rx, ry, rz, tint, shadow = true) {
+  if (typeof m === 'string' || typeof m === 'number') {
+    tint = m
+    m = mat.plain
+  }
+  tmp.position.set(x, y, z)
+  tmp.scale.set(w, h, d)
+  tmp.rotation.set(rx, ry, rz, 'YXZ')
+  tmp.updateMatrix()
+  const id = [g.id, m.id, shadow, Math.floor((x + 36) / 72), Math.floor((z + 22) / 86)].join('/')
+  if (!batches.has(id)) batches.set(id, { g, m, shadow, list: [] })
+  batches.get(id).list.push([tmp.matrix.clone(), color.set(tint ?? 0xffffff).clone(), parts])
+}
+export function box(m, x, y, z, w, h, d, tint, rx = 0, ry = 0, rz = 0, shadow = true) {
+  submit(cube, m, x, y, z, w, h, d, rx, ry, rz, tint, shadow)
+}
+export function orb(m, x, y, z, w, h = w, d = w, tint, rx = 0, ry = 0, rz = 0, shadow = true) {
+  submit(!shadow ? bloom : sphere, m, x, y, z, w, h, d, rx, ry, rz, tint, shadow)
+}
+export function cyl(m, x, y, z, r, h, rx = 0, ry = 0, rz = 0, tint, shadow = true) {
+  submit(pole, m, x, y, z, 2 * r, h, 2 * r, rx, ry, rz, tint, shadow)
+}
+export function cone(m, x, y, z, r, h, rx = 0, ry = 0, rz = 0) {
+  submit(coneG, m, x, y, z, 2 * r, h, 2 * r, rx, ry, rz)
+}
+export function shade(x, y, z, w, d, angle = 0) {
+  submit(plane, mat.shade, x, y + 0.018, z, w, d, 1, -PI / 2, angle, 0, 0xffffff, false)
+}
+export function decal(m, x, y, z, w, h, ry = 0, rx = 0) {
+  submit(plane, m, x, y, z, w, h, 1, rx, ry, 0, 0xffffff, false)
+}
+let staticParts = []
+export function indexStreetFixtures() {
+  const update = streetFixtures(scene, staticParts)
+  staticParts = null
+  return update
+}
+export function flush() {
+  for (const { g, m, list, shadow } of batches.values()) {
+    const mesh = new T.InstancedMesh(g, m, list.length)
+    list.forEach(([matrix, tint, prop], i) => {
+      if (prop) prop.push({ mesh, i, matrix })
+      mesh.setMatrixAt(i, matrix)
+      mesh.setColorAt(i, tint)
+    })
+    mesh.castShadow = shadow
+    mesh.receiveShadow = true
+    if (staticParts && !list.some((row) => row[2])) {
+      // A distant shop sign need not keep a whole cluster of small props
+      // active at panorama distances. Full façades retain the skyline range.
+      const longest = list.reduce((n, [transform]) => Math.max(n, transform.getMaxScaleOnAxis()), 0)
+      mesh.userData.range = longest < 1.4 ? 246 : longest < 4.8 ? 420 : longest < 8 ? 640 : Infinity
+      staticParts.push(mesh)
+    }
+    scene.add(mesh)
+  }
+  batches.clear()
+}
+export function mesh(g, m, x = 0, y = 0, z = 0, shadows = true, parent = scene) {
+  const obj = new T.Mesh(g, m)
+  obj.position.set(x, y, z)
+  obj.receiveShadow = true
+  obj.castShadow = shadows
+  parent.add(obj)
+  return obj
+}
+export const vegetation = []
+export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = true) {
+  const master = models[trees[type]].scene
+  if (!master.userData.ht) {
+    master.userData.ht = new T.Box3().setFromObject(master).getSize(V()).y
+    master.traverse((o) => {
+      if (o.isMesh && o.material.alphaTest) {
+        o.material.side = T.DoubleSide
+        o.material.alphaTest = 0.4
+        o.material.color.setRGB(1.26, 1.19, 1.06)
+      }
+    })
+  }
+  let scale = h / master.userData.ht
+  const inst = master.clone()
+  inst.position.set(x, y, z)
+  inst.rotation.y = angle
+  inst.scale.setScalar(scale)
+  inst.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true
+      o.receiveShadow = true
+      if (o.name.includes('autumn')) o.visible = false
+    }
+  })
+  scene.add(inst)
+  vegetation.push(inst)
+  if (y < 2) shade(x, y, z, 4, 4)
+  if (withCollider && x > -110 && x < 302 && z >= 0 && z < 173 && h > 4) solid(x, z, 0.57, 0.57, y, 4)
+  return inst
+}
+export const obstacles = []
+export function solid(x, z, w, d, y = 0, height = 2) {
+  const object = { x, z, w: w / 2, d: d / 2, y, top: y + height }
+  obstacles.push(object)
+  return object
+}
+// Labels are static. Share matching bitmaps, but allow each sign to
+// animate its own material. A one-letter plaque needs fewer texels than
+// a bilingual shop fascia, especially at a nearly square aspect ratio.
+const signMaps = new Map()
+export function label(text, bg = '#402825', fg = '#fff0d8', ratio = 6) {
+  const width = Math.min(
+    768,
+    Math.max(224, Math.ceil(Math.max(ratio * 82, String(text).length * 30) / 32) * 32),
+  )
+  const height = Math.round(width / ratio)
+  const key = JSON.stringify([text, bg, fg, width, height])
+  let map = signMaps.get(key)
+  if (!map) {
+    map = paint(width, height, (c, w, h) => {
+      c.fillStyle = bg
+      c.fillRect(0, 0, w, h)
+      c.fillStyle = fg
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.font = '700 ' + Math.round(h * 0.58) + 'px "Noto Sans Armenian", "Inter Variable", sans-serif'
+      c.fillText(text, w * 0.5, h * 0.52, w * 0.93)
+    })
+    signMaps.set(key, map)
+  }
+  return std(0xffffff, { map, transparent: true, alphaTest: 0.35 })
+}

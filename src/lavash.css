@@ -1,0 +1,179 @@
+#supper {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  touch-action: none;
+  background: linear-gradient(180deg, #13090373, transparent 16%, transparent 64%, #130b04e0);
+  text-align: center;
+}
+#supper header,
+#supper #leave {
+  position: absolute;
+  top: var(--pad);
+  background: #121b16d9;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-radius: 7px;
+  padding: 11px 17px;
+}
+#supper header {
+  left: var(--pad);
+  letter-spacing: 1.7px;
+  font-weight: 700;
+}
+#supper header b {
+  color: #ffdf95;
+  font-size: 16px;
+}
+#supper header span {
+  font-size: 11px;
+}
+#supper #leave {
+  right: var(--pad);
+  font-weight: 600;
+}
+#supper footer {
+  position: absolute;
+  bottom: 4%;
+  width: 100%;
+  padding: 0 12px;
+  text-shadow: 0 2px 10px #130704;
+}
+#supper h2 {
+  font-size: clamp(17px, 1.6vw, 29px);
+  margin: 9px auto 14px;
+  max-width: 90vw;
+}
+#supper #bite {
+  min-height: 47px;
+  min-width: 188px;
+  border-radius: 9px;
+  padding: 12px 21px;
+  color: #231c10;
+  background: var(--gold);
+  gap: 13px;
+  font-weight: 800;
+  touch-action: none;
+}
+#supper #bite:active {
+  transform: translateY(1px);
+  background: #ffe09f;
+}
+#supper kbd {
+  border: 1px solid #3f260890;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font: bold 12px 'Inter Variable';
+}
+#supper .broth {
+  height: 14px;
+  position: relative;
+  width: min(380px, 75vw);
+  margin: 17px auto 21px;
+  border-radius: 10px;
+  background: #1b130de6;
+  box-shadow: 0 0 0 2px #fffb;
+}
+#supper .broth i {
+  position: absolute;
+  inset-block: 0;
+  background: var(--gold);
+  border-radius: 3px;
+}
+#supper .broth em {
+  position: absolute;
+  top: -6px;
+  height: 26px;
+  width: 6px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 5px #210b04;
+}
+#supper [hidden] {
+  display: none !important;
+}
+@media (max-aspect-ratio: 1/1) {
+  #supper header span {
+    display: none;
+  }
+}
+
+.inLavash #hud :is(#marker, #miniarea, #actions, #hints, #charge, #touch button[data-code='Space']),
+.atTable #hud :is(#mission, #status) {
+  display: none;
+}
+.atTable #hud #dialog {
+  bottom: 12.6%;
+  width: min(92vw, 700px);
+  max-width: 700px;
+  text-wrap: balance;
+  background: #17100bd6;
+  line-height: 1.45;
+}
+.inLavash #hud #prompt {
+  bottom: 4%;
+  white-space: nowrap;
+}
+@media (max-height: 530px) {
+  .atTable #hud #dialog {
+    bottom: 18%;
+    font-size: 14px;
+  }
+}
+.atTable #hud #toast {
+  top: var(--pad);
+  left: var(--pad);
+  transform: none;
+  max-width: 29vw;
+  text-wrap: balance;
+}
+@media (max-width: 680px) {
+  .atTable #hud #toast {
+    max-width: 26vw;
+    padding: 8px;
+    font-size: 11px;
+  }
+}
+
+#lavashResult {
+  position: absolute;
+  top: var(--pad);
+  right: var(--pad);
+  background: #17100be8;
+  color: #ffdf95;
+  border: 1px solid #fff2;
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+#lavashResult[hidden] {
+  display: none;
+}
+#lavashResult button {
+  background: var(--gold);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 8px;
+  gap: 8px;
+  font-weight: 750;
+}
+#lavashResult kbd {
+  background: #221708;
+  color: var(--gold);
+}
+@media (max-width: 640px), (max-height: 460px) {
+  #lavashResult {
+    right: 8px;
+    padding: 7px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  #lavashResult button {
+    font-size: 12px;
+    padding: 5px;
+  }
+}

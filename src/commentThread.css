@@ -1,0 +1,164 @@
+#sayBubble .thread {
+  margin-top: 11px;
+}
+#sayBubble .thread:empty,
+#sayBubble .thread.empty {
+  display: none;
+}
+/* A few steps away you see that people talk here. Closer you read them. */
+#sayBubble .thread p.count {
+  display: none;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #7443d6;
+}
+#sayBubble[data-kind='mine'] .thread p.count {
+  color: var(--ink);
+}
+#sayBubble.far .thread > * {
+  display: none;
+}
+#sayBubble.far .thread p.count:not(:empty) {
+  display: block;
+}
+#sayBubble.far .thread {
+  margin-top: 7px;
+}
+#sayBubble.far .thread:has(p.count:empty) {
+  display: none;
+}
+#sayBubble .thread ol {
+  display: grid;
+  gap: 8px;
+  max-height: min(150px, 24vh);
+  margin: 0 -8px 10px 0;
+  padding: 10px 8px 0 0;
+  border-top: 1.5px solid #17202b1c;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  list-style: none;
+  scrollbar-width: thin;
+}
+#sayBubble .thread ol[hidden],
+#sayBubble .thread form[hidden] {
+  display: none;
+}
+#sayBubble .thread li {
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#sayBubble .thread li b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #505c69;
+}
+#sayBubble[data-kind='mine'] .thread li b {
+  color: #5f4b11;
+}
+#sayBubble .thread li span {
+  font-weight: 550;
+}
+#sayBubble .thread li small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #505c69;
+}
+#sayBubble[data-kind='mine'] .thread li small {
+  color: #5f4b11;
+}
+#sayBubble .thread li button {
+  padding: 3px 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+#sayBubble .thread form {
+  width: min(300px, calc(100vw - 60px));
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 5px 0 15px;
+  border-radius: 21px;
+  background: #17202b12;
+}
+#sayBubble .thread form:focus-within {
+  box-shadow: inset 0 0 0 2px #7443d6;
+}
+#sayBubble .thread form div {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+/* Below 16px iOS zooms the page when a field gets focus. */
+#sayBubble .thread textarea {
+  min-height: 42px;
+  max-height: 96px;
+  padding: 10px 0;
+  font: 600 16px/1.35 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+}
+#sayBubble .thread input {
+  display: none;
+  height: 38px;
+  border-top: 1.5px solid #17202b1c;
+  font: 600 16px/1.3 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+}
+#sayBubble .thread form.ready input {
+  display: block;
+}
+#sayBubble .thread :is(textarea, input)::placeholder {
+  color: #5b6672;
+  font-weight: 600;
+}
+#sayBubble[data-kind='mine'] .thread :is(textarea, input)::placeholder {
+  color: #6b5514;
+}
+#sayBubble .thread .send {
+  flex: none;
+  display: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #7443d6;
+  cursor: pointer;
+}
+#sayBubble .thread form.ready .send {
+  display: grid;
+}
+#sayBubble .thread .send svg {
+  width: 18px;
+  height: 18px;
+}
+#sayBubble .thread form.sending {
+  opacity: 0.6;
+}
+#sayBubble .thread .send:focus-visible,
+#sayBubble .thread li button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+/* While typing there is less room, above all with a phone keyboard. */
+#sayBubble.typing > footer {
+  display: none;
+}
+@media (max-width: 670px) {
+  #sayBubble.typing .thread ol {
+    max-height: 92px;
+  }
+}

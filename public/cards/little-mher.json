@@ -1,0 +1,31 @@
+{
+  "title": "A hero with no animators",
+  "place": "Moscow Cinema",
+  "when": "June 2026",
+  "text": "“Little Mher”, a feature-length cartoon from the Armenian epic, was made with AI that learned from photos of real villages.",
+  "sources": [
+    "https://tert.am/en/news/2026/06/02/idram-junior/4272590"
+  ],
+  "more": "See the heroes",
+  "press": {
+    "src": "https://i.ytimg.com/vi/7a_QOwU9O9s/maxresdefault.jpg",
+    "about": "Little Mher, in the official teaser",
+    "by": "485 Center for Generative Technologies",
+    "link": "https://www.youtube.com/watch?v=7a_QOwU9O9s",
+    "size": [
+      1280,
+      720
+    ]
+  },
+  "video": {
+    "id": "7a_QOwU9O9s",
+    "by": "485 Center for Generative Technologies",
+    "play": "Play the teaser"
+  },
+  "at": [
+    -5799,
+    3440.2,
+    0,
+    9
+  ]
+}

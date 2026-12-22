@@ -1,0 +1,28 @@
+import { existsSync } from 'node:fs'
+import { defineConfig } from 'vite'
+import { cardCovers } from './tools/card-covers.mjs'
+import { localWishes } from './server/local.mjs'
+import { firstWishDrafts } from './server/drafts.mjs'
+import { highlightReview } from './server/review.mjs'
+// Where shared wishes live. `npm run dev` brings its own server. A build without
+// YEREVAN_WISHES has no shared wishes and asks no server for anything.
+const wishes = process.env.YEREVAN_WISHES || ''
+if (wishes && !/^(https:\/\/[^\s"'<>?#]+|\/[a-z]+)$/.test(wishes)) throw new Error('YEREVAN_WISHES must be an https address or a path such as /wishes')
+export default defineConfig(({ command, isPreview }) => ({
+  base: './',
+  plugins: [cardCovers(), localWishes(), highlightReview(), firstWishDrafts()],
+  // The contributor edition works without the portrait supplied for the player edition.
+  define: {
+    'import.meta.env.WISHES': JSON.stringify(wishes || (command === 'serve' && !isPreview ? '/wishes' : '')),
+    'import.meta.env.ARTIST_PORTRAIT': JSON.stringify(existsSync('public/textures/street-artist.jpg')),
+    'import.meta.env.HOST_PORTRAIT': JSON.stringify(existsSync('public/textures/armen.png')),
+  },
+  // Without this, starting up reads every saved page in previews, work and release.
+  optimizeDeps: { entries: ['index.html'] },
+  server: {
+    watch: {
+      ignored: ['**/work/**', '**/output/**', '**/.playwright-cli/**', '**/dist/**', '**/release/**', '**/previews/**', '**/Play Yerevan.html'],
+    },
+  },
+  build: { assetsInlineLimit: 100000, chunkSizeWarningLimit: 1000 },
+}))

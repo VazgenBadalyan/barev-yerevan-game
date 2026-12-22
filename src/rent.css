@@ -1,0 +1,241 @@
+#hud.renting > :not(#rent, #touch),
+#hud.renting:not(.rentWalk) #touch,
+#hud.renting #touch button,
+#rent[hidden],
+#rent [hidden] {
+  display: none !important;
+}
+#rent {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff9ed;
+  font:
+    600 14px/1.44 'Inter Variable',
+    'Noto Sans Armenian',
+    sans-serif;
+  --gold: #ffcf54;
+  --dark: #101d23f2;
+  --edge: clamp(14px, 3vw, 44px);
+}
+#rent article,
+#rent footer,
+#rent aside > span,
+.rentExit button,
+.doorPin {
+  padding: 17px 21px;
+  background: var(--dark);
+  border-radius: 14px;
+  box-shadow: 0 6px 26px #140e0929;
+}
+#rent article {
+  position: absolute;
+  top: var(--edge);
+  left: var(--edge);
+  width: min(378px, 53vw);
+  box-sizing: border-box;
+}
+#rent h2 {
+  font: italic 800 34px/1 'Barlow Condensed';
+  text-transform: uppercase;
+  margin: 6px 0;
+}
+#rent small,
+#rent aside > span {
+  letter-spacing: 1.55px;
+  color: var(--gold);
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 850;
+}
+#rent p {
+  margin: 9px 0 1px;
+  line-height: 1.52;
+  font-weight: 540;
+}
+#rent strong {
+  font-weight: 780;
+}
+#rent aside {
+  position: absolute;
+  bottom: var(--edge);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+}
+#rent .rentExit {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+}
+#rent button {
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: #ffffff19;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+#rent button:hover {
+  background: #fff3;
+  color: var(--gold);
+}
+#rent .rentExit button,
+#rent aside > span {
+  background: var(--dark);
+  display: flex;
+  padding: 11px 14px;
+}
+#rent button.sign {
+  background: var(--gold);
+  color: #171822;
+}
+#rent button.sign:hover {
+  background: #ffe3a1;
+}
+#rent kbd {
+  color: inherit;
+  font: 800 12px 'Inter Variable';
+  background: none;
+  border: 1px solid currentColor;
+  min-width: 22px;
+  box-sizing: border-box;
+  padding: 3px 4px;
+  text-align: center;
+  border-radius: 5px;
+}
+#rent footer,
+.rentOffer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#rent footer {
+  padding: 9px;
+}
+#rent footer span {
+  padding: 0 9px;
+}
+#rent article footer {
+  justify-content: flex-start;
+  padding: 0;
+  margin-top: 20px;
+  background: none;
+  box-shadow: none;
+}
+#rent[data-mode='ad'] article,
+#rent[data-mode='bid'] article,
+#rent[data-mode='keys'] article {
+  width: min(406px, 84vw);
+  top: auto;
+  bottom: var(--edge);
+  padding: 25px;
+  max-height: calc(100% - 93px);
+  overflow: auto;
+  pointer-events: auto;
+}
+#rent[data-mode='ad'] h2,
+#rent[data-mode='keys'] h2 {
+  font-size: 42px;
+}
+#rent[data-mode='ad'] aside {
+  bottom: var(--edge);
+  left: auto;
+  right: var(--edge);
+  transform: none;
+}
+.rentPrice,
+.rentOffer b {
+  font-weight: 850;
+  font-size: 23px;
+  color: var(--gold);
+  letter-spacing: -0.5px;
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.rentOffer {
+  margin: 18px 0 10px;
+  justify-content: space-between;
+}
+.rentOffer b {
+  margin: 0;
+}
+#rent .doorPin {
+  position: absolute;
+  padding: 6px 10px;
+  border-radius: 7px;
+  color: #182128;
+  background: var(--gold);
+  transform: translate(-50%, -132%);
+  font-weight: 850;
+}
+.doorPin:after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 6px);
+  top: 98%;
+  border: 6px solid transparent;
+  border-top-color: var(--gold);
+}
+@media (max-width: 685px), (max-height: 515px) {
+  #rent {
+    font-size: 12px;
+    --edge: 10px;
+  }
+  #rent article {
+    width: min(350px, 70vw);
+    padding: 11px 13px !important;
+  }
+  #rent h2,
+  #rent[data-mode='ad'] h2,
+  #rent[data-mode='keys'] h2 {
+    font-size: 25px;
+  }
+  #rent button,
+  #rent .rentExit button {
+    font-size: 12px;
+    padding: 7px;
+    gap: 5px;
+  }
+  #rent small {
+    font-size: 9px;
+  }
+  #rent p,
+  #rent article footer {
+    margin-top: 5px;
+  }
+  #rent[data-mode='ad'] aside {
+    display: none;
+  }
+  #rent footer,
+  #rent .rentOffer {
+    gap: 4px;
+  }
+  #rent footer span {
+    padding: 0 4px;
+  }
+  #rent .rentPrice,
+  .rentOffer b {
+    font-size: 18px;
+  }
+}
+@media (pointer: coarse) {
+  #hud.renting #touch {
+    right: auto;
+    bottom: 8px;
+    left: 8px;
+  }
+  #rent aside {
+    left: auto;
+    right: 10px;
+    transform: none;
+    max-width: calc(100vw - 125px);
+  }
+  #rent kbd {
+    display: none;
+  }
+}

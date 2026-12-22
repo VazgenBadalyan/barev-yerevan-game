@@ -1,0 +1,198 @@
+#invitation.wedding {
+  pointer-events:auto;
+  touch-action:none;
+  background:
+    linear-gradient(162deg, #100a16bd, transparent 32%), linear-gradient(transparent 64%, #14091fc7);
+  padding: clamp(14px, 2.6vw, 38px);
+  text-shadow: 0 2px 7px #180c18ab;
+}
+#invitation.wedding strong {
+  font-size: clamp(28px, 3.25vw, 47px);
+}
+#invitation.wedding .chapters {
+  display: flex;
+  gap: clamp(8px, 2vw, 16px);
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 12px;
+  color: #fffde9;
+}
+#invitation.wedding .chapters span {
+  border-bottom: 2px solid #fff3;
+  padding-bottom: 5px;
+}
+#invitation.wedding .chapters .now {
+  color: #fff;
+  border-color: #ffd56b;
+}
+#invitation.wedding .chapters .done {
+  color: #ffd56b;
+  border-color: #ffd56b;
+}
+#invitation.wedding .chapters .done::before {
+  content: '✓ ';
+}
+#invitation.wedding footer {
+  width: fit-content;
+  max-width: min(980px, 96vw);
+  background: linear-gradient(120deg, #211821f7, #151320ee);
+  border: 1px solid #f3c68654;
+  box-shadow: 0 8px 28px #0c03082e;
+  padding: 15px 28px 16px;
+}
+#invitation.wedding h2 {
+  font-size: clamp(16px, 1.48vw, 22px);
+  margin: 7px auto 0;
+  text-wrap: balance;
+}
+#invitation.wedding p {
+  color: #ffedd6;
+  margin: 7px auto 0;
+}
+#invitation.wedding :is(ol, p, .answers):empty {
+  display: none;
+}
+#invitation.wedding ol {
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  padding: 0;
+  gap: 7px;
+  margin: 12px auto 0;
+}
+#invitation.wedding li {
+  background: #ffffff10;
+  border: 1px solid #ffffff21;
+  border-radius: 9px;
+  min-width: 68px;
+  padding: 6px 9px;
+  font-size: 14px;
+  font-weight: 700;
+}
+#invitation.wedding li.hit {
+  color: #abedc9;
+}
+#invitation.wedding li.current {
+  background: #ffcf5c;
+  color: #261820;
+  text-shadow: none;
+}
+#invitation.wedding .answers {
+  align-items: stretch;
+  margin-top: 12px;
+}
+#invitation.wedding .answers button {
+  background: #ffffff0f;
+  padding: 10px 14px;
+}
+#invitation.wedding .answers span {
+  align-self: center;
+  font-size: 14px;
+}
+#invitation.wedding .answers button:is(:hover, :focus-visible),
+#invitation.wedding .answers button:only-of-type {
+  background: #ffcf5c;
+  color: #211520;
+}
+#invitation.wedding .beat {
+  background: linear-gradient(
+    to right,
+    #ffffff42 calc(50% - var(--radius)),
+    #ffce52 calc(50% - var(--radius)) calc(50% + var(--radius)),
+    #ffffff42 calc(50% + var(--radius))
+  );
+  width: min(84%, 480px);
+  margin: 16px auto;
+}
+#invitation.wedding .beat i {
+  transform: translateX(-50%);
+}
+@media (max-width: 720px) {
+  #invitation.wedding {
+  pointer-events:auto;
+  touch-action:none;
+    padding: 12px 8px;
+  }
+  #invitation.wedding .chapters {
+    margin-top: 5px;
+  }
+  #invitation.wedding footer {
+    padding: 10px;
+  }
+  #invitation.wedding li {
+    min-width: 49px;
+    font-size: 12px;
+    padding: 5px;
+  }
+  #invitation.wedding .answers button {
+    padding: 6px 8px;
+    line-height: 1.12;
+  }
+  #invitation.wedding:not([data-phase='toast']) .answers {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  #invitation.wedding :is(p, .answers span) {
+    font-size: 12px;
+  }
+}
+@media (max-height: 540px) {
+  #invitation.wedding {
+  pointer-events:auto;
+  touch-action:none;
+    padding: 8px;
+  }
+  #invitation.wedding .chapters,
+  #invitation.wedding header strong {
+    display: none;
+  }
+  #invitation.wedding .depart {
+    top: 6px;
+    padding: 6px;
+  }
+  #invitation.wedding footer {
+    max-width: 97vw;
+    padding: 6px 10px;
+  }
+  #invitation.wedding h2 {
+    font-size: 14px;
+    margin-top: 3px;
+  }
+  #invitation.wedding .answers {
+    margin-top: 6px;
+    gap: 5px;
+  }
+  #invitation.wedding .answers button {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  #invitation.wedding .beat {
+    margin: 10px auto;
+    height: 6px;
+  }
+  #invitation.wedding .beat i {
+    height: 16px;
+    top: -5px;
+  }
+  #invitation.wedding ol {
+    margin-top: 4px;
+  }
+  #invitation.wedding li {
+    padding: 2px;
+  }
+}
+
+#invitation.wedding[data-phase=dining] footer {
+  position:absolute;
+  top:7%;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:auto;
+  width:min(39vw,470px);
+  padding:10px 12px;
+  text-align:center;
+  pointer-events:none;
+}
+#invitation.wedding[data-phase=dining] footer h2{font-size:clamp(14px,1.55vw,21px)}
+#invitation.wedding[data-phase=dining] footer :is(.answers,ol,p){display:none}
+@media(max-width:680px){#invitation.wedding[data-phase=dining] footer{display:none}}

@@ -1,0 +1,88 @@
+#kinomoscow {
+  position: fixed;
+  inset: var(--pad);
+  z-index: 8;
+  pointer-events: none;
+  font:
+    600 clamp(12px, 1.06vw, 17px) 'Inter Variable',
+    sans-serif;
+  color: #fff3d6;
+}
+#kinomoscow header,
+#kinomoscow nav,
+#kinomoscow footer {
+  position: absolute;
+  backdrop-filter: blur(13px);
+  background: rgba(23, 15, 22, 0.91);
+  box-shadow: 0 7px 28px #12060b47;
+  border: 1px solid #edbe713b;
+  border-radius: 12px;
+}
+#kinomoscow header {
+  top: 0;
+  left: 0;
+  padding: 1.085em 1.42em;
+  border-left: 4px solid #f3ab51;
+}
+#kinomoscow small {
+  color: #ffcc7c;
+  letter-spacing: 0.123em;
+  font-size: 0.75em;
+}
+#kinomoscow strong {
+  display: block;
+  font: 770 1.62em 'Noto Sans Armenian';
+  margin: 0.25em 0 0.15em;
+}
+#kinomoscow nav,
+#kinomoscow footer {
+  display: flex;
+  gap: 0.39em;
+  padding: 0.41em;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#kinomoscow nav {
+  top: 0;
+  right: 0;
+}
+#kinomoscow footer {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98%;
+}
+#kinomoscow button,
+#kinomoscow footer span {
+  border: none;
+  color: inherit;
+  background: none;
+  font: inherit;
+  border-radius: 7px;
+  padding: 0.732em 1em;
+}
+#kinomoscow button {
+  background: #ffffff14;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#kinomoscow button:hover {
+  background: #ffffff29;
+}
+#kinomoscow b {
+  color: #ffcc7c;
+  margin-right: 0.32em;
+}
+@media (max-width: 620px) {
+  #kinomoscow nav {
+    flex-direction: column;
+  }
+  #kinomoscow header {
+    padding: 8px;
+  }
+  #kinomoscow button {
+    padding: 7px;
+  }
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "id": 1194993212,
+    "x": -11212,
+    "z": 4527,
+    "view": "VC1194993212",
+    "title": "Vine courtyard · Steps",
+    "tab": "Steps",
+    "note": "Twin wooden staircases lead to different doors. Walk up either flight to look back through the trained grapevines.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1808876,44.5018793&heading=0&pitch=1&fov=86",
+    "gallery": "VineCourt",
+    "edge": 0,
+    "pose": true
+  },
+  {
+    "id": 1194993206,
+    "x": -11148,
+    "z": 4612,
+    "view": "VC1194993206",
+    "title": "Vine courtyard · Threshold",
+    "tab": "Threshold",
+    "note": "One low step leads to a red door beside the pale timber window. Grapes hang from wires overhead.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1808876,44.5018793&heading=98&pitch=1&fov=86",
+    "gallery": "VineCourt",
+    "edge": 3,
+    "pose": true
+  },
+  {
+    "id": 1193227388,
+    "x": -11308,
+    "z": 4645,
+    "view": "VC1193227388",
+    "title": "Vine courtyard · Basalt",
+    "tab": "Basalt",
+    "note": "Pale joints mark the dark stone around the doorway. Look for the lower corrugated eave over the adjacent window.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1808876,44.5018793&heading=241&pitch=1&fov=86",
+    "gallery": "VineCourt",
+    "edge": 3,
+    "pose": true
+  },
+  {
+    "id": 1193227389,
+    "x": -11224,
+    "z": 4695,
+    "view": "VC1193227389",
+    "title": "Vine courtyard · Ladder",
+    "tab": "Ladder",
+    "note": "A timber ladder rests against the low wall at the far end. The wall behind the visitors in the reference is only partly visible.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1808876,44.5018793&heading=193&pitch=1&fov=86",
+    "gallery": "VineCourt",
+    "edge": 3,
+    "pose": true
+  }
+]

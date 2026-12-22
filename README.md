@@ -1,0 +1,80 @@
+# Barev, Yerevan!
+
+**Բարև, Երևան։** A Yerevan you can walk through in your browser.
+
+Start at Republic Square, climb the Cascade and turn around for Ararat, or go and find your old street.
+
+### Play at [yerevanbarev.com](https://yerevanbarev.com/)
+
+Free, with nothing to install. You can also [run it on your computer](#run-it-on-your-computer) in two commands.
+
+![A player in a red Yerevan jacket at the top of the Cascade, looking across the city to Mount Ararat](docs/ararat.jpg)
+
+## Things to do
+
+| | |
+| --- | --- |
+| ![Water fight in front of the fountains on Republic Square](docs/vardavar.jpg) | ![A three-tier wedding cake sliding off a car roof on Paronyan Street](docs/cake.jpg) |
+| **Get soaked at Vardavar.** Three water fights, starting at the fountains. | **Deliver a wedding cake** on the roof of a car. Brake before the turns. |
+| ![Wedding guests dancing in a line](docs/kochari.jpg) | ![A stone house at number 130 in Kond](docs/kond.jpg) |
+| **Dance kochari** at the reception, then raise a glass. | **Wander the lanes of Kond** and the courtyards of Kentron. |
+
+You can also take any parked car, play nardi, order coffee and gata, drink from a pulpulak, or turn on Yerevan FM. Hidden around Kentron are the **2026 highlights**, short true stories placed where they happened.
+
+## Controls
+
+| Key | What it does |
+| --- | --- |
+| **W A S D** | Walk or drive |
+| Drag the mouse | Look around |
+| **Shift** / **Space** | Run / jump |
+| **E** | Talk, order, get in or out of a car |
+| **M** | Map. Search for an address in Armenian or English and go there |
+| **J** | Missions |
+| **B** / **G** | Start driving / go back to Republic Square |
+| **P** | Hide the controls for a photo |
+| **Esc** | Pause and see all the controls |
+
+## Help build the city
+
+**You know a street.** That is enough. Look at your building in the game and [tell us what is wrong or missing](../../issues/new?template=building.md): a balcony, a shop sign, the colour of the stone. Armenian and English are both welcome. [These buildings](community/streets.json) need a street view the most.
+
+**You write code.** [CONTRIBUTING.md](CONTRIBUTING.md) walks you through a first change to one building on Aram Street.
+
+**Something broke.** [Report it](../../issues/new?template=bug.md) with your browser and where you were standing.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org/) 24 and a browser with WebGL 2.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the address it prints. You do not need an account or an API key.
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Checks driving, routes, missions and the map |
+| `npm run building -- Aram` | Finds buildings on a street and prints links to them in the game |
+| `npm run cards` | Checks the 2026 highlights |
+| `npm run release` | Builds the website in `release/site` and an offline copy, `Play Yerevan.html` |
+
+The game is plain JavaScript with [Three.js](https://threejs.org/) and [Vite](https://vite.dev/). The city is in `src/`, models and music are in `public/`, a standalone homepage is in `web/`, and the optional server for players' messages is in `server/`.
+
+For static hosting, upload only the contents of `release/site/`. Set `YEREVAN_URL` to your own public HTTPS address with a trailing slash before building to enable link previews. For an optional moderated message server, see [WISHES.md](WISHES.md).
+
+The standalone build uses fictional faces for Armen at Lavash and Pavel on Northern Avenue. Their conversations and missions work without the production portraits. The live homepage, visitor messages and moderation credentials are maintained separately.
+
+## How real is it?
+
+Streets, building outlines and addresses come from [OpenStreetMap](https://www.openstreetmap.org/copyright). Many façades are modelled from street views and photographs. Others are estimates, including heights, back walls and courtyards we have not seen. Shops change, and a yard you can enter in the game may be private in real life.
+
+The characters and their stories are fictional, apart from the 2026 highlights, which link to their sources. The project is not connected to the businesses, hotels or institutions it shows.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The map, music, photographs, models and artwork have their own terms. Read [ASSETS.md](ASSETS.md) before you reuse them, and see [CREDITS.md](CREDITS.md) for everyone whose work is in the game.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The view of Ararat uses [a photograph by Serouj Ourishian](https://commons.wikimedia.org/wiki/File:Mount_Ararat_and_the_Yerevan_skyline_in_spring_from_the_Cascade.jpg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized, recoloured and blended into the scene.

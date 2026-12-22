@@ -1,0 +1,26 @@
+{
+  "title": "The day snow won",
+  "place": "Republic Square",
+  "when": "8 December 2026",
+  "text": "Unexpected snow brought the whole city’s traffic to a stop.",
+  "sources": [
+    "https://news.am/en/news/1079726"
+  ],
+  "more": "See the snow",
+  "photo": {
+    "about": "Snow on Abovyan Street",
+    "by": "Dor Shabashewitz",
+    "license": "CC BY 4.0",
+    "link": "https://commons.wikimedia.org/wiki/File:Snow_on_Abovyan_St,_Yerevan.jpg",
+    "size": [
+      1200,
+      960
+    ]
+  },
+  "at": [
+    -6180,
+    3724,
+    85.2,
+    7
+  ]
+}

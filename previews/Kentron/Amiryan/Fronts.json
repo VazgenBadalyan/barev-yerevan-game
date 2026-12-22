@@ -1,0 +1,497 @@
+[
+  {
+    "view": "Courtyard",
+    "title": "The three arches at No. 3",
+    "tab": "No. 3 courtyard",
+    "id": 1011241619,
+    "x": -4007,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1787356,44.5109124&heading=221&pitch=13&fov=108",
+    "note": "The pavement opens into a recessed court. Three tall arches link the balconies above the shops. The depth of the court follows the footprint. The railings and recessed doors are estimates."
+  },
+  {
+    "view": "Portal",
+    "title": "The Marriott’s side entrance",
+    "tab": "Marriott",
+    "id": 31854855,
+    "x": -3516,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1785471,44.5111642&heading=222&pitch=12&fov=107",
+    "note": "Follow the curved arcade around the corner from Republic Square. The hotel’s tall portal has nested stone rings and a short colonnade above. The glass and the depth of the doorway are interpretations."
+  },
+  {
+    "view": "Sherep",
+    "title": "Sherep and the hotel wing",
+    "tab": "Sherep",
+    "id": 31854855,
+    "x": -3516,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1785014,44.5112447&heading=222&pitch=16&fov=102",
+    "note": "Three rows of pale window frames sit above the dark storefront. The Armenian and English names flank the middle door. The view through the glass and the menu are fictional."
+  },
+  {
+    "view": "Square",
+    "title": "Government House on the corner",
+    "tab": "Square corner",
+    "id": 31624091,
+    "x": -3027,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1784204,44.5113633&heading=54&pitch=17&fov=103",
+    "note": "A tall entrance and a band of small arches meet a much plainer corner wall. The single stack of narrow windows faces the hotel across the street."
+  },
+  {
+    "view": "Holiday",
+    "title": "Bookinist beneath the hotel",
+    "tab": "Bookinist",
+    "id": 1360447669,
+    "x": -3309,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1785720,44.5111462&heading=39&pitch=9&fov=85",
+    "note": "A two-storey dark stone wall stands in front of the glass. The passage beside it stays open. The map records the older frontage and the hotel separately. Both are rendered together."
+  },
+  {
+    "view": "Glass",
+    "title": "A glass wall behind the stone",
+    "tab": "Holiday Inn",
+    "id": 416538093,
+    "x": -3397,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1787356,44.5109124&heading=43&pitch=19&fov=104",
+    "note": "The vertical slits above the glazed middle storeys change width across the hotel. The entrance is to the left of the older building. Reflections are simulated."
+  },
+  {
+    "view": "Loggias",
+    "title": "Inside the tall balcony arches",
+    "tab": "No. 3 left wing",
+    "id": 1011241619,
+    "x": -4007,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1787179,44.5109384&heading=222&pitch=22&fov=90",
+    "note": "Two balconies share each arch, with a smaller balcony above. The shopfront positions come from the map. The shadow colours and rail profiles are estimated."
+  },
+  {
+    "view": "Middle",
+    "title": "Where the stone changes colour",
+    "tab": "Nos. 3 and 5",
+    "id": 1011241618,
+    "x": -4296,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1790922,44.5104638&heading=230&pitch=13&fov=104",
+    "note": "The lighter projecting wing at No. 3 gives way to the darker apartment house. Trees obscure some bays at No. 5. Window spacing and the return into the side street are partly inferred."
+  },
+  {
+    "view": "National",
+    "title": "The hotel’s lower street wall",
+    "tab": "Hotel National",
+    "id": 14045746,
+    "x": -3927,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1792356,44.5102189&heading=55&pitch=23&fov=94",
+    "note": "Five rows of paired windows rise above the shop levels. A brass canopy marks the entrance. The map gives the building twelve storeys. The upper floors have been set back by an estimated distance."
+  },
+  {
+    "view": "Awnings",
+    "title": "Red awnings near the hotel",
+    "tab": "Shop row",
+    "id": 14045746,
+    "x": -3927,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1788208,44.5107745&heading=41&pitch=16&fov=103",
+    "note": "Street photos show a run of red awnings under a vertical stack of narrow balconies. The game keeps the indentation in the map outline. The businesses behind the glass are approximate."
+  },
+  {
+    "view": "Corner",
+    "title": "A narrow glazed corner",
+    "tab": "No. 4/6",
+    "id": 173656561,
+    "x": -4158,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1794180,44.5099591&heading=39&pitch=15&fov=101",
+    "note": "The bands of blue glazing wrap around the corner above the restaurant. The windows visible above the adjoining school continue on the shared wall. The rear of the tower is inferred."
+  },
+  {
+    "view": "Six",
+    "title": "The former Hripsime Girls’ School",
+    "tab": "No. 6 school",
+    "id": 424058576,
+    "x": -4565,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1795568,44.5097269&heading=37&pitch=11&fov=105",
+    "note": "Three tall windows stand above a dark base. The central roof rises over two metal roofs with small dormers. The roof pitch, chimneys and stone colours are estimated."
+  },
+  {
+    "view": "Stores",
+    "title": "A balcony across the shopfronts",
+    "tab": "No. 7",
+    "id": 32851910,
+    "x": -4857,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1795690,44.5097095&heading=220&pitch=12&fov=104",
+    "note": "Look above the shops for a long upper arcade and a smaller gable at the corner. Trees obscure parts of the left wing. Balcony fittings and current tenants may differ."
+  },
+  {
+    "view": "Marriott",
+    "title": "Turning into the street from the square",
+    "tab": "From the square",
+    "id": 31854855,
+    "x": -3516,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1783275,44.5114594&heading=223&pitch=23&fov=105",
+    "note": "The two sides of the hotel meet here. The rounded arcade faces Republic Square. Look past the corner to see how the hotel wing leads into the apartment row."
+  },
+  {
+    "view": "Republica",
+    "title": "The terrace in the hotel lane",
+    "tab": "Republica",
+    "id": 218703446,
+    "x": -5006,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1795877,44.5093179&heading=167&pitch=17&fov=97",
+    "note": "Horizontal slats, window boxes and the sign face the lane behind No. 7. The 2017 view shows part of the glass wall. The upper storeys and the far side of the entrance are estimates."
+  },
+  {
+    "view": "School",
+    "title": "Yeghishe Charents School No. 67",
+    "tab": "School No. 67",
+    "id": 32851909,
+    "x": -5273,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1798112,44.5093300&heading=219&pitch=12&fov=107",
+    "note": "The ochre building is set well back from the pavement. The raised gable and round window heads sit above a fenced forecourt. Trees obscure part of the ground floor."
+  },
+  {
+    "view": "Gate",
+    "title": "The flower stalls at the school gate",
+    "tab": "Flower stalls",
+    "id": 32851909,
+    "x": -5273,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1799407,44.5091979&heading=219&pitch=15&fov=92",
+    "note": "Look left of the open gate for two glazed displays with a narrow door between them. The bouquets, lettering and precise gate position are interpretations."
+  },
+  {
+    "view": "Eight",
+    "title": "Three shop arches at No. 8",
+    "tab": "No. 8",
+    "id": 416536432,
+    "x": -4884,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1798112,44.5093300&heading=44&pitch=12&fov=107",
+    "note": "Three round heads sit above the shop windows. Iron balconies alternate with pale window frames and drainpipes. The upper levels follow the visible window rows."
+  },
+  {
+    "view": "Arch",
+    "title": "Under the arch between Nos. 8 and 10",
+    "tab": "The arch",
+    "id": 416536432,
+    "x": -4884,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1799937,44.5090702&heading=39&pitch=12&fov=107",
+    "note": "The mapped buildings leave space for a passage. A round vault joins the apartments overhead. Walk through past the two shop fronts. The curve and depth are estimated."
+  },
+  {
+    "view": "Ten",
+    "title": "The adjoining façade at No. 10",
+    "tab": "No. 10",
+    "id": 532546013,
+    "x": -5125,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1801275,44.5088798&heading=39&pitch=14&fov=107",
+    "note": "The wall picks up another row of windows and loses the arched heads. A bus obscures part of the retail frontage in this reference."
+  },
+  {
+    "view": "Cafe",
+    "title": "Louis Charden and the attic above",
+    "tab": "Louis Charden",
+    "id": 463557810,
+    "x": -5500,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1800474,44.5089591&heading=260&pitch=8&fov=96",
+    "note": "Two cream awnings mark the pastry shop. Look up to see the added attic behind the cornice. Walk to the entrance and press E to order."
+  },
+  {
+    "view": "Pass",
+    "title": "A second opening at No. 13",
+    "tab": "No. 13 passage",
+    "id": 218664806,
+    "x": -5500,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1803372,44.5086683&heading=224&pitch=18&fov=94",
+    "note": "Two pieces of the same building share a rectangular entrance to the block. Look between the trees, then cross the street to walk under the balconies. Passing cars can obscure the opening."
+  },
+  {
+    "view": "Thirteen",
+    "title": "A long row of red tuff apartments",
+    "tab": "No. 13",
+    "id": 218664806,
+    "x": -5571,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1804317,44.5084468&heading=224&pitch=13&fov=107",
+    "note": "Pairs of projecting balconies break up the block. The shops follow the mapped names. Trees obscure some windows and the arrangement of the upper railings is approximate."
+  },
+  {
+    "view": "Bay",
+    "title": "The gable at the end of the block",
+    "tab": "Stone balconies",
+    "id": 218664806,
+    "x": -5571,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1805838,44.5082303&heading=222&pitch=10&fov=107",
+    "note": "Stone rails stack above one another under a shallow gable. The original photograph shows a slightly taller parapet."
+  },
+  {
+    "view": "Court",
+    "title": "Four shop windows between taller neighbours",
+    "tab": "Next",
+    "id": 218664808,
+    "x": -6134,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1806762,44.5081336&heading=239&pitch=14&fov=92",
+    "note": "The two-storey shop has four shallow arches and a pair of red display cases flanking a wide entrance. The display graphics are original."
+  },
+  {
+    "view": "Long",
+    "title": "Above the bookshop at No. 12",
+    "tab": "No. 12",
+    "id": 416540117,
+    "x": -5181,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1804798,44.5083609&heading=36&pitch=31&fov=100",
+    "note": "The long balcony bands vary from recessed openings to timber and glass infill. The positions of individual window conversions are estimated."
+  },
+  {
+    "view": "Slab",
+    "title": "The staggered screens at No. 12",
+    "tab": "Balcony screens",
+    "id": 416540117,
+    "x": -5181,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1802918,44.5086460&heading=45&pitch=24&fov=107",
+    "note": "Look for the diagonal rhythm of the concrete screens against the horizontal stone bands. Each screen uses one shaded surface to draw the pattern."
+  },
+  {
+    "view": "End",
+    "title": "The grey corner beside the slab",
+    "tab": "Stair window",
+    "id": 532546016,
+    "x": -5938,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1806573,44.5081430&heading=36&pitch=15&fov=89",
+    "note": "A vertical strip of glass separates small balcony stacks. The right half of the roof steps up toward No. 12. Trees obscure the shop entrances."
+  },
+  {
+    "view": "SAS",
+    "title": "The corner of Mashtots Avenue",
+    "tab": "SAS corner",
+    "id": 330130545,
+    "x": -6799,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1807297,44.5080224&heading=210&pitch=9&fov=107",
+    "note": "Horizontal courses, a tall mullioned stair window, an iron balcony and a dark shop corner distinguish the end building. The roof sign is based on a second view from Mashtots."
+  },
+  {
+    "view": "LookingEast",
+    "title": "From the bookshop toward Republic Square",
+    "tab": "Bookshop walk",
+    "id": 416540117,
+    "x": -5181,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1805777,44.5082390&heading=54&pitch=24&fov=107",
+    "note": "Look back along the street from the last shop bays. The photograph faces the building at an angle. The game view shows the pavement at the base of the same apartments."
+  },
+  {
+    "view": "Melikyan",
+    "title": "Pink tuff at the music college",
+    "tab": "Corner mural",
+    "id": 82550769,
+    "x": -6337,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1811550,44.5073997&heading=41&pitch=11&fov=100",
+    "note": "The painted figures span the Mashtots corner. The windows stop short of the artwork. The colour and boundary between the two nearby plots are approximate."
+  },
+  {
+    "view": "Music",
+    "title": "The college wing along Amiryan",
+    "tab": "Music wing",
+    "id": 173656565,
+    "x": -6489,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1812706,44.5072352&heading=89&pitch=31&fov=90",
+    "note": "A darker ground floor, two runs of pink stone, iron balconies and shades carry the wall toward the next passage. Some of the shops have changed since this view."
+  },
+  {
+    "view": "Fifteen",
+    "title": "A ribbon of colored tiles",
+    "tab": "No. 15/3",
+    "id": 173301839,
+    "x": -6688,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1811185,44.5074517&heading=217&pitch=11&fov=100",
+    "note": "Diamonds and pinwheels run above a shop row near the corner. The mosaic is an original interpretation. The towers behind it belong to separate footprints."
+  },
+  {
+    "view": "Ribbon",
+    "title": "The two-storey frontage below No. 15",
+    "tab": "Tile band",
+    "id": 1290538573,
+    "x": -7002,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1812767,44.5072266&heading=222&pitch=8&fov=100",
+    "note": "The colored band gives way to a strip of windows above dark and green awnings. The game previously estimated a height of 16 m. The two visible storeys now reach about 7.3 m."
+  },
+  {
+    "view": "HighRose",
+    "title": "The balconies above the mosaic",
+    "tab": "No. 15",
+    "id": 173301841,
+    "x": -6884,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1812402,44.5072785&heading=215&pitch=36&fov=100",
+    "note": "The low building in front hides the base of the tower. The upper walls have rows of projecting balconies and some enclosed bays. The top of the tower and its side walls are partly inferred."
+  },
+  {
+    "view": "Byblos",
+    "title": "The violet bank sign",
+    "tab": "No. 18/3",
+    "id": 173656568,
+    "x": -6676,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1813740,44.5070881&heading=42&pitch=16&fov=100",
+    "note": "Light stone alternates with darker vertical strips above the bank. A passage is visible alongside it. The storeys above this view use the same window proportions."
+  },
+  {
+    "view": "Slab18",
+    "title": "Glass, steel and laundry at No. 18",
+    "tab": "No. 18",
+    "id": 173656564,
+    "x": -7116,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1815078,44.5068976&heading=40&pitch=32&fov=100",
+    "note": "Look up from the chess shop. Dish antennas, window units, railings and glazed enclosures break up the old balcony grid. The arrangement of each flat is estimated."
+  },
+  {
+    "view": "Bay18",
+    "title": "Toward the end of the long slab",
+    "tab": "West balconies",
+    "id": 173656564,
+    "x": -7116,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1816660,44.5066724&heading=36&pitch=20&fov=100",
+    "note": "The rhythm of the enclosed balconies continues above several separate shops. A mixture of timber, paint and pale window frames interrupts the row."
+  },
+  {
+    "view": "Wing",
+    "title": "The first wing of the courtyard",
+    "tab": "East wing",
+    "id": 82550754,
+    "x": -7301,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1814226,44.5070188&heading=220&pitch=15&fov=100",
+    "note": "The photograph only shows the end nearest the awnings. The map gives the outline of the wing. Most window positions are inferred."
+  },
+  {
+    "view": "BackCourt",
+    "title": "Looking into the courtyard at No. 23",
+    "tab": "No. 23",
+    "id": 82550754,
+    "x": -7301,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1815443,44.5068456&heading=228&pitch=9&fov=100",
+    "note": "Two ends of the house reach toward the street, with a deeper court between them. Tree crowns conceal parts of the stone façade. The arrangement of parked cars may differ."
+  },
+  {
+    "view": "Recess",
+    "title": "Under the trees at No. 23",
+    "tab": "Inside the setback",
+    "id": 82550754,
+    "x": -7301,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1814730,44.5069993&heading=241&pitch=12&fov=100",
+    "note": "Stand in the setback and look toward the more distant row of windows. The side wings and the lower windows are partly obscured in the photograph."
+  },
+  {
+    "view": "WestWing",
+    "title": "The end wall beside the bank",
+    "tab": "West wing",
+    "id": 82550754,
+    "x": -7301,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1817390,44.5065685&heading=215&pitch=9&fov=100",
+    "note": "One wall faces the small trees and parked cars. The reference shows the largely blank end. Details of the side rooms are inferred."
+  },
+  {
+    "view": "Twenty",
+    "title": "Two passages under No. 20",
+    "tab": "No. 20",
+    "id": 173656567,
+    "x": -7269,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1817572,44.5065425&heading=8&pitch=25&fov=100",
+    "note": "The high building steps back above a service lane. The arch follows the street view. The second opening is set farther back, with a flat overhead section whose shape is an estimate."
+  },
+  {
+    "view": "Vault",
+    "title": "The arch beside the red shades",
+    "tab": "The vault",
+    "id": 173656567,
+    "x": -7269,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1818181,44.5064560&heading=57&pitch=18&fov=94",
+    "note": "Look for the arch directly beside No. 22. You can walk or drive through it. The spring line, lighting and clearance are estimated from the street."
+  },
+  {
+    "view": "Bank",
+    "title": "A narrow wall of blue glass",
+    "tab": "No. 23/1",
+    "id": 49735119,
+    "x": -7861,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1818972,44.5063434&heading=221&pitch=15&fov=100",
+    "note": "The projecting cap and a vertical strip of blue glazing mark the bank. The lane alongside shows how deep the block is. The side elevations use estimated window spacing."
+  },
+  {
+    "view": "TwentyTwo",
+    "title": "Stone balconies and striped awnings",
+    "tab": "No. 22",
+    "id": 173656558,
+    "x": -7505,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1819884,44.5062135&heading=40&pitch=12&fov=100",
+    "note": "The three-storey house has iron grilles, stone balcony rails and red ground-floor shades. The vegetation around the pipes and the current tenant signs are incomplete."
+  },
+  {
+    "view": "Awning",
+    "title": "Beneath the striped shade",
+    "tab": "Canopies",
+    "id": 173656558,
+    "x": -7505,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1821526,44.5059797&heading=267&pitch=16&fov=100",
+    "note": "This closer, older panorama shows a striped awning above the stone rail and a red shop canopy. The upper balcony screens and the ground-floor display are approximate."
+  },
+  {
+    "view": "Arvasar",
+    "title": "A glass bow at the tower corner",
+    "tab": "No. 27",
+    "id": 1011874364,
+    "x": -7961,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1820493,44.5061269&heading=218&pitch=22&fov=100",
+    "note": "The first round window climbs past the level of the long balconies. Some of the lower stonework sits behind the mapped restaurant. The canopy and the heights of the bays are estimates."
+  },
+  {
+    "view": "BowTwin",
+    "title": "The long balcony fronts",
+    "tab": "Terraces",
+    "id": 217495887,
+    "x": -7961,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1823048,44.5057633&heading=226&pitch=28&fov=100",
+    "note": "The light building beside No. 27 has curved lower bays and dark-framed windows under broad pale balconies. The exact division into flats is unknown."
+  },
+  {
+    "view": "Return",
+    "title": "The lane at the end of the terraces",
+    "tab": "Side lane",
+    "id": 217495887,
+    "x": -7961,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1823594,44.5056853&heading=220&pitch=33&fov=100",
+    "note": "A largely solid upper end wall overlooks the narrow lane. The street mural and the building at the far end are only partly visible. This view looks back along the street."
+  },
+  {
+    "view": "Film",
+    "title": "The shop windows by the institute",
+    "tab": "No. 26 shops",
+    "id": 133142429,
+    "x": -7619,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1822317,44.5058672&heading=43&pitch=14&fov=100",
+    "note": "The lower floor carries a pale shopfront. Four rows of dark frames sit above it. The current signs and tenants may have changed."
+  },
+  {
+    "view": "Portico",
+    "title": "The Theatre and Cinema Institute",
+    "tab": "No. 26",
+    "id": 133142429,
+    "x": -7619,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1823655,44.5056766&heading=41&pitch=10&fov=100",
+    "note": "The irregular pink stone runs in a long plane. The entrance, poster and four walkable steps remain part of the game. The street photograph gives little information about the main door."
+  },
+  {
+    "view": "InstituteEnd",
+    "title": "The stone wall near the lane",
+    "tab": "Institute end",
+    "id": 133142429,
+    "x": -7619,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1825055,44.5054775&heading=45&pitch=12&fov=100",
+    "note": "Look for the last window bays before the change of stone colour around the corner. Window frames vary from dark red to gray. The upper floors are visible above the parked cars."
+  },
+  {
+    "view": "TwentyEight",
+    "title": "A projecting roof toward Saryan",
+    "tab": "No. 28",
+    "id": 173656559,
+    "x": -8242,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1826697,44.5052437&heading=36&pitch=20&fov=93",
+    "note": "Two rows of windows and a tall blank panel rise from the dark base. A broad flat roof replaces the old pitched one. The depth of the projection is approximate."
+  },
+  {
+    "view": "Bend",
+    "title": "The end of the Saryan slab",
+    "tab": "Saryan 27",
+    "id": 49735105,
+    "x": -8477,
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1825358,44.5054342&heading=259&pitch=18&fov=95",
+    "note": "A plain concrete end faces Amiryan. Around the corner, look for an elevated first row of windows and balconies of different depths. The nearer wall is better documented than the distant flats."
+  }
+]

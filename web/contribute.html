@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Build your block · Barev, Yerevan!</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101c2a">
+<link rel="icon" href="./sun.svg">
+<link rel="stylesheet" href="./welcome.css">
+<style>
+body{display:block;max-width:1060px;margin:auto;padding:32px 5vw}
+nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1em;font-size:14px}
+h1{margin:1.25em 0 .4em;font-size:clamp(48px,8vw,90px)}
+p{max-width:43em;font-size:16px;color:#d2dfeb;line-height:1.6;margin:12px 0}
+label{display:block;margin:2em 0 .65em;color:var(--gold);font-weight:700}
+input{font:inherit;max-width:100%;width:440px;border-radius:8px;padding:12px 16px;background:#1d3043;color:white;border:1px solid #ffffff61}
+#count{font-size:14px;color:#acbdcc}
+ul{padding:0;margin:0 0 2em;list-style:none}
+li{display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:flex-end;padding:18px 0;border-bottom:1px solid #ffffff29}
+li strong{margin-right:auto;font-size:17px}
+li a{color:var(--gold);font-size:14px}
+small{font-weight:500;margin-top:5px}
+@media(max-width:570px){li strong{width:100%}li{justify-content:start}h1{font-size:13vw}}
+</style>
+</head>
+<body>
+<nav><a href="./">← Barev, Yerevan!</a><!-- repository --></nav>
+<h1>Build your block</h1>
+<p>Know one of these streets? We have the buildings in the game and still need a clear view of these façades. Even a doorway, balcony or shop sign can help.</p>
+<p>Visit a spot in 3D and save a note for the project. Add what you remember, the date and a link to a street view or a photo you can share. Armenian and English are both welcome.</p>
+<label for="search">Street, address or building ID</label>
+<input type="search" id="search" placeholder="Try Aram 54" autocomplete="off">
+<p id="count" role="status"></p>
+<ul></ul>
+<footer><a href="./credits.html">Credits &amp; licenses</a><a href="https://www.openstreetmap.org/copyright">Map data © OpenStreetMap contributors</a></footer>
+<script>
+const places=/* buildings */[]
+const list=document.querySelector('ul')
+const input=document.getElementById('search')
+function link(text,url){
+  const a=document.createElement('a')
+  a.textContent=text
+  a.href=url
+  return a
+}
+function show(){
+  const words=input.value.toLowerCase().trim().split(/\s+/)
+  const rows=places.filter(p=>words.every(word=>(p.street+' '+p.number+' '+p.id).toLowerCase().includes(word)))
+  document.getElementById('count').textContent=rows.length ? rows.length+' building'+(rows.length===1?'':'s')+' · Save a note to edit it on your device.' : 'No match. Try a street name without a number.'
+  list.replaceChildren()
+  for(const {street,number,id,rings} of rows){
+    const li=document.createElement('li'),title=document.createElement('strong')
+    title.textContent=street+' '+number
+    li.append(title)
+    const map='https://www.openstreetmap.org/way/'+id
+    const small=document.createElement('small')
+    small.append(link('Map · '+id,map))
+    title.append(small)
+    for(const [i,pair] of rings.entries())
+      li.append(link('Visit in 3D'+(rings.length===1?'':' · '+(i+1)),'./play.html?start=plot&plot='+[id,...pair].join(',')))
+    const note=[street+' '+number,'Building '+id,map,'','What I remember','','What I see in the game','','Date and viewing direction','','Public reference link','','What is uncertain',''].join('\n')
+    const save=link('Save a note','data:text/plain;charset=utf-8,'+encodeURIComponent(note))
+    save.download='Yerevan-'+id+'.txt'
+    li.append(save)
+    list.append(li)
+  }
+}
+input.addEventListener('input',show)
+show()
+</script>
+</body>
+</html>

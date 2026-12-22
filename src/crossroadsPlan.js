@@ -1,0 +1,573 @@
+import { prospectFace } from './mashtotsFronts.js'
+import { frame, lavashDoor } from './sites.js'
+// x,z locate a facade in the projected street map. u,v are tested viewpoints.
+export const crossSites = [
+  [
+    'chess',
+    6046716,
+    'Chess House',
+    'Շախմատի տուն',
+    782.15,
+    511.05,
+    1.6872,
+    764.53,
+    508.94,
+    0.179,
+    11.56,
+    'Tigran Petrosian Chess House|Tigran Petrosyan|50A Khanjyan',
+  ],
+  [
+    'brusov',
+    98621066,
+    'Brusov University',
+    'Բրյուսովի համալսարան',
+    -337.2,
+    -243.05,
+    0.744,
+    -352.88,
+    -225.88,
+    0.254,
+    18.13,
+    'Bryusov|Brusov State University|42 Tumanyan',
+  ],
+  [
+    'music',
+    33074611,
+    'Komitas Conservatory',
+    'Կոմիտասի անվան կոնսերվատորիա',
+    161.65,
+    -237.95,
+    1.641,
+    122.74,
+    -240.65,
+    0.162,
+    17.86,
+    'State Conservatory|Yerevan Conservatory|Կոնսերվատորիա',
+  ],
+  [
+    'puppet',
+    217655331,
+    'Puppet Theatre',
+    'Տիկնիկային թատրոն',
+    239.55,
+    80.55,
+    -2.342,
+    262.5,
+    58.25,
+    0.17,
+    7.84,
+    'Puppet Theater|Hovhannes Tumanyan Puppet Theatre|4 Sayat-Nova',
+  ],
+  [
+    'radio',
+    17968144,
+    'Radio House',
+    'Ռադիոտուն',
+    856.4,
+    656.1,
+    1.756,
+    828.9,
+    650.83,
+    0.18,
+    15.86,
+    'Armenian Public Radio|Public Radio of Armenia|5 Alek Manukyan',
+  ],
+  [
+    'elite',
+    217528411,
+    'Sayat-Nova 19/1',
+    'Սայաթ-Նովայի 19/1',
+    428.8,
+    223.9,
+    0.815,
+    399.19,
+    251.53,
+    0.412,
+    68.9,
+    'Elite Tower|19/1 Sayat Nova',
+  ],
+  [
+    'nova',
+    1015338611,
+    'Nova Hotel',
+    'Նովա հյուրանոց',
+    386.6,
+    289.15,
+    -0.733,
+    397.6,
+    301.45,
+    0.32,
+    26.8,
+    'Nova Hotel Yerevan|10/5 Sayat Nova',
+  ],
+  [
+    'shawarma',
+    48378247,
+    'Tumanyan Shaurma',
+    'Թումանյան Շաուրմա',
+    134.25,
+    199,
+    0.765,
+    118.88,
+    206.5,
+    0.192,
+    18.76,
+    'Shawarma|Tumanyani Shaurma|32 Tumanyan',
+    129.9,
+    194.9,
+  ],
+  [
+    'zangak',
+    1413304185,
+    'Zangak Bookstore',
+    'Զանգակ գրատուն',
+    -333,
+    -200.75,
+    -2.372,
+    -327.07,
+    -206.84,
+    0.183,
+    14.76,
+    'Zangak|35 Tumanyan',
+  ],
+].map(([key, id, name, hy, x, z, angle, u, v, pitch, height, aliases, tx, tz]) => ({
+  key,
+  id,
+  name,
+  hy,
+  x,
+  z,
+  angle,
+  u,
+  v,
+  pitch,
+  height,
+  aliases,
+  tx,
+  tz,
+}))
+export const crossHeights = new Map(crossSites.map((q) => [q.id, q.height]))
+// Approximate the extra arcade tier at No. 5 without altering the
+// source storey count. The two wings stop at the main cornice.
+crossHeights.set(820116224, 18.86)
+crossHeights.set(820116223, 15.46)
+crossHeights.set(493510221, 15.46)
+export const crossSteps = [
+  ['brusov', 6.47, 0.05, 0.791, 5, 0.357],
+  ['music', 23.6, 0.06, 0.798, 6, 0.383],
+  ['chess', 6.47, 0.08, 0.394, 3, 0.394],
+  ['radio', 4.079, 0.037, 0.538, 4, 0.363],
+].map(([name, w, start, top, n, d]) => {
+  const { x, z, angle } = crossSites.find((q) => q.key === name)
+  return [x, z, angle, w, start, 0, top, n, d]
+})
+export const counters = [
+  [
+    'coffeeStory',
+    217834437,
+    'Coffeestory',
+    'Քոֆիսթորի',
+    384.8,
+    473.2,
+    -2.34,
+    7.1,
+    391.45,
+    466.77,
+    [
+      ['Coffee and pakhlava', 950, 38],
+      ['Cold brew', 650, 24],
+    ],
+  ],
+  [
+    'bakery',
+    636293801,
+    'Bakery Yerevan',
+    'Բեյքրի Երևան',
+    410.9,
+    454.2,
+    0.73,
+    6.6,
+    407.07,
+    458.48,
+    [
+      ['Cheese borek', 650, 31],
+      ['Apricot pastry and tea', 1050, 44],
+    ],
+  ],
+  [
+    'eighteen',
+    217630868,
+    '1896',
+    '1896',
+    -396.1,
+    -259,
+    -2.33,
+    6.3,
+    -390.12,
+    -264.68,
+    [
+      ['Tarragon lemonade', 650, 23],
+      ['Chicken salad', 1450, 44],
+    ],
+  ],
+  [
+    'kamancha',
+    614287923,
+    'Kamancha',
+    'Քամանչա',
+    -75,
+    92,
+    2.3,
+    9.5,
+    -84.13,
+    83.84,
+    [
+      ['Spas and lavash', 950, 34],
+      ['Khorovats with greens', 2100, 65],
+    ],
+  ],
+  [
+    'karas',
+    168367687,
+    'Karas',
+    'Կարաս',
+    137.9,
+    238.7,
+    -2.38,
+    6.3,
+    144.11,
+    232.19,
+    [
+      ['Chicken wrap', 1150, 42],
+      ['Lahmajun and tan', 850, 31],
+    ],
+  ],
+  [
+    'tospia',
+    32804176,
+    'Tospia',
+    'Տոսպիա',
+    169.7,
+    225.8,
+    2.3,
+    7.9,
+    161.68,
+    218.64,
+    [
+      ['Dolma and matsun', 1350, 46],
+      ['Ghapama', 2200, 69],
+    ],
+  ],
+  [
+    'sayat',
+    83704773,
+    'Sayat-Nova Tavern',
+    'Սայաթ-Նովա Պանդոկ',
+    1013.8,
+    845.7,
+    0.8,
+    6.3,
+    1005.01,
+    854.23,
+    [
+      ['Kufta', 1650, 59],
+      ['Lentil soup', 900, 32],
+    ],
+  ],
+].map(([key, id, name, hy, x, z, angle, width, u, v, items]) => ({
+  key,
+  id,
+  name,
+  hy,
+  x,
+  z,
+  angle,
+  width,
+  u,
+  v,
+  items,
+}))
+
+// On the footpath in Circular Park, between the hall and the sculptural pieces.
+export const chessCorner = frame(-6000 + 774.34, 3000 + 526.65, 1.6872)
+export const chessWalls = [
+  { x: 0, z: 0, w: 0.641, d: 0.641, y: 0, top: 0.897 },
+  ...[-1, 1].map((k) => ({ x: k * 1.218, z: 0, w: 0.267, d: 0.713, y: 0, top: 0.598 })),
+  { x: 6.05, z: -1.427, w: 1.546, d: 0.68, y: 0, top: 1.817 },
+]
+const table = chessCorner.world(0, 1.971)
+const board = {
+  name: 'Park chess',
+  hy: 'Շախմատ այգում',
+  aliases: ['Play chess', 'Chess table'],
+  ...table,
+  chess: true,
+  walk: [{ ...table, visit: true, yaw: chessCorner.angle, pitch: -0.273 }],
+}
+function viewpoint(name, hy, id, x, z, tx, tz, pitch) {
+  return { name, hy, id, x, z, walk: [{ x, z, yaw: Math.atan2(tx - x, z - tz), pitch, visit: true }] }
+}
+export function crossStops(pins, east, south) {
+  const lookup = (q) => pins.find((p) => p.id === q)
+  const local = new Map(crossSites.map((q) => [q.key, lookup(q.id)]))
+  function order(pin, door, items, books = false) {
+    const { name } = pin
+    return {
+      ...pin,
+      cafe: {
+        name,
+        ...door,
+        district: name === 'Sayat-Nova Tavern' ? 'ՍԱՅԱԹ-ՆՈՎԱՅԻ' : 'ԹՈՒՄԱՆՅԱՆ',
+        items,
+        books,
+      },
+      entrance: { ...pin.walk[0], ...door },
+    }
+  }
+  for (const q of counters) {
+    const stop = viewpoint(q.name, q.hy, q.id, east + q.u, south + q.v, east + q.x, south + q.z, 0.108)
+    const f = frame(east + q.x, south + q.z, q.angle)
+    local.set(q.key, order(stop, f.world(0, 1.52), q.items))
+  }
+  const shaurma = order(local.get('shawarma'), frame(east + 129.9, south + 194.9, 0.765).world(0, 1.55), [
+    ['Chicken shawarma', 1150, 46],
+    ['Pork shawarma and tan', 1550, 59],
+  ])
+  const book = order(
+    local.get('zangak'),
+    frame(east - 333, south - 200.75, -2.372).world(0, 1.778),
+    null,
+    true,
+  )
+  const lavash = {
+    ...viewpoint(
+      'Lavash',
+      'Լավաշ',
+      32804175,
+      lavashDoor.x,
+      lavashDoor.z,
+      east + 109.6,
+      south + 211.9,
+      -0.033,
+    ),
+    aliases: ['21 Tumanyan'],
+  }
+  const opera = viewpoint(
+    'Freedom Square',
+    'Ազատության հրապարակ',
+    1267677,
+    east - 14,
+    south + 48,
+    east + 5,
+    south - 88,
+    0.174,
+  )
+  const names = (keys) => keys.map((k) => local.get(k))
+  const tumanyan = [
+    lavash,
+    shaurma,
+    book,
+    local.get('brusov'),
+    opera,
+    ...names(['eighteen', 'kamancha', 'karas', 'tospia']),
+    lookup(31623414),
+    ...names(['coffeeStory', 'bakery']),
+  ]
+  const sayatNova = [
+    local.get('chess'),
+    board,
+    ...names(['puppet', 'music']),
+    lookup(747236638),
+    lookup(32805818),
+    ...names(['elite', 'nova', 'radio', 'sayat']),
+  ]
+  return { tumanyan, sayatNova }
+}
+export function crossClear(x, z) {
+  if (x < -450 || x > 1070 || z < -347 || z > 920) return false
+  if (x > 758 && x < 791 && z > 478 && z < 541) return true
+  if (x > 92 && x < 162 && Math.abs(z + 240) < 12) return true
+  return views.some((q) => {
+    const dx = (q.tx ?? q.x) - q.u,
+      dz = (q.tz ?? q.z) - q.v
+    const t = Math.max(-0.3, Math.min(1, ((x - q.u) * dx + (z - q.v) * dz) / (dx * dx + dz * dz)))
+    return (
+      Math.hypot(x - q.u - t * dx, z - q.v - t * dz) < (q.items ? 3.086 : q.key === 'puppet' ? 11 : 6.211)
+    )
+  })
+}
+const views = [...crossSites, ...counters]
+
+// Frontage families are grouped by parcels, including courtyard blocks and
+// returns with a side-street address. Split buildings share a masonry palette.
+const lots = [
+  // Tumanyan at Khanjyan through the block of No. 20
+  [217810440, 'corbel', 0xb18268, 4],
+  [31859029, 'rose', 0xc99479, 3],
+  [217810460, 'corbel', 0xb97c62, 6],
+  [31853526, 'portico', 0xc99774, 9],
+  [31859031, 'terraces', 0xd2a887, 15],
+  [662370477, 'slabs', 0xceb097, 6],
+  [662370476, 'bayTower', 0xe4caae, 5],
+  [32850119, 'rose', 0xb87860, 16],
+  [217834455, 'rust', 0xb97d6b, 14],
+  [636293805, 'corner', 0xbe876c, 6],
+  [217834457, 'loggia', 0xca8f74, 6],
+  [1015155514, 'kiosk', 0xb2a296, 7],
+  [636293804, 'corbel', 0xc38b73, 4],
+  [303598038, 'basalt', 0x906656, 2],
+  [636293803, 'rose', 0xc88472, 3],
+  [636293801, 'arcades', 0xce957c, 6],
+  [379811843, 'yard', 0xb48971, 5],
+  [32861154, 'loggia', 0xe2be9a, 14],
+  [636293800, 'terraces', 0xd2a986, 5],
+  [217810465, 'bayTower', 0xcfb497, 8],
+  [1015155509, 'kiosk', 0x917360, 4],
+  [217810438, 'slabs', 0xd8c1a6, 5],
+  [217834437, 'corbel', 0xb07662, 9],
+  [463790172, 'basalt', 0x7d6258, 2],
+  // Nalbandyan, Abovyan, Lavash and the way to Swan Lake
+  [217834445, 'rose', 0xb47f61, 6],
+  [32804446, 'loggia', 0xdaa282, 9],
+  [31869260, 'corbel', 0xc78b71, 13],
+  [463790169, 'institution', 0xc79071, 2],
+  [217834446, 'arcades', 0xb97d65, 4],
+  [31916121, 'portico', 0xd09f80, 8],
+  [31869262, 'library', 0xd3917c, 6],
+  [32804176, 'loggia', 0xbe8066, 11],
+  [32804178, 'yard', 0xc58a71, 10],
+  [168367687, 'corbel', 0xd3ae90, 7],
+  [173656560, 'yard', 0xb87f6b, 6],
+  [32804179, 'portico', 0xc4866e, 12],
+  [168367661, 'basalt', 0x856452, 7],
+  // West of the Opera to the Saryan end
+  [614287923, 'basalt', 0x816962, 4],
+  [133142441, 'basalt', 0x997259, 6],
+  [460907353, 'rose', 0xc3957b, 12],
+  [167997249, 'terraces', 0xbb896e, 5],
+  [460906966, 'arcades', 0xd28d6d, 10],
+  [18715073, 'loggia', 0xba8369, 24],
+  [1373178222, 'studio', 0xa9816e, 2],
+  [98621056, 'basalt', 0x89654f, 4],
+  [98621067, 'screens', 0xd1ac8b, 7],
+  [168367694, 'corbel', 0xc08b73, 12],
+  [1271641554, 'arcades', 0xac7368, 2],
+  [1278603831, 'rose', 0xb97962, 3],
+  [217630845, 'corbel', 0xb37c68, 13],
+  [217630847, 'rose', 0xbd8770, 10],
+  [82681458, 'yard', 0xe2b390, 2],
+  [217630860, 'basalt', 0x9c715e, 7],
+  [412858071, 'yard', 0xba8169, 4],
+  [217783926, 'corbel', 0xc68067, 5],
+  [217630848, 'slabs', 0xd3b694, 8],
+  [217630868, 'basalt', 0x896456, 5],
+  [492137874, 'yard', 0x9f7667, 3],
+  [412858069, 'slabs', 0xce9479, 5],
+  // Sayat-Nova from the conservatory towards Abovyan and the Ani Plaza
+  [325357611, 'arcades', 0xe7cda9, 5],
+  [820116223, 'rose', 0xc78770, 6],
+  [820116224, 'loggia', 0xd29977, 12],
+  [493510221, 'corbel', 0xb4775e, 9],
+  [217834461, 'institution', 0xe8c491, 10],
+  [32804183, 'screens', 0xb1a08e, 4],
+  [1077982120, 'yard', 0xcbb597, 3],
+  [32804194, 'screens', 0xab9f93, 4],
+  [678756169, 'arcades', 0xb98b6b, 6],
+  [678756168, 'corbel', 0xa9775e, 7],
+  [217834454, 'loggia', 0xc3977f, 13],
+  [678756167, 'bayTower', 0xc2a48b, 4],
+  [133153013, 'library', 0xb38471, 5],
+  [1015338587, 'studio', 0xc2916d, 7],
+  [217834456, 'rose', 0xb37d61, 15],
+  [217810435, 'screens', 0xb3a392, 8],
+  [217834434, 'corbel', 0xd09a79, 9],
+  [217834438, 'arcades', 0xb87d68, 13],
+  [133085784, 'loggia', 0xc78068, 9],
+  // Nalbandyan and the paired concrete towers
+  [217810441, 'screens', 0xe6c29e, 6],
+  [217810443, 'corbel', 0xbd7b5f, 6],
+  [217810442, 'screens', 0xe9c497, 6],
+  [217810447, 'arcades', 0xb47a60, 8],
+  [1106849083, 'slabs', 0xb99172, 6],
+  [217810446, 'rose', 0xc88e70, 13],
+  [636293807, 'portico', 0xd3987a, 10],
+  [217810448, 'screens', 0xdbc4ae, 4],
+  [32849178, 'bayTower', 0xddbea7, 4],
+  [217810449, 'loggia', 0xd5ae89, 20],
+  [488747935, 'studio', 0xe8c6a5, 6],
+  [488747937, 'kiosk', 0xd19176, 2],
+  [424419131, 'yard', 0xbd8b75, 4],
+  [488747931, 'terraces', 0xd58868, 5],
+  [827366493, 'rust', 0xbd8a6c, 4],
+  [217810451, 'loggia', 0xc48a70, 15],
+  [424419109, 'yard', 0xbe826b, 3],
+  [1075119334, 'kiosk', 0x917b62, 2],
+  [1075119331, 'kiosk', 0xb98a70, 2],
+  [1075119332, 'kiosk', 0xbba690, 3],
+  // Across Circular Park, towards Charents
+  [462532135, 'kiosk', 0xbd9075, 3],
+  [462532134, 'basalt', 0x947263, 4],
+  [802701844, 'loggia', 0xd4ae8b, 10],
+  [462532132, 'kiosk', 0xd8a885, 3],
+  [32848386, 'library', 0xe8c499, 3],
+  [809902749, 'studio', 0x885e4e, 3],
+  [472376826, 'bayTower', 0xb58a75, 4],
+  [802701845, 'corbel', 0xbb7e68, 13],
+  [472376827, 'bayTower', 0xb88b75, 4],
+  [83704773, 'rose', 0xcf8a68, 11],
+  // Other street-facing properties at the cross streets
+  [32804448, 'rose', 0xc78967, 3],
+  [32848390, 'yard', 0xb1846c, 4],
+  [49734483, 'corbel', 0xc49579, 8],
+  [49734484, 'terraces', 0xc08c75, 5],
+  [83747128, 'kiosk', 0x90674e, 9],
+  [98621069, 'portico', 0xd4af97, 3],
+  [137193602, 'rose', 0xb47f69, 3],
+  [174010340, 'studio', 0x9e8877, 3],
+  [217783927, 'loggia', 0xc78976, 16],
+  [217810444, 'corbel', 0xe2b18c, 14],
+  [217810450, 'screens', 0xd3ab8a, 6],
+  [217810462, 'rust', 0xc78167, 4],
+  [217810467, 'screens', 0xdebb97, 8],
+  [217834443, 'rose', 0xc28a66, 5],
+  [217834449, 'basalt', 0x795848, 6],
+  [224540387, 'kiosk', 0xbd775b, 3],
+  [248927002, 'yard', 0xce8f6b, 6],
+  [334453234, 'kiosk', 0xa98d7d, 3],
+  [369643671, 'kiosk', 0xbfa58f, 4],
+  [424581205, 'yard', 0xb48773, 4],
+  [424581207, 'yard', 0xcc9675, 3],
+  [424581210, 'studio', 0xbea28b, 2],
+  [472376825, 'studio', 0xd2a07c, 5],
+  [472396558, 'terraces', 0xdbb486, 5],
+  [472396559, 'loggia', 0xd3a780, 5],
+  [473091434, 'institution', 0xc8997d, 5],
+  [476146148, 'yard', 0xb18266, 3],
+  [476146149, 'rust', 0xb59170, 3],
+  [476336975, 'arcades', 0xc68670, 4],
+  [492039808, 'rose', 0xc27e60, 3],
+  [582506170, 'basalt', 0x8b6455, 2],
+  [609974782, 'yard', 0xce9b7c, 4],
+  [609974783, 'yard', 0xd6a789, 3],
+  [609974784, 'yard', 0xc3846a, 2],
+  [609974785, 'studio', 0xbd8e6d, 2],
+  [609974786, 'yard', 0xd2b194, 4],
+  [636293809, 'rose', 0xc87d63, 6],
+  [678756165, 'corbel', 0xac785d, 4],
+  [736588537, 'basalt', 0x976954, 3],
+  [797612328, 'studio', 0xbd9674, 4],
+  [809933734, 'kiosk', 0xb2806d, 3],
+  [809933745, 'studio', 0xcda680, 3],
+  [951774576, 'kiosk', 0x8d7566, 2],
+  [995267339, 'yard', 0xb0866d, 2],
+  [1186236856, 'yard', 0xcda077, 3],
+  [1268253890, 'yard', 0xb99172, 3],
+  [1382772723, 'kiosk', 0xb59f87, 2],
+  [473387785, 'studio', 0xc88e6a, 6],
+  [1046200658, 'yard', 0xb69279, 3],
+  [32849387, 'institution', 0xc68265, 10],
+]
+export const crossHomes = new Map(lots.map(([id, style, wall, bays]) => [id, { id, style, wall, bays }]))
+// These two already have standalone geometry, including the enterable restaurant.
+export const dedicated = new Set([1267677, 32804175])
+export const crossFace = (...args) => prospectFace(crossHomes, -0.779, ...args)

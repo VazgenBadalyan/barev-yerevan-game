@@ -1,0 +1,176 @@
+#invitation small {
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #ffd366;
+  font-size: 12px;
+  font-weight: 800;
+}
+#invitation {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(16px, 3vw, 46px);
+  background: linear-gradient(#15120fb0, transparent 23%, transparent 54%, #17120ee6);
+  pointer-events: auto;
+}
+#invitation button {
+  color: white;
+  background: #121c26eb;
+  border-radius: 12px;
+  cursor: pointer;
+  padding: 11px 15px;
+  border: 1px solid #fff4;
+  line-height: 1.32;
+}
+#invitation button:is(:focus, :hover) {
+  background: #ffda77;
+  color: #26190b;
+  border-color: #ffdc8b;
+  outline: 0;
+}
+#invitation button kbd {
+  border: 1px solid currentColor;
+  margin-right: 10px;
+  color: inherit;
+  background: transparent;
+  flex: none;
+}
+#invitation button.depart {
+  position: absolute;
+  right: 3vw;
+  top: 3vw;
+  font-size: 13px;
+}
+#invitation strong {
+  display: block;
+  font: italic 800 clamp(28px, 4vw, 55px) / 1.06 'Barlow Condensed';
+  text-transform: uppercase;
+  text-shadow: 0 2px 13px #0008;
+}
+#invitation footer {
+  align-self: center;
+  width: min(940px, 96vw);
+  text-align: center;
+  text-shadow: 0 2px 10px #080707;
+  background: #12181fdd;
+  border: 1px solid #fff2;
+  padding: 16px 22px 19px;
+  border-radius: 18px;
+  backdrop-filter: blur(10px);
+}
+#invitation h2 {
+  font-size: clamp(16px, 1.55vw, 24px);
+  line-height: 1.23;
+  margin: 8px 0;
+}
+#invitation p {
+  color: #ded8d1;
+  font-size: 14px;
+  line-height: 1.34;
+  margin: 7px;
+}
+#invitation .answers {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+#invitation .answers button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 360px;
+  text-align: left;
+  font-size: clamp(13px, 1.15vw, 17px);
+}
+#invitation .beat {
+  height: 10px;
+  width: 65%;
+  margin: 19px auto;
+  border-radius: 8px;
+  background: linear-gradient(to right, #ffffff40 33.5%, #ffd451 33.5% 66.5%, #ffffff40 66.5%);
+  position: relative;
+}
+#invitation .beat i {
+  position: absolute;
+  width: 6px;
+  border-radius: 6px;
+  height: 24px;
+  top: -7px;
+  background: white;
+  box-shadow: 0 0 8px #0006;
+}
+@media (max-width: 720px) {
+  #invitation {
+    padding: 16px 8px;
+  }
+  #invitation strong {
+    max-width: 69vw;
+  }
+  #invitation .answers {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  #invitation .answers button {
+    max-width: none;
+    padding: 6px;
+    justify-content: flex-start;
+  }
+  #invitation footer {
+    padding: 10px;
+  }
+}
+@media (max-height: 510px) {
+  #invitation header strong {
+    font-size: 24px;
+  }
+  #invitation footer {
+    padding: 8px;
+  }
+  #invitation .answers {
+    margin-top: 6px;
+    flex-direction: row;
+  }
+  #invitation button {
+    padding: 6px 10px;
+  }
+}
+#invitationHint {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -100%);
+  color: #ffdf89;
+  background: #17191ee8;
+  padding: 6px 10px;
+  border-radius: 8px;
+  box-shadow: 0 3px 12px #0003;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 750;
+}
+#invitationHint::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 5px);
+  top: 100%;
+  border: 5px solid transparent;
+  border-top-color: #17191ee8;
+}
+#invitation .guestCue {
+  position: absolute;
+  font-size: 25px;
+  transform: translate(-50%, -100%);
+  color: #ffd253;
+  filter: drop-shadow(0 2px 5px #3d1715);
+  pointer-events: none;
+}
+#invitation .answers:empty {
+  margin: 0;
+}

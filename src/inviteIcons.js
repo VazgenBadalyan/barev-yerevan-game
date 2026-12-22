@@ -1,0 +1,12 @@
+const paths = {
+  nardi: 'M3 3h18v18H3zM7 7h.5M16 16h.5M7 16h.5M16 7h.5M12 12h.5',
+  done: 'M4 12l5 5L20 6',
+  khinkali:
+    'M10 7 9 3l3 1 3-1-1 4c0 3 7 5 7 10 0 5-18 5-18 0 0-5 6-7 6-10ZM10 7h4M12 8c-1 6-6 8-4 12m5-12c0 6 5 9 3 12m-4-7v7',
+  wedding: 'M5 4l12 4-1 3a6 6 0 0 1-12-4L5 4Zm1 5h10m-8 6-2 5m-3-1 6 2M18 2v3m2 0 2-2m-3 11 3 1',
+  water: 'M12 2C9 7 5 10 5 14a7 7 0 1 0 14 0c0-4-4-7-7-12ZM8 14q0 3 3 4',
+
+}
+export function inviteIcon(id, complete) {
+  return `<span class="inviteIcon"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[complete ? 'done' : id]}"/></svg></span>`
+}

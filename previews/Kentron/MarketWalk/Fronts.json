@@ -1,0 +1,58 @@
+[
+  {
+    "id": 82550823,
+    "x": -9235,
+    "z": 7491,
+    "view": "MQ82550823",
+    "title": "Pak Shuka · Mashtots 5",
+    "tab": "Market",
+    "note": "The curved screen above the entrance is set back in a red stone arch. The open side galleries allow cars to pass beneath them. Details combine the older entrance view and a later view from across the avenue.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1782097,44.5048192&heading=293&pitch=19&fov=92",
+    "gallery": "MarketWalk",
+    "edge": 0,
+    "pose": true
+  },
+  {
+    "id": 235841246,
+    "x": -8357,
+    "z": 7997,
+    "view": "MQ235841246",
+    "title": "Blue Mosque · Mashtots 12",
+    "tab": "Mosque",
+    "note": "Two paths frame the pool. Follow the line of hedges toward the tiled portal and look up to the turquoise dome. The floral patterns are original designs inspired by the courtyard.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1781646,44.5055472&heading=180&pitch=15&fov=92",
+    "gallery": "MarketWalk",
+    "edge": 2,
+    "pose": true
+  },
+  {
+    "id": 235841247,
+    "x": -8371,
+    "z": 7853,
+    "view": "MQ235841247",
+    "title": "Mashtots 12 · west arcade",
+    "tab": "West wing",
+    "note": "The apartments beyond the garden rise above a row of shallow pointed recesses. Trees hide much of this side in the summer view. The bay count is approximate.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1781016,44.5055355&heading=267&pitch=11&fov=92",
+    "gallery": "MarketWalk",
+    "edge": 1,
+    "pose": true
+  },
+  {
+    "id": 33045820,
+    "x": -8286,
+    "z": 7128,
+    "view": "MQ33045820",
+    "title": "Mashtots 12 · east arcade",
+    "tab": "East wing",
+    "note": "Look for the small recesses and wooden grilles in the brick bays. The photograph is taken from the edge of the arcade. The spacing of benches and planting is estimated.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1781916,44.5058525&heading=350&pitch=9&fov=92",
+    "gallery": "MarketWalk",
+    "edge": 1,
+    "pose": true
+  }
+]

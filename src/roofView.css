@@ -1,0 +1,140 @@
+#panel.fromAbove {
+  background: none;
+  backdrop-filter: none;
+  overflow: hidden;
+  padding: 0;
+  display: block;
+}
+.roofView {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.roofView:active {
+  cursor: grabbing;
+}
+.roofView.clean > * {
+  opacity: 0;
+  pointer-events: none;
+}
+.roofTitle,
+.roofControls,
+.roofKeys {
+  position: absolute;
+  background: #09131eed;
+  box-shadow: 0 6px 23px #0003;
+}
+.roofTitle {
+  top: var(--pad);
+  left: var(--pad);
+  padding: 14px 20px;
+  border-radius: 14px;
+  max-width: min(410px, 85vw);
+}
+.roofTitle small {
+  color: var(--gold);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  font-size: 11px;
+}
+.roofTitle h2 {
+  font:
+    italic 800 clamp(22px, 3.5vw, 39px) / 1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  margin: 4px 0 6px;
+  overflow-wrap: anywhere;
+}
+.roofTitle span {
+  color: #c7d4df;
+  font-size: 12px;
+}
+.roofControls,
+.roofKeys {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.roofControls {
+  bottom: 53px;
+  display: flex;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 14px;
+}
+.roofControls button {
+  border-radius: 9px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-weight: 700;
+  font-size: 23px;
+  background: #ffffff1d;
+}
+.roofControls button:hover,
+.roofControls button:focus-visible {
+  background: white;
+  color: var(--ink);
+}
+.roofControls button.primary {
+  width: auto;
+  padding: 0 16px;
+  font-size: 14px;
+  background: var(--gold);
+  color: var(--ink);
+}
+.roofKeys {
+  bottom: 18px;
+  color: #fff;
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+@media (max-width: 530px), (max-height: 455px) {
+  .roofControls {
+    bottom: 12px;
+  }
+  .roofControls button {
+    width: 36px;
+    height: 39px;
+  }
+  .roofControls button.primary {
+    font-size: 13px;
+    padding: 0 9px;
+  }
+  .roofTitle {
+    top: 11px;
+    left: 11px;
+    max-width: 90%;
+    padding: 10px 14px;
+  }
+  .roofKeys {
+    display: none;
+  }
+}
+.roofView [data-court] {
+  position: absolute;
+  bottom: 125px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 20px;
+  color: var(--gold);
+  background: #09131eed;
+  border: 1px solid #ffffff52;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.roofView [data-court]:hover,
+.roofView [data-court]:focus-visible {
+  background: var(--gold);
+  color: var(--ink);
+}
+@media (max-width: 530px), (max-height: 455px) {
+  .roofView [data-court] {
+    bottom: 73px;
+    padding: 9px 14px;
+  }
+}

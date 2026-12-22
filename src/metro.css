@@ -1,0 +1,133 @@
+#metroRide {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  --gutter: clamp(12px, 3vw, 44px);
+}
+#metroRide header,
+#metroRide footer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-radius: 15px;
+  padding: 13px 18px;
+  background: #101823ee;
+  border: 1px solid #ffffff23;
+  box-shadow: 0 4px 14px #0002;
+}
+#metroRide header {
+  top: var(--gutter);
+  left: var(--gutter);
+  max-width: calc(100% - 2 * var(--gutter));
+}
+#metroRide strong {
+  display: grid;
+  place-items: center;
+  font: 700 30px 'Noto Sans Armenian';
+  background: #ed571c;
+  border-radius: 10px;
+  min-width: 49px;
+  height: 49px;
+}
+#metroRide small,
+#metroRide span {
+  color: var(--gold);
+  font-size: clamp(10px, 1.25vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#metroRide h2 {
+  margin: 3px 0 0;
+  font: italic 800 clamp(21px, 3.2vw, 36px) / 1 'Barlow Condensed';
+  text-transform: uppercase;
+}
+#metroRide footer {
+  bottom: var(--gutter);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96vw;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 13px;
+}
+#metroRide span {
+  margin: 4px 10px;
+}
+#metroRide button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #ffffff12;
+  padding: 8px 12px;
+  border-radius: 9px;
+  color: white;
+  font-size: clamp(12px, 1.3vw, 16px);
+  font-weight: 700;
+}
+#metroRide button:hover {
+  background: #ffffff2d;
+}
+#metroRide button b {
+  border-radius: 5px;
+  background: var(--gold);
+  color: #101823;
+  min-width: 24px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+#metroRide button[data-key='Escape'] b {
+  background: #fff2;
+  color: white;
+}
+@media (max-width: 720px) {
+  #metroRide footer {
+    gap: 5px;
+  }
+  #metroRide span {
+    width: 100%;
+    text-align: center;
+  }
+  #metroRide button {
+    padding: 5px 7px;
+    gap: 5px;
+  }
+}
+
+#metroEntry {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: clamp(12px, 1.14vw, 16px);
+  color: #fff;
+  font-weight: 740;
+  white-space: nowrap;
+  background: #0b262aee;
+  box-shadow: 0 2px 8px #10182155;
+  border: 1px solid #93f3da99;
+}
+#metroEntry::before {
+  content: 'Մ';
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  margin-right: 8px;
+  background: #93f3da;
+  color: #0b262a;
+}
+#metroEntry::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top: 9px solid #93f3da;
+}

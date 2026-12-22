@@ -1,0 +1,348 @@
+// The wishes people leave in the city. A new wish waits until somebody approves
+// it. Until then nobody else can read it. The same code runs beside `npm run dev`
+// and on a host: it needs only a small SQL database and a web request.
+import { commentId, packSpot, readSpot, tidyComment, tidyWish, wishId } from '../src/wishLink.js'
+import { approvePage } from './approvePage.js'
+import { cleanJpeg, fromText, toText } from './jpeg.js'
+
+const day = 86400000
+export const limits = {
+  // Many phones share one internet connection, so this is per connection.
+  perDay: 20,
+  commentsPerDay: 40,
+  // Nobody can fill the list forever.
+  waiting: 2000,
+  heartsPerDay: 400,
+  photosPerDay: 8,
+  // The size of one photo, and how many the city keeps.
+  photoBytes: 220000,
+  photoSide: 1600,
+  photos: 1200,
+  // The newest comments under one message.
+  comments: 30,
+  // This many different people take a wish down until it is checked again.
+  reports: 3,
+  // A photo shows real people, so one report hides it until you look again.
+  photoReports: 1,
+  // A player hears about this many of their own messages at once.
+  news: 20,
+  // Near one spot, and in the whole city. The choice changes every day.
+  nearby: 4,
+  shown: 400,
+}
+const states = ['waiting', 'shown', 'refused']
+const tables = [
+  `CREATE TABLE IF NOT EXISTS wishes (id TEXT PRIMARY KEY, wish TEXT NOT NULL, name TEXT NOT NULL,
+    place TEXT NOT NULL, at TEXT NOT NULL, state TEXT NOT NULL, made INTEGER NOT NULL,
+    decided INTEGER NOT NULL, lock TEXT NOT NULL, who TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS wishes_state ON wishes (state, made)',
+  'CREATE INDEX IF NOT EXISTS wishes_who ON wishes (who)',
+  `CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, wish TEXT NOT NULL, words TEXT NOT NULL,
+    name TEXT NOT NULL, state TEXT NOT NULL, made INTEGER NOT NULL, decided INTEGER NOT NULL,
+    lock TEXT NOT NULL, who TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS comments_wish ON comments (wish, state, made)',
+  'CREATE INDEX IF NOT EXISTS comments_state ON comments (state, made)',
+  'CREATE INDEX IF NOT EXISTS comments_who ON comments (who)',
+  'CREATE TABLE IF NOT EXISTS hearts (wish TEXT NOT NULL, me TEXT NOT NULL, made INTEGER NOT NULL, who TEXT NOT NULL, PRIMARY KEY (wish, me))',
+  'CREATE INDEX IF NOT EXISTS hearts_who ON hearts (who)',
+  'CREATE TABLE IF NOT EXISTS photos (wish TEXT PRIMARY KEY, data TEXT NOT NULL, wide INTEGER NOT NULL, tall INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS reports (wish TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY (wish, who))',
+]
+
+const code = (length) => {
+  const letters = '0123456789abcdefghijklmnopqrstuvwxyz'
+  let word = ''
+  while (word.length < length)
+    // Skip the last few values, so every letter is equally likely.
+    for (const n of crypto.getRandomValues(new Uint8Array(length))) if (n < 252 && word.length < length) word += letters[n % 36]
+  return word
+}
+async function digest(text) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+  return Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
+}
+// One home can use many IPv6 addresses. The first half stays the same.
+const connection = (ip) => (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip)
+
+// A quick mix of the wish and the date: the same all day, different tomorrow.
+function shuffle(text) {
+  let n = 2166136261
+  for (let i = 0; i < text.length; i++) n = Math.imul(n ^ text.charCodeAt(i), 16777619)
+  n = Math.imul(n ^ (n >>> 15), 2246822507)
+  return (n ^ (n >>> 13)) >>> 0
+}
+// Popular places get many wishes. Show a few of them and change them daily.
+// Those approved in the last day come first, so people can find a new one.
+export function pick(rows, now) {
+  const today = Math.floor(now / day),
+    near = new Map(),
+    chosen = []
+  const order = rows
+    .map((q) => ({ q, late: now - q.decided < day ? 0 : 1, n: shuffle(q.id + today) }))
+    .sort((a, b) => a.late - b.late || a.n - b.n)
+  for (const { q } of order) {
+    if (chosen.length === limits.shown) break
+    const at = q.at.split(',').map(Number)
+    const cell = Math.round(at[0] / 60) + ',' + Math.round(at[1] / 60)
+    const n = near.get(cell) || 0
+    if (n === limits.nearby) continue
+    near.set(cell, n + 1)
+    chosen.push([q.id, ...at, ...(q.photo ? ['photo'] : [])])
+  }
+  return chosen
+}
+
+// db: { all(sql, ...values) → rows, run(sql, ...values) → number of rows changed }
+// first: gives the words of a message that came with the game, or nothing.
+export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => '' }) {
+  if (!key || key.length < 16) throw new Error('The approval key needs at least 16 characters')
+  let ready,
+    pins = null
+  const setup = () =>
+    (ready ??= (async () => {
+      for (const sql of tables) await db.run(sql)
+    })().catch((error) => {
+      ready = null
+      throw error
+    }))
+  const count = async (sql, ...values) => (await db.all('SELECT COUNT(*) AS n FROM ' + sql, ...values))[0].n
+
+  const json = (value, status = 200, headers = {}) =>
+    new Response(JSON.stringify(value), {
+      status,
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers },
+    })
+  const sorry = (status, error) => json({ error }, status)
+  async function body(request, most = 4000) {
+    if (Number(request.headers.get('content-length')) > most) return null
+    const text = await request.text()
+    if (text.length > most) return null
+    try {
+      return JSON.parse(text)
+    } catch {
+      return null
+    }
+  }
+
+  async function list() {
+    // Keep the last answer for a minute. Most visitors ask for the same thing.
+    if (!pins || now() - pins.made > 60000)
+      pins = {
+        made: now(),
+        list: pick(await db.all("SELECT id, at, decided, EXISTS (SELECT 1 FROM photos WHERE wish = wishes.id) AS photo FROM wishes WHERE state = 'shown' ORDER BY decided DESC LIMIT 1000"), now()),
+      }
+    return json(pins.list, 200, { 'cache-control': 'public, max-age=60' })
+  }
+  // Once a day has passed, forget who sent what, and drop what was refused long ago.
+  async function forget() {
+    for (const table of ['wishes', 'comments']) {
+      await db.run(`UPDATE ${table} SET who = '' WHERE who <> '' AND made < ?`, now() - 2 * day)
+      await db.run(`DELETE FROM ${table} WHERE state = 'refused' AND decided < ?`, now() - 30 * day)
+    }
+    await db.run("UPDATE hearts SET who = '' WHERE who <> '' AND made < ?", now() - 2 * day)
+    // Nobody will look at a refused photo again, so it goes after a day.
+    await db.run("DELETE FROM photos WHERE wish IN (SELECT id FROM wishes WHERE state = 'refused' AND decided < ?)", now() - day)
+    for (const table of ['comments', 'hearts', 'photos'])
+      await db.run(`DELETE FROM ${table} WHERE wish LIKE 'w%' AND wish NOT IN (SELECT id FROM wishes)`)
+  }
+  const tooMany = 'Too many messages are waiting to be read. Try again tomorrow.'
+  const crowded = async () => (await count("wishes WHERE state = 'waiting'")) + (await count("comments WHERE state = 'waiting'")) >= limits.waiting
+  async function add(request, who) {
+    const sent = await body(request, limits.photoBytes * 1.4 + 4000)
+    const { photo: picture, ...rest } = Object(sent)
+    const q = tidyWish(rest),
+      spot = readSpot(rest.at)
+    if (!q.wish || !spot || JSON.stringify(rest).length > 4000) return sorry(400, 'Write something first.')
+    const photo = picture && cleanJpeg(fromText(String(picture)))
+    if (picture && (!photo || photo.bytes.length > limits.photoBytes || Math.max(photo.wide, photo.tall) > limits.photoSide))
+      return sorry(400, 'This photo did not work. Try another one.')
+    await forget()
+    if ((await count('wishes WHERE who = ?', who)) >= limits.perDay)
+      return sorry(429, 'That’s enough messages for one day. Come back tomorrow.')
+    if (await crowded()) return sorry(503, tooMany)
+    if (photo && (await count('photos JOIN wishes ON wishes.id = photos.wish WHERE wishes.who = ?', who)) >= limits.photosPerDay)
+      return sorry(429, 'That’s enough photos for one day. Send this one tomorrow, or only the words.')
+    if (photo && (await count('photos')) >= limits.photos) return sorry(503, 'There is no room for more photos right now. Send only the words.')
+    const id = 'w_' + code(10),
+      lock = code(24)
+    await db.run(
+      "INSERT INTO wishes (id, wish, name, place, at, state, made, decided, lock, who) VALUES (?, ?, ?, ?, ?, 'waiting', ?, 0, ?, ?)",
+      ...[id, q.wish, q.name, q.place, packSpot(spot).join(','), now(), await digest(lock), who],
+    )
+    if (photo)
+      try {
+        await db.run('INSERT INTO photos (wish, data, wide, tall) VALUES (?, ?, ?, ?)', id, toText(photo.bytes), photo.wide, photo.tall)
+      } catch (error) {
+        // The writer sends it again, so do not keep half of it.
+        await db.run('DELETE FROM wishes WHERE id = ?', id)
+        throw error
+      }
+    // Only this answer carries the lock. It lets the writer remove the wish.
+    return json({ id, lock }, 201)
+  }
+  async function read(id) {
+    const [q] = await db.all(
+      "SELECT id, wishes.wish, name, place, at, wide, tall FROM wishes LEFT JOIN photos ON photos.wish = wishes.id WHERE id = ? AND state = 'shown'",
+      id,
+    )
+    if (!q) return sorry(404, 'This message is not in the city.')
+    const { wide, tall, ...words } = q
+    return json({ ...words, at: q.at.split(',').map(Number), ...(wide ? { photo: [wide, tall] } : {}) })
+  }
+  // A photo is for everybody once its message has a yes. Before that only the
+  // writer and the person who decides can see it.
+  async function photo(id, request, always) {
+    const lock = await digest(request.headers.get('x-wish-lock') || '')
+    const [q] = await db.all('SELECT data, state, lock FROM photos JOIN wishes ON wishes.id = photos.wish WHERE wishes.id = ?', id)
+    if (!q || !(always || q.state === 'shown' || q.lock === lock)) return sorry(404, 'This photo is not in the city.')
+    return new Response(fromText(q.data), {
+      headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': q.state === 'shown' && !always ? 'public, max-age=300' : 'no-store' },
+    })
+  }
+  const isShown = async (id) => !!builtIn(id) || !!(await count("wishes WHERE id = ? AND state = 'shown'", id))
+  // A friend can answer from a link before the message itself has its yes.
+  const isHere = async (id) => !!builtIn(id) || !!(await count("wishes WHERE id = ? AND state <> 'refused'", id))
+  // The hearts under a message, and what people said, the oldest first.
+  async function talk(id) {
+    const rows = await db.all("SELECT id, words, name FROM comments WHERE wish = ? AND state = 'shown' ORDER BY made DESC, id LIMIT ?", id, limits.comments)
+    return { hearts: Number(await count('hearts WHERE wish = ?', id)), comments: rows.reverse() }
+  }
+  const comments = async (id) => ((await isShown(id)) ? json(await talk(id)) : sorry(404, 'This message is not in the city.'))
+  // The same for all of one player's own messages, in one question.
+  async function news(url) {
+    const ids = [...new Set((url.searchParams.get('of') || '').split(',').filter(wishId))].slice(0, limits.news)
+    const found = []
+    for (const id of ids) if (await isShown(id)) found.push([id, await talk(id)])
+    return json(found)
+  }
+  // One heart from each browser. Only a code made for this one message is kept,
+  // so nobody can see what else the same person liked.
+  async function heart(wish, request, who) {
+    const { me, on } = Object(await body(request))
+    if (!/^[0-9a-z]{16,40}$/.test(me)) return sorry(400, 'Unknown choice')
+    if (!(await isHere(wish))) return sorry(404, 'This message is not in the city any more.')
+    const from = (await digest([salt, wish, me].join(' '))).slice(0, 24)
+    if (on === false) await db.run('DELETE FROM hearts WHERE wish = ? AND me = ?', wish, from)
+    else {
+      if ((await count('hearts WHERE who = ?', who)) >= limits.heartsPerDay) return sorry(429, 'That’s enough hearts for one day. Come back tomorrow.')
+      await db.run('INSERT OR IGNORE INTO hearts (wish, me, made, who) VALUES (?, ?, ?, ?)', wish, from, now(), who)
+    }
+    return json({ hearts: Number(await count('hearts WHERE wish = ?', wish)) })
+  }
+  async function comment(wish, request, who) {
+    const q = tidyComment(await body(request))
+    if (!q.words) return sorry(400, 'Write something first.')
+    if (!(await isHere(wish))) return sorry(404, 'This message is not in the city any more.')
+    await forget()
+    if ((await count('comments WHERE who = ?', who)) >= limits.commentsPerDay)
+      return sorry(429, 'That’s enough comments for one day. Come back tomorrow.')
+    if (await crowded()) return sorry(503, tooMany)
+    const id = 'c_' + code(10),
+      lock = code(24)
+    await db.run(
+      "INSERT INTO comments (id, wish, words, name, state, made, decided, lock, who) VALUES (?, ?, ?, ?, 'waiting', ?, 0, ?, ?)",
+      ...[id, wish, q.words, q.name, now(), await digest(lock), who],
+    )
+    return json({ id, lock }, 201)
+  }
+  async function remove(id, request) {
+    const lock = await digest(request.headers.get('x-wish-lock') || '')
+    if (commentId(id))
+      return (await db.run('DELETE FROM comments WHERE id = ? AND lock = ?', id, lock)) ? json({ removed: true }) : sorry(404, 'This comment is not in the city.')
+    if (!(await db.run('DELETE FROM wishes WHERE id = ? AND lock = ?', id, lock))) return sorry(404, 'This message is not in the city.')
+    for (const table of ['reports', 'comments', 'hearts', 'photos']) await db.run(`DELETE FROM ${table} WHERE wish = ?`, id)
+    pins = null
+    return json({ removed: true })
+  }
+  async function report(id, who) {
+    if (!(await count("wishes WHERE id = ? AND state = 'shown'", id))) return sorry(404, 'This message is not in the city.')
+    await db.run('INSERT OR IGNORE INTO reports (wish, who) VALUES (?, ?)', id, who)
+    const enough = (await count('photos WHERE wish = ?', id)) ? limits.photoReports : limits.reports
+    if ((await count('reports WHERE wish = ?', id)) >= enough) {
+      await db.run("UPDATE wishes SET state = 'waiting' WHERE id = ?", id)
+      pins = null
+    }
+    return json({ reported: true })
+  }
+
+  const allowed = async (request) => {
+    const sent = (request.headers.get('authorization') || '').replace(/^Bearer /, '')
+    // Comparing digests takes the same time for every wrong key.
+    return (await digest(salt + sent)) === (await digest(salt + key))
+  }
+  async function review(url) {
+    const state = states.includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'waiting'
+    const wishes = await db.all(
+      `SELECT id, wish, name, place, made, (SELECT COUNT(*) FROM reports WHERE wish = wishes.id) AS reports, '' AS under, '' AS about,
+         EXISTS (SELECT 1 FROM photos WHERE wish = wishes.id) AS photo
+       FROM wishes WHERE state = ?
+       UNION ALL
+       SELECT c.id, c.words, c.name, COALESCE(w.place, ''), c.made, 0, c.wish, COALESCE(w.wish, ''), 0
+       FROM comments c LEFT JOIN wishes w ON w.id = c.wish WHERE c.state = ?
+       ORDER BY reports DESC, made ${state === 'waiting' ? 'ASC' : 'DESC'} LIMIT 50`,
+      ...[state, state],
+    )
+    // A comment makes sense only next to the message it answers.
+    for (const q of wishes) if (q.under) q.about ||= builtIn(q.under)
+    const counts = { waiting: 0, shown: 0, refused: 0 }
+    for (const table of ['wishes', 'comments'])
+      for (const q of await db.all(`SELECT state, COUNT(*) AS n FROM ${table} GROUP BY state`)) counts[q.state] += Number(q.n)
+    return json({ wishes, counts })
+  }
+  async function decide(id, request) {
+    const state = (await body(request))?.state
+    if (!states.includes(state)) return sorry(400, 'Unknown choice')
+    const table = commentId(id) ? 'comments' : 'wishes'
+    if (!(await db.run(`UPDATE ${table} SET state = ?, decided = ? WHERE id = ?`, state, now(), id))) return sorry(404, 'Its writer removed this message.')
+    if (state !== 'waiting') await db.run('DELETE FROM reports WHERE wish = ?', id)
+    pins = null
+    return json({ state })
+  }
+
+  async function answer(request, path, ip) {
+    const [first = '', second = '', extra] = path.split('/'),
+      method = request.method
+    if (extra !== undefined && !(first === 'approve' && extra === 'photo')) return sorry(404, 'Nothing here')
+    if (first === 'approve' && !second && method === 'GET') return approvePage(code(24))
+    await setup()
+    if (first === 'approve') {
+      if (!(await allowed(request))) return sorry(401, 'That key is not right.')
+      if (extra) return wishId(second) && method === 'GET' ? photo(second, request, true) : sorry(404, 'Nothing here')
+      if (second === 'list' && method === 'GET') return review(new URL(request.url))
+      if ((wishId(second) || commentId(second)) && method === 'POST') return decide(second, request)
+      return sorry(404, 'Nothing here')
+    }
+    // The address itself is never stored, only a code that changes every day.
+    const who = async () => (await digest([salt, Math.floor(now() / day), connection(ip)].join(' '))).slice(0, 24)
+    if (!first && method === 'GET') return list()
+    if (!first && method === 'POST') return add(request, await who())
+    if (wishId(first) && !second && method === 'GET') return read(first)
+    if ((wishId(first) || commentId(first)) && !second && method === 'DELETE') return remove(first, request)
+    if (wishId(first) && second === 'report' && method === 'POST') return report(first, await who())
+    if (first === 'news' && !second && method === 'GET') return news(new URL(request.url))
+    if (wishId(first) && second === 'photo' && method === 'GET') return photo(first, request)
+    if (wishId(first) && second === 'heart' && method === 'POST') return heart(first, request, await who())
+    if (wishId(first) && second === 'comments' && method === 'GET') return comments(first)
+    if (wishId(first) && second === 'comments' && method === 'POST') return comment(first, request, await who())
+    return sorry(404, 'Nothing here')
+  }
+  // `path` is what follows the server's own address, without the first slash.
+  return async function handle(request, path, ip = '') {
+    let response
+    try {
+      response =
+        request.method === 'OPTIONS'
+          ? new Response(null, {
+              status: 204,
+              headers: { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'content-type, x-wish-lock', 'access-control-max-age': '86400' },
+            })
+          : await answer(request, path, ip)
+    } catch (error) {
+      console.error(error)
+      response = sorry(500, 'Something went wrong. Try again.')
+    }
+    // The game may live at another address. The approval page may not.
+    if (!path.startsWith('approve')) response.headers.set('access-control-allow-origin', '*')
+    return response
+  }
+}

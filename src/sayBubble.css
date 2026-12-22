@@ -1,0 +1,500 @@
+#sayBubble {
+  --paper: #fff;
+  --ink: #17202b;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 13px 18px 15px;
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--paper);
+  filter: drop-shadow(0 5px 16px #0b131e70);
+  transform-origin: calc(50% + var(--tail, 0px)) calc(100% + 16px);
+  pointer-events: auto;
+  text-align: left;
+}
+#sayBubble[data-kind='mine'] {
+  --paper: var(--gold);
+}
+#sayBubble.behind {
+  visibility: hidden;
+}
+/* The tail points at the place, or at the person who is speaking. */
+#sayBubble::after {
+  content: '';
+  position: absolute;
+  left: calc(50% + var(--tail, 0px) - 15px);
+  top: calc(100% - 2px);
+  width: 30px;
+  height: 20px;
+  background: var(--paper);
+  clip-path: path('M0 0H30C28 8 22 15 13 20C14 12 9 5 0 0Z');
+}
+#sayBubble header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px -4px;
+  font-size: 13px;
+}
+#sayBubble header i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #fff;
+  background: #7443d6;
+  font-style: normal;
+  font-weight: 800;
+}
+#sayBubble[data-kind='mine'] header i {
+  color: var(--gold);
+  background: var(--ink);
+}
+#sayBubble header b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 750;
+}
+#sayBubble p {
+  margin: 0;
+  font: 700 21px/1.32 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+#sayBubble p.also {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: #505c69;
+}
+#sayBubble p.state {
+  margin-top: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#sayBubble p.state:empty {
+  display: none;
+}
+#sayBubble footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+}
+#sayBubble footer button {
+  min-height: 36px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--ink);
+  background: #17202b17;
+  font-size: 13.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+#sayBubble footer button.primary {
+  color: #fff;
+  background: var(--ink);
+}
+#sayBubble footer button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+#sayBubble footer .tool {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+#sayBubble footer .tool svg {
+  width: 20px;
+  height: 20px;
+}
+/* Delete and Report keep away from the button people press most. */
+#sayBubble footer :is([data-remove], [data-report]) {
+  margin-left: auto;
+  background: none;
+}
+/* The question keeps the width the bubble has. */
+#sayBubble footer.sure {
+  width: 0;
+  min-width: 100%;
+}
+#sayBubble footer.sure b {
+  flex: 1 1 auto;
+  font-size: 14px;
+  font-weight: 700;
+}
+#sayBubble footer.sure [data-yes] {
+  background: #b3152c;
+}
+/* From a few steps away you only read. The buttons come when you stand there. */
+#sayBubble.far footer,
+#sayBubble footer[hidden] {
+  display: none;
+}
+/* Somebody is about to say something. */
+#sayBubble .dots {
+  display: flex;
+  gap: 6px;
+  padding: 6px 3px 3px;
+}
+#sayBubble .dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #7443d6;
+  animation: sayDots 0.9s ease-in-out infinite;
+}
+#sayBubble .dots i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+#sayBubble .dots i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+@keyframes sayDots {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+/* Writing: the bubble itself is the page. */
+#sayBubble.writing {
+  width: min(360px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 16px 14px 12px 20px;
+}
+#sayBubble :is(textarea, input) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  caret-color: #7443d6;
+  background: none;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#sayBubble textarea {
+  min-height: 1.32em;
+  max-height: 34vh;
+  padding-right: 6px;
+  font: 700 22px/1.32 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  overflow: hidden;
+}
+#sayBubble :is(textarea, input)::placeholder {
+  color: #6b5514;
+  opacity: 1;
+}
+#sayBubble textarea::placeholder {
+  font-weight: 600;
+}
+#sayBubble.writing footer {
+  flex-wrap: nowrap;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1.5px solid #17202b24;
+}
+#sayBubble.writing input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  /* Below 16px iOS zooms the page when a field gets focus. */
+  font: 600 16px/1.3 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+}
+#sayBubble.writing output {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #6b5514;
+  font-variant-numeric: tabular-nums;
+}
+#sayBubble.writing .send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--gold);
+  background: var(--ink);
+  transition:
+    transform 0.2s cubic-bezier(0.3, 1.6, 0.6, 1),
+    opacity 0.2s;
+}
+#sayBubble.writing .send svg {
+  width: 22px;
+  height: 22px;
+}
+#sayBubble.writing:not(.ready) .send {
+  opacity: 0.38;
+  transform: scale(0.86);
+}
+#sayBubble.sending {
+  opacity: 0.75;
+}
+/* A first line to start from, and what happens to it. */
+#sayHelp {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--pad) + var(--keyboard, 0px));
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(640px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  text-align: center;
+}
+/* A column for each language. */
+#sayHelp div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  gap: 8px;
+}
+#sayHelp button {
+  min-height: 40px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 20px;
+  color: #17202b;
+  background: #fffaf0;
+  font: 700 14.5px/1.2 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  box-shadow: 0 3px 12px #0b131e55;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#sayHelp button:is(:hover, :focus-visible) {
+  background: var(--gold);
+}
+#sayHelp.typed div {
+  display: none;
+}
+/* Little room, or a keyboard on the screen: one row to swipe. */
+@media (max-width: 670px), (max-height: 500px) {
+  #sayHelp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  #sayHelp div {
+    grid-template-rows: auto;
+    justify-content: start;
+    justify-self: stretch;
+    margin: 0 -12px;
+    padding: 4px 12px 10px;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+}
+#sayHelp p {
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 14px;
+  color: #fffaf0;
+  background: #0f161dd9;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+/* Nothing else asks for attention while you write. */
+#hud.saying :is(#mission, #status, #marker, #miniarea, #actions, #hints, #toast, #prompt, #touch, #contact, #buildingGuide) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s;
+}
+@media (max-width: 670px) {
+  #sayBubble:not(.writing) {
+    max-width: min(310px, calc(100vw - 24px));
+  }
+  #sayBubble p {
+    font-size: 18px;
+  }
+  #sayHelp button {
+    padding: 0 13px;
+    font-size: 13.5px;
+  }
+  #sayHelp p {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sayBubble .dots i {
+    animation: none;
+  }
+}
+/* A heart in the corner of every message. */
+#sayBubble .heart {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 40px;
+  min-height: 36px;
+  margin: -4px -8px -4px auto;
+  padding: 0 9px;
+  justify-content: center;
+  border: 0;
+  border-radius: 18px;
+  color: var(--ink);
+  background: none;
+  font: 750 14px/1 'Inter Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+#sayBubble span.heart {
+  cursor: default;
+}
+#sayBubble .heart[hidden] {
+  display: none;
+}
+#sayBubble .heart > svg {
+  width: 23px;
+  height: 23px;
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 2;
+  transition:
+    transform 0.3s cubic-bezier(0.3, 1.9, 0.5, 1),
+    fill 0.15s;
+}
+#sayBubble .heart b:empty {
+  display: none;
+}
+#sayBubble .heart.on > svg {
+  fill: #e8294f;
+  stroke: #e8294f;
+}
+#sayBubble button.heart.on > svg {
+  transform: scale(1.12);
+}
+#sayBubble button.heart:active > svg {
+  transform: scale(0.8);
+}
+#sayBubble button.heart:is(:hover, :focus-visible) {
+  background: #17202b12;
+  outline: 0;
+}
+#sayBubble button.heart:focus-visible {
+  outline: 2px solid var(--ink);
+}
+#sayBubble .heart .flying {
+  position: absolute;
+  left: 9px;
+  top: 6px;
+  display: block;
+  width: 23px;
+  height: 23px;
+  background: none;
+  pointer-events: none;
+}
+#sayBubble .heart .flying svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #e8294f;
+}
+/* A photo somebody left with their words. */
+#sayBubble .photo {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px 0 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #17202b14;
+  cursor: zoom-in;
+}
+#sayBubble .photo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(230px, 30dvh);
+}
+#sayBubble .photo:focus-visible {
+  outline: 3px solid #7443d6;
+  outline-offset: 2px;
+}
+/* With a phone keyboard open there is no room for it. */
+@media (max-height: 760px) {
+  #sayBubble.typing .photo {
+    display: none;
+  }
+}
+#sayBubble .added {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 10px;
+}
+#sayBubble .added[hidden] {
+  display: none;
+}
+#sayBubble .added img {
+  display: block;
+  max-width: 100%;
+  max-height: min(150px, 20dvh);
+  border-radius: 12px;
+}
+#sayBubble .added button {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #17202bd0;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+#sayBubble.writing .addPhoto {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-left: -8px;
+  padding: 0;
+  border-radius: 50%;
+  background: #17202b17;
+}
+#sayBubble.writing .addPhoto svg {
+  width: 23px;
+  height: 23px;
+}
+#sayBubble.writing input[type='file'] {
+  display: none;
+}

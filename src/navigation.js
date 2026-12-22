@@ -1,0 +1,1303 @@
+import { taps } from './invitations.js'
+import { arabkirArea, arabkirNote } from './sites.js'
+import { courtLeg } from './courtAccess.js'
+import { streetWalks } from './streetStudy.js'
+import { passageStops } from './passageGuide.js'
+import { yardStops } from './yardGuide.js'
+import { southwestStops } from './southwestPlan.js'
+import { downtownStops } from './downtownPlan.js'
+import { notebookStop, notebookWalk, myHotel } from './nalbandyanPlan.js'
+import { inStonePark } from './khachkarPlan.js'
+import { quarterLeg, quarterStops, quarterName } from './marketQuarter.js'
+import { komitas } from './komitasPlan.js'
+import { pushkin } from './pushkinPlan.js'
+import { teryan } from './teryanPlan.js'
+import { arnoStop, pianoWalk } from './babajanyanPlan.js'
+import { rails, portals } from './railwayPlan.js'
+function drawRail(c) {
+  c.save()
+  line(c, rails, '#252934', 3.7)
+  c.setLineDash([4, 4])
+  line(c, rails, '#e9c48e', 2.55)
+  line(
+    c,
+    portals.map((p) => p.origin),
+    '#8fd7c5',
+    2.2,
+  )
+  c.restore()
+}
+import { hillLabel } from './westPlan.js'
+import { listeningPoint, ticketWindow } from './printPlan.js'
+import pressData from './southernWalls.json' with { type: 'json' }
+import ridgeData from './norkWalls.json' with { type: 'json' }
+import yardData from './noragyughEdges.json' with { type: 'json' }
+import {
+  at as onSquare,
+  kerb as zodiacRim,
+  paving,
+  chess as giantBoard,
+  stars,
+  toTashir,
+} from './aznavourPlan.js'
+import { addressViews } from './innerHomes.js'
+import aznavourSurvey from './aznavourSurvey.json' with { type: 'json' }
+import { churchName } from './cathedralPlan.js'
+import riverGrade from './gorgeGrade.json' with { type: 'json' }
+import { shore, onVictory, inGorge, araratStep } from './gorgePlan.js'
+import { garden as alley, pools } from './shahumyanPlan.js'
+import { tashirEntrances, galleryWalk } from './tashirPlan.js'
+import {
+  clay,
+  clayCourts,
+  lawns,
+  pyunik,
+  pyunikPenalty,
+  sportsGround,
+  end as pyEnd,
+  side as pySide,
+} from './pyunikPlan.js'
+import { practice, byPitch, training, halfLength, halfWidth } from './academyPlan.js'
+import { onPitch, stadiumSite } from './eastPlan.js'
+import { metroVisits } from './metroPlan.js'
+import { nearMetro, courtSite, metroFlights, petalPoint, pointOnFlight } from './metroCourt.js'
+function eastMap(c) {
+  c.save()
+  c.translate(alley.origin.x, alley.origin.z)
+  c.rotate(alley.angle)
+  c.fillStyle = '#479fc4'
+  for (const { x, z, w, d } of pools) c.fillRect(x - w / 2, z - d / 2, w, d)
+  c.restore()
+  c.save()
+  c.translate(clay.origin.x, clay.origin.z)
+  c.rotate(clay.angle)
+  for (const { x, z } of clayCourts) {
+    c.fillStyle = '#b16d4a'
+    c.fillRect(x - 10.1, z - 19.2, 20.2, 38.4)
+    c.strokeStyle = '#edd8c7'
+    c.lineWidth = 0.55
+    c.strokeRect(x - 5.485, z - 11.885, 10.97, 23.77)
+  }
+  c.restore()
+  for (const [site, a, b] of [
+    [training, halfLength, halfWidth],
+    [pyunik, pyEnd, pySide],
+    ...lawns.map(([q, w, d]) => [q, w / 2, d / 2]),
+  ]) {
+    c.save()
+    c.translate(site.origin.x, site.origin.z)
+    c.rotate(site.angle)
+    c.fillStyle = '#448558'
+    c.fillRect(-a, -b, a * 2, b * 2)
+    if (site === pyunik || site === training) {
+      c.lineWidth = 0.83
+      c.strokeStyle = '#bbcfb5'
+      c.strokeRect(-a, -b, a * 2, b * 2)
+      c.beginPath()
+      c.arc(0, 0, 9.15, 0, 2 * Math.PI)
+      c.moveTo(0, -b)
+      c.lineTo(0, b)
+      c.stroke()
+    }
+    c.restore()
+  }
+  c.save()
+  c.translate(stadiumSite.origin.x, stadiumSite.origin.z)
+  c.rotate(stadiumSite.angle)
+  c.fillStyle = '#468769'
+  c.fillRect(-52.5, -114, 105, 68)
+  c.lineWidth = 1.03
+  c.strokeStyle = '#acc6ac'
+  c.strokeRect(-52.5, -114, 105, 68)
+  c.beginPath()
+  c.arc(0, -80, 9.15, 0, 2 * Math.PI)
+  c.stroke()
+  c.restore()
+  c.save()
+  c.translate(courtSite.origin.x, courtSite.origin.z)
+  c.rotate(courtSite.angle)
+  c.fillStyle = '#458fba'
+  c.strokeStyle = '#d7b5a0'
+  c.lineWidth = 1.31
+  c.beginPath()
+  for (let j = 0; j < 8; j++) for (let k = 0; k <= 10; k++) c.lineTo(...petalPoint(j, k / 10))
+  c.closePath()
+  c.fill()
+  c.stroke()
+  for (const q of metroFlights) {
+    c.lineWidth = q.half * 2
+    c.beginPath()
+    c.moveTo(q.x, q.z)
+    c.lineTo(...pointOnFlight(q, q.length))
+    c.stroke()
+  }
+  c.restore()
+}
+import { inMarket, marketLeg } from './vernissagePlan.js'
+import { museumName } from './matenadaranPlan.js'
+import shopWalks from './shopWalks.json' with { type: 'json' }
+import { addressIndex, key as addressKey } from './address.js'
+import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
+import { hill, onSteps, siteName, localShops } from './sites.js'
+import { tashirStop, avenueNames, placeName, avenuePoint, avenueCoords } from './northPlan.js'
+import { plazaPoint, destinations } from './republicPlan.js'
+import {
+  streets,
+  east,
+  south,
+  pins,
+  abovyan,
+  isahakyan,
+  boulevard,
+  mashtots,
+  vernissage,
+  tumanyan,
+  sayatNova,
+  tigran,
+  khorenatsi,
+  kond,
+  saryan,
+  nalbandyan,
+  hanra,
+  charents,
+  ringWalk,
+  campus,
+  kingPap,
+  shahumyan,
+  artsWalk,
+  moskovyan,
+  gorge,
+  cathedral,
+  aznavour,
+  kilikia,
+  nork,
+  arshak,
+  kozern,
+  narDos,
+  kogh,
+  railTour,
+  westTour,
+  distance,
+  size,
+  insidePolygon,
+} from './streets.js'
+import { cardDots, cardStops } from './cityCards.js'
+const gold = '#ffcb55'
+function line(c, path, color, width, fill = false) {
+  c.beginPath()
+  for (const a of path) c.lineTo(a.x, a.z)
+  c.lineJoin = 'round'
+  c.lineCap = 'round'
+  if (fill) {
+    c.fillStyle = color
+    c.fill()
+  } else {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke()
+  }
+}
+// Tiny directional chevrons on one-way streets, separate from the GPS trail.
+function chevrons(c, items, scale) {
+  if (scale < 1.02) return
+  c.beginPath()
+  for (const item of items) {
+    if (item.type !== 'road' || !item.one || item.w < 4.5) continue
+    for (let i = 1; i < item.pts.length; i++) {
+      const a = item.pts[i - 1],
+        b = item.pts[i],
+        d = distance(a, b)
+      if (d * scale < 27) continue
+      const dx = (b.x - a.x) / d,
+        dz = (b.z - a.z) / d
+      const r = Math.min(item.w * 0.3, 4.4 / scale)
+      for (let step = Math.min(28, d / 2); step < d - 5; step += 59) {
+        const x = a.x + dx * step,
+          z = a.z + dz * step
+        c.moveTo(x - dz * r - dx * r, z + dx * r - dz * r)
+        c.lineTo(x + dx * r, z + dz * r)
+        c.lineTo(x + dz * r - dx * r, z - dx * r - dz * r)
+      }
+    }
+  }
+  c.lineWidth = 1.37 / scale
+  c.strokeStyle = '#30414c'
+  c.stroke()
+}
+function dot(c, q, color, r) {
+  c.beginPath()
+  c.arc(q.x, q.z, r, 0, Math.PI * 2)
+  c.fillStyle = color
+  c.fill()
+  c.strokeStyle = '#16202d'
+  c.lineWidth = r * 0.3
+  c.stroke()
+}
+function arrow(c, p, yaw, k) {
+  c.translate(p.x, p.z)
+  c.rotate(yaw)
+  c.scale(k, k)
+  c.beginPath()
+  c.moveTo(0, -17)
+  c.lineTo(12, 12)
+  c.lineTo(0, 7)
+  c.lineTo(-12, 12)
+  c.closePath()
+  c.fillStyle = '#fff'
+  c.strokeStyle = '#172635'
+  c.lineWidth = 3
+  c.stroke()
+  c.fill()
+}
+const streetName = ({ edge: { street } }) =>
+  street.en === 'Sayat Nova deadstreet' ? 'Sayat-Nova Lane' : street.en || street.hy || 'Access road'
+const squarePaving = paving.map(([x, z]) => onSquare(x, z))
+function plazaMap(c, scale) {
+  line(c, squarePaving, '#675b50', 0, true)
+  line(c, zodiacRim, '#458caa', 0, true)
+  if (scale < 3) return
+  for (const s of stars) dot(c, s, '#dfc688', 0.574)
+  c.save()
+  c.translate(giantBoard.origin.x, giantBoard.origin.z)
+  c.rotate(giantBoard.angle)
+  for (let j = 0; j < 8; j++)
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = (i + j) % 2 ? '#333236' : '#dbcbaa'
+      c.fillRect((i - 4) * 0.67, (j - 4) * 0.67, 0.688, 0.688)
+    }
+  c.restore()
+}
+function openWalk(streets, p, end) {
+  const d = distance(p, end)
+  if (d > 160) return false
+  if (d < 1) return true
+  const eye = { x: p.x, y: (p.y || 0) + 1.2, z: p.z }
+  const dir = { x: (end.x - p.x) / d, y: 0, z: (end.z - p.z) / d }
+  if (streets.rayDistance(eye, dir, d) < d - 0.5) return false
+  // Go round the lakes and pools.
+  for (let k = 0; k < d; k += 3) if (streets.solid(p.x + dir.x * k, p.z + dir.z * k, p.y)) return false
+  return true
+}
+function routeTo(p, stop, driving) {
+  if (stop.courtRoute && !driving) {
+    const path = stop.tour ? walkingLeg(p, stop.drop, stop.walk) : courtLeg(p, stop.walk, streets)
+    if (path) return path
+  }
+  const stairs = onSteps(p.x, p.z)
+  if (stairs) {
+    const side = Math.sign(stairs.x || -1)
+    const foot = hill.world(side * 20.45, 4)
+    const guide = [hill.world(side * 20.45, stairs.z), foot]
+    return [...guide, ...routeTo(foot, stop, driving)]
+  }
+  if (!stop.walk) return roadTrip(streets, p, stop)
+  const end = stop.walk.at(-1)
+  // A hidden card can stand on a square or in a park. Walk straight to it when
+  // no building is in the way, and use the streets in both directions.
+  if (stop.card && !driving) {
+    if (openWalk(streets, p, end)) return [p, end]
+    const foot = streets.route(p, stop.drop, true)
+    return foot.length ? [...foot, end] : []
+  }
+  if (!driving && end === notebookStop.lookout) {
+    const route = walkingLeg(p, myHotel.walk.at(-1), notebookWalk)
+    if (route) return route
+  }
+  if (!driving && end === arnoStop.lookout) {
+    const path = pianoWalk(streets, p)
+    if (path) return path
+  }
+  if (stop.gallery || end === tashirStop.walk.at(-1)) {
+    const direct = galleryWalk(p, end)
+    if (direct) return direct
+    if (end === toTashir.walk.at(-1)) {
+      const foot = walkingLeg(p, toTashir.curb, toTashir.walk)
+      if (foot) return [p, ...foot.slice(1)]
+    }
+  }
+  if (stop.tour === 'Walk the square') {
+    const back = [...toTashir.walk].reverse()
+    const foot = walkingLeg(p, back[0], back)
+    if (foot && distance(p, toTashir.curb) > 7) return [p, ...foot.slice(1), ...stop.walk.slice(1)]
+  }
+  if (stop.market && stop.craft !== 'saryan') {
+    const aisle = quarterStops.some((s) => s.lookout === end) ? quarterLeg(p, end) : marketLeg(p, end)
+    if (aisle) return aisle
+  }
+  if (end.visit) {
+    const approach = walkingLeg(p, stop.drop, stop.walk)
+    if (approach) return approach
+  }
+  const [u, v] = avenueCoords(p),
+    [x, z] = avenueCoords(end)
+  // If already walking along the promenade, follow its clear side past
+  // the glass entrances without backtracking to a vehicle drop-off.
+  if (u >= 3.4 && u < 13.6 && v >= 73 && v < 551 && x > 0 && x < 23 && z >= 100 && z < 545) {
+    if (Math.abs(z - v) < 8) return [end]
+    return [avenuePoint(5.7, v), avenuePoint(5.7, z), end]
+  }
+  if (
+    (!end.visit || stop.walk.length === 1) &&
+    distance(p, end) < distance(stop.drop, end) &&
+    distance(p, end) < 29
+  )
+    return [p, end]
+  const leg = streets.route(p, stop.drop)
+  return leg.length ? [...leg, ...stop.walk] : []
+}
+export function navigation() {
+  const nearbyStops = [
+    ...tumanyan,
+    ...sayatNova,
+    ...tigran,
+    ...khorenatsi,
+    ...southwestStops,
+    ...downtownStops,
+    ...kond,
+    ...saryan,
+    ...nalbandyan,
+    ...hanra,
+    ...charents,
+    ...ringWalk,
+    ...campus,
+    ...kingPap,
+    ...shahumyan,
+    ...artsWalk.filter(q => !q.tour),
+    ...moskovyan,
+    ...gorge,
+    ...cathedral,
+    ...aznavour,
+    ...kilikia,
+    ...nork,
+    ...arshak,
+    ...kozern,
+    ...narDos,
+    ...teryan,
+    ...komitas,
+    ...pushkin,
+    ...kogh,
+    ...railTour,
+    ...westTour,
+  ]
+  let addresses, nearYards
+  let destination = null,
+    route = [],
+    guidance = null,
+    offRoute = false,
+    origin = null,
+    label = '',
+    last = null,
+    location = '',
+    local = [],
+    refresh = null
+  function select(q, name) {
+    guidance = null
+    destination = q
+    label = name
+    origin = null
+    last = null
+    route = []
+  }
+  function update(p, driving) {
+    if (!last || distance(last, p) > 3 || Math.abs(last.y - p.y) > 3) {
+      last = p.clone()
+      const valley = inGorge(p.x, p.z) && p.y < -4
+      const road = streets.nearest(p.x, p.z, !valley, p.y)
+      offRoute =
+        !destination?.courtRoute && road.d > 115 && streets.nearest(p.x, p.z).d > 115 && !onSteps(p.x, p.z)
+      const [x, z] = plazaPoint(p)
+      const nearby = pins.find((q) => q.id && distance(q, p) < 12)
+      location =
+        (nearMetro(p.x, p.z) && p.y < -0.23
+          ? p.y < -5.4
+            ? 'Lower courtyard'
+            : 'Republic Square Metro'
+          : null) ||
+        hillLabel(p) ||
+        (distance(p, pyunikPenalty) < 3.52 ? pyunikPenalty.name : sportsGround(p.x, p.z)) ||
+        (byPitch(p.x, p.z)
+          ? distance(practice, p) < 3.5
+            ? 'Academy penalty'
+            : 'Khoren Hovhannisyan Academy'
+          : null) ||
+        (onPitch(p.x, p.z)
+          ? distance(p, stadiumSite.world(41.5, -80)) < 3.2
+            ? 'Penalty spot'
+            : distance(p, stadiumSite.world(0, -80)) < 9.16
+              ? 'Centre circle'
+              : 'Republican Stadium'
+          : null) ||
+        nearbyStops.find((q) => distance(q, p) < 0.86)?.name ||
+        (distance(p, listeningPoint) < 22
+          ? 'Komitas Museum'
+          : distance(p, ticketWindow) < 18
+            ? 'Tashir Arena'
+            : '') ||
+        churchName(p.x, p.z) ||
+        (araratStep(p.x, p.z) > -Infinity ? 'ARARAT stairs' : '') ||
+        nearbyStops.find((q) => distance(q, p) < 3.38 || (q.cafe && distance(q.cafe, p) < 3.08))?.name ||
+        vernissage.find((q) => distance(q, p) < 3.05 || (q.cafe && distance(q.cafe, p) < 3.17))?.name ||
+        (inStonePark(p.x, p.z) ? 'Khachkar Park' : null) ||
+        quarterName(p) ||
+        (inMarket(p.x, p.z) ? 'Vernissage' : null) ||
+        boulevard.find((q) => distance(q, p) < 3.12)?.name ||
+        mashtots.find((q) => distance(q, p) < 3.5 || (q.cafe && distance(q.cafe, p) < 3.4))?.name ||
+        (valley && (!road.edge.street.en || onVictory(p.x, p.z, 15)) ? 'Hrazdan Gorge' : '') ||
+        museumName(p.x, p.z) ||
+        nearby?.name ||
+        isahakyan.find((q) => distance(q, p) < 1.25)?.name ||
+        abovyan.find((q) => distance(q, p) < 1.25)?.name ||
+        abovyan.find((q) => q.cafe && distance(q.cafe, p) < 3.3)?.name ||
+        streets.gardens.find((q) => insidePolygon(q.ring, p.x, p.z))?.name ||
+        (Math.hypot(p.x - east - 187, p.z - south + 1210) < 76
+          ? 'Victory Park · Monument'
+          : Math.hypot(p.x - east - 824, p.z - south + 1128) < 96
+            ? 'Mother Armenia'
+            : Math.hypot(p.x - east - 110, p.z - south - 212) < 12
+              ? 'Lavash · Tumanyan'
+              : '') ||
+        siteName(p) ||
+        localShops.find((s) => distance(s, p) < 5)?.name ||
+        placeName(p) ||
+        (Math.abs(x - 7) < 45 && z < -48 && z > -142
+          ? 'Singing Fountains'
+          : Math.abs(x) < 73 && Math.abs(z) < 48
+            ? 'Republic Square'
+            : distance(p, { x: east + 5, z: south - 28 }) < 49
+              ? 'Freedom Square'
+              : streetName(road))
+    }
+    const pending = destination?.via
+    if (pending?.length && (distance(p, pending[0]) < 32 || (p.z < pending[0].z - 120 && p.x < east + 730))) {
+      while (
+        pending.length &&
+        (distance(p, pending[0]) < 32 || (p.z < pending[0].z - 120 && p.x < east + 730))
+      )
+        pending.shift()
+      origin = null
+    }
+    const onPath =
+      (destination?.lookout === notebookStop.lookout && notebookWalk.includes(route[1])) ||
+      destination?.walk?.includes(route[1]) ||
+      (destination?.gallery && route.at(-1) === destination.walk.at(-1))
+    if (
+      destination &&
+      (!origin || distance(origin, p) > (destination.courtRoute ? 0.396 : onPath ? 1.25 : 7))
+    ) {
+      origin = p.clone()
+      route = routeTo(p, destination, driving)
+      guidance = nextTurn(route)
+      if (onSteps(p.x, p.z) && route.length) guidance.point = route[1]
+      if (
+        destination.walk?.at(-1)?.visit &&
+        (destination.walk.includes(route[1]) ||
+          (destination.lookout === notebookStop.lookout && notebookWalk.includes(route[1])) ||
+          (route[0] === p && route.length > 1))
+      ) {
+        guidance.point = route[1]
+        guidance.text = guidance.text.replace('↑  Follow gold', 'On foot')
+      } else if (destination.walk && distance(p, destination.drop) < 25) guidance.point = destination.walk[0]
+    }
+    return location
+  }
+  function radar(canvas, p, yaw, car, run) {
+    const c = canvas.getContext('2d'),
+      w = canvas.width,
+      scale = w / 197
+    if (!refresh || distance(refresh, p) > 33) {
+      const items = new Set(),
+        i = Math.floor(p.x / size),
+        j = Math.floor(p.z / size)
+      for (let a = i - 2; a <= i + 2; a++)
+        for (let b = j - 2; b <= j + 2; b++) for (const f of streets.features(a, b)) items.add(f)
+      local = [...items].filter((f) => f.pts.some((q) => distance(q, p) < 195))
+      refresh = p.clone()
+    }
+    c.save()
+    c.fillStyle = '#283743'
+    c.fillRect(0, 0, w, w)
+    c.translate(w / 2, w / 2)
+    c.rotate(-yaw)
+    c.scale(scale, scale)
+    c.translate(-p.x, -p.z)
+    for (const f of local)
+      if (f.type === 'block' || f.type === 'park')
+        line(c, f.pts, f.type === 'block' ? '#414e58' : f.w === 2 ? '#327aa5' : '#426b58', 0, true)
+    drawRail(c)
+    line(c, shore, '#378198', 13.7)
+    line(c, [avenuePoint(0, -12), avenuePoint(0, 551)], '#837a70', 21)
+    for (const f of local) if (f.type === 'road') line(c, f.pts, '#a0aab3', f.w)
+    if (!car || car !== p)
+      for (const f of local) if (f.type === 'path') line(c, f.pts, '#b9c5a8', Math.min(f.w, 1.45))
+    eastMap(c)
+    chevrons(c, local, scale)
+    for (const q of cardDots()) if (distance(q, p) < 125) dot(c, q, q.color, 3.6)
+    if (run) {
+      line(c, [p, ...run], gold, 2.4)
+      dot(c, run[0], gold, 4.5)
+    } else if (destination) {
+      line(c, [p, ...route], gold, 3.8)
+      dot(c, destination, gold, 6)
+    }
+    if (car !== p) dot(c, car, '#59e1e7', 4.5)
+    arrow(c, p, yaw, 1.44)
+    c.restore()
+  }
+  function open(panel, p, yaw, close, drive, story, driving) {
+    panel.innerHTML = `<article class="atlas">
+   <div class="atlasHead"><div><small>ԵՐԵՎԱՆ &nbsp; / &nbsp; ՔԱՐՏԵԶ</small><h1>Yerevan</h1></div>
+   <input list="roads" id="street" placeholder="Street, address or place…" aria-label="Find a street or place"><datalist id="roads"></datalist>
+   <button id="less" aria-label="Zoom out">−</button><button id="more" aria-label="Zoom in">+</button></div>
+   <div class="mapSurface"><canvas id="atlas" width="1680" height="822" aria-label="Select a road for a route"></canvas><span id="districtNote" hidden></span></div>
+   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
+   <div class="actions"><button class="primary" id="go">Set route</button><button id="visit" hidden>Visit on foot</button><button id="jump">Drive here</button><button id="clear">Clear route</button><button id="story">Story &amp; activities</button><button id="back">Resume</button></div>
+   <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a id="data" download="kentron.json">Map data</a> · <a id="riverData" href="#" download="gorgeGrade.json">River</a> · <a id="squareData" href="#" download="aznavourSurvey.json">Square</a> · <a id="yardData" href="#" download="noragyughEdges.json">Yards</a> · <a id="ridgeData" href="#" download="norkWalls.json">Nork</a> · <a id="pressData" href="#" download="southernWalls.json">South</a> · ODbL 1.0</footer></article>`
+    const get = (id) => panel.querySelector('#' + id)
+    get('data').href = window.bundleFiles?.['map/kentron.json'] || './map/kentron.json'
+    for (const [link, data] of [
+      ['yardData', yardData],
+      ['ridgeData', ridgeData],
+      ['pressData', pressData],
+      ['riverData', riverGrade],
+      ['squareData', aznavourSurvey],
+    ])
+      get(link).onclick = (e) => {
+        const file = new Blob([JSON.stringify(data)], { type: 'application/json' })
+        const url = URL.createObjectURL(file)
+        e.currentTarget.href = url
+        setTimeout(() => URL.revokeObjectURL(url), 30000)
+      }
+    const canvas = get('atlas'),
+      c = canvas.getContext('2d'),
+      w = canvas.width,
+      h = canvas.height
+    let q = destination || streets.nearest(p.x, p.z, !(inGorge(p.x, p.z) && p.y < -4), p.y),
+      name = destination ? label : streetName(q)
+    let x = p.x,
+      z = p.z,
+      scale = 0.35
+    let path = routeTo(p, q, driving)
+    const streetsByName = new Map()
+    for (const e of streets.edges) {
+      for (const key of [e.street.en, e.street.hy]) {
+        if (!key) continue
+        const older = streetsByName.get(key)
+        if (!older || distance(older.a, p) > distance(e.a, p)) streetsByName.set(key, e)
+      }
+    }
+    let choices = pins
+    nearYards ??= [...yardStops(streets), ...passageStops(streets), ...streetWalks()]
+    const localNames = new Map()
+    for (const d of [
+      ...pins,
+      ...destinations,
+      ...metroVisits,
+      ...avenueNames,
+      ...localShops,
+      ...isahakyan,
+      ...abovyan,
+      ...boulevard,
+      ...mashtots,
+      ...vernissage,
+      ...tumanyan,
+      ...sayatNova,
+      ...tigran,
+      ...khorenatsi,
+      ...southwestStops,
+      ...downtownStops,
+      ...kond,
+      ...saryan,
+      ...nalbandyan,
+      ...hanra,
+      ...charents,
+      ...ringWalk,
+      ...campus,
+      ...kingPap,
+      ...shahumyan,
+      ...artsWalk,
+      ...moskovyan,
+      ...gorge,
+      ...cathedral,
+      ...aznavour,
+      ...kilikia,
+      ...nork,
+      ...arshak,
+      ...tashirEntrances,
+      ...streets.gardens,
+      ...kozern,
+      ...narDos,
+      ...teryan,
+      ...komitas,
+      ...pushkin,
+      ...kogh,
+      ...railTour,
+      ...westTour,
+      ...nearYards,
+    ])
+      for (const name of [d.name, d.hy, ...(d.aliases || [])]) if (name) localNames.set(name, d)
+    const shopNames = new Map()
+    for (const [node, name, u, v, yaw, alias] of shopWalks) {
+      const p = { x: east + u, z: south + v, yaw, pitch: 0.04, visit: true }
+      const stop = { ...p, name, node, shopFront: true, walk: [p], guide: 'Street view' }
+      for (const label of [name, alias]) if (label && !localNames.has(label)) shopNames.set(label, stop)
+    }
+    for (const value of [...localNames.keys(), ...streetsByName.keys()].sort())
+      get('roads').append(new Option(value, value))
+    addresses ??= addressIndex(streets)
+    const homes = new Map(
+      [
+        ...addressViews(east, south),
+        ...pins,
+        ...abovyan,
+        ...boulevard,
+        ...mashtots,
+        ...vernissage,
+        ...tumanyan,
+        ...sayatNova,
+        ...tigran,
+        ...khorenatsi,
+        ...southwestStops,
+        ...downtownStops,
+        ...kond,
+        ...saryan,
+        ...nalbandyan,
+        ...hanra,
+        ...charents,
+        ...ringWalk,
+        ...campus,
+        ...kingPap,
+        ...shahumyan,
+        ...artsWalk,
+        ...moskovyan,
+        ...gorge,
+        ...cathedral,
+        ...aznavour,
+        ...kilikia,
+        ...nork,
+        ...arshak,
+        // Map each building ID to its primary stop, even when it has
+        // additional close-up views or a second stop inside the building.
+        ...kozern.slice().reverse(),
+        ...narDos.slice().reverse(),
+        ...teryan.slice().reverse(),
+        ...komitas.slice().reverse(),
+        ...pushkin.slice().reverse(),
+        ...kogh.slice().reverse(),
+        ...railTour.slice().reverse(),
+        ...westTour.slice().reverse(),
+        ...nearYards,
+      ]
+        .filter((pin) => pin.id)
+        .map((pin) => [pin.id, pin]),
+    )
+    get('street').oninput = () => {
+      get('roads')
+        .querySelectorAll('[data-house]')
+        .forEach((o) => o.remove())
+      const raw = get('street').value.trim(),
+        v = addressKey(raw)
+      if (v.length < 2) return
+      const seen = new Set()
+      for (const [key, entry] of addresses.matches) {
+        if (!key.startsWith(v) || seen.has(entry)) continue
+        const text = (/[ա-ֆԱ-Ֆ]/.test(raw) && entry.hy) || entry.name
+        const option = new Option(text, text)
+        option.dataset.house = '1'
+        get('roads').append(option)
+        seen.add(entry)
+        if (seen.size === 18) break
+      }
+      if (seen.size >= 18) return
+      for (const [name, shop] of shopNames) {
+        if (!addressKey(name).startsWith(v) || seen.has(shop)) continue
+        const option = new Option(name, name)
+        option.dataset.house = '1'
+        get('roads').append(option)
+        seen.add(shop)
+        if (seen.size >= 18) break
+      }
+    }
+    get('districtNote').textContent = arabkirNote
+    function paint() {
+      get('districtNote').hidden = !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
+      c.save()
+      c.fillStyle = '#101923'
+      c.fillRect(0, 0, w, h)
+      c.translate(w / 2, h / 2)
+      c.scale(scale, scale)
+      c.translate(-x, -z)
+      line(c, streets.outline, '#23323e', 0, true)
+      const items = new Set()
+      for (let i = Math.floor((x - w / 2 / scale) / size); i <= (x + w / 2 / scale) / size; i++)
+        for (let j = Math.floor((z - h / 2 / scale) / size); j <= (z + h / 2 / scale) / size; j++)
+          for (const f of streets.features(i, j)) items.add(f)
+      for (const f of items)
+        if (f.type === 'park' || (scale > 0.58 && f.type === 'block'))
+          line(c, f.pts, f.type === 'block' ? '#364753' : f.w === 2 ? '#347595' : '#35594d', 0, true)
+      drawRail(c)
+      line(c, shore, '#367f9c', 13.7)
+      line(c, [avenuePoint(0, -12), avenuePoint(0, 551)], '#9b8876', 21)
+      for (const f of items)
+        if (f.type === 'road') line(c, f.pts, f.en ? '#8799a9' : '#4d6270', Math.max(f.w, 1.8 / scale))
+      if (scale > 0.58)
+        for (const f of items) {
+          if (f.type === 'path') line(c, f.pts, '#9baf98', Math.max(0.85 / scale, Math.min(f.w, 2)))
+        }
+      eastMap(c)
+      if (scale > 0.65) plazaMap(c, scale)
+      chevrons(c, items, scale)
+      if(scale>1.85){
+        for(const tap of taps){
+          if(Math.abs(tap.x-x)*scale>w/2 || Math.abs(tap.z-z)*scale>h/2)continue
+          dot(c,tap,'#103850',9/scale)
+          dot(c,tap,'#6ae0fa',5.8/scale)
+        }
+      }
+      line(c, [p, ...path], gold, 7 / scale)
+      c.font = 'bold ' + 25 / scale + 'px "Inter Variable"'
+      c.lineWidth = 7 / scale
+      c.strokeStyle = '#101923'
+      c.fillStyle = '#fff'
+      const taken = []
+      for (const pin of choices) {
+        const px = (pin.x - x) * scale,
+          py = (pin.z - z) * scale
+        if (Math.abs(px) > w / 2 + 150 || Math.abs(py) > h / 2 + 24) continue
+        const width = c.measureText(pin.name).width * scale + 28
+        const hidden = taken.some(([u, v, r]) => Math.abs(py - v) < 34 && u < px + width && px < r)
+        if (hidden) {
+          dot(c, pin, '#65d4c6', 4 / scale)
+          continue
+        }
+        taken.push([px, py, px + width])
+        dot(c, pin, '#65d4c6', 9 / scale)
+        c.lineWidth = 7 / scale
+        c.strokeStyle = '#101923'
+        c.fillStyle = '#fff'
+        const args = [pin.name, pin.x + 16 / scale, pin.z + 7 / scale]
+        c.strokeText(...args)
+        c.fillText(...args)
+      }
+      dot(c, q, gold, 13 / scale)
+      arrow(c, p, yaw, 1.53 / scale)
+      c.restore()
+      const meters = path.reduce((n, v, i) => n + distance(v, i ? path[i - 1] : p), 0)
+      get('jump').textContent = q.driveIn
+        ? q.driveIn.label || 'Drive through arch'
+        : q.driveFrom
+          ? 'Drive under bridge'
+          : 'Drive here'
+      get('visit').textContent = q.tour || (q.climb ? 'Start climb' : 'Visit on foot')
+      get('visit').hidden = !q.walk?.at(-1)?.visit
+      get('go').disabled = !path.length
+      get('detail').textContent = [
+        name,
+        (q.drop || q).edge.street.hy,
+        q.marketOrder && (q.craft ? 'E to browse' : 'E to order'),
+        q.driveFrom && 'Follow the river to the southern bend',
+        q.climb &&
+          (name === 'ARARAT stairs'
+            ? 'Take the left staircase to the lookout'
+            : 'Follow the stairs to 100 Years'),
+        q.guide ||
+          (q.tour &&
+            (q.tour === 'Walk to the arena'
+              ? 'E at the main doors for the water show'
+              : q.tour === 'Walk to the museum'
+                ? 'Pass the pool on the left · E for the 1912 recording'
+                : q.tram
+                  ? q.tram === 'up'
+                    ? 'E at the kiosk under the circular roof'
+                    : 'E at the glass entrance'
+                  : q.tour === 'Walk the ridge'
+                    ? 'Follow the lane from No. 24 to the mountain view'
+                    : q.tour === 'Enter station'
+                      ? 'Go through the middle arch · E at the counter'
+                      : q.tour === 'Walk to Tashir'
+                        ? 'Turn at Pushkin · E at escalator 5'
+                        : q.tour === 'Walk the square'
+                          ? 'Find the film stars · E to collect five'
+                          : q.tour === 'Walk inside'
+                            ? 'Walk through the middle arch · E at a candle stand'
+                            : q.tour === 'Cross the bridge'
+                              ? 'Follow the south pavement towards NOY'
+                              : q.tour === 'Walk to the easels'
+                                ? 'Follow the west path to Saryan Park'
+                                : q.tour === 'Walk the garden'
+                                  ? 'Follow the pools · Y for lights'
+                                  : q.tour === 'Start descent'
+                                    ? 'Take the stairs to the fountain'
+                                    : 'Go through the west stand')),
+        q.lookout &&
+          q.atCounter &&
+          !q.guide &&
+          !q.tour &&
+          !q.climb &&
+          (q.books ? 'E to browse at the door' : 'E to order at the door'),
+        name === tashirStop.name && 'E by the glass canopy',
+        q.chess && 'E to play chess',
+        q.tram && !q.tour && 'E for the heritage ride',
+        q.shuttle && !q.tour && 'E for city shuttle',
+        q.hint
+          ? 'E to enter · ' + q.hint
+          : q.gallery &&
+            (q.lift ? 'E for the lift to Tashir Street' : 'E to descend · shops ahead on the left'),
+        !path.length
+          ? 'No through route from here'
+          : meters < 1000
+            ? Math.round(meters) + ' m'
+            : (meters / 1000).toFixed(1) + ' km',
+      ]
+        .filter(Boolean)
+        .join('   ·   ')
+    }
+    function choose(pos, title, recenter = false) {
+      if (pos.walk) {
+        const walk = pos.entrance ? (pos.viaView ? [pos.walk[0], pos.entrance] : [pos.entrance]) : pos.walk
+        const lookout = pos.entrance ? pos.walk[0] : pos.lookout
+        const anchor = pos.curb || (pos.id ? walk[0] : pos)
+        const drop =
+          pos.drop ||
+          streets.nearest(
+            anchor.x,
+            anchor.z,
+            pos.shopFront ||
+              tumanyan.includes(pos) ||
+              sayatNova.includes(pos) ||
+              tigran.includes(pos) ||
+              khorenatsi.includes(pos) ||
+              kond.includes(pos) ||
+              saryan.includes(pos) ||
+              tashirEntrances.includes(pos) ||
+              ringWalk.includes(pos) ||
+              charents.includes(pos) ||
+              hanra.includes(pos) ||
+              nalbandyan.includes(pos) ||
+              teryan.includes(pos) ||
+              komitas.includes(pos) ||
+              pushkin.includes(pos) ||
+              campus.includes(pos) ||
+              kingPap.includes(pos) ||
+              shahumyan.includes(pos) ||
+              artsWalk.includes(pos) ||
+              moskovyan.includes(pos) ||
+              vernissage.includes(pos) ||
+              boulevard.includes(pos) ||
+              mashtots.includes(pos) ||
+              isahakyan.includes(pos) ||
+              abovyan.includes(pos),
+          )
+        q = {
+          ...drop,
+          ...walk.at(-1),
+          drop,
+          walk,
+          lookout,
+          courtRoute: pos.courtRoute,
+          driveFrom: pos.driveFrom,
+          driveIn: pos.driveIn,
+          climb: pos.climb,
+          tour: pos.tour,
+          craft: pos.cafe?.craft,
+          market: pos.market,
+          chess: pos.chess,
+          shuttle: pos.shuttle,
+          tram: pos.tram,
+          gallery: pos.gallery,
+          lift: pos.lift,
+          hint: pos.hint,
+          card: pos.card,
+          guide: pos.guide,
+          atCounter: Boolean(pos.cafe),
+          marketOrder: pos.market && pos.cafe,
+          books: pos.cafe?.books,
+        }
+      } else q = streets.nearest(pos.x, pos.z)
+      q = pos.via ? { ...q, via: pos.via } : scenic(streets, p, q)
+      name = title || streetName(q)
+      for (const b of panel.querySelectorAll('.stops button'))
+        b.setAttribute('aria-pressed', b.textContent === (pos.name || name))
+      if (q.via?.length && name === 'Adonts') name += ' via Monument'
+      path = routeTo(p, q, driving)
+      if (recenter && choices === aznavour && distance(p, q) < 58 && q.tour !== 'Walk to Tashir') {
+        x = east + 161
+        z = south + 364
+        scale = 10.7
+      } else if (recenter && q.tour === 'Walk to Tashir' && distance(p, toTashir.curb) < 55) {
+        x = east + 53
+        z = south + 419
+        scale = 6.55
+      } else if (recenter) {
+        x = (p.x + q.x) / 2
+        z = (p.z + q.z) / 2
+        if (q.via?.length && path.length) {
+          const xs = path.map((v) => v.x),
+            zs = path.map((v) => v.z)
+          const x0 = Math.min(...xs),
+            z0 = Math.min(...zs),
+            x1 = Math.max(...xs),
+            z1 = Math.max(...zs)
+          x = (x0 + x1) / 2
+          z = (z0 + z1) / 2
+          scale = Math.min(0.86, (w * 0.77) / (x1 - x0 + 1), (h * 0.79) / (z1 - z0 + 1))
+        } else
+          scale = Math.min(
+            0.86,
+            (w * 0.79) / (Math.abs(p.x - q.x) + 1),
+            (h * 0.75) / (Math.abs(p.z - q.z) + 1),
+          )
+      }
+      paint()
+    }
+    const tabLists = {
+      landmarks: pins,
+      oldTown: abovyan,
+      isahakyan,
+      boulevard,
+      mashtots,
+      vernissage,
+      tumanyan,
+      sayatNova,
+      tigran,
+      khorenatsi,
+      kond,
+      saryan,
+      nalbandyan,
+      hanra,
+      charents,
+      ringWalk,
+      campus,
+      kingPap,
+      shahumyan,
+      artsWalk,
+      moskovyan,
+      gorge,
+      cathedral,
+      aznavour,
+      kilikia,
+      nork,
+      arshak,
+      kozern,
+      narDos,
+      teryan,
+      komitas,
+      pushkin,
+      kogh,
+      railTour,
+      westTour,
+      tashir: tashirEntrances,
+      parks: streets.gardens,
+      wishes: cardStops(p),
+    }
+    function sectionFor(q) {
+      return (
+        [
+          abovyan,
+          isahakyan,
+          boulevard,
+          mashtots,
+          vernissage,
+          tumanyan,
+          sayatNova,
+          tigran,
+          khorenatsi,
+          kond,
+          saryan,
+          nalbandyan,
+          hanra,
+          charents,
+          ringWalk,
+          campus,
+          kingPap,
+          shahumyan,
+          artsWalk,
+          moskovyan,
+          gorge,
+          cathedral,
+          aznavour,
+          kilikia,
+          nork,
+          arshak,
+          kozern,
+          narDos,
+          teryan,
+          komitas,
+          pushkin,
+          kogh,
+          railTour,
+          westTour,
+          tashirEntrances,
+          streets.gardens,
+        ].find((list) => list.includes(q)) || pins
+      )
+    }
+    function destinationsTab(list) {
+      choices =
+        list === pins ? [pins[0], arnoStop, tashirStop, ...pins.slice(1).filter((p) => p !== arnoStop)] : list
+      panel
+        .querySelector('.stops')
+        .classList.toggle(
+          'avenue',
+          list === tumanyan ||
+            list === sayatNova ||
+            list === tigran ||
+            list === kond ||
+            list === ringWalk ||
+            list === charents ||
+            list === hanra ||
+            list === nalbandyan ||
+            list === campus ||
+            list === kingPap ||
+            list === shahumyan ||
+            list === artsWalk ||
+            list === aznavour ||
+            list === kozern ||
+            list === narDos ||
+            list === teryan ||
+            list === komitas ||
+            list === pushkin ||
+            list === kogh ||
+            list === railTour ||
+            list === westTour ||
+            list === arshak ||
+            list === nork ||
+            list === kilikia ||
+            list === cathedral ||
+            list === gorge ||
+            list === moskovyan ||
+            list === tashirEntrances ||
+            list === saryan ||
+            list === khorenatsi ||
+            list === vernissage ||
+            list === isahakyan ||
+            list === abovyan ||
+            list === boulevard ||
+            list === mashtots,
+        )
+      for (const [key, values] of Object.entries(tabLists))
+        get(key).setAttribute('aria-pressed', list === values)
+      panel.querySelector('.stops').replaceChildren()
+      panel.querySelector('.stops').scrollTop = 0
+      for (const pin of choices) {
+        const b = document.createElement('button')
+        b.textContent = pin.name
+        b.setAttribute('aria-pressed', pin.name === name)
+        b.onclick = () => choose(pin, pin.name, true)
+        panel.querySelector('.stops').append(b)
+      }
+      paint()
+    }
+    get('parks').onclick = () => {
+      x = east - 520
+      z = south + 100
+      scale = 0.266
+      destinationsTab(streets.gardens)
+    }
+    get('boulevard').onclick = () => {
+      x = east - 838
+      z = south - 866
+      scale = 0.762
+      destinationsTab(boulevard)
+    }
+    for (const [id, centreX, centreZ, zoom = 0.483] of [
+      ['sayatNova', 527, 296],
+      ['tigran', -202, 2240, 0.296],
+      ['khorenatsi', -289, 1985, 0.251],
+      ['kond', -1070, 310, 0.84],
+      ['saryan', -518, 117, 0.454],
+      ['nalbandyan', 210, 611, 0.556],
+      ['hanra', 252, 824, 0.57],
+      ['charents', 960, 909, 0.277],
+      ['ringWalk', 468, 1084, 0.352],
+      ['tashir', -26, 300, 1.575],
+      ['campus', 886, 811, 0.384],
+      ['kingPap', -463, 490, 0.727],
+      ['shahumyan', -485, 1110, 0.656],
+      ['artsWalk', -60, -432, 1.16],
+      ['moskovyan', -42, -405, 0.47],
+      ['kozern', -792, -585, 0.58],
+      ['narDos', 245, 2067, 0.61],
+      ['teryan', 270, -153, 0.44],
+      ['komitas', -505, -2045, 0.39],
+      ['pushkin', -217, 229, 0.576],
+      ['kogh', -325, 355, 1.02],
+      ['railTour', -1240, 186, 0.58],
+      ['westTour', -2347, 20, 0.49],
+      ['arshak', -329, 2229, 0.317],
+      ['nork', 1271, 41, 0.532],
+      ['kilikia', -1960, 1610, 0.402],
+      ['aznavour', 161, 364, 10.7],
+      ['cathedral', 100, 1616, 0.641],
+      ['gorge', -1294, 1050, 0.736],
+      ['tumanyan', 98, 195],
+    ]) {
+      get(id).onclick = () => {
+        x = east + centreX
+        z = south + centreZ
+        scale = zoom
+        destinationsTab(tabLists[id])
+      }
+    }
+    get('vernissage').onclick = () => {
+      x = east - 135
+      z = south + 584
+      scale = 0.517
+      destinationsTab(vernissage)
+    }
+    get('mashtots').onclick = () => {
+      x = east - 305
+      z = south + 206
+      scale = 0.374
+      destinationsTab(mashtots)
+    }
+    get('isahakyan').onclick = () => {
+      x = east + 322
+      z = south - 256
+      scale = 0.524
+      destinationsTab(isahakyan)
+    }
+    get('oldTown').onclick = () => {
+      x = east + 520
+      z = south - 58
+      scale = 0.512
+      destinationsTab(abovyan)
+    }
+    get('landmarks').onclick = () => destinationsTab(pins)
+    get('wishes').onclick = () => {
+      x = east - 60
+      z = south + 200
+      scale = 0.34
+      destinationsTab(tabLists.wishes)
+    }
+    destinationsTab(sectionFor([...localNames.values()].find((q) => q.name === name)))
+    function search() {
+      const v = get('street').value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan')
+      if (!v) return
+      const entry = addresses.matches.get(addressKey(v))
+      if (entry) {
+        const pin = homes.get(entry.id)
+        if (pin) destinationsTab(sectionFor(pin))
+        return choose(pin || addresses.locate(entry), entry.name, true)
+      }
+      const cleanName = (t) => t.toLowerCase().replace(/[’']/g, '').trim()
+      const place =
+        [...localNames].find(([k]) => cleanName(k) === cleanName(v))?.[1] ||
+        localNames.get(get('street').value) ||
+        [...shopNames].find(([k]) => cleanName(k) === cleanName(v))?.[1] ||
+        [...localNames].find(([k]) => k.toLowerCase().includes(v))?.[1]
+      if (place) {
+        destinationsTab(sectionFor(place))
+        return choose(place, place.name, true)
+      }
+      const e =
+        streetsByName.get(get('street').value) ||
+        [...streetsByName].find(([k]) => k.toLowerCase().includes(v))?.[1]
+      if (!e && addressKey(v).length >= 2) {
+        const shop = [...shopNames].find(([k]) => addressKey(k).startsWith(addressKey(v)))?.[1]
+        if (shop) return choose(shop, shop.name, true)
+      }
+      if (e && v) choose({ x: e.a.x + e.dx * 0.5, z: e.a.z + e.dz * 0.5 }, e.street.en, true)
+    }
+    get('street').onchange = search
+    get('street').onkeydown = (e) => {
+      e.stopPropagation()
+      if (e.key === 'Enter') search()
+      if (e.key === 'Escape') close()
+    }
+    const toWorld = (e) => {
+      const r = canvas.getBoundingClientRect()
+      return {
+        x: x + (((e.clientX - r.left) / r.width - 0.5) * w) / scale,
+        z: z + (((e.clientY - r.top) / r.height - 0.5) * h) / scale,
+      }
+    }
+    let down = null
+    canvas.onpointerdown = (e) => {
+      canvas.setPointerCapture(e.pointerId)
+      down = { point: toWorld(e), x: e.clientX, z: e.clientY }
+    }
+    canvas.onpointermove = (e) => {
+      if (!down) return
+      const pos = toWorld(e)
+      x += down.point.x - pos.x
+      z += down.point.z - pos.z
+      paint()
+    }
+    canvas.onpointerup = (e) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.z) < 5) {
+        const pos = toWorld(e),
+          pin = choices
+            .filter((a) => distance(a, pos) * scale < 29)
+            .sort((a, b) => distance(a, pos) - distance(b, pos))[0]
+        choose(pin || pos, pin?.name)
+      }
+      down = null
+    }
+    canvas.onpointercancel = () => (down = null)
+    function zoom(f) {
+      scale = Math.max(0.112, Math.min(16, scale * f))
+      paint()
+    }
+    canvas.onwheel = (e) => {
+      e.preventDefault()
+      zoom(e.deltaY < 0 ? 1.19 : 0.84)
+    }
+    get('more').onclick = () => zoom(1.6)
+    get('less').onclick = () => zoom(0.625)
+    get('go').onclick = () => {
+      select(q, name)
+      close()
+    }
+    get('visit').onclick = () => {
+      if (!q.walk?.at(-1)?.visit) return
+      select(null, '')
+      drive(q.lookout || q.walk.at(-1))
+      if (q.tour || q.climb) select(q, name)
+      close()
+    }
+    get('jump').onclick = () => {
+      if (q.driveIn) {
+        // Both access roads are two-way. Start facing the yard whichever way the map edge runs.
+        const { x, z, yaw } = q.driveIn
+        const lane = streets.nearest(x, z)
+        select(null, '')
+        drive({ ...lane, x, z, yaw })
+        close()
+        return
+      }
+      select(q.walk ? q : null, q.walk ? name : '')
+      drive(q.driveFrom ? streets.nearest(q.driveFrom.x, q.driveFrom.z) : q.drop || q)
+      close()
+    }
+    get('clear').onclick = () => {
+      select(null, '')
+      close()
+    }
+    get('clear').hidden = !destination
+    get('back').onclick = close
+    get('story').onclick = story
+    if (destination) choose(destination, label, true)
+    else paint()
+  }
+  return {
+    open,
+    radar,
+    update,
+    select,
+    get offRoute() {
+      return offRoute
+    },
+    get guidance() {
+      return guidance?.text || ''
+    },
+    get marker() {
+      return guidance === null ? destination : guidance?.point
+    },
+    get name() {
+      return label
+    },
+    get destination() {
+      return destination
+    },
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "game_build": "13925697",
+  "map_snapshot": "2026-12-16T21:21:18Z",
+  "sample_size_m": [
+    540,
+    320
+  ],
+  "center_units": "metres east and south from 44.515 E, 40.185 N",
+  "Kentron": {
+    "eligible": 9069,
+    "tagged_heights": 2672,
+    "peer_estimates": 1159,
+    "addresses": 5321,
+    "labels": 211,
+    "road_km": 306.48,
+    "indexed": 9069,
+    "unaccounted": [],
+    "raw_export_ids": 9063,
+    "absent_from_export_added_as_curb_sites": [
+      972572116,
+      1195289075,
+      1195289087,
+      1381292119,
+      1426460646,
+      1511774955
+    ],
+    "indexed_centroid_under_5m": 8996,
+    "indexed_centroid_under_10m": 9024,
+    "separate_home": 0
+  },
+  "Arabkir": {
+    "eligible": 6400,
+    "tagged_heights": 1912,
+    "peer_estimates": 1570,
+    "addresses": 3898,
+    "labels": 126,
+    "road_km": 234.28,
+    "indexed": 6399,
+    "unaccounted": [],
+    "raw_export_ids": 6398,
+    "absent_from_export_added_as_curb_sites": [
+      1353432483,
+      1384189933
+    ],
+    "indexed_centroid_under_5m": 6373,
+    "indexed_centroid_under_10m": 6384,
+    "separate_home": 1
+  },
+  "Square": {
+    "eligible": 64,
+    "matched": 64,
+    "center": [
+      -94.53,
+      689.56
+    ]
+  },
+  "Cascade": {
+    "eligible": 139,
+    "matched": 139,
+    "center": [
+      42.58,
+      -677.34
+    ]
+  },
+  "Komitas": {
+    "eligible": 105,
+    "matched": 105,
+    "center": [
+      -809.02,
+      -2243.01
+    ]
+  },
+  "Yeraz": {
+    "eligible": 49,
+    "matched": 49,
+    "center": [
+      737.49,
+      -3074.7
+    ]
+  }
+}

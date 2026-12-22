@@ -1,0 +1,25 @@
+{
+  "title": "The coolest room at university",
+  "place": "Yerevan State University",
+  "when": "January 2026",
+  "text": "A room kept at 16–18°C holds the university’s new supercomputer, with 64 NVIDIA chips.",
+  "sources": [
+    "https://evnreport.com/creative-tech/a-cold-room-a-hot-field-ysus-supercomputer-and-armenias-ai-ambitions/"
+  ],
+  "press": {
+    "src": "https://arkatelecom.am/upload/medialibrary/ced/qabggi40hxwujq83mildvv5jnva3qc0o.jpg",
+    "about": "The supercomputer in its cold room",
+    "by": "ARKA News Agency",
+    "link": "https://arkatelecom.am/en/news/telecom/new-supercomputer-center-commissioned-at-yerevan-state-university-photo/",
+    "size": [
+      974,
+      668
+    ]
+  },
+  "at": [
+    -5097.4,
+    3363.8,
+    105,
+    9
+  ]
+}

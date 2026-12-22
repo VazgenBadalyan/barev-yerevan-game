@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import data from '../public/map/kentron.json' with { type: 'json' }
+import { makeNetwork } from '../src/streets.js'
+import { neighborhoodCars } from '../src/parkingPlan.js'
+import { services, trafficModels, niva, serviceAxles, serviceBody } from '../src/serviceFleet.js'
+test('only three non-taxi slots are marked', () => {
+  assert.equal(Object.keys(services).length, 3)
+  for (const slot of Object.keys(services)) assert.ok(slot < 32 && slot % 5 !== 4)
+})
+test('One white Niva shares the existing fleet without taking taxis or emergency vehicles', () => {
+  const fleet = Array.from({ length: 32 }, (_, i) => trafficModels[i])
+  assert.equal(fleet.filter((spec) => spec === niva).length, 1)
+  assert.equal(fleet.filter((spec, i) => spec && i % 5 === 4).length, 0)
+  for (const [i, spec] of Object.entries(services)) assert.equal(fleet[i], spec)
+})
+test('Three uncommon white Nivas are parked in different parts of the city', () => {
+  const parked = neighborhoodCars((model, x, z, yaw, paint, taxi, spec) =>
+    ({ model, x, z, paint, taxi, spec }), makeNetwork(data))
+  const finds = parked.filter((car) => car.spec === niva)
+  assert.equal(finds.length, 3)
+  assert.ok(finds.length < parked.length / 100)
+  for (const car of finds) {
+    assert.equal(car.paint, 0xf2f0ea)
+    assert.equal(car.model, niva.model)
+    assert.equal(car.taxi, false)
+    for (const other of finds)
+      if (other !== car) assert.ok(Math.hypot(car.x - other.x, car.z - other.z) > 500)
+  }
+})
+for (const spec of Object.values(trafficModels))
+  test(spec.name + ' builds when first in range', () => {
+    const wheels = [],
+      brakes = [],
+      lights = [],
+      axles = spec.plate ? serviceAxles(spec) : []
+    const group = serviceBody(spec, () => null, axles, wheels, brakes, lights)
+    let tris = 0
+    group.traverse((o) => {
+      if (!o.isMesh) return
+      const a = o.geometry.attributes.position
+      assert.ok(a.array.every(Number.isFinite))
+      tris += (o.geometry.index?.count ?? a.count) / 3
+    })
+    assert.ok(tris > 0 && tris < 24000, String(tris))
+    if (!spec.plate) return
+    assert.equal(wheels.length, 4)
+    assert.equal(lights.length, spec === niva ? 2 : 1)
+    assert.equal(brakes.length, spec === niva ? 2 : 1)
+    assert.notEqual(lights[0], brakes[0])
+    assert.equal(new Set(axles.map((a) => a.mount)).size, 4)
+    for (const a of axles) assert.deepEqual(a.mount.position.toArray(), [a.x, a.rest, a.z])
+  })

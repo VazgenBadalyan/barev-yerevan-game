@@ -1,0 +1,31 @@
+{
+  "title": "Armenia’s AI factory is open",
+  "place": "Hrazdan, 45 km from here",
+  "when": "8 August 2026",
+  "text": "Firebird opened the region’s largest AI data center, with 6,144 NVIDIA chips. More than 70,000 are planned by the end of 2027. Firebird held its first hackathon in this red building.",
+  "sources": [
+    "https://blogs.nvidia.com/blog/firebird-ai-factory-armenia/",
+    "https://firebird.ai/"
+  ],
+  "more": "See the opening",
+  "press": {
+    "src": "https://primeminister.am/files/pics/2026/08/08/67746.jpg",
+    "about": "Between the servers on opening day",
+    "by": "Prime Minister’s office",
+    "link": "https://primeminister.am/en/press-release/item/2026/08/08/Nikol-Pashinyan-visit-to-AI-factory",
+    "size": [
+      1200,
+      800
+    ]
+  },
+  "video": {
+    "id": "xcTRTotS9-A",
+    "by": "NVIDIA"
+  },
+  "at": [
+    -5612,
+    2602,
+    168,
+    8
+  ]
+}

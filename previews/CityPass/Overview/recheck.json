@@ -1,0 +1,156 @@
+{
+  "map_snapshot": "2026-12-16T21:21:18Z",
+  "map_sha256": "175dded05f17f1ee82c117c6d0c2292e0ea4f1ea7a4b7ca971f4b439a23f6b8f",
+  "index_includes_curb_models": [
+    972572116,
+    1195289075,
+    1195289087,
+    1353432483,
+    1381292119,
+    1384189933,
+    1426460646,
+    1511774955
+  ],
+  "separate_home": 10790277,
+  "Kentron": {
+    "eligible": 9069,
+    "tagged_heights": 2672,
+    "peer_estimates": 1159,
+    "addresses": 5321,
+    "labels": 211,
+    "road_km": 306.48,
+    "raw_export_ids": 9063,
+    "recovered_as_curb_sites": [
+      972572116,
+      1195289075,
+      1195289087,
+      1381292119,
+      1426460646,
+      1511774955
+    ],
+    "indexed": 9069,
+    "missing_ids": [],
+    "curb_sites": 6,
+    "separate_home": 0,
+    "road_coverage": {
+      "streets": {
+        "source_km": 169.33,
+        "within_half_metre_km": 169.33,
+        "within_half_metre_percent": 100.0
+      },
+      "service": {
+        "source_km": 138.28,
+        "within_half_metre_km": 137.15,
+        "within_half_metre_percent": 99.19
+      },
+      "all": {
+        "source_km": 307.61,
+        "within_half_metre_km": 306.48,
+        "within_half_metre_percent": 99.63
+      },
+      "outside_driving_m": 1126.2,
+      "outside_driving_and_paths_m": 0.0
+    },
+    "footprint": {
+      "compared": 9069,
+      "source_m2": 2831216,
+      "model_m2": 2784655,
+      "model_percent_of_source": 98.4,
+      "paired_overlap_percent": 98.3,
+      "centroids_within_5m": 9069
+    }
+  },
+  "Arabkir": {
+    "eligible": 6400,
+    "tagged_heights": 1912,
+    "peer_estimates": 1570,
+    "addresses": 3898,
+    "labels": 126,
+    "road_km": 234.28,
+    "raw_export_ids": 6398,
+    "recovered_as_curb_sites": [
+      1353432483,
+      1384189933
+    ],
+    "indexed": 6399,
+    "missing_ids": [],
+    "curb_sites": 2,
+    "separate_home": 1,
+    "road_coverage": {
+      "streets": {
+        "source_km": 115.06,
+        "within_half_metre_km": 114.96,
+        "within_half_metre_percent": 99.91
+      },
+      "service": {
+        "source_km": 119.95,
+        "within_half_metre_km": 119.14,
+        "within_half_metre_percent": 99.32
+      },
+      "all": {
+        "source_km": 235.01,
+        "within_half_metre_km": 234.1,
+        "within_half_metre_percent": 99.61
+      },
+      "outside_driving_m": 910.1,
+      "outside_driving_and_paths_m": 0.0
+    },
+    "footprint": {
+      "compared": 6399,
+      "source_m2": 2175334,
+      "model_m2": 2152152,
+      "model_percent_of_source": 98.9,
+      "paired_overlap_percent": 98.9,
+      "centroids_within_5m": 6399
+    }
+  },
+  "total": 15469,
+  "Square": {
+    "source": 64,
+    "matched": 64,
+    "footprint": {
+      "compared": 64,
+      "source_m2": 61709,
+      "model_m2": 60389,
+      "model_percent_of_source": 97.9,
+      "paired_overlap_percent": 97.8,
+      "centroids_within_5m": 64
+    }
+  },
+  "Cascade": {
+    "source": 139,
+    "matched": 139,
+    "footprint": {
+      "compared": 139,
+      "source_m2": 37261,
+      "model_m2": 36615,
+      "model_percent_of_source": 98.3,
+      "paired_overlap_percent": 98.2,
+      "centroids_within_5m": 139
+    }
+  },
+  "Komitas": {
+    "source": 105,
+    "matched": 105,
+    "footprint": {
+      "compared": 105,
+      "source_m2": 42725,
+      "model_m2": 42413,
+      "model_percent_of_source": 99.3,
+      "paired_overlap_percent": 99.2,
+      "centroids_within_5m": 105
+    }
+  },
+  "Yeraz": {
+    "source": 49,
+    "matched": 49,
+    "footprint": {
+      "compared": 48,
+      "source_m2": 68239,
+      "model_m2": 67230,
+      "model_percent_of_source": 98.5,
+      "paired_overlap_percent": 98.5,
+      "centroids_within_5m": 48
+    }
+  }
+}

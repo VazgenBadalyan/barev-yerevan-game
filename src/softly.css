@@ -1,0 +1,23 @@
+/* The map, the missions and the buttons stay where they are. */
+.going #hud {
+  view-transition-name: hud;
+}
+.going::view-transition {
+  pointer-events: none;
+}
+.going::view-transition-new(root) {
+  animation: none;
+}
+.going::view-transition-old(root) {
+  z-index: 1;
+  animation: leaving 0.5s cubic-bezier(0.45, 0.05, 0.6, 0.95) both;
+}
+.going::view-transition-group(hud) {
+  z-index: 2;
+}
+@keyframes leaving {
+  to {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}

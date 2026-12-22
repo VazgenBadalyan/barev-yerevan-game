@@ -1,0 +1,97 @@
+#railway {
+  position: fixed;
+  inset: var(--pad);
+  pointer-events: none;
+  z-index: 8;
+  color: #fff6dd;
+  font:
+    600 clamp(12px, 1vw, 16px) 'Inter Variable',
+    sans-serif;
+}
+#railway header,
+#railway nav,
+#railway footer,
+#railway em {
+  position: absolute;
+  background: rgba(11, 33, 32, 0.9);
+  border: 1px solid #eadab440;
+  box-shadow: 0 3px 24px #120d072b;
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+}
+#railway header {
+  left: 0;
+  top: 0;
+  padding: 16px 22px;
+  border-left: 4px solid #ffcb66;
+}
+#railway small {
+  font-size: 0.78em;
+  letter-spacing: 0.19em;
+  color: #ffcb66;
+}
+#railway strong {
+  display: block;
+  font: 750 1.6em 'Noto Sans Armenian';
+  margin: 5px 0 1px;
+}
+#railway nav,
+#railway footer {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  flex-wrap: wrap;
+}
+#railway nav {
+  right: 0;
+  top: 0;
+}
+#railway footer {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98%;
+}
+#railway button,
+#railway span {
+  color: inherit;
+  background: none;
+  font: inherit;
+  border: 0;
+  padding: 10px 13px;
+  border-radius: 7px;
+}
+#railway button {
+  pointer-events: auto;
+  cursor: pointer;
+  background: #ffffff0f;
+}
+#railway b {
+  color: #ffcb66;
+  margin-right: 4px;
+}
+#railway button:hover {
+  background: #ffffff26;
+}
+#railway em {
+  bottom: calc(100% + 9px);
+  padding: 10px 18px;
+  font-style: normal;
+  color: #ffcf74;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  #railway nav {
+    flex-direction: column;
+  }
+  #railway header {
+    padding: 8px 10px;
+  }
+  #railway button,
+  #railway span {
+    padding: 6px;
+  }
+}

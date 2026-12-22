@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1077986486,
+    "x": 5631,
+    "z": -2368,
+    "view": "YM1077986486",
+    "title": "Isahakyan · The stepped shopfronts",
+    "tab": "Kiosks",
+    "note": "Follow the dark stone wall around the red coffee hatch. Walk up to the counter and press E. The fittings, menu and prices are for the game. Shop names may have changed.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1871164,44.5221630&heading=223&pitch=3&fov=84",
+    "gallery": "MetroWalk",
+    "edge": 22,
+    "pose": true
+  },
+  {
+    "id": 32850010,
+    "x": 5815,
+    "z": -2641,
+    "view": "YM32850010",
+    "title": "Isahakyan 22 · The darker wing",
+    "tab": "22",
+    "note": "Look for the dark wall, tall windows with thin stone surrounds and drainpipes disappearing under the cornice. Trees obscure the lower windows in the street view.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1871164,44.5221630&heading=15&pitch=10&fov=80",
+    "gallery": "MetroWalk",
+    "edge": 0,
+    "pose": true
+  },
+  {
+    "id": 217836308,
+    "x": 5635,
+    "z": -2813,
+    "view": "YM217836308",
+    "title": "Isahakyan 19 · The pale balconies",
+    "tab": "19",
+    "note": "The darker stone continues behind projecting balconies and pale enclosed bays. Look for the stair on the raised ground floor. The tree cover makes the spacing approximate.",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1872334,44.5220221&heading=11&pitch=10&fov=80",
+    "gallery": "MetroWalk",
+    "edge": 0,
+    "pose": true
+  }
+]

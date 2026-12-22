@@ -1,0 +1,344 @@
+[
+  {
+    "view": "T2b",
+    "tab": "Tumanyan 2",
+    "title": "The long balcony at the corner",
+    "id": 217810440,
+    "x": 6489,
+    "z": 6806,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1787500,44.5225857&heading=36&pitch=15&fov=91",
+    "note": "The upper floors share a deep shade and long iron railings. The return around the corner is estimated.",
+    "pose": [
+      648.31,
+      705.82,
+      16,
+      0.29
+    ]
+  },
+  {
+    "view": "T4",
+    "tab": "Tumanyan 4",
+    "title": "Between two projecting wings",
+    "id": 31859029,
+    "x": 6489,
+    "z": 6806,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1787500,44.5225857&heading=36&pitch=15&fov=91",
+    "note": "The narrow middle section has smaller windows and few balcony extensions. The boundary between the two adjoining addresses is approximate.",
+    "pose": [
+      631.8,
+      690.9,
+      43,
+      0.235
+    ]
+  },
+  {
+    "view": "T6",
+    "tab": "Tumanyan 6",
+    "title": "Pale rails on a yellow wall",
+    "id": 217810460,
+    "x": 6409,
+    "z": 6732,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1788401,44.5223744&heading=21&pitch=15&fov=95",
+    "note": "Two balconies sit below a deeper porch. The uppermost addition and the part behind the tree are estimated.",
+    "pose": [
+      623.4,
+      684.35,
+      34,
+      0.279
+    ]
+  },
+  {
+    "view": "T8",
+    "tab": "Tumanyan 8",
+    "title": "High windows behind the trees",
+    "id": 31859031,
+    "x": 5497,
+    "z": 5878,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1795425,44.5214349&heading=67&pitch=15&fov=95",
+    "note": "High sills and trees along the pavement replace the row of shops. Greenery hides part of the wall. The spacing, arched details and upper roof are estimated.",
+    "pose": [
+      559,
+      622,
+      43,
+      0.277
+    ]
+  },
+  {
+    "view": "T10",
+    "tab": "Tumanyan 10",
+    "title": "Rose stone around the arched windows",
+    "id": 32850119,
+    "x": 4951,
+    "z": 5367,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1798577,44.5209300&heading=43&pitch=13&fov=93",
+    "note": "A group of arches links two floors above the projecting ledge. The glass under the green canopy now sits in front of the stone.",
+    "pose": [
+      503.73,
+      571.52,
+      60,
+      0.313
+    ]
+  },
+  {
+    "view": "T27",
+    "tab": "Tumanyan 27",
+    "title": "Pale render, dark stone",
+    "id": 460907353,
+    "x": -1078,
+    "z": 323,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1850360,44.5139432&heading=223&pitch=14&fov=92",
+    "note": "Narrow courses of dark stone break up the light wall. Open balconies alternate with simple windows. The roof setback is inferred.",
+    "pose": [
+      -89,
+      -4,
+      223,
+      0.352
+    ]
+  },
+  {
+    "view": "T29",
+    "tab": "Tumanyan 29",
+    "title": "Mustard walls beside the trees",
+    "id": 460906966,
+    "x": -1553,
+    "z": -147,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1853062,44.5134147&heading=193&pitch=20&fov=104",
+    "note": "Open iron rails sit beside enclosed bays. The original view shows part of the frontage at an angle. The two roof tags may describe the same storey, so the game adds one.",
+    "pose": [
+      -118,
+      -33,
+      223,
+      0.278
+    ]
+  },
+  {
+    "view": "T30",
+    "tab": "Tumanyan 30",
+    "title": "A stack of enclosed balconies",
+    "id": 32804176,
+    "x": 1670,
+    "z": 2289,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1826765,44.5170784&heading=32&pitch=19&fov=98",
+    "note": "Three smaller rows of balconies contrast with the wider glazed stack on the right. The far end and the setback above the cornice are estimated.",
+    "pose": [
+      170,
+      256,
+      43,
+      0.45
+    ]
+  },
+  {
+    "view": "T31",
+    "tab": "Tumanyan 31",
+    "title": "A tall wall of apartment windows",
+    "id": 98621067,
+    "x": -2506,
+    "z": -1009,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1858916,44.5127689&heading=248&pitch=19&fov=95",
+    "note": "The narrow horizontal window bands run up the apartment slab. Individual frames and enclosed balconies are estimates. This view also shows the glass stair.",
+    "pose": [
+      -191,
+      -99,
+      249,
+      0.427
+    ]
+  },
+  {
+    "view": "T31a",
+    "tab": "Tumanyan 31A",
+    "title": "The lower wing beside the stair",
+    "id": 98621056,
+    "x": -2299,
+    "z": -819,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1858916,44.5127689&heading=248&pitch=19&fov=95",
+    "note": "Look for the small iron rail between the glass stair and the tall apartments. The exact door and the shop behind the pedestrian are uncertain.",
+    "pose": [
+      -190.76,
+      -98.58,
+      233,
+      0.215
+    ]
+  },
+  {
+    "view": "Stair",
+    "tab": "Tumanyan 31/3",
+    "title": "The curved glass stair",
+    "id": 1373178222,
+    "x": -2211,
+    "z": -696,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1858916,44.5127572&heading=224&pitch=21&fov=98",
+    "note": "The glass bends around the stair between the school and the low wing. The shallow barrel roof, panes and seams follow the street view. There is no playable interior.",
+    "pose": [
+      -186,
+      -94,
+      229,
+      0.29
+    ]
+  },
+  {
+    "view": "T32y",
+    "tab": "Tumanyan 32",
+    "title": "The end of the colonnade",
+    "id": 48378247,
+    "x": 1132,
+    "z": 1789,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1829827,44.5167379&heading=18&pitch=22&fov=97",
+    "note": "Look above the cornice on the right for the recessed upper floor. The depth and the continuation at the other end are estimates.",
+    "pose": [
+      170,
+      256,
+      331,
+      0.322
+    ]
+  },
+  {
+    "view": "T35",
+    "tab": "Tumanyan 35",
+    "title": "Behind the bookshop sign",
+    "id": 217630847,
+    "x": -3558,
+    "z": -1990,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1869362,44.5113011&heading=229&pitch=19&fov=96",
+    "note": "Two outlines overlap here. The stone wings now stop at the edges of the bookshop. The source mainly shows the corner beside the lane.",
+    "pose": [
+      -313.67,
+      -208.85,
+      223,
+      0.246
+    ]
+  },
+  {
+    "view": "M21",
+    "tab": "Mashtots 21",
+    "title": "A darker stone wall",
+    "id": 98621070,
+    "x": -4353,
+    "z": 1928,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1830728,44.5103499&heading=304&pitch=17&fov=94",
+    "note": "The pink facade stands out among lighter stone buildings. Trees obscure some of the windows and shops. The main wall is scaled to 4½ mapped levels.",
+    "pose": [
+      -394.49,
+      224.06,
+      322,
+      0.2
+    ]
+  },
+  {
+    "view": "M25c",
+    "tab": "Mashtots 25",
+    "title": "The balconies over Coffeeman",
+    "id": 98621071,
+    "x": -3826,
+    "z": 1353,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1837122,44.5108314&heading=313&pitch=20&fov=98",
+    "note": "Look for the light wall and dark iron rails above the black shop sign. Trees obscure the lower level. The map records 4½ levels.",
+    "pose": [
+      -345.53,
+      170.97,
+      334,
+      0.196
+    ]
+  },
+  {
+    "view": "PS37",
+    "tab": "Pushkin 37",
+    "title": "Windows between the floors",
+    "id": 220625974,
+    "x": -3979,
+    "z": 1078,
+    "gallery": "Tumanyan",
+    "source": "street",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.1841625,44.5107257&heading=223&pitch=18&fov=98",
+    "note": "Tall windows mark the stairs between apartments. The building has different railings and window frames side by side. Trees cover part of the lower level in the street view.",
+    "pose": [
+      -363.7,
+      92.9,
+      223,
+      0.317
+    ]
+  },
+  {
+    "view": "AV2",
+    "tab": "Avag Petrosyan 2",
+    "title": "Four estimated floors became nine and a half",
+    "id": 217834441,
+    "x": 5329,
+    "z": 5366,
+    "gallery": "Tumanyan",
+    "source": "levels",
+    "reference": "https://www.openstreetmap.org/way/217834441",
+    "note": "The earlier import skipped a decimal value and used a four-storey estimate. The wall now uses the mapped 9½ levels. The balconies and window arrangement still need a clear photograph.",
+    "pose": [
+      521.5,
+      500.4,
+      143,
+      0.7
+    ]
+  },
+  {
+    "view": "Ab26",
+    "tab": "Abovyan 26B",
+    "title": "A higher roof on Abovyan",
+    "id": 49734481,
+    "x": 4935,
+    "z": 1020,
+    "gallery": "Tumanyan",
+    "source": "levels",
+    "reference": "https://www.openstreetmap.org/way/49734481",
+    "note": "The original fallback used five floors. The map gives 6½ levels. The render assigns the extra half to the building height. The street wall is still an estimate.",
+    "pose": [
+      512.1,
+      134.5,
+      49,
+      0.695
+    ]
+  },
+  {
+    "view": "Kond",
+    "tab": "Kond",
+    "title": "A lower roof behind the street",
+    "id": 571300175,
+    "x": -10393,
+    "z": 6804,
+    "gallery": "Tumanyan",
+    "source": "levels",
+    "reference": "https://www.openstreetmap.org/way/571300175",
+    "note": "This hillside building dropped from an estimate of three floors to the mapped 1½ levels. The roof and entrance remain estimates.",
+    "pose": [
+      -1038.9,
+      693.6,
+      45,
+      0.217
+    ]
+  }
+]

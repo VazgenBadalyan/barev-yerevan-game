@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1202409048,
+    "x": 8553,
+    "z": 12515,
+    "view": "AC1202409048",
+    "title": "Khoren Hovhannisyan Academy · Vardanants 65",
+    "tab": "Academy",
+    "note": "The school opened in July 2023. Two green panels frame the entrance. Turn around to see the practice field. Search for Academy penalty on the map to take a shot.",
+    "source": "street",
+    "reference": "https://www.primeminister.am/files/pics/2023/07/11/38221.jpg",
+    "gallery": "Academy",
+    "edge": 0,
+    "pose": true
+  },
+  {
+    "id": 223163845,
+    "x": 9280,
+    "z": 12414,
+    "view": "AC223163845",
+    "title": "Charents 68 · north tower",
+    "tab": "68",
+    "note": "This is the left tower in the photograph from the field. Look for the concrete panels on either side of the glazed balconies. The lower floors and rear are estimates.",
+    "source": "street",
+    "reference": "https://www.primeminister.am/files/pics/2023/07/11/38228.jpg",
+    "gallery": "Academy",
+    "edge": 0,
+    "pose": true
+  },
+  {
+    "id": 223163846,
+    "x": 9615,
+    "z": 12693,
+    "view": "AC223163846",
+    "title": "Charents 70 · south tower",
+    "tab": "70",
+    "note": "The right tower in the photo has a different mix of open and enclosed balconies. Some of its windows are hidden by buildings at the edge of the pitch.",
+    "source": "street",
+    "reference": "https://www.primeminister.am/files/pics/2023/07/11/38228.jpg",
+    "gallery": "Academy",
+    "edge": 0,
+    "pose": true
+  }
+]

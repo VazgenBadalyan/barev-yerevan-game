@@ -1,0 +1,299 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
+# ///
+"""Build a compact, redistributable ODbL street and footprint extract for the offline game.
+Usage: uv run tools/kentron.py [path/to/armenia-latest.osm.pbf]
+"""
+from pathlib import Path
+from collections import Counter
+import json,sys,osmium,shapely as sh,networkx as nx,subprocess,re
+root=Path(__file__).resolve().parents[1]
+work=root/'work'/'kentron'
+work.mkdir(parents=True,exist_ok=True)
+source=Path(sys.argv[1]) if len(sys.argv)>1 else work/'armenia.osm.pbf'
+if not source.exists():
+    subprocess.run(['curl','-fSL','--retry','2','https://download.geofabrik.de/asia/armenia-latest.osm.pbf','-o',str(source)],check=True)
+def local(lon,lat):
+    return (round((lon-44.515)*85160,1),round((40.185-lat)*111040,1))
+def dump(p,stuff):
+    p.write_text(json.dumps(stuff,ensure_ascii=False,separators=(',',':')))
+def extract():
+    proc=osmium.FileProcessor(source).with_areas().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY|osmium.osm.AREA))
+    buildings=[];roads=[];green=[];boundary=arabkir_boundary=None
+    for obj in proc:
+        tags=obj.tags
+        if obj.is_way():
+            kind=tags.get('highway')
+            if not kind or not obj.nodes:continue
+            n=obj.nodes[0]
+            if not n.location.valid() or not (44.45<n.lon<44.59 and 40.13<n.lat<40.255):continue
+            line=[local(n.lon,n.lat) for n in obj.nodes if n.location.valid()]
+            if len(line)>1:roads.append([dict(tags),line])
+            continue
+        osm_id=obj.orig_id()
+        admin=not obj.from_way() and osm_id in (13404218,13404297)
+        b=tags.get('building')
+        grass=tags.get('leisure') in ['park','garden','pitch'] or tags.get('natural') in ['wood','grassland'] or tags.get('landuse') in ['grass','forest','recreation_ground','village_green']
+        water=tags.get('natural')=='water' or tags.get('amenity')=='fountain'
+        if not (admin or b or grass or water or osm_id==19203229):continue
+        for ring in obj.outer_rings():
+            pt=next(iter(ring),None)
+            if not pt or not (44.45<pt.lon<44.59 and 40.13<pt.lat<40.255):continue
+            line=[local(n.lon,n.lat) for n in ring]
+            if len(line)<4:continue
+            if admin and osm_id==13404297:arabkir_boundary=line
+            elif admin:boundary=line
+            elif b or osm_id==19203229:buildings.append([osm_id,dict(tags),line])
+            else:green.append([2 if water else 1,line])
+    assert boundary and arabkir_boundary
+    return [proc.header.get('osmosis_replication_timestamp'),boundary,roads,buildings,green,arabkir_boundary]
+cache=work/'raw-districts.json'
+if not cache.exists() or cache.stat().st_mtime<source.stat().st_mtime:
+    dump(cache,extract())
+stamp,boundary,roads,buildings,green,arabkir_boundary=json.loads(cache.read_text())
+(root/'tools/kentron-boundary.json').write_text(json.dumps(dict(
+    source='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/relation/13404218',
+    timestamp=stamp,ring=boundary),ensure_ascii=False,separators=(',',':'))+'\n')
+# Extend the centre north to cover the roads around the two approaches
+# to the Yeraz residential blocks and both carriageways of Adonts Street.
+yeraz=sh.Polygon([(-1100,-550),(-1100,-2230),(-620,-3650),(1590,-3650),(2050,-2600),(1950,-550)])
+# Keep the southbound carriageway and its return in the same component.
+# Both roads continue beyond the administrative edge of Kentron. Include
+# the station forecourt and the Sasuntsi Davit link between the avenues.
+station=sh.Polygon([(-420,1850),(-640,2890),(-650,3450),(743,3480),(795,2990),(360,2240),(180,1850)])
+# Keep the hairpins on Armenakyan, the road behind the upper cableway
+# station and the lower Aygestan lanes in the same driving component.
+nork=sh.Polygon([(950,-761),(1860,-761),(1900,-440),(1850,342),
+                 (1560,708),(1420,1180),(1080,1280),(900,940)])
+# The service lane at the foot of Hamalir exits onto the north-east
+# carriageway of Kievyan Bridge. Keep its first mapped crossover and the
+# westbound slip loop back onto Tsitsernakaberd inside the driving area.
+kievyan=sh.LineString([(-2730,-622),(-2795,-714),(-2365,-1044)]).buffer(28)
+kerkorian=sh.LineString([(-3048,-493),(-3242,-400),(-3323,-378)]).buffer(32)
+area=sh.Polygon(boundary).buffer(0).union(yeraz).union(station).union(nork).union(kievyan).union(kerkorian)
+# Follow Komitas west to Barekamutyun, joining the Kievyan and
+# Baghramyan approaches. Keep the original driving corridors at the seam.
+old_scenery = area.buffer(190).simplify(3).buffer(460)
+komitas = sh.LineString([(-1018,-2168),(-1650,-1835),(-2000,-1655),
+                         (-1858,-1420),(-2250,-1109)]).buffer(82)
+approach = sh.LineString([(-1860,-1420),(-1786,-1249),(-1503,-983),
+                          (-1301,-848),(-1027,-811)]).buffer(70)
+komitas = komitas.union(approach).union(sh.LineString([(-1857,-1421),
+    (-1702,-1821)]).buffer(66))
+# The full administrative boundary also covers western Arabkir, the
+# Hrazdan side of the plateau, and the roads above the Yeraz approach.
+arabkir = sh.Polygon(arabkir_boundary).buffer(0)
+# The district ends over the river. Continue both sides of the viaduct
+# to the first interchange to allow a legal return to Arabkir.
+interchange=sh.LineString([(-1620,-2410),(-1995,-2950),(-2090,-3100)]).buffer(120)
+area = area.union(komitas).union(arabkir).union(interchange)
+assert area.geom_type=="Polygon"
+print(stamp,area.bounds,len(roads),len(buildings),len(green),flush=True)
+for i,t,coords in buildings:
+    if i in (19203229,2983284,20960090,31664493,31622320):print(i,sh.Polygon(coords).bounds)
+
+
+# North is -Z. Keep a margin at boundary junctions so they can be turned through.
+limit=area.buffer(100).simplify(3)
+world=area.buffer(190).simplify(3)
+# Include scenery outside the playable polygon to avoid abrupt empty views.
+scenery=old_scenery.union(komitas.buffer(345)).union(arabkir.buffer(365)).union(interchange.buffer(180))
+sh.prepare(scenery)
+sh.prepare(limit)
+sh.prepare(world)
+widths={'trunk':13,'primary':12,'secondary':10,'tertiary':8.3,'unclassified':7,
+'residential':6.7,'living_street':5.6,'service':4.6,'road':6}
+names=[];ways=[];paths=[];used=Counter()
+# The alleys between the old stone houses are single track. Measure a
+# typical opening from the uncut walls before applying vehicle clearance.
+kond_bounds=sh.Polygon([(-1210,202),(-1023,72),(-900,179),(-894,388),(-1064,509),(-1192,426)])
+kond_blocks=[sh.Polygon(ring).buffer(0) for _,tags,ring in buildings
+             if -1290<ring[0][0]<-860 and 35<ring[0][1]<532 and tags.get('building') not in ('roof','shed','carport')]
+kond_index=sh.STRtree(kond_blocks)
+kond_passages=[]
+def alley_width(tags,line):
+    way=sh.LineString(line)
+    width=tags.get('width','').strip(' m')
+    if re.fullmatch(r'\d+(\.\d+)?',width):
+        return max(2.9,float(width))
+    samples=[way.interpolate(i) for i in range(1,round(way.length),2)]
+    if not samples:return 3.4
+    gaps=sorted(kond_blocks[k].distance(p)*2 for p,k in zip(samples,kond_index.nearest(samples)))
+    return max(3.05,min(4.25,gaps[len(gaps)//2]))
+def points(line):
+    return [[round(x,1),round(y,1)] for x,y in line.coords]
+def flatten(ps):return [round(val*10) for p in ps for val in p]
+def lines(shape):
+    if shape.geom_type=='LineString' and shape.length>.35:yield shape
+    elif hasattr(shape,'geoms'):
+        for l in shape.geoms:yield from lines(l)
+# Keep traffic metadata in a parallel array so geometry consumers retain
+# the existing [street, width, one-way, points] record shape.
+def road_rules(tags,one):
+    def count(key):
+        n=tags.get(key,'')
+        return int(n) if n.isdigit() and 0<int(n)<=8 else 0
+    def arrow(key):
+        # bit 0 straight, bit 1 left, bit 2 right, bit 3 U-turn
+        result=''
+        for lane in tags.get(key,'').split('|'):
+            m=0
+            for v in lane.split(';'):
+                if v=='through':m|=1
+                elif v.endswith('left'):m|=2
+                elif v.endswith('right'):m|=4
+                elif v=='reverse':m|=8
+            result+=format(m,'x')
+        return result if result.strip('0') else ''
+    def parking(side):
+        t=tags.get('parking:'+side,tags.get('parking:both'))
+        if t in ('no','separate'):return -1
+        return 1 if t in ('lane','yes','street_side','half_on_kerb') else 0
+    n=count('lanes')
+    forward=arrow('turn:lanes:forward') or (arrow('turn:lanes') if one else '')
+    backward=arrow('turn:lanes:backward')
+    left,right=parking('left'),parking('right')
+    if tags.get('oneway')=='-1':
+        forward=backward or forward
+        left,right=right,left
+    if one:backward=''
+    nf=count('lanes:forward')
+    nb=count('lanes:backward')
+    if not n and nf and nb:n=nf+nb
+    if not n and one:n=len(forward)
+    if not nf and nb:nf=max(0,n-nb)
+    meta=[n,n if one else nf,forward,backward,left,right]
+    return meta if any(meta) else None
+
+for tags,line in roads:
+    k=tags['highway']
+    road=k.removesuffix('_link')
+    if road not in widths and k not in ('pedestrian','footway','path','steps','cycleway'):continue
+    if not sh.intersects(world,sh.LineString(line)):continue
+    if tags.get('area')=='yes':continue
+    if k in ('footway','path','steps') and tags.get('access') not in ('no','private') and -1230<line[0][0]<-881 and 75<line[0][1]<480:
+        kond_passages.append(sh.LineString(line).buffer(.86 if k=='steps' else .63,quad_segs=3))
+    if road not in widths or any(tags.get(a) in ('no','private') for a in ('access','motor_vehicle','motorcar','vehicle')):
+        for seg in lines(sh.LineString(line).intersection(world)):
+            if seg.length>4:paths.append([6 if k=='pedestrian' else 2,flatten(points(seg.simplify(.7)))])
+        continue
+    one=tags.get('oneway') in ('yes','1','-1') or tags.get('junction')=='roundabout'
+    if tags.get('oneway')=='-1':line=line[::-1]
+    lane=tags.get('lanes','')
+    width=widths[road]
+    if one:width=max(4.4,width*.69)
+    if k.endswith('_link'):width=5.8
+    if lane.isdigit():width=max(4.5,min(20,3.23*int(lane)+.7))
+    w=tags.get('width','').strip(' m')
+    if re.fullmatch(r'\d+(\.\d+)?',w):width=max(4.4,min(float(w),22))
+    hy=tags.get('name:hy',tags.get('name',''))
+    en=tags.get('name:en','').replace(' street',' Street').replace(' avenue',' Avenue').replace(' square',' Square')
+    if en.startswith('Kond') or (not en and road in ('residential','service') and kond_bounds.contains(sh.Point(line[0]))):
+        width=alley_width(tags,line)
+    # The source width on both one-way viaducts describes the full deck.
+    if en=='Davtashen bridge' and one and width>18:width=12
+    name=[en or hy,hy or en]
+    if name not in names:names.append(name)
+    for seg in lines(sh.LineString(line).intersection(limit)):
+        coords=points(seg)
+        used.update(tuple(p) for p in coords)
+        ways.append([names.index(name),round(width,1),int(one),coords,road_rules(tags,one),road])
+# Simplify only between shared nodes to keep every junction connected.
+graph=nx.Graph()
+for way in ways:
+    coords=way[3]
+    out=[coords[0]]
+    last=0
+    for j in range(1,len(coords)):
+        if j==len(coords)-1 or used[tuple(coords[j])]>1:
+            out.extend(points(sh.LineString(coords[last:j+1]).simplify(.22))[1:])
+            last=j
+    way[3]=out
+    nx.add_path(graph,[tuple(c) for c in out])
+component=max(nx.connected_components(graph),key=len)
+roads_out=[];clearance=[];road_length=0
+markings=[]
+classes=[]
+for name,w,one,coords,info,kind in ways:
+    if tuple(coords[0]) not in component:
+        paths.append([w,flatten(coords)])
+        continue
+    road_length+=sh.LineString(coords).length
+    roads_out.append([name,w,one,flatten(coords)])
+    markings.append(info)
+    classes.append({'trunk':'A','primary':'A','secondary':'B','tertiary':'C',
+                    'living_street':'E','service':'E'}.get(kind,'D'))
+    clearance.append(sh.LineString(coords).buffer(w*.5+.55,quad_segs=3))
+clearance.extend(kond_passages)
+index=sh.STRtree(clearance)
+centrelines=sh.STRtree([sh.LineString([(x/10,z/10) for x,z in zip(c[::2],c[1::2])]) for _,_,_,c in roads_out])
+usednames=set(way[0] for way in roads_out if names[way[0]][0])
+print('connected roads',len(roads_out),'km',road_length/1000,'names',len(usednames),'nodes',len(component))
+# Distances for routing use the source road class, including unnamed
+# arterials. Keep a single byte per way, aligned with the retained graph.
+def polygons(shape):
+    if shape.geom_type=='Polygon' and shape.area>10:yield shape
+    elif hasattr(shape,'geoms'):
+        for p in shape.geoms:yield from polygons(p)
+# A new service lane can shave a corner off a wall. These five
+# previously modelled rings have hand-indexed elevations. Preserve the
+# attachment points only when the shapes still match and the lane is clear.
+facade_rings = {
+    450537287: [-15566, -9742, -15492, -9676, -15537, -9626, -15471, -9568, -15426, -9619, -15281, -9490, -15010, -9795, -15127, -9899, -15160, -9862, -15328, -10010],
+    595593136: [8366, 33522, 8415, 33452, 8404, 33444, 8265, 33391, 8168, 33368, 8149, 33441],
+    984650653: [8641, 33475, 8663, 33375, 8582, 33351, 8559, 33419, 8597, 33439, 8605, 33462],
+    984650656: [8734, 33226, 8761, 33165, 8614, 33120, 8608, 33122, 8590, 33186],
+    984650661: [8645, 32653, 8703, 32676, 8676, 32755, 8755, 32788, 8797, 32646, 8664, 32603],
+}
+structures=[]
+for oid,t,points0 in buildings:
+    if oid==19203229 or t.get('building') in ['roof','carport','shed','construction','ruins','greenhouse']:continue
+    poly=sh.Polygon(points0)
+    if not sh.intersects(scenery,poly) or poly.area<18:continue
+    if not poly.is_valid:poly=poly.buffer(0)
+    h=t.get('height','').split(' ')[0]
+    levels=t.get('building:levels','').split(';')[0]
+    if re.fullmatch(r'\d+(\.\d+)?',h):height=float(h)
+    elif levels.isdigit():height=float(levels)*3.24+.85
+    elif poly.area<120:height=3.7+(oid%2)*3
+    elif poly.area<290:height=6.8+(oid%2)*3
+    else:height=12.8+(oid%4)*3.15
+    # Clip footprints at through-passages to keep vehicles clear on flat terrain.
+    near=index.query(poly,predicate='intersects')
+    if len(near):poly=poly.difference(sh.union_all([clearance[j] for j in near]))
+    for piece in polygons(poly):
+        coords=points(piece.simplify(.33).exterior)[:-1]
+        if len(coords)<3:continue
+        ring=flatten(coords)
+        if oid in facade_rings:
+            original=facade_rings[oid]
+            fixed=sh.Polygon([(x/10,z/10) for x,z in zip(original[::2],original[1::2])])
+            if piece.hausdorff_distance(fixed)<2.5 and not len(
+                centrelines.query(fixed,predicate='dwithin',distance=1.45)):
+                ring=original
+        structures.append([oid,round(max(3,min(80,height)),1),ring])
+parks=[]
+for kind,ps in green:
+    poly=sh.Polygon(ps)
+    if not sh.intersects(scenery,poly) or poly.area<22:continue
+    for piece in polygons(poly.buffer(0).intersection(scenery)):
+        parks.append([kind,flatten(points(piece.simplify(.65).exterior)[:-1])])
+out=root/'public'/'map'
+out.mkdir(parents=True,exist_ok=True)
+data=dict(credit='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright',timestamp=stamp,origin=[44.515,40.185],projection=[85160,-111040],units='decimetres east and south from origin; widths and heights in metres',km=round(road_length/1000,1),streetCount=len(usednames),boundary=flatten(points(world.exterior)[:-1]),names=names,roads=roads_out,paths=paths,blocks=structures,parks=parks)
+data['markings']=markings
+data['roadClass']=''.join(classes)
+dump(root/'src'/'arabkirBoundary.json',flatten(arabkir_boundary[:-1]))
+from shops import outlets
+data['shops']=outlets(source,structures,roads_out)
+print('street businesses',len(data['shops']))
+from addresses import enrich
+enrich(data,buildings,source,arabkir)
+from streetscape import streetscape
+data['fixtures']=streetscape(source,data)
+from parks import named_parks
+data['gardens']=named_parks(source,data)
+dump(out/'kentron.json',data)
+print('buildings',len(structures),'parks',len(parks),'paths',len(paths))
+

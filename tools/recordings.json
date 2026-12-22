@@ -1,0 +1,90 @@
+[
+  {
+    "id": "mayroke",
+    "seconds": 36.25,
+    "LUFS": -16.4,
+    "peak_dBTP": -5.2,
+    "bytes": 363496,
+    "sha256": "4a9aa3e817de0aa1b31806f8d57fa216fc0f676fab46edb24ae6c0e990fb8983"
+  },
+  {
+    "id": "ververi",
+    "seconds": 59.93,
+    "LUFS": -16.7,
+    "peak_dBTP": -3.9,
+    "bytes": 600162,
+    "sha256": "1a95ab390b4d33dfcfd790588498c4ad8ee688cdd0e7d153ffa842e0bf2a0085"
+  },
+  {
+    "id": "papuri",
+    "seconds": 24.47,
+    "LUFS": -16.9,
+    "peak_dBTP": -6.2,
+    "bytes": 245673,
+    "sha256": "6b45e710fe3056a67c4b33efdab17c27d2567c3f0abcdef5675438936bc8ce9b"
+  },
+  {
+    "id": "dhol",
+    "seconds": 29.9,
+    "LUFS": -18.5,
+    "peak_dBTP": -5.1,
+    "bytes": 300042,
+    "sha256": "30d642497b5e037f50760a47936a97301ba049d5545abc2a546b9996d02ab036"
+  },
+  {
+    "id": "eli-eli",
+    "seconds": 103.8,
+    "LUFS": -16.5,
+    "peak_dBTP": -5.3,
+    "bytes": 1246865,
+    "sha256": "2bbf845ed6673c454a31e72c2ff9eaf0797f03722b3f2ab1ef89946dc46d8642"
+  },
+  {
+    "id": "tsiranapogh",
+    "seconds": 98,
+    "LUFS": -16.8,
+    "peak_dBTP": -2.2,
+    "bytes": 784898,
+    "sha256": "06964eabd003711a1630421539c7b14e99e9132e5b4b23917cc0fc83b1bf23bc"
+  },
+  {
+    "id": "duduk",
+    "seconds": 81.66,
+    "LUFS": -16.4,
+    "peak_dBTP": -2.7,
+    "bytes": 654259,
+    "sha256": "8fd0ab1a30f6f2c6e8f7d89ca56f2359b2facfe1d14d6279dd639fe79d8565e6"
+  },
+  {
+    "id": "glglalen",
+    "seconds": 106.87,
+    "LUFS": -17.0,
+    "peak_dBTP": -2.3,
+    "bytes": 855566,
+    "sha256": "8f317e6d9330c9cd5a6ea615057ff881413ec6290d9c68123a7bcaad650dda2f"
+  },
+  {
+    "id": "kanun",
+    "seconds": 69.53,
+    "LUFS": -16.6,
+    "peak_dBTP": -1.7,
+    "bytes": 557069,
+    "sha256": "de14af2069962b3dcc1eb43152456d29eeecf2fa020be10334811f6792244c97"
+  },
+  {
+    "id": "yerger",
+    "seconds": 81.83,
+    "LUFS": -16.0,
+    "peak_dBTP": -2.0,
+    "bytes": 655513,
+    "sha256": "afd26b29d0649946f242bfb34d055088547c27a92b642234b6c2d014af878b16"
+  },
+  {
+    "id": "alagyaz",
+    "seconds": 194.9,
+    "LUFS": -16.9,
+    "peak_dBTP": -2.6,
+    "bytes": 1560042,
+    "sha256": "61aa80c3e6b5209bd4abbc65dcfa10d664898c904861123af84d3b8ced7d99de"
+  }
+]

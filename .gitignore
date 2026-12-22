@@ -1,0 +1,22 @@
+node_modules/
+dist/
+release/
+work/
+output/
+.playwright-cli/
+.DS_Store
+*.log
+
+# The offline copies of the game are built by `npm run build`
+Play Yerevan.html
+Barev, Yerevan!.html
+
+# Private: messages people sent, the approval key, passwords and supplied portraits
+.wishes/
+.env*
+*.pem
+*.key
+.dev.vars*
+.wrangler/
+public/textures/armen.png
+public/textures/street-artist.jpg

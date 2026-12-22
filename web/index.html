@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101c2a">
+<title>Barev, Yerevan!</title>
+<meta name="description" content="Explore Yerevan in 3D, revisit the highlights of 2026, leave a message for 2027 and play mission bingo.">
+<meta property="og:title" content="Barev, Yerevan!">
+<meta property="og:description" content="Explore Yerevan, relive 2026 and celebrate 2027 with Armenians around the world.">
+<meta property="og:type" content="website">
+<!-- social -->
+<link rel="icon" href="./sun.svg">
+<link rel="preload" href="./ararat.jpg" as="image">
+<link rel="stylesheet" href="./welcome.css">
+<script src="./phone.js"></script>
+<script>
+const game='./play.html'+location.search+location.hash
+if(new URLSearchParams(location.search).has('start')&&!window.phoneNote?.hold(game))location.replace(game)
+</script>
+</head>
+<body>
+<div class="hero">
+  <div class="view" aria-hidden="true">
+    <video id="drive" muted loop playsinline preload="none" data-src="./films/drive.mp4" disablepictureinpicture></video>
+  </div>
+  <header>
+    <div class="mark"><img src="./sun.svg" alt="" width="44" height="34"><span lang="hy">ԲԱՐԵՎ, ԵՐԵՎԱՆ</span><small>Beta</small></div>
+    <button type="button" hidden id="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M6 12H4v9h16v-9h-2"/></svg>Share</button>
+    <span role="status" id="note"></span>
+  </header>
+  <main>
+    <h1>Barev, <em>Yerevan!<svg viewBox="0 0 282 21" aria-hidden="true"><path fill="currentColor" d="M2 16Q77 -4 211 4C155 4 89 8 60 14Q160 1 259 10L244 10Q266 12 280 16C211 10 98 10 12 21L24 18 5 20Z"/></svg></em></h1>
+    <p>Explore Yerevan in 3D. Find your old street or start a water fight in Republic Square.</p>
+    <div class="actions">
+      <a href="./play.html" class="play">Play now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+      <button type="button" class="watch" aria-haspopup="dialog" aria-controls="trailer">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19"/><path fill="currentColor" stroke="none" d="M16 12.5 28 20l-12 7.5Z"/></svg>
+        Watch trailer
+      </button>
+    </div>
+    <small class="platform">Free to play in your browser <i>·</i> Best on desktop</small>
+  </main>
+  <button type="button" hidden id="motion" aria-controls="drive" aria-label="Play background video">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path class="resume" d="M6 3.8 20 12 6 20.2Z"/>
+      <path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/>
+    </svg>
+  </button>
+</div>
+<nav class="ways" aria-label="More ways to explore Yerevan">
+  <a class="way celebrate" href="./play.html?start=wish">
+    <img src="./films/fountains.jpg" alt="" width="100" height="80">
+    <span><strong>Celebrate 2027</strong>Leave a message for Armenians around the world.</span>
+  </a>
+  <button class="way" type="button" aria-haspopup="dialog" aria-controls="highlights">
+    <img src="./films/cascade.jpg" alt="" width="100" height="80">
+    <span><strong>2026 highlights</strong>Revisit the year’s big moments where they happened.</span>
+  </button>
+  <button class="way" type="button" aria-haspopup="dialog" aria-controls="bingo">
+    <img src="./films/splash.jpg" alt="" width="100" height="80">
+    <span><strong>Mission bingo</strong>Get three in a row. Start with Vardavar or a wedding cake.</span>
+  </button>
+</nav>
+<footer>
+  <div><a href="./contribute.html">Build your block ↗</a> <a href="./credits.html">Credits</a></div>
+  <a href="https://www.openstreetmap.org/copyright">Map data © OpenStreetMap contributors</a>
+</footer>
+<dialog id="trailer" aria-label="Barev, Yerevan! gameplay trailer">
+  <form method="dialog"><button aria-label="Close trailer">×</button></form>
+  <video controls playsinline preload="none" data-src="./films/yerevan.mp4" aria-label="26 seconds of gameplay" aria-describedby="trailer-description"></video>
+  <p id="trailer-description" hidden>To Armenian music, a player climbs the Cascade, looks out at Mount Ararat, drives around Republic Square, joins a Vardavar water fight and dances at a wedding. The fountains light up at night.</p>
+  <p id="video-error" role="status" hidden>The trailer couldn’t play. <a href="./films/yerevan.mp4">Open the video directly</a></p>
+  <div class="film-footer"><span>Barev, Yerevan!</span><a class="play" href="./play.html">Play now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a></div>
+</dialog>
+<dialog id="highlights" aria-labelledby="highlights-title">
+  <form method="dialog"><button aria-label="Close highlights">×</button></form>
+  <h2 id="highlights-title">2026 highlights</h2>
+  <section id="stories">
+    <p>Pick a moment from 2026 to visit that spot in the city.</p>
+    <a class="moment" href="./play.html?start=card&amp;card=nobody-stayed-dry">
+      <strong>Swan Lake · 12 July</strong>At Vardavar, even strangers joined in the water fight.
+    </a>
+    <a class="moment" href="./play.html?start=card&amp;card=one-orchestra">
+      <strong>Cascade · 21 July</strong>Some 13,000 people gathered for an open-air concert by the Armenian State Symphony Orchestra.
+    </a>
+    <a class="moment" href="./play.html?start=card&amp;card=birthday-2808">
+      <strong>Northern Avenue · 9–10 October</strong>Yerevan turned 2,808 with a wine festival on the avenue and fireworks over Victory Park.
+    </a>
+    <a class="moment" href="./play.html?start=card">
+      <strong>Find the rest yourself</strong>More highlights are hidden around the city. Follow the gold line to the nearest one.
+    </a>
+  </section>
+</dialog>
+<dialog id="bingo" aria-labelledby="bingo-title">
+  <form method="dialog"><button aria-label="Close mission bingo">×</button></form>
+  <h2 id="bingo-title">Mission bingo</h2>
+  <p>Choose a square to play, then come back to mark it done. Get three in a row to win.</p>
+  <div class="board" role="group" aria-label="Bingo squares">
+    <button data-start="vardavar">Play Vardavar</button>
+    <button data-start="divers">See Ararat</button>
+    <button data-start="cake">Deliver the cake</button>
+    <button data-start="park-coffee">Order coffee</button>
+    <div class="free"><img alt="" width="38" height="30" src="./sun.svg">Free</div>
+    <button data-start="isahakyan">Play a fountain tune</button>
+    <button data-start="lavash">Eat khinkali</button>
+    <button data-start="vernissage">Visit Vernissage</button>
+    <button data-start="pavel">Meet Pavel</button>
+  </div>
+  <p id="progress" role="status"></p>
+  <div class="play-row">
+    <a id="go" class="primary" href="./play.html?start=vardavar">Play Vardavar</a>
+    <button type="button" id="mark">Mark done</button>
+  </div>
+</dialog>
+<script>
+const share=document.getElementById('share'),note=document.getElementById('note')
+share.hidden=location.protocol==='file:'||(!navigator.share&&!navigator.clipboard?.writeText)
+let timer
+share.onclick=async()=>{
+  const url=new URL('./',location.href).href
+  try {
+    if(navigator.share) return await navigator.share({title:document.title,url})
+    await navigator.clipboard.writeText(url)
+    note.textContent='Link copied'
+  } catch(error) {
+    if(error.name==='AbortError')return
+    note.textContent='Copy the link from the address bar'
+  }
+  clearTimeout(timer)
+  timer=setTimeout(()=>note.textContent='',3800)
+}
+
+// Leave the skyline in place until the first frame plays. No video request on
+// a game deep link or for visitors who prefer less motion or data.
+const drive = document.getElementById('drive')
+const motion = document.getElementById('motion')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let enabled = !reduced.matches && !navigator.connection?.saveData
+function syncDrive() {
+  if (!enabled || document.hidden || document.querySelector('dialog[open]')) {
+    drive.pause()
+    return
+  }
+  if (!drive.hasAttribute('src')) drive.src = drive.dataset.src
+  drive.play().catch(error => {
+    if (error.name !== 'AbortError') enabled = false
+  })
+}
+function showMotion(playing) {
+  motion.classList.toggle('playing', playing)
+  motion.setAttribute('aria-label', playing ? 'Pause background video' : 'Play background video')
+}
+drive.addEventListener('playing', () => {
+  drive.classList.add('ready')
+  showMotion(true)
+})
+drive.addEventListener('pause', () => showMotion(false))
+drive.addEventListener('error', () => {
+  enabled = false
+  motion.hidden = true
+  drive.classList.remove('ready')
+})
+motion.onclick = () => {
+  enabled = drive.paused
+  syncDrive()
+}
+reduced.addEventListener('change', () => {
+  if (reduced.matches) {
+    enabled = false
+    syncDrive()
+    drive.classList.remove('ready')
+  }
+})
+
+const trailer = document.getElementById('trailer')
+const film = trailer.querySelector('video')
+const filmError = document.getElementById('video-error')
+film.addEventListener('error', () => { filmError.hidden = false })
+trailer.addEventListener('close', () => {
+  film.pause()
+  film.removeAttribute('src')
+  film.load()
+})
+for (const button of document.querySelectorAll('button[aria-haspopup="dialog"]')) {
+  const dialog = document.getElementById(button.getAttribute('aria-controls'))
+  dialog.addEventListener('close', syncDrive)
+  button.onclick = () => {
+    dialog.showModal()
+    syncDrive()
+    if (dialog === trailer) {
+      filmError.hidden = true
+      film.src = film.dataset.src
+      film.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ })
+    }
+  }
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return
+    const rect = dialog.getBoundingClientRect()
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close()
+  })
+}
+// Self-marked bingo stays separate from the game's mission scores.
+const squares = [...document.querySelector('.board').children]
+const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+const key = 'yerevan.bingo.v1'
+const mark = document.getElementById('mark')
+const go = document.getElementById('go')
+const progress = document.getElementById('progress')
+let selected = squares[0]
+let done = new Set()
+try {
+  const saved = JSON.parse(localStorage.getItem(key))
+  if (Array.isArray(saved?.done)) done = new Set(saved.done)
+  selected = squares.find(square => square.dataset.start && square.dataset.start === saved?.selected) || selected
+} catch {}
+
+function showBoard() {
+  const marked = squares.map(square => !square.dataset.start || done.has(square.dataset.start))
+  const wins = lines.filter(line => line.every(i => marked[i]))
+  squares.forEach((square, i) => {
+    square.classList.toggle('win', wins.some(line => line.includes(i)))
+    if (!square.dataset.start) return
+    square.classList.toggle('done', marked[i])
+    square.setAttribute('aria-pressed', square === selected)
+    square.setAttribute('aria-label', square.textContent + (marked[i] ? ', done' : ''))
+  })
+  const count = marked.filter(Boolean).length - 1
+  progress.textContent = (wins.length ? 'Bingo! ' : '') + count + ' of 8 activities done'
+  go.href = './play.html?start=' + selected.dataset.start
+  go.textContent = selected.textContent + ' →'
+  mark.textContent = done.has(selected.dataset.start) ? 'Undo' : 'Mark done'
+}
+function saveBoard() {
+  showBoard()
+  try {
+    localStorage.setItem(key, JSON.stringify({done: [...done], selected: selected.dataset.start}))
+  } catch {
+    progress.textContent += ' · Saving unavailable'
+  }
+}
+for (const square of squares) {
+  if (!square.dataset.start) continue
+  square.onclick = () => {
+    selected = square
+    saveBoard()
+  }
+}
+mark.onclick = () => {
+  const id = selected.dataset.start
+  if (done.has(id)) done.delete(id)
+  else done.add(id)
+  saveBoard()
+}
+showBoard()
+// Restore the board on Back, even if the browser unloaded the landing page.
+const bingo = document.getElementById('bingo')
+go.addEventListener('click', () => {
+  history.replaceState({...history.state, bingo: true}, '')
+})
+bingo.addEventListener('close', () => {
+  if (history.state?.bingo) history.replaceState({...history.state, bingo: false}, '')
+})
+if (history.state?.bingo) bingo.showModal()
+if (!new URLSearchParams(location.search).has('start') && drive.canPlayType('video/mp4')) {
+  drive.muted = true
+  motion.hidden = false
+  document.addEventListener('visibilitychange', syncDrive)
+  syncDrive()
+}
+</script>
+</body>
+</html>

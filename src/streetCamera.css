@@ -1,0 +1,62 @@
+#streetTalk {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #0a142485;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 12px;
+}
+#streetTalk article {
+  width: min(92vw, 680px);
+  border-radius: 18px;
+  padding: clamp(14px, 3vmin, 30px);
+  background: #12202f;
+  color: #fff;
+  box-shadow: 0 16px 48px #0006;
+}
+#streetTalk h2 {
+  font:
+    700 clamp(20px, 3vmin, 30px) Georgia,
+    serif;
+  margin: 8px 0 18px;
+}
+#streetTalk small {
+  letter-spacing: 0.14em;
+  color: #ffcf50;
+  font-weight: 800;
+}
+#streetTalk .artist {
+  width: 56px;
+  height: 56px;
+  border: 2px solid #ffd066;
+  border-radius: 50%;
+  float: right;
+}
+#streetTalk .print {
+  display: block;
+  width: 100%;
+  height: min(55vh, 530px);
+  object-fit: contain;
+  background: #0b1017;
+}
+#streetTalk button {
+  margin: 4px 5px 4px 0;
+  font-size: 14px;
+}
+#streetTalk a,
+#streetTalk p {
+  color: #d7e3ed;
+  font-size: 13px;
+}
+#streetTalk button:first-of-type {
+  color: #171720;
+  background: #ffce55;
+}
+#streetTalk article:not(:has(.print)) button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 7px 0;
+}
