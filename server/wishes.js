@@ -3,7 +3,9 @@
 // and on a host: it needs only a small SQL database and a web request.
 import { commentId, packSpot, readSpot, tidyComment, tidyWish, wishId } from '../src/wishLink.js'
 import { approvePage } from './approvePage.js'
+import { code, digest } from './codes.js'
 import { cleanJpeg, fromText, toText } from './jpeg.js'
+import { telegramBot, telegramTables } from './telegram.js'
 
 const day = 86400000
 export const limits = {
@@ -49,18 +51,6 @@ const tables = [
   'CREATE TABLE IF NOT EXISTS reports (wish TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY (wish, who))',
 ]
 
-const code = (length) => {
-  const letters = '0123456789abcdefghijklmnopqrstuvwxyz'
-  let word = ''
-  while (word.length < length)
-    // Skip the last few values, so every letter is equally likely.
-    for (const n of crypto.getRandomValues(new Uint8Array(length))) if (n < 252 && word.length < length) word += letters[n % 36]
-  return word
-}
-async function digest(text) {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
-  return Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
-}
 // One home can use many IPv6 addresses. The first half stays the same.
 const connection = (ip) => (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip)
 
@@ -94,13 +84,14 @@ export function pick(rows, now) {
 
 // db: { all(sql, ...values) → rows, run(sql, ...values) → number of rows changed }
 // first: gives the words of a message that came with the game, or nothing.
-export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => '' }) {
+// telegram: the token of a bot that brings new messages to a chat, or nothing.
+export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => '', telegram, ask }) {
   if (!key || key.length < 16) throw new Error('The approval key needs at least 16 characters')
   let ready,
     pins = null
   const setup = () =>
     (ready ??= (async () => {
-      for (const sql of tables) await db.run(sql)
+      for (const sql of telegram ? [...tables, ...telegramTables] : tables) await db.run(sql)
     })().catch((error) => {
       ready = null
       throw error
@@ -144,6 +135,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     await db.run("DELETE FROM photos WHERE wish IN (SELECT id FROM wishes WHERE state = 'refused' AND decided < ?)", now() - day)
     for (const table of ['comments', 'hearts', 'photos'])
       await db.run(`DELETE FROM ${table} WHERE wish LIKE 'w%' AND wish NOT IN (SELECT id FROM wishes)`)
+    if (bot) await db.run('DELETE FROM told WHERE wish NOT IN (SELECT id FROM wishes UNION ALL SELECT id FROM comments)')
   }
   const tooMany = 'Too many messages are waiting to be read. Try again tomorrow.'
   const crowded = async () => (await count("wishes WHERE state = 'waiting'")) + (await count("comments WHERE state = 'waiting'")) >= limits.waiting
@@ -255,14 +247,15 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     return json({ removed: true })
   }
   async function report(id, who) {
-    if (!(await count("wishes WHERE id = ? AND state = 'shown'", id))) return sorry(404, 'This message is not in the city.')
+    if (!(await count("wishes WHERE id = ? AND state = 'shown'", id))) return { response: sorry(404, 'This message is not in the city.') }
     await db.run('INSERT OR IGNORE INTO reports (wish, who) VALUES (?, ?)', id, who)
     const enough = (await count('photos WHERE wish = ?', id)) ? limits.photoReports : limits.reports
-    if ((await count('reports WHERE wish = ?', id)) >= enough) {
+    const hidden = (await count('reports WHERE wish = ?', id)) >= enough
+    if (hidden) {
       await db.run("UPDATE wishes SET state = 'waiting' WHERE id = ?", id)
       pins = null
     }
-    return json({ reported: true })
+    return { hidden, response: json({ reported: true }) }
   }
 
   const allowed = async (request) => {
@@ -270,38 +263,66 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     // Comparing digests takes the same time for every wrong key.
     return (await digest(salt + sent)) === (await digest(salt + key))
   }
-  async function review(url) {
-    const state = states.includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'waiting'
-    const wishes = await db.all(
-      `SELECT id, wish, name, place, made, (SELECT COUNT(*) FROM reports WHERE wish = wishes.id) AS reports, '' AS under, '' AS about,
+  // Messages and comments the way the person who decides sees them.
+  async function cards(field, value, limit, order = 'ASC') {
+    const rows = await db.all(
+      `SELECT id, wish, name, place, at, state, made, (SELECT COUNT(*) FROM reports WHERE wish = wishes.id) AS reports, '' AS under, '' AS about,
          EXISTS (SELECT 1 FROM photos WHERE wish = wishes.id) AS photo
-       FROM wishes WHERE state = ?
+       FROM wishes WHERE ${field} = ?
        UNION ALL
-       SELECT c.id, c.words, c.name, COALESCE(w.place, ''), c.made, 0, c.wish, COALESCE(w.wish, ''), 0
-       FROM comments c LEFT JOIN wishes w ON w.id = c.wish WHERE c.state = ?
-       ORDER BY reports DESC, made ${state === 'waiting' ? 'ASC' : 'DESC'} LIMIT 50`,
-      ...[state, state],
+       SELECT c.id, c.words, c.name, COALESCE(w.place, ''), '', c.state, c.made, 0, c.wish, COALESCE(w.wish, ''), 0
+       FROM comments c LEFT JOIN wishes w ON w.id = c.wish WHERE c.${field} = ?
+       ORDER BY reports DESC, made ${order} LIMIT ?`,
+      ...[value, value, limit],
     )
     // A comment makes sense only next to the message it answers.
-    for (const q of wishes) if (q.under) q.about ||= builtIn(q.under)
+    for (const q of rows) if (q.under) q.about ||= builtIn(q.under)
+    return rows
+  }
+  async function review(url) {
+    const state = states.includes(url.searchParams.get('state')) ? url.searchParams.get('state') : 'waiting'
+    const wishes = await cards('state', state, 50, state === 'waiting' ? 'ASC' : 'DESC')
     const counts = { waiting: 0, shown: 0, refused: 0 }
     for (const table of ['wishes', 'comments'])
       for (const q of await db.all(`SELECT state, COUNT(*) AS n FROM ${table} GROUP BY state`)) counts[q.state] += Number(q.n)
-    return json({ wishes, counts })
+    return json({ wishes, counts, telegram: bot ? await bot.state() : 'off' })
+  }
+  async function settle(id, state) {
+    const table = commentId(id) ? 'comments' : 'wishes'
+    if (!(await db.run(`UPDATE ${table} SET state = ?, decided = ? WHERE id = ?`, state, now(), id))) return false
+    if (state !== 'waiting') await db.run('DELETE FROM reports WHERE wish = ?', id)
+    pins = null
+    return true
   }
   async function decide(id, request) {
     const state = (await body(request))?.state
     if (!states.includes(state)) return sorry(400, 'Unknown choice')
-    const table = commentId(id) ? 'comments' : 'wishes'
-    if (!(await db.run(`UPDATE ${table} SET state = ?, decided = ? WHERE id = ?`, state, now(), id))) return sorry(404, 'Its writer removed this message.')
-    if (state !== 'waiting') await db.run('DELETE FROM reports WHERE wish = ?', id)
-    pins = null
-    return json({ state })
+    return (await settle(id, state)) ? json({ state }) : sorry(404, 'Its writer removed this message.')
+  }
+  const picture = async (id) => fromText((await db.all('SELECT data FROM photos WHERE wish = ?', id))[0].data)
+  const bot = telegram ? telegramBot({ token: telegram, db, salt, now, cards, settle, picture, ask }) : null
+  async function chat(request, home) {
+    if (!bot) return sorry(404, 'This site has no Telegram bot yet.')
+    const { on } = Object(await body(request))
+    try {
+      if (on) return json({ link: await bot.connect(home) })
+      await bot.disconnect()
+      return json({ telegram: 'ready' })
+    } catch (error) {
+      console.error('Telegram', error.message)
+      return sorry(502, 'Telegram did not accept the bot. Check its token.')
+    }
   }
 
-  async function answer(request, path, ip) {
+  async function answer(request, path, ip, later) {
     const [first = '', second = '', extra] = path.split('/'),
-      method = request.method
+      method = request.method,
+      home = new URL(request.url).origin
+    // Telegram hears about it after the visitor has the answer, so nobody waits for it.
+    const then = (response, work) => {
+      if (bot && response.ok) later(work().catch((error) => console.error('Telegram', error.message)))
+      return response
+    }
     if (extra !== undefined && !(first === 'approve' && extra === 'photo')) return sorry(404, 'Nothing here')
     if (first === 'approve' && !second && method === 'GET') return approvePage(code(24))
     await setup()
@@ -309,25 +330,31 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       if (!(await allowed(request))) return sorry(401, 'That key is not right.')
       if (extra) return wishId(second) && method === 'GET' ? photo(second, request, true) : sorry(404, 'Nothing here')
       if (second === 'list' && method === 'GET') return review(new URL(request.url))
-      if ((wishId(second) || commentId(second)) && method === 'POST') return decide(second, request)
+      if (second === 'telegram' && method === 'POST') return chat(request, home)
+      if ((wishId(second) || commentId(second)) && method === 'POST') return then(await decide(second, request), () => bot.redraw(second, home))
       return sorry(404, 'Nothing here')
     }
+    if (bot && first === 'telegram' && !second && method === 'POST') return (await bot.hear(request, home)) ? json({}) : sorry(401, 'Nothing here')
     // The address itself is never stored, only a code that changes every day.
     const who = async () => (await digest([salt, Math.floor(now() / day), connection(ip)].join(' '))).slice(0, 24)
     if (!first && method === 'GET') return list()
-    if (!first && method === 'POST') return add(request, await who())
+    if (!first && method === 'POST') return then(await add(request, await who()), () => bot.tell())
     if (wishId(first) && !second && method === 'GET') return read(first)
-    if ((wishId(first) || commentId(first)) && !second && method === 'DELETE') return remove(first, request)
-    if (wishId(first) && second === 'report' && method === 'POST') return report(first, await who())
+    if ((wishId(first) || commentId(first)) && !second && method === 'DELETE') return then(await remove(first, request), () => bot.remove(first))
+    if (wishId(first) && second === 'report' && method === 'POST') {
+      const { hidden, response } = await report(first, await who())
+      return hidden ? then(response, () => bot.tell(first)) : response
+    }
     if (first === 'news' && !second && method === 'GET') return news(new URL(request.url))
     if (wishId(first) && second === 'photo' && method === 'GET') return photo(first, request)
     if (wishId(first) && second === 'heart' && method === 'POST') return heart(first, request, await who())
     if (wishId(first) && second === 'comments' && method === 'GET') return comments(first)
-    if (wishId(first) && second === 'comments' && method === 'POST') return comment(first, request, await who())
+    if (wishId(first) && second === 'comments' && method === 'POST') return then(await comment(first, request, await who()), () => bot.tell())
     return sorry(404, 'Nothing here')
   }
   // `path` is what follows the server's own address, without the first slash.
-  return async function handle(request, path, ip = '') {
+  // `later` keeps the server awake for work that goes on after the answer.
+  return async function handle(request, path, ip = '', later = () => {}) {
     let response
     try {
       response =
@@ -336,7 +363,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
               status: 204,
               headers: { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'content-type, x-wish-lock', 'access-control-max-age': '86400' },
             })
-          : await answer(request, path, ip)
+          : await answer(request, path, ip, later)
     } catch (error) {
       console.error(error)
       response = sorry(500, 'Something went wrong. Try again.')

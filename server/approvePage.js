@@ -20,6 +20,9 @@ article img{display:block;max-width:100%;max-height:60vh;margin:0 0 14px;border-
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .choices :only-child{grid-column:1/-1}
 .yes{background:#ffcf50;border-color:#ffcf50;color:#101c2a}
+#telegram{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:26px 0 0;padding-top:18px;border-top:1px solid #ffffff24;font-size:14px;color:#c3cfd9}
+#telegram a{display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border-radius:11px;font:700 15px/1.2 Inter,system-ui,sans-serif;text-decoration:none}
+a:focus-visible{outline:3px solid #ffcf50;outline-offset:2px}
 #empty{padding:44px 10px;text-align:center;color:#c3cfd9}
 #said{position:fixed;left:50%;bottom:18px;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 28px);padding:8px 8px 8px 18px;border-radius:14px;background:#fff;color:#101c2a;font-weight:650;transform:translateX(-50%);box-shadow:0 8px 30px #000a}
 #said button{min-height:40px;border-color:#101c2a45;color:#101c2a}
@@ -101,10 +104,30 @@ function draw(q){
   card.append(words,about,row)
   return card
 }
+// Off until the site has a bot. Then one button connects a chat.
+function telegram(state){
+  el('telegram').hidden=state==='off'
+  el('about').textContent=state==='on'?'New messages also come to your Telegram.':'Get new messages in Telegram, with Yes and No under each one.'
+  el('connect').textContent=state==='on'?'Stop':'Connect Telegram'
+  el('connect').hidden=false
+  el('start').hidden=true
+  el('connect').onclick=async()=>{
+    el('connect').disabled=true
+    try{
+      const {link}=await ask('/telegram',{on:state!=='on'})
+      if(!link)return telegram('ready')
+      el('about').textContent='Open Telegram and press Start there. The link works for 15 minutes.'
+      el('start').href=link
+      el('start').hidden=false
+      el('connect').hidden=true
+    }catch(e){say(e.message)}
+    finally{el('connect').disabled=false}
+  }
+}
 async function load(){
   if(!key)return locked('')
   try{
-    const now=view,{wishes,counts}=await ask('/list?state='+now)
+    const now=view,{wishes,counts,telegram:chat}=await ask('/list?state='+now)
     if(now!==view)return
     el('lock').hidden=true
     el('list').hidden=false
@@ -115,6 +138,7 @@ async function load(){
     el('cards').replaceChildren(...wishes.map(draw))
     el('empty').hidden=!!wishes.length
     el('empty').textContent=views[view].empty
+    telegram(chat)
   }catch(e){
     if(e.status===401){keep('');locked(e.message)}else say(e.message||'The server did not answer.')
   }
@@ -135,7 +159,8 @@ export function approvePage(nonce) {
 <body><main><h1>Messages in the city</h1>
 <form id="lock" hidden><label for="key">Your approval key</label><input id="key" type="password" autocomplete="current-password" required><button class="yes">Open</button></form>
 <section id="list" hidden><nav aria-label="Which messages"><button data-view="waiting">Waiting <span></span></button><button data-view="shown">In the city <span></span></button><button data-view="refused">Refused <span></span></button></nav>
-<div id="cards"></div><p id="empty" hidden></p></section></main>
+<div id="cards"></div><p id="empty" hidden></p>
+<div id="telegram" hidden><span id="about"></span><button id="connect"></button><a id="start" class="yes" target="_blank" rel="noreferrer" hidden>Open Telegram</a></div></section></main>
 <div id="said" role="status" hidden><span id="text"></span><button id="undo" hidden>Undo</button></div>
 <script nonce="${nonce}">${script}</script></body></html>`
   return new Response(html, {

@@ -17,7 +17,16 @@ Messages are speech bubbles. Walk up to one and it opens, with the comments othe
 
 The link ends with your private key. Anybody who has it can approve messages, so keep it to yourself. The messages and the key stay in the `.wishes` folder, which Git ignores.
 
-## Starter messages
+## Approve in Telegram
+
+New messages can come to your own Telegram chat, with **Yes** and **No** under each one. Photos, comments and reported messages come too. This needs the game online, because Telegram has to reach it.
+
+1. In Telegram open **@BotFather**, send `/newbot` and choose a name. It gives you a token. Anybody who has the token controls the bot, so treat it like a password.
+2. Give it to the server as a secret called `TELEGRAM_TOKEN`: run `npx wrangler secret put TELEGRAM_TOKEN -c wrangler.game.jsonc`, or add it on the Worker's page at Cloudflare under Settings, Variables and Secrets.
+3. Open the approval page, press **Connect Telegram** at the bottom, then **Open Telegram** and **Start**. The link works once and for 15 minutes.
+
+The bot answers only that one chat. `/waiting` shows everything that still needs an answer. After a press the note says what you decided, and one more press takes it back. With more than 30 waiting it sends a number instead of every message. The approval page works as before, and **Stop** there disconnects the chat.
+
 
 The repository includes one fictional example. Use invented examples for development and keep player submissions out of version control.
 
@@ -31,6 +40,8 @@ While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes
 - For a heart, the message it belongs to and a code made for that one message. Two hearts from the same person look unrelated.
 - A code made from the internet address and a secret. It changes every day and is erased after two days, the next time somebody writes. The address itself is never stored.
 - Refused messages are deleted after 30 days in the same way, and their photos after one day.
+
+If you connect Telegram, a copy of each new message, its first name, city and photo goes to your chat there. When the writer removes the message, the bot removes the copy. Telegram lets a bot delete only what is younger than two days, so after that it takes out the words and an older photo stays until you delete it.
 
 The message service hears nothing until somebody leaves, likes, reports or removes something. Players who left a message ask every five minutes whether it has answers. It downloads the list of spots once at the start, and the words of a message and its comments only when it is opened. Opening a 2026 highlight loads its picture from the publisher’s site, and pressing play loads YouTube, so those sites see the visit like any other.
 
