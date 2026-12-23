@@ -337,8 +337,8 @@ export async function load(progress) {
             t.anisotropy = phone ? 2 : 8
             t.wrapS = t.wrapT = T.RepeatWrapping
           }
-          const url = later?.[path.slice(2)]
-          if (url) small.push({ url, name, read: (path) => picture(name, path), textures: [t] })
+          const full = later?.[path.slice(2)]
+          if (full) small.push({ url: full, name, read: (path) => picture(name, path), textures: [t] })
           step()
         } finally {
           if (blob) URL.revokeObjectURL(url)
