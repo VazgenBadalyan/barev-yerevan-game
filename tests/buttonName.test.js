@@ -16,3 +16,16 @@ test('The button for writing a message has one name, in every language and where
     assert.ok(file.match(new RegExp(`Tap “${leaveWish}” to go on\\.": "([^"]+)"`))[1].includes(`«${name}»`), language)
   }
 })
+
+test('Armenian has one word for a message, in the game and on its shared page', () => {
+  const lines = read('public/words/hy.json').match(/": "[^"]*"/g)
+  // "Last word" is a saying, not a message.
+  assert.deepEqual(lines.filter((line) => /խոսք/i.test(line) && !line.includes('Վերջին խոսքը')), [])
+  assert.doesNotMatch(read('server/messagePage.js'), /խոսք/i)
+})
+
+test('The language choice comes first in the pause screen', () => {
+  const game = read('src/game.js')
+  assert.equal(game.split('languageRow()').length, 2)
+  assert.ok(game.indexOf('languageRow()') < game.indexOf(`<div class="keys">' +\n          [\n            ['Missions'`))
+})

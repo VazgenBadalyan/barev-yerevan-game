@@ -1,4 +1,4 @@
-// The quiet language row in the pause screen.
+// The language row at the top of the pause screen.
 import { firstLanguage, keepLanguage, loadLanguage, speak } from './words.js'
 import { tally } from './counting.js'
 import './language.css'

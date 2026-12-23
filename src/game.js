@@ -1340,6 +1340,8 @@ export function game(world, home) {
       '<article' + (map ? '' : ' class="pauseMenu"') + '><small>Barev, Yerevan!</small><h1>' +
       (map ? 'Story & activities' : 'Paused') +
       '</h1>' +
+      // First, for somebody who cannot read the rest.
+      (map ? '' : languageRow()) +
       (map
         ? '<p class="story-start">Meet Ani on Tamanyan Street, drive around the sculpture garden and climb the Cascade for a photo of Ararat.</p>'
         : '<div class="keys">' +
@@ -1386,7 +1388,7 @@ export function game(world, home) {
           quality.mode +
           '</button><button data-act="full">Full screen</button><button data-act="again">' +
           (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>') +
-      '</div>' + (map ? '' : languageRow()) + '</article>'
+      '</div></article>'
     // A phone keeps the time of day and the sound here, off the main screen.
     const labels = () => {
       for (const [act, text] of [
