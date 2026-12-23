@@ -1,5 +1,5 @@
 // Package the production Vite output for a static server, including subdirectories.
-// Assets that must stay lossless (normal maps, masks, UI) retain the input bytes.
+// The desktop package keeps original normal maps, masks and interface assets.
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync, statSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -60,13 +60,16 @@ for (const [folder, accepts] of Object.entries({
     if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'mission-family.jpg'].includes(name)) continue
     const file = folder + '/' + name
     const path = base + file
-    // The environment map is derived from the sky. Keep that and the
-    // repeating ground textures small before the phone even decodes them.
-    if (folder === 'textures' && /^(ararat|sky|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+    // Keep the atlas coordinates and portrait dimensions unchanged. Only
+    // downsample the large sky, panorama and repeated ground textures.
+    if (folder === 'textures' && /^(armen|republic|shops|tuff|dining|ararat|sky|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
       const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
-      const size = name.startsWith('sky.') ? 1536 : name.startsWith('ararat.') ? 2048 : 512
+      const atlas = /^(republic|shops|tuff|dining)\./.test(name)
+      const picture = sharp(path)
+      if (!atlas && name !== 'armen.png') picture.resize(name.startsWith('sky.') ? 1536 : name.startsWith('ararat.') ? 2048 : 512)
+      const quality = name === 'armen.png' ? 96 : atlas ? 84 : name.startsWith('ararat.') ? 86 : 91
       mkdirSync(dir + 'textures/phone', { recursive: true })
-      put(small, await sharp(path).resize(size).webp({ quality: 91, effort: 5, smartSubsample:true }).toBuffer())
+      put(small, await picture.webp({ quality, effort: 5, smartSubsample: true }).toBuffer())
       phone[file] = './' + small
     }
     if (folder === 'textures' && /^(republic|shops|tuff|dining|ararat|sky|yerevantsis|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {

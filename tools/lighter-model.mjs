@@ -40,6 +40,7 @@ function phoneMip(bytes, name) {
     texture.pixelWidth >>= 1
     texture.pixelHeight >>= 1
   }
+  texture.levelCount = texture.levels.length
   return Buffer.from(write(texture))
 }
 
