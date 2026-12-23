@@ -1273,7 +1273,9 @@ export function makeNetwork(data) {
 export let streets
 export async function loadStreets() {
   const url = 'map/kentron.json'
-  const data = await (await fetch(window.bundleFiles?.[url] || './' + url)).json()
+  // The page may have asked for it already, see web/load.js.
+  const data = await (await (window.cityMap ?? fetch(window.bundleFiles?.[url] || './' + url))).json()
+  window.cityMap = null
   streets = makeNetwork(data)
   streets.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
   loadBasin(streets.pool)

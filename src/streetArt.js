@@ -179,7 +179,9 @@ function flowers() {
     p = point(x, z),
     yaw = 0.83
   const patina = std(0x594534, { roughness: 0.54, metalness: 0.48 })
-  const bronze = bakePose(4, (b) => {
+  const plinth = new T.Group()
+  scene.add(plinth)
+  const holding = (b) => {
     b.Spine.rotation.x = 0.097
     b.Head.rotation.set(-0.084, 0.13, 0)
     b.UpperArm_R.rotation.set(-0.39, 0, -0.095)
@@ -188,13 +190,7 @@ function flowers() {
     b.LowerArm_L.rotation.set(-1.34, 0.1, -0.35)
     b.UpperLeg_L.rotation.x = 0.086
     b.UpperLeg_R.rotation.x = -0.102
-  })
-  bronze.computeBoundingBox()
-  const scale = 1.854 / (bronze.boundingBox.max.y - bronze.boundingBox.min.y)
-  const origin = 0.167 - bronze.boundingBox.min.y * scale
-  const cast = mesh(bronze, patina, p.x, origin, p.z)
-  cast.rotation.y = yaw
-  cast.scale.setScalar(scale)
+  }
   function at(x, y, z) {
     return [p.x + x * Math.cos(yaw) + z * Math.sin(yaw), y, p.z - x * Math.sin(yaw) + z * Math.cos(yaw)]
   }
@@ -217,7 +213,15 @@ function flowers() {
     a.setY(i, a.getY(i) + s * 0.023 * Math.cos(phi * 8))
   }
   drape.computeVertexNormals()
-  detail(drape, 0, origin - 0.255, -0.029)
+  bakePose(4, holding, (bronze) => {
+    bronze.computeBoundingBox()
+    const scale = 1.854 / (bronze.boundingBox.max.y - bronze.boundingBox.min.y)
+    const origin = 0.167 - bronze.boundingBox.min.y * scale
+    const cast = mesh(bronze, patina, p.x, origin, p.z, true, plinth)
+    cast.rotation.y = yaw
+    cast.scale.setScalar(scale)
+    mesh(drape, patina, ...at(0, origin - 0.255, -0.029), true, plinth).rotation.y = yaw
+  })
   detail(new T.CylinderGeometry(0.213, 0.221, 0.031, 36), 0.012, 1.925, 0.068).rotation.z = -0.098
   detail(new T.CylinderGeometry(0.109, 0.148, 0.144, 32), 0.014, 1.989, 0.068).rotation.z = -0.1
   // Twisted wire handle, woven basket and a small bunch of fresh carnations.

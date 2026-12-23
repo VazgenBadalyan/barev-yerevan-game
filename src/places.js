@@ -304,24 +304,31 @@ function hotel() {
   decal(label('Radisson   BLU', '#dec9ae', '#112448', 6), 14, 5, 3.82, 8.41, 1.61)
 }
 const bridgeSite = frame(lambada.x, lambada.z, lambada.angle)
-export function places() {
+export async function places(pace) {
   routeDetails()
   approach()
+  await pace(0.04)
   const ravine = victoryBridge(build)
   const greatBridge = makeKievyan(build)
+  await pace(0.08)
   const northBridge = makeDavtashen(build)
   const squareArt = operaSculptures(build)
+  await pace(0.12)
   const historicParks = gardenSites(build)
   const updateGardens = gardens(build)
+  await pace(0.16)
   const station = stationFountain(build)
   const alley = shahumyan(build)
+  await pace(0.20)
   const metro = fountainCourt(build)
   const lanes = kondLanes(build)
+  await pace(0.24)
   const festival = aznavourArt(build)
   const zodiac = zodiacGarden(build)
+  await pace(0.28)
   const board = parkBoard(build)
   const updateFair = fair(build)
-  const updateCivic = civicBuildings(build)
+  const updateCivic = await civicBuildings(build, (part) => pace(0.3 + part * 0.6))
   const stepTree = saryanStair.world(3.94, -6.36)
   tree(stepTree.x, 2.98, stepTree.z, 6.8, 0, 1.76, false)
   // Street views show deep shade at the theatre, the university end
@@ -362,13 +369,17 @@ export function places() {
     if (streets.contact(p.x, p.z, 0.3, y) || streets.solid(p.x, p.z, y)) continue
     tree(p.x, y - 0.16, p.z, h, kind, z)
   }
+  await pace(0.92)
   const wheel = ferrisWheel()
   const updateUniversity = nalbandyanDetails(build)
   const updateHotel = makeMyHotel(build)
+  await pace(0.94)
   const updateAlba = albaHotel(build)
   const memorialIsland = build(island, 'Սախարովի հրապարակ', sakharov)
+  await pace(0.96)
   const updateHillside = hillside(build)
   const courtyard = build(lane18, 'Իսահակյան 18 · բակ', backOfEighteen)
+  await pace(0.98)
   const sights = [
     build(lavash, 'Լավաշ · 21 Tumanyan', terrace),
     build(frame(east + 187, south - 1210, 2.2), 'Հաղթանակի զբոսայգի', arch),

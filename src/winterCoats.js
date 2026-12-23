@@ -324,7 +324,7 @@ export function winterGeometry(original, n) {
 // rendering, including for stationary café guests that never call move().
 export class StreetBody extends T.SkinnedMesh {
   updateMatrixWorld(force) {
-    if (this.style !== undefined && (this.geometry !== this.dressed || this.season !== winter.value)) {
+    if (this.style !== undefined && this.geometry.attributes.skinIndex && (this.geometry !== this.dressed || this.season !== winter.value)) {
       if (this.geometry !== this.dressed) this.base = this.geometry
       this.season = winter.value
       this.dressed = this.geometry = this.season ? winterGeometry(this.base, this.style) : this.base

@@ -17,6 +17,19 @@ export function axleLayout(model) {
   return axles
 }
 
+// Where the wheels of each detailed car stand: half the track, the height of the
+// hub, the front and the rear axle. A phone opens before these cars are here.
+const stance = {
+  'electric-gt': [0.8, 0.35, 1.41, -1.44],
+  'electric-gt1': [0.8, 0.35, 1.41, -1.44],
+  'family-sedan1': [0.795, 0.334, 1.475, -1.355],
+  suv: [0.81, 0.355, 1.385, -1.365],
+}
+export function axlesOf(name) {
+  const [side, rest, front, rear] = stance[name]
+  return [front, rear].flatMap((z) => [side, -side].map((x) => ({ x, z, rest, front: z, left: x })))
+}
+
 // Hysteresis keeps a car stopped on the boundary from repeatedly changing meshes.
 export function detailedCar(isNear, distanceSquared, smooth) {
   const radius = (smooth ? 15 : 20) + (isNear ? 5 : 0)

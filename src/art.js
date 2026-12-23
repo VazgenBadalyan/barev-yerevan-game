@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import {
   scene,
-  models,
+  arrival,
   mat,
   box,
   orb,
@@ -18,8 +18,12 @@ import {
 } from './engine.js'
 
 function statue(model, x, y, z, height, angle, color, time) {
-  const source = models[model],
-    obj = clone(source.scene)
+  const place = new T.Group()
+  scene.add(place)
+  arrival(model, (source) => place.add(cast(source, x, y, z, height, angle, color, time)))
+}
+function cast(source, x, y, z, height, angle, color, time) {
+  const obj = clone(source.scene)
   const bronze = std(color, {
     metalness: 0.73,
     roughness: 0.325,
@@ -44,7 +48,7 @@ function statue(model, x, y, z, height, angle, color, time) {
   const b = bounds(),
     p = b.getCenter(V())
   obj.position.set(x - p.x, y - b.min.y, z - p.z)
-  scene.add(obj)
+  return obj
 }
 export function cat(x, y, z) {
   const bronze = std(0x413938, { metalness: 0.64, roughness: 0.29, envMapIntensity: 2.2 })

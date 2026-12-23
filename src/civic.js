@@ -260,7 +260,8 @@ const models = [
   [235841246, -803.5, 785.4, PI, mosque],
 ]
 
-export function civicBuildings(build) {
+// pace: lets the page breathe between two buildings.
+export async function civicBuildings(build, pace) {
   const stone = masonry()
   const footprints = new Map()
   const roofPlans = new Map()
@@ -273,7 +274,9 @@ export function civicBuildings(build) {
       footprints.get(block.id).push(ring)
       if (block.roofSurvey || block.earlierRoof) roofPlans.set(ring, block.roofSurvey ?? block.earlierRoof)
     }
-  const sights = models.map(([id, x, z, dir, draw]) => {
+  const sights = []
+  for (const [i, [id, x, z, dir, draw]] of models.entries()) {
+    await pace(i / models.length)
     const site = frame(east + x, south + z, dir)
     const name =
       (id === ai9ID && ai9Stop.hy) ||
@@ -291,7 +294,7 @@ export function civicBuildings(build) {
       westTour.find((q) => q.id === id)?.hy ||
       arshak.find((q) => q.id === id)?.hy ||
       'Ստանիսլավսկու անվան թատրոն'
-    return build(site, name, () => {
+    const sight = build(site, name, () => {
       const b = new Stone(stone, false, 0, local),
         f = b.frame(0, 0)
       const level = (x, z) => {
@@ -337,7 +340,8 @@ export function civicBuildings(build) {
       draw(f, outline, level)
       b.finish(name)
     })
-  })
+    sights.push(sight)
+  }
   sights.push(
     build(shopCourt, 'Աբովյան 8/1', () => {
       const b = new Stone(stone, false, 0, local)

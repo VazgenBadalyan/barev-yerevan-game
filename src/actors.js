@@ -44,7 +44,7 @@ import { alignToRoad } from './elevation.js'
 import { aniAtGarden } from './cascadeRoute.js'
 import { hill, yard, onSteps } from './sites.js'
 import { registration, taxi, trafficCar, tintedGlass, bodyFinish } from './vehicles.js'
-import { axleLayout, wheelMount, detailedCar } from './trafficGeometry.js'
+import { axleLayout, axlesOf, wheelMount, detailedCar } from './trafficGeometry.js'
 import { avenuePoint, avenueAngle } from './northPlan.js'
 import { cityPoint, angle as squareAngle } from './republicPlan.js'
 import { lilit, fountainWelcome } from './fountainWelcome.js'
@@ -58,7 +58,7 @@ import { splashReplies, beginChase, chaseStep } from './splashReplies.js'
 import { resident } from './residents.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
-import { paint, models, mat, scene, mesh, std, V, PI, closeAutos, damp, rnd, pick } from './engine.js'
+import { paint, models, mat, scene, mesh, std, V, PI, closeAutos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 export const point = (x, z, level) => V(x, ground(x, z, level), z)
@@ -768,8 +768,10 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   scene.add(group)
   group.add(obj)
   group.visible = false
-  const source = models[closeAutos[i]].scene
-  if (!commonAxles.has(i)) commonAxles.set(i, axleLayout(source))
+  // On a phone the detailed car follows later. Until then the one for distant
+  // traffic is good enough.
+  const here = () => models[closeAutos[i]]?.scene
+  if (!commonAxles.has(i)) commonAxles.set(i, here() ? axleLayout(here()) : axlesOf(closeAutos[i]))
   const custom = service?.plate
   const axles = custom ? serviceAxles(service) : commonAxles.get(i).map((a) => ({ ...a }))
   const wheels = [],
@@ -780,11 +782,12 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   // a different order. Only nearby cars need the plate canvas and full rig.
   const plateId = plateSerial++
   let near,
+    coming,
     marked,
     far,
     lit = false
   function buildNear() {
-    const detail = source.clone()
+    const detail = here().clone()
     detail.updateMatrixWorld(true)
     const privateMaterials = new Set()
     detail.traverse((o) => {
@@ -826,7 +829,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     if (cab) taxi(detail)
     const freePlate = registration(detail, i, plateId)
     rigs.add(() => {
-      if (group.visible && detail.parent === obj) return false
+      if (coming || (group.visible && detail.parent === obj)) return false
       detail.removeFromParent()
       for (const m of privateMaterials) {
         m.dispose()
@@ -874,7 +877,17 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
         }
       }
       if(custom)return
-      const high = detailedCar(obj.children[0] === near && !!near, distanceSquared, smooth)
+      let high = !!here() && detailedCar(obj.children[0] === near && !!near, distanceSquared, smooth)
+      if (high && phone && !near) {
+        if (!coming) {
+          const next = buildNear()
+          coming = warmUp(next).catch(() => {}).then(() => {
+            near = next
+            coming = null
+          })
+        }
+        high = false
+      }
       const next = high ? (near ??= buildNear()) : (far ??= trafficCar(i, paintColor, cab, brake, headlamps))
       if (obj.children[0] === next) return
       // Detach hidden hierarchies so Three doesn't walk their matrices.

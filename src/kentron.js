@@ -1947,23 +1947,34 @@ function lookout(material, roofs) {
     }
   }
 }
-export function centreWorld() {
-  const updatePlaces = places()
+// pace(part): lets the page breathe, and says how much of the centre stands.
+export async function centreWorld(pace) {
+  const updatePlaces = await places((part) => pace(part * 0.8))
   landmarks()
+  await pace(0.80)
   buildKentronWorks()
+  await pace(0.82)
   const lights = squareBuildings(),
     water = squareWater(),
     details = plazaDetails()
+  await pace(0.84)
   ornaments()
+  await pace(0.86)
   abovyan()
+  await pace(0.88)
   const updateDining = northernFacades()
+  await pace(0.90)
   const updatePlanters = promenadeStreet()
   const underground = gallery()
+  await pace(0.92)
   streetArt()
+  await pace(0.94)
   const { update: lake, water: lakeSurface } = swanLake()
+  await pace(0.96)
   const material = facadeMaterial(),
     roofs = roofCover()
   let panorama
+  await pace(0.98)
   const retail = shopBatches()
   const halos = streetHalos(scene)
   const tiles = new Map(),

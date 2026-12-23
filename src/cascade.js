@@ -4,7 +4,7 @@ import * as T from 'three'
 import {
   scene,
   withSeed,
-  models,
+  arrival,
   mat,
   box,
   orb,
@@ -120,12 +120,16 @@ export function flowers(x, y, z, w, d, petal = 0xe52437, thick = 1) {
   if (y < 1 && z > 0 && z < 53) {
     for (let j = 0; j < w * 0.85; j++)
       for (let k = 0; k < d * 0.96; k++) {
-        let flower = models['wildflower-patch'].scene.clone()
+        const flower = new T.Group()
         flower.position.set(x - w / 2 + 0.5 + j, y + 0.05, z - d / 2 + 0.5 + k)
         flower.rotation.y = rnd(0, TAU)
         flower.scale.set(1.65, 0.9, 1.65)
-        flower.traverse((o) => {
-          if (o.isMesh) o.receiveShadow = o.castShadow = true
+        arrival('wildflower-patch', ({ scene }) => {
+          const blooms = scene.clone()
+          blooms.traverse((o) => {
+            if (o.isMesh) o.receiveShadow = o.castShadow = true
+          })
+          flower.add(blooms)
         })
         flower.userData.flowerPatch = true
         scene.add(flower)

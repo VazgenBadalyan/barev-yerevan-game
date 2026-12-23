@@ -7,36 +7,67 @@ import { loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, sharpen, flush, scene, opening, phoneStart, indexStreetFixtures } from './engine.js'
+import { load, sharpen, flush, scene, opening, phoneStart, indexStreetFixtures, welcomeLate } from './engine.js'
 import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { notOpened, startCounting, watchOpening } from './counting.js'
 import './phone.css'
+// The page gets to draw, and files that have arrived meanwhile get unpacked.
+const breath = () =>
+  new Promise((ok) => {
+    const late = setTimeout(ok, 90)
+    requestAnimationFrame(() => {
+      clearTimeout(late)
+      setTimeout(ok)
+    })
+  })
+// How much of the wait is over when the files are here, and when the city stands.
+const downloaded = 0.7,
+  built = 0.94
 async function init() {
-  const bar = document.getElementById('bar')
-  await Promise.all([
+  const bar = document.getElementById('bar'),
+    text = document.getElementById('progress')
+  let building = false
+  function show(part) {
+    bar.firstElementChild.style.width = part * 100 + '%'
+    text.textContent = (building ? 'Opening the streets · ' : 'Loading the city · ') + Math.floor(part * 100) + '%'
+  }
+  const files = await Promise.all([
     startLanguage(),
     loadStreets().then(() => streetWords(streets.officialNames)),
     document.fonts.load('36px "Yellowtail"'),
     document.fonts.load('700 72px "Barlow Condensed"'),
     document.fonts.load('italic 800 32px "Barlow Condensed"'),
     document.fonts.load('700 32px "Noto Sans Armenian"'),
-    load((f) => {
-      if (bar.hidden) return
-      bar.firstElementChild.style.width = f * 100 + '%'
-      if (f < 1) document.getElementById('progress').textContent = 'Loading the city · ' + Math.floor(f * 100) + '%'
-    }),
+    load((f) => !bar.hidden && !building && show(f * downloaded)),
   ])
   if (bar.hidden) return
-  document.getElementById('progress').textContent = 'Opening the streets…'
-  const world = city()
-  const home = eraz()
-  const districts = connectedDistricts()
-  const centre = centreWorld()
-  flush()
-  const updateFixtures = indexStreetFixtures()
+  building = true
+  // One part at a time. In one go the page would stand still for seconds.
+  let rested = 0
+  async function pace(part) {
+    if (performance.now() - rested < 100) return
+    show(downloaded + part * (built - downloaded))
+    await breath()
+    rested = performance.now()
+  }
+  async function step(part, build) {
+    await pace(part)
+    return build()
+  }
+  const world = await step(0, city)
+  const home = await step(0.08, eraz)
+  const districts = await step(0.16, connectedDistricts)
+  const centre = await step(0.28, () => centreWorld((part) => pace(0.28 + part * 0.52)))
+  const updateFixtures = await step(0.8, () => {
+    flush()
+    return indexStreetFixtures()
+  })
+  // A phone is still receiving the last pictures for the first view.
+  await files.at(-1).rest
+  if (bar.hidden) return
   const first = game((camera, t) => {
     const central = inCentre(camera.position.x)
     // Beyond the museum turn the city still needs its distant tile proxies.
@@ -125,9 +156,9 @@ async function init() {
       firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en' })
       sharpen()
+      welcomeLate()
     } else {
-      document.getElementById('progress').textContent =
-        'Opening the streets · ' + Math.floor(opening.done * 100) + '%'
+      show(built + opening.done * (1 - built))
       requestAnimationFrame(reveal)
     }
   }

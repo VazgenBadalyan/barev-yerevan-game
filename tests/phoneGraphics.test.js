@@ -66,9 +66,9 @@ const script = buildSync({
   bundle: true, write: false, target: 'safari13',
 }).outputFiles[0].text
 const destination = 'https://example.com/play?start=pavel'
-function loader({ phone = false, gl = true, data = new Map(), share } = {}) {
-  const win = new EventTarget()
-  const scripts = []
+function loader({ phone = false, gl = true, data = new Map(), share, preload = false } = {}) {
+  const win = Object.assign(new EventTarget(), { phoneTextures: { 'models/aram.glb': './models/phone/aram.glb' }, webTextures: {} })
+  const scripts = [], asked = []
   const elements = {
     loading: {}, progress: {}, bar: {},
     game: Object.assign(new EventTarget(), { getContext: () => gl ? {} : null }),
@@ -77,7 +77,7 @@ function loader({ phone = false, gl = true, data = new Map(), share } = {}) {
   const document = {
     getElementById: id => elements[id],
     currentScript: { dataset: { game: './assets/test.js' } },
-    createElement: tag => ({ tagName: tag.toUpperCase() }),
+    createElement: tag => ({ tagName: tag.toUpperCase(), relList: { supports: () => preload } }),
     head: { append: s => scripts.push(s) },
   }
   win.document = document
@@ -91,16 +91,23 @@ function loader({ phone = false, gl = true, data = new Map(), share } = {}) {
     navigator: { onLine: true, maxTouchPoints: phone ? 5 : 0, share },
     screen: { width: phone ? 375 : 1440, height: phone ? 667 : 900 },
     matchMedia: () => ({ matches: phone }),
+    Response,
+    async fetch(url) {
+      asked.push(url)
+      if (url.includes('shops')) throw Error('Failed to fetch')
+      return new Response('contents of ' + url)
+    },
   })
-  return { ...elements, win, scripts }
+  return { ...elements, win, scripts, asked }
 }
 
 test('Unsupported phones can send the exact destination without fetching the city', async () => {
   let sent
-  const { scripts, progress, again, desktopLink } = loader({
+  const { scripts, asked, progress, again, desktopLink } = loader({
     phone: true, gl: false, share: ({ url }) => { sent = url },
   })
   assert.equal(scripts.length, 0)
+  assert.deepEqual(asked, [])
   assert.match(progress.textContent, /desktop or laptop/)
   assert.equal(again.hidden, true)
   assert.equal(desktopLink.hidden, false)
@@ -177,4 +184,23 @@ test('An exception in the game module still offers recovery', () => {
   }))
   assert.equal(bar.hidden, true)
   assert.match(progress.textContent, /draw the city/)
+})
+
+test('A phone gets the game and the map first, then the first view while it reads the game', async () => {
+  const { win, scripts, asked } = loader({ phone: true, preload: true })
+  assert.deepEqual(asked, ['./map/kentron.json'])
+  assert.deepEqual(scripts.map((q) => [q.tagName, q.rel, q.href]), [['LINK', 'modulepreload', './assets/test.js']])
+  scripts[0].onload()
+  assert.equal(scripts[1].src, './assets/test.js')
+  assert.ok(asked.includes('./models/phone/aram.glb') && asked.length > 5)
+  assert.equal(await (await win.firstFiles['./models/phone/aram.glb']).text(), 'contents of ./models/phone/aram.glb')
+  assert.equal(await (await win.cityMap).text(), 'contents of ./map/kentron.json')
+  await assert.rejects(win.firstFiles['./textures/shops.png'], /Failed to fetch/)
+  // A computer, an older phone browser and a second attempt keep the plain start.
+  const data = new Map([['yerevan.opening', 'loading']])
+  for (const plain of [{ preload: true }, { phone: true }, { phone: true, preload: true, data }]) {
+    const start = loader(plain)
+    assert.deepEqual(start.scripts.map((q) => q.tagName), ['SCRIPT'])
+    assert.deepEqual(start.asked, ['./map/kentron.json'])
+  }
 })

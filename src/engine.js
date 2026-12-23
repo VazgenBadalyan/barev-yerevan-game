@@ -1,6 +1,8 @@
 import { winter } from './season.js'
 import { frost } from './snowfall.js'
 import { phoneDownloads } from './phoneDownloads.js'
+import { dress, fetchAhead, lateArrivals, placeholder, soles } from './lateArrivals.js'
+import { firstNames } from './firstFiles.js'
 import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
@@ -219,6 +221,33 @@ export const autos = [
 // The close view uses full panels and windows even for a parked traffic car.
 export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6]]
 export const trees = ['plane-tree1', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
+// Nothing here is in the first view on Republic Square. A phone gets it after
+// the city has opened, in the order people come across it.
+const lean = phone && !!window.phoneTextures && !window.bundleFiles
+const late = lean
+  ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'family-sedan1', 'suv', 'electric-gt1', 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
+  : []
+const expected = new Map(late.map((name) => [name, []]))
+// Hands over a model: right away, or as soon as it is here.
+export function arrival(name, use) {
+  if (expected.has(name)) expected.get(name).push(use)
+  else use(models[name])
+}
+const figure = (name) => models[name].scene.getObjectByProperty('isMesh', true)
+function arrived(name, { scene, animations }) {
+  const empty = soles[name] && figure(name)
+  models[name] = { scene, animations }
+  if (empty) dress(empty, figure(name))
+  const waiting = expected.get(name)
+  expected.delete(name)
+  for (const use of waiting) use(models[name])
+}
+// Makes the graphics programs for something new on the side, so that a phone
+// does not stand still when it is first drawn.
+export const warmUp = (thing) => renderer.compileAsync(thing, camera, scene)
+let bringLate = async () => 0
+// Called once people are in the city.
+export const welcomeLate = () => bringLate()
 export const std = (color, extra = {}) => new T.MeshStandardMaterial({ color, ...extra })
 export const flat = (color, extra = {}) => new T.MeshBasicMaterial({ color, ...extra })
 // Pictures that opened the city small: which textures show them, and how to
@@ -245,6 +274,8 @@ export async function sharpen() {
     basis.dispose()
   }
 }
+// Resolves when the city can be built. On a phone some files are still on their
+// way then. The city may be drawn once "rest" is done.
 export async function load(progress) {
   const manager = new T.LoadingManager()
   // A computer starts with the same small pictures, wherever a sharper one follows.
@@ -307,20 +338,37 @@ export async function load(progress) {
   ]
   const glbs = [
     'aram',
+    ...trees,
+    ...new Set([...autos, ...closeAutos]),
+    ...faces,
     'reindeer',
     'roe-deer',
     'wildflower-patch',
     'babajanyan',
-    ...faces,
-    ...new Set([...autos, ...closeAutos]),
-    ...trees,
-  ]
+    // A phone shows the plainer of the two planes for both.
+  ].filter((name) => !expected.has(name) && !(lean && name === trees[0]))
+  const early = new Set(firstNames)
+  const settings = (t, name) => {
+    if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
+    if (name !== 'sky') {
+      t.anisotropy = phone ? 2 : 8
+      t.wrapS = t.wrapT = T.RepeatWrapping
+    }
+    return t
+  }
+  // The walls and pavements already get their texture. Its picture follows.
+  if (lean)
+    for (const name of files)
+      if (!early.has(name)) {
+        const t = (textures[name] = settings(new T.Texture(), name))
+        t.flipY = !aside
+      }
   let n = 0
   const step = () => progress(++n / (glbs.length + files.length))
   const jobs = glbs.map((name) => {
     const path = './models/' + name + '.glb'
     return {
-      path, model: true,
+      path, name, model: true,
       async load(bytes) {
         // The parser holds the input buffers. Keep only the scene and clips.
         const gltf = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
@@ -336,16 +384,16 @@ export async function load(progress) {
     const png = ['yerevantsis', 'tuff', 'republic', 'shops', 'dining', 'armen'].includes(name)
     const path = './textures/' + name + (png ? '.png' : '.jpg')
     jobs.push({
-      path,
+      path, name,
       async load(blob) {
         const url = blob ? URL.createObjectURL(blob) : path
         try {
-          const t = (textures[name] = await picture(name, url))
-          if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
-          if (name !== 'sky') {
-            t.anisotropy = phone ? 2 : 8
-            t.wrapS = t.wrapT = T.RepeatWrapping
-          }
+          let t = await picture(name, url)
+          if (textures[name]) {
+            textures[name].image = t.image
+            t = textures[name]
+            t.needsUpdate = true
+          } else textures[name] = settings(t, name)
           const full = later?.[path.slice(2)]
           if (full) small.push({ url: full, name, read: (path) => picture(name, path, false), textures: [t] })
           step()
@@ -355,23 +403,61 @@ export async function load(progress) {
       },
     })
   }
-  try {
-    if (smaller && !recovery && !window.bundleFiles) {
-      await phoneDownloads(jobs, (path) => manager.resolveURL(path))
-    } else {
-      // Offline bundles and interrupted launches use the original low-memory path.
-      async function run() {
-        while (jobs.length) await jobs.shift().load()
+  async function download() {
+    try {
+      if (smaller && !recovery && !window.bundleFiles) {
+        await phoneDownloads(jobs, (path) => manager.resolveURL(path), (url, options) => window.firstFiles?.[url] ?? fetch(url, options))
+      } else {
+        // Offline bundles and interrupted launches use the original low-memory path.
+        async function run() {
+          while (jobs.length) await jobs.shift().load()
+        }
+        await Promise.all(Array.from({ length: phone ? 4 : jobs.length }, run))
       }
-      await Promise.all(Array.from({ length: phone ? 4 : jobs.length }, run))
+    } finally {
+      jobs.length = 0
+      window.firstFiles = null
+      if (!lean) basis.dispose()
     }
-  } finally {
-    jobs.length = 0
-    basis.dispose()
   }
+  let rest
+  if (lean) {
+    jobs.sort((a, b) => early.has(b.name) - early.has(a.name))
+    let left = jobs.filter((q) => early.has(q.name)).length
+    const buildable = new Promise((ok) => {
+      for (const job of jobs.slice(0, left)) {
+        const one = job.load
+        job.load = async (bytes) => {
+          await one(bytes)
+          if (!--left) ok()
+        }
+      }
+    })
+    rest = download()
+    await Promise.race([buildable, rest])
+    models[trees[0]] = models[trees[1]]
+    for (const name of late) if (soles[name]) models[name] = { scene: new T.Group().add(placeholder(name, figure('aram'))), animations: [] }
+    const others = late.map((name) => {
+      const path = './models/' + name + '.glb'
+      return {
+        async fetch() {
+          const response = await fetch(manager.resolveURL(path))
+          if (!response.ok) throw Error('Failed to fetch ' + path + ' (' + response.status + ')')
+          return response.arrayBuffer()
+        },
+        show: async (bytes) => arrived(name, await loader.parseAsync(bytes, './models/')),
+      }
+    })
+    // The line is free while the city is being built. After an interrupted
+    // launch memory comes first, so then they wait until it has opened.
+    if (!recovery) rest.then(() => fetchAhead(others), () => {})
+    bringLate = () => lateArrivals(others).finally(() => basis.dispose())
+  } else await download()
+  const leaves = new Set()
   for (const tree of trees) models[tree].scene.traverse((o) => {
-    if (o.isMesh) frost(o.material)
+    if (o.isMesh) leaves.add(o.material)
   })
+  leaves.forEach(frost)
   // The cinema draws the panorama on a sign, long after it was exchanged.
   textures.panorama = textures.ararat.image
   const sky = textures.sky
@@ -465,6 +551,7 @@ export async function load(progress) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   })
+  return { rest }
 }
 const bloom = new T.IcosahedronGeometry(0.5, 0),
   cube = new T.BoxGeometry(),

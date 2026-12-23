@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { mesh, models, std, shade, PI } from './engine.js'
+import { mesh, arrival, std, shade, PI } from './engine.js'
 import { pianoSite } from './babajanyanPlan.js'
 
 // The casting is a single stationary, meshopt-compressed sculpture. The
@@ -233,13 +233,15 @@ export function pianoMemorial() {
   group.name = 'Առնո Բաբաջանյան · Swan Lake'
   group.position.set(pianoSite.origin.x, 0, pianoSite.origin.z)
   group.rotation.y = -pianoSite.angle
-  const figure = models.babajanyan.scene.clone()
-  figure.traverse((o) => {
-    if (!o.isMesh) return
-    o.material = surface(0xffffff, 0.584, 0.41, true)
-    o.castShadow = o.receiveShadow = true
+  arrival('babajanyan', ({ scene }) => {
+    const figure = scene.clone()
+    figure.traverse((o) => {
+      if (!o.isMesh) return
+      o.material = surface(0xffffff, 0.584, 0.41, true)
+      o.castShadow = o.receiveShadow = true
+    })
+    group.add(figure)
   })
-  group.add(figure)
   const slab = surface(0x896558, 0.061, 0.299),
     granite = surface(0x957866, 0.085, 0.43),
     polished = surface(0x674f47, 0.084, 0.328)

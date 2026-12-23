@@ -5,7 +5,8 @@ import { canLift, sleeveWeights } from './sleeves.js'
 import { complexionMaterial, shape } from './complexion.js'
 import { portraitDetail } from './portraitDetail.js'
 import * as T from 'three'
-import { scene, textures, models, faces, PI, clamp, damp } from './engine.js'
+import { scene, textures, models, faces, arrival, PI, clamp, damp } from './engine.js'
+import { isHere } from './lateArrivals.js'
 
 // Neutral-pose measurements in each source mesh. Nose height, depth, stature,
 // two pocketed sleeves (1 for left only), and matching portrait tiles.
@@ -34,9 +35,17 @@ const counts = choices.map(() => 0),
   shapes = new Map()
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b)
 function rigGeometry(n, source) {
-  if (shapes.has(n)) return shapes.get(n)
-  const geo = source.clone(),
-    v = geo.attributes.position
+  if (!shapes.has(n)) shapes.set(n, source.clone())
+  const geo = shapes.get(n)
+  if (geo.attributes.skinIndex) return geo
+  // On a phone the figure can still be on its way. It moves into this shape,
+  // which everybody of this build is already wearing.
+  if (!isHere(source)) {
+    arrival(faces[n], ({ scene }) => rigGeometry(n, scene.getObjectByProperty('isMesh', true).geometry))
+    return geo
+  }
+  if (!isHere(geo)) geo.copy(source)
+  const v = geo.attributes.position
   const arms = sleeveWeights(n, v, geo.index.array)
   const ids = new Uint16Array(v.count * 4),
     weight = new Float32Array(ids.length)
@@ -75,25 +84,28 @@ function rigGeometry(n, source) {
   geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
   geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weight, 4))
   geo.computeBoundingBox()
-  shapes.set(n, geo)
   return geo
 }
 
 // Armen has a custom torso and arms. Retain just the seated lower body
 // from his source scan, excluding the hands hanging next to the hips.
-function trousers(source) {
-  const geo = source.clone(),
-    pos = geo.attributes.position,
+function trousers(source, n) {
+  const geo = source.clone()
+  if (!isHere(source)) {
+    arrival(faces[n], () => geo.copy(trousers(source, n)))
+    return geo
+  }
+  const pos = geo.attributes.position,
     ids = geo.index.array,
-    faces = []
+    kept = []
   const keep = (i) => pos.getY(i) < 0.036 && (pos.getY(i) < -0.21 || Math.abs(pos.getX(i)) < 0.221)
   for (let i = 0; i < ids.length; i += 3) {
     const a = ids[i],
       b = ids[i + 1],
       c = ids[i + 2]
-    if (keep(a) && keep(b) && keep(c)) faces.push(a, b, c)
+    if (keep(a) && keep(b) && keep(c)) kept.push(a, b, c)
   }
-  geo.setIndex(faces)
+  geo.setIndex(kept)
   return geo
 }
 
@@ -154,7 +166,7 @@ export function resident(index, blob, custom, seated, outside = !seated) {
   const expression = new T.Vector4(0, 0, 0, 0)
   const Body = outside ? StreetBody : T.SkinnedMesh
   const body = new Body(
-    seated?.armen ? trousers(geo) : geo,
+    seated?.armen ? trousers(geo, n) : geo,
     seated?.armen
       ? model.material
       : complexionMaterial(
@@ -192,6 +204,10 @@ export function resident(index, blob, custom, seated, outside = !seated) {
     }
   }
   const shadow = blob(group, 1.22, 0.8)
+  if (!isHere(geo)) {
+    obj.visible = shadow.visible = false
+    arrival(faces[n], () => (obj.visible = shadow.visible = true))
+  }
   let step
   let phase = serial * 2.43,
     time = index * 3.19 + serial,
@@ -306,11 +322,12 @@ export function resident(index, blob, custom, seated, outside = !seated) {
   }
   move(0, 0)
   const closeUp = !seated && (n === 5 || (n === 0 && index !== 0))
-  const portrait = seated
+  const face = seated
     ? null
     : closeUp
       ? talkingHead(body, bones.Head, n, fit[n], id, expression, textures.yerevantsis)
       : portraitDetail(body, bones.Head, n, fit[n].slice(0, 2), shape[n])
+  const portrait = face && ((...how) => isHere(geo) && face(...how))
   if (outside) body.style = n
   return {
     group,
@@ -328,7 +345,18 @@ export function resident(index, blob, custom, seated, outside = !seated) {
   }
 }
 
-export function bakePose(index, applyPose) {
+// Bronze people. The statue is handed over once the figure is here, without
+// changing who comes next.
+export function bakePose(index, applyPose, use) {
+  const turn = counts[index]++
+  arrival(faces[index], () => {
+    const next = counts[index]
+    counts[index] = turn
+    use(cast(index, applyPose))
+    counts[index] = next
+  })
+}
+function cast(index, applyPose) {
   const pose = resident(index, () => new T.Object3D(), index, undefined, false)
   const figure = pose.group.getObjectByProperty('isSkinnedMesh', true)
   const { bones } = pose

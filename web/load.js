@@ -1,5 +1,6 @@
 // Runs inline before fetching the game, including on direct /play links from chat.
 import { isPhone, watchPhoneStart } from '../src/phoneGraphics.js'
+import { firstFiles } from '../src/firstFiles.js'
 
 const loader = document.getElementById('loading')
 const bar = document.getElementById('bar')
@@ -57,6 +58,14 @@ function boot() {
     } catch {}
     if (!context) return window.cityLoadFailed({ type: 'webglcontextcreationerror' })
   }
+  const ask = (url) => {
+    const file = fetch(url).then(async (reply) => (reply.ok ? new Response(await reply.blob()) : reply))
+    // The game waits for the same file and tells the visitor if it is lost.
+    file.catch(() => {})
+    return file
+  }
+  // The map comes along with the game.
+  window.cityMap = ask('./map/kentron.json')
   const game = document.createElement('script')
   game.type = 'module'
   game.crossOrigin = 'anonymous'
@@ -67,6 +76,21 @@ function boot() {
   window.addEventListener('error', (event) => {
     if (event.filename === game.src) window.cityLoadFailed(event.error || event)
   })
-  document.head.append(game)
+  const early = document.createElement('link')
+  if (!phone || window.phoneStart.recovery || !early.relList?.supports?.('modulepreload')) return document.head.append(game)
+  // A phone needs a second or more to read the game. The files for the first
+  // view travel in that time. Any sooner, and they would only slow the game down.
+  early.rel = 'modulepreload'
+  early.crossOrigin = 'anonymous'
+  early.onload = early.onerror = () => {
+    window.firstFiles = {}
+    for (const path of firstFiles) {
+      const url = window.phoneTextures[path] || window.webTextures[path] || './' + path
+      window.firstFiles[url] = ask(url)
+    }
+    document.head.append(game)
+  }
+  early.href = game.src
+  document.head.append(early)
 }
 boot()

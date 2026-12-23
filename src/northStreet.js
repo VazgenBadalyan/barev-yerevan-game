@@ -16,7 +16,7 @@ import {
   scene,
   V,
   tree,
-  models,
+  arrival,
 } from './engine.js'
 import { streets } from './streets.js'
 
@@ -179,7 +179,16 @@ function flowers(patches) {
   // crossing and should never share a batch with the far end.
   const beds = []
   patches.sort(([a], [b]) => a.z - b.z)
-  const model = models['wildflower-patch'].scene
+  const place = new T.Group()
+  scene.add(place)
+  arrival('wildflower-patch', ({ scene }) => plant(patches, scene, beds, place))
+  return (p) => {
+    for (const bed of beds) {
+      bed.patch.visible = bed.pieces.some(([q]) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 106 ** 2)
+    }
+  }
+}
+function plant(patches, model, beds, place) {
   model.updateMatrixWorld(true)
   const size = new T.Box3().setFromObject(model).getSize(V())
   const t = new T.Object3D()
@@ -197,14 +206,9 @@ function flowers(patches) {
         patch.setMatrixAt(i, t.matrix.multiply(o.matrixWorld))
       })
       beds.push({ patch, pieces })
-      scene.add(patch)
+      place.add(patch)
     }
   })
-  return (p) => {
-    for (const bed of beds) {
-      bed.patch.visible = bed.pieces.some(([q]) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 106 ** 2)
-    }
-  }
 }
 function seat(x, z) {
   for (const k of [-1, 1]) slab(0xcca68d, x, 0.181, z + k * 1.02, 0.71, 0.36, 0.33)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { avenueAngle as angle, avenuePoint as point } from './northPlan.js'
 import { Stone, masonry } from './stonework.js'
-import { PI, TAU, mat, cyl, shade, std, label, box, mesh, V } from './engine.js'
+import { PI, TAU, scene, mat, cyl, shade, std, label, box, mesh, V } from './engine.js'
 import { bakePose } from './residents.js'
 
 const grey = 0xa59e95,
@@ -141,7 +141,9 @@ function monument(b, k) {
   )
   // Pose the same full articulated figure as the pedestrians, then bake it
   // into bronze. The contrasting arm and leg poses distinguish the sitters.
-  const geo = bakePose(k < 0 ? 4 : 6, (bones) => {
+  const seat = new T.Group()
+  scene.add(seat)
+  const sitting = (bones) => {
     bones.Spine.rotation.x = 0.12
     bones.Head.rotation.y = k * 0.32
     for (const name of ['L', 'R']) {
@@ -151,10 +153,12 @@ function monument(b, k) {
       bones['UpperArm_' + name].rotation.set(-0.32 - 0.12 * k * side, 0, side * 0.23)
       bones['LowerArm_' + name].rotation.set(-1.25 - 0.51 * k * side, 0.16 * side, -0.3 * side)
     }
+  }
+  bakePose(k < 0 ? 4 : 6, sitting, (geo) => {
+    const cast = mesh(geo, mat.bronze, X, 5.72, Z, true, seat)
+    cast.rotation.y = f.yaw
+    cast.scale.setScalar(2.04)
   })
-  const cast = mesh(geo, mat.bronze, X, 5.72, Z)
-  cast.rotation.y = f.yaw
-  cast.scale.setScalar(2.04)
   f.box(mat.bronze, 0, 4.42, -0.45, 1.32, 1.68, 1.3)
   f.box(mat.bronze, 0, 5.05, 0.09, 1.44, 0.39, 1.53)
   f.box(mat.bronze, 0, 3.76, 0.19, 1.96, 0.22, 2.43)
