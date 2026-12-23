@@ -794,7 +794,8 @@ export function navigation() {
       get('go').disabled = !path.length
       get('detail').textContent = [
         name,
-        (q.drop || q).edge.street.hy,
+        // The street's Armenian name too, unless the game is in Armenian already.
+        say(name) !== (q.drop || q).edge.street.hy && (q.drop || q).edge.street.hy,
         q.marketOrder && (q.craft ? 'E to browse' : 'E to order'),
         q.driveFrom && 'Follow the river to the southern bend',
         q.climb &&
