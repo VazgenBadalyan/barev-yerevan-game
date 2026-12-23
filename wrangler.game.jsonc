@@ -7,7 +7,7 @@
   "build": { "command": "YEREVAN_WISHES=/wishes npm run release" },
   "assets": {
     "directory": "release/site",
-    "run_worker_first": ["/wishes", "/wishes/*"]
+    "run_worker_first": ["/wishes", "/wishes/*", "/m/*"]
   },
   "d1_databases": [{ "binding": "DB" }],
   "workers_dev": true,

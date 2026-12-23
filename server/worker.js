@@ -11,7 +11,7 @@ export default {
       key: env.APPROVE_KEY,
       salt: env.SALT,
       telegram: env.TELEGRAM_TOKEN,
-      counts: env.COUNTING_HOST,
+      counts: env.COUNTING_HOST && { host: env.COUNTING_HOST, key: env.COUNTING_KEY },
       first: (id) => (Object.hasOwn(firstWords, id) ? firstWords[id].wish : ''),
       db: {
         all: async (sql, ...values) => (await env.DB.prepare(sql).bind(...values).all()).results,

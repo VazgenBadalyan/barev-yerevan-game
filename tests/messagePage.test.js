@@ -74,7 +74,7 @@ test('The page reads the words that travel in the link, in every alphabet', asyn
 })
 
 test('The page shows hearts, answers and a photo, and speaks the language of the browser', async () => {
-  const { ask, add, decide, page } = await city({ counts: 'https://count.example' })
+  const { ask, add, decide, page } = await city({ counts: { host: 'https://count.example' } })
   const { id } = await add('Papik used to bring me here')
   await decide(id, 'shown')
   await ask('POST', id + '/heart', { me: 'abcdefghij0123456789', on: true })

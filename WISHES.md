@@ -67,7 +67,7 @@ Without a server the game still has the highlights and the first messages. The b
 
 1. Choose a unique Worker name in `wrangler.game.jsonc`. The example deploys to your own workers.dev address. To generate social previews, set `YEREVAN_URL` in the build environment to that HTTPS address with a trailing slash.
 2. Sign in with `npx wrangler login`. Run `npx wrangler deploy -c wrangler.game.jsonc` from a checkout with the dependencies installed. Wrangler builds the game and provisions D1.
-3. Before sharing the site, run `npx wrangler secret put APPROVE_KEY -c wrangler.game.jsonc` and `npx wrangler secret put SALT -c wrangler.game.jsonc`. Use separate long random values from a password manager. Requests to the API require a configured server.
+3. Before sharing the site, run `npx wrangler secret put APPROVE_KEY -c wrangler.game.jsonc` and `npx wrangler secret put SALT -c wrangler.game.jsonc`. Use separate long random values from a password manager. Requests to the API require a configured server. To count saved messages in PostHog too, set the variables `COUNTING_HOST`, such as `https://eu.i.posthog.com`, and `COUNTING_KEY`, the public project key.
 4. Visit `https://your-address/wishes/approve` and enter the approval key. Check your queue before announcing the site. Keep the key private.
 
 Leave Cloudflare's request logs off. The game promises that the message service does not keep addresses.

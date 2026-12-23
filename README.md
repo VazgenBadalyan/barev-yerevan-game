@@ -89,7 +89,7 @@ YEREVAN_POSTHOG=phc_your_public_key YEREVAN_POSTHOG_REGION=eu npm run release
 
 The two settings can also live in a file named `.env.local`, which git ignores.
 
-It uses the few kilobytes in `src/counting.js` instead of PostHog's own script, and stays quiet until the city is open. The pages around the game use the same file, see `web/visits.js`: which parts of the front page people reach, how long they stay and what they press. It never sends what people write, sets no cookies and records no screens. Each browser gets a random number, so a return can be told from a first visit. It skips browsers that ask not to be tracked.
+It uses the few kilobytes in `src/counting.js` instead of PostHog's own script, and stays quiet until the city is open. The pages around the game use the same file, see `web/visits.js`: which parts of the front page people reach, how long they stay and what they press. It never sends what people write, sets no cookies and records no screens. Each browser gets a random number, so a return can be told from a first visit. It skips browsers that ask not to be tracked. The message server can also count how many messages and comments it saves, because many browsers block visit counts, see `server/savedCount.js`. That says only that something was saved, and nothing about who wrote it.
 
 ## Licence
 

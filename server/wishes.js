@@ -6,6 +6,7 @@ import { approvePage } from './approvePage.js'
 import { code, digest } from './codes.js'
 import { cleanJpeg, fromText, toText } from './jpeg.js'
 import { language, messagePage, nearestView } from './messagePage.js'
+import { countedTable, savedCount } from './savedCount.js'
 import { telegramBot, telegramTables } from './telegram.js'
 
 const day = 86400000
@@ -86,14 +87,15 @@ export function pick(rows, now) {
 // db: { all(sql, ...values) → rows, run(sql, ...values) → number of rows changed }
 // first: gives the words of a message that came with the game, or nothing.
 // telegram: the token of a bot that brings new messages to a chat, or nothing.
-// counts: where the site sends its visit counts, or nothing.
+// counts: { host, key } of the visit counts, or nothing. ask: how to reach other servers.
 export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => '', telegram, counts, ask }) {
   if (!key || key.length < 16) throw new Error('The approval key needs at least 16 characters')
+  const catchUp = counts?.key ? savedCount({ db, place: counts, post: ask }) : null
   let ready,
     pins = null
   const setup = () =>
     (ready ??= (async () => {
-      for (const sql of telegram ? [...tables, ...telegramTables] : tables) await db.run(sql)
+      for (const sql of [...tables, ...(telegram ? telegramTables : []), ...(catchUp ? [countedTable] : [])]) await db.run(sql)
     })().catch((error) => {
       ready = null
       throw error
@@ -138,6 +140,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     for (const table of ['comments', 'hearts', 'photos'])
       await db.run(`DELETE FROM ${table} WHERE wish LIKE 'w%' AND wish NOT IN (SELECT id FROM wishes)`)
     if (bot) await db.run('DELETE FROM told WHERE wish NOT IN (SELECT id FROM wishes UNION ALL SELECT id FROM comments)')
+    if (catchUp) await db.run('DELETE FROM counted WHERE id NOT IN (SELECT id FROM wishes UNION ALL SELECT id FROM comments)')
   }
   const tooMany = 'Too many messages are waiting to be read. Try again tomorrow.'
   const crowded = async () => (await count("wishes WHERE state = 'waiting'")) + (await count("comments WHERE state = 'waiting'")) >= limits.waiting
@@ -225,7 +228,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       spotLink: shown ? wishLink(home, { ...found, spot }).slice(home.length) : '',
       home,
       lang: language(request.headers.get('accept-language')),
-      counts,
+      counts: counts?.host,
       nonce: code(24),
     })
   }
@@ -353,13 +356,18 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       if (bot && response.ok) later(work().catch((error) => console.error('Telegram', error.message)))
       return response
     }
+    // So do the counts, which no browser can block from here.
+    const counted = (response) => {
+      if (catchUp && response.ok) later(catchUp().catch((error) => console.error('Counts', error.message)))
+      return response
+    }
     if (extra !== undefined && !(first === 'approve' && extra === 'photo')) return sorry(404, 'Nothing here')
     if (first === 'approve' && !second && method === 'GET') return approvePage(code(24))
     await setup()
     if (first === 'approve') {
       if (!(await allowed(request))) return sorry(401, 'That key is not right.')
       if (extra) return wishId(second) && method === 'GET' ? photo(second, request, true) : sorry(404, 'Nothing here')
-      if (second === 'list' && method === 'GET') return review(new URL(request.url))
+      if (second === 'list' && method === 'GET') return counted(await review(new URL(request.url)))
       if (second === 'telegram' && method === 'POST') return chat(request, home)
       if ((wishId(second) || commentId(second)) && method === 'POST') return then(await decide(second, request), () => bot.redraw(second, home))
       return sorry(404, 'Nothing here')
@@ -368,7 +376,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     // The address itself is never stored, only a code that changes every day.
     const who = async () => (await digest([salt, Math.floor(now() / day), connection(ip)].join(' '))).slice(0, 24)
     if (!first && method === 'GET') return list()
-    if (!first && method === 'POST') return then(await add(request, await who()), () => bot.tell())
+    if (!first && method === 'POST') return then(counted(await add(request, await who())), () => bot.tell())
     if (wishId(first) && !second && method === 'GET') return read(first)
     if ((wishId(first) || commentId(first)) && !second && method === 'DELETE') return then(await remove(first, request), () => bot.remove(first))
     if (wishId(first) && second === 'report' && method === 'POST') {
@@ -380,7 +388,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     if (wishId(first) && second === 'photo' && method === 'GET') return photo(first, request)
     if (wishId(first) && second === 'heart' && method === 'POST') return heart(first, request, await who())
     if (wishId(first) && second === 'comments' && method === 'GET') return comments(first)
-    if (wishId(first) && second === 'comments' && method === 'POST') return then(await comment(first, request, await who()), () => bot.tell())
+    if (wishId(first) && second === 'comments' && method === 'POST') return then(counted(await comment(first, request, await who())), () => bot.tell())
     return sorry(404, 'Nothing here')
   }
   // `path` is what follows the server's own address, without the first slash.
