@@ -34,6 +34,12 @@
 [lang='ru'] #firstWalk dl {
   grid-template-columns: 84px 1fr;
 }
+[lang='ru'] #firstWalk h2 {
+  font-size: 28px;
+}
+[lang='hy'] #panel .wishCard h1 {
+  font-size: clamp(26px, 3.2vw, 40px);
+}
 @media (pointer: coarse), (max-width: 670px) {
   :is([lang='hy'], [lang='ru']) #panel .missionList header h1 {
     font-size: 27px;

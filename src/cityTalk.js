@@ -227,14 +227,12 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   const link = (card) => wishLink(location.href, card)
   // Your own words go out as a note to somebody, in the language you wrote.
   function letter(card, reply, words = card.wish) {
-    const armenian = /[\u0531-\u0587]/.test(words)
-    const invite = reply
-      ? armenian
-        ? 'Պատասխանս էլ նույն տեղում ա, Երևանում'
-        : 'I wrote you back on the same spot in Yerevan'
-      : armenian
-        ? 'Քեզ համար եմ թողել Երևանում, հենց էդ տեղում, արի տես'
-        : 'I left this for you in Yerevan, right on the spot, come see'
+    const says = /[\u0531-\u0587]/.test(words)
+      ? ['Քեզ համար եմ թողել Երևանում, հենց էդ տեղում, արի տես', 'Պատասխանս էլ նույն տեղում ա, Երևանում']
+      : /[\u0400-\u045f]/.test(words)
+        ? ['Это тебе, прямо на этом месте в Ереване, приходи посмотреть', 'Мой ответ на том же месте, в Ереване']
+        : ['I left this for you in Yerevan, right on the spot, come see', 'I wrote you back on the same spot in Yerevan']
+    const invite = says[reply ? 1 : 0]
     return `${words}\n\n${invite} 👇\n${link(card)}`
   }
   const tool = (name, says) => `<button class="tool" data-${name} title="${says}" aria-label="${says}">${icons[name]}</button>`

@@ -164,7 +164,7 @@ export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
       ready: [
         'Paronyan　→　Dvin',
         'Wedding Express',
-        '“It fits on the roof!” Follow the gold route to Dvin. Brake before turns. Press F once to save a falling tier.',
+        '“It fits on the roof!” Follow the gold route to Dvin. Brake before turns. You can save a falling tier once.',
         button('KeyE', 'Cruise · 100 s · +֏400') + button('KeyF', 'Rush · 65 s · +֏1,000'),
       ],
       pause: [

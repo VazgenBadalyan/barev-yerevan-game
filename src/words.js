@@ -19,8 +19,10 @@ export function translator(lines, missed) {
       names.push(name)
       return name ? '(.{1,60}?)' : '(\\d+(?:[.,:]\\d+)*)'
     })
-    patterns.push([new RegExp('^' + source + '$'), names, to])
+    patterns.push([new RegExp('^' + source + '$'), names, to, en.length])
   }
+  // The most exact line first: "at {site}, in Russian" before "at {site}".
+  patterns.sort((a, b) => b[3] - a[3])
   const fill = (to, found) => {
     let next = 0
     return to.replace(/\{(\d*)\}/g, (_, at) => found[at ? at - 1 : next++] ?? '')
@@ -36,6 +38,8 @@ export function translator(lines, missed) {
       const digits = [],
         parts = {}
       names.forEach((name, i) => (name ? (parts[name] = part(match[i + 1]) ?? match[i + 1]) : digits.push(match[i + 1])))
+      // "Walk to the arena" without a line of its own stays English: half a line is worse.
+      if (/^[a-z’-]+( |$)/.test(parts.name ?? '') || /[.!?] /.test((parts.name ?? '') + (parts.place ?? ''))) continue
       return fill(to.replace(/\{([a-z]+)\}/g, (all, name) => parts[name] ?? all), digits)
     }
   }
@@ -43,6 +47,10 @@ export function translator(lines, missed) {
   function part(line) {
     const exact = whole(line)
     if (exact) return exact
+    // Mane “Left foot, jan!”
+    const [, who, quote] = line.match(/^(\p{Lu}[\p{L} &]{1,30}) (“.+”)$/u) || []
+    const said = quote && part(quote)
+    if (said) return (whole(who) ?? who) + ' ' + said
     const pieces = line.split(/( [·•/|] )/)
     if (pieces.length > 1) {
       let some = false
@@ -59,13 +67,37 @@ export function translator(lines, missed) {
       if (to) return before + to + after
       line = middle
     }
+    const built = keyed(line) ?? several(line)
+    if (built) return before ? before + built : built
     if (/[A-Za-z]{2}/.test(line)) missed?.(withoutNumbers(line))
+  }
+  // "M Map" on a keyboard, but not "A Vernissage find". On a phone "E to order" says "Tap to order".
+  function keyed(line) {
+    const [, key, rest] = line.match(/^([B-HJ-Z]|Esc|Shift|Space|Enter|WASD) (\p{Lu}.+)$/u) || []
+    const to = rest && whole(rest)
+    if (to) return key + ' ' + to
+    if (lines.Tap && line.startsWith('Tap ')) {
+      const tap = whole('E' + line.slice(3))
+      if (tap?.startsWith('E')) return lines.Tap + tap.slice(1)
+    }
+    if (lines.View && line.includes('Hold View')) return whole(line.replace('Hold View', 'Hold Q'))?.replace(/\bQ\b/, '«' + lines.View + '»')
+  }
+  // A toast, or a few sentences in a row: only when every piece has its line.
+  function several(line) {
+    for (const [found, between] of [
+      [line.split(', '), ', '],
+      [line.match(/.+?[.!?։][”)]?(?= |$)|.+$/g) || [], ' '],
+    ]) {
+      if (found.length < 2) continue
+      const all = found.map((q) => (/[A-Za-z]{2}/.test(q) ? whole(q.trim()) : q.trim()))
+      if (all.every(Boolean)) return all.join(between)
+    }
   }
   const cache = new Map()
   return (text) => {
     if (cache.has(text)) return cache.get(text)
     // "E   Talk to Ani": the key stays, the words change.
-    const [, start, key = '', body, end] = text.match(/^([\s\u00a0\u3000]*)((?:[A-Z]|Esc|Space|Shift)[ \u00a0]{2,})?([^]*?)([\s\u00a0\u3000]*)$/)
+    const [, start, key = '', body, end] = text.match(/^([\s\u00a0\u3000]*)((?:[A-Z]|Esc|Space|Shift)(?:[ \u00a0]{2,}|\u3000))?([^]*?)([\s\u00a0\u3000]*)$/)
     const to = body && part(tidyLine(body))
     const out = to ? start + key + to + end : undefined
     if (cache.size > 3000) cache.clear()
@@ -121,6 +153,7 @@ export function watch(root, translate) {
     return q && q.out === node.nodeValue ? q.en : node.nodeValue
   }
   return {
+    say: translate,
     english(el) {
       let all = ''
       const walk = doc.createTreeWalker(el, 4)
@@ -145,6 +178,8 @@ export function watch(root, translate) {
 // asks for the English behind it.
 let live = null
 export const english = (el) => (live ? live.english(el) : el.textContent)
+// For words drawn on a canvas, such as the names on the map.
+export const say = (line) => live?.say(line) ?? line
 export function speak(root, lines, missed) {
   live?.stop()
   live = lines && watch(root, translator(lines, missed))

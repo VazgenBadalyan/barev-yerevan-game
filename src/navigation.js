@@ -1,4 +1,4 @@
-import { english } from './words.js'
+import { english, say } from './words.js'
 import { taps } from './invitations.js'
 import { arabkirArea, arabkirNote } from './sites.js'
 import { courtLeg } from './courtAccess.js'
@@ -755,7 +755,7 @@ export function navigation() {
         }
       }
       line(c, [p, ...path], gold, 7 / scale)
-      c.font = 'bold ' + 25 / scale + 'px "Inter Variable"'
+      c.font = 'bold ' + 25 / scale + 'px "Inter Variable", "Noto Sans Armenian", sans-serif'
       c.lineWidth = 7 / scale
       c.strokeStyle = '#101923'
       c.fillStyle = '#fff'
@@ -764,7 +764,8 @@ export function navigation() {
         const px = (pin.x - x) * scale,
           py = (pin.z - z) * scale
         if (Math.abs(px) > w / 2 + 150 || Math.abs(py) > h / 2 + 24) continue
-        const width = c.measureText(pin.name).width * scale + 28
+        const title = say(pin.name)
+        const width = c.measureText(title).width * scale + 28
         const hidden = taken.some(([u, v, r]) => Math.abs(py - v) < 34 && u < px + width && px < r)
         if (hidden) {
           dot(c, pin, '#65d4c6', 4 / scale)
@@ -775,7 +776,7 @@ export function navigation() {
         c.lineWidth = 7 / scale
         c.strokeStyle = '#101923'
         c.fillStyle = '#fff'
-        const args = [pin.name, pin.x + 16 / scale, pin.z + 7 / scale]
+        const args = [title, pin.x + 16 / scale, pin.z + 7 / scale]
         c.strokeText(...args)
         c.fillText(...args)
       }
