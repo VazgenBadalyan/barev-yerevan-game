@@ -307,7 +307,7 @@
    "name": "Messages",
    "read": false,
    "lines": {
-    "Drop a message here": "Գրիր այստեղ",
+    "Drop a message here": "Մի խոսք թող",
     "Celebrate, make a wish or share a memory, right where you stand": "Շնորհավորիր, մի բան մաղթիր կամ հուշ պատմիր՝ հենց կանգնածդ տեղում",
     "Your message": "Քո խոսքը",
     "What do you remember here?": "Ի՞նչ ես հիշում այստեղից",
@@ -367,7 +367,7 @@
     "Later": "Հետո",
     "Follow the gold line to your yellow bubble, {} m.": "Հետևիր ոսկե գծին մինչև քո դեղին ամպիկը, {} մ։",
     "Finish here first, then go to your message.": "Սկզբում վերջացրու այստեղ, հետո գնա քո խոսքի մոտ։",
-    "Your words are kept. Tap “Drop a message here” to go on.": "Գրածդ պահված է։ Սեղմիր «Գրիր այստեղ», որ շարունակես։",
+    "Your words are kept. Tap “Drop a message here” to go on.": "Գրածդ պահված է։ Սեղմիր «Մի խոսք թող», որ շարունակես։",
     "That’s enough messages for one day. Come back tomorrow.": "Այսօրվա համար հերիք է։ Վաղը նորից արի։",
     "Getting your photo ready…": "Լուսանկարը պատրաստվում է…",
     "This photo does not open here. Try a JPG or a screenshot of it.": "Այս լուսանկարն այստեղ չի բացվում։ Փորձիր JPG կամ սքրինշոթ։",
