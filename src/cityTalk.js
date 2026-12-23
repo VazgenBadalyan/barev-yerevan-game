@@ -72,7 +72,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   function finish(quietly) {
     if (mode === 'writing') {
       help.hidden = true
-      if (!quietly && draft?.wish.trim()) toast('Your words are kept. Tap “Leave a message” to go on.', 4)
+      if (!quietly && draft?.wish.trim()) toast('Your words are kept. Tap “Drop a message here” to go on.', 4)
     }
     heart = null
     hud.classList.remove('saying')
@@ -94,7 +94,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     hud.classList.add('saying')
     bubble.open(
       'mine',
-      `<form aria-label="Leave a message">
+      `<form aria-label="Drop a message here">
         <figure class="added" hidden><img alt="Your photo"><button type="button" aria-label="Remove the photo">×</button></figure>
         <textarea id="wishText" rows="1" maxlength="${wishLimit}" enterkeyhint="send" aria-label="Your message" placeholder="What do you remember here?"></textarea>
         <footer>

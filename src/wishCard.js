@@ -17,7 +17,7 @@ import { opening } from './engine.js'
 import './wishCard.css'
 
 // One name everywhere for the button that opens the writing card.
-export const leaveWish = 'Leave a message'
+export const leaveWish = 'Drop a message here'
 
 function grab(canvas) {
   const frame = document.createElement('canvas')

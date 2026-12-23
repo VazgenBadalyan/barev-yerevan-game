@@ -12,7 +12,7 @@ Messages are speech bubbles. Walk up to one and it opens, with the comments othe
 ## Try it on this computer
 
 1. Run `npm run dev`. It prints the game's address and an **Approve messages** link.
-2. In the game stand where you want it and press the yellow **Leave a message** button. Type in the bubble over your head and send it. It then says "Will be posted live for others shortly."
+2. In the game stand where you want it and press the yellow **Drop a message here** button. Type in the bubble over your head and send it. It then says "Will be posted live for others shortly."
 3. Open the Approve messages link. Your message is under Waiting. After a yes, other players find it as a violet bubble on that spot within a minute. Comments wait in the same list, and each one shows the message it answers. **Find the nearest message** in the same panel leads there.
 
 The link ends with your private key. Anybody who has it can approve messages, so keep it to yourself. The messages and the key stay in the `.wishes` folder, which Git ignores.

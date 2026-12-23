@@ -307,7 +307,7 @@
    "name": "Messages",
    "read": false,
    "lines": {
-    "Leave a message": "Оставить пару слов",
+    "Drop a message here": "Оставить послание",
     "Celebrate, make a wish or share a memory, right where you stand": "Поздравь, загадай желание или поделись воспоминанием, прямо там, где стоишь",
     "Your message": "Твоя записка",
     "What do you remember here?": "Что вспоминается?",
@@ -367,7 +367,7 @@
     "Later": "Потом",
     "Follow the gold line to your yellow bubble, {} m.": "Иди по золотой линии к своему жёлтому облачку, {} м.",
     "Finish here first, then go to your message.": "Сначала закончи здесь, потом иди к своей записке.",
-    "Your words are kept. Tap “Leave a message” to go on.": "Текст сохранён. Нажми «Оставить пару слов», чтобы продолжить.",
+    "Your words are kept. Tap “Drop a message here” to go on.": "Текст сохранён. Нажми «Оставить послание», чтобы продолжить.",
     "That’s enough messages for one day. Come back tomorrow.": "На сегодня хватит. Приходи завтра.",
     "Getting your photo ready…": "Готовим фото…",
     "This photo does not open here. Try a JPG or a screenshot of it.": "Это фото здесь не открывается. Попробуй JPG или скриншот.",

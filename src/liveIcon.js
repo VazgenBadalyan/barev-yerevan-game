@@ -1,4 +1,4 @@
-// The bubble on the "Leave a message" button. It changes between a firework, a
+// The bubble on the "Drop a message here" button. It changes between a firework, a
 // sparkle and a heart: celebrate something, make a wish, share a memory.
 const rays = Array.from({ length: 8 }, (_, i) => {
   const a = (i * Math.PI) / 4,
