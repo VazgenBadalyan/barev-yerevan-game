@@ -1,6 +1,11 @@
 import { tally } from './counting.js'
 
-const seenKey = 'yerevan.firstWalk.v1'
+// People who saw the older card, with the controls only, get the choices once.
+const seenKey = 'yerevan.firstWalk.v2'
+// Walking and looking around do not answer the question. The card stays for a
+// while longer, and comes back on the next visit if nobody answered it.
+const strolling = /^(Key[WASDQ]|Arrow|Space|Shift)/
+const patience = 15000
 const icons = {
   drive: '<path d="M4.6 10.4 6.3 5.900A2.300 2.300 0 0 1 8.500 4.400h7a2.300 2.300 0 0 1 2.200 1.500l1.700 4.500a2.600 2.600 0 0 1 1.900 2.500v5.300a1.300 1.300 0 0 1-1.300 1.300h-1.400a1.300 1.300 0 0 1-1.300-1.300v-.9H6.700v.9a1.300 1.300 0 0 1-1.300 1.300H4a1.300 1.300 0 0 1-1.300-1.300v-5.300a2.600 2.600 0 0 1 1.900-2.500zm2.500-.2h9.800l-1.200-3.200a.6.600 0 0 0-.6-.4H8.900a.6.600 0 0 0-.6.400zM6.300 15a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500zm11.400 0a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500z"/>',
   vardavar: '<path d="M12 2.200c3.700 4.500 6.900 8.200 6.900 12a6.900 6.900 0 0 1-13.800 0c0-3.800 3.200-7.500 6.900-12z"/>',
@@ -9,8 +14,7 @@ const icons = {
 const names = { drive: 'Drive around Yerevan', vardavar: 'Play Vardavar', message: 'Read a message nearby' }
 
 // An ordinary first arrival gets three things to begin with and the controls.
-// Let the first game input through, so dismissing the welcome never costs a
-// move or a click. Until then it stays.
+// Every game input goes through, so the welcome never costs a move or a click.
 // choices: what each one does. A choice that is not possible yet returns null.
 export function firstWalk(hud, choices) {
   if (new URLSearchParams(location.search).has('start') || location.hash || hud.hidden) return
@@ -46,53 +50,66 @@ export function firstWalk(hud, choices) {
   const close = card.querySelector('.close')
   const events = new AbortController()
   const capture = { capture: true, signal: events.signal }
-  let looking
-  function dismiss(choice = 'walk') {
+  const panel = document.getElementById('panel')
+  let looking, leaving
+  // answered: chosen or closed on purpose, so it does not have to come back.
+  function dismiss(choice, answered) {
     clearInterval(looking)
+    clearTimeout(leaving)
     events.abort()
     card.remove()
     hud.classList.remove('welcoming')
     try {
-      localStorage.setItem(seenKey, '1')
+      if (answered) localStorage.setItem(seenKey, '1')
     } catch {
       // The close button still works without persistent storage.
     }
     tally('first choice', { choice })
   }
-  close.onclick = () => dismiss()
+  function stroll() {
+    leaving ??= setTimeout(function leave() {
+      if (!card.matches(':hover, :focus-within')) return dismiss('walk')
+      leaving = setTimeout(leave, 2000)
+    }, patience)
+  }
+  close.onclick = () => dismiss('closed', true)
   for (const button of card.querySelectorAll('[data-first]'))
     button.onclick = () => {
       const act = choices[button.dataset.first]()
-      dismiss(button.dataset.first)
+      dismiss(button.dataset.first, true)
       act?.()
     }
   // Messages from other people arrive a moment after the city opens.
   const message = card.querySelector('[data-first="message"]')
   const look = () => {
     message.hidden = !choices.message()
-    if (!message.hidden) clearInterval(looking)
+    // The player went for the map, the missions or something else by themselves.
+    if (!panel.hidden || hud.hidden) dismiss('other')
   }
   looking = setInterval(look, 400)
   look()
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (!card.contains(e.target)) dismiss()
+      if (card.contains(e.target)) return
+      // Run and Jump on a touch screen are walking too.
+      const button = e.target.closest?.('button, a')
+      if (button && !strolling.test(button.dataset?.code)) dismiss('other')
+      else stroll()
     },
     capture,
   )
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.metaKey || e.altKey || e.ctrlKey || ['Tab', 'Shift', 'Meta', 'Alt', 'Control'].includes(e.key))
-        return
+      if (e.metaKey || e.altKey || e.ctrlKey || ['Tab', 'Meta', 'Alt', 'Control'].includes(e.key)) return
       // Enter and Space press the button they are on.
       if (card.contains(e.target) && ['Enter', 'Space'].includes(e.code)) return e.stopImmediatePropagation()
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-      }
-      dismiss()
+      if (strolling.test(e.code)) return stroll()
+      if (e.key !== 'Escape') return dismiss('other')
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      dismiss('closed', true)
     },
     capture,
   )
