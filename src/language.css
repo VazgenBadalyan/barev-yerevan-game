@@ -3,7 +3,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 16px;
+  /* The first name lines up with the heading, whatever the buttons’ own padding. */
+  margin: 0 0 16px -11px;
 }
 #panel .languages button {
   min-height: 36px;
