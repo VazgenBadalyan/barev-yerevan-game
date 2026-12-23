@@ -1,6 +1,6 @@
 import { coffeeTray } from './hayatCoffee.js'
 import * as T from 'three'
-import { box, cyl, orb, mesh, PI, shade, label, decal, paint, std, flat, textures } from './engine.js'
+import { box, cyl, orb, mesh, PI, shade, label, decal, paint, std, flat, twin, textures } from './engine.js'
 import { Stone } from './stonework.js'
 import { glass } from './stationBuildings.js'
 import { vineLeaves } from './marketDetails.js'
@@ -130,7 +130,7 @@ function paving() {
       box(0x918371, axis + (j - 1.5) * 0.511, y + 0.004, lip[i] - d * 0.5, 0.012, 0.007, d)
   }
   box(0x948571, 0.12, -0.936, -11.55, 8.61, 1.85, 13.9)
-  const map = textures.concrete_pavement_02.clone()
+  const map = twin(textures.concrete_pavement_02)
   map.wrapT = map.wrapS = T.RepeatWrapping
   map.repeat.set(2.37, 3.72)
   map.needsUpdate = true

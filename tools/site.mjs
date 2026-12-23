@@ -8,7 +8,7 @@ import { buildSync } from 'esbuild'
 import { publicLink } from './host-url.mjs'
 import { cardPages } from './card-pages.mjs'
 import { languages } from './languages.mjs'
-import { lighterModel } from './lighter-model.mjs'
+import { lighterModel, modelPictures } from './lighter-model.mjs'
 import { countingSettings } from './counting.mjs'
 const dir = 'release/site/'
 const read = file => readFileSync(file, 'utf8')
@@ -46,6 +46,22 @@ const textures = {}
 // A phone screen cannot show pictures this large, and holding all of them at
 // once takes most of its memory. It gets the same models with smaller ones.
 const phone = {}
+// A computer opens with them too, and then gets the full pictures one by one.
+// Signs, faces and the sky are cut up or measured at the start, so those come
+// in full right away.
+const sharper = {}
+function followUp(name, full, small) {
+  const extension = { 'image/ktx2': '.ktx2', 'image/webp': '.webp', 'image/jpeg': '.jpg' }
+  const before = modelPictures(small), urls = {}
+  mkdirSync(dir + 'models/pictures', { recursive: true })
+  for (const [i, { mimeType, bytes }] of modelPictures(full).entries()) {
+    if (bytes.equals(before[i].bytes)) continue
+    const path = 'models/pictures/' + name.replace('.glb', '-' + i) + extension[mimeType]
+    put(path, bytes)
+    urls[i] = './' + path
+  }
+  sharper['models/' + name] = urls
+}
 let saved = 0
 for (const [folder, accepts] of Object.entries({
   nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^kentron\.json$/,
@@ -87,11 +103,13 @@ for (const [folder, accepts] of Object.entries({
       const plain = /deer/.test(name), model = readFileSync(path)
       const light = await lighterModel(model, { plain })
       saved += model.length - light.length
-      put(file, light)
-      if (!plain) {
+      if (plain) put(file, light)
+      else {
+        const small = await lighterModel(model, { side: 1024 })
         mkdirSync(dir + 'models/phone', { recursive: true })
-        put('models/phone/' + name, await lighterModel(model, { side: 1024 }))
+        put('models/phone/' + name, small)
         phone[file] = './models/phone/' + name
+        followUp(name, light, small)
       }
       continue
     }
@@ -103,10 +121,16 @@ for (const [folder, accepts] of Object.entries({
         mkdirSync(dir + 'models/phone', { recursive: true })
         put(small, mobile)
         phone[file] = './' + small
+        followUp(name, model, mobile)
+        continue
       }
     }
     copy(path,file)
   }
+}
+for (const name of ['armen.png', 'ararat.jpg', 'concrete_pavement_02.jpg', 'concrete_pavement_02_n.jpg', 'pavement_04.jpg', 'pavement_04_n.jpg', 'leafy_grass.jpg', 'grass_ground.jpg', 'asphalt_02.jpg']) {
+  const file = 'textures/' + name
+  if (phone[file]) sharper[file] = textures[file] || './' + file
 }
 for (const [pkg,file,out] of [
   ['@fontsource-variable/inter','inter-latin-wght-normal','inter'],
@@ -169,6 +193,7 @@ const loader = buildSync({ entryPoints: ['web/load.js'], bundle: true, write: fa
 const bootstrap = `<script data-game="${entry[1]}">
 window.webTextures=${JSON.stringify(textures)};
 window.phoneTextures=${JSON.stringify(phone)};
+window.sharperPictures=${JSON.stringify(sharper)};
 ${loader}
 </script>`
 put('play.html', app.replace(entry[0], '').replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
@@ -190,7 +215,7 @@ const sources = credits.split('\n').filter(line=>line.trim()).map(line => {
   return '<'+tag+'>'+links(line.replace(/^#+ /,'').replace(/\[([^\]]+)\]\((?!https?:)[^)]+\)/g,'$1').replaceAll('**',''))+'</'+tag+'>'
 }).join('\n')
 put('credits.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Credits · Barev, Yerevan!</title><link rel="icon" href="./sun.svg"><style>body{background:#101c2a;color:#e5eff6;max-width:48rem;padding:2rem 1.3rem;margin:auto;font:16px/1.6 system-ui;overflow-wrap:anywhere}a{color:#ffcf50}h2{line-height:1.25;margin-top:2em}nav{display:flex;flex-wrap:wrap;gap:1em}</style></head><body><nav><a href="./">← Barev, Yerevan!</a><a href="./licenses.txt">Software licenses</a><a href="./map/kentron.json" download>Map data · ODbL</a></nav><h1>Credits &amp; licenses</h1>'+sources+(counts?'<h2>Visit counts</h2><p>This site counts visits, missions and shares with PostHog, to see what people enjoy. It uses no cookies and never sends what you write. Your browser keeps a random number so a second visit is not counted as a new person. Turn on “Do not track” or Global Privacy Control in your browser and your visit is not counted. The site still counts how many messages and comments it receives, without anything about who wrote them.</p>':'')+'</body></html>')
-for(const path of [ ...Object.values(textures), ...Object.values(phone), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','ararat.jpg' ])
+for(const path of [ ...Object.values(textures), ...Object.values(phone), ...Object.values(sharper).flatMap((q) => typeof q === 'string' ? q : Object.values(q)), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','ararat.jpg' ])
   if(!existsSync(dir+path))throw new Error(path)
 console.log(shared + ' card pages')
 console.log('Site built in release/site · '+(saved/1048576).toFixed(1)+' MiB saved in initial textures · '+(address||'relative URLs'))

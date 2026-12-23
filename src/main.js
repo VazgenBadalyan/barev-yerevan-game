@@ -7,7 +7,7 @@ import { loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, flush, scene, opening, phoneStart, indexStreetFixtures } from './engine.js'
+import { load, sharpen, flush, scene, opening, phoneStart, indexStreetFixtures } from './engine.js'
 import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
@@ -124,6 +124,7 @@ async function init() {
       phoneStart?.clear()
       firstWalk(document.querySelector('#hud'))
       startCounting({ language: document.documentElement.lang || 'en' })
+      sharpen()
     } else {
       document.getElementById('progress').textContent =
         'Opening the streets · ' + Math.floor(opening.done * 100) + '%'

@@ -5,6 +5,7 @@ import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
 import { pixelRatio } from './frameBudget.js'
 import { openingView } from './opening.js'
+import { modelPictures, sharperPictures } from './sharperPictures.js'
 import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
@@ -215,9 +216,37 @@ export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[
 export const trees = ['plane-tree1', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
 export const std = (color, extra = {}) => new T.MeshStandardMaterial({ color, ...extra })
 export const flat = (color, extra = {}) => new T.MeshBasicMaterial({ color, ...extra })
+// Pictures that opened the city small: which textures show them, and how to
+// read the sharp one.
+const small = []
+// The same picture laid out differently. It has to follow its original.
+export function twin(texture) {
+  const copy = texture.clone()
+  small.find((q) => q.textures.includes(texture))?.textures.push(copy)
+  return copy
+}
+// Called once people are in the city.
+export async function sharpen() {
+  if (!small.length) return 0
+  const order = ['aram', 'concrete_pavement_02', 'concrete_pavement_02_n', ...faces, ...closeAutos, ...trees]
+  const rank = ({ name }) => order.indexOf(name) + 1 || order.length + 1
+  const basis = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer).setWorkerLimit(1)
+  try {
+    return await sharperPictures(
+      small.splice(0).sort((a, b) => rank(a) - rank(b)),
+      { read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)), show: (t) => renderer.initTexture(t) },
+    )
+  } finally {
+    basis.dispose()
+  }
+}
 export async function load(progress) {
   const manager = new T.LoadingManager()
-  const smaller = phone ? window.phoneTextures : null
+  // A computer starts with the same small pictures, wherever a sharper one follows.
+  const later = phone || window.bundleFiles ? null : window.sharperPictures
+  const smaller = phone
+    ? window.phoneTextures
+    : later && Object.fromEntries(Object.keys(later).map((path) => [path, window.phoneTextures[path]]))
   if (window.bundleFiles || window.webTextures)
     manager.setURLModifier((path) => {
       const key = path.replace(/^\.\//, '')
@@ -247,6 +276,9 @@ export async function load(progress) {
     t.needsUpdate = true
     return t
   }
+  // Pictures inside models are stored the way the graphics card wants them.
+  const upright = aside && new T.ImageBitmapLoader(manager)
+  const inside = async (path) => (upright ? new T.Texture(await upright.loadAsync(path)) : tex.loadAsync(path))
   const files = [
     'sky',
     'yerevantsis',
@@ -282,8 +314,11 @@ export async function load(progress) {
       path, model: true,
       async load(bytes) {
         // The parser holds the input buffers. Keep only the scene and clips.
-        const { scene, animations } = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
+        const gltf = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
+        const { scene, animations } = gltf
         models[name] = { scene, animations }
+        const urls = later?.[path.slice(2)]
+        if (urls) small.push(...modelPictures(gltf, urls).map((q) => ({ ...q, name, read: inside })))
         step()
       },
     }
@@ -302,6 +337,8 @@ export async function load(progress) {
             t.anisotropy = phone ? 2 : 8
             t.wrapS = t.wrapT = T.RepeatWrapping
           }
+          const url = later?.[path.slice(2)]
+          if (url) small.push({ url, name, read: (path) => picture(name, path), textures: [t] })
           step()
         } finally {
           if (blob) URL.revokeObjectURL(url)
