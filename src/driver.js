@@ -138,7 +138,7 @@ export function createDriver({
     const r = rider(),
       q = stand()
     if (!bodies[index]) {
-      const b = resident(r.style, blob, r.style, { tile: r.tile, serial: index, shirt: r.shirt })
+      const b = resident(r.style, blob, r.style, { tile: r.tile, serial: index, shirt: r.shirt }, true)
       bodies[index] = b
     }
     for (const b of bodies) b.group.visible = b === bodies[index]

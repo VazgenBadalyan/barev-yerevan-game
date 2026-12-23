@@ -1,3 +1,5 @@
+import { winter } from './season.js'
+import { coatGLSL, winterDyes } from './winterCoats.js'
 import { lines, tones } from './portraitData.js'
 import * as T from 'three'
 import { textures } from './engine.js'
@@ -26,7 +28,9 @@ uniform sampler2D portraits;
 uniform vec4 tile,landmarks,face;
 uniform vec3 dye,complexion;
 uniform vec4 expression;
-uniform float beard,style,outfit,studio,silver;
+uniform float beard,style,outfit,studio,silver,winter;
+uniform vec3 coat,scarf;
+varying vec2 tailoring;
 float seed21(vec2 p){
   vec3 p3 = fract(p.xyx * vec3(.1031,.1030,.0973));
   p3 += dot(p3,p3.yzx+33.33);
@@ -41,8 +45,13 @@ float grain(vec2 p){
 
 const pigment = `
 #include <map_fragment>
+float strand=0.,hair=0.,skin=0.,eyes=0.,pores=0.,bristles=0.;
+float head=0.;
+if(tailoring.x < -1.5){
+  ${coatGLSL}
+}else{
 vec3 natural=diffuseColor.rgb;
-float head=smoothstep(.59,.662,rest.y);
+head=smoothstep(.59,.662,rest.y);
 float cloth=smoothstep(-.07,.08,rest.y)*(1.-smoothstep(.54,.632,rest.y));
 float warm=smoothstep(.051,.145,natural.r-natural.g)*smoothstep(.12,.27,natural.r);
 float skinPatches=max(smoothstep(.503,.605,rest.y),smoothstep(.16,.21,abs(rest.x)));
@@ -98,7 +107,7 @@ if(outfit>=0. && rest.y>-.066 && rest.y<.69){
     diffuseColor.rgb=mix(diffuseColor.rgb,bright*base*mix(vec3(1.),dye,.184),f);
   }
 }
-float strand=0.,hair=0.,skin=0.,eyes=0.,pores=0.,bristles=0.;
+
 if(rest.y>.49 || warm>.03 || (style==5. && rest.y>.38)) {
   vec3 q=rest-vec3(0.,tile.z,tile.w);
   float u=abs(q.x),v=q.y,z=q.z;
@@ -284,6 +293,17 @@ if(studio>.5 && rest.y>.0 && (style==5. || style==0.)){
   diffuseColor.rgb=mix(diffuseColor.rgb,weave,cloth);
   hair*=1.-cloth;
 }
+// Use bind-space boundaries for boots and felt. Interpolating an edge
+// across a texture seam can leak colours from the summer atlas.
+if(winter>0. && outfit>=0.){
+  if(style==9. && (rest.y>.755+.36*rest.z || length(rest.xz)>.15)){
+    diffuseColor.rgb=scarf*(.56+.38*natural.r);
+    hair=0.;
+  }
+  if((style==0. || style==7.) && rest.y<-.737)
+    diffuseColor.rgb=vec3(.027,.021,.019)*(.86+.24*natural.r);
+}
+}
 `
 
 export function complexionMaterial(source, n, id, color, expression, nose, outfit = -1) {
@@ -292,9 +312,11 @@ export function complexionMaterial(source, n, id, color, expression, nose, outfi
   m.roughness = 0.94
   m.userData.studio = {value:0}
   m.userData.silver = {value:0}
-  m.customProgramCacheKey = () => 'resident-surface-5'
+  m.customProgramCacheKey = () => 'resident-surface-6'
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
+      winter,
+      ...winterDyes(n, id, outfit),
       expression: { value: expression },
       tile: { value: new T.Vector4(id % 4, 3 - Math.floor(id / 4), ...nose) },
       face: { value: new T.Vector4(...shape[n]) },
@@ -316,12 +338,13 @@ export function complexionMaterial(source, n, id, color, expression, nose, outfi
       },
     })
     s.vertexShader =
-      'varying vec3 rest; uniform vec4 expression; uniform vec4 tile,face; uniform vec3 contours;\n' +
+      'varying vec2 tailoring; varying vec3 rest; uniform vec4 expression; uniform vec4 tile,face; uniform vec3 contours;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
      #include <begin_vertex>
      rest=position;
+     tailoring=uv;
      float jaw=1.-smoothstep(tile.z-face.y*.58,tile.z-.018,position.y);
      float cheek=abs(position.x)/face.z;
      float side=smoothstep(.17,.59,cheek)*(1.-smoothstep(.69,.95,cheek));

@@ -136,7 +136,7 @@ export function flowers(x, y, z, w, d, petal = 0xe52437, thick = 1) {
     let a = x + rnd(-0.47, 0.47) * w,
       b = z + rnd(-0.47, 0.47) * d
     orb(
-      mat.plain,
+      mat.flowerBed,
       a,
       y + rnd(0.14, 0.25),
       b,
@@ -150,7 +150,7 @@ export function flowers(x, y, z, w, d, petal = 0xe52437, thick = 1) {
       false,
     )
     orb(
-      mat.plain,
+      mat.flowerBed,
       a,
       y + rnd(0.22, 0.38),
       b,

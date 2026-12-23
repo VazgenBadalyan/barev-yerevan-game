@@ -44,7 +44,7 @@ function build(s, scene) {
   const u = Math.sin(yaw),
     v = Math.cos(yaw)
   function person(model, tile, color, n) {
-    const r = resident(0, blob, model, { parent: group, serial: 31 + i + n, shirt: color, tile })
+    const r = resident(0, blob, model, { parent: group, serial: 31 + i + n, shirt: color, tile }, i !== 0 || n > 1)
     r.pos.set(s.x + n * u, 0, s.z + n * v)
     return { r, right: arm(r.bones, model, 'R'), left: arm(r.bones, model, 'L') }
   }

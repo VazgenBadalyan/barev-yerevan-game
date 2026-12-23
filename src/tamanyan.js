@@ -127,7 +127,7 @@ export function cafeGuests(site = hill) {
         const guest = resident(model, () => new T.Object3D(), model, {
           serial: i,
           shirt: [0x809cba, 0xf6ce95, 0x762e35, 0x42645d, 0xf2dfbc, 0x476ca3][i % 6],
-        })
+        }, true)
         s.guest = guest
         guest.group.position.set(s.p.x, 0.012, s.p.z)
         guest.group.rotation.y = s.angle - (site?.angle ?? 0)

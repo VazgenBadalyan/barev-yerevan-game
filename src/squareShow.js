@@ -2,8 +2,13 @@ import { inShahumyan } from './shahumyanPlan.js'
 import { basin as pool, centre } from './republicPlan.js'
 import { showMusic } from './sound.js'
 
+import { winter } from './season.js'
 import { cityClock } from './dayCycle.js'
 const sky = cityClock()
+if (winter.value) {
+  sky.minutes = 20 * 60 + 19
+  sky.advance(0)
+}
 export const daylight = {
   get index() {
     return sky.index
@@ -14,7 +19,7 @@ export const daylight = {
   skip: () => sky.skip(),
   time: (showing) => sky.time(showing),
 }
-export const evening = { value: 0 }
+export const evening = { value: sky.darkness }
 export const pulse = { value: 0 }
 export const show = { active: false }
 export function nearSquare(p) {

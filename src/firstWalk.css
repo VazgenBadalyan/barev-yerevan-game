@@ -135,3 +135,31 @@
     }
   }
 }
+
+/* The tree fills the right half of a portrait screen. Leave its star clear. */
+@media (max-width: 540px) and (orientation: portrait) {
+  #firstWalk.winter {
+    top: calc(var(--pad) + 94px);
+    width: min(49vw, 216px);
+    padding: 12px;
+    font-size: clamp(11px, 2.87vw, 13px);
+  }
+  #firstWalk.winter h2 {
+    font-size: clamp(21px, 5.9vw, 26px);
+    padding-right: 24px;
+    margin-bottom: 10px;
+  }
+  #firstWalk.winter button {
+    right: 2px;
+    top: 6px;
+  }
+  #firstWalk.winter dl {
+    grid-template-columns: auto 1fr;
+    gap: 5px 8px;
+  }
+  #firstWalk.winter dt {
+    padding-inline: 5px;
+    font-size: inherit;
+    line-height: 21px;
+  }
+}

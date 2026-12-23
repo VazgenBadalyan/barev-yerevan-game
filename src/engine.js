@@ -1,3 +1,5 @@
+import { winter } from './season.js'
+import { frost } from './snowfall.js'
 import { phoneDownloads } from './phoneDownloads.js'
 import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
@@ -162,9 +164,9 @@ export function sunlight(x, y, z) {
     b + (53 - 31 * morning - 9 * noon) * k,
   )
   const blend = evening.value
-  sun.intensity = 3.8 - 3.29 * blend
+  sun.intensity = 3.8 - 3.29 * blend - winter.value * (1 - blend) * 0.86
   sun.color.setHex(0xffdfa5).lerp(morningSun, morning).lerp(noonSun, noon).lerp(nightSun, blend)
-  hemi.intensity = 1.55 + 0.035 * blend
+  hemi.intensity = 1.55 + 0.035 * blend + winter.value * 0.26
   hemi.color.setHex(0xc5dfff).lerp(nightSky, blend)
   scene.environmentIntensity = 0.38 - 0.085 * blend
   if (blend > 0 && y >= -0.15) {
@@ -184,8 +186,10 @@ export function sunlight(x, y, z) {
     hemi.intensity += 0.59 * warmth
     scene.environmentIntensity += 0.11 * warmth
   }
-  scene.backgroundIntensity = 1.18 * (1 - blend) + 0.054 * blend
-  scene.fog.color.setHex(0xdccfca).lerp(nightFog, blend)
+  scene.backgroundIntensity = winter.value
+    ? 0.84 * (1 - blend) ** 2 + 0.067
+    : 1.18 * (1 - blend) + 0.054 * blend
+  scene.fog.color.setHex(winter.value ? 0xd7e2f2 : 0xdccfca).lerp(winter.value ? snowyFog : nightFog, blend)
   if (y < -0.66 && z > 3093 && z < 3523 && x > -6060 && x < -5996) {
     const k = Math.min(1, (-y - 0.66) * 0.53)
     hemi.intensity += k * (2.09 - hemi.intensity)
@@ -194,7 +198,8 @@ export function sunlight(x, y, z) {
   }
   mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
 }
-const morningSun = new T.Color(0xffecd8),
+const snowyFog = new T.Color(0x445574),
+  morningSun = new T.Color(0xffecd8),
   noonSun = new T.Color(0xfff7ed)
 const indoorWhite = new T.Color(0xfff2e8)
 const nightFog = new T.Color(0x273752),
@@ -323,6 +328,9 @@ export async function load(progress) {
     jobs.length = 0
     basis.dispose()
   }
+  for (const tree of trees) models[tree].scene.traverse((o) => {
+    if (o.isMesh) frost(o.material)
+  })
   const sky = textures.sky
   sky.mapping = T.EquirectangularReflectionMapping
   scene.environment = sky
@@ -344,6 +352,7 @@ export async function load(progress) {
     wall: std(0xfff8f0, { map: textures.stone }),
     floor: ground,
     brick: std(0xffffff, { map: textures.pavement_04, normalMap: textures.pavement_04_n }),
+    flowerBed: std(0xffffff),
     grass: std(0x93ac6d, { map: textures.leafy_grass }),
     slope: std(0xc8c79d, { map: textures.grass_ground }),
     road: std(0x9da3ac, { map: textures.asphalt_02 }),
@@ -355,6 +364,14 @@ export async function load(progress) {
     bulb: flat(0xfff0c6),
     water: std(0x25b7c2, { roughness: 0.18, metalness: 0.26 }),
   })
+  mat.flowerBed.onBeforeCompile = (s) => {
+    s.uniforms.winter = winter
+    s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.72,.83),winter*.94);`,
+    )
+  }
   for (const [m, u] of [
     [mat.floor, 4.2],
     [mat.wall, 5],
@@ -364,6 +381,15 @@ export async function load(progress) {
     [mat.road, 9],
   ]) {
     m.onBeforeCompile = (s) => {
+      if (m === mat.grass || m === mat.slope) {
+        s.uniforms.winter = winter
+        s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           vec3 white=vec3(.67,.76,.89)*clamp(.53+diffuseColor.g*1.4,.51,1.19);
+           diffuseColor.rgb=mix(diffuseColor.rgb,white,winter*.93);`,
+        )
+      }
       s.vertexShader = s.vertexShader.replace(
         '#include <uv_vertex>',
         `

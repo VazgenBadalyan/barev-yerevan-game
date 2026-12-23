@@ -62,7 +62,7 @@
   #hud:not(.cab) #miniarea {
     left: var(--edge);
     top: var(--edge);
-    right: calc(var(--edge) + 46px);
+    right: calc(var(--edge) + 90px);
     bottom: auto;
     align-items: flex-start;
     gap: 9px;

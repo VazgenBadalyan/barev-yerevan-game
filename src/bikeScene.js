@@ -195,8 +195,8 @@ function blob(parent) {
 }
 export function bikeScene(player) {
   const stage = group(scene)
-  const friend = (n, id) => resident(n % 7, blob, n, { parent: stage, serial: 0, tile: id })
-  const rider = resident(6, blob, 6, { parent: stage, serial: 0, tile: 15, shirt: 0x58c1c4 })
+  const friend = (n, id) => resident(n % 7, blob, n, { parent: stage, serial: 0, tile: id }, true)
+  const rider = resident(6, blob, 6, { parent: stage, serial: 0, tile: 15, shirt: 0x58c1c4 }, true)
   const { bones, root } = rider
   const left = arm(bones, 6, 'L'),
     right = arm(bones, 6, 'R')

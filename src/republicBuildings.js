@@ -1,10 +1,11 @@
+import { winterSquare } from './winterSquare.js'
 import { buildSquarePatio } from './squarePatio.js'
 import { galleryCrown, galleryId } from './galleryCrown.js'
 import { museumRear } from './aramStreet.js'
 import { amiryanReturn } from './amiryanSquare.js'
 import { evening } from './squareShow.js'
 import * as T from 'three'
-import { mesh, flat, label, paint, PI, TAU, mat, cyl, box, std } from './engine.js'
+import { scene, phone, mesh, flat, label, paint, PI, TAU, mat, cyl, box, std } from './engine.js'
 import { streets } from './streets.js'
 import { plazaPoint, facades } from './republicPlan.js'
 import { Stone, masonry } from './stonework.js'
@@ -203,7 +204,7 @@ function postEntrance(f) {
 }
 // Each bay follows the local tangent of its concave frontage. Keep the
 // central post-office driveway open on both sides of the arch.
-function arcade(b, points, type) {
+function arcade(b, points, type, decorations) {
   const hotel = type === 'hotel',
     post = type === 'post',
     pale = type === 'ministry'
@@ -217,6 +218,7 @@ function arcade(b, points, type) {
     const top = height - 5.2
     const r = w * (gate ? 0.367 : center ? 0.358 : 0.317)
     const spring = 8.41 + (center && hotel ? 0.74 : 0)
+    decorations.arch(f, r, spring, height)
     f.arch(0, spring, r, 0, top, w + 0.21, gate ? 12 : 1.36, gate ? 'pass' : 'loft')
     if (!gate) {
       f.box(0x63534e, 0, 0.4, -0.1, w + 0.19, 0.8, 0.27)
@@ -625,6 +627,7 @@ function longWing(b, a, z, count) {
   f.cornice(f.width, 16.15, 0.7)
 }
 export function squareBuildings() {
+  const decorations = winterSquare(scene, phone)
   const material = masonry(),
     tickers = []
   const museum = new Stone(material, false),
@@ -661,7 +664,7 @@ export function squareBuildings() {
     ['hotel', hotel],
     ['post', post],
   ])
-    arcade(b, bays[type], type)
+    arcade(b, bays[type], type, decorations)
   // Stone pavilions tie the loggias into the street façades.
   for (const [b, a, p, h] of [
     [government, [77.48, -64.85], [83.62, -52.85], 22.3],
@@ -682,7 +685,9 @@ export function squareBuildings() {
   former.finish('Government House No. 2')
   hotel.finish('Armenia Marriott Hotel')
   post.finish('Trade Union House and Central Post Office')
-  return (t, p) => {
+  return (t, p, nearby) => {
+    decorations.update(t, nearby, evening.value)
+    if (!nearby) return
     patio(p, t)
     const minute = (evening.value > 0.5 ? 21 : 18) * 60 + 42 + (Math.floor(t / 35) % 18)
     for (const { hand, period } of tickers) hand.rotation.z = (-minute / period) * TAU

@@ -188,6 +188,7 @@ import {
   yard,
 } from './sites.js'
 import { lakeCentre, avenueObstacles, northBuildings, avenueCoords, swanWalk } from './northPlan.js'
+import { treeContact } from './season.js'
 import { basin, facades, abovyanHeights } from './republicPlan.js'
 // Coordinates are in metres, east and south. The detailed street map is
 // separated from the compressed story locations so either can be revisited.
@@ -1111,6 +1112,8 @@ export function makeNetwork(data) {
     if (clear) addTo(features, size, pts, 4, { type: 'driveway', w: Math.min(w * 0.86, 2.81), pts })
   }
   function contact(x, z, r, y = 0) {
+    const fir = treeContact(x, z, r, y)
+    if (fir) return fir
     let found = null,
       best = r * r
     for (const edge of query(walls, x, z, 24)) {

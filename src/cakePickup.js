@@ -95,7 +95,7 @@ export function pickupScene(cake) {
   display.scale.setScalar(0.79)
   display.rotation.set(0, 0, 0)
   root.add(display)
-  const arsen = resident(6, blob, 6, { parent: root, serial: 2, tile: 11, shirt: 0xfbeddc })
+  const arsen = resident(6, blob, 6, { parent: root, serial: 2, tile: 11, shirt: 0xfbeddc }, true)
   arsen.group.position.set(-0.49, 0, -0.76)
   const { UpperArm_R: arm, LowerArm_R: wrist, Head: head } = arsen.bones
   let elapsed = 0

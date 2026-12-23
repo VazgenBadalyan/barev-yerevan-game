@@ -1,3 +1,5 @@
+import { winter } from './season.js'
+
 const seenKey = 'yerevan.firstWalk.v1'
 
 // Show the controls on an ordinary first arrival only. Let the first game
@@ -12,6 +14,7 @@ export function firstWalk(hud) {
 
   const card = document.createElement('aside')
   card.id = 'firstWalk'
+  if (winter.value) card.className = 'winter'
   card.setAttribute('aria-label', 'Quick controls')
   card.innerHTML = `
     <button type="button" aria-label="Close quick controls">

@@ -158,6 +158,9 @@ import { wading } from './basin.js'
 import { waterSteps } from './wading.js'
 import { drivingLight, trafficLights } from './streetLighting.js'
 import { daylight, evening, show, tickShow, nearSquare } from './squareShow.js'
+import { winter, updateSeason } from './season.js'
+import { seasonControls } from './seasonControls.js'
+import { snowfall } from './snowfall.js'
 import { angle as squareAngle, overlook, cityPoint } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
 import {
@@ -1073,12 +1076,12 @@ export function game(world, home) {
     car = garage[3]
     mission()
   }
-  function visitSquare() {
+  function visitSquare(holiday = false) {
     leaveStory()
     arcade.finish()
     home.resetVisit()
     nav.select(null, '')
-    warp(point(overlook.x, overlook.z), squareAngle + 0.031)
+    warp(point(overlook.x, overlook.z), squareAngle + (holiday ? PI - (camera.aspect < 1 ? 0.023 : 0.08) : 0.031))
     pitch = 0.175
     car = squareCars.reduce((a, b) => (dist(a.pos, p) < dist(b.pos, p) ? a : b))
   }
@@ -1206,6 +1209,7 @@ export function game(world, home) {
     el('hud').hidden = true
     roofView = openRoofView(panel, camera, block, streets, name, () => showScene(''), canWalk)
   }
+  const pauseSeasons = seasonControls(el('changeSeason'), () => p, icon)
   function showScene(name, place) {
     if (roofView) {
       roofView.dispose()
@@ -1341,7 +1345,8 @@ export function game(world, home) {
       (map ? 'Story & activities' : 'Paused') +
       '</h1>' +
       // First, for somebody who cannot read the rest.
-      (map ? '' : languageRow()) +
+      (map ? '' : '<div class="pausePreferences">' + languageRow() +
+        '<div class="seasonOptions" role="group" aria-label="Season"></div></div>') +
       (map
         ? '<p class="story-start">Meet Ani on Tamanyan Street, drive around the sculpture garden and climb the Cascade for a photo of Ararat.</p>'
         : '<div class="keys">' +
@@ -1476,6 +1481,7 @@ export function game(world, home) {
       }
     languageButtons(links)
     if (map) travelBar(links)
+    else pauseSeasons(links)
   }
   function park() {
     if (!driving || p !== car.pos) return
@@ -4105,8 +4111,9 @@ export function game(world, home) {
     action('KeyL')
     pageTitle('Dinner at Lavash')
   } else {
-    visitSquare()
+    visitSquare(!!winter.value)
   }
+  const snow = snowfall(scene, phone)
   function nearbyVegetation(high) {
     for (const object of vegetation) {
       const pos = object.userData.site || object.position
@@ -4114,7 +4121,9 @@ export function game(world, home) {
         dz = pos.z - p.z
       // Detailed blooms sit on top of the coloured flower beds. From
       // the upper terraces their individual petals are below a pixel.
-      object.visible = dx * dx + dz * dz < (object.userData.flowerPatch ? 112 ** 2 : high ? 205000 : 29160)
+      object.visible = object.userData.flowerPatch
+        ? !winter.value && dx * dx + dz * dz < 112 ** 2
+        : dx * dx + dz * dz < (high ? 205000 : 29160)
     }
   }
   const rest = restful(performance.now(), phone)
@@ -4152,6 +4161,7 @@ export function game(world, home) {
     const elapsed = now - last
     const dt = clamp(elapsed / 1000, 0.0001, 0.055)
     last = now
+    snow.hide()
     if (roofView && !document.hidden) {
       if (roofView.step(dt, held)) {
         world(camera, t)
@@ -4402,6 +4412,9 @@ export function game(world, home) {
       else drawMap(el('mini'), p, heading, car.pos, target, fruit)
     }
     nearbyVegetation(stair)
+    updateSeason(p)
+    if (winter.value)
+      snow.update(t, !roomShot && !inside(p) && !shopping() && !diningCoords(p) && !inHall(p) && !inLobby(p))
     headlights(driving ? car : null)
     lensGlow(driving ? car : null, renderer.domElement.height)
     world(camera, t)

@@ -91,7 +91,7 @@ export function yardNardi(scene) {
     const mesh = new T.Mesh(mergeGeometries(batch), new T.MeshStandardMaterial({ vertexColors: true }))
     mesh.castShadow = mesh.receiveShadow = true
     furniture.add(mesh)
-    host = resident(0, blob, 3, { parent: furniture, serial: 7, tile: 14, shirt: 0x397274 })
+    host = resident(0, blob, 3, { parent: furniture, serial: 7, tile: 14, shirt: 0x397274 }, true)
     host.pos.x = -0.79
     host.group.rotation.y = Math.PI / 2
   }

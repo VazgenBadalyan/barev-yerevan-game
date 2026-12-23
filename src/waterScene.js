@@ -53,7 +53,7 @@ function crew(root) {
       tile: tiles[i],
       shirt: i === 21 ? 0x735286 : i < 11 ? colors[i % 8] : [0x35b8e4, 0x009b96, 0xf8e4b2][i % 3],
     }
-    const body = resident(style, blob, style, outfit)
+    const body = resident(style, blob, style, outfit, true)
     body.bucketGrip = palmOffset(V(), style, i > 0 && i % 2 === 0 ? 'R' : 'L')
     root.add(body.group)
     if (i === 21) {

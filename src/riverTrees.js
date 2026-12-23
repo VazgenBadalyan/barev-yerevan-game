@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { renderer, trees, models } from './engine.js'
+import { frost } from './snowfall.js'
 import { elevation } from './elevation.js'
 
 // Bake the actual tree silhouettes once on the GPU. The opposite bank is
@@ -38,6 +39,7 @@ function silhouette(type) {
     renderer.setClearAlpha(alpha)
   }
   const mat = new T.MeshBasicMaterial({ map: target.texture, side: T.DoubleSide, alphaTest: 0.32 })
+  frost(mat)
   const geometry = new T.PlaneGeometry(width / height, 1).translate(0, 0.5, 0)
   const item = { mat, geometry, target }
   species.set(type, item)

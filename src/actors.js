@@ -146,7 +146,7 @@ export function population() {
   }
 
   function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit) {
-    const body = resident(i, blob, style, outfit)
+    const body = resident(i, blob, style, outfit, true)
     body.pos.copy(point(x, z))
     body.group.rotation.y = heading
     crowd.push({

@@ -41,6 +41,7 @@ import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { terrainTiles } from './terrainTiles.js'
 import { nextBlocks, blockRest, treeBuckets, distantPavement, pavementUpgrade } from './streaming.js'
+import { winter, treeActive } from './season.js'
 import { smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
@@ -801,6 +802,8 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
   const m = std(0xffffff, { map: tex, roughness: 0.94 })
   m.onBeforeCompile = (s) => {
     s.uniforms.dusk = evening
+    s.uniforms.winter = winter
+    s.uniforms.treeActive = treeActive
     bindCover(s, east, south)
     bindLamps(s)
     for (const key of ['asphalt_02', 'concrete_pavement_02', 'leafy_grass', 'grass_ground'])
@@ -814,7 +817,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     s.fragmentShader =
       coverGLSL +
       lightFieldGLSL +
-      'uniform float dusk; varying vec2 streetUV; uniform sampler2D asphalt_02,concrete_pavement_02,leafy_grass,grass_ground;\n' +
+      'uniform float dusk, winter, treeActive; varying vec2 streetUV; uniform sampler2D asphalt_02,concrete_pavement_02,leafy_grass,grass_ground;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -829,6 +832,19 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       ${surfaceGLSL}
       vec2 local=streetUV-vec2(-6207.,3815.);
       vec2 plaza=vec2(dot(local,vec2(.708,.706)),dot(local,vec2(-.706,.708)));
+      if(winter>0.){
+        // Parks collect the most snow. Keep road paint and the oval's mosaic legible.
+        float turf=step(max(base.r*1.25,base.b),base.g);
+        float paving=smoothstep(.14,.36,base.r)*(1.-step(base.r,base.b));
+        float snow=max(turf*.91,paving*.46)*clamp(.66+.45*detail.r,.43,1.);
+        vec3 ice=vec3(.72,.83,.96)*clamp(.67+.38*detail.g,.56,1.18);
+        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.91,1.,1.11),ice,snow);
+        if(treeActive>0.){
+          float radius=length(local);
+          diffuseColor.rgb*=.47+.53*smoothstep(8.,11.,radius);
+          totalEmissiveRadiance+=dusk*vec3(.64,.29,.065)*(1.-smoothstep(8.,19.,radius));
+        }
+      }
       float span=abs(plaza.x-8.);
       float spill=exp(-abs(plaza.y+88.)*.12)*step(span,36.);
       if(dusk>0.){
@@ -975,7 +991,17 @@ function roofCover() {
     }
   })
   map.wrapT = map.wrapS = T.RepeatWrapping
-  return std(0xffffff, { map, vertexColors: true, side: T.DoubleSide })
+  const roof = std(0xffffff, { map, vertexColors: true, side: T.DoubleSide })
+  roof.onBeforeCompile = (s) => {
+    s.uniforms.winter = winter
+    s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `vec3 frost=diffuseColor.rgb*vec3(.71,.79,.91);
+       #include <color_fragment>
+       diffuseColor.rgb=mix(diffuseColor.rgb,frost,winter*.72);`,
+    )
+  }
+  return roof
 }
 function shell(items, material, roofs, group, far = false) {
   const walls = [],
@@ -2000,6 +2026,7 @@ export function centreWorld() {
   for (const tile of terrainTiles(farGround)) mesh(tile, baseMaterial, 0, 0, 0, false, base)
   scene.add(base)
   baseMaterial.onBeforeCompile = (s) => {
+    s.uniforms.winter = winter
     bindCover(s, east, south)
     s.vertexShader =
       'varying vec2 streetUV;\n' +
@@ -2009,13 +2036,14 @@ export function centreWorld() {
       )
     s.fragmentShader =
       coverGLSL +
-      'varying vec2 streetUV;\n' +
+      'uniform float winter; varying vec2 streetUV;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         openings +
           `
         float ndvi=summerIndex(streetUV);
         diffuseColor.rgb=mix(vec3(.297,.244,.182),vec3(.141,.181,.08),smoothstep(.17,.54,ndvi));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.74,.85),winter*(.68+.22*ndvi));
         `,
       )
   }
@@ -2026,10 +2054,9 @@ export function centreWorld() {
     updatePlaces(p, t, lakeSurface)
     water(p, t)
     lake(p, t)
-    if (distance(p, centre) < 430) {
-      lights(t, p)
-      details(t)
-    }
+    const nearbySquare = distance(p, centre) < 430
+    lights(t, p, nearbySquare)
+    if (nearbySquare) details(t)
     const active = inCentre(p.x)
     halos.visible = active
     base.visible = active

@@ -334,7 +334,7 @@ export function lowerGarden(cat, pool) {
         if (flowers) {
           for (let j = 0; j < 3; j++)
             orb(
-              mat.plain,
+              mat.flowerBed,
               u * 0.76 + x * 0.24 + rnd(-0.132, 0.132),
               rnd(0.323, 0.439),
               v * 0.76 + z * 0.24 + rnd(-0.156, 0.156),

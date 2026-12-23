@@ -1,3 +1,4 @@
+import { StreetBody } from './winterCoats.js'
 import { groundStride } from './groundStride.js'
 import { talkingHead } from './talkingHead.js'
 import { canLift, sleeveWeights } from './sleeves.js'
@@ -96,7 +97,7 @@ function trousers(source) {
   return geo
 }
 
-export function resident(index, blob, custom, seated) {
+export function resident(index, blob, custom, seated, outside = !seated) {
   const serial = seated?.serial ?? counts[index]++,
     n = custom ?? (index === 2 && serial === 2 ? 9 : choices[index][serial % 3])
   const [, , height, pockets, tiles] = fit[n],
@@ -151,7 +152,8 @@ export function resident(index, blob, custom, seated) {
   const carriage = mobile ? Math.sin(2.389 * serial + 1.403 * n) : 0
   const cut = seated ? -1 : (n + 3 * Math.floor(serial / 3) + (serial % 3)) % 5
   const expression = new T.Vector4(0, 0, 0, 0)
-  const body = new T.SkinnedMesh(
+  const Body = outside ? StreetBody : T.SkinnedMesh
+  const body = new Body(
     seated?.armen ? trousers(geo) : geo,
     seated?.armen
       ? model.material
@@ -309,6 +311,7 @@ export function resident(index, blob, custom, seated) {
     : closeUp
       ? talkingHead(body, bones.Head, n, fit[n], id, expression, textures.yerevantsis)
       : portraitDetail(body, bones.Head, n, fit[n].slice(0, 2), shape[n])
+  if (outside) body.style = n
   return {
     group,
     obj,
@@ -326,7 +329,7 @@ export function resident(index, blob, custom, seated) {
 }
 
 export function bakePose(index, applyPose) {
-  const pose = resident(index, () => new T.Object3D(), index)
+  const pose = resident(index, () => new T.Object3D(), index, undefined, false)
   const figure = pose.group.getObjectByProperty('isSkinnedMesh', true)
   const { bones } = pose
   applyPose(bones)
