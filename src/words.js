@@ -107,8 +107,9 @@ export function translator(lines, missed) {
 }
 
 const attributes = ['aria-label', 'title', 'placeholder', 'alt']
-// What people write themselves is marked translate="no" and is never touched.
-const own = '[translate="no"],script,style,textarea,datalist'
+// What people write themselves is marked data-own and is never touched here. The
+// browser can still translate it for somebody who asks.
+const own = '[data-own],[translate="no"],script,style,textarea,datalist'
 export function watch(root, translate) {
   const doc = root.ownerDocument,
     texts = new WeakMap(),
@@ -126,7 +127,7 @@ export function watch(root, translate) {
   }
   function name(el, key) {
     const now = el.getAttribute(key)
-    if (!now || !/[A-Za-z]/.test(now) || named.get(el)?.[key]?.out === now || el.closest('[translate="no"]')) return
+    if (!now || !/[A-Za-z]/.test(now) || named.get(el)?.[key]?.out === now || el.closest('[data-own],[translate="no"]')) return
     const out = translate(now)
     if (!out || out === now) return
     named.set(el, { ...named.get(el), [key]: { en: now, out } })

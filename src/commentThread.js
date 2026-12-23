@@ -63,8 +63,8 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
           line.textContent = tie(q.words)
           line.dir = 'auto'
           // People's own words stay as they wrote them, in every language.
-          line.translate = false
-          who.translate = !q.name
+          line.dataset.own = ''
+          if (q.name) who.dataset.own = ''
           row.append(who, line)
           if (q.mine) row.append(mine(q))
           return row

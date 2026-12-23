@@ -164,3 +164,19 @@ test('somebody who only saw the front page is the same person later, on their fi
   assert.equal(a.distinct_id, b.distinct_id)
   assert.equal(b.visit, 1)
 })
+
+test('a mission is finished once, and a walk past a message is not a read message', () => {
+  const game = readFileSync('src/game.js', 'utf8'), talk = readFileSync('src/cityTalk.js', 'utf8')
+  assert.match(game, /if \(id !== 'vardavar' \|\| stars === 3\) tally\('mission finished'/)
+  assert.match(talk, /counted\.has\(card\.id\)\) return/)
+  assert.doesNotMatch(talk, /tally\('message written'[^\n]*place/)
+})
+test('counting costs the game almost nothing', () => {
+  const { c } = setup()
+  c.open({})
+  const from = performance.now()
+  for (let i = 0; i < 100000; i++) c.frame(16)
+  const frame = (performance.now() - from) / 100000
+  // A sixtieth of a second is 16.7 ms. This may take a ten-thousandth of it.
+  assert.ok(frame < 0.0017, frame + ' ms for each frame')
+})

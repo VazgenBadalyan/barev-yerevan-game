@@ -61,6 +61,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     // The message that was sent a moment ago.
     fresh = null
   const hushed = new Set(),
+    counted = new Set(),
     // Photos sent from here need no download.
     pictures = new Map()
 
@@ -201,7 +202,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     status.textContent = ''
     try {
       const { id, lock } = await city.send(mine, packSpot(spot), mine.photo?.data)
-      tally('message written', { photo: !!mine.photo, answer: !!mine.reply, place: mine.place })
+      tally('message written', { photo: !!mine.photo, answer: !!mine.reply })
       const saved = shelf.save({ ...tidyWish(mine), spot, id, lock, ...(mine.photo ? { photo: [mine.photo.wide, mine.photo.tall] } : {}) })
       draft = null
       if (mode !== 'writing') return toast('Your message is on its spot. Look for the yellow bubble.', 4)
@@ -372,9 +373,9 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
 
   // People's own words stay as they wrote them, whatever language the game speaks.
   function asWritten(card) {
-    find('p').translate = false
-    find('header b').translate = !card.name
-    if (find('.also')) find('.also').translate = false
+    find('p').dataset.own = ''
+    if (card.name) find('header b').dataset.own = ''
+    if (find('.also')) find('.also').dataset.own = ''
   }
 
   function theySay(card) {
@@ -415,7 +416,13 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       copied: 'Link copied. Anyone who has it can read the message.',
     })
     find('[data-share]').classList.remove('primary')
-    tally('message opened')
+    // Walking past a bubble is not reading it, and coming back is not a second message.
+    const passing = now
+    setTimeout(() => {
+      if (now !== passing || counted.has(card.id)) return
+      counted.add(card.id)
+      tally('message read')
+    }, 2500)
     const love = heart
     thread.open(card, {
       heard: (q) => love?.set(q.hearts),

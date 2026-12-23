@@ -189,7 +189,7 @@ export function showAlbum(panel, close, { cards, wishes, book, found, total, nex
     const name = document.createElement('b'),
       place = document.createElement('span')
     name.textContent = q.from === 'story' ? saved?.title || 'Highlight' : q.wish
-    name.translate = q.from === 'story'
+    if (q.from !== 'story') name.dataset.own = ''
     place.textContent = q.from === 'story' ? saved?.place || '' : (q.from === 'mine' ? 'Yours · ' : 'Sent to you · ') + cardTitle(q)
     b.append(name, place)
     b.onclick = () => {

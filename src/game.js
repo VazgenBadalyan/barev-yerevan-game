@@ -438,7 +438,8 @@ export function game(world, home) {
   const records = scoreBook()
   const keepScore = records.record
   records.record = (id, stars) => {
-    tally('mission finished', { mission: id, stars })
+    // Vardavar keeps a score after each of its three stops. The last one ends it.
+    if (id !== 'vardavar' || stars === 3) tally('mission finished', { mission: id, stars })
     return keepScore(id, stars)
   }
   let lastJob = 'cake'

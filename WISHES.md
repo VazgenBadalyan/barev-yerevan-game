@@ -32,7 +32,9 @@ While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes
 - A code made from the internet address and a secret. It changes every day and is erased after two days, the next time somebody writes. The address itself is never stored.
 - Refused messages are deleted after 30 days in the same way, and their photos after one day.
 
-The game sends nothing until somebody leaves, likes, reports or removes something. Players who left a message ask every five minutes whether it has answers. It downloads the list of spots once at the start, and the words of a message and its comments only when it is opened. Opening a 2026 highlight loads its picture from the publisher’s site, and pressing play loads YouTube, so those sites see the visit like any other.
+The message service hears nothing until somebody leaves, likes, reports or removes something. Players who left a message ask every five minutes whether it has answers. It downloads the list of spots once at the start, and the words of a message and its comments only when it is opened. Opening a 2026 highlight loads its picture from the publisher’s site, and pressing play loads YouTube, so those sites see the visit like any other.
+
+A site built with a PostHog key also counts visits (see the README). It counts that a message was written, read or shared, and never its words, name, place or number. Turn on “Discard client IP data” in the PostHog project, so addresses are not kept there either.
 
 ## Limits
 
@@ -57,6 +59,6 @@ Without a server the game still has the highlights and the first messages. The b
 3. Before sharing the site, run `npx wrangler secret put APPROVE_KEY -c wrangler.game.jsonc` and `npx wrangler secret put SALT -c wrangler.game.jsonc`. Use separate long random values from a password manager. Requests to the API require a configured server.
 4. Visit `https://your-address/wishes/approve` and enter the approval key. Check your queue before announcing the site. Keep the key private.
 
-Leave Cloudflare's request logs off. The game promises that it does not keep addresses.
+Leave Cloudflare's request logs off. The game promises that the message service does not keep addresses.
 
 Any other host works too. `wishServer` in `server/wishes.js` needs only a small SQL database and a web request. `server/local.mjs` shows how to run it with Node.
