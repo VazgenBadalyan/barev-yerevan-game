@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { arrival, counter, counting, declined, system, tally, timedId, trouble } from '../src/counting.js'
+import { about, arrival, counter, counting, declined, system, tally, timedId, trouble } from '../src/counting.js'
 import { countingPlace } from '../tools/counting.mjs'
 
 const store = () => {
@@ -107,6 +107,20 @@ test('no file hides the counter behind a name of its own', () => {
     assert.match(code, /import \{ (\w+, )*tally \} from '\.\/counting\.js'/, file)
     assert.doesNotMatch(code, /\b(const|let|var|function)\s+tally\b|[(,]\s*tally\s*[,)=]/, file)
   }
+})
+
+test('tells the project link from the link to its maker', () => {
+  assert.equal(about({ href: 'https://github.com/someone/barev-yerevan-game' }), 'project page opened')
+  assert.equal(about({ href: 'https://example.com/' }), 'creator page opened')
+})
+test('every page around the game gets the counter only with a key', () => {
+  for (const page of ['web/index.html', 'web/contribute.html']) {
+    const html = readFileSync(page, 'utf8')
+    assert.equal(html.split('<!-- visits -->').length, 2, page)
+    assert.doesNotMatch(html, /visits\.js/, page)
+  }
+  // Scrolling has to stay smooth, so nothing may run on it.
+  assert.doesNotMatch(readFileSync('web/visits.js', 'utf8'), /'(scroll|wheel|touchmove|mousemove|pointermove)'|setInterval/)
 })
 
 test('says how somebody arrived', () => {

@@ -1,37 +1,62 @@
-// Counts what people do on the front page and the highlight pages: do they press
-// Play, watch the trailer, share. Only a site built with a counting key has this
-// file, and the page works the same without it.
-import { arrival, countPage, tally } from './counting.js'
+// Counts what people do on the pages around the game: how far down they read, what
+// they press, how much of the trailer they watch. Only a site built with a counting
+// key has this file, and the pages work the same without it.
+import { about, arrival, countPage, tally } from './counting.js'
 
 const query = new URLSearchParams(location.search)
 const highlight = location.pathname.match(/\/cards\/([\w-]+)\//)?.[1]
+const contribute = /\/contribute(\.html)?$/.test(location.pathname)
 // A shared link passes through the front page on its way to the game. That is not a
 // visit to this page, unless a phone stops here to read the note first.
 const passing = query.has('start') && !window.phoneNote?.waiting
 
-function button(link) {
-  if (highlight) return 'highlight page'
-  if (link.closest('#trailer')) return 'trailer'
-  if (link.closest('#bingo')) return 'bingo'
-  if (link.closest('#highlights')) return 'highlight list'
-  return new URL(link.href).searchParams.get('start') === 'wish' ? 'celebrate 2027' : 'play now'
+// The parts of the page, from top to bottom, as the charts name them.
+const parts = [
+  ['#trailer', 'trailer'],
+  ['#bingo', 'bingo'],
+  ['#kentron', 'drive through yerevan'],
+  ['#highlights', 'highlight list'],
+  ['#celebrate', 'celebrate 2027'],
+  ['.missions', 'missions'],
+  ['.contribute', 'add your street'],
+  ['.ways', 'three cards'],
+  ['footer', 'bottom'],
+]
+const part = (spot) =>
+  highlight ? 'highlight page' : contribute ? 'contribute page' : (parts.find(([is]) => spot.closest(is))?.[1] ?? 'top')
+
+function pressed(link) {
+  const { pathname, hostname, searchParams } = new URL(link.href)
+  const from = part(link)
+  if (/\/play(\.html)?$/.test(pathname)) {
+    const start = searchParams.get('start'),
+      card = searchParams.get('card')
+    tally('play pressed', {
+      button: start === 'wish' ? 'celebrate 2027' : from === 'top' ? 'play now' : from,
+      seconds: Math.round(performance.now() / 1000),
+      ...(card ? { highlight: card } : start && !/^(wish|card)$/.test(start) ? { mission: start } : {}),
+    })
+  } else if (hostname === 'github.com' || link.closest('.byline')) tally(about(link), { from })
+  else if (link.getAttribute('href')[0] === '#') tally('shortcut pressed', { to: link.getAttribute('href').slice(1), from })
 }
 
 const seen = highlight
   ? ['highlight page opened', { highlight }]
-  : ['front page opened', query.has('start') ? { arrived: arrival(location.search, '', location.origin) } : {}]
+  : contribute
+    ? ['contribute page opened', {}]
+    : [
+        'front page opened',
+        { loading: Math.round(performance.now() / 100) / 10, ...(query.has('start') ? { arrived: arrival(location.search, '', location.origin) } : {}) },
+      ]
 
 if (!passing && countPage(...seen)) {
   document.addEventListener(
     'click',
     (e) => {
       const link = e.target.closest?.('a[href]')
-      if (link) {
-        const { pathname, hostname } = new URL(link.href)
-        if (/\/play(\.html)?$/.test(pathname)) tally('play pressed', { button: button(link) })
-        else if (hostname === 'github.com') tally('project page opened')
-        return
-      }
+      if (link) return pressed(link)
+      const square = e.target.closest?.('#bingo [data-start]')
+      if (square) return tally('bingo square picked', { mission: square.dataset.start })
       const opens = e.target.closest?.('button[aria-controls]')?.getAttribute('aria-controls')
       if (opens === 'highlights' || opens === 'bingo') tally('list opened', { list: opens })
     },
@@ -39,6 +64,11 @@ if (!passing && countPage(...seen)) {
   )
   addEventListener('shared', (e) => tally('shared', { what: 'game', how: e.detail }))
   addEventListener('phonenote', (e) => tally('phone note', { answer: e.detail }))
+  document.addEventListener('toggle', (e) => e.target.matches?.('details[open]') && tally('more stories opened'), true)
+  if (!highlight && !contribute) {
+    readingTime()
+    howFar()
+  }
 
   const trailer = document.getElementById('trailer'),
     film = trailer?.querySelector('video')
@@ -63,4 +93,40 @@ if (!passing && countPage(...seen)) {
     trailer.addEventListener('close', stopped)
     addEventListener('pagehide', stopped, true)
   }
+}
+
+// Only the time the page is really on screen counts. Asking the window first puts
+// this in the queue before the page sends what it has.
+function readingTime() {
+  let from = document.hidden ? null : performance.now()
+  const rest = () => {
+    const seconds = from === null ? 0 : Math.round((performance.now() - from) / 1000)
+    from = null
+    if (seconds > 0) tally('time on the front page', { seconds: Math.min(seconds, 4 * 3600) })
+  }
+  addEventListener('visibilitychange', () => (document.hidden ? rest() : (from ??= performance.now())), true)
+  addEventListener('pagehide', rest, true)
+}
+// A part counts once, after a second in the middle of the screen, so a jump down
+// the page does not count what it flies past. The browser does the watching.
+function howFar() {
+  if (!window.IntersectionObserver) return
+  const waits = new Map()
+  const watch = new IntersectionObserver(
+    (all) => {
+      for (const { target, isIntersecting } of all) {
+        clearTimeout(waits.get(target))
+        if (!isIntersecting) continue
+        waits.set(
+          target,
+          setTimeout(() => {
+            watch.unobserve(target)
+            tally('part of the page seen', { part: part(target) })
+          }, 1000),
+        )
+      }
+    },
+    { rootMargin: '-50% 0px -50% 0px' },
+  )
+  for (const section of document.querySelectorAll('.city-story > section')) watch.observe(section)
 }

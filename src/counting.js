@@ -198,6 +198,8 @@ function connect() {
       fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain' }, body, keepalive: leaving, credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => {}),
   })
 }
+// The links to the people behind the game: its code, and whoever made it.
+export const about = (link) => (new URL(link.href).hostname === 'github.com' ? 'project page opened' : 'creator page opened')
 // Where people came from: another site, or a link we marked ourselves with ?utm_source=reels.
 export function origin() {
   let site = ''
@@ -212,7 +214,7 @@ export function origin() {
 export function countPage(event, details) {
   one ??= connect()
   if (!one) return false
-  one.add(event, { ...origin(), ...details })
+  one.add(event, { ...origin(), played: one.visits > 0, ...details })
   for (const q of early.splice(0)) one.add(...q)
   one.flush()
   addEventListener('pagehide', () => one.flush(true))
@@ -229,11 +231,18 @@ export function notOpened(why, error) {
   opened = true
   const counts = connect()
   if (!counts) return
+  for (const q of early.splice(0)) counts.add(...q)
   counts.add('city did not open', { why, seconds: waited(), ...(error ? { error: trouble(error) } : {}), arrived: arrival(location.search, document.referrer, location.origin), ...origin() })
   counts.flush(true)
 }
 export function watchOpening() {
-  if (counting) addEventListener('pagehide', () => notOpened('left'))
+  if (!counting) return
+  addEventListener('pagehide', () => notOpened('left'))
+  // A site can put links to its makers on the loading screen.
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('.byline a[href]')
+    if (link) tally(about(link), { from: 'loading screen' })
+  })
 }
 
 export function startCounting(details) {

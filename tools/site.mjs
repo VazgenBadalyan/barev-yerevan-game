@@ -103,7 +103,6 @@ if (repo && (publicLink(repo) !== repo || /[<>"']/.test(repo))) throw new Error(
 const community = read('web/contribute.html')
   .replace('/* buildings */[]', () => JSON.stringify(JSON.parse(read('community/streets.json'))).replaceAll('<','\\u003c'))
   .replace('<!-- repository -->', () => repo ? '<a href="' + escape(repo) + '">Contribute on the project page ↗</a>' : '')
-put('contribute.html',community)
 copy('web/sun.svg','sun.svg')
 copy('web/welcome.css','welcome.css')
 copy('web/phone.js','phone.js')
@@ -130,7 +129,9 @@ if (counts) {
   put('counting.js', code.replace(blank, JSON.stringify(counts)))
   copy('web/visits.js', 'visits.js')
 }
-front = front.replace('<!-- visits -->', counts ? '<script type="module" src="./visits.js"></script>' : '')
+const visits = counts ? '<script type="module" src="./visits.js"></script>' : ''
+front = front.replace('<!-- visits -->', visits)
+put('contribute.html', community.replace('<!-- visits -->', visits))
 put('index.html', front)
 copy('web/ararat.jpg','ararat.jpg')
 await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality:92}).toFile(dir+'cover.jpg')
