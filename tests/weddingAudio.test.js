@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { setImmediate as settle } from 'node:timers/promises'
 import * as sound from '../src/sound.js'
 
@@ -20,13 +20,15 @@ test('the car presets vary across plates and cover every local track', () => {
   assert.equal(seen.size, sound.songs.length)
 })
 
-test('13 local performances fit under 10 MB with the credited pop edit on station 13', () => {
+test('12 local performances fit under 10 MB with the credited pop edit on station 12', () => {
   const load = name => readFileSync(new URL('../' + name, import.meta.url))
   const credits = load('CREDITS.md').toString()
   const edits = JSON.parse(load('tools/recordings.json'))
-  assert.equal(new Set(edits.map(e => e.id)).size, 11)
-  assert.equal(sound.songs.length, 13)
-  assert.equal(sound.songs[12].id, 'eli-eli')
+  assert.equal(new Set(edits.map(e => e.id)).size, 10)
+  assert.equal(sound.songs.length, 12)
+  const files = readdirSync(new URL('../public/music/', import.meta.url)).filter(name => name.endsWith('.mp3'))
+  assert.deepEqual(files.sort(), sound.songs.map(({ id }) => id + '.mp3').sort())
+  assert.equal(sound.songs[11].id, 'eli-eli')
   let bytes = 0
   for (const { id, by, source } of sound.songs) {
     assert.match(id, /^[a-z0-9-]+$/)
@@ -109,8 +111,8 @@ test('hosted car radio streams a single track, ignores a cancelled skip and rele
     pause() { this.paused = true }
     play() {
       this.paused = false
-      if (this.src.endsWith('/tsiranapogh.mp3')) return new Promise((_, reject) => { cancel = reject })
-      if (this.src.endsWith('/duduk.mp3')) return Promise.reject(new Error('Media unavailable'))
+      if (this.src.endsWith('/dhol.mp3')) return new Promise((_, reject) => { cancel = reject })
+      if (this.src.endsWith('/glglalen.mp3')) return Promise.reject(new Error('Media unavailable'))
     }
   }
   const { fetch, plays } = audioHarness(t, Player)
@@ -126,11 +128,11 @@ test('hosted car radio streams a single track, ignores a cancelled skip and rele
   radio.quiet(false)
   assert.equal(player.currentTime, 11)
   player.onended()
-  assert.equal(player.src, './music/tsiranapogh.mp3')
+  assert.equal(player.src, './music/dhol.mp3')
   radio.nextTrack()
   cancel(new Error('New track selected'))
   await settle()
-  assert.equal(player.src, './music/dhol.mp3')
+  assert.equal(player.src, './music/duduk.mp3')
   assert.equal(player.paused, false)
   player.currentTime = 7
   radio.carRadio(null)
@@ -142,7 +144,7 @@ test('hosted car radio streams a single track, ignores a cancelled skip and rele
   assert.equal(fetch.mock.calls.length, 0)
   radio.nextTrack()
   await settle()
-  assert.equal(plays.at(-1).path, './music/duduk.mp3')
+  assert.equal(plays.at(-1).path, './music/glglalen.mp3')
   assert.equal(fetch.mock.calls.length, 1)
 })
 
@@ -161,7 +163,7 @@ test('Wedding Express keeps separate cues for the delivery and each car. Dvin pa
   sound.wake()
   const { context } = harness
   await expectCue('ververi', 0)
-  const car = { preset: 2 }
+  const car = { preset: sound.songs.findIndex(song => song.id === 'dhol') }
   sound.carRadio(car)
   await expectCue('dhol', 0)
   context.currentTime = 7
@@ -222,7 +224,7 @@ test('the convoy fades during the last second and cancels a queued change on pau
   const radio = await import('../src/sound.js?convoy')
   const h = audioHarness(t)
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  radio.carRadio({ preset: 1 })
+  radio.carRadio({ preset: radio.songs.findIndex(song => song.id === 'duduk') })
   radio.wake()
   await settle()
   radio.weddingRadio(true)
@@ -247,6 +249,6 @@ test('the convoy fades during the last second and cancels a queued change on pau
   h.context.currentTime += 61
   t.mock.timers.tick(61000)
   await settle()
-  assert.equal(last(), './music/tsiranapogh.mp3')
+  assert.equal(last(), './music/duduk.mp3')
   assert.ok(h.plays.every(p => !/dhol|shalakho|eli-eli/.test(p.path)))
 })

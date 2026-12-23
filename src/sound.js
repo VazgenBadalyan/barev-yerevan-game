@@ -178,13 +178,6 @@ export const songs = [
     source: 'Armenian_folk_dance_at_the_Cascade.webm',
   },
   {
-    title: 'Ծիրանափող',
-    id: 'tsiranapogh',
-    info: 'Armenian duduk',
-    by: 'Արարատ Թրվանց',
-    source: 'Music_performed_on_the_Armenian_duduk.webm',
-  },
-  {
     title: 'Դհոլ · Dhol',
     id: 'dhol',
     info: 'Mihran Badoyan on dhol',
@@ -255,7 +248,7 @@ export const songs = [
 // Vary the first song across cars of the same model without polling at drive time.
 const presets = [
   ['ververi', 'eli-eli', 'papuri'],
-  ['tsiranapogh', 'yard-dance', 'duduk'],
+  ['kanun', 'yard-dance', 'duduk'],
   ['yerger', 'kanun', 'mayroke'],
   ['eli-eli', 'papuri', 'dhol'],
   ['kanun', 'ververi', 'wedding-ride'],

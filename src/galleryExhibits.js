@@ -161,14 +161,13 @@ const notes = {
   Carpet: 'Madder & wool. Look for the same three medallions at the carpet stall beside the case.',
   Pomegranate: 'Look for the pomegranate in Armenian ceramics and embroidery.',
 }
-const recordings = ['duduk', 'tsiranapogh'].map((id) => songs.find((song) => song.id === id))
+const duduk = songs.find((song) => song.id === 'duduk')
 export function inspectGallery() {
   let progress = '',
     current = null,
     spin = 0,
     tilt = 0,
-    elapsed = 0,
-    track = 0
+    elapsed = 0
   const card = document.createElement('aside')
   card.id = 'gallery-inspect'
   card.hidden = true
@@ -177,7 +176,6 @@ export function inspectGallery() {
     '<button data-exhibit="' + code + '"><b>' + key + '</b> ' + message + '</button>'
   const music = () => current?.name === 'Duduk'
   function render() {
-    let song = recordings[track]
     card.innerHTML =
       '<article><small>TASHIR STREET &nbsp; / &nbsp; ' +
       progress +
@@ -188,9 +186,8 @@ export function inspectGallery() {
       '</strong><p>' +
       notes[current.name] +
       '</p>' +
-      (music() ? '<div><i></i>' + song.title + ' &nbsp; · &nbsp; ' + song.by + '</div>' : '') +
+      (music() ? '<div><i></i>' + duduk.title + ' &nbsp; · &nbsp; ' + duduk.by + '</div>' : '') +
       '</article><footer>' +
-      (music() ? button('KeyQ', 'Q', 'Next recording') : '') +
       button('KeyP', 'P', 'Photo') +
       button('KeyE', 'E', 'Back to shops') +
       '</footer>'
@@ -206,11 +203,7 @@ export function inspectGallery() {
     if (!current) return false
     if (k === 'KeyV') return false
     if (k === 'KeyP') card.hidden = !card.hidden
-    else if (k === 'KeyQ' && music()) {
-      track = (track + 1) % recordings.length
-      venueMusic(recordings[track].id)
-      render()
-    } else if (k === 'Escape' || k === 'KeyE') close()
+    else if (k === 'Escape' || k === 'KeyE') close()
     else if (k === 'KeyM') {
       close()
       return false
@@ -239,8 +232,8 @@ export function inspectGallery() {
       progress = complete ? ' + ֏3,500' : count + ' OF ' + displays.length
       close()
       current = item
-      elapsed = spin = tilt = track = 0
-      if (music()) venueMusic(recordings[track].id)
+      elapsed = spin = tilt = 0
+      if (music()) venueMusic(duduk.id)
       card.hidden = false
       document.body.classList.add('in-gallery-case')
       render()

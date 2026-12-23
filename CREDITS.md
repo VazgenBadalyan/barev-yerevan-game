@@ -109,7 +109,7 @@ The cinema guide, Koghbatsi walk and Nar-Dos guide link to the building and stor
 
 ## Northern Avenue and the railway
 
-The gallery guide covers the three original exhibits. The two recordings at the listening case use the same credited files as the car radio. The rug shares its artwork with the market and apartment.
+The gallery guide covers the three original exhibits. The listening case plays I. Mazia’s duduk recording from the car radio. The rug shares its artwork with the market and apartment.
 
 The railway guide links to the station and tunnel photographs and the OpenStreetMap ways used for the route. The [Kond wall data](src/kondLanesData.json) and [rail centreline](src/railLine.json) are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
@@ -215,10 +215,9 @@ The buildings and interiors are original game geometry. Street and landscape ref
 
 ## Yerevan FM
 
-The first five recordings and their adapted MP3 tracks in `public/music/` are shared under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/). Audio was extracted, trimmed for silence, high-pass filtered, loudness adjusted, faded at both ends and converted to MP3. The license covers the music edits. Each link opens the original source on Wikimedia Commons.
+The first four recordings and their adapted MP3 tracks in `public/music/` are shared under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/). Audio was extracted, trimmed for silence, high-pass filtered, loudness adjusted, faded at both ends and converted to MP3. The license covers the music edits. Each link opens the original source on Wikimedia Commons.
 
 - **Վերվերի · Ververi** — [Armenian folk dance at the Cascade](https://commons.wikimedia.org/wiki/File:Armenian_folk_dance_at_the_Cascade.webm) by T.Madoyan, recorded in Yerevan on 27 September 2024.
-- **Ծիրանափող** — [Music performed on the Armenian duduk](https://commons.wikimedia.org/wiki/File:Music_performed_on_the_Armenian_duduk.webm) by Արարատ Թրվանց.
 - **Դհոլ · Dhol** — [Performance with the Armenian dhol 01](https://commons.wikimedia.org/wiki/File:Performance_with_the_Armenian_dhol_01.webm) by Արարատ Թրվանց, performed by Mihran Badoyan.
 - **Դուդուկ · Duduk** — [Sound of Armenian Duduk](https://commons.wikimedia.org/wiki/File:Sound_of_Armenian_Duduk.ogg) played and recorded by I. Mazia (איליה מעזיה).
 
@@ -412,4 +411,4 @@ The wedding uses excerpts from public folk dance performances in Yerevan. The mu
 - **Mayroke** (`mayroke.mp3`) opens Wedding Express and plays when the couple cuts the cake. T.Madoyan recorded [Armenian folk dance Mayroke in Motion](https://commons.wikimedia.org/wiki/File:Armenian_folk_dance_Mayroke_in_Motion.webm) on 27 August 2021. The recording and this edit are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Ververi (`ververi.mp3`) follows Mayroke. The car plays four dance recordings from Cascade. The solo dhol performance remains on Yerevan FM and at the arena.
 
-The game includes the edited audio. To reproduce the edits with FFmpeg, run `node tools/wedding-score.mjs tamanyan.webm shoror.webm` for the two measured cuts. For the other eleven tracks, place the originals linked above under their Wikimedia Commons filenames in a separate directory, then run `python3 tools/music-edits.py /path/to/originals`. The script checks the source hashes and applies the excerpt times, EQ, levels, fades and MP3 settings. Only the edited audio goes into the player.
+The game includes the edited audio. To reproduce the edits with FFmpeg, run `node tools/wedding-score.mjs tamanyan.webm shoror.webm` for the two measured cuts. For the other ten tracks, place the originals linked above under their Wikimedia Commons filenames in a separate directory, then run `python3 tools/music-edits.py /path/to/originals`. The script checks the source hashes and applies the excerpt times, EQ, levels, fades and MP3 settings. Only the edited audio goes into the player.

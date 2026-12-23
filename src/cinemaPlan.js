@@ -38,7 +38,7 @@ export const programs = [
     hy: 'Կապույտ դահլիճ',
     film: 'Ararat',
     title: 'ԱՐԱՐԱՏ',
-    song: 'tsiranapogh',
+    song: 'duduk',
     rows: 13,
     seats: 22,
     balcony: 17,

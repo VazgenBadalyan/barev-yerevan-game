@@ -40,14 +40,6 @@
     "sha256": "2bbf845ed6673c454a31e72c2ff9eaf0797f03722b3f2ab1ef89946dc46d8642"
   },
   {
-    "id": "tsiranapogh",
-    "seconds": 98,
-    "LUFS": -16.8,
-    "peak_dBTP": -2.2,
-    "bytes": 784898,
-    "sha256": "06964eabd003711a1630421539c7b14e99e9132e5b4b23917cc0fc83b1bf23bc"
-  },
-  {
     "id": "duduk",
     "seconds": 81.66,
     "LUFS": -16.4,

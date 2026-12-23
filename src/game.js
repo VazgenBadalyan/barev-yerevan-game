@@ -1268,9 +1268,9 @@ export function game(world, home) {
           </div>`,
           )
           .join('')}
-        <p class="licence">Tracks 01–05 and 10–12, including the edits, are licensed under
+        <p class="licence">Tracks 01–04 and 09–11, including the edits, are licensed under
           <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.
-          Track 13 is Grigory Esayan’s Eli Eli under
+          Track 12 is Grigory Esayan’s Eli Eli under
           <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>.
           Edits include excerpts, filtering, volume adjustments and fades.</p>
         <div class="actions">
