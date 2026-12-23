@@ -1,3 +1,5 @@
+import views from './views.json' with { type: 'json' }
+
 // The page behind a shared message: /m/w_… opens at once, on any phone, and shows
 // the words in a bubble over Yerevan. From here people open it on its spot, answer
 // it or leave their own. Every word by a visitor is escaped or added as plain text.
@@ -78,12 +80,13 @@ const first = (name) => escape(Array.from(name.trim())[0] || '☺')
 
 const style = `@font-face{font-family:Inter;src:url(/inter.woff2);font-weight:100 900;font-display:swap}
 @font-face{font-family:'Noto Sans Armenian';src:url(/armenian.woff2);font-weight:700;font-display:swap}
-:root{--gold:#ffcf50;--ink:#17202b;--h:max(84vw,134vh)}
+:root{--gold:#ffcf50;--ink:#17202b;--h:max(84vw,134vh);--low:.25}
+@media(max-aspect-ratio:3/4){:root{--h:104vh;--low:.11}}
 *{box-sizing:border-box}
 body{margin:0;background:#101c2a;color:#fff;font:500 16px/1.5 Inter,'Noto Sans Armenian',system-ui,sans-serif;-webkit-text-size-adjust:100%}
 a{color:inherit}
-.hero{position:relative;display:flex;flex-direction:column;min-height:100vh;min-height:100svh;overflow:hidden;padding:0 16px calc(var(--h)*.238 + 30px);background:#5f7fa6}
-.hero::before{content:'';position:absolute;left:50%;bottom:calc(var(--h)*-.25);width:calc(var(--h)*1.2);height:var(--h);transform:translateX(-50%);background:url(/ararat.jpg) 50% 50%/100% 100%;-webkit-mask:linear-gradient(#0000,#000 14%);mask:linear-gradient(#0000,#000 14%)}
+.hero{position:relative;display:flex;flex-direction:column;min-height:100vh;min-height:100svh;overflow:hidden;padding:0 16px calc(var(--h)*(.488 - var(--low)) + 30px);background:#5f7fa6}
+.hero::before{content:'';position:absolute;left:50%;bottom:calc(var(--h)*var(--low)*-1);width:calc(var(--h)*1.2);height:var(--h);transform:translateX(-50%);background:url(/ararat.jpg) 50% 50%/100% 100%;-webkit-mask:linear-gradient(#0000,#000 14%);mask:linear-gradient(#0000,#000 14%)}
 .hero>*{position:relative}
 .mark{display:flex;align-items:center;gap:10px;align-self:flex-start;min-height:44px;margin:12px 0 18px 4px;font-weight:700;letter-spacing:.14em;font-size:13px;text-decoration:none;text-shadow:0 1px 8px #0b131e80}
 .mark img{width:30px;height:24px}
@@ -206,9 +209,25 @@ if(form){
   }
 }`
 
-// message: { id, wish, name, place, at, photo } as far as the server may tell, or null
-// when it is gone. carried: the link itself holds the rest, after the #.
-export function messagePage({ message, carried, talk, others, home, lang, spotLink, counts, nonce }) {
+// The photographed place nearest to a message, preferably one that looks the same way.
+// The pictures are taken in the game and live in web/views, his head always at the same
+// point so the bubble fits. views.json has [name, x, z, turn°] for each. Far from all of
+// them the page shows Ararat.
+const reach = 110
+export function nearestView(spot, list = views) {
+  let best = '',
+    least = Infinity
+  for (const [id, x, z, turn] of spot ? list : []) {
+    const far = Math.hypot(x - spot.x, z - spot.z),
+      off = Math.abs(((((turn - (spot.yaw * 180) / Math.PI) % 360) + 540) % 360) - 180)
+    if (far <= reach && far + off / 3 < least) [best, least] = [id, far + off / 3]
+  }
+  return best && `/views/${best}.jpg`
+}
+
+// message: { id, wish, name, place, photo } as far as the server may tell, or null
+// when it is gone. view: a picture of its spot. carried: the link itself holds the rest, after the #.
+export function messagePage({ message, view, carried, talk, others, home, lang, spotLink, counts, nonce }) {
   const t = say[lang],
     q = message,
     name = q?.name || t.somebody
@@ -245,7 +264,7 @@ ${meta('image:width', picture.wide)}
 ${meta('image:height', picture.tall)}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/sun.svg">
-<style nonce="${nonce}">${style}</style>
+<style nonce="${nonce}">${style}${view ? `\n.hero::before{background-image:url(${view})}` : ''}</style>
 </head>
 <body>
 <main class="hero">

@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
 import { wishServer } from '../server/wishes.js'
-import { language } from '../server/messagePage.js'
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { language, nearestView } from '../server/messagePage.js'
+import views from '../server/views.json' with { type: 'json' }
 import { sqlite } from '../server/local.mjs'
 import { packWords } from '../src/wishLink.js'
 
@@ -97,4 +99,38 @@ test('A message that came with the game has a page too', async () => {
   assert.equal(status, 200)
   assert.match(html, /<h1>Get ready<\/h1>/)
   assert.equal((await page('first-2')).status, 404)
+})
+
+test('The page shows the place where the message was left', async () => {
+  const { add, decide, page } = await city()
+  const [name, x, z, turn] = views[0]
+  const { id } = await add('Right here', { at: [x + 4, z, turn, 0] })
+  // The picture is there from the start. It tells nothing about the words.
+  assert.ok((await page(id)).html.includes(`url(/views/${name}.jpg)`))
+  await decide(id, 'shown')
+  assert.ok((await page(id)).html.includes(`url(/views/${name}.jpg)`))
+  // Too far from every picture, Ararat stays.
+  const far = await add('On the edge of the map', { at: [-9000, 9000, 0, 0] })
+  assert.ok(!(await page(far.id)).html.includes('/views/'))
+  await decide(id, 'refused')
+  assert.ok(!(await page(id)).html.includes('/views/'))
+})
+
+test('The nearest picture that looks the same way wins', () => {
+  const list = [['north', 0, 0, 0], ['south', 5, 0, 180], ['away', 80, 0, 180]]
+  const from = (x, turn) => nearestView({ x, z: 0, yaw: (turn * Math.PI) / 180 }, list)
+  assert.equal(from(0, 10), '/views/north.jpg')
+  assert.equal(from(0, -170), '/views/south.jpg')
+  assert.equal(from(75, 0), '/views/away.jpg')
+  assert.equal(from(400, 0), '')
+  assert.equal(nearestView(null, list), '')
+})
+
+test('Every place has its picture, and none is heavy', () => {
+  assert.deepEqual(readdirSync('web/views').sort(), views.map(([name]) => name + '.jpg').sort())
+  for (const [name, ...at] of views) {
+    assert.match(name, /^[a-z0-9-]+$/)
+    assert.ok(at.length === 3 && at.every(Number.isFinite))
+    assert.ok(existsSync(`web/views/${name}.jpg`) && statSync(`web/views/${name}.jpg`).size < 170000, name)
+  }
 })

@@ -5,7 +5,7 @@ import { commentId, packSpot, readSpot, tidyComment, tidyWish, wishId, wishLink 
 import { approvePage } from './approvePage.js'
 import { code, digest } from './codes.js'
 import { cleanJpeg, fromText, toText } from './jpeg.js'
-import { language, messagePage } from './messagePage.js'
+import { language, messagePage, nearestView } from './messagePage.js'
 import { telegramBot, telegramTables } from './telegram.js'
 
 const day = 86400000
@@ -215,12 +215,14 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       : found?.state === 'waiting' || given
         ? { id, wish: given }
         : null
+    const spot = message && found ? readSpot(found.at.split(',')) : null
     return messagePage({
       message,
+      view: nearestView(spot),
       carried: !shown,
       talk: shown || given ? await talk(id) : { hearts: 0, comments: [] },
       others: await db.all("SELECT id, wish, name, place FROM wishes WHERE state = 'shown' AND id <> ? ORDER BY decided DESC, id LIMIT 3", id),
-      spotLink: shown ? wishLink(home, { ...found, spot: readSpot(found.at.split(',')) }).slice(home.length) : '',
+      spotLink: shown ? wishLink(home, { ...found, spot }).slice(home.length) : '',
       home,
       lang: language(request.headers.get('accept-language')),
       counts,

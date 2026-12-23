@@ -150,6 +150,9 @@ front = front.replace('<!-- visits -->', visits)
 put('contribute.html', community.replace('<!-- visits -->', visits))
 put('index.html', front)
 copy('web/ararat.jpg','ararat.jpg')
+// Places in the city, for the pages of messages left there.
+mkdirSync(dir + 'views')
+for (const name of readdirSync('web/views')) copy('web/views/' + name, 'views/' + name)
 await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality:92}).toFile(dir+'cover.jpg')
 const shared = await cardPages(dir, address, escape, !!counts)
 // The small inline loader can offer desktop play even when the phone
