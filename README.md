@@ -87,6 +87,8 @@ The game counts nothing by default. The official site can count visits, time on 
 YEREVAN_POSTHOG=phc_your_public_key YEREVAN_POSTHOG_REGION=eu npm run release
 ```
 
+The two settings can also live in a file named `.env.local`, which git ignores.
+
 It uses the 2 KB in `src/counting.js` instead of PostHog's own script, and starts only after the city is open. It never sends what people write, sets no cookies and records no screens. It skips browsers that ask not to be tracked.
 
 ## Licence

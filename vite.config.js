@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { cardCovers } from './tools/card-covers.mjs'
 import { languages } from './tools/languages.mjs'
 import { countingPlace } from './tools/counting.mjs'
@@ -19,7 +19,7 @@ export default defineConfig(({ command, isPreview }) => ({
     'import.meta.env.WISHES': JSON.stringify(wishes || (command === 'serve' && !isPreview ? '/wishes' : '')),
     'import.meta.env.LANGUAGES': JSON.stringify(languages((command === 'serve' && !isPreview) || undefined)),
     // Visits are counted only on a released site that was given a key.
-    'import.meta.env.COUNTING': JSON.stringify(command === 'build' ? countingPlace() : null),
+    'import.meta.env.COUNTING': JSON.stringify(command === 'build' ? countingPlace({ ...loadEnv('production', process.cwd(), 'YEREVAN_'), ...process.env }) : null),
     'import.meta.env.ARTIST_PORTRAIT': JSON.stringify(existsSync('public/textures/street-artist.jpg')),
     'import.meta.env.HOST_PORTRAIT': JSON.stringify(existsSync('public/textures/armen.png')),
   },
