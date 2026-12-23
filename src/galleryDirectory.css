@@ -14,7 +14,7 @@
 }
 .directory .level {
   color: #ffcf50;
-  font: italic 800 34px 'Barlow Condensed';
+  font: italic 800 34px 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   border: 2px solid;
   border-radius: 9px;
   line-height: 1;

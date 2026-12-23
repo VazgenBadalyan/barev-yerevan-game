@@ -35,7 +35,7 @@
   position: relative;
   transition: none;
   transform: none;
-  font: 650 calc(var(--size) * 0.019) 'Inter Variable';
+  font: 650 calc(var(--size) * 0.019) 'Inter Variable', 'Noto Sans Armenian', sans-serif;
 }
 .parkChess [data-square]:focus-visible {
   outline: 2px solid white;

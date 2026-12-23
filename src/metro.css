@@ -41,7 +41,7 @@
 }
 #metroRide h2 {
   margin: 3px 0 0;
-  font: italic 800 clamp(21px, 3.2vw, 36px) / 1 'Barlow Condensed';
+  font: italic 800 clamp(21px, 3.2vw, 36px) / 1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
 }
 #metroRide footer {

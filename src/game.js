@@ -1,3 +1,5 @@
+import { english } from './words.js'
+import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
 import { streetCameras } from './streetCamera.js'
 import { handMeal } from './handMeal.js'
@@ -999,7 +1001,7 @@ export function game(world, home) {
       )
     else if (!inYeraz()) objective(...text[free ? 7 : stage])
     // Nothing to do here but walk: a phone keeps that quiet.
-    el('mission').classList.toggle('roam', !nav.destination && el('chapter').textContent.includes('FREE ROAM'))
+    el('mission').classList.toggle('roam', !nav.destination && english(el('chapter')).includes('FREE ROAM'))
     updateTarget()
   }
   function updateTarget() {
@@ -1168,7 +1170,7 @@ export function game(world, home) {
       metroScreen.set(q.x,q.y,q.z).project(camera)
       const {x,y,z}=metroScreen
       if (z>0 && z<1 && Math.abs(x)<.86 && y>-.65 && y<.62) {
-        if (metroPin.textContent !== q.label) metroPin.textContent = q.label
+        if (english(metroPin) !== q.label) metroPin.textContent = q.label
         metroPin.style.left = Math.round((x+1)*innerWidth/2)+'px'
         metroPin.style.top = Math.round((1-y)*innerHeight/2)+'px'
         metroPin.hidden = false
@@ -1370,7 +1372,7 @@ export function game(world, home) {
           quality.mode +
           '</button><button data-act="full">Full screen</button><button data-act="again">' +
           (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>') +
-      '</div></article>'
+      '</div>' + (map ? '' : languageRow()) + '</article>'
     // A phone keeps the time of day and the sound here, off the main screen.
     const labels = () => {
       for (const [act, text] of [
@@ -1456,6 +1458,7 @@ export function game(world, home) {
         }
         showScene('')
       }
+    languageButtons(links)
     if (map) travelBar(links)
   }
   function park() {
@@ -2812,7 +2815,7 @@ export function game(world, home) {
           : p.z < 1750
             ? 'ԵՐԵՎԱՆ   •   YEREVAN'
             : 'YEREVAN   •   ԿԵՆՏՐՈՆ'
-      if (el('area').textContent !== district) el('area').textContent = district
+      if (english(el('area')) !== district) el('area').textContent = district
       if (
         !cake.active &&
         !shopping() &&
@@ -2875,7 +2878,7 @@ export function game(world, home) {
         '%    ·    Q   Outside    ·    Shift   Faster')
     } else if (shopping()) {
       const guide = hint(mall.guide(p))
-      if (el('goal').textContent !== guide) el('goal').textContent = guide
+      if (english(el('goal')) !== guide) el('goal').textContent = guide
     } else if (inCentre(p.x) && !runIndex) {
       const goal = nav.offRoute ? 'R   Return to the nearest street' : nav.destination ? nav.guidance : null
       const advice =
@@ -2887,7 +2890,7 @@ export function game(world, home) {
               ? (Math.abs(carSpeed) < 1 ? 'E  Exit' : 'Stop here') + '  ·  ' + goal
               : goal
       const tip = advice && hint(advice)
-      if (tip && el('goal').textContent !== tip) el('goal').textContent = tip
+      if (tip && english(el('goal')) !== tip) el('goal').textContent = tip
       if (crossCountry && !nav.offRoute) mission()
       crossCountry = nav.offRoute
     }
@@ -2927,7 +2930,7 @@ export function game(world, home) {
                           : atPiano(p)
                             ? 'Arno Babajanyan · Swan Lake'
                             : districtName)
-    if (el('place').textContent !== area) {
+    if (english(el('place')) !== area) {
       el('place').textContent = area
       if (area === 'Victory Park · Monument' || area === 'Mother Armenia' || ringMonument(p))
         toast('Hold O  ·  ' + area, 2.5)
@@ -3736,7 +3739,7 @@ export function game(world, home) {
     },
     here() {
       const level = ground(p.x, p.z)
-      return { x: p.x, z: p.z, yaw, pitch, y: Math.abs(p.y - level) > 0.5 ? p.y : undefined, place: el('place').textContent }
+      return { x: p.x, z: p.z, yaw, pitch, y: Math.abs(p.y - level) > 0.5 ? p.y : undefined, place: english(el('place')) }
     },
     // Shared links can be old or edited. Step to the nearest street when a
     // building now stands there, and refuse anything outside the city.

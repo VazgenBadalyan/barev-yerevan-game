@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import './vardavar.css'
 import { crowdReply } from './crowdReply.js'
 import { splashReplies } from './splashReplies.js'
@@ -10,7 +11,7 @@ const drop =
   '<svg viewBox="0 0 24 28" fill="currentColor" aria-hidden="true"><path d="M12 0C10 4 2 12 2 17a10 10 0 1 0 20 0C22 12 14 4 12 0Z"/><path fill="none" stroke="white" stroke-linecap="round" stroke-width="2" d="M6 16q-1 5 4 6"/></svg>'
 const byId = (id) => document.getElementById(id)
 const text = (node, value) => {
-  if (node.textContent !== value) node.textContent = value
+  if (english(node) !== value) node.textContent = value
 }
 const intro = `
   <div class="v-brand">

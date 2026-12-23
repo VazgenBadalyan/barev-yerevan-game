@@ -270,5 +270,19 @@ if (!new URLSearchParams(location.search).has('start') && drive.canPlayType('vid
   syncDrive()
 }
 </script>
+<script type="module">
+// Follows the language of the browser or of the game. English loads nothing.
+const languages = /* languages */[]
+let kept
+try { kept = localStorage.getItem('yerevan.lang') } catch { /* Private browsing. */ }
+if ([new URLSearchParams(location.search).get('lang'), kept, ...navigator.languages].some((q) => languages.includes(q?.slice(0, 2)))) {
+  const { firstLanguage, loadLanguage, speak } = await import('./words.js')
+  const lang = firstLanguage(languages)
+  if (lang !== 'en') {
+    speak(document.body, await loadLanguage(lang))
+    document.documentElement.lang = lang
+  }
+}
+</script>
 </body>
 </html>

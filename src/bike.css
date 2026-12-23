@@ -5,7 +5,7 @@
   pointer-events: none;
   color: white;
   --accent: #ffd051;
-  font-family: 'Inter Variable', sans-serif;
+  font-family: 'Inter Variable', 'Noto Sans Armenian', sans-serif;
 }
 #bikeVisit [hidden] {
   display: none;
@@ -13,7 +13,7 @@
 #bikeVisit button {
   pointer-events: auto;
   background: #101a26ef;
-  font: 700 15px 'Inter Variable';
+  font: 700 15px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   border: 0;
   padding: 0.85em 1.2em;
   border-radius: 12px;
@@ -35,7 +35,7 @@
 }
 #bikeVisit header strong {
   display: block;
-  font: italic 800 clamp(20px, 2.3vw, 32px) 'Barlow Condensed';
+  font: italic 800 clamp(20px, 2.3vw, 32px) 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
 }
 #bikeVisit small {

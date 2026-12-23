@@ -1,19 +1,22 @@
 import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { cardCovers } from './tools/card-covers.mjs'
+import { languages } from './tools/languages.mjs'
 import { localWishes } from './server/local.mjs'
 import { firstWishDrafts } from './server/drafts.mjs'
 import { highlightReview } from './server/review.mjs'
+import { translations } from './server/translations.mjs'
 // Where shared wishes live. `npm run dev` brings its own server. A build without
 // YEREVAN_WISHES has no shared wishes and asks no server for anything.
 const wishes = process.env.YEREVAN_WISHES || ''
 if (wishes && !/^(https:\/\/[^\s"'<>?#]+|\/[a-z]+)$/.test(wishes)) throw new Error('YEREVAN_WISHES must be an https address or a path such as /wishes')
 export default defineConfig(({ command, isPreview }) => ({
   base: './',
-  plugins: [cardCovers(), localWishes(), highlightReview(), firstWishDrafts()],
+  plugins: [cardCovers(), localWishes(), highlightReview(), translations(), firstWishDrafts()],
   // The contributor edition works without the portrait supplied for the player edition.
   define: {
     'import.meta.env.WISHES': JSON.stringify(wishes || (command === 'serve' && !isPreview ? '/wishes' : '')),
+    'import.meta.env.LANGUAGES': JSON.stringify(languages((command === 'serve' && !isPreview) || undefined)),
     'import.meta.env.ARTIST_PORTRAIT': JSON.stringify(existsSync('public/textures/street-artist.jpg')),
     'import.meta.env.HOST_PORTRAIT': JSON.stringify(existsSync('public/textures/armen.png')),
   },

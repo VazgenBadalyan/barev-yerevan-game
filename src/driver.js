@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import './driver.css'
 import { camera, V, clamp } from './engine.js'
 import { blob } from './actors.js'
@@ -9,7 +10,7 @@ import { stands, fares, gap, trip, stopReady } from './driverPlan.js'
 const dram = (n) => '֏' + n.toLocaleString('en-US')
 const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 const label = (el, s) => {
-  if (el.textContent !== s) el.textContent = s
+  if (english(el) !== s) el.textContent = s
 }
 const button = (key, title, gold = false) =>
   '<button data-choice="' +

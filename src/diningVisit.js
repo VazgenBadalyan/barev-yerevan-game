@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import * as T from 'three'
 import { V, camera, PI, damp } from './engine.js'
 import { lavash } from './sites.js'
@@ -44,7 +45,7 @@ export function diningVisit(startMeal) {
   }
   function clearLine() {
     speakArmen()
-    if (el('dialog').querySelector('b')?.textContent === 'Armen') el('dialog').replaceChildren()
+    if (el('dialog').querySelector('b') && english(el('dialog').querySelector('b')) === 'Armen') el('dialog').replaceChildren()
   }
   function stand() {
     sat = finished = false

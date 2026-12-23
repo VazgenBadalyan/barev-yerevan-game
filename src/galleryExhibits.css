@@ -8,6 +8,7 @@
   color: #fff7da;
   font:
     500 clamp(12px, 1.04vw, 17px) / 1.5 'Inter Variable',
+    'Noto Sans Armenian',
     sans-serif;
   pointer-events: none;
 }

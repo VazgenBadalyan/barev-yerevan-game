@@ -73,6 +73,7 @@
 #v-danger {
   font:
     italic 800 37px/0.96 'Barlow Condensed',
+    'Noto Sans Armenian',
     sans-serif;
   text-transform: uppercase;
 }
@@ -106,7 +107,7 @@
   white-space: nowrap;
   letter-spacing: 0;
   color: white;
-  font: 700 25px 'Barlow Condensed';
+  font: 700 25px 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .v-score time {
@@ -245,7 +246,7 @@
   border-radius: 7px;
   width: 27px;
   height: 28px;
-  font: 800 15px/28px 'Inter Variable';
+  font: 800 15px/28px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   text-align: center;
 }
 #v-bucket.ready {

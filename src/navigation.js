@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import { taps } from './invitations.js'
 import { arabkirArea, arabkirNote } from './sites.js'
 import { courtLeg } from './courtAccess.js'
@@ -916,7 +917,7 @@ export function navigation() {
       q = pos.via ? { ...q, via: pos.via } : scenic(streets, p, q)
       name = title || streetName(q)
       for (const b of panel.querySelectorAll('.stops button'))
-        b.setAttribute('aria-pressed', b.textContent === (pos.name || name))
+        b.setAttribute('aria-pressed', english(b) === (pos.name || name))
       if (q.via?.length && name === 'Adonts') name += ' via Monument'
       path = routeTo(p, q, driving)
       if (recenter && choices === aznavour && distance(p, q) < 58 && q.tour !== 'Walk to Tashir') {

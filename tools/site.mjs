@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { publicLink } from './host-url.mjs'
 import { cardPages } from './card-pages.mjs'
+import { languages } from './languages.mjs'
 const dir = 'release/site/'
 const read = file => readFileSync(file, 'utf8')
 const put = (name, str) => writeFileSync(dir + name, str)
@@ -88,6 +89,14 @@ for (const name of ['fountains.jpg', 'cascade.jpg', 'splash.jpg', 'drive.mp4', '
 let front = read('web/index.html').replace('<!-- social -->',social)
 // Without a message server the front page does not offer to leave one.
 if (!process.env.YEREVAN_WISHES) front = front.replace(/  <a class="way celebrate"[^]*?<\/a>\n/,'').replace(', leave a message for 2027','')
+// The front page follows the browser's language too.
+const offered = languages()
+if (offered.length) {
+  mkdirSync(dir + 'words')
+  for (const name of readdirSync('public/words')) if (offered.includes(name.split('.')[0])) copy('public/words/' + name, 'words/' + name)
+  copy('src/words.js', 'words.js')
+}
+front = front.replace('/* languages */[]', JSON.stringify(offered))
 put('index.html', front)
 copy('web/ararat.jpg','ararat.jpg')
 await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality:92}).toFile(dir+'cover.jpg')

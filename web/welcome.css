@@ -1,14 +1,14 @@
 @font-face{font-family:Inter;src:url('./inter.woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:Barlow;src:url('./barlow.woff2');font-weight:800;font-style:italic;font-display:swap}
 @font-face{font-family:Yellowtail;src:url('./script.woff2');font-display:swap}
-@font-face{font-family:Armenian;src:url('./armenian.woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Noto Sans Armenian';src:url('./armenian.woff2');font-weight:700;font-display:swap}
 :root {
   --gold:#ffcf50;
   --ink:#101c2a;
   --muted:#c0cdd9;
   --line:#f2f8ff30;
   --edge:clamp(28px,6vw,130px);
-  font:16px Inter,system-ui,sans-serif;
+  font:16px Inter,'Noto Sans Armenian',system-ui,sans-serif;
   background:var(--ink);
   color:#fff;
   color-scheme:dark;
@@ -60,7 +60,7 @@ header,footer,.mark,#share,.actions,.play,.watch,footer div,.way,.way strong,.fi
 }
 header,footer,.film-footer {justify-content:space-between;gap:16px}
 .mark {gap:12px}
-.mark span {font:700 15px Armenian,sans-serif;letter-spacing:.2em}
+.mark span {font:700 15px 'Noto Sans Armenian',sans-serif;letter-spacing:.2em}
 .mark small {
   color:var(--gold);font-size:11px;font-weight:750;letter-spacing:.1em;
   text-transform:uppercase;border:1px solid #ffcf5080;border-radius:5px;padding:4px 6px;
@@ -82,11 +82,11 @@ header,footer,.film-footer {justify-content:space-between;gap:16px}
 main {align-self:center;padding-top:clamp(30px,5vh,68px);width:min(44vw,580px)}
 h1 {
   margin:0;width:max-content;
-  font:italic 800 clamp(96px,min(11.3vw,18vh),196px)/.84 Barlow,Impact,sans-serif;
+  font:italic 800 clamp(96px,min(11.3vw,18vh),196px)/.84 Barlow,'Noto Sans Armenian',Impact,sans-serif;
   text-transform:uppercase;letter-spacing:-.022em;
 }
 em {
-  display:block;color:var(--gold);font:400 .61em/.94 Yellowtail,cursive;
+  display:block;color:var(--gold);font:400 .61em/.94 Yellowtail,'Noto Sans Armenian',cursive;
   text-transform:none;text-align:right;margin:-.105em -.34em 0 0;
   transform:rotate(-6deg);transform-origin:70% 40%;
   text-shadow:0 6px 18px #101c2a57;
@@ -244,7 +244,7 @@ dialog {
   box-shadow:0 16px 80px #0007;
 }
 dialog::backdrop {background:#060e18b5;backdrop-filter:blur(5px)}
-dialog h2 {font:italic 800 clamp(32px,7vw,44px)/1 Barlow,Impact,sans-serif;text-transform:uppercase;margin:0 38px 18px 0}
+dialog h2 {font:italic 800 clamp(32px,7vw,44px)/1 Barlow,'Noto Sans Armenian',Impact,sans-serif;text-transform:uppercase;margin:0 38px 18px 0}
 dialog form {position:absolute;right:12px;top:14px}
 dialog form button {width:44px;height:44px;font-size:28px;text-align:center;color:var(--muted)}
 dialog p {color:#d3deeb;font-size:15px;line-height:1.5;margin:14px 0 18px}

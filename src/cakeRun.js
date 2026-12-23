@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { camera, scene, std, V } from './engine.js'
@@ -287,7 +288,7 @@ export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
     if (btn) press(btn.dataset.k)
   }
   const label = (el, str) => {
-    if (el.textContent !== str) el.textContent = str
+    if (english(el) !== str) el.textContent = str
   }
   function update(dt, p, v, body) {
     const near = Math.abs(p.x - bakery.origin.x) < 52 && Math.abs(p.z - bakery.origin.z) < 52

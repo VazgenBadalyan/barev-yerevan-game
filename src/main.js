@@ -3,7 +3,7 @@ import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
 import { connectedDistricts } from './districts.js'
 import { onSteps } from './sites.js'
-import { loadStreets, inCentre } from './streets.js'
+import { loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
@@ -11,10 +11,12 @@ import { load, flush, scene, opening, indexStreetFixtures } from './engine.js'
 import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
+import { startLanguage, streetWords } from './language.js'
 import './phone.css'
 async function init() {
   await Promise.all([
-    loadStreets(),
+    startLanguage(),
+    loadStreets().then(() => streetWords(streets.officialNames)),
     document.fonts.load('36px "Yellowtail"'),
     document.fonts.load('700 72px "Barlow Condensed"'),
     document.fonts.load('italic 800 32px "Barlow Condensed"'),

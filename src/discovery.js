@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import { Vector3 } from 'three'
 import { ground } from './terrain.js'
 import { bakery } from './cakePlan.js'
@@ -55,7 +56,7 @@ export function discovery(hud, camera, streets, book) {
     check(tap, tap.seven ? 'Seven Springs' : 'Pulpulak', 'water')
     marker.hidden = !label
     if (label) {
-      if (marker.textContent !== label) marker.textContent = label
+      if (english(marker) !== label) marker.textContent = label
       marker.style.left = left + '%'
       marker.style.top = top + '%'
     }

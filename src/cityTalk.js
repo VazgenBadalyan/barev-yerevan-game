@@ -17,9 +17,10 @@ const starters = {
   hy: ['Էստեղ ենք ծանոթացել', 'Կարոտել եմ'],
   ru: ['Мы здесь познакомились', 'Очень скучаю'],
 }
-// The visitor's own language comes first, the others stay beside it.
+// The language of the game comes first, then the visitor's own. The others stay beside it.
 function firstLines(spoken = navigator.languages || []) {
-  const own = spoken.map((q) => q.slice(0, 2)).find((q) => starters[q])
+  const chosen = document.documentElement.lang
+  const own = chosen !== 'en' && starters[chosen] ? chosen : spoken.map((q) => q.slice(0, 2)).find((q) => starters[q])
   return [...new Set([own || 'en', ...Object.keys(starters)])].flatMap((lang) => starters[lang].map((line) => [lang, line]))
 }
 const photoIcon =
@@ -44,7 +45,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   const help = document.createElement('div')
   help.id = 'sayHelp'
   help.hidden = true
-  help.innerHTML = '<div></div><p></p>'
+  help.innerHTML = '<div translate="no"></div><p></p>'
   root.after(help)
 
   const myName = () => shelf.all().findLast((q) => q.from === 'mine')?.name || ''
@@ -336,6 +337,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     if (just) bubble.pop(0.72)
     find('header b').textContent = card.name || 'You'
     find('p').textContent = tie(card.wish)
+    asWritten(card)
     const status = find('[role=status]')
     if (just) status.textContent = soon
     else if (card.lock && city.on)
@@ -366,6 +368,13 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     })
   }
 
+  // People's own words stay as they wrote them, whatever language the game speaks.
+  function asWritten(card) {
+    find('p').translate = false
+    find('header b').translate = !card.name
+    if (find('.also')) find('.also').translate = false
+  }
+
   function theySay(card) {
     const friend = card.from === 'friend',
       open = canComment(card)
@@ -380,6 +389,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     )
     find('header b').textContent = card.name || 'Somebody'
     find('p').textContent = tie(card.wish)
+    asWritten(card)
     heart = open ? heartButton(card, { toast, chime }) : null
     if (heart) find('header').append(heart.button)
     if (card.photo) putPhoto(card, card.photo, city.photo(card.id))

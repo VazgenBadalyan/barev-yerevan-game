@@ -1,5 +1,6 @@
 // Assemble a standalone edition that uses the same game code and assets as Vite.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { languages } from './languages.mjs'
 const read = (p) => readFileSync('dist/' + p, 'utf8')
 let html = read('index.html')
 const js = read(html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1])
@@ -53,6 +54,9 @@ for (const dir of ['models', 'textures', 'basis', 'music', 'voice', 'map']) {
     )
   }
 }
+for (const lang of languages())
+  for (const [name, mime] of [[lang + '.json', types.json], [lang + '.woff2', 'font/woff2']])
+    if (readdirSync('dist/words').includes(name)) bootstrap.push(`add("words/${name}","${mime}","${readFileSync('dist/words/' + name).toString('base64')}");`)
 // Card words are short, so the offline file keeps them as plain text links.
 for (const path of [...readdirSync('dist/cards').filter((f) => f.endsWith('.json')).map((f) => 'cards/' + f), 'notes/first.json'])
   bootstrap.push(

@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import { elevation } from './elevation.js'
 const clamp = (q, a, b) => Math.max(a, Math.min(q, b))
 
@@ -89,8 +90,8 @@ export function openRoofView(panel, camera, block, streets, name, back, canWalk 
   if (swap) {
     const banner = view.querySelector('small'),
       sub = view.querySelector('span')
-    const title = banner.textContent,
-      info = sub.textContent
+    const title = english(banner),
+      info = english(sub)
     const place = block.id === 13999706 ? 'Atrium' : 'Courtyard'
     const nextLabel = () => {
       const n = court + 1

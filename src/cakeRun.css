@@ -43,7 +43,7 @@
   font-size: 28px;
 }
 #cakeRun h2 {
-  font: italic 800 34px/1 'Barlow Condensed';
+  font: italic 800 34px/1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   margin: 6px 0 10px;
 }

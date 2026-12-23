@@ -104,7 +104,7 @@
   text-shadow: 0 2px 4px #000;
 }
 .missionList .brief h2 {
-  font: italic 800 clamp(32px, 3.5vw, 51px) / 0.98 'Barlow Condensed';
+  font: italic 800 clamp(32px, 3.5vw, 51px) / 0.98 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   letter-spacing: -0.01em;
   margin: 0;

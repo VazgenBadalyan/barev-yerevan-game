@@ -1,3 +1,4 @@
+import { english } from './words.js'
 import './treasure.css'
 import { camera } from './engine.js'
 import { chime, shutter } from './sound.js'
@@ -32,7 +33,7 @@ const button = (key, title, main = false) =>
   '</button>'
 const actionKey = { E: 'KeyE', F: 'KeyF', R: 'KeyR', Esc: 'Escape', Q: 'KeyQ', D: 'KeyD' }
 const line = (el, s) => {
-  if (el.textContent !== s) el.textContent = s
+  if (english(el) !== s) el.textContent = s
 }
 const note = 'The last roll'
 export function createTreasure({ record, player, enter, exit, cash, award }) {

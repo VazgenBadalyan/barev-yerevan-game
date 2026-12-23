@@ -64,7 +64,7 @@
   border: 1px solid #3f260890;
   border-radius: 5px;
   padding: 3px 7px;
-  font: bold 12px 'Inter Variable';
+  font: bold 12px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
 }
 #supper .broth {
   height: 14px;

@@ -18,6 +18,7 @@
 #firstWalk h2 {
   font:
     400 33px/1.14 Yellowtail,
+    'Noto Sans Armenian',
     cursive;
   margin: 0 0 16px;
 }
@@ -56,6 +57,7 @@
   border-radius: 6px;
   font:
     750 12px/24px 'Inter Variable',
+    'Noto Sans Armenian',
     sans-serif;
 }
 #firstWalk dt kbd {

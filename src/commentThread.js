@@ -61,6 +61,9 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
           who.textContent = q.name || (q.mine ? 'You' : 'Somebody')
           line.textContent = tie(q.words)
           line.dir = 'auto'
+          // People's own words stay as they wrote them, in every language.
+          line.translate = false
+          who.translate = !q.name
           row.append(who, line)
           if (q.mine) row.append(mine(q))
           return row

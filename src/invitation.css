@@ -48,7 +48,7 @@
 }
 #invitation strong {
   display: block;
-  font: italic 800 clamp(28px, 4vw, 55px) / 1.06 'Barlow Condensed';
+  font: italic 800 clamp(28px, 4vw, 55px) / 1.06 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   text-shadow: 0 2px 13px #0008;
 }

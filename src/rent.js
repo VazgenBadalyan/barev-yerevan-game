@@ -29,8 +29,11 @@ const button = (key, text, primary = false) =>
 const choices = (...items) => '<footer>' + items.join('') + '</footer>'
 const block = (head, title, body = '') =>
   '<small>' + head + '</small><h2>' + title + '</h2>' + (body ? '<p>' + body + '</p>' : '')
+const last = new WeakMap()
 const change = (el, s) => {
-  if (el.innerHTML !== s) el.innerHTML = s
+  if (last.get(el) === s && !!s === !!el.firstChild) return
+  last.set(el, s)
+  el.innerHTML = s
 }
 export function createRent({ record, world, held, move, travel, reset, player, award }) {
   const rooms = rentRooms(world)

@@ -364,7 +364,7 @@
   border-radius: 18px;
   color: var(--ink);
   background: none;
-  font: 750 14px/1 'Inter Variable', sans-serif;
+  font: 750 14px/1 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }

@@ -17,7 +17,7 @@
   margin: 0;
 }
 #driver h2 {
-  font: italic 800 34px/1 'Barlow Condensed';
+  font: italic 800 34px/1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   letter-spacing: 0;
 }
@@ -41,7 +41,7 @@
 .taxiLine,
 #driver small,
 #cabRequest {
-  font: 850 11px/1.24 'Inter Variable';
+  font: 850 11px/1.24 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   letter-spacing: 1.5px;
   color: var(--canary);

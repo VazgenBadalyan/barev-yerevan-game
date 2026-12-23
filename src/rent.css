@@ -36,7 +36,7 @@
   box-sizing: border-box;
 }
 #rent h2 {
-  font: italic 800 34px/1 'Barlow Condensed';
+  font: italic 800 34px/1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   margin: 6px 0;
 }
@@ -97,7 +97,7 @@
 }
 #rent kbd {
   color: inherit;
-  font: 800 12px 'Inter Variable';
+  font: 800 12px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   background: none;
   border: 1px solid currentColor;
   min-width: 22px;

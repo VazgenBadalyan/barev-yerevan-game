@@ -103,7 +103,7 @@ small {
 }
 #mission strong {
   display: block;
-  font: italic 800 30px/0.98 'Barlow Condensed';
+  font: italic 800 30px/0.98 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   margin: 4px 0 7px;
   text-transform: uppercase;
   letter-spacing: 0.35px;
@@ -240,6 +240,7 @@ svg {
 #place {
   font:
     400 clamp(35px, 3.18vw, 54px) / 1.15 Yellowtail,
+    'Noto Sans Armenian',
     cursive;
 }
 #area {
@@ -268,7 +269,7 @@ svg {
 kbd {
   display: inline-block;
   color: white;
-  font: 700 11px/1.25 'Inter Variable';
+  font: 700 11px/1.25 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   border-radius: 5px;
   background: #10171fcc;
   border: 1px solid #fff7;
@@ -321,11 +322,11 @@ kbd {
   position: absolute;
   right: var(--pad);
   bottom: calc(var(--pad) + 48px);
-  font: italic 800 52px 'Barlow Condensed';
+  font: italic 800 52px 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-shadow: 0 2px 6px #0007;
 }
 #speed b {
-  font: 800 14px 'Inter Variable';
+  font: 800 14px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   color: var(--gold);
 }
 #touch,
@@ -350,10 +351,10 @@ kbd {
 }
 #loading strong {
   text-transform: uppercase;
-  font: italic 800 clamp(70px, 12vw, 152px) / 1 'Barlow Condensed';
+  font: italic 800 clamp(70px, 12vw, 152px) / 1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
 }
 #loading em {
-  font: 400 clamp(48px, 6vw, 78px)/1 Yellowtail;
+  font: 400 clamp(48px, 6vw, 78px)/1 Yellowtail, 'Noto Sans Armenian', sans-serif;
   color: var(--gold);
   margin-top: -0.24em;
   transform: rotate(-6deg);
@@ -389,7 +390,7 @@ article {
   box-shadow: 0 24px 66px #0003;
 }
 h1 {
-  font: italic 800 50px/0.96 'Barlow Condensed';
+  font: italic 800 50px/0.96 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   margin: 10px 0 20px;
 }
@@ -630,7 +631,7 @@ article p {
 }
 #round b {
   display: block;
-  font: italic 800 29px 'Barlow Condensed';
+  font: italic 800 29px 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
   margin: 5px 0;
 }
 
@@ -774,7 +775,7 @@ article p {
   position: absolute;
   right: 0;
   bottom: 100%;
-  font: 800 13px 'Inter Variable';
+  font: 800 13px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   text-transform: uppercase;
   color: var(--gold);
   background: var(--glass);
@@ -888,7 +889,7 @@ article p {
   text-transform: uppercase;
 }
 #charge strong {
-  font: italic 800 30px/0.94 'Barlow Condensed';
+  font: italic 800 30px/0.94 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
 }
 #charge span {
   font-weight: 650;
@@ -1041,7 +1042,7 @@ article p {
   color: #231e16;
   background: var(--gold);
   border: none;
-  font: 800 11px/19px 'Inter Variable';
+  font: 800 11px/19px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   padding: 0;
   text-align: center;
   border-radius: 4px;
@@ -1269,6 +1270,7 @@ article p {
   padding: 3px 5px 0;
   font:
     700 21px/1 'Barlow Condensed',
+    'Noto Sans Armenian',
     sans-serif;
   letter-spacing: 0.25px;
 }
@@ -1339,6 +1341,7 @@ article p {
   background: linear-gradient(#0005, transparent 22%, transparent 78%, #0009);
   font:
     600 14px 'Inter Variable',
+    'Noto Sans Armenian',
     sans-serif;
 }
 #arax .program {
@@ -1362,6 +1365,7 @@ article p {
 #arax i {
   font:
     italic 800 32px 'Barlow Condensed',
+    'Noto Sans Armenian',
     sans-serif;
   letter-spacing: 2px;
 }
