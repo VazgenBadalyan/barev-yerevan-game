@@ -13,21 +13,26 @@ const button = (label, act) => {
   return b
 }
 
-export function sharePreview({ link, title, picture, what, back }) {
+export function sharePreview({ picture, what, back, ...first }) {
+  let link
   const box = document.createElement('section')
   box.className = 'pass'
   box.innerHTML =
-    '<div class="card"><img alt=""><span><b data-own></b><small translate="no"></small></span></div><input readonly aria-label="Link to this message"><footer></footer><p class="state" role="status"></p>'
+    '<div class="card"><img alt=""><span><b></b><small translate="no"></small></span></div><input readonly aria-label="Link to this message"><footer></footer><p class="state" role="status"></p>'
   const find = (s) => box.querySelector(s),
-    address = find('input'),
-    url = new URL(link)
+    address = find('input')
   find('img').onerror = () => find('img').remove()
   find('img').src = picture
-  // The words are somebody's own. The line for a message that still waits is ours.
-  find('b').textContent = title.own ? `“${title.own}”` : title.ours
-  if (!title.own) delete find('b').dataset.own
-  find('small').textContent = url.host
-  address.value = link
+  function show(q) {
+    link = address.value = q.link
+    find('small').textContent = new URL(link).host
+    // The words are somebody's own. The line for a message that still waits is ours.
+    const b = document.createElement('b')
+    if (q.title.own) b.dataset.own = ''
+    b.textContent = q.title.own ? `“${q.title.own}”` : q.title.ours
+    find('b').replaceWith(b)
+  }
+  show(first)
   address.onfocus = address.onclick = () => address.select()
   // The game listens for keys on the whole page, and Ctrl+C is for the link here.
   address.onkeydown = (e) => e.key !== 'Escape' && e.stopPropagation()
@@ -61,5 +66,5 @@ export function sharePreview({ link, title, picture, what, back }) {
   close.title = 'Back'
   close.setAttribute('aria-label', 'Back')
   find('footer').append(main, ...(main === send ? [copy] : []), close)
-  return { box, main }
+  return { box, main, show }
 }
