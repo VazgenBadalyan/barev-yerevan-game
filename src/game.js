@@ -4531,4 +4531,10 @@ export function game(world, home) {
     )
   }, 3000)
   requestAnimationFrame(frame)
+  // What the welcome offers to begin with.
+  return {
+    drive: () => driveKentron,
+    vardavar: () => () => festival.start(),
+    message: () => wishes.nearest,
+  }
 }

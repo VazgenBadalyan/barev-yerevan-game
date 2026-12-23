@@ -1,8 +1,18 @@
-const seenKey = 'yerevan.firstWalk.v1'
+import { tally } from './counting.js'
 
-// Show the controls on an ordinary first arrival only. Let the first game
-// input through, so dismissing the welcome never costs a move or a click.
-export function firstWalk(hud) {
+const seenKey = 'yerevan.firstWalk.v1'
+const icons = {
+  drive: '<path d="M4.6 10.4 6.3 5.900A2.300 2.300 0 0 1 8.500 4.400h7a2.300 2.300 0 0 1 2.200 1.500l1.700 4.500a2.600 2.600 0 0 1 1.900 2.500v5.300a1.300 1.300 0 0 1-1.300 1.300h-1.400a1.300 1.300 0 0 1-1.300-1.300v-.9H6.700v.9a1.300 1.300 0 0 1-1.300 1.300H4a1.300 1.300 0 0 1-1.300-1.300v-5.300a2.600 2.600 0 0 1 1.900-2.500zm2.500-.2h9.800l-1.200-3.200a.6.600 0 0 0-.6-.4H8.900a.6.600 0 0 0-.6.400zM6.300 15a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500zm11.400 0a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500z"/>',
+  vardavar: '<path d="M12 2.200c3.700 4.500 6.900 8.200 6.900 12a6.900 6.900 0 0 1-13.800 0c0-3.800 3.200-7.500 6.900-12z"/>',
+  message: '<path d="M5.200 3h13.600a3.200 3.200 0 0 1 3.200 3.200v8.200a3.200 3.200 0 0 1-3.200 3.200h-6l-5 3.900a.8.800 0 0 1-1.300-.6v-3.300H5.200A3.200 3.200 0 0 1 2 14.400V6.200A3.200 3.200 0 0 1 5.200 3z"/>',
+}
+const names = { drive: 'Drive around Yerevan', vardavar: 'Play Vardavar', message: 'Read a message nearby' }
+
+// An ordinary first arrival gets three things to begin with and the controls.
+// Let the first game input through, so dismissing the welcome never costs a
+// move or a click. Until then it stays.
+// choices: what each one does. A choice that is not possible yet returns null.
+export function firstWalk(hud, choices) {
   if (new URLSearchParams(location.search).has('start') || location.hash || hud.hidden) return
   try {
     if (localStorage.getItem(seenKey)) return
@@ -14,27 +24,31 @@ export function firstWalk(hud) {
   card.id = 'firstWalk'
   card.setAttribute('aria-label', 'Quick controls')
   card.innerHTML = `
-    <button type="button" aria-label="Close quick controls">
+    <button type="button" class="close" aria-label="Close quick controls">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
         <path d="M5 5l10 10M15 5L5 15"/>
       </svg>
     </button>
     <h2>Barev, <em>Yerevan!</em></h2>
+    <p id="firstQuestion">Where to first?</p>
+    <div class="choices" role="group" aria-labelledby="firstQuestion">${Object.entries(names)
+      .map(([id, name]) => `<button type="button" data-first="${id}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${icons[id]}</svg><span>${name}</span></button>`)
+      .join('')}</div>
     <dl>
       <dt><kbd>WASD</kbd><span>Stick</span></dt><dd>Walk or drive</dd>
       <dt>Drag</dt><dd>Look around</dd>
-      <dt><kbd>E</kbd><span>Use</span></dt><dd>Talk, drink or get in a car</dd>
-      <dt><kbd>K</kbd><span>Spray</span></dt><dd>Spray water</dd>
+      <dt class="keyed"><kbd>E</kbd></dt><dd class="keyed">Talk, drink or get in a car</dd>
+      <dt class="keyed"><kbd>K</kbd></dt><dd class="keyed">Spray water</dd>
     </dl>
     <footer><kbd>M</kbd> Map <kbd>J</kbd> Missions</footer>`
   hud.classList.add('welcoming')
   hud.append(card)
-  const close = card.querySelector('button')
+  const close = card.querySelector('.close')
   const events = new AbortController()
   const capture = { capture: true, signal: events.signal }
-  let timer
-  function dismiss() {
-    clearTimeout(timer)
+  let looking
+  function dismiss(choice = 'walk') {
+    clearInterval(looking)
     events.abort()
     card.remove()
     hud.classList.remove('welcoming')
@@ -43,14 +57,23 @@ export function firstWalk(hud) {
     } catch {
       // The close button still works without persistent storage.
     }
+    tally('first choice', { choice })
   }
-  function schedule() {
-    clearTimeout(timer)
-    if (!document.hidden && document.activeElement !== close) timer = setTimeout(dismiss, 11000)
+  close.onclick = () => dismiss()
+  for (const button of card.querySelectorAll('[data-first]'))
+    button.onclick = () => {
+      const act = choices[button.dataset.first]()
+      dismiss(button.dataset.first)
+      act?.()
+    }
+  // Messages from other people arrive a moment after the city opens.
+  const message = card.querySelector('[data-first="message"]')
+  const look = () => {
+    message.hidden = !choices.message()
+    if (!message.hidden) clearInterval(looking)
   }
-  close.onclick = dismiss
-  close.onfocus = close.onblur = schedule
-  document.addEventListener('visibilitychange', schedule, capture)
+  looking = setInterval(look, 400)
+  look()
   window.addEventListener(
     'pointerdown',
     (e) => {
@@ -63,7 +86,9 @@ export function firstWalk(hud) {
     (e) => {
       if (e.metaKey || e.altKey || e.ctrlKey || ['Tab', 'Shift', 'Meta', 'Alt', 'Control'].includes(e.key))
         return
-      if (e.key === 'Escape' || (e.target === close && ['Enter', 'Space'].includes(e.code))) {
+      // Enter and Space press the button they are on.
+      if (card.contains(e.target) && ['Enter', 'Space'].includes(e.code)) return e.stopImmediatePropagation()
+      if (e.key === 'Escape') {
         e.preventDefault()
         e.stopImmediatePropagation()
       }
@@ -71,5 +96,4 @@ export function firstWalk(hud) {
     },
     capture,
   )
-  schedule()
 }

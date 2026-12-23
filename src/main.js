@@ -37,7 +37,7 @@ async function init() {
   const centre = centreWorld()
   flush()
   const updateFixtures = indexStreetFixtures()
-  game((camera, t) => {
+  const first = game((camera, t) => {
     const central = inCentre(camera.position.x)
     // Beyond the museum turn the city still needs its distant tile proxies.
     // An upper lookout has a longer line of sight than a street corner.
@@ -122,7 +122,7 @@ async function init() {
     if (opening.open) {
       document.querySelector('#loading').hidden = true
       phoneStart?.clear()
-      firstWalk(document.querySelector('#hud'))
+      firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en' })
       sharpen()
     } else {

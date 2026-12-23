@@ -307,6 +307,11 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     get open() {
       return city.on
     },
+    // Opens the closest message this player has not read, or null.
+    get nearest() {
+      const next = city.on && unread()
+      return next ? () => read(next.card) : null
+    },
     update(off, p) {
       talk.update(off, p)
       const free = !off && !note && !talk.mode && loading.hidden && panel.hidden && !hud.hidden && !hud.classList.contains('welcoming')

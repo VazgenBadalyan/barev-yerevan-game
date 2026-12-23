@@ -20,13 +20,13 @@
     400 33px/1.14 Yellowtail,
     'Noto Sans Armenian',
     cursive;
-  margin: 0 0 16px;
+  margin: 0 0 10px;
 }
 #firstWalk em {
   color: var(--gold);
   font-style: normal;
 }
-#firstWalk button {
+#firstWalk .close {
   position: absolute;
   top: 9px;
   right: 8px;
@@ -37,6 +37,52 @@
 }
 #firstWalk button:focus-visible {
   outline: 2px solid var(--gold);
+}
+#firstWalk p {
+  margin: 0 0 9px;
+  color: #d5dfe6;
+}
+#firstWalk .choices {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 15px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #ffffff24;
+}
+#firstWalk .choices button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: #ffffff17;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+#firstWalk .choices button[hidden] {
+  display: none;
+}
+#firstWalk .choices button:hover {
+  background: #ffffff2b;
+}
+#firstWalk .choices svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+/* The colours these things have in the city. */
+#firstWalk [data-first='drive'] svg {
+  color: var(--gold);
+}
+#firstWalk [data-first='vardavar'] svg {
+  color: #6fe0f7;
+}
+#firstWalk [data-first='message'] svg {
+  color: #a982ff;
 }
 #firstWalk dl {
   display: grid;
@@ -88,6 +134,8 @@
   #firstWalk dt span {
     display: inline;
   }
+  /* On a touch screen the other buttons carry their names. */
+  #firstWalk .keyed,
   #firstWalk dt kbd,
   #firstWalk footer {
     display: none;
@@ -106,9 +154,21 @@
   }
   #firstWalk h2 {
     font-size: 27px;
-    margin-bottom: 11px;
+    margin-bottom: 6px;
   }
-  #firstWalk button {
+  #firstWalk p {
+    margin-bottom: 6px;
+  }
+  #firstWalk .choices {
+    gap: 5px;
+    margin-bottom: 10px;
+    padding-bottom: 11px;
+  }
+  #firstWalk .choices button {
+    min-height: 38px;
+    font-size: 13.5px;
+  }
+  #firstWalk .close {
     top: 6px;
     right: 4px;
   }
