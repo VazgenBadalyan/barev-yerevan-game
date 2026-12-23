@@ -1,0 +1,100 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { runInNewContext } from 'node:vm'
+import { wishServer } from '../server/wishes.js'
+import { language } from '../server/messagePage.js'
+import { sqlite } from '../server/local.mjs'
+import { packWords } from '../src/wishLink.js'
+
+const key = 'a-key-only-for-this-test',
+  at = [-6154, 3770.4, 45.8, 5.7]
+async function city(more = {}) {
+  let now = 1798000000000
+  const handle = wishServer({ db: await sqlite(':memory:'), key, salt: 'salt', now: () => ++now, ...more })
+  const ask = (method, path, body, headers = {}) => handle(new Request('https://city.example/' + path, { method, body: body && JSON.stringify(body), headers }), path, '10.0.0.1')
+  const add = async (wish, more = {}) => (await ask('POST', '', { wish, name: 'Ani, Gyumri', place: 'Opera', at, ...more })).json()
+  const decide = (id, state) => ask('POST', 'approve/' + id, { state }, { authorization: 'Bearer ' + key })
+  const page = async (id, lang = 'en-GB') => {
+    const r = await ask('GET', 'm/' + id, undefined, { 'accept-language': lang })
+    return { status: r.status, headers: r.headers, html: await r.text() }
+  }
+  return { ask, add, decide, page }
+}
+
+test('A shared message has a page with its words, for people and for chat previews', async () => {
+  const { add, decide, page } = await city()
+  const { id } = await add('More trees & "shade" <script>alert(1)</script>')
+  const other = await add('Peace')
+  await decide(id, 'shown')
+  await decide(other.id, 'shown')
+  const { status, headers, html } = await page(id)
+  assert.equal(status, 200)
+  assert.match(headers.get('content-type'), /^text\/html/)
+  assert.equal(headers.get('x-robots-tag'), 'noindex')
+  // Nobody's words turn into code.
+  assert.ok(!html.includes('<script>alert'))
+  assert.match(html, /<h1>More trees &#38; &#34;shade&#34; &#60;script&#62;/)
+  assert.match(html, /og:title" content="“More trees &#38; /)
+  assert.match(html, /og:description" content="Ani, Gyumri · Opera\. Open it/)
+  assert.match(html, /og:image" content="https:\/\/city\.example\/cover\.jpg"/)
+  assert.ok(html.includes(`og:url" content="https://city.example/m/${id}"`))
+  // It leads to the spot, to other messages and to writing one.
+  assert.match(html, /id="spot" href="\/\?start=wish&#38;at=-6154,3770\.4,45\.8,5\.7#m=/)
+  assert.ok(html.includes(`<a href="/m/${other.id}">Peace<small>Ani, Gyumri · Opera</small></a>`))
+  assert.match(html, /href="\/\?start=wish">Leave your own</)
+})
+
+test('The page never tells the words of a message without its yes', async () => {
+  const { add, decide, page } = await city()
+  const { id } = await add('A secret for now')
+  const waiting = await page(id)
+  assert.equal(waiting.status, 200)
+  assert.ok(!waiting.html.includes('secret') && !waiting.html.includes('Gyumri'))
+  assert.match(waiting.html, /og:title" content="Somebody left you a message in Yerevan"/)
+  await decide(id, 'refused')
+  const refused = await page(id)
+  assert.equal(refused.status, 404)
+  // Then the link cannot bring the words back either.
+  assert.ok(!refused.html.includes('id="message"') && refused.html.includes('not in the city any more'))
+  assert.equal((await page('w_0000000000')).status, 404)
+  await decide(id, 'shown')
+  assert.match((await page(id)).html, /A secret for now/)
+})
+
+test('The page reads the words that travel in the link, in every alphabet', async () => {
+  const { add, page } = await city()
+  const { id } = await add('Something')
+  const { html } = await page(id)
+  const script = html.match(/<script nonce="[^"]+">([^]*?)<\/script>/)[1]
+  const words = runInNewContext(script.slice(script.indexOf('function words'), script.indexOf('// Until a message')) + ';words', { atob })
+  for (const line of ['Ես քեզ սիրում եմ, Երևան', 'Скучаю по этому двору', 'See you in 2027 🎉 👩‍👩‍👧', 'a\nb\nc']) assert.equal(words(packWords(line)), line)
+  assert.equal(words('%%%'), '')
+})
+
+test('The page shows hearts, answers and a photo, and speaks the language of the browser', async () => {
+  const { ask, add, decide, page } = await city({ counts: 'https://count.example' })
+  const { id } = await add('Papik used to bring me here')
+  await decide(id, 'shown')
+  await ask('POST', id + '/heart', { me: 'abcdefghij0123456789', on: true })
+  const { id: said } = await (await ask('POST', id + '/comments', { words: 'Mine <b>too</b>', name: 'Aram' })).json()
+  assert.ok(!(await page(id)).html.includes('Mine'))
+  await decide(said, 'shown')
+  const { html, headers } = await page(id, 'hy-AM,hy;q=0.9,en;q=0.8')
+  assert.match(html, /<html lang="hy">/)
+  assert.match(html, /Տեսնել տեղում/)
+  assert.match(html, /"hearts":1/)
+  assert.match(html, /<li><b>Aram<\/b>Mine &#60;b&#62;too/)
+  // Counting is there only when the site counts.
+  assert.match(headers.get('content-security-policy'), /connect-src 'self' https:\/\/count\.example;/)
+  assert.match(html, /src="\/visits\.js"/)
+  assert.ok(!(await (await city()).page('w_0000000000')).html.includes('visits.js'))
+  assert.deepEqual(['ru-RU,ru;q=0.9', 'fr,ru;q=0.5', 'de-DE', '', null].map(language), ['ru', 'ru', 'en', 'en', 'en'])
+})
+
+test('A message that came with the game has a page too', async () => {
+  const { page } = await city({ first: (id) => (id === 'first-1' ? 'Get ready' : '') })
+  const { status, html } = await page('first-1')
+  assert.equal(status, 200)
+  assert.match(html, /<h1>Get ready<\/h1>/)
+  assert.equal((await page('first-2')).status, 404)
+})

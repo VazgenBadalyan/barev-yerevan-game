@@ -1,10 +1,11 @@
 // The wishes people leave in the city. A new wish waits until somebody approves
 // it. Until then nobody else can read it. The same code runs beside `npm run dev`
 // and on a host: it needs only a small SQL database and a web request.
-import { commentId, packSpot, readSpot, tidyComment, tidyWish, wishId } from '../src/wishLink.js'
+import { commentId, packSpot, readSpot, tidyComment, tidyWish, wishId, wishLink } from '../src/wishLink.js'
 import { approvePage } from './approvePage.js'
 import { code, digest } from './codes.js'
 import { cleanJpeg, fromText, toText } from './jpeg.js'
+import { language, messagePage } from './messagePage.js'
 import { telegramBot, telegramTables } from './telegram.js'
 
 const day = 86400000
@@ -85,7 +86,8 @@ export function pick(rows, now) {
 // db: { all(sql, ...values) → rows, run(sql, ...values) → number of rows changed }
 // first: gives the words of a message that came with the game, or nothing.
 // telegram: the token of a bot that brings new messages to a chat, or nothing.
-export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => '', telegram, ask }) {
+// counts: where the site sends its visit counts, or nothing.
+export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => '', telegram, counts, ask }) {
   if (!key || key.length < 16) throw new Error('The approval key needs at least 16 characters')
   let ready,
     pins = null
@@ -198,6 +200,32 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
   async function talk(id) {
     const rows = await db.all("SELECT id, words, name FROM comments WHERE wish = ? AND state = 'shown' ORDER BY made DESC, id LIMIT ?", id, limits.comments)
     return { hearts: Number(await count('hearts WHERE wish = ?', id)), comments: rows.reverse() }
+  }
+  // What a shared link opens. A message without its yes shows no words from here.
+  // The link itself may carry them, and then the page reads them from there.
+  async function card(id, request, home) {
+    const [found] = await db.all(
+      'SELECT id, wishes.wish, name, place, at, state, wide, tall FROM wishes LEFT JOIN photos ON photos.wish = wishes.id WHERE id = ?',
+      id,
+    )
+    const shown = found?.state === 'shown',
+      given = builtIn(id)
+    const message = shown
+      ? { id, wish: found.wish, name: found.name, place: found.place, ...(found.wide ? { photo: [found.wide, found.tall] } : {}) }
+      : found?.state === 'waiting' || given
+        ? { id, wish: given }
+        : null
+    return messagePage({
+      message,
+      carried: !shown,
+      talk: shown || given ? await talk(id) : { hearts: 0, comments: [] },
+      others: await db.all("SELECT id, wish, name, place FROM wishes WHERE state = 'shown' AND id <> ? ORDER BY decided DESC, id LIMIT 3", id),
+      spotLink: shown ? wishLink(home, { ...found, spot: readSpot(found.at.split(',')) }).slice(home.length) : '',
+      home,
+      lang: language(request.headers.get('accept-language')),
+      counts,
+      nonce: code(24),
+    })
   }
   const comments = async (id) => ((await isShown(id)) ? json(await talk(id)) : sorry(404, 'This message is not in the city.'))
   // The same for all of one player's own messages, in one question.
@@ -345,6 +373,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       const { hidden, response } = await report(first, await who())
       return hidden ? then(response, () => bot.tell(first)) : response
     }
+    if (first === 'm' && wishId(second) && /^(GET|HEAD)$/.test(method)) return card(second, request, home)
     if (first === 'news' && !second && method === 'GET') return news(new URL(request.url))
     if (wishId(first) && second === 'photo' && method === 'GET') return photo(first, request)
     if (wishId(first) && second === 'heart' && method === 'POST') return heart(first, request, await who())

@@ -90,6 +90,17 @@ export function wishLink(href, { id, spot, ...q }) {
   return url.href
 }
 
+// The page of one message, ready for a chat or an address bar. Until the message has
+// its yes only the link knows the words, so it carries them after the #.
+export function messageLink(home, card, out) {
+  const url = new URL('/m/' + wishId(card.id), home)
+  if (!out) {
+    const { searchParams, hash } = new URL(wishLink(home, card))
+    url.hash = 'at=' + searchParams.get('at') + '&' + hash.slice(1)
+  }
+  return url.href
+}
+
 export function readWish(search, hash = '') {
   const query = new URLSearchParams(search)
   if (query.get('start') !== 'wish') return null

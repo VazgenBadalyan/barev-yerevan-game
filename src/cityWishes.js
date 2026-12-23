@@ -46,6 +46,10 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     get on() {
       return !!server
     },
+    // The site that has the pages of the messages.
+    get home() {
+      return new URL(server || './', location.href).href
+    },
     get changes() {
       return changes
     },

@@ -1,8 +1,9 @@
 // Writing and reading messages without leaving the city. Yours is typed in the
 // bubble over your head. Somebody else's opens over the spot where they left it.
-import { nameLimit, packSpot, tidyWish, wishLimit, wishLink, wrap } from './wishLink.js'
+import { messageLink, nameLimit, packSpot, tidyWish, wishId, wishLimit, wishLink, wrap } from './wishLink.js'
 import { drawSay, sayBubble, sendIcon } from './sayBubble.js'
-import { local, online, shareButtons, shareMenu } from './shareButtons.js'
+import { online } from './shareButtons.js'
+import { sharePreview } from './sharePreview.js'
 import { storyYear } from './cityCards.js'
 import { shelf } from './wishShelf.js'
 import { city } from './cityWishes.js'
@@ -227,16 +228,31 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     }
   }
 
-  const link = (card) => wishLink(location.href, card)
-  // Your own words go out as a note to somebody, in the language you wrote.
-  function letter(card, reply, words = card.wish) {
-    const says = /[\u0531-\u0587]/.test(words)
-      ? ['Քեզ համար եմ թողել Երևանում, հենց էդ տեղում, արի տես', 'Պատասխանս էլ նույն տեղում ա, Երևանում']
-      : /[\u0400-\u045f]/.test(words)
-        ? ['Это тебе, прямо на этом месте в Ереване, приходи посмотреть', 'Мой ответ на том же месте, в Ереване']
-        : ['I left this for you in Yerevan, right on the spot, come see', 'I wrote you back on the same spot in Yerevan']
-    const invite = says[reply ? 1 : 0]
-    return `${words}\n\n${invite} 👇\n${link(card)}`
+  // A message has its own page. A copy of the game without a server opens the spot.
+  const paged = (card) => city.on && !!wishId(card.id)
+  const isOut = (card) => !!card.live || (card.from === 'city' && !card.first)
+  const link = (card) => (paged(card) ? messageLink(city.home, card, isOut(card)) : wishLink(location.href, card))
+  // Share takes the place of the buttons, like a question does.
+  function sharing(card, what) {
+    const button = find('[data-share]')
+    button.hidden = !online()
+    button.onclick = () => {
+      const row = button.closest('footer')
+      const { box, main } = sharePreview({
+        link: link(card),
+        title: !paged(card) || isOut(card) ? { own: card.wish } : { ours: 'Somebody left you a message in Yerevan' },
+        picture: new URL('/cover.jpg', city.home).href,
+        what,
+        back() {
+          box.remove()
+          row.hidden = false
+          button.focus()
+        },
+      })
+      row.hidden = true
+      row.after(box)
+      main.focus({ preventScroll: true })
+    }
   }
   const tool = (name, says) => `<button class="tool" data-${name} title="${says}" aria-label="${says}">${icons[name]}</button>`
   // A question takes the place of the buttons before anything is deleted or reported.
@@ -274,30 +290,16 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   const month = () => new Date().toLocaleDateString('en', { month: 'long', year: 'numeric' })
   const drawSheet = (card, frame, photo) =>
     drawSay(document.createElement('canvas'), frame.view, { ...card, wish: tie(card.wish), address: siteAddress(), when: month(), photo }, frame.at, wrap)
-  // Send the picture with a note, copy the note, or save the picture.
-  function pass(find, card, sheet, taken, reply) {
-    const filename = 'My-Yerevan.jpg'
-    const data = () => sheet().toDataURL('image/jpeg', 0.93)
-    function file() {
-      const raw = atob(data().split(',')[1])
-      return new File([Uint8Array.from(raw, (b) => b.charCodeAt(0))], filename, { type: 'image/jpeg' })
-    }
+  function savePicture(sheet, taken) {
     find('[data-save]').onclick = async () => {
       await taken
       if (!sheet()) return toast('The picture is not ready. Try again in a moment.', 3)
       const a = document.createElement('a')
-      a.href = data()
-      a.download = filename
+      a.href = sheet().toDataURL('image/jpeg', 0.93)
+      a.download = 'My-Yerevan.jpg'
       a.click()
       toast('Picture saved', 2.5)
     }
-    const menu = shareMenu() && navigator.canShare?.({ files: [new File([''], filename, { type: 'image/jpeg' })] })
-    shareButtons(find, {
-      menu: menu && (() => navigator.share({ ...(sheet() ? { files: [file()] } : {}), title: 'My Yerevan', text: !online() || local() ? card.wish : letter(card, reply) })),
-      what: 'my message',
-      text: () => letter(card, reply),
-      copied: 'Copied. Paste it in your chat.',
-    })
   }
   // The photo sits above the words. It keeps its place while it loads.
   function putPhoto(card, shape, url) {
@@ -336,7 +338,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       'mine',
       `${bubble.header(card.name || 'You')}
       <p></p><p class="state" role="status"></p><section class="thread"></section>
-      <footer><button data-share>Share</button>${tool('save', 'Save picture')}${tool('remove', 'Delete message')}</footer>`,
+      <footer><button data-share class="primary">Share</button>${tool('save', 'Save picture')}${tool('remove', 'Delete message')}</footer>`,
     )
     if (just) bubble.pop(0.72)
     find('header b').textContent = card.name || 'You'
@@ -360,10 +362,11 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
         answers.opened(card.id, q)
       },
     })
-    // Taken once the bubble is open, so the share menu can open right away.
+    sharing(card, 'my message')
+    // Taken once the bubble is open, so the picture has the place as it is now.
     let frame = null
     const taken = snap(now.pos).then((q) => (frame = q))
-    pass(find, card, () => frame && drawSheet(card, frame, photo && photo.complete && photo.naturalWidth ? photo : null), taken, just?.reply)
+    savePicture(() => frame && drawSheet(card, frame, photo && photo.complete && photo.naturalWidth ? photo : null), taken)
     ask(find('[data-remove]'), 'Delete it for good?', 'Delete', async () => {
       if (card.lock && city.on) await city.remove(card.id, card.lock)
       shelf.remove(card.id)
@@ -382,8 +385,6 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   function theySay(card) {
     const friend = card.from === 'friend',
       open = canComment(card)
-    // After you answer a friend, Share sends them your words.
-    let answer = ''
     bubble.open(
       'theirs',
       `${bubble.header(card.name || 'Somebody')}
@@ -409,14 +410,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     also.textContent = card.also || ''
     also.hidden = !card.also
     if (find('[data-back]')) find('[data-back]').onclick = () => write(friend)
-    const words = () => (answer ? letter(card, true, answer) : card.wish + '\n' + link(card))
-    shareButtons(find, {
-      menu: shareMenu() && (() => navigator.share({ title: 'My Yerevan', text: !online() || local() ? answer || card.wish : words() })),
-      what: 'message',
-      text: () => (answer ? words() : link(card)),
-      copied: 'Link copied. Anyone who has it can read the message.',
-    })
-    find('[data-share]').classList.remove('primary')
+    sharing(card, 'message')
     // Walking past a bubble is not reading it, and coming back is not a second message.
     const passing = now
     setTimeout(() => {
@@ -427,9 +421,9 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     const love = heart
     thread.open(card, {
       heard: (q) => love?.set(q.hearts),
-      sent(said) {
+      // After you answer a friend, Share takes them back to the same message.
+      sent() {
         if (!friend) return
-        answer = said
         const share = find('[data-share]')
         share.classList.add('primary')
         share.textContent = 'Send it to them'

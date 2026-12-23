@@ -1,0 +1,73 @@
+/* The preview keeps the width the bubble has, or takes enough for a card. */
+#sayBubble .pass {
+  width: 270px;
+  min-width: 100%;
+  margin: 13px 0 0;
+}
+#sayBubble.far .pass {
+  display: none;
+}
+/* The way a chat shows the link. */
+#sayBubble .pass .card {
+  overflow: hidden;
+  border: 1px solid #17202b24;
+  border-radius: 14px;
+  background: #fff;
+}
+#sayBubble .pass img {
+  display: block;
+  width: 100%;
+  height: 92px;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+#sayBubble .pass span {
+  display: block;
+  padding: 9px 13px 10px;
+}
+#sayBubble .pass b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#sayBubble .pass small {
+  display: block;
+  margin-top: 2px;
+  color: #5b6775;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#sayBubble .pass input {
+  width: 100%;
+  height: 38px;
+  margin: 9px 0 0;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 12px;
+  outline: 0;
+  color: var(--ink);
+  background: #17202b12;
+  font: 600 13px/1 'Inter Variable', sans-serif;
+  text-overflow: ellipsis;
+}
+#sayBubble .pass input:focus {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+#sayBubble .pass footer {
+  margin-top: 9px;
+}
+#sayBubble .pass .primary {
+  flex: 1 1 auto;
+}
+#sayBubble .pass .tool {
+  margin-left: auto;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+}

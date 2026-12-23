@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { packWords, placeLimit, readWish, readWords, tidy, wishLimit, wishLink, wrap } from '../src/wishLink.js'
+import { messageLink, packWords, placeLimit, readWish, readWords, tidy, wishLimit, wishLink, wrap } from '../src/wishLink.js'
 
 const spot = { x: -6207.04, z: 3815.27, yaw: 0.6, pitch: 0.1 }
 const open = (href) => {
@@ -85,4 +85,16 @@ test('Any letters survive the short link, and a damaged one reads as empty', () 
   assert.equal(readWords('4P___w'), '')
   const cut = readWish('?start=wish&at=1,2,3,4', '#m=4P___w')
   assert.deepEqual([cut.wish, cut.name, cut.id, cut.spot.x], ['', '', '', 1])
+})
+
+test('The page of a message has a short link, and one without its yes carries its words after the #', () => {
+  const card = { id: 'w_r08o1sty97', wish: 'Ես քեզ սիրում եմ, Երևան', name: 'Ani, Gyumri', place: 'Opera', spot }
+  assert.equal(messageLink('https://game.example/wishes', card, true), 'https://game.example/m/w_r08o1sty97')
+  const url = new URL(messageLink('https://game.example/wishes', card))
+  assert.equal(url.pathname + url.search, '/m/w_r08o1sty97')
+  // The same words and spot as in the link that opens the game there.
+  const sent = new URLSearchParams(url.hash.slice(1)),
+    { link } = open(wishLink('https://game.example/', card))
+  assert.deepEqual(readWish('?start=wish&at=' + sent.get('at'), '#m=' + sent.get('m')), link)
+  assert.equal(link.wish, card.wish)
 })

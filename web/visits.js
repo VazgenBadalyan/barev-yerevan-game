@@ -5,6 +5,8 @@ import { about, arrival, countPage, tally } from './counting.js'
 
 const query = new URLSearchParams(location.search)
 const highlight = location.pathname.match(/\/cards\/([\w-]+)\//)?.[1]
+// The page of one shared message.
+const message = /^\/m\/[\w-]+$/.test(location.pathname)
 const contribute = /\/contribute(\.html)?$/.test(location.pathname)
 // A shared link passes through the front page on its way to the game. That is not a
 // visit to this page, unless a phone stops here to read the note first.
@@ -23,7 +25,7 @@ const parts = [
   ['footer', 'bottom'],
 ]
 const part = (spot) =>
-  highlight ? 'highlight page' : contribute ? 'contribute page' : (parts.find(([is]) => spot.closest(is))?.[1] ?? 'top')
+  highlight ? 'highlight page' : message ? 'message page' : contribute ? 'contribute page' : (parts.find(([is]) => spot.closest(is))?.[1] ?? 'top')
 
 function pressed(link) {
   const { pathname, hostname, searchParams } = new URL(link.href)
@@ -36,18 +38,23 @@ function pressed(link) {
       seconds: Math.round(performance.now() / 1000),
       ...(card ? { highlight: card } : start && !/^(wish|card)$/.test(start) ? { mission: start } : {}),
     })
+  } else if (message) {
+    const to = !searchParams.has('start') ? (pathname === '/' ? 'explore yerevan' : 'another message') : searchParams.has('at') ? 'see it on the spot' : 'leave your own'
+    tally('message page pressed', { to })
   } else if (hostname === 'github.com' || link.closest('.byline')) tally(about(link), { from })
   else if (link.getAttribute('href')[0] === '#') tally('shortcut pressed', { to: link.getAttribute('href').slice(1), from })
 }
 
 const seen = highlight
   ? ['highlight page opened', { highlight }]
-  : contribute
-    ? ['contribute page opened', {}]
-    : [
-        'front page opened',
-        { loading: Math.round(performance.now() / 100) / 10, ...(query.has('start') ? { arrived: arrival(location.search, '', location.origin) } : {}) },
-      ]
+  : message
+    ? ['message page opened', {}]
+    : contribute
+      ? ['contribute page opened', {}]
+      : [
+          'front page opened',
+          { loading: Math.round(performance.now() / 100) / 10, ...(query.has('start') ? { arrived: arrival(location.search, '', location.origin) } : {}) },
+        ]
 
 if (!passing && countPage(...seen)) {
   document.addEventListener(
@@ -63,9 +70,11 @@ if (!passing && countPage(...seen)) {
     true,
   )
   addEventListener('shared', (e) => tally('shared', { what: 'game', how: e.detail }))
+  // A heart or an answer from the page of a message. Never the words.
+  addEventListener('said', (e) => tally(e.detail, { from: 'message page' }))
   addEventListener('phonenote', (e) => tally('phone note', { answer: e.detail }))
   document.addEventListener('toggle', (e) => e.target.matches?.('details[open]') && tally('more stories opened'), true)
-  if (!highlight && !contribute) {
+  if (!highlight && !message && !contribute) {
     readingTime()
     howFar()
   }

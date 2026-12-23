@@ -11,12 +11,14 @@ export default {
       key: env.APPROVE_KEY,
       salt: env.SALT,
       telegram: env.TELEGRAM_TOKEN,
+      counts: env.COUNTING_HOST,
       first: (id) => (Object.hasOwn(firstWords, id) ? firstWords[id].wish : ''),
       db: {
         all: async (sql, ...values) => (await env.DB.prepare(sql).bind(...values).all()).results,
         run: async (sql, ...values) => (await env.DB.prepare(sql).bind(...values).run()).meta.changes,
       },
     })
+    // /wishes is for the game, and /m/w_… is the page of one message.
     const path = new URL(request.url).pathname.replace(/^\/(wishes\/?)?/, '')
     return handle(request, path, request.headers.get('cf-connecting-ip') || '', (work) => context.waitUntil(work))
   },

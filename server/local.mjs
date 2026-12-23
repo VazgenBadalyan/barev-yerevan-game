@@ -47,18 +47,18 @@ export function withDrafts(handle, drafts = readDrafts) {
   }
 }
 // Node gives requests in its own form. Turn one into a web request and back.
-export function middleware(open) {
+export function middleware(open, under = '') {
   return async (req, res) => {
     const parts = []
     let size = 0
     for await (const part of req) if ((size += part.length) <= 320000) parts.push(part)
-    const url = new URL(req.url, 'http://local')
+    const url = new URL(req.url, 'http://' + (req.headers.host || 'local'))
     const request = new Request(url, {
       method: req.method,
       headers: Object.entries(req.headers).filter(([k, v]) => typeof v === 'string' && !k.startsWith(':')),
       body: size && !['GET', 'HEAD'].includes(req.method) ? Buffer.concat(parts) : undefined,
     })
-    const response = await (await open()).handle(request, url.pathname.slice(1), req.socket.remoteAddress)
+    const response = await (await open()).handle(request, under + url.pathname.slice(1), req.socket.remoteAddress)
     res.writeHead(response.status, Object.fromEntries(response.headers))
     res.end(Buffer.from(await response.arrayBuffer()))
   }
@@ -68,6 +68,7 @@ export function localWishes(dir) {
   const open = () => (opened ??= openLocal(dir).then((q) => ({ ...q, handle: withDrafts(q.handle) })))
   const attach = (server) => {
     server.middlewares.use('/wishes', middleware(open))
+    server.middlewares.use('/m', middleware(open, 'm/'))
     server.httpServer?.once('listening', () =>
       open().then(({ key }) => {
         const { port } = server.httpServer.address()
