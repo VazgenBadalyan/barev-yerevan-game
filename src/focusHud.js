@@ -1,5 +1,7 @@
 import { capacity, rechargeTime } from './focus.js'
-import { el } from './hud.js'
+
+// Its own, because hud.js brings the whole city with it.
+const el = (id) => document.getElementById(id)
 
 export function focusHud() {
   const reticle = el('reticle'),
