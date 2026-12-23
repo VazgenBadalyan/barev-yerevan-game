@@ -78,6 +78,16 @@ async function packCharacter(gltf, views) {
   gltf.extensionsRequired = [...(gltf.extensionsRequired ?? []), ext]
 }
 
+// The pictures of a model on their own, for a computer that opened with the
+// small ones and already has the shape.
+export function modelPictures(file) {
+  const { gltf, bin } = open(file)
+  return (gltf.images ?? []).map(({ bufferView, mimeType }) => {
+    const { byteOffset = 0, byteLength } = gltf.bufferViews[bufferView]
+    return { mimeType, bytes: bin.subarray(byteOffset, byteOffset + byteLength) }
+  })
+}
+
 // plain: the game paints this model itself, so its pictures are never seen.
 // side: the longest side of a picture, for phones.
 export async function lighterModel(file, { plain = false, side, phoneMips = false } = {}) {

@@ -124,7 +124,7 @@ function letterbox(f) {
   // The same Yerevan panorama as the skyline. This static title card
   // uses no video decoder or second render of the city.
   const map = paint(1024, 448, (c, w, h) => {
-    const im = textures.ararat.image
+    const im = textures.panorama
     const rawHeight = (im.width * h) / w
     c.drawImage(im, 0, (im.height - rawHeight) * 0.54, im.width, rawHeight, 0, 0, w, h)
     const g = c.createLinearGradient(0, 0, 0, h)
