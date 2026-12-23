@@ -62,7 +62,7 @@ for (const [folder, accepts] of Object.entries({
     const path = base + file
     // The environment map is derived from the sky. Keep that and the
     // repeating ground textures small before the phone even decodes them.
-    if (folder === 'textures' && /^(ararat|sky|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+    if (folder === 'textures' && /^(ararat|sky|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
       const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
       const size = name.startsWith('sky.') ? 1536 : name.startsWith('ararat.') ? 2048 : 512
       mkdirSync(dir + 'textures/phone', { recursive: true })
@@ -91,6 +91,16 @@ for (const [folder, accepts] of Object.entries({
         phone[file] = './models/phone/' + name
       }
       continue
+    }
+    if (folder === 'models' && /^(electric-gt1?|suv|family-sedan1|plane-tree[12]|sugar-maple2|norway-spruce2|lombardy-poplar2|wildflower-patch)\.glb$/.test(name)) {
+      const small = 'models/phone/' + name
+      const model = readFileSync(path)
+      const mobile = await lighterModel(model, { phoneMips: true })
+      if (mobile.length < model.length) {
+        mkdirSync(dir + 'models/phone', { recursive: true })
+        put(small, mobile)
+        phone[file] = './' + small
+      }
     }
     copy(path,file)
   }

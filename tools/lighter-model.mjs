@@ -1,6 +1,8 @@
 // Smaller copies of the models for the released site. The shapes stay exactly
 // as they are; only pictures and the way numbers are stored change.
 import sharp from 'sharp'
+import { MeshoptEncoder } from 'meshoptimizer'
+import { read, write } from 'three/addons/libs/ktx-parse.module.js'
 
 const JSON_CHUNK = 0x4e4f534a,
   BIN_CHUNK = 0x004e4942
@@ -26,9 +28,58 @@ function chunk(type, bytes) {
   return Buffer.concat([head, bytes])
 }
 
+// Reuse the mip levels the artist supplied. These maps already contain
+// independently compressed lower resolutions, so no recompression is needed.
+function phoneMip(bytes, name) {
+  const texture = read(bytes)
+  if (texture.supercompressionScheme !== 2) return bytes // only independent Zstd levels
+  const limit = /normal|bark/.test(name) ? 256 : 512
+  if (Math.min(texture.pixelWidth, texture.pixelHeight) <= limit) return bytes
+  while (texture.levels.length > 1 && Math.min(texture.pixelWidth, texture.pixelHeight) > limit) {
+    texture.levels.shift()
+    texture.pixelWidth >>= 1
+    texture.pixelHeight >>= 1
+  }
+  return Buffer.from(write(texture))
+}
+
+// The character rigs depend on the original vertex order and coordinates.
+// Use the same decoder already needed for the cars. INDICES preserves the
+// exact corner order too. Only the lighting normals use reduced precision.
+async function packCharacter(gltf, views) {
+  await MeshoptEncoder.ready
+  const ext = 'EXT_meshopt_compression'
+  const normal = gltf.meshes[0].primitives[0].attributes.NORMAL
+  const fallback = { byteLength: 0, extensions: { [ext]: { fallback: true } } }
+  const buffer = gltf.buffers.push(fallback) - 1
+  for (const [i, a] of gltf.accessors.entries()) {
+    const view = gltf.bufferViews[a.bufferView]
+    const bytes = views[a.bufferView]
+    const stride = bytes.length / a.count
+    const mode = view.target === 34963 ? 'INDICES' : 'ATTRIBUTES'
+    if (a.byteOffset || view.extensions || view.byteStride || !Number.isInteger(stride))
+      throw Error('Expected one tightly packed view per character attribute')
+    let source = bytes
+    if (i === normal) {
+      const floats = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4)
+      source = MeshoptEncoder.encodeFilterExp(floats, a.count, stride, 14, 'SharedComponent')
+    }
+    views[a.bufferView] = MeshoptEncoder.encodeGltfBuffer(source, a.count, stride, mode)
+    view.extensions = {
+      [ext]: { buffer: 0, count: a.count, byteStride: stride, mode, filter: i === normal ? 'EXPONENTIAL' : 'NONE' },
+    }
+    view.buffer = buffer
+    view.byteOffset = fallback.byteLength
+    view.byteLength = bytes.length
+    fallback.byteLength += Math.ceil(bytes.length / 4) * 4
+  }
+  gltf.extensionsUsed = [...(gltf.extensionsUsed ?? []), ext]
+  gltf.extensionsRequired = [...(gltf.extensionsRequired ?? []), ext]
+}
+
 // plain: the game paints this model itself, so its pictures are never seen.
 // side: the longest side of a picture, for phones.
-export async function lighterModel(file, { plain = false, side } = {}) {
+export async function lighterModel(file, { plain = false, side, phoneMips = false } = {}) {
   const { gltf, bin } = open(file)
   const views = gltf.bufferViews.map((view) => {
     const place = view.extensions?.EXT_meshopt_compression ?? view
@@ -47,6 +98,8 @@ export async function lighterModel(file, { plain = false, side } = {}) {
   }
   let webp = false
   for (const [n, image] of (gltf.images ?? []).entries()) {
+    if (phoneMips && image.mimeType === 'image/ktx2')
+      views[image.bufferView] = phoneMip(views[image.bufferView], image.name)
     if (image.mimeType !== 'image/jpeg') continue
     let picture = sharp(views[image.bufferView])
     // How shiny cloth is changes slowly across it: half the size looks the same.
@@ -83,6 +136,7 @@ export async function lighterModel(file, { plain = false, side } = {}) {
     list.componentType = 5123
     views[list.bufferView] = Buffer.from(short.buffer)
   }
+  if (side) await packCharacter(gltf, views)
   // Pack what is left, and renumber.
   const kept = gltf.bufferViews.map((_, i) => i).filter((i) => !unused.has(i)),
     number = new Map(kept.map((i, k) => [i, k])),

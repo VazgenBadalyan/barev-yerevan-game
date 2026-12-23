@@ -68,5 +68,17 @@ function boot() {
     if (event.filename === game.src) window.cityLoadFailed(event.error || event)
   })
   document.head.append(game)
+  // Only after the capability check. The phone can start fetching the map
+  // and first models while the game module is still downloading.
+  if (phone && window.phoneTextures && !window.phoneStart.recovery) {
+    for (const path of ['map/kentron.json', 'models/aram.glb', 'models/reindeer.glb', 'models/roe-deer.glb']) {
+      const hint = document.createElement('link')
+      hint.rel = 'preload'
+      hint.as = 'fetch'
+      hint.crossOrigin = 'anonymous'
+      hint.href = window.phoneTextures[path] || './' + path
+      document.head.append(hint)
+    }
+  }
 }
 boot()

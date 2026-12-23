@@ -1,3 +1,4 @@
+import { phoneDownloads } from './phoneDownloads.js'
 import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
@@ -275,39 +276,49 @@ export async function load(progress) {
   ]
   let n = 0
   const step = () => progress(++n / (glbs.length + files.length))
-  const jobs = [
-    ...glbs.map((name) => async () => {
-      // The parser keeps its input buffers and decoding caches. The game
-      // only needs the scene and the clips once a model is ready.
-      const { scene, animations } = await loader.loadAsync('./models/' + name + '.glb')
-      models[name] = { scene, animations }
-      step()
-    }),
-    ...files.map((name) => async () => {
-      const t = (textures[name] = await picture(
-        name,
-        './textures/' +
-          name +
-          (['yerevantsis', 'tuff', 'republic', 'shops', 'dining', 'armen'].includes(name) ? '.png' : '.jpg'),
-      ))
-      if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
-      if (name !== 'sky') {
-        t.anisotropy = phone ? 2 : 8
-        t.wrapS = t.wrapT = T.RepeatWrapping
-      }
-      step()
-    }),
-  ]
-  // Keep only a few decoders active together on phones. Desktop still starts
-  // all independent requests immediately.
-  async function run() {
-    while (jobs.length) {
-      const job = jobs.shift()
-      await job()
+  const jobs = glbs.map((name) => {
+    const path = './models/' + name + '.glb'
+    return {
+      path, model: true,
+      async load(bytes) {
+        // The parser holds the input buffers. Keep only the scene and clips.
+        const { scene, animations } = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
+        models[name] = { scene, animations }
+        step()
+      },
     }
+  })
+  for (const name of files) {
+    const png = ['yerevantsis', 'tuff', 'republic', 'shops', 'dining', 'armen'].includes(name)
+    const path = './textures/' + name + (png ? '.png' : '.jpg')
+    jobs.push({
+      path,
+      async load(blob) {
+        const url = blob ? URL.createObjectURL(blob) : path
+        try {
+          const t = (textures[name] = await picture(name, url))
+          if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
+          if (name !== 'sky') {
+            t.anisotropy = phone ? 2 : 8
+            t.wrapS = t.wrapT = T.RepeatWrapping
+          }
+          step()
+        } finally {
+          if (blob) URL.revokeObjectURL(url)
+        }
+      },
+    })
   }
   try {
-    await Promise.all(Array.from({ length: phone ? 4 : jobs.length }, run))
+    if (smaller && !recovery && !window.bundleFiles) {
+      await phoneDownloads(jobs, (path) => manager.resolveURL(path))
+    } else {
+      // Offline bundles and interrupted launches use the original low-memory path.
+      async function run() {
+        while (jobs.length) await jobs.shift().load()
+      }
+      await Promise.all(Array.from({ length: phone ? 4 : jobs.length }, run))
+    }
   } finally {
     jobs.length = 0
     basis.dispose()
