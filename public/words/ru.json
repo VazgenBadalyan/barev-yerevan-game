@@ -62,7 +62,21 @@
     "Play here anyway": "Всё равно играть здесь",
     "Done. See you on a computer!": "Готово. До встречи на компьютере!",
     "Link copied. Paste it in a message to yourself.": "Ссылка скопирована. Отправь её себе.",
-    "Copy the link from the address bar.": "Скопируй ссылку из адресной строки."
+    "Copy the link from the address bar.": "Скопируй ссылку из адресной строки.",
+    "Open this link on a desktop or laptop to play.": "Чтобы играть, открой эту ссылку на компьютере.",
+    "The city couldn’t open.": "Город не открылся.",
+    "3D graphics aren’t available on this phone.": "На этом телефоне не работает 3D-графика.",
+    "This phone had trouble opening the 3D city.": "Этому телефону не удалось открыть 3D-город.",
+    "Your browser couldn’t draw the city.": "Браузер не смог показать город.",
+    "The city didn’t finish downloading. Check your connection and try again.": "Город загрузился не до конца. Проверь интернет и попробуй ещё раз.",
+    "This browser couldn’t start WebGL 2.": "В этом браузере не запустился WebGL 2.",
+    "The city couldn’t open. Open this link on a desktop or laptop to play.": "Город не открылся. Чтобы играть, открой эту ссылку на компьютере.",
+    "3D graphics aren’t available on this phone. Open this link on a desktop or laptop to play.": "На этом телефоне не работает 3D-графика. Чтобы играть, открой эту ссылку на компьютере.",
+    "This phone had trouble opening the 3D city. Open this link on a desktop or laptop to play.": "Этому телефону не удалось открыть 3D-город. Чтобы играть, открой эту ссылку на компьютере.",
+    "Your browser couldn’t draw the city. Open this link on a desktop or laptop to play.": "Браузер не смог показать город. Чтобы играть, открой эту ссылку на компьютере.",
+    "The city didn’t finish downloading. Check your connection and try again. Open this link on a desktop or laptop to play.": "Город загрузился не до конца. Проверь интернет и попробуй ещё раз. Чтобы играть, открой эту ссылку на компьютере.",
+    "Share game link": "Поделиться ссылкой",
+    "Copy game link": "Скопировать ссылку на игру"
    }
   },
   {

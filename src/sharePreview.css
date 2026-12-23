@@ -1,5 +1,6 @@
 /* The preview keeps the width the bubble has, or takes enough for a card. */
 #sayBubble .pass {
+  position: relative;
   width: 270px;
   min-width: 100%;
   margin: 13px 0 0;
@@ -19,7 +20,7 @@
   width: 100%;
   height: 92px;
   object-fit: cover;
-  object-position: 50% 35%;
+  object-position: 50% 20%;
 }
 #sayBubble .pass span {
   display: block;
@@ -65,9 +66,15 @@
 #sayBubble .pass .primary {
   flex: 1 1 auto;
 }
-#sayBubble .pass .tool {
-  margin-left: auto;
-  font-size: 22px;
+/* In the corner of the card, so the buttons stay on one line in every language. */
+#sayBubble .pass footer .tool {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 34px;
+  min-height: 34px;
+  background: #ffffffeb;
+  font-size: 21px;
   font-weight: 500;
   line-height: 1;
 }

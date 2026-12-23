@@ -62,7 +62,21 @@
     "Play here anyway": "Միևնույն է, խաղալ այստեղ",
     "Done. See you on a computer!": "Պատրաստ է։ Կհանդիպենք համակարգչի մոտ։",
     "Link copied. Paste it in a message to yourself.": "Հղումը պատճենվեց։ Ուղարկիր ինքդ քեզ։",
-    "Copy the link from the address bar.": "Պատճենիր հղումը հասցեի տողից։"
+    "Copy the link from the address bar.": "Պատճենիր հղումը հասցեի տողից։",
+    "Open this link on a desktop or laptop to play.": "Խաղալու համար այս հղումը բացիր համակարգչով։",
+    "The city couldn’t open.": "Քաղաքը չբացվեց։",
+    "3D graphics aren’t available on this phone.": "Այս հեռախոսում 3D գրաֆիկան չի աշխատում։",
+    "This phone had trouble opening the 3D city.": "Այս հեռախոսը չկարողացավ բացել 3D քաղաքը։",
+    "Your browser couldn’t draw the city.": "Բրաուզերը չկարողացավ ցույց տալ քաղաքը։",
+    "The city didn’t finish downloading. Check your connection and try again.": "Քաղաքը մինչև վերջ չբեռնվեց։ Ստուգիր ինտերնետն ու նորից փորձիր։",
+    "This browser couldn’t start WebGL 2.": "Այս բրաուզերում WebGL 2-ը չմիացավ։",
+    "The city couldn’t open. Open this link on a desktop or laptop to play.": "Քաղաքը չբացվեց։ Խաղալու համար այս հղումը բացիր համակարգչով։",
+    "3D graphics aren’t available on this phone. Open this link on a desktop or laptop to play.": "Այս հեռախոսում 3D գրաֆիկան չի աշխատում։ Խաղալու համար այս հղումը բացիր համակարգչով։",
+    "This phone had trouble opening the 3D city. Open this link on a desktop or laptop to play.": "Այս հեռախոսը չկարողացավ բացել 3D քաղաքը։ Խաղալու համար այս հղումը բացիր համակարգչով։",
+    "Your browser couldn’t draw the city. Open this link on a desktop or laptop to play.": "Բրաուզերը չկարողացավ ցույց տալ քաղաքը։ Խաղալու համար այս հղումը բացիր համակարգչով։",
+    "The city didn’t finish downloading. Check your connection and try again. Open this link on a desktop or laptop to play.": "Քաղաքը մինչև վերջ չբեռնվեց։ Ստուգիր ինտերնետն ու նորից փորձիր։ Խաղալու համար այս հղումը բացիր համակարգչով։",
+    "Share game link": "Ուղարկել խաղի հղումը",
+    "Copy game link": "Պատճենել խաղի հղումը"
    }
   },
   {
