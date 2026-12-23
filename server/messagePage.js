@@ -233,7 +233,9 @@ export function messagePage({ message, view, carried, talk, others, home, lang, 
     name = q?.name || t.somebody
   const title = q?.wish ? `“${q.wish}”` : t.sent
   const by = q?.wish && !carried ? [q.name, q.place].filter(Boolean).join(' · ') : ''
-  const picture = q?.photo ? { url: `${home}/wishes/${q.id}/photo`, wide: q.photo[0], tall: q.photo[1] } : { url: home + '/cover.jpg', wide: 1200, tall: 630 }
+  const picture = q?.photo ? { url: `${home}/wishes/${q.id}/photo`, wide: q.photo[0], tall: q.photo[1] }
+    // Chats show its spot. Every picture in web/views has this size.
+    : view ? { url: home + view, wide: 1080, tall: 900 } : { url: home + '/cover.jpg', wide: 1200, tall: 630 }
   const meta = (key, value) => `<meta property="og:${key}" content="${escape(value)}">`
   const data = { id: q?.id, carried: !!carried, hearts: talk.hearts, known: talk.comments.map((c) => c.id), somebody: t.somebody, thanks: t.thanks, trouble: t.trouble }
   const bubble = !q

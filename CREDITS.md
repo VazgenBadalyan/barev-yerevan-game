@@ -13,7 +13,7 @@ The photographs come from [Wikimedia Commons](https://commons.wikimedia.org/) an
 - [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): 23artashes, Dor Shabashewitz
 - [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): GeoO, Robot8A
 
-41 other highlights show the publisher’s own picture. It loads from their site when someone opens the highlight, with their name and a link to their page under it. Those pictures belong to their owners. They are not part of this project, are not in this repository and are not covered by its license. Each address is in the `press` part of its file in `public/cards/`. If you own one and want it gone, open an issue and it will be removed.
+41 other highlights show the publisher’s own picture. It loads from their site when someone opens the highlight, with their name and a link to their page under it. Those pictures belong to their owners. They are not part of this project, are not in this repository and are not covered by its license. Each address is in the `press` part of its file in `public/cards/`. If you own one and want it gone, [tell us which one](https://github.com/VazgenBadalyan/barev-yerevan-game/issues/new?title=Please+remove+a+photo) and it will be removed.
 
 10 highlights can also play a video from YouTube, through its own player and only after someone presses play.
 

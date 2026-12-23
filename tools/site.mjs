@@ -18,10 +18,10 @@ const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').r
 const address = process.env.YEREVAN_URL || ''
 if (address && (!address.endsWith('/') || publicLink(address) !== address || /[<>"']/.test(address)))
   throw new Error('YEREVAN_URL must be a public HTTPS directory URL with a trailing slash and no parameters')
-const social = address ? '<link rel="canonical" href="' + escape(address) +
-  '"><meta property="og:url" content="' + escape(address) +
-  '"><meta property="og:image" content="' + escape(new URL('cover.jpg', address).href) +
-  '"><meta property="og:image:alt" content="A player in a red jacket looking across Yerevan to Mount Ararat.">' : ''
+const cover = address ? '<meta property="og:image" content="' + escape(new URL('cover.jpg', address).href) +
+  '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' +
+  '<meta property="og:image:alt" content="A player in a red jacket looking across Yerevan to Mount Ararat."><meta name="twitter:card" content="summary_large_image">' : ''
+const social = address ? '<link rel="canonical" href="' + escape(address) + '"><meta property="og:url" content="' + escape(address) + '">' + cover : ''
 // The independent release defaults to fictional faces, even when development
 // textures are present. Opt in only for a deployment with portrait permissions.
 const portraits = process.env.YEREVAN_APPROVED_PORTRAITS === '1'
@@ -172,7 +172,8 @@ window.phoneTextures=${JSON.stringify(phone)};
 ${loader}
 </script>`
 put('play.html', app.replace(entry[0], '').replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
-  .replace('</head>',css+'</head>').replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+support).replace('</body>',()=>bootstrap+'</body>'))
+  // People copy this address while they play, so it has a picture in chats too.
+  .replace('</head>',cover+css+'</head>').replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+support).replace('</body>',()=>bootstrap+'</body>'))
 const credits = read('CREDITS.md')
 const notices = [
   read('LICENSE'), read('CDLA-Permissive-2.0.txt'),
