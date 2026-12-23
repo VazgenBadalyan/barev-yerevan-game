@@ -304,7 +304,8 @@ function exhibition(index) {
     ctx.beginPath()
     ctx.arc(58 + index * 34, 174 + (index % 2) * 72, 61, 0, 2 * Math.PI)
     ctx.fill()
-    if (index % 2) ctx.setTransform(-1, 0, 0, 1, w, 0)
+    ctx.save()
+    if (index % 2) ctx.transform(-1, 0, 0, 1, w, 0)
     poly(
       land,
       [0, 328],
@@ -378,7 +379,7 @@ function exhibition(index) {
         }
       }
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.restore()
     ctx.fillStyle = '#fff4d9'
     ctx.fillRect(0, 514, w, 106)
     ctx.textAlign = 'center'

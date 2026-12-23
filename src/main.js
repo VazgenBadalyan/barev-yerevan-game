@@ -7,7 +7,7 @@ import { loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, flush, scene, opening, indexStreetFixtures } from './engine.js'
+import { load, flush, scene, opening, phoneStart, indexStreetFixtures } from './engine.js'
 import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
@@ -15,6 +15,7 @@ import { startLanguage, streetWords } from './language.js'
 import { notOpened, startCounting, watchOpening } from './counting.js'
 import './phone.css'
 async function init() {
+  const bar = document.getElementById('bar')
   await Promise.all([
     startLanguage(),
     loadStreets().then(() => streetWords(streets.officialNames)),
@@ -23,10 +24,12 @@ async function init() {
     document.fonts.load('italic 800 32px "Barlow Condensed"'),
     document.fonts.load('700 32px "Noto Sans Armenian"'),
     load((f) => {
-      document.querySelector('#bar div').style.width = f * 100 + '%'
+      if (bar.hidden) return
+      bar.firstElementChild.style.width = f * 100 + '%'
       if (f < 1) document.getElementById('progress').textContent = 'Loading the city · ' + Math.floor(f * 100) + '%'
     }),
   ])
+  if (bar.hidden) return
   document.getElementById('progress').textContent = 'Opening the streets…'
   const world = city()
   const home = eraz()
@@ -115,8 +118,10 @@ async function init() {
     centre(camera.position, t)
   }, home)
   const reveal = () => {
+    if (bar.hidden) return
     if (opening.open) {
       document.querySelector('#loading').hidden = true
+      phoneStart?.clear()
       firstWalk(document.querySelector('#hud'))
       startCounting({ language: document.documentElement.lang || 'en' })
     } else {
@@ -131,6 +136,6 @@ watchOpening()
 init().catch((e) => {
   console.error(e)
   notOpened('error', e)
-  if (window.cityLoadFailed) window.cityLoadFailed()
+  if (window.cityLoadFailed) window.cityLoadFailed(e)
   else document.querySelector('#progress').textContent = 'Could not open the city. Please reload to try again.'
 })

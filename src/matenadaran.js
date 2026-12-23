@@ -145,10 +145,10 @@ function centralArch(f) {
     ctx = tex.getContext('2d')
   ctx.globalCompositeOperation = 'destination-in'
   ctx.beginPath()
-  ctx.moveTo(0, tex.height)
+  ctx.moveTo(0, 1088)
   ctx.lineTo(0, 320)
   ctx.arc(320, 320, 320, PI, 2 * PI)
-  ctx.lineTo(640, tex.height)
+  ctx.lineTo(640, 1088)
   ctx.fill()
   grille.alphaTest = 0.5
   f.sign(grille, 0, 13.722, 0.126, 6.01, 9.418)

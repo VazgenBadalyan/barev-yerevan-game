@@ -59,6 +59,15 @@ for (const [folder, accepts] of Object.entries({
     if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'mission-family.jpg'].includes(name)) continue
     const file = folder + '/' + name
     const path = base + file
+    // The environment map is derived from the sky. Keep that and the
+    // repeating ground textures small before the phone even decodes them.
+    if (folder === 'textures' && /^(ararat|sky|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+      const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
+      const size = name.startsWith('sky.') ? 1536 : name.startsWith('ararat.') ? 2048 : 512
+      mkdirSync(dir + 'textures/phone', { recursive: true })
+      put(small, await sharp(path).resize(size).webp({ quality: 91, effort: 5, smartSubsample:true }).toBuffer())
+      phone[file] = './' + small
+    }
     if (folder === 'textures' && /^(republic|shops|tuff|dining|ararat|sky|yerevantsis|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
       const output = file.replace(/\.\w+$/, '.webp')
       const webp = await sharp(path).webp({ quality: name.startsWith('yerevantsis') ? 96 : /pavement|grass|asphalt/.test(name) ? 95 : 91, effort: 5, smartSubsample:true }).toBuffer()
@@ -66,13 +75,6 @@ for (const [folder, accepts] of Object.entries({
         saved += statSync(path).size - webp.length
         textures[file] = './' + output
         put(output,webp)
-        // The sky fills half of a phone screen, so it keeps its full size there.
-        if (/^ararat\./.test(name)) {
-          const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
-          mkdirSync(dir + 'textures/phone', { recursive: true })
-          put(small, await sharp(path).resize(2048).webp({ quality: 91, effort: 5, smartSubsample:true }).toBuffer())
-          phone[file] = './' + small
-        }
         continue
       }
     }
@@ -139,7 +141,7 @@ const shared = await cardPages(dir, address, escape, !!counts)
 const support = '<div id="loadHelp"><button id="again" type="button" hidden>Try again</button><a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a></div>'
 const css = '<style>#loading {padding-inline:18px}#loading #bar[hidden]+#progress{margin-top:34px;max-width:400px;justify-self:center;line-height:1.5}#loadHelp {display:flex;justify-content:center;gap:18px;align-items:center;font-size:13px;margin-top:18px;flex-wrap:wrap}#loadHelp a{color:#ffcf50;text-underline-offset:4px}#again{padding:10px 16px;border-radius:8px}</style>'
 const bootstrap = '<script>window.webTextures='+JSON.stringify(textures)+
-  ';\nif(Math.min(screen.width,screen.height)<600&&matchMedia("(pointer: coarse)").matches)Object.assign(window.webTextures,'+JSON.stringify(phone)+');\n'+read('web/load.js')+'\n</script>'
+  ';\nwindow.phoneTextures='+JSON.stringify(phone)+';\n'+read('web/load.js')+'\n</script>'
 put('play.html', app.replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
   .replace('</head>',css+'</head>').replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+support).replace('</body>',()=>bootstrap+'</body>'))
 const credits = read('CREDITS.md')

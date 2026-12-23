@@ -1,16 +1,23 @@
-// Installed before the module graph. This also catches a missing bundle or WebGL context.
+// Installed before the module graph. Keep download errors separate from graphics failures.
 const loader = document.querySelector('#loading')
-let failed = false
-window.cityLoadFailed = () => {
-  if (failed || loader.hidden) return
-  failed = true
+const again = document.getElementById('again')
+const canvas = document.getElementById('game')
+window.cityLoadFailed = (error) => {
+  if (loader.hidden || !again.hidden) return
   document.getElementById('bar').hidden = true
-  document.getElementById('progress').textContent =
-    'The city couldn’t load. Check your connection and make sure WebGL 2 is enabled.'
-  document.getElementById('again').hidden = false
+  let message = 'The city couldn’t open. Try again or play on a computer.'
+  if (error?.type === 'webglcontextcreationerror')
+    message = 'This browser couldn’t start WebGL 2. Try again or open the game on a computer.'
+  else if (error?.type === 'webglcontextlost' || error?.message === 'City canvas unavailable')
+    message = 'Your browser ran out of room to draw the city. Close other tabs and try again.'
+  else if (!navigator.onLine || error?.target?.tagName === 'SCRIPT' || /fetch|network/i.test(error?.message))
+    message = 'The city didn’t finish downloading. Check your connection and try again.'
+  document.getElementById('progress').textContent = message
+  again.hidden = false
 }
-document.getElementById('again').onclick = () => location.reload()
-document.querySelector('#game').addEventListener('webglcontextcreationerror', window.cityLoadFailed)
+again.onclick = () => location.reload()
+canvas.addEventListener('webglcontextcreationerror', window.cityLoadFailed)
+canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 window.addEventListener('error', (e) => {
-  if (e.target?.tagName === 'SCRIPT' || e.error) window.cityLoadFailed()
+  if (e.target?.tagName === 'SCRIPT' || e.error) window.cityLoadFailed(e.error || e)
 }, true)

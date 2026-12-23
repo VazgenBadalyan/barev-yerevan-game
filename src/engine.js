@@ -1,5 +1,6 @@
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
+import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
 import { pixelRatio } from './frameBudget.js'
 import { openingView } from './opening.js'
 import { terraceGlow } from './terraces.js'
@@ -23,15 +24,19 @@ class CityScene extends T.Scene {
 }
 export const scene = new CityScene()
 export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
+const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+export const phoneStart = phone ? watchPhoneStart(window) : null
+const recovery = phoneStart?.recovery
+const shadowSize = phone ? 1024 : 3072
 export const renderer = new T.WebGLRenderer({
   canvas: document.querySelector('#game'),
-  antialias: true,
+  antialias: !phone,
   powerPreference: 'high-performance',
 })
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 export const opening = openingView(renderer, scene)
-renderer.shadowMap.enabled = true
+renderer.shadowMap.enabled = !recovery
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.02
@@ -56,14 +61,14 @@ export function rnd(lo = 0, hi = 1) {
   return lo + ((hi - lo) * seed) / 4294967296
 }
 export const pick = (arr) => arr[Math.floor(rnd(0, arr.length))]
-export let smoothGraphics = false
+export let smoothGraphics = phone
 export function resize(budget) {
   const smooth = budget?.mode === 'Smooth'
-  smoothGraphics = smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
-  const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, smooth, budget?.scale ?? 1)
+  smoothGraphics = phone || smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
+  const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, smooth || recovery, budget?.scale ?? 1)
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   if (budget) {
-    const side = smooth ? 1536 : smoothGraphics ? 2048 : 3072
+    const side = phone ? shadowSize : smooth ? 1536 : smoothGraphics ? 2048 : shadowSize
     if (sun.shadow.mapSize.x !== side) {
       sun.shadow.map?.dispose()
       sun.shadow.map = null
@@ -77,9 +82,13 @@ export function resize(budget) {
 resize()
 export function paint(w, h, draw) {
   const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  draw(canvas.getContext('2d'), w, h)
+  const [width, height] = paintSize(w, h, phone, recovery, renderer.capabilities.maxTextureSize)
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('City canvas unavailable')
+  context.scale(width / w, height / h)
+  draw(context, w, h)
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 8
@@ -115,7 +124,7 @@ export const textures = {},
 const sun = new T.DirectionalLight(0xffdfa5, 3.8)
 const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
 sun.castShadow = true
-sun.shadow.mapSize.set(3072, 3072)
+sun.shadow.mapSize.set(shadowSize, shadowSize)
 Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, near: 1, far: 260 })
 sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.bias = -0.00012
@@ -202,12 +211,14 @@ export const std = (color, extra = {}) => new T.MeshStandardMaterial({ color, ..
 export const flat = (color, extra = {}) => new T.MeshBasicMaterial({ color, ...extra })
 export async function load(progress) {
   const manager = new T.LoadingManager()
+  const smaller = phone ? window.phoneTextures : null
   if (window.bundleFiles || window.webTextures)
     manager.setURLModifier((path) => {
       const key = path.replace(/^\.\//, '')
-      return window.bundleFiles?.[key] || window.webTextures?.[key] || path
+      return window.bundleFiles?.[key] || smaller?.[key] || window.webTextures?.[key] || path
     })
   const basis = new KTX2Loader(manager).setTranscoderPath('./basis/').detectSupport(renderer)
+  if (phone) basis.setWorkerLimit(1)
   const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)
   const tex = new T.TextureLoader(manager)
   // The browser unpacks these pictures beside the game, already turned the way
@@ -259,12 +270,15 @@ export async function load(progress) {
   ]
   let n = 0
   const step = () => progress(++n / (glbs.length + files.length))
-  await Promise.all([
-    ...glbs.map(async (name) => {
-      models[name] = await loader.loadAsync('./models/' + name + '.glb')
+  const jobs = [
+    ...glbs.map((name) => async () => {
+      // The parser keeps its input buffers and decoding caches. The game
+      // only needs the scene and the clips once a model is ready.
+      const { scene, animations } = await loader.loadAsync('./models/' + name + '.glb')
+      models[name] = { scene, animations }
       step()
     }),
-    ...files.map(async (name) => {
+    ...files.map((name) => async () => {
       const t = (textures[name] = await picture(
         name,
         './textures/' +
@@ -278,8 +292,21 @@ export async function load(progress) {
       }
       step()
     }),
-  ])
-  basis.dispose()
+  ]
+  // Keep only a few decoders active together on phones. Desktop still starts
+  // all independent requests immediately.
+  async function run() {
+    while (jobs.length) {
+      const job = jobs.shift()
+      await job()
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: phone ? 4 : jobs.length }, run))
+  } finally {
+    jobs.length = 0
+    basis.dispose()
+  }
   const sky = textures.sky
   sky.mapping = T.EquirectangularReflectionMapping
   scene.environment = sky

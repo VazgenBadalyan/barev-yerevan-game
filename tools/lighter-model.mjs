@@ -50,7 +50,9 @@ export async function lighterModel(file, { plain = false, side } = {}) {
     if (image.mimeType !== 'image/jpeg') continue
     let picture = sharp(views[image.bufferView])
     // How shiny cloth is changes slowly across it: half the size looks the same.
-    const most = side ?? (image.name === 'orm' ? 1024 : undefined)
+    const most = side
+      ? Math.min(side, image.name === 'orm' ? 256 : image.name === 'normal' ? 512 : side)
+      : image.name === 'orm' ? 1024 : undefined
     if (most) picture = picture.resize(most, most, { fit: 'inside', withoutEnlargement: true })
     const small = await picture.webp({ quality: 92, effort: 5, smartSubsample: true }).toBuffer()
     if (small.length >= views[image.bufferView].length) continue

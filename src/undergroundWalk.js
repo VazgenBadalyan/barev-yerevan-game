@@ -50,7 +50,7 @@ export function undergroundWalk() {
           c.restore()
         }
       }
-      const raw = c.getImageData(0, 0, w, h),
+      const raw = c.getImageData(0, 0, c.canvas.width, c.canvas.height),
         a = raw.data
       for (let i = 0; i < a.length; i += 4) {
         const noise = rand() * 45 - 22
