@@ -65,7 +65,9 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   const hushed = new Set(),
     counted = new Set(),
     // Photos sent from here need no download.
-    pictures = new Map()
+    pictures = new Map(),
+    // Messages the city says are out, so their links can stay short.
+    out = new Set()
 
   function finish(quietly) {
     if (mode === 'writing') {
@@ -230,7 +232,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
 
   // A message has its own page. A copy of the game without a server opens the spot.
   const paged = (card) => city.on && !!wishId(card.id)
-  const isOut = (card) => !!card.live || (card.from === 'city' && !card.first)
+  const isOut = (card) => !!card.live || out.has(card.id) || (card.from === 'city' && !card.first)
   const link = (card) => (paged(card) ? messageLink(city.home, card, isOut(card)) : wishLink(location.href, card))
   // Share takes the place of the buttons, like a question does.
   function sharing(card, what) {
@@ -238,9 +240,12 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     button.hidden = !online()
     button.onclick = () => {
       const row = button.closest('footer')
-      const { box, main } = sharePreview({
+      const facts = () => ({
         link: link(card),
         title: !paged(card) || isOut(card) ? { own: card.wish } : { ours: 'Somebody left you a message in Yerevan' },
+      })
+      const { box, main, show } = sharePreview({
+        ...facts(),
         picture: new URL('/cover.jpg', city.home).href,
         what,
         back() {
@@ -252,6 +257,16 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       row.hidden = true
       row.after(box)
       main.focus({ preventScroll: true })
+      // It may have got its yes since this bubble or this link was made.
+      if (paged(card) && !isOut(card) && !card.first)
+        city.shown(card.id).then(
+          (yes) => {
+            if (!yes) return
+            out.add(card.id)
+            show(facts())
+          },
+          () => {},
+        )
     }
   }
   const tool = (name, says) => `<button class="tool" data-${name} title="${says}" aria-label="${says}">${icons[name]}</button>`
