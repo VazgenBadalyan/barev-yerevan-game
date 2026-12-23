@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { buildSync } from 'esbuild'
 import test from 'node:test'
 import vm from 'node:vm'
 import { isPhone, paintSize, watchPhoneStart } from '../src/phoneGraphics.js'
 
 test('A phone stays on its budget when rotated or connected to a pointer', () => {
-  assert.equal(isPhone({ width: 430, height: 932 }, true, 5), true)
-  assert.equal(isPhone({ width: 932, height: 430 }, false, 5), true)
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [440, 956]]) {
+    assert.equal(isPhone({ width, height }, true, 5), true)
+    assert.equal(isPhone({ width: height, height: width }, false, 5), true)
+  }
   assert.equal(isPhone({ width: 430, height: 932 }, false, 0), false)
   assert.equal(isPhone({ width: 1024, height: 768 }, true, 5), false)
 })
@@ -58,14 +61,75 @@ test('An interrupted launch or explicit retry gets a lighter opening for one vis
   privateTab.clear()
 })
 
-const script = readFileSync(new URL('../web/load.js', import.meta.url), 'utf8')
-function loader() {
+const script = buildSync({
+  entryPoints: [fileURLToPath(new URL('../web/load.js', import.meta.url))],
+  bundle: true, write: false, target: 'safari13',
+}).outputFiles[0].text
+const destination = 'https://example.com/play?start=pavel'
+function loader({ phone = false, gl = true, data = new Map(), share } = {}) {
   const win = new EventTarget()
-  const elements = { loading: {}, game: new EventTarget(), progress: {}, bar: {}, again: { hidden: true } }
-  const document = { querySelector: selector => elements[selector.slice(1)], getElementById: id => elements[id] }
-  vm.runInNewContext(script, { window: win, navigator: { onLine: true }, document })
-  return { ...elements, win }
+  const scripts = []
+  const elements = {
+    loading: {}, progress: {}, bar: {},
+    game: Object.assign(new EventTarget(), { getContext: () => gl ? {} : null }),
+    again: Object.assign(new EventTarget(), { hidden: true }), desktopLink: { hidden: true },
+  }
+  const document = {
+    getElementById: id => elements[id],
+    currentScript: { dataset: { game: './assets/test.js' } },
+    createElement: () => ({}),
+    head: { append: s => scripts.push(s) },
+  }
+  win.document = document
+  win.sessionStorage = {
+    getItem: k => data.get(k),
+    setItem: (k, v) => data.set(k, v),
+    removeItem: k => data.delete(k),
+  }
+  vm.runInNewContext(script, {
+    window: win, document, location: { href: destination },
+    navigator: { onLine: true, maxTouchPoints: phone ? 5 : 0, share },
+    screen: { width: phone ? 375 : 1440, height: phone ? 667 : 900 },
+    matchMedia: () => ({ matches: phone }),
+  })
+  return { ...elements, win, scripts }
 }
+
+test('Unsupported phones can send the exact destination without fetching the city', async () => {
+  let sent
+  const { scripts, progress, again, desktopLink } = loader({
+    phone: true, gl: false, share: ({ url }) => { sent = url },
+  })
+  assert.equal(scripts.length, 0)
+  assert.match(progress.textContent, /desktop or laptop/)
+  assert.equal(again.hidden, true)
+  assert.equal(desktopLink.hidden, false)
+  assert.equal(sent, undefined)
+  await desktopLink.onclick()
+  assert.equal(sent, destination)
+  assert.equal(loader().scripts[0].src, './assets/test.js')
+})
+
+test('Two interrupted launches stop an automatic crash loop and offer a manual retry', () => {
+  const data = new Map()
+  const open = () => loader({ phone: true, data })
+  assert.equal(open().scripts.length, 1)
+  const recovery = open()
+  assert.equal(recovery.scripts.length, 1)
+  assert.equal(recovery.win.phoneStart.recovery, true)
+  const blocked = open()
+  assert.equal(blocked.scripts.length, 0)
+  assert.match(blocked.progress.textContent, /desktop or laptop/)
+  assert.equal(blocked.again.hidden, false)
+  blocked.again.dispatchEvent(new Event('click'))
+  blocked.win.dispatchEvent(new Event('pagehide'))
+  const retry = open()
+  assert.equal(retry.scripts.length, 1)
+  assert.equal(retry.win.phoneStart.recovery, true)
+  retry.win.phoneStart.clear()
+  assert.equal(open().win.phoneStart.recovery, false)
+})
+
 test('Startup distinguishes a failed drawing surface, lost WebGL context and a download error', () => {
   for (const [error, expected] of [
     [Error('City canvas unavailable'), /draw the city/],

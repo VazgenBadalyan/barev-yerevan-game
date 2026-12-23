@@ -19,8 +19,12 @@ const key = 'yerevan.opening'
 export function watchPhoneStart(browser) {
   try {
     const storage = browser.sessionStorage
-    const recovery = storage.getItem(key) === 'loading'
-    storage.setItem(key, 'loading')
+    const previous = storage.getItem(key)
+    const recovery = previous === 'loading'
+    // A second interrupted attempt may be the browser repeatedly reopening
+    // the same page. Stop before allocating graphics again.
+    const interrupted = previous === 'recovery'
+    storage.setItem(key, recovery || interrupted ? 'recovery' : 'loading')
     const clear = () => {
       try { storage.removeItem(key) } catch {}
     }
@@ -28,10 +32,11 @@ export function watchPhoneStart(browser) {
     // Retain the marker only for an explicit retry, never for Back or a
     // later visit in an otherwise healthy tab.
     browser.document.getElementById('again')?.addEventListener('click', () => {
+      try { storage.setItem(key, 'loading') } catch {}
       browser.removeEventListener('pagehide', clear)
     }, { capture: true })
-    return { recovery, clear }
+    return { recovery, interrupted, clear }
   } catch {
-    return { recovery: false, clear() {} }
+    return { recovery: false, interrupted: false, clear() {} }
   }
 }

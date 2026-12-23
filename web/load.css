@@ -1,0 +1,24 @@
+#loading { padding-inline: 18px }
+#loading #bar[hidden] + #progress {
+  margin: 26px auto 0;
+  max-width: 360px;
+  justify-self: center;
+  text-wrap: balance;
+  line-height: 1.5;
+}
+#loadHelp {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+#loadHelp a { color: #ffcf50; text-underline-offset: 4px }
+#loadHelp button { min-height: 44px; padding: 10px 16px; border-radius: 12px }
+#loading #desktopLink { margin-top: 14px; background: #ffcf50; color: #101c2a; font-weight: 750 }
+@media (max-height: 480px) {
+  #loading:has(#bar[hidden]) .byline { display: none }
+  #loading #bar[hidden] + #progress { margin-top: 10px }
+}

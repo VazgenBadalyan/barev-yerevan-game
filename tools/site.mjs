@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync, readdirSync, mkdirSync, copyF
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
+import { buildSync } from 'esbuild'
 import { publicLink } from './host-url.mjs'
 import { cardPages } from './card-pages.mjs'
 import { languages } from './languages.mjs'
@@ -138,11 +139,23 @@ put('index.html', front)
 copy('web/ararat.jpg','ararat.jpg')
 await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality:92}).toFile(dir+'cover.jpg')
 const shared = await cardPages(dir, address, escape, !!counts)
-const support = '<div id="loadHelp"><button id="again" type="button" hidden>Try again</button><a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a></div>'
-const css = '<style>#loading {padding-inline:18px}#loading #bar[hidden]+#progress{margin-top:34px;max-width:400px;justify-self:center;line-height:1.5}#loadHelp {display:flex;justify-content:center;gap:18px;align-items:center;font-size:13px;margin-top:18px;flex-wrap:wrap}#loadHelp a{color:#ffcf50;text-underline-offset:4px}#again{padding:10px 16px;border-radius:8px}</style>'
-const bootstrap = '<script>window.webTextures='+JSON.stringify(textures)+
-  ';\nwindow.phoneTextures='+JSON.stringify(phone)+';\n'+read('web/load.js')+'\n</script>'
-put('play.html', app.replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
+// The small inline loader can offer desktop play even when the phone
+// cannot allocate a WebGL context or the larger city bundle fails to load.
+const entry = app.match(/<script type="module" crossorigin src="(\.\/assets\/[^"]+\.js)"><\/script>/)
+if (!entry) throw new Error('Missing game entry point')
+const support = `<div id="loadHelp">
+  <button id="desktopLink" type="button" hidden>Copy game link</button>
+  <button id="again" type="button" hidden>Try again</button>
+  <a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a>
+</div>`
+const css = '<style>' + read('web/load.css') + '</style>'
+const loader = buildSync({ entryPoints: ['web/load.js'], bundle: true, write: false, target: 'safari13' }).outputFiles[0].text
+const bootstrap = `<script data-game="${entry[1]}">
+window.webTextures=${JSON.stringify(textures)};
+window.phoneTextures=${JSON.stringify(phone)};
+${loader}
+</script>`
+put('play.html', app.replace(entry[0], '').replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
   .replace('</head>',css+'</head>').replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+support).replace('</body>',()=>bootstrap+'</body>'))
 const credits = read('CREDITS.md')
 const notices = [

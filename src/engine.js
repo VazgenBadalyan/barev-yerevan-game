@@ -25,7 +25,7 @@ class CityScene extends T.Scene {
 export const scene = new CityScene()
 export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
 const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
-export const phoneStart = phone ? watchPhoneStart(window) : null
+export const phoneStart = window.phoneStart ?? (phone ? watchPhoneStart(window) : null)
 const recovery = phoneStart?.recovery
 const shadowSize = phone ? 1024 : 3072
 export const renderer = new T.WebGLRenderer({

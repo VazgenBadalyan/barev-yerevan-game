@@ -1,19 +1,45 @@
-// Installed before the module graph. Keep download errors separate from graphics failures.
-const loader = document.querySelector('#loading')
+// Runs inline before fetching the game, including on direct /play links from chat.
+import { isPhone, watchPhoneStart } from '../src/phoneGraphics.js'
+
+const loader = document.getElementById('loading')
+const bar = document.getElementById('bar')
+const progress = document.getElementById('progress')
 const again = document.getElementById('again')
+const send = document.getElementById('desktopLink')
 const canvas = document.getElementById('game')
+const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+const desktop = 'Open this link on a desktop or laptop to play.'
+
+// Keep the exact destination, including story and message links. Sharing is
+// always initiated by the visitor and the link stays out of visit counts.
+send.textContent = navigator.share ? 'Share game link' : 'Copy game link'
+send.onclick = async () => {
+  try {
+    if (navigator.share) await navigator.share({ title: document.title, url: location.href })
+    else {
+      await navigator.clipboard.writeText(location.href)
+      send.textContent = 'Link copied'
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') progress.textContent = 'Copy the link from the address bar. ' + desktop
+  }
+}
+
 window.cityLoadFailed = (error) => {
-  if (loader.hidden || !again.hidden) return
-  document.getElementById('bar').hidden = true
-  let message = 'The city couldn’t open. Try again or play on a computer.'
-  if (error?.type === 'webglcontextcreationerror')
-    message = 'This browser couldn’t start WebGL 2. Try again or open the game on a computer.'
-  else if (error?.type === 'webglcontextlost' || error?.message === 'City canvas unavailable')
-    message = 'Your browser ran out of room to draw the city. Close other tabs and try again.'
-  else if (!navigator.onLine || error?.target?.tagName === 'SCRIPT' || /fetch|network/i.test(error?.message))
-    message = 'The city didn’t finish downloading. Check your connection and try again.'
-  document.getElementById('progress').textContent = message
-  again.hidden = false
+  if (loader.hidden || bar.hidden) return
+  bar.hidden = true
+  const unavailable = error?.type === 'webglcontextcreationerror'
+  const interrupted = error?.type === 'interrupted'
+  const graphics = error?.type === 'webglcontextlost' || error?.message === 'City canvas unavailable'
+  const download = !navigator.onLine || error?.target?.tagName === 'SCRIPT' || /fetch|network/i.test(error?.message)
+  let message = 'The city couldn’t open.'
+  if (unavailable) message = phone ? '3D graphics aren’t available on this phone.' : 'This browser couldn’t start WebGL 2.'
+  else if (interrupted) message = 'This phone had trouble opening the 3D city.'
+  else if (graphics) message = 'Your browser couldn’t draw the city.'
+  else if (download) message = 'The city didn’t finish downloading. Check your connection and try again.'
+  progress.textContent = phone ? message + ' ' + desktop : message
+  send.hidden = !phone
+  again.hidden = phone && unavailable
 }
 again.onclick = () => location.reload()
 canvas.addEventListener('webglcontextcreationerror', window.cityLoadFailed)
@@ -21,3 +47,23 @@ canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 window.addEventListener('error', (e) => {
   if (e.target?.tagName === 'SCRIPT' || e.error) window.cityLoadFailed(e.error || e)
 }, true)
+
+function boot() {
+  if (phone) {
+    window.phoneStart = watchPhoneStart(window)
+    if (window.phoneStart.interrupted) return window.cityLoadFailed({ type: 'interrupted' })
+    // Use the actual game canvas. Three.js reuses this context, so the
+    // capability check never creates a second GPU surface or a second city.
+    let context
+    try {
+      context = canvas.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'high-performance' })
+    } catch {}
+    if (!context) return window.cityLoadFailed({ type: 'webglcontextcreationerror' })
+  }
+  const game = document.createElement('script')
+  game.type = 'module'
+  game.crossOrigin = 'anonymous'
+  game.src = document.currentScript.dataset.game
+  document.head.append(game)
+}
+boot()
