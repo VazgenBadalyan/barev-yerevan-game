@@ -40,6 +40,9 @@
 [lang='hy'] #panel .wishCard h1 {
   font-size: clamp(26px, 3.2vw, 40px);
 }
+:is([lang='hy'], [lang='ru']) #panel kbd {
+  white-space: nowrap;
+}
 @media (pointer: coarse), (max-width: 670px) {
   :is([lang='hy'], [lang='ru']) #panel .missionList header h1 {
     font-size: 27px;
