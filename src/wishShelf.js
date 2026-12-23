@@ -7,7 +7,7 @@ export const perDay = 5
 const base = 'https://barev.invalid/'
 
 // Every wish is kept as its own link, so one reader checks them all.
-function parse({ link, id, from, lock, made, photo }) {
+function parse({ link, id, from, lock, made, photo, live }) {
   try {
     const url = new URL(link, base)
     const card = readWish(url.search, url.hash)
@@ -18,6 +18,7 @@ function parse({ link, id, from, lock, made, photo }) {
       from: from === 'friend' ? 'friend' : 'mine',
       lock: typeof lock === 'string' ? lock.slice(0, 40) : '',
       made: Number(made) || 0,
+      ...(live ? { live: true } : {}),
       ...(Array.isArray(photo) && photo.length === 2 && photo.every((n) => n > 0 && n < 5000) ? { photo } : {}),
     }
   } catch {
@@ -42,7 +43,7 @@ export function wishShelf(store, now = Date.now) {
     changes++
     try {
       if (!store) return false
-      store.setItem(storageKey, JSON.stringify(kept.map((q) => ({ id: q.id, from: q.from, lock: q.lock, made: q.made, link: pack(q), photo: q.photo }))))
+      store.setItem(storageKey, JSON.stringify(kept.map((q) => ({ id: q.id, from: q.from, lock: q.lock, made: q.made, link: pack(q), photo: q.photo, live: q.live }))))
       return true
     } catch {
       return false
@@ -68,6 +69,14 @@ export function wishShelf(store, now = Date.now) {
         kept.splice(old < 0 ? 0 : old, 1)
       }
       return { card: next, stored: write() }
+    },
+    // One of yours is out for everybody. True only the first time.
+    approve(id) {
+      const q = kept.find((q) => q.id === id && q.from === 'mine' && !q.live)
+      if (!q) return false
+      q.live = true
+      write()
+      return true
     },
     remove(id) {
       const before = kept.length

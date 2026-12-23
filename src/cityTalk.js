@@ -2,7 +2,7 @@
 // bubble over your head. Somebody else's opens over the spot where they left it.
 import { nameLimit, packSpot, tidyWish, wishLimit, wishLink, wrap } from './wishLink.js'
 import { drawSay, sayBubble, sendIcon } from './sayBubble.js'
-import { local, online, shareButtons } from './shareButtons.js'
+import { local, online, shareButtons, shareMenu } from './shareButtons.js'
 import { storyYear } from './cityCards.js'
 import { shelf } from './wishShelf.js'
 import { city } from './cityWishes.js'
@@ -35,6 +35,7 @@ const icons = {
 }
 const about = 'It stays on this spot for whoever comes next. We read every message first, so leave out surnames and phone numbers.'
 const aboutPhoto = 'Only photos you may share, please. We look at each one first. The place and time hidden in the file stay on your device.'
+const everyone = 'Everyone can find it now.'
 const overHead = 2.15,
   reach = 5.5
 // Keep a last “)))” or emoji on the line of the word before it.
@@ -290,7 +291,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       a.click()
       toast('Picture saved', 2.5)
     }
-    const menu = navigator.share && navigator.canShare?.({ files: [new File([''], filename, { type: 'image/jpeg' })] })
+    const menu = shareMenu() && navigator.canShare?.({ files: [new File([''], filename, { type: 'image/jpeg' })] })
     shareButtons(find, {
       menu: menu && (() => navigator.share({ ...(sheet() ? { files: [file()] } : {}), title: 'My Yerevan', text: !online() || local() ? card.wish : letter(card, reply) })),
       what: 'my message',
@@ -345,7 +346,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     if (just) status.textContent = soon
     else if (card.lock && city.on)
       city.shown(card.id).then(
-        (shown) => spoken === now && !status.textContent && (status.textContent = shown ? 'Everyone can find it now.' : soon),
+        (shown) => spoken === now && !status.textContent && (status.textContent = shown ? everyone : soon),
         () => {},
       )
     const love = canComment(card) && heartButton(card, { own: true })
@@ -410,7 +411,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     if (find('[data-back]')) find('[data-back]').onclick = () => write(friend)
     const words = () => (answer ? letter(card, true, answer) : card.wish + '\n' + link(card))
     shareButtons(find, {
-      menu: navigator.share && (() => navigator.share({ title: 'My Yerevan', text: !online() || local() ? answer || card.wish : words() })),
+      menu: shareMenu() && (() => navigator.share({ title: 'My Yerevan', text: !online() || local() ? answer || card.wish : words() })),
       what: 'message',
       text: () => (answer ? words() : link(card)),
       copied: 'Link copied. Anyone who has it can read the message.',
@@ -515,6 +516,15 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       if (!canComment(now.card)) return write(true)
       now.asked = true
       thread.focus()
+    },
+    // A message of yours got its yes. True when its open bubble says so itself.
+    approved(id) {
+      if (mode !== 'reading' || now.card.id !== id || now.card.from !== 'mine') return false
+      const status = find('.state')
+      if (!status) return false
+      status.textContent = everyone
+      bubble.pop(0.85)
+      return true
     },
     // F waves at somebody, and gives their message a heart.
     love() {

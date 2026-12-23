@@ -2,7 +2,7 @@
 import { drawStory } from './storyPicture.js'
 import { storyLink, storyYear } from './cityCards.js'
 import { licenseLink } from './photoLicense.js'
-import { local, online, shareButtons } from './shareButtons.js'
+import { local, online, shareButtons, shareMenu } from './shareButtons.js'
 import { cardTitle } from './wishShelf.js'
 
 const pointer = () => !matchMedia('(pointer: coarse)').matches
@@ -119,7 +119,7 @@ export function showStory(panel, close, { story, frame, fresh, found, total, add
   }
   const linked = online() && !local()
   const blank = () => ({ files: [new File([''], filename, { type: 'image/jpeg' })] })
-  const menu = navigator.share && (linked || navigator.canShare?.(blank()))
+  const menu = shareMenu() && (linked || navigator.canShare?.(blank()))
   const main = shareButtons(find, {
     menu:
       menu &&

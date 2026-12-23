@@ -1,6 +1,6 @@
 // Wishes to find in the city: the first ones, written for the game, and those
-// other people left. The game asks the server once for their spots, and reads a
-// wish only when somebody opens it. Without a server the first ones still work.
+// other people left. The game asks the server for their spots when it starts and
+// again every few minutes, and reads a wish only when somebody opens it. Without a server the first ones still work.
 import firstPins from './wishPins.json' with { type: 'json' }
 import { commentId, readSpot, tidy, tidyComment, tidyWish, wishId, wishLimit } from './wishLink.js'
 
@@ -24,6 +24,7 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     reported = new Set()
   let server = '',
     pins = [],
+    listed = '[]',
     changes = 0
   async function ask(path, options = {}, patience = 10000) {
     const r = await get(server + path, { ...options, signal: AbortSignal.timeout(patience) })
@@ -51,19 +52,26 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     all: () => [...first, ...pins.filter((q) => !reported.has(q.id))],
     async open(address) {
       server = address || ''
+      await this.renew()
+    },
+    // The markers are built again only when the city really changed.
+    async renew() {
       if (!server) return
       try {
         const list = await ask('')
+        const now = JSON.stringify(list)
+        if (now === listed) return
+        listed = now
         pins = (Array.isArray(list) ? list.slice(0, 1000) : [])
           .filter(Array.isArray)
           .map(place)
           .filter((q) => q.id && q.spot)
         // On the maker's own computer the server also sends the first ones,
         // with the latest edits and those still waiting for a yes.
-        first = first.filter((q) => !pins.some((m) => m.id === q.id))
-        if (pins.length) changes++
+        first = pinned.map(place).filter((q) => !pins.some((m) => m.id === q.id))
+        changes++
       } catch {
-        // The city simply has no wishes from others this time.
+        // The city simply has no news from others this time.
       }
     },
     // One request per wish. A failed one can be tried again.

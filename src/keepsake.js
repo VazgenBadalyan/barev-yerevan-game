@@ -1,3 +1,5 @@
+import { shareMenu } from './shareButtons.js'
+
 // The trip keeps four small pictures and one panorama in memory until the
 // album opens. All five come from the player's own rendered frames.
 export function keepsake(frames, stops) {
@@ -79,7 +81,7 @@ export function openKeepsake(panel, sheet, finish) {
     a.download = filename
     a.click()
   }
-  if (navigator.share && navigator.canShare)
+  if (shareMenu() && navigator.canShare)
     sheet.toBlob(
       (blob) => {
         if (!blob) return

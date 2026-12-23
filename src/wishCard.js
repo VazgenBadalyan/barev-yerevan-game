@@ -36,6 +36,8 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     listing = false,
     news = [],
     asking = 0,
+    renewing = 180000,
+    shelved = shelf.changes,
     shot = null,
     pose = null,
     hinted = book.changes > 0
@@ -97,11 +99,19 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     banner.hidden = true
     hud.classList.remove('wishing')
   }
-  // Your own messages: ask now and then whether somebody answered.
+  // Your own messages: ask now and then whether they are out and somebody
+  // answered. One you have just written gets a closer look for half an hour.
+  const mine = () => shelf.all().filter((q) => q.from === 'mine' && q.lock)
+  const soonAgain = () => (mine().some((q) => !q.live && Date.now() - q.made < 1800000) ? 20000 : 300000)
   async function listenIn() {
-    const mine = shelf.all().filter((q) => q.from === 'mine' && q.lock)
-    if (!mine.length) return
-    news = answers.fresh(await city.news(mine.map((q) => q.id)), (id) => said.on(id).map((q) => q.id))
+    const ids = mine().map((q) => q.id)
+    if (!ids.length) return
+    const told = await city.news(ids)
+    news = answers.fresh(told, (id) => said.on(id).map((q) => q.id))
+    const out = told.map(([id]) => id).filter((id) => shelf.approve(id))
+    if (!out.length) return
+    chime()
+    if (!out.filter((id) => talk.approved(id)).length) toast('Your message is out. Everyone can find it now.', 5)
   }
   function tell() {
     // A message may have been removed since the city was asked.
@@ -301,9 +311,21 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
       talk.update(off, p)
       const free = !off && !note && !talk.mode && loading.hidden && panel.hidden && !hud.hidden && !hud.classList.contains('welcoming')
       if (free && news.length) tell()
-      if (city.on && loading.hidden && !document.hidden && performance.now() > asking) {
-        asking = performance.now() + 300000
-        listenIn().catch(() => {})
+      if (city.on && loading.hidden && !document.hidden) {
+        const time = performance.now()
+        // A message was just written or removed.
+        if (shelved !== shelf.changes) {
+          shelved = shelf.changes
+          asking = Math.min(asking, time + soonAgain())
+        }
+        if (time > asking) {
+          asking = time + soonAgain()
+          listenIn().catch(() => {})
+        }
+        if (time > renewing) {
+          renewing = time + 180000
+          city.renew()
+        }
       }
       // Let a message, the welcome or any other tip be read first.
       if (!hinted && !note && !tip.textContent && loading.hidden && !hud.classList.contains('welcoming') && markers.close?.from === 'story') {

@@ -1,7 +1,9 @@
 // Share, and what it does on each device. A phone opens its own share menu. A
-// browser without one copies the link, so the button always does something.
+// computer copies the words and the link: a Mac puts the address of the picture
+// file in front of the words, and then the link no longer opens.
 import { tally } from './counting.js'
 export const online = () => /^https?:$/.test(location.protocol)
+export const shareMenu = () => !!navigator.share && matchMedia('(pointer: coarse)').matches
 export const local = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 
 export function shareButtons(find, { menu, text, copied, what }) {

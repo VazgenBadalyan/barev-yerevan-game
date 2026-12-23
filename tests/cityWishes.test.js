@@ -39,6 +39,30 @@ test('The game asks for the spots once and for a wish only when somebody opens i
   assert.equal(asked.length, 2)
 })
 
+test('A message approved during a game appears without a reload, and a removed one leaves', async () => {
+  const other = 'w_bcdefghijk',
+    answers = { 'GET /wishes': [200, []] }
+  const { get } = server(answers)
+  const city = cityWishes(get, [['first-1', ...at]])
+  await city.open('/wishes')
+  assert.deepEqual(city.all().map((q) => q.id), ['first-1'])
+  answers['GET /wishes'] = [200, [[id, ...at], [other, ...at]]]
+  await city.renew()
+  assert.deepEqual(city.all().map((q) => q.id), ['first-1', id, other])
+  // The same answer again leaves the markers alone.
+  const before = city.changes
+  await city.renew()
+  assert.equal(city.changes, before)
+  // Without an answer the city keeps what it has.
+  delete answers['GET /wishes']
+  await city.renew()
+  assert.equal(city.all().length, 3)
+  answers['GET /wishes'] = [200, [[other, ...at]]]
+  await city.renew()
+  assert.deepEqual(city.all().map((q) => q.id), ['first-1', other])
+  assert.ok(city.changes > before)
+})
+
 test('Without a server nothing is asked and the first wishes still open', async () => {
   const { get, asked } = server({ 'GET ./notes/first.json': [200, { 'first-1': { wish: 'Խաղաղություն', also: 'Peace', name: 'Ani, Gyumri', place: 'Opera' } }] })
   const city = cityWishes(get, [['first-1', ...at], ['first-2', ...at]])

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shareButtons } from '../src/shareButtons.js'
+import { shareButtons, shareMenu } from '../src/shareButtons.js'
 
 function card({ host = 'game.example', protocol = 'https:', clipboard = true } = {}) {
   const copied = []
@@ -53,4 +53,13 @@ test('Closing the share menu says nothing, a broken one copies the link', async 
   assert.equal(find('[data-share]').textContent, 'Copied ✓')
   t.mock.timers.tick(2500)
   assert.equal(find('[data-share]').textContent, 'Share')
+})
+test('Only phones and tablets get the share menu, because a Mac breaks the link', (t) => {
+  t.after(() => delete globalThis.matchMedia)
+  const share = async () => {}
+  for (const [touch, nav, menu] of [[true, { share }, true], [false, { share }, false], [true, {}, false]]) {
+    Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true, writable: true })
+    globalThis.matchMedia = () => ({ matches: touch })
+    assert.equal(shareMenu(), menu)
+  }
 })

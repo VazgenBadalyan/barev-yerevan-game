@@ -164,16 +164,31 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
     list.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true })
     draw()
     type()
-    city.talk(card.id).then(
-      (q) => {
-        shown = q.comments
+    const ask = () =>
+      city.talk(card.id).then(
+        (q) => {
+          const same = JSON.stringify(q.comments) === JSON.stringify(shown)
+          shown = q.comments
+          if (!own.isConnected) return
+          heard?.(q)
+          if (!same) draw()
+          again()
+        },
+        // The message still reads well without them.
+        () => {},
+      )
+    // While you stand here your own comment changes as soon as it has its yes.
+    let next = 0
+    function again() {
+      clearTimeout(next)
+      next = setTimeout(() => {
         if (!own.isConnected) return
-        heard?.(q)
-        draw()
-      },
-      // The message still reads well without them.
-      () => {},
-    )
+        if (document.hidden || !together(shown, said.on(card.id)).some((q) => q.waits)) return again()
+        city.forget(card.id)
+        ask()
+      }, 20000)
+    }
+    ask()
   }
   return {
     open,

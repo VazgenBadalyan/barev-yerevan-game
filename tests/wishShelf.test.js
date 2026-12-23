@@ -21,6 +21,18 @@ test('A saved wish is still there after closing the game, with the lock to remov
   assert.equal(wishShelf(store).all().length, 0)
 })
 
+test('You hear once that your message is out, also after closing the game', () => {
+  const store = memory(),
+    s = wishShelf(store)
+  s.save({ ...card('Peace'), id: 'w_abcdefghij', lock: 'key' })
+  s.save({ ...card('Hello', { x: -6100 }), id: 'w_bcdefghijk' }, 'friend')
+  assert.equal(s.approve('w_bcdefghijk'), false)
+  assert.equal(s.approve('w_abcdefghij'), true)
+  assert.equal(s.approve('w_abcdefghij'), false)
+  assert.equal(wishShelf(store).approve('w_abcdefghij'), false)
+  assert.equal(wishShelf(store).all()[0].live, true)
+})
+
 test('Opening the same link twice keeps one card, and your own link stays yours', () => {
   const s = wishShelf(memory())
   s.save(card('From a friend'), 'friend')
