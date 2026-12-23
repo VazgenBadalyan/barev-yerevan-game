@@ -52,6 +52,7 @@
 #firstWalk .choices button {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 11px;
   min-height: 44px;
   padding: 0 14px 0 12px;
@@ -182,6 +183,17 @@
   }
   #firstWalk footer {
     display: none;
+  }
+}
+/* A phone on its side: the stick is right below, and it is easy to see. */
+@media (pointer: coarse) and (max-height: 540px) {
+  #firstWalk dl {
+    display: none;
+  }
+  #firstWalk .choices {
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
