@@ -11,8 +11,9 @@ import { telegramBot, telegramTables } from './telegram.js'
 
 const day = 86400000
 export const limits = {
-  // Many phones share one internet connection, so this is per connection.
-  perDay: 20,
+  // For one internet connection. No person writes this many, and many phones can share
+  // one. It only keeps a script from filling the waiting list for everybody.
+  perDay: 200,
   commentsPerDay: 40,
   // Nobody can fill the list forever.
   waiting: 2000,

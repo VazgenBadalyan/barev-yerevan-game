@@ -85,7 +85,6 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   function write(reply) {
     const reason = blocker()
     if (reason) return toast(reason, 3)
-    if (shelf.full) return toast('That’s enough messages for one day. Come back tomorrow.', 4)
     finish(true)
     halt()
     draft ??= { wish: '', name: myName() }

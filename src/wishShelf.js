@@ -3,7 +3,6 @@ import { readWish, wishLink } from './wishLink.js'
 
 const storageKey = 'yerevan.wishes.v1'
 export const shelfLimit = 80
-export const perDay = 5
 const base = 'https://barev.invalid/'
 
 // Every wish is kept as its own link, so one reader checks them all.
@@ -83,9 +82,6 @@ export function wishShelf(store, now = Date.now) {
       kept = kept.filter((q) => q.id !== id)
       if (kept.length < before) write()
       return kept.length < before
-    },
-    get full() {
-      return kept.filter((q) => q.from === 'mine' && now() - q.made < 86400000).length >= perDay
     },
   }
 }

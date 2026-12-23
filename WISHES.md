@@ -55,7 +55,7 @@ They are at the top of `server/wishes.js`.
 - 100 characters for a comment, 40 comments a day from one internet connection, and the newest 30 under each message.
 - One photo in a message, up to 220 KB after shrinking, 8 photos a day from one internet connection and 1,200 in the city.
 - 400 hearts a day from one internet connection.
-- 5 messages a day in one browser and 20 a day from one internet connection, because many phones share one.
+- No limit on messages in one browser. 200 a day from one internet connection, so a script cannot fill the waiting list.
 - Three different people reporting a message take it down until you check it again. For a message with a photo one report is enough.
 - At most 4 messages near one spot and 400 in the city. The choice changes every day.
 

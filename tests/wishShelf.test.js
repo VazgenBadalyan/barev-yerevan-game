@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readWish, wishLink } from '../src/wishLink.js'
-import { perDay, placeCards, shelfLimit, wishShelf } from '../src/wishShelf.js'
+import { placeCards, shelfLimit, wishShelf } from '../src/wishShelf.js'
 
 const spot = { x: -6154, z: 3770.4, yaw: 0.8, pitch: 0.1 }
 const card = (wish, at = {}) => ({ name: 'Ani', place: 'Republic Square', wish, spot: { ...spot, ...at } })
@@ -67,17 +67,10 @@ test('A link can never replace a wish that is already here', () => {
   assert.deepEqual(s.all().map((q) => [q.wish, q.from, q.lock]), [['Mine', 'mine', 'key']])
 })
 
-test('Five wishes a day are enough, and links do not count', () => {
-  let now = 1798000000000
-  const s = wishShelf(memory(), () => now)
-  for (let i = 0; i < perDay + 2; i++) s.save(card('Friend ' + i), 'friend')
-  for (let i = 0; i < perDay; i++) {
-    assert.equal(s.full, false)
-    s.save(card('Mine ' + i))
-  }
-  assert.equal(s.full, true)
-  now += 86400001
-  assert.equal(s.full, false)
+test('Somebody can write many messages in one day, and all of them stay here', () => {
+  const s = wishShelf(memory(), () => 1798000000000)
+  for (let i = 0; i < 40; i++) assert.equal(s.save(card('Mine ' + i)).stored, true)
+  assert.equal(s.all().length, 40)
 })
 
 test('A shared link keeps the name the city gave the wish', () => {
