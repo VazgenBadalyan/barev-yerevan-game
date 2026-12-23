@@ -73,6 +73,22 @@ Streets, building outlines and addresses come from [OpenStreetMap](https://www.o
 
 The characters and their stories are fictional, apart from the 2026 highlights, which link to their sources. The project is not connected to the businesses, hotels or institutions it shows.
 
+## Languages
+
+The game speaks English, and a quiet row in the pause screen offers other languages. Each one is a single file in `public/words/`, keyed by the English line, and loads only for people who use it. `npm run dev` offers every language. It also has a page where a native speaker can read and correct each line: `/drafts/armenian` and `/drafts/russian`. A released game offers a language only after it says `"ready": true`.
+
+Lines without a translation stay in English, so a new language can start small. Building notes, business names and highlights stay in English for now.
+
+## Counting visits
+
+The game counts nothing by default. The official site can count visits, time on screen, missions, highlights, messages and shares with PostHog:
+
+```
+YEREVAN_POSTHOG=phc_your_public_key YEREVAN_POSTHOG_REGION=eu npm run release
+```
+
+It uses the 2 KB in `src/counting.js` instead of PostHog's own script, and starts only after the city is open. It never sends what people write, sets no cookies and records no screens. It skips browsers that ask not to be tracked.
+
 ## Licence
 
 The code is under the [MIT licence](LICENSE). The map, music, photographs, models and artwork have their own terms. Read [ASSETS.md](ASSETS.md) before you reuse them, and see [CREDITS.md](CREDITS.md) for everyone whose work is in the game.

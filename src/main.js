@@ -12,6 +12,7 @@ import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
+import { startCounting } from './counting.js'
 import './phone.css'
 async function init() {
   await Promise.all([
@@ -117,6 +118,7 @@ async function init() {
     if (opening.open) {
       document.querySelector('#loading').hidden = true
       firstWalk(document.querySelector('#hud'))
+      startCounting({ language: document.documentElement.lang || 'en', loading: Math.round(performance.now() / 1000) })
     } else {
       document.getElementById('progress').textContent =
         'Opening the streets · ' + Math.floor(opening.done * 100) + '%'

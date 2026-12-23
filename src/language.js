@@ -1,5 +1,6 @@
 // The quiet language row in the pause screen.
 import { firstLanguage, keepLanguage, loadLanguage, speak } from './words.js'
+import { tally } from './counting.js'
 import './language.css'
 
 const names = { en: 'English', hy: 'Հայերեն', ru: 'Русский' }
@@ -42,6 +43,7 @@ export function languageButtons(panel) {
         return
       }
       keepLanguage(current)
+      tally('language chosen', { language: current })
       for (const q of buttons) q.setAttribute('aria-pressed', q.dataset.lang === current)
     }
 }

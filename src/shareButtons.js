@@ -1,9 +1,10 @@
 // Share, and what it does on each device. A phone opens its own share menu. A
 // browser without one copies the link, so the button always does something.
+import { tally } from './counting.js'
 export const online = () => /^https?:$/.test(location.protocol)
 export const local = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 
-export function shareButtons(find, { menu, text, copied }) {
+export function shareButtons(find, { menu, text, copied, what }) {
   const share = find('[data-share]'),
     copy = find('[data-link]'),
     message = find('[role=status]')
@@ -14,6 +15,7 @@ export function shareButtons(find, { menu, text, copied }) {
       const words = text()
       try {
         await navigator.clipboard.writeText(words)
+        tally('shared', { what, how: 'link' })
         message.textContent = local() ? 'Copied. The link opens on this computer until the game is online.' : copied
         button.textContent = 'Copied ✓'
         setTimeout(() => (button.textContent = label), 2500)
@@ -27,6 +29,7 @@ export function shareButtons(find, { menu, text, copied }) {
     ? async () => {
         try {
           await menu()
+          tally('shared', { what, how: 'menu' })
         } catch (e) {
           // Some browsers have the menu but refuse to open it.
           if (e.name === 'AbortError') return

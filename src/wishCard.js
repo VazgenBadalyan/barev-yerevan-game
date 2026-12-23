@@ -11,6 +11,7 @@ import { local, online } from './shareButtons.js'
 import { cityTalk } from './cityTalk.js'
 import { answers, tellNews } from './answers.js'
 import { said } from './commentShelf.js'
+import { tally } from './counting.js'
 import { daylight } from './squareShow.js'
 import { opening } from './engine.js'
 import './wishCard.css'
@@ -50,8 +51,8 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
   const label = document.createElement('i')
   label.textContent = storyYear + ' highlights'
   launch.append(label)
-  const tally = document.createElement('span')
-  launch.append(tally)
+  const score = document.createElement('span')
+  launch.append(score)
   const leave = document.createElement('button')
   leave.id = 'leaveMessage'
   leave.title = 'Celebrate, make a wish or share a memory, right where you stand'
@@ -64,7 +65,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
   finds.append(leave, launch)
   document.getElementById('travel').after(finds)
   function count() {
-    tally.textContent = found() + '/' + stories.length
+    score.textContent = found() + '/' + stories.length
     launch.setAttribute('aria-label', `${storyYear} highlights, ${found()} of ${stories.length} found`)
   }
   count()
@@ -231,6 +232,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     viewing.fresh = fresh
     count()
     if (fresh) chime()
+    tally('highlight opened', { highlight: story.id, first: fresh, found: found() })
     showStory(panel, close, {
       story,
       frame,
@@ -254,8 +256,9 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     hinted = true
     const story = await loadStory(pin.id).catch(() => null)
     if (!story) return toast('This card did not load. Check your connection.', 4)
-    book.add(story.id, story.title, story.place)
+    const fresh = book.add(story.id, story.title, story.place)
     count()
+    tally('highlight opened', { highlight: story.id, first: fresh, found: found(), link: true })
     announce({
       label: `${storyYear} highlight · ${found()} of ${stories.length}`,
       line: story.title,

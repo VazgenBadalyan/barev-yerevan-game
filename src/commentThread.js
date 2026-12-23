@@ -4,6 +4,7 @@ import { commentLimit, nameLimit, wishId } from './wishLink.js'
 import { city } from './cityWishes.js'
 import { said, together } from './commentShelf.js'
 import { sendIcon } from './sayBubble.js'
+import { tally } from './counting.js'
 import './commentThread.css'
 
 // What a writer reads until their words are approved.
@@ -113,6 +114,7 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
       try {
         const { id, lock } = await city.comment(card.id, q)
         said.save({ ...q, id, lock, on: card.id })
+        tally('answer written')
         drafts.delete(card.id)
         chime()
         if (!own.isConnected) return

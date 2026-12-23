@@ -10,6 +10,7 @@ import { canComment, commentThread, soon } from './commentThread.js'
 import { heartButton } from './hearts.js'
 import { answers } from './answers.js'
 import { bigPhoto } from './bigPhoto.js'
+import { tally } from './counting.js'
 
 // One tap puts a first line in the bubble: a memory, a feeling, a wish.
 const starters = {
@@ -199,6 +200,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     status.textContent = ''
     try {
       const { id, lock } = await city.send(mine, packSpot(spot), mine.photo?.data)
+      tally('message written', { photo: !!mine.photo, answer: !!mine.reply, place: mine.place })
       const saved = shelf.save({ ...tidyWish(mine), spot, id, lock, ...(mine.photo ? { photo: [mine.photo.wide, mine.photo.tall] } : {}) })
       draft = null
       if (mode !== 'writing') return toast('Your message is on its spot. Look for the yellow bubble.', 4)
@@ -291,6 +293,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     const menu = navigator.share && navigator.canShare?.({ files: [new File([''], filename, { type: 'image/jpeg' })] })
     shareButtons(find, {
       menu: menu && (() => navigator.share({ ...(sheet() ? { files: [file()] } : {}), title: 'My Yerevan', text: !online() || local() ? card.wish : letter(card, reply) })),
+      what: 'my message',
       text: () => letter(card, reply),
       copied: 'Copied. Paste it in your chat.',
     })
@@ -408,10 +411,12 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     const words = () => (answer ? letter(card, true, answer) : card.wish + '\n' + link(card))
     shareButtons(find, {
       menu: navigator.share && (() => navigator.share({ title: 'My Yerevan', text: !online() || local() ? answer || card.wish : words() })),
+      what: 'message',
       text: () => (answer ? words() : link(card)),
       copied: 'Link copied. Anyone who has it can read the message.',
     })
     find('[data-share]').classList.remove('primary')
+    tally('message opened')
     const love = heart
     thread.open(card, {
       heard: (q) => love?.set(q.hearts),

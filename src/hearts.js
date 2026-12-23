@@ -1,6 +1,7 @@
 // One tap says "me too". A heart has no words, so it shows at once.
 import { wishId } from './wishLink.js'
 import { city } from './cityWishes.js'
+import { tally } from './counting.js'
 
 const storageKey = 'yerevan.hearts.v1'
 export const heartIcon =
@@ -95,6 +96,7 @@ export function heartButton(card, { own, toast, chime }) {
     }
     try {
       count = (await city.heart(card.id, liked.me, on)).hearts
+      if (on) tally('heart given')
     } catch (error) {
       liked.set(card.id, !on)
       count = before

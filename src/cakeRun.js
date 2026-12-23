@@ -6,6 +6,7 @@ import { ground } from './terrain.js'
 import { pickupScene } from './cakePickup.js'
 import { chime, mealSound, nextTrack, weddingRadio, weddingSound } from './sound.js'
 import { bakery, delivery, pickup, stops } from './cakePlan.js'
+import { tally } from './counting.js'
 import './cakeRun.css'
 
 // One draw per tier. The flowers, piping, ribbons and cherries move with
@@ -216,6 +217,7 @@ export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
     mode('offer')
   }
   function start() {
+    tally('mission started', { mission: 'cake' })
     run = delivery()
     lastNote = ''
     note.replaceChildren()

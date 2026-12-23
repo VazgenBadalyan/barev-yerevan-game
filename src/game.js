@@ -15,6 +15,7 @@ import { leaveWish, wishCard } from './wishCard.js'
 import { softly } from './softly.js'
 import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook } from './missionBook.js'
+import { tally } from './counting.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
 import { discovery } from './discovery.js'
@@ -434,6 +435,11 @@ export function game(world, home) {
   const fountainField = streetSprings()
   const book = stampBook()
   const records = scoreBook()
+  const keepScore = records.record
+  records.record = (id, stars) => {
+    tally('mission finished', { mission: id, stars })
+    return keepScore(id, stars)
+  }
   let lastJob = 'cake'
   const discover = discovery(el('hud'), camera, streets, book)
   let feast = null,
@@ -462,6 +468,7 @@ export function game(world, home) {
     if (arcade.type) arcade.finish()
     coffeeShot = roomShot = sip = null
     if (id === 'water') {
+      tally('mission started', { mission: id })
       const message = trail.choose(actionName, p, atTap())
       mission()
       if (message) toast(message)
@@ -469,6 +476,7 @@ export function game(world, home) {
     }
     nav.select(null, '')
     if (id === 'khinkali') {
+      tally('mission started', { mission: id })
       action('KeyL')
       return
     }
@@ -476,6 +484,7 @@ export function game(world, home) {
     toast(q.greeting ?? (q.prompt ? 'E   ·   ' + q.prompt : 'E to order   ·   ' + q.hint), 4)
   }
   function join(q, tiers) {
+    tally('mission started', { mission: q.id })
     input.reset()
     conversation(null)
     velocity.set(0, 0, 0)

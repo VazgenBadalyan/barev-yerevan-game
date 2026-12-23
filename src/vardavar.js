@@ -6,6 +6,7 @@ import { V, camera } from './engine.js'
 import { waterFight, rounds, range, keepInside, splashRange } from './vardavarPlan.js'
 import { waterScene } from './waterScene.js'
 import { chime, splashSound } from './sound.js'
+import { tally } from './counting.js'
 
 const drop =
   '<svg viewBox="0 0 24 28" fill="currentColor" aria-hidden="true"><path d="M12 0C10 4 2 12 2 17a10 10 0 1 0 20 0C22 12 14 4 12 0Z"/><path fill="none" stroke="white" stroke-linecap="round" stroke-width="2" d="M6 16q-1 5 4 6"/></svg>'
@@ -96,6 +97,7 @@ export function createVardavar({ record, player, enter, exit, award, canvas, hel
     exit()
   }
   function start(index = 0, onFoot) {
+    if (!index) tally('mission started', { mission: 'vardavar' })
     clear()
     replies.clear()
     game = waterFight(index, lines, !!onFoot)

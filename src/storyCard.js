@@ -127,6 +127,7 @@ export function showStory(panel, close, { story, frame, fresh, found, total, add
         navigator.share(
           linked ? { title: story.title, text: story.title, url: page() } : { files: [file()], title: story.title, text: story.text },
         )),
+    what: 'highlight',
     text: page,
     copied: 'Link copied. Paste it in a chat. It opens this highlight for anyone.',
   })
