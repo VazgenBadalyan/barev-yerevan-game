@@ -40,7 +40,7 @@ import { observatoryID } from './observatory.js'
 import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { terrainTiles } from './terrainTiles.js'
-import { nextBlocks, treeBuckets, distantPavement, pavementUpgrade } from './streaming.js'
+import { nextBlocks, blockRest, treeBuckets, distantPavement, pavementUpgrade } from './streaming.js'
 import { smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
@@ -1945,7 +1945,8 @@ export function centreWorld() {
   let firstSquare = !new URLSearchParams(location.search).get('start')
   let lastSmooth = smoothGraphics,
     lastX = Infinity,
-    lastZ = Infinity
+    lastZ = Infinity,
+    rested = 0
   function create(i, j, remote) {
     const group = new T.Group()
     const items = streets.features(i, j)
@@ -2046,10 +2047,15 @@ export function centreWorld() {
     for (const slot of tiles.values()) slot.group.userData.signals?.()
     const view = camera.matrixWorld.elements
     const compact = smoothGraphics && !elevated && scene.fog.density > 0.0051
-    const missing = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare)
+    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare)
+    // The ground nearby cannot wait. Blocks further away take turns with the
+    // game, so a slower computer gets a few smooth frames after each of them.
+    const missing = firstSquare || wanted[0]?.urgent || performance.now() >= rested ? wanted : []
     firstSquare = false
+    const start = performance.now()
     for (const m of missing) create(m.i, m.j, distantPavement(m.i, m.j, size, p))
-    const upgrade = pavementUpgrade(tiles, size, p, missing.length > 0)
+    if (missing.length) rested = blockRest(start, performance.now())
+    const upgrade = pavementUpgrade(tiles, size, p, wanted.length > 0)
     if (upgrade) {
       const { i, j, ground } = upgrade
       const previous = ground.material.map

@@ -6,6 +6,7 @@ import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
 import * as T from 'three'
+import './quickGeometry.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -209,6 +210,26 @@ export async function load(progress) {
   const basis = new KTX2Loader(manager).setTranscoderPath('./basis/').detectSupport(renderer)
   const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)
   const tex = new T.TextureLoader(manager)
+  // The browser unpacks these pictures beside the game, already turned the way
+  // the graphics card wants them. Signs copy parts of the other three, so those
+  // stay ordinary pictures. Older Safari and Firefox do not turn them.
+  const version = (name) => Number(navigator.userAgent.match(name)?.[1] ?? Infinity)
+  const aside =
+    typeof createImageBitmap === 'function' && version(/Version\/(\d+)[\d.]* .*Safari/) >= 17 && version(/Firefox\/(\d+)/) >= 98
+      ? new T.ImageBitmapLoader(manager).setOptions({
+          imageOrientation: 'flipY',
+          premultiplyAlpha: 'none',
+          colorSpaceConversion: 'none',
+        })
+      : null
+  const copied = ['shops', 'dining', 'ararat']
+  async function picture(name, path) {
+    if (!aside || copied.includes(name)) return tex.loadAsync(path)
+    const t = new T.Texture(await aside.loadAsync(path))
+    t.flipY = false
+    t.needsUpdate = true
+    return t
+  }
   const files = [
     'sky',
     'yerevantsis',
@@ -244,7 +265,8 @@ export async function load(progress) {
       step()
     }),
     ...files.map(async (name) => {
-      const t = (textures[name] = await tex.loadAsync(
+      const t = (textures[name] = await picture(
+        name,
         './textures/' +
           name +
           (['yerevantsis', 'tuff', 'republic', 'shops', 'dining', 'armen'].includes(name) ? '.png' : '.jpg'),

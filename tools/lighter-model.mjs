@@ -1,0 +1,108 @@
+// Smaller copies of the models for the released site. The shapes stay exactly
+// as they are; only pictures and the way numbers are stored change.
+import sharp from 'sharp'
+
+const JSON_CHUNK = 0x4e4f534a,
+  BIN_CHUNK = 0x004e4942
+const pad = (bytes, filler) =>
+  bytes.length % 4 ? Buffer.concat([bytes, Buffer.alloc(4 - (bytes.length % 4), filler)]) : bytes
+
+function open(file) {
+  let gltf,
+    bin = Buffer.alloc(0)
+  for (let at = 12; at < file.length; ) {
+    const size = file.readUInt32LE(at),
+      chunk = file.subarray(at + 8, at + 8 + size)
+    if (file.readUInt32LE(at + 4) === JSON_CHUNK) gltf = JSON.parse(chunk)
+    else bin = chunk
+    at += 8 + size
+  }
+  return { gltf, bin }
+}
+function chunk(type, bytes) {
+  const head = Buffer.alloc(8)
+  head.writeUInt32LE(bytes.length, 0)
+  head.writeUInt32LE(type, 4)
+  return Buffer.concat([head, bytes])
+}
+
+// plain: the game paints this model itself, so its pictures are never seen.
+// side: the longest side of a picture, for phones.
+export async function lighterModel(file, { plain = false, side } = {}) {
+  const { gltf, bin } = open(file)
+  const views = gltf.bufferViews.map((view) => {
+    const place = view.extensions?.EXT_meshopt_compression ?? view
+    return bin.subarray(place.byteOffset ?? 0, (place.byteOffset ?? 0) + place.byteLength)
+  })
+  const unused = new Set()
+  if (plain) {
+    for (const image of gltf.images ?? []) unused.add(image.bufferView)
+    delete gltf.images
+    delete gltf.textures
+    delete gltf.samplers
+    gltf.materials = gltf.materials?.map(({ name }) => ({ name }))
+    const extras = /^KHR_(texture_basisu|materials_)/
+    for (const key of ['extensionsUsed', 'extensionsRequired'])
+      if (gltf[key]) gltf[key] = gltf[key].filter((q) => !extras.test(q))
+  }
+  let webp = false
+  for (const [n, image] of (gltf.images ?? []).entries()) {
+    if (image.mimeType !== 'image/jpeg') continue
+    let picture = sharp(views[image.bufferView])
+    // How shiny cloth is changes slowly across it: half the size looks the same.
+    const most = side ?? (image.name === 'orm' ? 1024 : undefined)
+    if (most) picture = picture.resize(most, most, { fit: 'inside', withoutEnlargement: true })
+    const small = await picture.webp({ quality: 92, effort: 5, smartSubsample: true }).toBuffer()
+    if (small.length >= views[image.bufferView].length) continue
+    views[image.bufferView] = small
+    image.mimeType = 'image/webp'
+    webp = true
+    for (const texture of gltf.textures)
+      if (texture.source === n) {
+        delete texture.source
+        texture.extensions = { ...texture.extensions, EXT_texture_webp: { source: n } }
+      }
+  }
+  if (webp)
+    for (const key of ['extensionsUsed', 'extensionsRequired'])
+      gltf[key] = [...new Set([...(gltf[key] ?? []), 'EXT_texture_webp'])]
+  // Point lists shorter than 65,536 need two bytes per corner instead of four.
+  const corners = new Set(gltf.meshes.flatMap((m) => m.primitives.map((p) => p.indices)))
+  for (const n of corners) {
+    const list = gltf.accessors[n]
+    if (list?.componentType !== 5125 || list.byteOffset || list.sparse) continue
+    const view = gltf.bufferViews[list.bufferView]
+    if (view.extensions || gltf.accessors.filter((q) => q.bufferView === list.bufferView).length > 1) continue
+    const bytes = views[list.bufferView],
+      short = new Uint16Array(list.count)
+    let largest = 0
+    for (let i = 0; i < list.count; i++) largest = Math.max(largest, (short[i] = bytes.readUInt32LE(i * 4)), bytes.readUInt32LE(i * 4))
+    if (largest > 65534) continue
+    list.componentType = 5123
+    views[list.bufferView] = Buffer.from(short.buffer)
+  }
+  // Pack what is left, and renumber.
+  const kept = gltf.bufferViews.map((_, i) => i).filter((i) => !unused.has(i)),
+    number = new Map(kept.map((i, k) => [i, k])),
+    packed = []
+  let end = 0
+  gltf.bufferViews = kept.map((i) => {
+    const view = gltf.bufferViews[i],
+      place = view.extensions?.EXT_meshopt_compression ?? view
+    place.byteOffset = end
+    place.byteLength = views[i].length
+    const bytes = pad(views[i], 0)
+    packed.push(bytes)
+    end += bytes.length
+    return view
+  })
+  for (const q of gltf.accessors) if (q.bufferView !== undefined) q.bufferView = number.get(q.bufferView)
+  for (const q of gltf.images ?? []) q.bufferView = number.get(q.bufferView)
+  gltf.buffers[0].byteLength = end
+  const body = [chunk(JSON_CHUNK, pad(Buffer.from(JSON.stringify(gltf)), 0x20)), chunk(BIN_CHUNK, Buffer.concat(packed))]
+  const head = Buffer.alloc(12)
+  head.write('glTF', 0)
+  head.writeUInt32LE(2, 4)
+  head.writeUInt32LE(12 + body[0].length + body[1].length, 8)
+  return Buffer.concat([head, ...body])
+}

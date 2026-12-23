@@ -7,6 +7,7 @@ import sharp from 'sharp'
 import { publicLink } from './host-url.mjs'
 import { cardPages } from './card-pages.mjs'
 import { languages } from './languages.mjs'
+import { lighterModel } from './lighter-model.mjs'
 const dir = 'release/site/'
 const read = file => readFileSync(file, 'utf8')
 const put = (name, str) => writeFileSync(dir + name, str)
@@ -40,6 +41,9 @@ if (!app.includes('id="loading"') || !app.includes('id="progress"')) throw new E
 rmSync(dir, {recursive:true, force:true})
 mkdirSync(dir, {recursive:true})
 const textures = {}
+// A phone screen cannot show pictures this large, and holding all of them at
+// once takes most of its memory. It gets the same models with smaller ones.
+const phone = {}
 let saved = 0
 for (const [folder, accepts] of Object.entries({
   nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^kentron\.json$/,
@@ -54,15 +58,35 @@ for (const [folder, accepts] of Object.entries({
     if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'mission-family.jpg'].includes(name)) continue
     const file = folder + '/' + name
     const path = base + file
-    if (folder === 'textures' && /^(republic|shops|tuff|dining|ararat|sky|yerevantsis)\./.test(name)) {
+    if (folder === 'textures' && /^(republic|shops|tuff|dining|ararat|sky|yerevantsis|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
       const output = file.replace(/\.\w+$/, '.webp')
-      const webp = await sharp(path).webp({ quality: name.startsWith('yerevantsis') ? 96 : 91, effort: 5, smartSubsample:true }).toBuffer()
+      const webp = await sharp(path).webp({ quality: name.startsWith('yerevantsis') ? 96 : /pavement|grass|asphalt/.test(name) ? 95 : 91, effort: 5, smartSubsample:true }).toBuffer()
       if (webp.length < statSync(path).size) {
         saved += statSync(path).size - webp.length
         textures[file] = './' + output
         put(output,webp)
+        // The sky fills half of a phone screen, so it keeps its full size there.
+        if (/^ararat\./.test(name)) {
+          const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
+          mkdirSync(dir + 'textures/phone', { recursive: true })
+          put(small, await sharp(path).resize(2048).webp({ quality: 91, effort: 5, smartSubsample:true }).toBuffer())
+          phone[file] = './' + small
+        }
         continue
       }
+    }
+    if (/^(aram|local-\d+|reindeer|roe-deer)\.glb$/.test(name)) {
+      // The two deer are cast in bronze in the game, so nobody sees their fur.
+      const plain = /deer/.test(name), model = readFileSync(path)
+      const light = await lighterModel(model, { plain })
+      saved += model.length - light.length
+      put(file, light)
+      if (!plain) {
+        mkdirSync(dir + 'models/phone', { recursive: true })
+        put('models/phone/' + name, await lighterModel(model, { side: 1024 }))
+        phone[file] = './models/phone/' + name
+      }
+      continue
     }
     copy(path,file)
   }
@@ -103,7 +127,8 @@ await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality
 const shared = await cardPages(dir, address, escape)
 const support = '<div id="loadHelp"><button id="again" type="button" hidden>Try again</button><a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a></div>'
 const css = '<style>#loading {padding-inline:18px}#loading #bar[hidden]+#progress{margin-top:34px;max-width:400px;justify-self:center;line-height:1.5}#loadHelp {display:flex;justify-content:center;gap:18px;align-items:center;font-size:13px;margin-top:18px;flex-wrap:wrap}#loadHelp a{color:#ffcf50;text-underline-offset:4px}#again{padding:10px 16px;border-radius:8px}</style>'
-const bootstrap = '<script>window.webTextures='+JSON.stringify(textures)+';\n'+read('web/load.js')+'\n</script>'
+const bootstrap = '<script>window.webTextures='+JSON.stringify(textures)+
+  ';\nif(Math.min(screen.width,screen.height)<600&&matchMedia("(pointer: coarse)").matches)Object.assign(window.webTextures,'+JSON.stringify(phone)+');\n'+read('web/load.js')+'\n</script>'
 put('play.html', app.replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
   .replace('</head>',css+'</head>').replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+support).replace('</body>',()=>bootstrap+'</body>'))
 const credits = read('CREDITS.md')
@@ -122,7 +147,7 @@ const sources = credits.split('\n').filter(line=>line.trim()).map(line => {
   return '<'+tag+'>'+links(line.replace(/^#+ /,'').replace(/\[([^\]]+)\]\((?!https?:)[^)]+\)/g,'$1').replaceAll('**',''))+'</'+tag+'>'
 }).join('\n')
 put('credits.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Credits · Barev, Yerevan!</title><link rel="icon" href="./sun.svg"><style>body{background:#101c2a;color:#e5eff6;max-width:48rem;padding:2rem 1.3rem;margin:auto;font:16px/1.6 system-ui;overflow-wrap:anywhere}a{color:#ffcf50}h2{line-height:1.25;margin-top:2em}nav{display:flex;flex-wrap:wrap;gap:1em}</style></head><body><nav><a href="./">← Barev, Yerevan!</a><a href="./licenses.txt">Software licenses</a><a href="./map/kentron.json" download>Map data · ODbL</a></nav><h1>Credits &amp; licenses</h1>'+sources+'</body></html>')
-for(const path of [ ...Object.values(textures), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','ararat.jpg' ])
+for(const path of [ ...Object.values(textures), ...Object.values(phone), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','ararat.jpg' ])
   if(!existsSync(dir+path))throw new Error(path)
 console.log(shared + ' card pages')
 console.log('Site built in release/site · '+(saved/1048576).toFixed(1)+' MiB saved in initial textures · '+(address||'relative URLs'))

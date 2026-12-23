@@ -4,7 +4,9 @@ import { languages } from './languages.mjs'
 const read = (p) => readFileSync('dist/' + p, 'utf8')
 let html = read('index.html')
 const js = read(html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1])
-const css = read(html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1])
+// The offline file has to carry every alphabet itself.
+const css = read(html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(/url\((?:\.\/)?([\w-]+\.woff2)\)/g, (_, name) =>
+  'url(data:font/woff2;base64,' + readFileSync('dist/assets/' + name).toString('base64') + ')')
 const types = {
   mp3: 'audio/mpeg',
   glb: 'model/gltf-binary',

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { nextBlocks, treeBuckets, streetFixtures, primeDrive } from '../src/streaming.js'
+import { nextBlocks, blockRest, treeBuckets, streetFixtures, primeDrive } from '../src/streaming.js'
 import { axleLayout, detailedCar, trafficGeometry } from '../src/trafficGeometry.js'
 import { rearTrim } from '../src/coachwork.js'
 
@@ -194,4 +194,9 @@ test('each car body reuses a single small trim mesh, with independent transforms
     assert.ok(g.boundingBox.max.z < -1.6 && g.boundingBox.min.y > 0.18)
     assert.ok(g.attributes.normal.array.every(Number.isFinite))
   }
+})
+test('far blocks leave room for a few frames, but never wait long', () => {
+  assert.equal(blockRest(100, 110), 130)
+  assert.equal(blockRest(100, 150), 250)
+  assert.equal(blockRest(0, 900), 1060)
 })

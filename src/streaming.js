@@ -31,6 +31,10 @@ export function nextBlocks(x, z, side, loaded, aheadX, aheadZ, range, prime = fa
   return queue
 }
 
+// When the next far block may be built: after about twice the time the last one
+// took. A fast computer hardly notices, and nobody waits longer than this.
+export const blockRest = (start, end, longest = 160) => end + Math.min(longest, 2 * (end - start))
+
 // Scratch buckets can be reused every time the camera crosses 7 m. Split
 // nearby trees into a few compact batches so the camera and the sunlight
 // can cull them independently, including trees behind the player.
