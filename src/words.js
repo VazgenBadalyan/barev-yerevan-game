@@ -168,18 +168,25 @@ export function keepLanguage(lang, store) {
   } catch {}
 }
 
-// The bold Armenian letters come with the page. These are the lighter ones for
-// longer texts, about 9 KB.
-const letters = { hy: ['Noto Sans Armenian', '100 650', 'U+530-58F'] }
+// Letters the heading fonts do not have, under the name every style falls back
+// to. The bold Armenian ones come with the page, so only lighter ones are added.
+const letters = {
+  hy: [['100 650', 'U+530-58F']],
+  ru: [
+    ['100 650', 'U+400-45F, U+2116'],
+    ['700', 'U+400-45F, U+2116'],
+  ],
+}
 const loaded = new Set()
 export async function loadLanguage(lang, file = (path) => './' + path) {
   const answer = await fetch(file('words/' + lang + '.json'))
   if (!answer.ok) throw new Error('No words for ' + lang)
   const { parts } = await answer.json()
-  const [family, weight, unicodeRange] = letters[lang] || []
-  if (family && !loaded.has(lang)) {
-    loaded.add(lang)
-    document.fonts.add(new FontFace(family, `url("${file(`words/${lang}.woff2`)}")`, { weight, unicodeRange, display: 'swap' }))
-  }
+  if (!loaded.has(lang))
+    for (const [weight, unicodeRange] of letters[lang] || [])
+      document.fonts.add(
+        new FontFace('Noto Sans Armenian', `url("${file(`words/${lang}.woff2`)}")`, { weight, unicodeRange, display: 'swap' }),
+      )
+  loaded.add(lang)
   return Object.assign({}, ...parts.map((q) => q.lines))
 }

@@ -26,15 +26,19 @@
   text-decoration: underline 2px var(--gold);
   text-underline-offset: 5px;
 }
-/* Armenian words are longer than the English ones these places were drawn for. */
+/* Armenian and Russian words are longer than the English ones these places
+   were drawn for. */
 [lang='hy'] #firstWalk dl {
   grid-template-columns: 68px 1fr;
 }
+[lang='ru'] #firstWalk dl {
+  grid-template-columns: 84px 1fr;
+}
 @media (pointer: coarse), (max-width: 670px) {
-  [lang='hy'] #panel .missionList header h1 {
+  :is([lang='hy'], [lang='ru']) #panel .missionList header h1 {
     font-size: 27px;
   }
-  [lang='hy'] #hud:not(.cab) #place {
+  :is([lang='hy'], [lang='ru']) #hud:not(.cab) #place {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
