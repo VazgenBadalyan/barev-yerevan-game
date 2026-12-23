@@ -869,7 +869,7 @@ article p {
 #charge {
   position: absolute;
   right: var(--pad);
-  top: calc(var(--pad) + 56px);
+  top: calc(var(--under, calc(var(--pad) + 42px)) + 14px);
   padding: 11px 15px 12px;
   background: var(--glass);
   border-radius: 10px;
@@ -929,8 +929,9 @@ article p {
     bottom: 103px;
   }
   #charge {
+    right: var(--edge, var(--pad));
     width: 124px;
-    top: calc(var(--pad) + 42px);
+    top: calc(var(--under, calc(var(--pad) + 33px)) + 9px);
     padding: 8px 9px;
   }
   #chargeText {

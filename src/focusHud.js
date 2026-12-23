@@ -10,10 +10,18 @@ export function focusHud() {
     status = el('hud')
   const action = el('cellAction')
   const ticks = Array.from({ length: capacity }, () => el('cellBar').appendChild(document.createElement('i')))
+  // The buttons at the top take one row, or several when the window is narrow.
+  const top = el('status')
+  const place = () => {
+    const under = Math.max(...Array.from(top.children, (q) => q.getBoundingClientRect().bottom))
+    if (under > 0) meter.style.setProperty('--under', Math.round(under) + 'px')
+  }
+  window.addEventListener('resize', place)
   return function display(focus, sight, speed, enabled, driving) {
     const visible = enabled && focus.active
     const aiming = enabled && focus.aiming
     reticle.hidden = !aiming
+    if (visible && meter.hidden) place()
     meter.hidden = !visible
     status.classList.toggle('focused', aiming)
     el('game').classList.toggle('focused', aiming)
