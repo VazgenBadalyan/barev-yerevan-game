@@ -3,6 +3,8 @@
 }
 #firstWalk {
   position: absolute;
+  /* In front of what people on the square say. */
+  z-index: 3;
   left: var(--pad);
   top: var(--pad);
   width: min(286px, 100vw - 2 * var(--pad));
