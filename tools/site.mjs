@@ -141,7 +141,7 @@ await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality
 const shared = await cardPages(dir, address, escape, !!counts)
 // The small inline loader can offer desktop play even when the phone
 // cannot allocate a WebGL context or the larger city bundle fails to load.
-const entry = app.match(/<script type="module" crossorigin src="(\.\/assets\/[^"]+\.js)"><\/script>/)
+const entry = app.match(/[ \t]*<script type="module" crossorigin src="(\.\/assets\/[^"]+\.js)"><\/script>/)
 if (!entry) throw new Error('Missing game entry point')
 const support = `<div id="loadHelp">
   <button id="desktopLink" type="button" hidden>Copy game link</button>

@@ -44,9 +44,6 @@ window.cityLoadFailed = (error) => {
 again.onclick = () => location.reload()
 canvas.addEventListener('webglcontextcreationerror', window.cityLoadFailed)
 canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
-window.addEventListener('error', (e) => {
-  if (e.target?.tagName === 'SCRIPT' || e.error) window.cityLoadFailed(e.error || e)
-}, true)
 
 function boot() {
   if (phone) {
@@ -64,6 +61,12 @@ function boot() {
   game.type = 'module'
   game.crossOrigin = 'anonymous'
   game.src = document.currentScript.dataset.game
+  // The host may inject optional analytics. A blocked beacon must never
+  // cancel startup, even if its error arrives before the first game frame.
+  game.onerror = window.cityLoadFailed
+  window.addEventListener('error', (event) => {
+    if (event.filename === game.src) window.cityLoadFailed(event.error || event)
+  })
   document.head.append(game)
 }
 boot()

@@ -77,7 +77,7 @@ function loader({ phone = false, gl = true, data = new Map(), share } = {}) {
   const document = {
     getElementById: id => elements[id],
     currentScript: { dataset: { game: './assets/test.js' } },
-    createElement: () => ({}),
+    createElement: tag => ({ tagName: tag.toUpperCase() }),
     head: { append: s => scripts.push(s) },
   }
   win.document = document
@@ -149,4 +149,32 @@ test('Startup distinguishes a failed drawing surface, lost WebGL context and a d
   loading.hidden = true
   win.cityLoadFailed()
   assert.equal(again.hidden, true)
+})
+
+test('A privacy blocker can reject optional scripts without stopping the city', () => {
+  for (const phone of [true, false]) {
+    const { win, scripts, bar, progress, again } = loader({ phone })
+    const blocked = new Event('error')
+    Object.defineProperty(blocked, 'target', { value: { tagName: 'SCRIPT', src: 'https://stats.example.com/beacon.js' } })
+    win.dispatchEvent(blocked)
+    win.dispatchEvent(Object.assign(new Event('error'), {
+      filename: 'https://stats.example.com/beacon.js', error: Error('Optional counter blocked'),
+    }))
+    assert.ok(!bar.hidden)
+    assert.equal(again.hidden, true)
+    const [game] = scripts
+    game.onerror({ target: game })
+    assert.equal(bar.hidden, true)
+    assert.match(progress.textContent, /downloading/)
+    assert.equal(again.hidden, false)
+  }
+})
+
+test('An exception in the game module still offers recovery', () => {
+  const { win, scripts, bar, progress } = loader({ phone: true })
+  win.dispatchEvent(Object.assign(new Event('error'), {
+    filename: scripts[0].src, error: Error('City canvas unavailable'),
+  }))
+  assert.equal(bar.hidden, true)
+  assert.match(progress.textContent, /draw the city/)
 })
