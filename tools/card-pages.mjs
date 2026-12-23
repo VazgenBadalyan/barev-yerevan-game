@@ -17,7 +17,7 @@ function photo(e, { id, photo: q }) {
 `
 }
 
-export function cardPage(card, { address, escape, cover, total }) {
+export function cardPage(card, { address, escape, cover, total, counts }) {
   const e = escape
   const about = [card.place, card.when].join(' · ')
   const base = address && new URL('cards/' + card.id + '/', address).href
@@ -46,7 +46,7 @@ export function cardPage(card, { address, escape, cover, total }) {
 ${social}
 <link rel="icon" href="../../sun.svg">
 <link rel="stylesheet" href="../card.css">
-<script src="../../phone.js" defer></script>
+<script src="../../phone.js" defer></script>${counts ? '\n<script type="module" src="../../visits.js"></script>' : ''}
 </head>
 <body>
 <header><a href="../../"><img src="../../sun.svg" alt="" width="34" height="27"> Barev, Yerevan!</a></header>
@@ -71,7 +71,7 @@ ${photo(e, card)}  <p class="more">The ${storyYear} highlights are hidden around
 `
 }
 
-export async function cardPages(dir, address, escape) {
+export async function cardPages(dir, address, escape, counts) {
   const cards = readCards()
   copyFileSync('web/card.css', dir + 'cards/card.css')
   for (const card of cards) {
@@ -79,7 +79,7 @@ export async function cardPages(dir, address, escape) {
     const cover = existsSync(picture)
     mkdirSync(dir + 'cards/' + card.id, { recursive: true })
     if (cover) copyFileSync(picture, dir + 'cards/' + card.id + '/cover.jpg')
-    writeFileSync(dir + 'cards/' + card.id + '/index.html', cardPage(card, { address, escape, cover, total: cards.length }))
+    writeFileSync(dir + 'cards/' + card.id + '/index.html', cardPage(card, { address, escape, cover, total: cards.length, counts }))
   }
   return cards.length
 }

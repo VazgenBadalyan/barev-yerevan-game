@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { counter, counting, declined, tally, timedId } from '../src/counting.js'
+import { arrival, counter, counting, declined, system, tally, timedId, trouble } from '../src/counting.js'
 import { countingPlace } from '../tools/counting.mjs'
 
 const store = () => {
@@ -97,12 +97,70 @@ test('no event carries words or names a player typed', () => {
   for (const file of readdirSync('src').filter((f) => f.endsWith('.js') && f !== 'counting.js'))
     for (const [call] of readFileSync('src/' + file, 'utf8').matchAll(/tally\('[^\n]*/g))
       assert.doesNotMatch(call, /\b(wish|words|name|text|draft|said|email|card)\b(?!:)/, file + ': ' + call)
+  // The pages around the game see shared links, which carry a message after the #.
+  assert.doesNotMatch(readFileSync('web/visits.js', 'utf8'), /\.hash\b|textContent|\.value\b/)
 })
 test('no file hides the counter behind a name of its own', () => {
   for (const file of readdirSync('src').filter((f) => f.endsWith('.js') && f !== 'counting.js')) {
     const code = readFileSync('src/' + file, 'utf8')
     if (!/tally\('/.test(code)) continue
-    assert.match(code, /import \{ tally \} from '\.\/counting\.js'/, file)
+    assert.match(code, /import \{ (\w+, )*tally \} from '\.\/counting\.js'/, file)
     assert.doesNotMatch(code, /\b(const|let|var|function)\s+tally\b|[(,]\s*tally\s*[,)=]/, file)
   }
+})
+
+test('says how somebody arrived', () => {
+  const here = 'https://yerevanbarev.com'
+  const by = (search, before = '') => arrival(search, before, here)
+  assert.equal(by('', here + '/'), 'play now')
+  assert.equal(by(''), 'game link')
+  assert.equal(by('', 'https://t.me/'), 'game link')
+  // The front page passes a shared message on, so it is the page before.
+  assert.equal(by('?start=wish&at=1,2,3,4', here + '/?start=wish&at=1,2,3,4'), 'message link')
+  assert.equal(by('?start=wish', here + '/'), 'celebrate 2027')
+  assert.equal(by('?start=card&card=la-boheme', here + '/'), 'highlight list')
+  assert.equal(by('?start=card&card=la-boheme', here + '/cards/la-boheme/'), 'highlight link')
+  assert.equal(by('?start=card&card=la-boheme'), 'highlight link')
+  assert.equal(by('?start=card', here + '/'), 'highlight search')
+  assert.equal(by('?start=vardavar', here + '/'), 'bingo')
+  assert.equal(by('?start=vardavar', 'not an address'), 'place link')
+})
+test('an error is counted without words from the page or its link', () => {
+  assert.equal(trouble(new SyntaxError('Unexpected token \'B\', "Barev papik" is not valid JSON')), 'SyntaxError: Unexpected token …, … is not valid JSON')
+  assert.equal(trouble(new Error('Failed to load https://a.am/play?start=wish#m=abc now')), 'Error: Failed to load https://a.am/play now')
+  assert.equal(trouble(undefined), 'unknown')
+  assert.ok(trouble('x'.repeat(500)).length <= 120)
+})
+test('names the browser and the system', () => {
+  const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
+  assert.deepEqual(system(ios + ' Version/18.1 Mobile/15E148 Safari/604.1'), { $browser: 'Safari', $os: 'iOS' })
+  assert.deepEqual(system(ios + ' Mobile/15E148 Instagram 350.0'), { $browser: 'Instagram', $os: 'iOS' })
+  assert.deepEqual(system('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36 Edg/140.0'), { $browser: 'Microsoft Edge', $os: 'Windows' })
+  assert.deepEqual(system(), { $browser: 'Other', $os: 'Other' })
+})
+test('smoothness and long visits', () => {
+  const { c, clock, sent } = setup()
+  c.open({})
+  c.frame(4000)
+  for (let i = 0; i < 300; i++) c.frame(20)
+  c.frame(400)
+  c.frame(9000)
+  clock.at += 5 * 60e3 + 1000
+  c.tick()
+  clock.at += 60e3
+  c.show(false)
+  const times = sent.flatMap((q) => q.batch).filter((q) => q.event === 'time in the city').map(({ properties: { seconds, fps, freezes } }) => ({ seconds, fps, freezes }))
+  assert.deepEqual(times, [{ seconds: 301, fps: 47, freezes: 1 }, { seconds: 60, fps: undefined, freezes: undefined }])
+})
+test('somebody who only saw the front page is the same person later, on their first visit', () => {
+  const keep = store()
+  const front = setup(undefined, keep)
+  front.c.add('front page opened')
+  front.c.flush()
+  const game = setup(undefined, keep)
+  game.c.open({})
+  game.c.flush()
+  const [a, b] = [front, game].map((q) => q.sent[0].batch[0].properties)
+  assert.equal(a.distinct_id, b.distinct_id)
+  assert.equal(b.visit, 1)
 })

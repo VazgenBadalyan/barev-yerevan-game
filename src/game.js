@@ -15,7 +15,7 @@ import { leaveWish, wishCard } from './wishCard.js'
 import { softly } from './softly.js'
 import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook } from './missionBook.js'
-import { tally } from './counting.js'
+import { beat, doing, tally } from './counting.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
 import { discovery } from './discovery.js'
@@ -315,11 +315,12 @@ function gate() {
   )
   return g
 }
-function record(name, t) {
+function record(race, t) {
+  tally('race finished', { race, seconds: Math.round(t) })
   let best = 0
   try {
-    best = +(localStorage.getItem('yvn-' + name) || 0)
-    if (!best || t < best) localStorage.setItem('yvn-' + name, t.toFixed(3))
+    best = +(localStorage.getItem('yvn-' + race) || 0)
+    if (!best || t < best) localStorage.setItem('yvn-' + race, t.toFixed(3))
   } catch {}
   return (!best || t < best ? 'Personal best' : 'Finished') + '  ·  ' + t.toFixed(1) + 's'
 }
@@ -468,7 +469,8 @@ export function game(world, home) {
     if (arcade.type) arcade.finish()
     coffeeShot = roomShot = sip = null
     if (id === 'water') {
-      tally('mission started', { mission: id })
+      // Pausing and resuming the trail is not a new start.
+      if (!trail.pending || actionName === 'restart') tally('mission started', { mission: id })
       const message = trail.choose(actionName, p, atTap())
       mission()
       if (message) toast(message)
@@ -476,7 +478,6 @@ export function game(world, home) {
     }
     nav.select(null, '')
     if (id === 'khinkali') {
-      tally('mission started', { mission: id })
       action('KeyL')
       return
     }
@@ -858,6 +859,8 @@ export function game(world, home) {
     if (next !== stage) {
       timer = 0
       step = 0
+      if (next === 1) tally('mission started', { mission: 'ani' })
+      if (next === 6) tally('mission finished', { mission: 'ani' })
     }
     stage = next
     const text = [
@@ -1718,6 +1721,7 @@ export function game(world, home) {
     keys.clear()
     nav.select(null, '')
     el('hud').hidden = true
+    tally('mission started', { mission: 'khinkali' })
     dinner = supper((reward) => {
       dinner = null
       keys.clear()
@@ -4178,7 +4182,10 @@ export function game(world, home) {
     fast -= dt
     wave -= dt
     if (rest.resting) quality.reset()
-    else if (quality.sample(elapsed)) resize(quality)
+    else {
+      beat(elapsed)
+      if (quality.sample(elapsed)) resize(quality)
+    }
     home.update(dt, p)
     if (home.busy) {
       keys.clear()
@@ -4493,5 +4500,27 @@ export function game(world, home) {
         body: driving ? { ...car.body } : null,
       }),
     }
+  // What people do between the missions. A look every few seconds is enough.
+  setInterval(() => {
+    if (document.hidden || opening.waiting) return
+    doing(
+      (line.active && 'ropeway') ||
+        (metro.active && 'metro') ||
+        (kino.active && 'cinema') ||
+        (rail.active && 'children’s railway') ||
+        (bike.active && 'bike') ||
+        (assembly.active && 'National Assembly') ||
+        (concert.active && 'concert') ||
+        (trip.active && 'homecoming') ||
+        (roofView && 'roof view') ||
+        (cardRoom.querySelector('.parkChess') && 'chess') ||
+        (arcade.type && 'splash game') ||
+        (pianoTime && 'piano') ||
+        (photo && 'photo mode') ||
+        (driving && !cake.active && 'driving') ||
+        (focus.aiming && 'water gun') ||
+        (show.active && 'singing fountains'),
+    )
+  }, 3000)
   requestAnimationFrame(frame)
 }

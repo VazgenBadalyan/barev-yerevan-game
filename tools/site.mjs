@@ -8,6 +8,7 @@ import { publicLink } from './host-url.mjs'
 import { cardPages } from './card-pages.mjs'
 import { languages } from './languages.mjs'
 import { lighterModel } from './lighter-model.mjs'
+import { countingSettings } from './counting.mjs'
 const dir = 'release/site/'
 const read = file => readFileSync(file, 'utf8')
 const put = (name, str) => writeFileSync(dir + name, str)
@@ -121,10 +122,19 @@ if (offered.length) {
   copy('src/words.js', 'words.js')
 }
 front = front.replace('/* languages */[]', JSON.stringify(offered))
+// The front page and the highlight pages count visits only when the game does.
+const counts = countingSettings()
+if (counts) {
+  const code = read('src/counting.js'), blank = 'import.meta.env?.COUNTING || null'
+  if (!code.includes(blank)) throw new Error('Missing counting settings')
+  put('counting.js', code.replace(blank, JSON.stringify(counts)))
+  copy('web/visits.js', 'visits.js')
+}
+front = front.replace('<!-- visits -->', counts ? '<script type="module" src="./visits.js"></script>' : '')
 put('index.html', front)
 copy('web/ararat.jpg','ararat.jpg')
 await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality:92}).toFile(dir+'cover.jpg')
-const shared = await cardPages(dir, address, escape)
+const shared = await cardPages(dir, address, escape, !!counts)
 const support = '<div id="loadHelp"><button id="again" type="button" hidden>Try again</button><a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a></div>'
 const css = '<style>#loading {padding-inline:18px}#loading #bar[hidden]+#progress{margin-top:34px;max-width:400px;justify-self:center;line-height:1.5}#loadHelp {display:flex;justify-content:center;gap:18px;align-items:center;font-size:13px;margin-top:18px;flex-wrap:wrap}#loadHelp a{color:#ffcf50;text-underline-offset:4px}#again{padding:10px 16px;border-radius:8px}</style>'
 const bootstrap = '<script>window.webTextures='+JSON.stringify(textures)+

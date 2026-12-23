@@ -14,6 +14,8 @@ window.phoneNote = (() => {
 #phone [role=status]:empty{display:none}
 #phone :focus-visible{outline:3px solid #fff;outline-offset:3px}`
   let box, status, play
+  // For the visit counts, on sites that have them.
+  const told = (detail) => dispatchEvent(new CustomEvent('phonenote', { detail }))
   const chosen = () => {
     try {
       return localStorage.getItem(key) === 'play'
@@ -38,9 +40,11 @@ window.phoneNote = (() => {
       if (navigator.share) {
         await navigator.share({ title: document.title, url })
         status.textContent = 'Done. See you on a computer!'
+        told('sent the link')
       } else {
         await navigator.clipboard.writeText(url)
         status.textContent = 'Link copied. Paste it in a message to yourself.'
+        told('sent the link')
       }
     } catch (error) {
       if (error.name !== 'AbortError') status.textContent = 'Copy the link from the address bar.'
@@ -68,6 +72,7 @@ window.phoneNote = (() => {
       } catch {
         // Private browsing: the note may come back next time.
       }
+      told('plays anyway')
       box.close()
       play()
     }
@@ -79,6 +84,7 @@ window.phoneNote = (() => {
     play = go
     status.textContent = ''
     if (!box.open) box.showModal()
+    told('shown')
   }
   document.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href]')
@@ -90,6 +96,7 @@ window.phoneNote = (() => {
     // The front page forwards shared links to the game. True when it should wait.
     hold(target) {
       if (!needed()) return false
+      this.waiting = true
       // Replace, so the back button does not land on the forwarding page.
       document.addEventListener('DOMContentLoaded', () => open(() => location.replace(target)))
       return true

@@ -60,5 +60,8 @@ test('The home page and every card page carry the note, and the site ships it', 
   assert.ok(read('web/index.html').includes('<script src="./phone.js"></script>'))
   const html = cardPage(readCards()[0], { address: '', escape: (s) => s, cover: true, total: 1 })
   assert.ok(html.includes('<script src="../../phone.js" defer></script>'))
+  // Pages count visits only on a site built with a counting key.
+  assert.ok(!html.includes('visits.js'))
+  assert.ok(cardPage(readCards()[0], { address: '', escape: (s) => s, cover: true, total: 1, counts: true }).includes('src="../../visits.js"'))
   assert.ok(read('tools/site.mjs').includes("copy('web/phone.js','phone.js')"))
 })

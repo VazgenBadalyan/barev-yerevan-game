@@ -1,6 +1,8 @@
+import { loadEnv } from 'vite'
 // Visit counting for the released site. Set YEREVAN_POSTHOG to the public
 // project key and YEREVAN_POSTHOG_REGION to eu or us when building. Without a
 // key the game counts nothing and asks no other site for anything.
+export const countingSettings = () => countingPlace({ ...loadEnv('production', process.cwd(), 'YEREVAN_'), ...process.env })
 export function countingPlace(env = process.env) {
   const key = (env.YEREVAN_POSTHOG || '').trim()
   if (!key) return null

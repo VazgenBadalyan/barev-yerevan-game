@@ -81,7 +81,7 @@ Lines without a translation stay in English, so a new language can start small. 
 
 ## Counting visits
 
-The game counts nothing by default. The official site can count visits, time on screen, missions, highlights, messages and shares with PostHog:
+The game counts nothing by default. The official site can count visits, how people arrive, time on screen, missions, highlights, messages, shares and errors with PostHog:
 
 ```
 YEREVAN_POSTHOG=phc_your_public_key YEREVAN_POSTHOG_REGION=eu npm run release
@@ -89,7 +89,7 @@ YEREVAN_POSTHOG=phc_your_public_key YEREVAN_POSTHOG_REGION=eu npm run release
 
 The two settings can also live in a file named `.env.local`, which git ignores.
 
-It uses the 2 KB in `src/counting.js` instead of PostHog's own script, and starts only after the city is open. It never sends what people write, sets no cookies and records no screens. It skips browsers that ask not to be tracked.
+It uses the few kilobytes in `src/counting.js` instead of PostHog's own script, and stays quiet until the city is open. The front page and the highlight pages use the same file, see `web/visits.js`. It never sends what people write, sets no cookies and records no screens. Each browser gets a random number, so a return can be told from a first visit. It skips browsers that ask not to be tracked.
 
 ## Licence
 

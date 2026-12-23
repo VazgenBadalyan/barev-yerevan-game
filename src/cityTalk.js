@@ -85,6 +85,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     halt()
     draft ??= { wish: '', name: myName() }
     draft.reply = !!reply
+    tally('message started', { answer: !!reply })
     mode = 'writing'
     hud.classList.add('saying')
     bubble.open(
