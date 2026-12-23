@@ -269,8 +269,8 @@ export async function load(progress) {
         })
       : null
   const copied = ['shops', 'dining', 'ararat']
-  async function picture(name, path) {
-    if (!aside || copied.includes(name)) return tex.loadAsync(path)
+  async function picture(name, path, ordinary = copied.includes(name)) {
+    if (!aside || ordinary) return tex.loadAsync(path)
     const t = new T.Texture(await aside.loadAsync(path))
     t.flipY = false
     t.needsUpdate = true
@@ -278,7 +278,11 @@ export async function load(progress) {
   }
   // Pictures inside models are stored the way the graphics card wants them.
   const upright = aside && new T.ImageBitmapLoader(manager)
-  const inside = async (path) => (upright ? new T.Texture(await upright.loadAsync(path)) : tex.loadAsync(path))
+  const inside = async (path) => {
+    const t = upright ? new T.Texture(await upright.loadAsync(path)) : await tex.loadAsync(path)
+    t.flipY = false
+    return t
+  }
   const files = [
     'sky',
     'yerevantsis',
@@ -338,7 +342,7 @@ export async function load(progress) {
             t.wrapS = t.wrapT = T.RepeatWrapping
           }
           const full = later?.[path.slice(2)]
-          if (full) small.push({ url: full, name, read: (path) => picture(name, path), textures: [t] })
+          if (full) small.push({ url: full, name, read: (path) => picture(name, path, false), textures: [t] })
           step()
         } finally {
           if (blob) URL.revokeObjectURL(url)
@@ -360,6 +364,8 @@ export async function load(progress) {
     jobs.length = 0
     basis.dispose()
   }
+  // The cinema draws the panorama on a sign, long after it was exchanged.
+  textures.panorama = textures.ararat.image
   const sky = textures.sky
   sky.mapping = T.EquirectangularReflectionMapping
   scene.environment = sky

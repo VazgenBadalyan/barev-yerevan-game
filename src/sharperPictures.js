@@ -34,6 +34,7 @@ export function exchange(texture, next) {
     texture.format = next.format
   }
   texture.source = next.source
+  texture.flipY = next.flipY
   texture.needsUpdate = true
 }
 
