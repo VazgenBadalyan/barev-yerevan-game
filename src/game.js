@@ -4149,6 +4149,10 @@ export function game(world, home) {
     }
     // Sharp is for recording, so it never rests.
     if (quality.mode !== 'Sharp' && rest.skip(now, document.hasFocus(), watching())) return
+    play(now)
+    opening.drew()
+  }
+  function play(now) {
     const elapsed = now - last
     const dt = clamp(elapsed / 1000, 0.0001, 0.055)
     last = now

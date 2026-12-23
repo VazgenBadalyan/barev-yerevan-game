@@ -16,7 +16,8 @@ export function openingView(renderer, scene, now = () => performance.now()) {
   let state = renderer.extensions.has('KHR_parallel_shader_compile') ? 'new' : 'open',
     since = 0,
     textures = [],
-    total = 1
+    total = 1,
+    drawn = false
   const programs = () => renderer.info.programs.filter((q) => !q.isReady()).length
 
   // Everything around the player, also behind the camera: reflections and the
@@ -87,8 +88,14 @@ export function openingView(renderer, scene, now = () => performance.now()) {
       submit(camera, extra)
       return true
     },
+    // Called after every pass of the game. The one that only asked for the
+    // programs has not drawn anything yet.
+    drew() {
+      if (state !== 'waiting') drawn = true
+    },
+    // There is a picture of the city now, so the loading screen may go.
     get open() {
-      return state !== 'waiting'
+      return drawn
     },
   }
 }
