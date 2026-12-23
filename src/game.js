@@ -187,6 +187,7 @@ import { hero } from './hero.js'
 import * as T from 'three'
 import {
   camera,
+  phone,
   smoothGraphics,
   vegetation,
   renderer,
@@ -425,8 +426,8 @@ export function game(world, home) {
   try {
     savedGraphics = localStorage.getItem('yerevan.graphics')
   } catch {}
-  const quality = frameBudget(savedGraphics)
-  if (quality.mode === 'Smooth') resize(quality)
+  const quality = frameBudget(savedGraphics, phone)
+  if (quality.mode === 'Smooth' || (phone && quality.mode === 'Sharp')) resize(quality)
   const fruit = markers.map((pair) => {
     let pos = hillPoint(...pair)
     return Object.assign(pos, { model: prize(pos), got: false })
@@ -4114,7 +4115,7 @@ export function game(world, home) {
       object.visible = dx * dx + dz * dz < (object.userData.flowerPatch ? 112 ** 2 : high ? 205000 : 29160)
     }
   }
-  const rest = restful(performance.now())
+  const rest = restful(performance.now(), phone)
   const prep = cityPrep(renderer, scene)
   for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'])
     addEventListener(kind, () => rest.touch(performance.now()), { capture: true, passive: true })
@@ -4123,7 +4124,7 @@ export function game(world, home) {
       keys.size ||
       stick.x ||
       stick.y ||
-      driving ||
+      (driving && (!phone || Math.abs(carSpeed) > 0.2)) ||
       speaker ||
       listening ||
       feast ||

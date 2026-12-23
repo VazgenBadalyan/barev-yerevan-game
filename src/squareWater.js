@@ -1,10 +1,11 @@
+import { phoneMirror, reflectedScenery } from './phoneScenery.js'
 import { reflectionWindow } from './reflectionWindow.js'
 import { reflectionPrep } from './reflectionPrep.js'
 import { surface } from './basin.js'
 import { evening, pulse } from './squareShow.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { scene, PI, TAU, box, cyl, mat, paint, renderer, smoothGraphics } from './engine.js'
+import { scene, PI, TAU, box, cyl, mat, paint, renderer, smoothGraphics, phone } from './engine.js'
 import { streets } from './streets.js'
 import { cityPoint, basin as centre } from './republicPlan.js'
 
@@ -20,8 +21,8 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
   const region = reflectionWindow(otherPools.length ? [rim, ...otherPools].flat() : rim, level)
   const shader = Reflector.ReflectorShader
   const water = new Reflector(new T.ShapeGeometry(shape), {
-    textureWidth: 768,
-    textureHeight: 480,
+    textureWidth: phone ? 384 : 768,
+    textureHeight: phone ? 240 : 480,
     multisample: 0,
     clipBias: 0.001,
     shader: {
@@ -79,12 +80,14 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
   water.position.set(centre.x, level, centre.z)
   water.name = lake ? 'Swan Lake' : 'Dancing fountains · reflecting pool'
   scene.add(water)
+  const refresh = phone && phoneMirror()
+  if (phone) water.camera.layers.set(reflectedScenery)
   const reflect = water.onBeforeRender
   let last = -1
   water.onBeforeRender = function (r, s, c) {
     if (c.userData?.drivePreview) return
     // Keep the small reflection target out of the main shadow pass.
-    if (time.value - last < 1 / (smoothGraphics ? 20 : 30) && time.value >= last) return
+    if (refresh ? !refresh(c, time.value) : time.value - last < 1 / (smoothGraphics ? 20 : 30) && time.value >= last) return
     const view = region.fit(c)
     if (!view) return
     last = time.value

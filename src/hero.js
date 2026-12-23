@@ -133,6 +133,7 @@ export function hero() {
   const group = new T.Group(),
     obj = new T.Group()
   group.add(obj)
+  group.userData.contactShadow = true
   scene.add(group)
   const root = new T.Group()
   root.scale.setScalar(0.969)

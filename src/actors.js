@@ -65,6 +65,7 @@ export const point = (x, z, level) => V(x, ground(x, z, level), z)
 export const dist = (p, b) => Math.hypot(p.x - b.x, p.z - b.z)
 
 export function blob(parent, w, h) {
+  parent.userData.contactShadow = true
   let s = mesh(new T.PlaneGeometry(w, h), mat.shade, 0, 0.03, 0, false, parent)
   s.rotation.x = -PI / 2
   return s

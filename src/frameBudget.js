@@ -1,15 +1,19 @@
 // Scale against the actual drawing buffer ceiling, including Retina and
 // large displays where changing the DPR cap alone might do nothing.
-export function pixelRatio(width, height, dpr, smooth, scale) {
+export function pixelRatio(width, height, dpr, smooth, scale, phone = false) {
   const max = Math.min(
     dpr,
-    smooth ? 1 : 1.5,
+    smooth ? 1 : phone ? 1.15 : 1.5,
     Math.sqrt((smooth ? 1050000 : 3100000) / Math.max(1, width * height)),
   )
   return max * scale
 }
 
-export function frameBudget(saved) {
+export function frameBudget(saved, phone = false) {
+  // A healthy capped phone delivers 30 fps. Applying the desktop thresholds
+  // would repeatedly shrink the picture even when every frame was on time.
+  const slow = phone ? 25 : 44
+  const fast = phone ? 29 : 56
   const modes = ['Auto', 'Smooth', 'Sharp']
   let mode = modes.includes(saved) ? saved : 'Auto',
     level = 0,
@@ -42,8 +46,8 @@ export function frameBudget(saved) {
       if (elapsed < 2500) return false
       const rate = (1000 * frames) / elapsed
       elapsed = frames = 0
-      stable = rate > 56 ? stable + 1 : 0
-      if (rate < 44 && level < 3) {
+      stable = rate > fast ? stable + 1 : 0
+      if (rate < slow && level < 3) {
         level++
         return true
       }

@@ -1,3 +1,4 @@
+import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
@@ -24,7 +25,7 @@ class CityScene extends T.Scene {
 }
 export const scene = new CityScene()
 export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
-const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+export const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
 export const phoneStart = window.phoneStart ?? (phone ? watchPhoneStart(window) : null)
 const recovery = phoneStart?.recovery
 const shadowSize = phone ? 1024 : 3072
@@ -65,7 +66,10 @@ export let smoothGraphics = phone
 export function resize(budget) {
   const smooth = budget?.mode === 'Smooth'
   smoothGraphics = phone || smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
-  const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, smooth || recovery, budget?.scale ?? 1)
+  const ratio = pixelRatio(
+    innerWidth, innerHeight, devicePixelRatio, smooth || recovery,
+    budget?.scale ?? 1, phone && budget?.mode !== 'Sharp',
+  )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   if (budget) {
     const side = phone ? shadowSize : smooth ? 1536 : smoothGraphics ? 2048 : shadowSize
@@ -91,7 +95,7 @@ export function paint(w, h, draw) {
   draw(context, w, h)
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
-  tex.anisotropy = 8
+  tex.anisotropy = phone ? 2 : 8
   return tex
 }
 function stoneTexture() {
@@ -130,6 +134,7 @@ sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.bias = -0.00012
 sun.shadow.normalBias = 0.033
 scene.add(sun, sun.target, hemi)
+if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera)
 scene.fog = new T.FogExp2(0xdccfca, 0.00297)
 export function sunlight(x, y, z) {
   const a = Math.round(x / 5) * 5,
@@ -287,7 +292,7 @@ export async function load(progress) {
       ))
       if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
       if (name !== 'sky') {
-        t.anisotropy = 8
+        t.anisotropy = phone ? 2 : 8
         t.wrapS = t.wrapT = T.RepeatWrapping
       }
       step()
