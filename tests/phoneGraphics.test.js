@@ -115,7 +115,7 @@ function loader({ phone = false, gl = true, data = new Map(), share, preload = f
   const win = Object.assign(new EventTarget(), { phoneTextures: { 'models/aram.glb': './models/phone/aram.glb' }, webTextures: {} })
   const scripts = [], asked = []
   const elements = {
-    loading: {}, progress: {}, bar: {},
+    loading: { classList: { add() {} } }, progress: {}, bar: {},
     game: Object.assign(new EventTarget(), { getContext: () => gl ? {} : null }),
     again: Object.assign(new EventTarget(), { hidden: true }), desktopLink: { hidden: true },
   }

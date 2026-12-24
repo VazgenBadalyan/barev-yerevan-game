@@ -64,6 +64,12 @@ if(style==10.)skinPatches=smoothstep(.57,.62,rest.y);
 warm*=skinPatches;
 if(style==6.)cloth=smoothstep(.16,.38,natural.b)*(1.-smoothstep(.616,.661,rest.y))*(1.-smoothstep(.031,.083,natural.r-natural.g));
 diffuseColor.rgb*=mix(vec3(1.),dye,cloth*(1.-warm));
+// This shirt was scanned in green. A bright one keeps its folds, not its colour.
+if(outfit<-1.5 && style==3.){
+  float shirt=smoothstep(-.036,.075,(natural.g-max(natural.r,natural.b))/max(natural.g,.01))*(1.-smoothstep(.66,.69,rest.y))*smoothstep(-.075,-.066,rest.y);
+  float folds=clamp(.27+.76*dot(natural,vec3(.29,.57,.14))/.21,.35,1.29);
+  diffuseColor.rgb=mix(diffuseColor.rgb,dye*folds,shirt);
+}
 // Keep the original weave, pocket shadows and folds under the dye.
 // Cloth follows the scan, including sleeve edges and the back of the neck.
 if(outfit>=0. && rest.y>-.066 && rest.y<.69){
