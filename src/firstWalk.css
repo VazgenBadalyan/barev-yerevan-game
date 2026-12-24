@@ -1,8 +1,8 @@
 /* First the city and a hello, then the rest of the screen. */
-#hud.welcoming > :not(.crowdReply, #firstWalk) {
+#hud.welcoming:not(.hello) > :not(.crowdReply, #firstWalk) {
   transition: opacity 0.5s;
 }
-/* What nobody sees must not take a tap either. */
+/* Gone from the first picture on. What nobody sees must not take a tap either. */
 #hud.hello > :not(.crowdReply, #touch) {
   opacity: 0;
   visibility: hidden;
