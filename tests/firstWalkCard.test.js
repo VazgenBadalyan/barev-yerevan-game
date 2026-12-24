@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { firstWalk } from '../src/firstWalk.js'
 
 // Just enough of a page for the card: what listens, what is on screen, what is kept.
-function page({ messages = true } = {}) {
+function page({ messages = true, busy = {} } = {}) {
   const kept = {}, listeners = {}, did = []
   const buttons = Object.fromEntries(['drive', 'vardavar', 'message'].map((id) => [id, { dataset: { first: id }, hidden: false }]))
   const close = {}, hovered = { on: false }
@@ -21,7 +21,7 @@ function page({ messages = true } = {}) {
   globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) }
   globalThis.document = { createElement: () => card, getElementById: () => panel }
   globalThis.window = { addEventListener: (type, use, { signal }) => { listeners[type] = use; signal.addEventListener('abort', () => delete listeners[type]) } }
-  const open = () => firstWalk(hud, { drive: () => () => did.push('drive'), vardavar: () => () => did.push('vardavar'), message: () => (messages ? () => did.push('message') : null) })
+  const open = () => firstWalk(hud, { drive: () => () => did.push('drive'), vardavar: () => () => did.push('vardavar'), message: () => (messages ? () => !busy.on && did.push('message') : null) })
   const key = (code, target = {}) => listeners.keydown?.({ code, key: code, target, preventDefault() {}, stopImmediatePropagation() {} })
   open()
   return { open, key, click: (button) => listeners.pointerdown?.({ target: { closest: () => button } }), buttons, close, panel, hovered, did, kept, get shown() { return shown } }
@@ -63,7 +63,19 @@ test('An answer starts what it says and the card never returns', () => {
   mock.timers.reset()
 })
 
-test('It steps aside for the map, the missions and other buttons, and offers a message only when there is one', () => {
+test('A choice that cannot start right now keeps the card for another try', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const busy = { on: true }
+  const q = page({ busy })
+  q.buttons.message.onclick()
+  assert.deepEqual([q.did, q.shown, q.kept], [[], true, {}], 'in the middle of a jump')
+  busy.on = false
+  q.buttons.message.onclick()
+  assert.deepEqual([q.did, q.shown], [['message'], false])
+  mock.timers.reset()
+})
+
+test('It steps aside for the map, the missions and other buttons, and offers a message only where one can be kept', () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
   const board = page()
   board.panel.hidden = false

@@ -138,7 +138,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
   }
   function start(reply) {
     dismiss()
-    talk.write(reply)
+    return talk.write(reply)
   }
   // Stand where the card was made. A highlight's picture is taken again from
   // there. A message opens in its bubble.
@@ -307,10 +307,9 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     get open() {
       return city.on
     },
-    // Opens the closest message this player has not read, or null.
-    get nearest() {
-      const next = city.on && unread()
-      return next ? () => read(next.card) : null
+    // Opens the empty bubble over the player's head, or null.
+    get write() {
+      return city.on ? () => start() : null
     },
     update(off, p) {
       talk.update(off, p)

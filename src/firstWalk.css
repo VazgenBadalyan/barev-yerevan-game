@@ -85,7 +85,7 @@
   color: #6fe0f7;
 }
 #firstWalk [data-first='message'] svg {
-  color: #a982ff;
+  color: var(--gold);
 }
 #firstWalk dl {
   display: grid;

@@ -82,9 +82,13 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     bubble.close()
   }
 
+  // false: not here or not now.
   function write(reply) {
     const reason = blocker()
-    if (reason) return toast(reason, 3)
+    if (reason) {
+      toast(reason, 3)
+      return false
+    }
     finish(true)
     halt()
     draft ??= { wish: '', name: myName() }

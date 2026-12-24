@@ -10,13 +10,13 @@ const patience = 15000
 const icons = {
   drive: '<path d="M4.6 10.4 6.3 5.900A2.300 2.300 0 0 1 8.500 4.400h7a2.300 2.300 0 0 1 2.200 1.500l1.700 4.500a2.600 2.600 0 0 1 1.900 2.500v5.300a1.300 1.300 0 0 1-1.300 1.300h-1.400a1.300 1.300 0 0 1-1.300-1.300v-.9H6.700v.9a1.300 1.300 0 0 1-1.300 1.300H4a1.300 1.300 0 0 1-1.300-1.300v-5.300a2.600 2.600 0 0 1 1.900-2.500zm2.500-.2h9.800l-1.200-3.200a.6.600 0 0 0-.6-.4H8.900a.6.600 0 0 0-.6.400zM6.300 15a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500zm11.400 0a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500z"/>',
   vardavar: '<path d="M12 2.200c3.700 4.500 6.900 8.200 6.900 12a6.900 6.900 0 0 1-13.800 0c0-3.800 3.200-7.500 6.900-12z"/>',
-  message: '<path d="M5.200 3h13.600a3.200 3.200 0 0 1 3.200 3.200v8.200a3.200 3.200 0 0 1-3.200 3.200h-6l-5 3.900a.8.800 0 0 1-1.300-.6v-3.300H5.200A3.200 3.200 0 0 1 2 14.400V6.200A3.200 3.200 0 0 1 5.200 3z"/>',
+  message: '<path fill-rule="evenodd" d="M12 .8a9.2 9.2 0 0 1 9.2 9.2c0 5.7-5 9.3-7.9 12.7a1.7 1.7 0 0 1-2.6 0C7.8 19.3 2.8 15.7 2.8 10A9.2 9.2 0 0 1 12 .8zM12 15.3l4.9-4.8a3.05 3.05 0 0 0-4.3-4.3l-.6.6-.6-.6a3.05 3.05 0 0 0-4.3 4.3z"/>',
 }
-const names = { drive: 'Drive around Yerevan', vardavar: 'Play Vardavar', message: 'Read a message nearby' }
+const names = { drive: 'Drive around Yerevan', vardavar: 'Play Vardavar', message: 'Drop a message here' }
 
 // An ordinary first arrival gets three things to begin with and the controls.
 // Every game input goes through, so the welcome never costs a move or a click.
-// choices: what each one does. A choice that is not possible yet returns null.
+// choices: what each one does. A choice that is not possible returns null.
 export function firstWalk(hud, choices) {
   if (new URLSearchParams(location.search).has('start') || location.hash || hud.hidden) return
   try {
@@ -77,14 +77,13 @@ export function firstWalk(hud, choices) {
   close.onclick = () => dismiss('closed', true)
   for (const button of card.querySelectorAll('[data-first]'))
     button.onclick = () => {
-      const act = choices[button.dataset.first]()
+      // Not now, in the middle of a jump for example. The game says why and the card waits.
+      if (choices[button.dataset.first]()?.() === false) return
       dismiss(button.dataset.first, true)
-      act?.()
     }
-  // Messages from other people arrive a moment after the city opens.
-  const message = card.querySelector('[data-first="message"]')
+  // A copy of the game without a message server has nowhere to keep one.
+  card.querySelector('[data-first="message"]').hidden = !choices.message()
   const look = () => {
-    message.hidden = !choices.message()
     // The player went for the map, the missions or something else by themselves.
     if (!panel.hidden || hud.hidden) dismiss('other')
   }

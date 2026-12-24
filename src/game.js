@@ -4548,6 +4548,6 @@ export function game(world, home) {
   return {
     drive: () => driveKentron,
     vardavar: () => () => festival.start(),
-    message: () => wishes.nearest,
+    message: () => wishes.write,
   }
 }

@@ -10,6 +10,9 @@ test('The welcome offers three things that the game can start, in every language
   assert.deepEqual(Object.keys(names), ['drive', 'vardavar', 'message'])
   const offered = read('src/game.js').split('// What the welcome offers to begin with.')[1]
   for (const id of Object.keys(names)) assert.match(offered, new RegExp(`^    ${id}: `, 'm'))
+  // It is the yellow button of the main screen, so it has the same words and does the same.
+  assert.equal(names.message, read('src/wishCard.js').match(/leaveWish = '([^']+)'/)[1])
+  assert.match(offered, /message: \(\) => wishes\.write,/)
   for (const language of ['hy', 'ru']) {
     const words = read(`public/words/${language}.json`)
     for (const line of [...Object.values(names), 'Where to first?']) {
