@@ -1,3 +1,5 @@
+import { firstMinute } from './counting.js'
+
 // Choose before allocating any canvases, even if the first frame is in landscape.
 // A narrow desktop window by itself doesn't imply a phone.
 export function isPhone(screen, coarse, touchPoints) {
@@ -20,7 +22,6 @@ export function paintSize(w, h, phone, recovery, maxSide) {
 const key = 'yerevan.opening',
   lighterKey = 'yerevan.lighter.v1',
   week = 7 * 24 * 3600e3
-export const firstMinute = 60e3
 export function watchPhoneStart(browser, now = Date.now) {
   try {
     const storage = browser.sessionStorage
@@ -52,7 +53,9 @@ export function watchPhoneStart(browser, now = Date.now) {
     browser.addEventListener('pagehide', clear, { once: true })
     // Retain the marker only for an explicit retry, never for Back or a
     // later visit in an otherwise healthy tab.
+    let settle = () => {}
     const keep = () => {
+      settle()
       mark('loading')
       browser.removeEventListener('pagehide', clear)
     }
@@ -62,10 +65,14 @@ export function watchPhoneStart(browser, now = Date.now) {
       const watch = () => (page.hidden ? clear() : mark(recovery ? 'opened lighter' : 'opened'))
       watch()
       page.addEventListener('visibilitychange', watch)
-      setTimeout(() => {
-        page.removeEventListener('visibilitychange', watch)
+      const minute = setTimeout(() => {
+        settle()
         clear()
       }, firstMinute)
+      settle = () => {
+        clearTimeout(minute)
+        page.removeEventListener('visibilitychange', watch)
+      }
     }
     browser.document.getElementById('again')?.addEventListener('click', keep, { capture: true })
     return { recovery, interrupted, clear, keep, opened }

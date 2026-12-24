@@ -188,7 +188,7 @@ if (!entry) throw new Error('Missing game entry point')
 const support = `<div id="loadHelp">
   <button id="desktopLink" type="button" hidden>Copy game link</button>
   <button id="again" type="button" hidden>Try again</button>
-  <a href="./">Back to home</a>
+  <a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a>
 </div>`
 // What people see while they wait. web/load.js picks the picture and the words.
 const waiting = '<p id="doing" aria-hidden="true">' + slides.map(([what, more], i) => `<span><b>${what}</b><small${i === slides.length - 1 ? ' id="said"' : ''}>${more}</small></span>`).join('') + '</p>'

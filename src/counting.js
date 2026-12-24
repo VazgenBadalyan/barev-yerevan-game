@@ -2,14 +2,16 @@
 // missions, highlights and messages they open. It is off unless the site was built
 // with a PostHog project key (see tools/counting.mjs). It never sends anything
 // a player wrote, and it stays out of the way until the city is open. The front
-// page uses this same file, see web/visits.js.
-import { firstMinute } from './phoneGraphics.js'
+// page uses this same file, see web/visits.js. It is published there as it is, so
+// it cannot import anything.
 
 export const counting = import.meta.env?.COUNTING || null
 const idKey = 'yerevan.visitor.v1',
   sittingKey = 'yerevan.sitting.v1',
   halfHour = 30 * 60e3,
   day = 24 * 3600e3
+// How long the city has to stand before an opening counts as a good one.
+export const firstMinute = 60e3
 
 // PostHog joins events into one sitting by an id that starts with its time.
 export function timedId(now, bytes = crypto.getRandomValues(new Uint8Array(16))) {

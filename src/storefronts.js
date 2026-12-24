@@ -4,7 +4,7 @@ import { streetSigns, streetExtras, archedDress } from './shopPlan.js'
 import { paintInteriors, shopColor, drawShop } from './dailyShops.js'
 import { elevation } from './elevation.js'
 import * as T from 'three'
-import { paint, std, textures } from './engine.js'
+import { paintNow, std, textures } from './engine.js'
 import { east, south, streets, size } from './streets.js'
 // One atlas and one batch per street tile. Passing shops are scenery, while
 // the larger terraces with tables and menus are built separately.
@@ -31,7 +31,8 @@ export function shopBatches() {
   const width = 3072,
     height = 496 + 32 * Math.ceil(signs.length / 16)
   const byTile = new Map()
-  const labels = paint(width, height, (c) => {
+  // The drawing also sorts the shops into their tiles, so it cannot wait.
+  const labels = paintNow(width, height, (c) => {
     const im = textures.shops.image
     c.fillStyle = '#fff'
     c.fillRect(0, 0, width, height)

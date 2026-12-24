@@ -100,6 +100,9 @@ test('no event carries words or names a player typed', () => {
   // The pages around the game see shared links, which carry a message after the #.
   assert.doesNotMatch(readFileSync('web/visits.js', 'utf8'), /\.hash\b|textContent|\.value\b/)
 })
+test('the counter stands alone, because the front page gets this one file as it is', () => {
+  assert.doesNotMatch(readFileSync('src/counting.js', 'utf8'), /^\s*(import|export .* from)\b|\bimport\(/m)
+})
 test('no file hides the counter behind a name of its own', () => {
   for (const file of readdirSync('src').filter((f) => f.endsWith('.js') && f !== 'counting.js')) {
     const code = readFileSync('src/' + file, 'utf8')

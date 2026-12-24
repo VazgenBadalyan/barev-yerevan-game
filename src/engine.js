@@ -476,6 +476,8 @@ export async function load(progress) {
           if (recovery && name !== 'sky') t.image = await halved(t.image)
           if (textures[name]) {
             textures[name].image = t.image
+            // The second try of unpacked() gives a picture that is not turned yet.
+            textures[name].flipY = t.flipY
             t = textures[name]
             t.needsUpdate = true
           } else textures[name] = settings(t, name)

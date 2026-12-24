@@ -491,10 +491,10 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   }
 
   // A click anywhere beside the bubble goes back to the city. Dragging only looks
-  // around, and the buttons for walking only walk.
+  // around, the buttons for walking only walk, and Comment opens the field.
   let tap = null,
     closed = -Infinity
-  const beside = (q) => q instanceof HTMLCanvasElement || (mode === 'reading' && hud.contains(q) && !q.closest('#sayBubble, #touch'))
+  const beside = (q) => q instanceof HTMLCanvasElement || (mode === 'reading' && hud.contains(q) && !q.closest('#sayBubble, #touch, #prompt'))
   addEventListener('pointerdown', (e) => {
     tap = mode && beside(e.target) ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
   })
@@ -506,6 +506,11 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     if (now) hushed.add(now.card.id)
     closed = performance.now()
     finish()
+  })
+  // Comment goes away once the field is open. The click that follows a touch would
+  // land on the city behind it and take the field away again.
+  addEventListener('touchend', (e) => {
+    if (e.cancelable && thread.typing() && e.target.closest?.('#prompt')) e.preventDefault()
   })
   root.addEventListener('click', () => {
     if (mode === 'reading') now.asked = true

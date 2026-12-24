@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { buildSync } from 'esbuild'
 import test from 'node:test'
 import vm from 'node:vm'
-import { firstMinute, isPhone, paintSize, watchPhoneStart } from '../src/phoneGraphics.js'
+import { firstMinute } from '../src/counting.js'
+import { isPhone, paintSize, watchPhoneStart } from '../src/phoneGraphics.js'
 
 test('A phone stays on its budget when rotated or connected to a pointer', () => {
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [440, 956]]) {
@@ -87,6 +88,19 @@ test('When even the lighter city does not stand, the page stops instead of openi
   const third = start()
   assert.equal(third.interrupted, true)
   assert.equal(third.recovery, false)
+})
+
+test('A phone that lost its graphics in the first minute reopens the lighter city', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session(), one = start()
+  one.opened()
+  one.keep()
+  // The page hides itself while it reloads, and the first minute may end meanwhile.
+  one.win.document.hidden = true
+  one.win.document.dispatchEvent(new Event('visibilitychange'))
+  t.mock.timers.tick(firstMinute)
+  one.win.dispatchEvent(new Event('pagehide'))
+  assert.equal(start().recovery, true)
 })
 
 test('Leaving, or a page that was put aside, is not a phone that gave up', (t) => {

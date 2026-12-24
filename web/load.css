@@ -5,7 +5,8 @@
   grid-template: auto auto auto 1fr auto auto auto auto / minmax(0, 1fr);
   place-content: stretch;
   justify-items: center;
-  padding: max(26px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+  --pad: clamp(18px, 2.5vw, 36px);
+  padding: clamp(40px, 8vh, 84px) 18px max(20px, env(safe-area-inset-bottom));
   background: #8d7f70 url(data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAAAQBQCdASogABIAPuVgpE2pJaMiMAwBIByJYwAAW+l+yQc5YhgggiNQTDh5piYPJKsAAP7e3ks3u7qs+gBmGiFlUUnY1Wq9s9qFOlS/tmfPU0ekIwH9B7GIwAHuqrelTke8deLZXTzQJcM3b6G2tfTlSO1s5t1gWBaV94S0gm03Tu2uJZZjhp71CaczdjiA6FXGaFOGf6D1HpdwAAA=) center / cover;
   backdrop-filter: none;
 }
@@ -35,11 +36,11 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(#0d1a28b3, #0d1a287a 22%, #0d1a2814 42%, #0d1a2814 60%, #0d1a2899 78%, #0d1a28de 96%);
+  background: linear-gradient(#0d1a28e6, #0d1a28c4 30%, #0d1a2870 50%, #0d1a2880 62%, #0d1a28cc 80%, #0d1a28f2);
 }
 #loading > small { grid-row: 1; font-size: 11px; font-weight: 650; letter-spacing: 0.13em; color: #dbe4ee }
-#loading > strong { grid-row: 2; font-size: clamp(64px, 9vw, 112px); margin-top: 6px }
-#loading > em { grid-row: 3; font-size: clamp(43px, 5.4vw, 66px) }
+#loading > strong { grid-row: 2; font-size: clamp(76px, 10vw, 132px); margin-top: 8px }
+#loading > em { grid-row: 3; font-size: clamp(51px, 6vw, 78px) }
 /* A few words on what there is to do, one after another. The game keeps the page
    busy for seconds, so only what browsers move on the side: transform and opacity. */
 #doing { grid-row: 5; align-self: end; display: grid; align-items: end; justify-items: center; margin: 0 0 22px; text-align: center }
@@ -68,13 +69,40 @@
 #loading #bar { grid-row: 6; width: min(320px, 78vw); height: 4px; margin: 0; border-radius: 4px; overflow: hidden }
 #loading #progress { grid-row: 7; margin: 12px 0 0; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #0d1a28 }
 #loadHelp { grid-row: 8; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 14px; flex-wrap: wrap }
-/* While the city is on its way there is nothing to press. */
-#loadHelp a { display: none; min-height: 44px; align-items: center; color: #ffcf50; text-underline-offset: 4px }
-#loading #bar[hidden] ~ #loadHelp a { display: inline-flex }
+/* The way back and the credits stay in the corners. */
+#loadHelp a {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #dce3ec;
+  line-height: 1.25;
+  text-decoration: none;
+  text-shadow: 0 1px 4px #0d1a28;
+}
+#loadHelp a:is(:hover, :focus-visible) { color: white; text-decoration: underline }
+#loading a:focus-visible { outline: 2px solid #ffcf50; outline-offset: 3px }
+#loadHelp a[href='./'] {
+  left: max(var(--pad), env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  gap: 0.6em;
+  font-weight: 550;
+}
+#loadHelp a[href='./']::before { content: '←'; font-size: 1.25em }
+#loadHelp a[href='./credits.html'] {
+  right: max(var(--pad), env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  font-size: 13px;
+}
 #loadHelp button { min-height: 44px; padding: 10px 16px; border-radius: 12px; margin-top: 14px }
 #loading #desktopLink { background: #ffcf50; color: #101c2a; font-weight: 750 }
 #loading #bar[hidden] ~ #doing { display: none }
 #loading #bar[hidden] + #progress { max-width: 360px; text-wrap: balance; line-height: 1.5 }
+/* The corners share a line with the bottom of the page only where there is room. */
+@media (max-width: 680px) {
+  #loading { padding-top: calc(max(12px, env(safe-area-inset-top)) + 60px); padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 50px) }
+  #loading > strong { font-size: clamp(76px, 22vw, 112px) }
+}
 @media (max-height: 520px) {
   #loading { padding-top: 12px; padding-bottom: 14px }
   #loading > small { display: none }
