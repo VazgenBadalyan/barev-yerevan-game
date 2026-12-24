@@ -8,7 +8,7 @@ import innerCourtPlans from './innerCourtPlans.json' with { type: 'json' }
 import earlierRoofs from './earlierRoofs.json' with { type: 'json' }
 import { roofObservation } from './roofSurvey.js'
 import { floorPlan, pedestrianRoutes } from './footwayPlan.js'
-import { passagePlans, beneath, ceilingHit } from './passagePlan.js'
+import { passagePlans, narrowPassage, beneath, ceilingHit } from './passagePlan.js'
 import { yardUse, planYardUse } from './yardUsePlan.js'
 import { fitReviewedStoreys } from './reviewedStoreys.js'
 import { fitRecordedLevels } from './roofLevelPlan.js'
@@ -633,6 +633,7 @@ export function makeNetwork(data) {
     fitCampus(profile, id, c, pts, actual)
     const building = { id, h: actual, pts, profile, type: 'block' }
     const siteKey = id + ',' + c[0] + ',' + c[1]
+    narrowPassage(building, siteKey)
     // The narrow cinema wing is suspended over a drive. Its outer wall
     // can be seen from the courtyard walk, not from below the seats.
     if (siteKey === '260281399,2090,3670') building.courtOnly = true

@@ -25,6 +25,7 @@ import {
   updateLights,
 } from './streetLighting.js'
 import { vegetation, treeHeight } from './vegetation.js'
+import { pitGround } from './cascadePitPlan.js'
 import { bindCover, coverGLSL, surfaceGLSL, paintSurfaces } from './groundCover.js'
 import { ringPaving } from './ringPlan.js'
 import { vinePaving } from './vineCourtPlan.js'
@@ -257,6 +258,12 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         c.fill()
       }
     paintSurfaces(c, items, false)
+    if (x < east + 118 && x + size > east - 9 && z < south - 878 && z + size > south - 1018) {
+      // Weeds and soil in the unfinished pit at the top of the Cascade.
+      trace(c, pitGround.map(([u, v]) => ({ x: east + u, z: south + v })), true)
+      c.fillStyle = '#04a030'
+      c.fill()
+    }
     for (const f of items)
       if (f.type === 'park' && f.w === 2) {
         trace(c, f.pts, true)

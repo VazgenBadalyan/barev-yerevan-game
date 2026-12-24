@@ -37,10 +37,13 @@ export const surfaceGLSL = `
    float field=smoothstep(2.4,3.4,marker);
    float value=ndvi+breakup*.224-.16*campus;
    value=mix(value,.244+ndvi*.37+breakup*.296,field);
-   float soil=smoothstep(.105,.307,value+.074*park);
+   // Overgrown building ground: broken soil and weeds, no paving at all.
+   float wild=1.-smoothstep(.002,.006,base.r);
+   value=mix(value,.27+breakup*.58,wild);
+   float soil=max(wild,smoothstep(.105,.307,value+.074*park));
    float leaf=smoothstep(.284,.557,value+.076*park);
    vec3 court=vec3(.372,.349,.313)*clamp(detail*vec3(1.11,1.22,1.48),.48,1.61);
-   vec3 earth=vec3(.315,.244,.147)*clamp(dust*vec3(5.81,7.46,14.73),.51,1.51);
+   vec3 earth=vec3(.315,.244,.147)*clamp(dust*vec3(5.81,7.46,14.73),.51,1.51)*mix(vec3(1.),vec3(.58,.63,.74),wild);
    vec3 meadow=mix(vec3(.239,.238,.099),vec3(.109,.192,.061),smoothstep(.36,.66,ndvi));
    vec3 turf=meadow*clamp(grass*vec3(2.95,4.02,7.83),.42,1.75);
    diffuseColor.rgb=mix(mix(court,earth,soil),turf,leaf);
@@ -51,7 +54,9 @@ export const surfaceGLSL = `
  }
 `
 
-const colors = { lot: '#797b80', walk: '#b1a99f', court: '#958276', gravel: '#ad997e', campus: '#4e9423' }
+// Mapped gravel is mostly bare hillside. The satellite index decides between
+// dry earth and grass there. Paving stones would look like unfinished ground.
+const colors = { lot: '#797b80', walk: '#b1a99f', court: '#958276', gravel: '#169f68', campus: '#4e9423' }
 export function paintSurfaces(c, items, campus) {
   c.save()
   for (const f of items) {

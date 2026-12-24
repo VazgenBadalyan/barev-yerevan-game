@@ -148,7 +148,7 @@ test('Valleys, hips and adjoining sheet repairs cover each mapped roof exactly o
           return v + p.x * q.z - p.z * q.x
         }, 0),
       )
-    const area = areaOf(b.pts) - (b.courts || []).reduce((v, c) => v + areaOf(c.pts), 0)
+    const area = areaOf(b.roofPts ?? b.pts) - (b.courts || []).reduce((v, c) => v + areaOf(c.pts), 0)
     let sum = 0
     for (let i = 0; i < tri.length; i += 3) {
       const [a, c, d] = tri.slice(i, i + 3).map((j) => j * 3)

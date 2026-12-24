@@ -1,6 +1,7 @@
 import { amiryanHome } from './amiryanHomes.js'
 import { ringFront } from './ringFronts.js'
 import { oldHanra } from './hanraFronts.js'
+import { hanra67 } from './hanra67.js'
 // Use the same batches as the tuff shells. Narrow seams between two parts
 // of one building get the cornice and coursing without a duplicated entry.
 const rail = 0x383638,
@@ -222,6 +223,7 @@ export function kingFront(q, w, h, stores, t) {
   if (q.ring && ringFront(q, w, h, stores, t)) return
   if (q.hanra && q.primary && ['income', 'governor', 'historic'].includes(q.type))
     return oldHanra(q, w, h, stores, t)
+  if (q.type === 'mosaic' || q.type === 'plaster') return hanra67(q, w, h, stores, t)
   if (q.type === 'film') return academy(q, w, h, t)
   if (q.type === 'music') return college(q, w, h, stores, t)
   const base = q.type === 'tavern' && q.k === 9 ? 3.73 : street(q, w, h, stores, t)

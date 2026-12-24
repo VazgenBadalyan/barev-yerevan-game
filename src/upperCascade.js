@@ -2,6 +2,7 @@ import { box, orb, mat, solid, label, decal, PI } from './engine.js'
 import { hill } from './sites.js'
 import { travertine } from './cascadeArt.js'
 import { elevation } from './elevation.js'
+import { buildPit } from './cascadePit.js'
 import { walks, deck, deckHeight as H, shaft, summitHeight as top } from './monumentWalk.js'
 
 // The museum is rotated a little west of the observation deck. Convert
@@ -130,62 +131,16 @@ function section(q, i) {
   }
 }
 function works() {
-  // The centre is deliberately incomplete, with bare beams, lift cores,
-  // shoring and a tower crane behind the fenced-off fifth landing.
-  const stone = travertine()
-  for (let k = -4; k <= 4; k++) {
-    for (let j = 0; j < 6; j++) {
-      const x = 59 + k * 7,
-        z = -906 - j * 15,
-        base = elevation(x - 6000, z + 3000)
-      const y = 79 + j * 2.3 + (k % 3) * 0.32
-      block(stone, x, (y + base) / 2 - 0.22, z, 1.24, Math.max(0.51, y - base + 0.44), 1.51, 0, 0, 0x827c73)
-      for (let r = -1; r <= 1; r++) block(0x713e2c, x + r * 0.36, y + 0.64, z, 0.053, 1.31, 0.058)
-      if (j > 1 || k > 0) block(0x897d70, x, y - 0.34, z, 7.13, 0.62, 1.16)
-      if (j > 2 && k % 2) block(0x918573, x, y - 1.31, z + 7.41, 1.26, 0.74, 15.36, 0, 0.157)
-    }
-  }
-  for (let i = 0; i < 112; i++) {
-    const x = 4 + ((i * 37) % 99),
-      z = -889 - ((i * 19) % 103),
-      base = elevation(x - 6000, z + 3000),
-      p = local(x, z)
-    orb(
-      [0x93775a, 0xad967a, 0x928676, 0x625635][i % 4],
-      p.x,
-      base - 0.18,
-      p.z,
-      2 + (i % 6),
-      1.2 + (i % 3),
-      2.9,
-      null,
-      0.21,
-      i,
-      0.08,
-      false,
-    )
-  }
-  // A few sun-bleached banks of dry grass around the pit, leaving
-  // the building pad, the road and the plinths visible.
-  for (let i = 0; i < 88; i++) {
-    const x = i % 2 ? 8 + (i % 13) : 102 + (i % 11),
-      z = -890 - ((i * 11) % 102)
-    const u = local(x, z)
-    orb(
-      i % 3 === 0 ? 0x87733d : 0x756d37,
-      u.x,
-      elevation(x - 6000, z + 3000) - 0.135,
-      u.z,
-      1.1 + (i % 3),
-      0.79 + (i % 4) * 0.217,
-      1.43,
-      null,
-      0.1,
-      i,
-      0.09,
-      false,
-    )
-  }
+  // The centre is unfinished in the real city too. The poured walls, bars
+  // and weeds come from cascadePit.js. A tower crane stands over them.
+  buildPit({
+    block,
+    fence,
+    stone(tint, x, y, z, w, h, d, turn) {
+      const p = local(x, z)
+      orb(tint, p.x, y, p.z, w, h, d, null, turn * 0.7, turn * 1.9, turn * 0.31, false)
+    },
+  })
   const rust = 0xac5925
   for (const k of [-1, 1]) {
     block(rust, 96 + k * 0.66, 91, -964, 0.14, 29, 0.146)

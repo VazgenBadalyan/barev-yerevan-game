@@ -2,10 +2,12 @@
 // for a vault, a stone surround, a balcony or its underside.
 import { passageStyle } from './passageSides.js'
 import { archFactor, mixPoint } from './passagePlan.js'
-import { band, balustrade, casement, ledge, linen, opening, row, sides } from './amiryanStone.js'
+import { mosaic } from './hanra67.js'
+import { band, balustrade, casement, iron, ledge, linen, opening, row, sides } from './amiryanStone.js'
 const colours = {
   ochre: 0xe4ad70,
   cream: 0xefe1c5,
+  plaster: 0xe4e0d5,
   sand: 0xe2cd9d,
   red: 0xad7969,
   rose: 0xbd8a75,
@@ -120,6 +122,35 @@ function edgeStones(f, q, paint, low) {
     }
   }
 }
+// Hanrapetutyan 67. One window with an iron grille, a tin hood and an air
+// conditioner stands above the narrow, single-storey gateway on each floor.
+function flatsOver(f, q, show) {
+  const { peak, top } = q,
+    w = f.width
+  const step = (top - peak - 0.3) / 3
+  for (let i = 0; i < 3; i++) {
+    const y = peak + 0.24 + i * step,
+      l = Math.min(2.5, w * 0.6),
+      h = Math.min(1.62, step - 1.14)
+    casement(f, 0, y + 0.74, l, h, 0.06, q.id + i, show && i !== 2 ? 0x8a6242 : linen)
+    if (!show) continue
+    ledge(f, 0, y + h + 0.94, 0.42, l + 0.36, 0.07, 0.4, 0x6d3f33)
+    if (!i) {
+      row(13, l, (x) => band(f, x, y + 0.74 + h / 2, 0.3, 0.026, h, iron))
+      for (const t of [0.05, 0.5, 0.95]) band(f, 0, y + 0.74 + h * t, 0.305, l, 0.04, iron)
+    }
+    if (i < 2) {
+      ledge(f, -l * 0.33, y + 0.36, 0.42, 0.82, 0.56, 0.38, 0xe9e7e0)
+      band(f, -l * 0.33 - 0.1, y + 0.36, 0.43, 0.42, 0.42, 0x4a4a49)
+    }
+  }
+  if (!show) return
+  // The raised arm of the car barrier, clear of the drive.
+  const x = -w / 2 + 0.2
+  ledge(f, x, q.grade + 0.5, 0.42, 0.26, 1.02, 0.24, 0xd7a93a)
+  ledge(f, x, q.grade + 2.4, 0.36, 0.09, 2.9, 0.08, 0xf2eee3)
+  for (let j = 0; j < 5; j++) band(f, x, q.grade + 1.2 + j * 0.6, 0.37, 0.094, 0.28, 0xb3392f)
+}
 function endWall(b, q, side, tint, kind) {
   const [a, c, d, e] = q.pts
   const [start, end] = side ? [d, e] : [a, c]
@@ -130,16 +161,18 @@ function endWall(b, q, side, tint, kind) {
     observed = passageStyle(q.id),
     paint = show
       ? (observed?.[0] ??
-        (q.id === 218703447 || form === 'monumental' || form === 'infill' || form === 'fan'
+        (q.id === 218703447 || form === 'monumental' || form === 'infill' || form === 'fan' || form === 'plaster'
           ? colours[form]
           : tint))
       : tint
   if (show && observed) kind = 1
+  if (form === 'plaster') kind = 21
   const accent = form === 'ochre' ? 0x655f5b : form === 'slate' ? 0x575957 : paint
   f.panel(0, peak + 0.203, top, 0, w + 0.03, paint, kind)
   edgeStones(f, q, accent, kind)
   ledge(f, 0, top - 0.103, 0.323, w + 0.025, 0.207, 0.324, 0xc6a68c)
   band(f, 0, top - 0.326, 0.091, w, 0.139, 0x896f5f)
+  if (form === 'plaster') return flatsOver(f, q, show)
   if (form === 'radio' && show) {
     const mid = (top + peak) * 0.5
     for (const s of sides) {
@@ -250,6 +283,19 @@ export function passageWall(b, f, wall, tint, kind, top, base) {
   f.panel(0, base - 0.72, q.spring + 0.064, 0.016, w, paint, kind, 0.51)
   f.panel(0, base - 0.29, base + 0.621, 0.047, w, inside, 22, 0.84)
   band(f, 0, base + 0.641, 0.074, w, 0.117, 0xb69a7d)
+  if (q.form === 'plaster') {
+    // Children's colours along the wall under the mosaic wing.
+    if (!owner) mosaic((...args) => f.quad(...args), 0, base + 0.8, base + 2.9, w * 0.72, 0.085, 23, 0.7)
+    if (!owner) return
+    vault(b, q, 0xb9b3a6)
+    // The surveyed roof stops at the wide gap. Cover the strip up to the wall.
+    const [a, c, d, e] = q.pts,
+      out = (p, r) => mixPoint(r, p, 1 + 1.35 / Math.hypot(p.x - r.x, p.z - r.z))
+    b.frame(0, 0).quad([out(a, c), c, d, out(e, d)].map((p) => xyz(p, q.top + 0.02)), 21, 0x797372)
+    endWall(b, q, 0, tint, kind)
+    endWall(b, q, 1, tint, kind)
+    return
+  }
   const pillars = Math.max(2, Math.round(w / 5.14))
   row(pillars, w, (u) => {
     ledge(f, u, (q.spring + base) / 2, 0.096, 0.271, q.spring - base + 0.22, 0.086, paint, kind)
