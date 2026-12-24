@@ -97,7 +97,7 @@ import { courtView } from './abovyanCourt.js'
 import { inSarian, studioDoor, saryanFloor, stairVisit, oldPost } from './saryanPlan.js'
 import { inZoravor, churchWalk, pushkin, zoravor } from './pushkinPlan.js'
 import { zoravorCandle, flicker } from './zoravor.js'
-import { primeDrive } from './streaming.js'
+import { driveParts, driveView, primeDrive } from './streaming.js'
 import { restful } from './rest.js'
 import { cityPrep } from './cityPrep.js'
 import { frameBudget } from './frameBudget.js'
@@ -3780,6 +3780,8 @@ export function game(world, home) {
   let last = performance.now()
   const arrival = new URLSearchParams(location.search).get('start')
   let prepareDrive = !arrival
+  const driveRoad = () => streets.nearest(overlook.x, overlook.z, true)
+  const firstDrive = () => prepareDrive && !driving && nearSquare(p) && { cars: driveParts(cityCar, cab), view: driveView(camera, driveRoad()) }
   el('changeTime').onclick = () => action('KeyZ')
   if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
@@ -4435,12 +4437,11 @@ export function game(world, home) {
       player.group.visible = false
       renderer.render(scene, camera)
       player.group.visible = visible
-    } else if (opening.hold(camera, prepareDrive ? [cityCar.group, cab?.obj].filter(Boolean) : [])) return
+    } else if (opening.hold(camera, firstDrive)) return
     else renderer.render(scene, camera)
     if (prepareDrive) {
       prepareDrive = false
-      if (!driving && nearSquare(p))
-        primeDrive(renderer, scene, camera, cityCar, streets.nearest(overlook.x, overlook.z, true), cab)
+      if (!driving && nearSquare(p)) primeDrive(renderer, scene, camera, cityCar, driveRoad(), cab)
     }
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
     else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())

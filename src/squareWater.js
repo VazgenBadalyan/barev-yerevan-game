@@ -1,3 +1,4 @@
+import { mirrorReach } from './mirrorReach.js'
 import { phoneMirror, reflectedScenery } from './phoneScenery.js'
 import { reflectionWindow } from './reflectionWindow.js'
 import { reflectionPrep } from './reflectionPrep.js'
@@ -9,6 +10,7 @@ import { scene, PI, TAU, box, cyl, mat, paint, renderer, smoothGraphics, phone }
 import { streets } from './streets.js'
 import { cityPoint, basin as centre } from './republicPlan.js'
 
+const within = mirrorReach(scene)
 export function reflectingSurface(time, centre, rim, lake = false, otherPools = []) {
   // Share one reflection pass across coplanar basins.
   const shape = [rim, ...otherPools].map(
@@ -96,7 +98,7 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
     const update = s.matrixWorldAutoUpdate
     try {
       s.matrixWorldAutoUpdate = false
-      reflect.call(this, r, s, view)
+      within(c, () => reflect.call(this, r, s, view))
     } finally {
       s.matrixWorldAutoUpdate = update
     }

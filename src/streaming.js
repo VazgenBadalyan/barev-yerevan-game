@@ -92,33 +92,46 @@ export function streetFixtures(scene, candidates) {
   }
 }
 
-// At Republic Square the first driving view looks almost directly behind
-// the starting camera. Exercise the same on-screen materials and geometry
-// while the title screen covers the canvas. Never move a live vehicle,
-// change a mission, play audio or run a second physics tick.
-export function primeDrive(renderer, scene, camera, car, road, taxi) {
+// The cars of that first driving view, up close and as part of the traffic, so
+// their programs can be made side by side with those of the city.
+export function driveParts(car, taxi) {
+  car.detail(0)
+  const parts = [car.group.clone()]
+  parts[0].visible = true
+  if (taxi) {
+    taxi.detail(0)
+    parts.push(taxi.obj.clone())
+    taxi.detail(Infinity)
+    parts.push(taxi.obj.clone())
+    taxi.detail(0)
+  }
+  return parts
+}
+
+export function driveView(camera, { x, z, yaw }) {
   const view = camera.clone()
-  const { x, z, yaw } = road
   view.position.set(x - 6.56 * Math.sin(yaw), 2.98, z + 6.56 * Math.cos(yaw))
   view.rotation.set(-0.176, -yaw, 0, 'YXZ')
   view.fov = 67
   view.updateProjectionMatrix()
   view.updateMatrixWorld()
   view.userData.drivePreview = true
-  car.detail(0)
-  const preview = car.group.clone()
-  preview.visible = true
+  return view
+}
+
+// At Republic Square the first driving view looks almost directly behind
+// the starting camera. Exercise the same on-screen materials and geometry
+// while the title screen covers the canvas. Never move a live vehicle,
+// change a mission, play audio or run a second physics tick.
+export function primeDrive(renderer, scene, camera, car, road, taxi) {
+  const { x, z, yaw } = road
+  const view = driveView(camera, road)
+  const [preview, ...cabs] = driveParts(car, taxi)
   preview.rotation.set(0, Math.PI - yaw, 0, 'YXZ')
   preview.position.set(x, 0.008, z)
   // The two taxi materials apply the door wrap in different coordinate
   // systems. Prepare both before a traffic lane comes around the corner.
-  if (taxi) {
-    taxi.detail(0)
-    preview.add(taxi.obj.clone())
-    taxi.detail(Infinity)
-    preview.add(taxi.obj.clone())
-    taxi.detail(0)
-  }
+  if (cabs.length) preview.add(...cabs)
   scene.add(preview)
   const auto = renderer.shadowMap.autoUpdate,
     scissor = renderer.getScissorTest()
