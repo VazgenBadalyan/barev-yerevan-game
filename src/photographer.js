@@ -122,7 +122,8 @@ export function coarsePortrait(index) {
   return outer
 }
 
-export function fitPhotographer(rig, url) {
+// On a phone his figure can come later than his portrait. There is nothing to cut before that.
+export function fitPhotographer(rig, url, whenHere = (use) => use()) {
   const body = rig.group.getObjectByProperty('isSkinnedMesh', true)
   rig.group.name = 'Pavel'
   linen(rig, body)
@@ -177,7 +178,7 @@ export function fitPhotographer(rig, url) {
     head.add(lod)
     eyes(head, rig.expression, 5, 18)
     // Never expose the cut neck before the optional texture is ready.
-    body.geometry = cameraTorso(body.geometry)
+    whenHere(() => (body.geometry = cameraTorso(body.geometry)))
     rig.bones.Head.add(head)
   })
   portrait.colorSpace = T.SRGBColorSpace
