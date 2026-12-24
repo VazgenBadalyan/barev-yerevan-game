@@ -103,6 +103,17 @@ test('A phone that lost its graphics in the first minute reopens the lighter cit
   assert.equal(start().recovery, true)
 })
 
+test('A phone with trouble last week gets a second quiet try too, and then the page stops', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session()
+  start().opened()
+  const lighter = start()
+  lighter.opened()
+  t.mock.timers.tick(firstMinute)
+  // Days later the phone closes the page twice while the city is on its way.
+  assert.deepEqual([start(), start(), start()].map((q) => [q.recovery, q.interrupted]), [[true, false], [true, false], [false, true]])
+})
+
 test('Leaving, or a page that was put aside, is not a phone that gave up', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   for (const leave of [
