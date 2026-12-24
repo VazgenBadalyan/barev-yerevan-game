@@ -56,3 +56,18 @@ test('A reflection that fails leaves the city as it was', () => {
   assert.throws(() => mirrorReach(scene)(camera, () => { throw Error('lost') }), /lost/)
   assert.equal(far.visible, true)
 })
+
+test('Somebody who suddenly stands nearby is in the water at once', () => {
+  const { scene, camera, at } = city(), walker = at(2000), far = at(7000)
+  scene.updateMatrixWorld()
+  const within = mirrorReach(scene, () => 0)
+  const shown = () => {
+    let seen
+    within(camera, () => (seen = [walker.visible, far.visible]))
+    return seen
+  }
+  assert.deepEqual(shown(), [false, false])
+  walker.position.x = 10
+  scene.updateMatrixWorld()
+  assert.deepEqual(shown(), [true, false])
+})

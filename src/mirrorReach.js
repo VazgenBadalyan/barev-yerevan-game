@@ -11,6 +11,13 @@ export function mirrorReach(scene, now = () => performance.now()) {
   let far = 0,
     last = -Infinity,
     beyond = []
+  function away(q, from) {
+    // Not measured yet. The renderer does that when it first draws it.
+    const own = q.boundingSphere ?? q.geometry.boundingSphere
+    if (!own) return 0
+    ball.copy(own).applyMatrix4(q.matrixWorld)
+    return ball.center.distanceTo(from) - ball.radius
+  }
   function look(camera) {
     const time = now()
     if (far === camera.far && time - last < 5000 && eye.distanceTo(camera.position) < spare * 0.8) return
@@ -20,17 +27,14 @@ export function mirrorReach(scene, now = () => performance.now()) {
     beyond = []
     scene.traverseVisible((q) => {
       if (!q.geometry || !q.frustumCulled || q.children.length) return
-      // Not measured yet. The renderer does that when it first draws it.
-      const own = q.boundingSphere ?? q.geometry.boundingSphere
-      if (!own) return
-      ball.copy(own).applyMatrix4(q.matrixWorld)
-      if (ball.center.distanceTo(eye) - ball.radius > far + spare) beyond.push(q)
+      if (away(q, eye) > far + spare) beyond.push(q)
     })
   }
   return (camera, draw) => {
     look(camera)
     for (const q of beyond)
-      if (q.visible) {
+      // A car or a person may have come here since the last look.
+      if (q.visible && away(q, camera.position) > camera.far) {
         q.visible = false
         hidden.push(q)
       }
