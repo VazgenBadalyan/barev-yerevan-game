@@ -187,7 +187,7 @@ function skyline() {
 }
 
 let glass, reflection
-const cityReflection = () => (reflection ??= skyline())
+export const cityReflection = () => (reflection ??= skyline())
 
 // Keep highlights in world space and the rocker-panel shading in model
 // space. A taxi's paint pass runs before adding its door artwork.

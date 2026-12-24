@@ -2,6 +2,7 @@ import { garden as clinicAxis } from './greenGarden.js'
 import { clinicParking } from './campusCourt.js'
 import { foyer, theatreParking } from './kingPapPlan.js'
 import { niva } from './serviceFleet.js'
+import { fountainNiva } from './republicPlan.js'
 import { laneParking } from './moskovyanLane.js'
 import { komitasParking } from './komitasPlan.js'
 import { pushkinCars } from './pushkinCourt.js'
@@ -151,6 +152,7 @@ export function neighborhoodCars(vehicle, network = streets) {
   // Parked along the enclosed balconies on Aram, clear of the VTB door.
   cars.push(vehicle(1, -6000 + 14, 3000 + 651, -0.756, 0x44494f))
   cars.push(vehicle(4, -6000 + 19, 3000 + 647, 2.386, white, false, niva))
+  cars.push(vehicle(4, fountainNiva.x, fountainNiva.z, fountainNiva.yaw, white, false, niva))
   for (const [x, z, yaw, model, tint] of avenueParking)
     cars.push(vehicle(model, x - 6000, z + 3000, yaw, tint))
   for (const [x, z, yaw, model, tint] of [...courtParking, ...aramParking, ...pushkinCars])

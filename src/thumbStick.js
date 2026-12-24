@@ -53,11 +53,14 @@ export function thumbStick(pad, stick, { canRun = () => true, wide = matchMedia(
     knob.style.transform = 'translate(' + q.knob.map((part) => part * size * 0.293 + 'px').join() + ')'
     show(wide.matches && canRun() && q.far > (stick.run ? 1.2 : 1.5))
   }
-  pad.onlostpointercapture = (e) => {
-    if (e.pointerId !== finger) return
+  function release() {
     finger = null
     stick.x = stick.y = 0
     show(false)
     knob.style.transform = pad.style.transform = 'none'
   }
+  pad.onlostpointercapture = (e) => {
+    if (e.pointerId === finger) release()
+  }
+  return { release }
 }

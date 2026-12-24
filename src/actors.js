@@ -43,7 +43,8 @@ import { upperWalks } from './upperPlan.js'
 import { alignToRoad } from './elevation.js'
 import { aniAtGarden } from './cascadeRoute.js'
 import { hill, yard, onSteps } from './sites.js'
-import { registration, taxi, trafficCar, tintedGlass, bodyFinish } from './vehicles.js'
+import { registration, taxi, trafficCar, tintedGlass, bodyFinish, cityReflection } from './vehicles.js'
+import { shineOf } from './carFinish.js'
 import { axleLayout, axlesOf, wheelMount, detailedCar } from './trafficGeometry.js'
 import { avenuePoint, avenueAngle } from './northPlan.js'
 import { cityPoint, angle as squareAngle } from './republicPlan.js'
@@ -748,6 +749,7 @@ export function population() {
     },
   }
 }
+shineOf(cityReflection, evening)
 const commonAxles = new Map()
 // A long drive should not keep a detailed rig and canvas for every car
 // ever passed. Evict at most two inactive rigs in a single frame.
@@ -785,6 +787,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     coming,
     marked,
     far,
+    closeUp = false,
     lit = false
   function buildNear() {
     const detail = here().clone()
@@ -867,16 +870,24 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
     wheels,
     pos: group.position,
-    detail(distanceSquared, smooth = false) {
+    // mine: you are the one at the wheel.
+    detail(distanceSquared, smooth = false, mine = false) {
       if(service && !marked){
         marked=serviceBody(service,paint,axles,wheels,brake,headlamps)
         if(custom){
           registration(marked,i,plateId,custom)
+          // It lies on the road with the round shadow, and goes when that goes.
+          if(marked.userData.shade)shadow.add(marked.userData.shade)
           obj.add(marked)
           this.lights(lit,this.braking)
         }
       }
-      if(custom)return
+      if(custom){
+        const { near: close, drive } = marked.userData
+        if(close)close(closeUp = detailedCar(closeUp, distanceSquared, smooth))
+        drive?.(mine ? 'you' : this.local ? 'local' : null)
+        return
+      }
       let high = !!here() && detailedCar(obj.children[0] === near && !!near, distanceSquared, smooth)
       if (high && phone && !near) {
         if (!coming) {
@@ -951,6 +962,7 @@ export function traffic(crossers) {
       i % 5 === 4,
       service,
     )
+    car.local = true
     fleet.push({ car, central: true, speed: rnd(5.6, 9) })
   }
   const follow = localTraffic(fleet, crossers)
@@ -962,6 +974,7 @@ export function traffic(crossers) {
       if (i < 0) return 0
       const [entry] = fleet.splice(i, 1)
       if (car.service) car.beacon(false,0)
+      car.local = false
       garage.push(car)
       return entry.rolling ?? entry.speed
     },

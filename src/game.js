@@ -142,6 +142,7 @@ import { parkMenu } from './chessMenu.js'
 import { craftMenu } from './vernissageArt.js'
 import { postcardRack } from './postcards.js'
 import { thumbStick } from './thumbStick.js'
+import { roomStick, withStick } from './roomStick.js'
 import { below, interiorBlocked, floorY as galleryFloor, tumanyanLift } from './tashirPlan.js'
 import { tashirVisit } from './tashirVisit.js'
 import { tashirStop } from './northPlan.js'
@@ -162,7 +163,7 @@ import { daylight, evening, show, tickShow, nearSquare } from './squareShow.js'
 import { winter, updateSeason } from './season.js'
 import { seasonControls } from './seasonControls.js'
 import { snowfall } from './snowfall.js'
-import { angle as squareAngle, overlook, cityPoint } from './republicPlan.js'
+import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
 import {
   streets,
@@ -226,7 +227,7 @@ import { patioStop } from './squarePatioPlan.js'
 import { workViews } from './kentronWorksPlan.js'
 import { monumentHint, summitWalk, deckHeight, monumentSteer } from './monumentWalk.js'
 import { levels, ground, summit } from './cascade.js'
-import { el, key, icon, objective, marker, hint, hints, toast, say, messageTick, drawMap } from './hud.js'
+import { el, key, icon, objective, marker, hint, hints, handheld, toast, say, messageTick, drawMap } from './hud.js'
 import {
   actionSound,
   splashSound,
@@ -359,15 +360,11 @@ export function game(world, home) {
   const cityCar = vehicle(0, east + 4.78, south - 24.85, PI - 0.4, 0xbc171f)
   garage.push(cityCar)
   // Park between the painted dividers, keeping both carriageways clear.
-  const spaces = [
-    [-12, -10, -9, -8, -4, -3, 5, 6, 9, 10, 11],
-    [-9, -8, -7, -4, 1, 2, 5, 7, 8],
-  ]
   const squareCars = []
-  for (const [row, slots] of spaces.entries()) {
+  for (const [row, slots] of parkedBays.entries()) {
     for (const slot of slots) {
       const i = squareCars.length,
-        q = cityPoint((slot + 0.5) * 2.74, row ? 37 : -37)
+        q = bay(slot, row)
       const parked = vehicle(
         [3, 2, 1, 4][i % 4],
         q.x,
@@ -522,6 +519,7 @@ export function game(world, home) {
   player.pos.copy(start)
   player.group.rotation.y = PI - yaw
   const held = (...codes) => codes.some((k) => keys.has(k))
+  const heldOrPushed = withStick(held, stick)
   const headingTo = (a, b) => Math.atan2(b.x - a.x, a.z - b.z)
   function money(amount) {
     cash += amount
@@ -719,7 +717,7 @@ export function game(world, home) {
   const line = ropeway()
   const concert = arenaPerformance()
   const kino = cinemaVisit(
-    held,
+    heldOrPushed,
     () => {
       keys.clear()
       input.reset()
@@ -732,7 +730,7 @@ export function game(world, home) {
     input.reset()
     quality.reset()
   })
-  const assembly = assemblyVisit(held, money, () => {
+  const assembly = assemblyVisit(heldOrPushed, money, () => {
     keys.clear()
     input.reset()
   })
@@ -743,7 +741,7 @@ export function game(world, home) {
     quality.reset()
   })
   const rail = railVisit(
-    held,
+    heldOrPushed,
     money,
     (pos, path) => {
       centreTravel(pos)
@@ -2489,6 +2487,12 @@ export function game(world, home) {
     }
   }
   thumbStick(el('stick'), stick, { canRun: () => !driving })
+  const visits = [kino, rail, assembly]
+  const indoorStick = roomStick(stick, visits)
+  // Photo hides the buttons too. Without a keyboard, a tap brings them back.
+  canvas.addEventListener('click', () => {
+    if (handheld.matches && visits.some((room) => room.bare)) action('KeyP')
+  })
   function blocked(x, z, r, height) {
     if (cartHit(x, z, r, height)) return true
     if (boardYard.hit(x,z,r) || fountainField.hit(x, z, r, height)) return true
@@ -3678,7 +3682,7 @@ export function game(world, home) {
       if (v.group.visible) {
         // Measure from the camera, including distant or elevated photo views.
         const d2 = v === car && driving ? 0 : place.distanceToSquared(v.pos)
-        v.detail(d2, smoothGraphics)
+        v.detail(d2, smoothGraphics, v === car && driving)
       }
       if (!show || v === roof || target === v.pos || Math.abs(p.y - v.pos.y) >= 3) continue
       const dx = p.x - v.pos.x,
@@ -4154,6 +4158,7 @@ export function game(world, home) {
     const dt = clamp(elapsed / 1000, 0.0001, 0.055)
     last = now
     snow.hide()
+    indoorStick.update()
     if (roofView && !document.hidden) {
       if (roofView.step(dt, held)) {
         world(camera, t)

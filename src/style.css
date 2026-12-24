@@ -550,7 +550,7 @@ article p {
     align-items: center;
     gap: 5px;
   }
-  #stick {
+  :is(#stick, #roomStick) {
     touch-action: none;
     pointer-events: auto;
     border-radius: 50%;
@@ -562,7 +562,7 @@ article p {
     display: grid;
     place-items: center;
   }
-  #stick div {
+  :is(#stick, #roomStick) div {
     border-radius: 50%;
     width: 41px;
     height: 41px;

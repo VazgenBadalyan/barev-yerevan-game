@@ -29,7 +29,7 @@ export const icon = (k) =>
   '</svg>'
 el('pause').innerHTML = icon('pause') + icon('menu')
 // The same rule as in phone.css.
-const handheld = matchMedia('(pointer: coarse), (max-width: 670px)')
+export const handheld = matchMedia('(pointer: coarse), (max-width: 670px)')
 export const hint = (text) => (handheld.matches ? touchWords(text) : text)
 el('weather').innerHTML = icon('sun')
 el('sound').innerHTML = icon('audio')
