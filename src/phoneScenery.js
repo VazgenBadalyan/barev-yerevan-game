@@ -19,7 +19,7 @@ function prepare(object, moving) {
 
 // Refresh when crossing the inner portion of the sun camera, changing the
 // lighting or travelling. A slow refresh also picks up newly streamed blocks.
-export function phoneScenery(scene, sun, camera, now = () => performance.now()) {
+export function phoneScenery(scene, sun, camera, now = () => performance.now(), shaded = () => true) {
   sun.shadow.autoUpdate = false
   let last = -Infinity, x = 0, y = 0, z = 0, radius = 0, dx = 0, dz = 0
   return (renderer, world, view) => {
@@ -39,7 +39,7 @@ export function phoneScenery(scene, sun, camera, now = () => performance.now()) 
     dz = sz
     radius = size
     prepare(scene, false)
-    sun.shadow.needsUpdate = true
+    sun.shadow.needsUpdate = shaded()
   }
 }
 

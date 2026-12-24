@@ -2,36 +2,75 @@ import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { firstWalk } from '../src/firstWalk.js'
 
-// Just enough of a page for the card: what listens, what is on screen, what is kept.
-function page({ messages = true, busy = {}, strict = false } = {}) {
-  const kept = {}, listeners = {}, did = []
-  const buttons = Object.fromEntries(['drive', 'vardavar', 'message'].map((id) => [id, { dataset: { first: id }, hidden: false }]))
-  const close = {}, hovered = { on: false }
+// Just enough of a page for the welcome: what listens, what is on screen, what is kept.
+function page({ busy = {}, strict = false, greets = 3100, search = '', kept = {} } = {}) {
+  const listeners = {}, did = [], classes = new Set()
+  const drive = { dataset: { first: 'drive' } }, hovered = { on: false }
   let shown = false
   const card = {
     setAttribute() {},
     // A real card refuses anything that is not a part of the page.
-    contains: (q) => { if (strict && q === window) throw new TypeError('parameter 1 is not of type Node'); return q === card || q === close || Object.values(buttons).includes(q) },
+    contains: (q) => { if (strict && q === window) throw new TypeError('parameter 1 is not of type Node'); return shown && (q === card || q === drive) },
     matches: () => hovered.on,
-    querySelector: (q) => (q === '.close' ? close : buttons.message),
-    querySelectorAll: () => Object.values(buttons),
+    querySelector: () => drive,
     remove: () => (shown = false),
   }
   const panel = { hidden: true }
-  const hud = { hidden: false, classList: { add() {}, remove() {} }, append: () => (shown = true) }
-  globalThis.location = { search: '', hash: '' }
+  const hud = { hidden: false, classList: { add: (...q) => q.forEach((x) => classes.add(x)), remove: (...q) => q.forEach((x) => classes.delete(x)) }, append: () => (shown = true) }
+  globalThis.location = { search, hash: '' }
   globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) }
   globalThis.document = { createElement: () => card, getElementById: () => panel }
   globalThis.window = { addEventListener: (type, use, { signal }) => { listeners[type] = use; signal.addEventListener('abort', () => delete listeners[type]) } }
-  const open = () => firstWalk(hud, { drive: () => () => did.push('drive'), vardavar: () => () => did.push('vardavar'), message: () => (messages ? () => !busy.on && did.push('message') : null) })
+  const open = () => firstWalk(hud, { hello: (over) => (did.push('hello'), greets && setTimeout(over, greets)), drive: () => () => !busy.on && did.push('drive') })
   const key = (code, target = {}) => listeners.keydown?.({ code, key: code, target, preventDefault() {}, stopImmediatePropagation() {} })
   open()
-  return { open, key, click: (button) => listeners.pointerdown?.({ target: { closest: () => button } }), buttons, close, card, panel, hovered, did, kept, get shown() { return shown } }
+  return { open, key, click: (button) => listeners.pointerdown?.({ target: { closest: () => button } }), drive, card, panel, hovered, did, kept, classes, get shown() { return shown } }
+}
+const clock = (run) => () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  try {
+    run()
+  } finally {
+    mock.timers.reset()
+  }
 }
 
-test('Walking and looking around keep the card, and it comes back when nobody answered', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+test('First the city and a hello, then one button', clock(() => {
   const q = page()
+  assert.deepEqual([q.did, q.shown, q.classes.has('hello')], [['hello'], false, true])
+  mock.timers.tick(3000)
+  assert.equal(q.shown, false)
+  mock.timers.tick(200)
+  assert.deepEqual([q.shown, q.classes.has('hello'), q.classes.has('greeting')], [true, false, true])
+}))
+
+test('The button waits for a slow hello, but not forever', clock(() => {
+  const slow = page({ greets: 5200 })
+  mock.timers.tick(5000)
+  assert.equal(slow.shown, false)
+  mock.timers.tick(300)
+  assert.equal(slow.shown, true)
+  const lost = page({ greets: 0 })
+  mock.timers.tick(6900)
+  assert.equal(lost.shown, false)
+  mock.timers.tick(200)
+  assert.equal(lost.shown, true)
+}))
+
+test('Nobody has to wait for the end of the hello', clock(() => {
+  const walks = page()
+  walks.key('KeyW')
+  assert.deepEqual([walks.shown, walks.classes.has('hello'), walks.classes.has('greeting')], [true, false, false])
+  const busy = page()
+  busy.key('KeyM')
+  assert.equal(busy.classes.size, 0)
+  mock.timers.tick(9000)
+  assert.equal(busy.shown, false, 'and the button does not come after somebody went elsewhere')
+}))
+
+test('Walking and looking around keep the button, and it comes back when nobody answered', clock(() => {
+  const q = page()
+  mock.timers.tick(4000)
   q.click(null)
   q.key('KeyW')
   assert.equal(q.shown, true, 'the first click or step does not take it away')
@@ -43,54 +82,50 @@ test('Walking and looking around keep the card, and it comes back when nobody an
   q.hovered.on = false
   mock.timers.tick(3000)
   assert.equal(q.shown, false)
+  assert.equal(q.classes.size, 0)
   assert.deepEqual(q.kept, {})
   q.open()
+  mock.timers.tick(4000)
   assert.equal(q.shown, true)
-  mock.timers.reset()
-})
+}))
 
-test('A key that an add-on sends to the window counts like any other key', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+test('A key that an add-on sends to the window counts like any other key', clock(() => {
   const q = page({ strict: true })
+  mock.timers.tick(4000)
   assert.throws(() => q.card.contains(window), TypeError)
   q.key('KeyW', window)
   assert.equal(q.shown, true)
   q.key('Enter', window)
   assert.equal(q.shown, false)
-  mock.timers.reset()
-})
+}))
 
-test('An answer starts what it says and the card never returns', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  for (const id of ['drive', 'vardavar', 'message']) {
+test('After the drive, or closed with Escape, the button never returns', clock(() => {
+  for (const answer of [(q) => q.drive.onclick(), (q) => q.key('Escape')]) {
     const q = page()
-    q.buttons[id].onclick()
-    assert.deepEqual([q.did, q.shown], [[id], false])
+    mock.timers.tick(4000)
+    answer(q)
+    assert.equal(q.shown, false)
+    const said = q.did.length
     q.open()
-    assert.equal(q.shown, false, id)
+    mock.timers.tick(4000)
+    assert.deepEqual([q.shown, q.did.length], [false, said])
   }
-  const closed = page()
-  closed.close.onclick()
-  closed.open()
-  assert.equal(closed.shown, false)
-  mock.timers.reset()
-})
+}))
 
-test('A choice that cannot start right now keeps the card for another try', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+test('A drive that cannot start right now keeps the button for another try', clock(() => {
   const busy = { on: true }
   const q = page({ busy })
-  q.buttons.message.onclick()
-  assert.deepEqual([q.did, q.shown, q.kept], [[], true, {}], 'in the middle of a jump')
+  mock.timers.tick(4000)
+  q.drive.onclick()
+  assert.deepEqual([q.did, q.shown, q.kept], [['hello'], true, {}], 'in the middle of a jump')
   busy.on = false
-  q.buttons.message.onclick()
-  assert.deepEqual([q.did, q.shown], [['message'], false])
-  mock.timers.reset()
-})
+  q.drive.onclick()
+  assert.deepEqual([q.did, q.shown], [['hello', 'drive'], false])
+}))
 
-test('It steps aside for the map, the missions and other buttons, and offers a message only where one can be kept', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+test('It steps aside for the map, the missions and other buttons, and for people who came for a place', clock(() => {
   const board = page()
+  mock.timers.tick(4000)
   board.panel.hidden = false
   mock.timers.tick(500)
   assert.equal(board.shown, false)
@@ -103,6 +138,7 @@ test('It steps aside for the map, the missions and other buttons, and offers a m
   const mission = page()
   mission.key('KeyJ')
   assert.equal(mission.shown, false)
-  assert.equal(page({ messages: false }).buttons.message.hidden, true)
-  mock.timers.reset()
-})
+  const invited = page({ search: '?start=pavel' })
+  mock.timers.tick(4000)
+  assert.deepEqual([invited.shown, invited.did], [false, []])
+}))

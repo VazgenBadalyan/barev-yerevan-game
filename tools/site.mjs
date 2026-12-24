@@ -64,7 +64,7 @@ function followUp(name, full, small) {
 }
 let saved = 0
 for (const [folder, accepts] of Object.entries({
-  nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^kentron\.json$/,
+  nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^(kentron|roofs)\.json$/,
   cards:/\.json$/, notes:/\.json$/, photos:/\.jpg$/, basis:/^basis_transcoder\.(wasm|js)$/, models:/^(?!woman-|man-|older-man-).*\.glb$/,
   textures:/\.(png|jpg)$/
 })) {
@@ -146,6 +146,7 @@ const community = read('web/contribute.html')
 copy('web/sun.svg','sun.svg')
 copy('web/welcome.css','welcome.css')
 copy('web/phone.js','phone.js')
+copy('web/early.js','early.js')
 mkdirSync(dir + 'films')
 for (const name of ['fountains.jpg', 'cascade.jpg', 'splash.jpg', 'drive.mp4', 'yerevan.mp4']) {
   copy('web/films/' + name, 'films/' + name)
@@ -186,13 +187,16 @@ if (!entry) throw new Error('Missing game entry point')
 const support = `<div id="loadHelp">
   <button id="desktopLink" type="button" hidden>Copy game link</button>
   <button id="again" type="button" hidden>Try again</button>
-  <a href="./">Back to home</a><a href="./credits.html" target="_blank" rel="noopener">Credits</a>
+  <a href="./">Back to home</a>
 </div>`
+// What people see while they wait. web/load.js picks the picture and the words.
+const waiting = '<blockquote id="said"></blockquote>'
+const firstView = '<img id="firstView" alt="">'
 const css = '<style>' + read('web/load.css') + '</style>'
 const loader = buildSync({
   entryPoints: ['web/load.js'], bundle: true, write: false, target: 'safari13',
   // The page counts from its first second, long before the game is here.
-  define: { 'import.meta.env': JSON.stringify({ COUNTING: counts }) },
+  define: { 'import.meta.env': JSON.stringify({ COUNTING: counts, WISHES: process.env.YEREVAN_WISHES || '' }) },
 }).outputFiles[0].text
 const bootstrap = `<script data-game="${entry[1]}">
 window.webTextures=${JSON.stringify(textures)};
@@ -202,7 +206,7 @@ ${loader}
 </script>`
 put('play.html', app.replace(entry[0], '').replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
   // People copy this address while they play, so it has a picture in chats too.
-  .replace('</head>',cover+css+'</head>').replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+support).replace('</body>',()=>bootstrap+'</body>'))
+  .replace('</head>',cover+css+'</head>').replace('<div id="loading">', '<div id="loading">'+firstView).replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+waiting+support).replace('</body>',()=>bootstrap+'</body>'))
 const credits = read('CREDITS.md')
 const notices = [
   read('LICENSE'), read('CDLA-Permissive-2.0.txt'),
@@ -219,7 +223,7 @@ const sources = credits.split('\n').filter(line=>line.trim()).map(line => {
   return '<'+tag+'>'+links(line.replace(/^#+ /,'').replace(/\[([^\]]+)\]\((?!https?:)[^)]+\)/g,'$1').replaceAll('**',''))+'</'+tag+'>'
 }).join('\n')
 put('credits.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Credits · Barev, Yerevan!</title><link rel="icon" href="./sun.svg"><style>body{background:#101c2a;color:#e5eff6;max-width:48rem;padding:2rem 1.3rem;margin:auto;font:16px/1.6 system-ui;overflow-wrap:anywhere}a{color:#ffcf50}h2{line-height:1.25;margin-top:2em}nav{display:flex;flex-wrap:wrap;gap:1em}</style></head><body><nav><a href="./">← Barev, Yerevan!</a><a href="./licenses.txt">Software licenses</a><a href="./map/kentron.json" download>Map data · ODbL</a></nav><h1>Credits &amp; licenses</h1>'+sources+(counts?'<h2>Visit counts</h2><p>This site counts visits, missions, shares and loading problems with PostHog, to see what people enjoy and what needs fixing. It uses no cookies and never sends what you write. Your browser keeps a random number so a second visit is not counted as a new person. Turn on “Do not track” or Global Privacy Control in your browser and your visit is not counted. The site still counts how many messages and comments it receives, without anything about who wrote them.</p>':'')+'</body></html>')
-for(const path of [ ...Object.values(textures), ...Object.values(phone), ...Object.values(sharper).flatMap((q) => typeof q === 'string' ? q : Object.values(q)), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','ararat.jpg' ])
+for(const path of [ ...Object.values(textures), ...Object.values(phone), ...Object.values(sharper).flatMap((q) => typeof q === 'string' ? q : Object.values(q)), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','map/roofs.json','ararat.jpg' ])
   if(!existsSync(dir+path))throw new Error(path)
 console.log(shared + ' card pages')
 console.log('Site built in release/site · '+(saved/1048576).toFixed(1)+' MiB saved in initial textures · '+(address||'relative URLs'))

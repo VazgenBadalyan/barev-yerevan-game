@@ -41,6 +41,7 @@ import { observatoryID } from './observatory.js'
 import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { terrainTiles } from './terrainTiles.js'
+import { atTheStart } from './roofRange.js'
 import { nextBlocks, blockRest, treeBuckets, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter, treeActive } from './season.js'
 import { smoothGraphics } from './engine.js'
@@ -1990,6 +1991,10 @@ export async function centreWorld(pace) {
     lastX = Infinity,
     lastZ = Infinity,
     rested = 0
+  // Tiles whose roofs came with the game, and tiles that could not wait for theirs.
+  const roofsHere = (m) =>
+    atTheStart((m.i + 0.5) * size - east, (m.j + 0.5) * size - south, size * Math.SQRT1_2)
+  const plain = new Set()
   function create(i, j, remote) {
     const group = new T.Group()
     const items = streets.features(i, j)
@@ -2078,7 +2083,7 @@ export async function centreWorld(pace) {
     halos.visible = active
     base.visible = active
     const elevated = active && camera.far > 900
-    if (elevated && !panorama) panorama = lookout(panoramaMaterial(), roofs)
+    if (elevated && !panorama && streets.roofed) panorama = lookout(panoramaMaterial(), roofs)
     panorama?.(elevated, tiles)
     if (!active && !tiles.size) return
     if (!active) {
@@ -2091,13 +2096,27 @@ export async function centreWorld(pace) {
     for (const slot of tiles.values()) slot.group.userData.signals?.()
     const view = camera.matrixWorld.elements
     const compact = smoothGraphics && !elevated && scene.fog.density > 0.0051
-    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare)
+    // Built before all roofs were here, for somebody who was faster than the file.
+    if (streets.roofed && plain.size) {
+      for (const key of plain)
+        if (tiles.has(key)) {
+          dispose(tiles.get(key))
+          tiles.delete(key)
+        }
+      plain.clear()
+    }
+    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare).filter(
+      (m) => streets.roofed || m.urgent || roofsHere(m),
+    )
     // The ground nearby cannot wait. Blocks further away take turns with the
     // game, so a slower computer gets a few smooth frames after each of them.
     const missing = firstSquare || wanted[0]?.urgent || performance.now() >= rested ? wanted : []
     firstSquare = false
     const start = performance.now()
-    for (const m of missing) create(m.i, m.j, distantPavement(m.i, m.j, size, p))
+    for (const m of missing) {
+      create(m.i, m.j, distantPavement(m.i, m.j, size, p))
+      if (!streets.roofed && !roofsHere(m)) plain.add(m.i * 2000 + m.j)
+    }
     if (missing.length) rested = blockRest(start, performance.now())
     const upgrade = pavementUpgrade(tiles, size, p, wanted.length > 0)
     if (upgrade) {

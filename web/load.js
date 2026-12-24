@@ -3,6 +3,7 @@ import { isPhone, watchPhoneStart } from '../src/phoneGraphics.js'
 import { firstFiles } from '../src/firstFiles.js'
 import { dropped, gone, missing, steady } from '../src/steady.js'
 import { watchOpening } from '../src/counting.js'
+import { waitingRoom } from './waiting.js'
 
 const loader = document.getElementById('loading')
 const bar = document.getElementById('bar')
@@ -180,4 +181,5 @@ function boot() {
   link.href = file
   document.head.append(link)
 }
+waitingRoom(document, import.meta.env.WISHES)
 boot()

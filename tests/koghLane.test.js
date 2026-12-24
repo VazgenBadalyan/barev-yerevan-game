@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
+import farRoofs from '../public/map/roofs.json' with { type: 'json' }
 import { makeNetwork, east, south, kogh } from '../src/streets.js'
 import { addressIndex, key } from '../src/address.js'
 import { courtVisit, courtApproach, courtLeg } from '../src/courtAccess.js'
@@ -10,6 +11,7 @@ import { streetSigns } from '../src/shopPlan.js'
 import { checkStudiedWalls } from './checkStudiedWalls.js'
 
 const net = makeNetwork(data)
+net.addRoofs(farRoofs)
 const houses = [534599511, 534599512]
 test('The Koghbatsi lane keeps twelve photographed walls and eight inferred courtyard walls', () => {
   const { ids, faces } = checkStudiedWalls(net, (b, k) => houses.includes(b.id) ? yardHouse : koghLane(b, k))

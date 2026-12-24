@@ -190,17 +190,20 @@
     max-width: calc(100vw - 2 * (var(--edge) + var(--block) + 24px));
     font-size: 17px;
   }
-  #firstWalk {
-    width: 330px;
-    font-size: 16px;
+  /* The first button: over both thumbs, or between them where there is room. */
+  #firstWalk,
+  #hud:not(.greeting) #firstWalk {
+    bottom: calc(var(--low) + var(--block) + 30px);
   }
-  #firstWalk .choices button {
-    min-height: 54px;
-    font-size: 17px;
+  #firstWalk button {
+    min-height: 74px;
+    padding: 0 38px 0 32px;
+    border-radius: 37px;
+    font-size: 24px;
   }
-  #firstWalk .close {
-    width: 46px;
-    height: 46px;
+  #firstWalk svg {
+    width: 32px;
+    height: 32px;
   }
 
   /* The cake drive: its map goes under the card, off the stick. The card names the place. */
@@ -269,5 +272,11 @@
   #dialog {
     bottom: calc(var(--low) + 2 * var(--step) + 84px);
     max-width: 76vw;
+  }
+}
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 600px) {
+  #firstWalk,
+  #hud:not(.greeting) #firstWalk {
+    bottom: var(--low);
   }
 }

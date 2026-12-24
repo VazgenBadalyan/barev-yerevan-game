@@ -10,6 +10,7 @@ import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
 import { pixelRatio } from './frameBudget.js'
 import { openingView } from './opening.js'
+import { comeUp, shaded } from './finer.js'
 import { modelPictures, sharperPictures } from './sharperPictures.js'
 import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
@@ -44,6 +45,15 @@ export const renderer = new T.WebGLRenderer({
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 export const opening = openingView(renderer, scene)
+// The light of the sky takes two programs of its own. Ask for them now, so that
+// they are made while the files travel. The renderer finds them by their text.
+const skyLight = new T.PMREMGenerator(renderer)
+if (renderer.extensions.has('KHR_parallel_shader_compile') && skyLight._setSize) {
+  skyLight._setSize(phone ? 384 : 1024)
+  skyLight._allocateTargets()
+  skyLight._compileMaterial(skyLight._blurMaterial)
+  skyLight.compileEquirectangularShader()
+}
 renderer.shadowMap.enabled = !recovery
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.toneMapping = T.ACESFilmicToneMapping
@@ -140,8 +150,22 @@ Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, n
 sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.bias = -0.00012
 sun.shadow.normalBias = 0.033
+// The first picture goes without the shadows of the sun, see finer.js. Rooms
+// have lamps of their own, which are not in a hurry.
+sun.shadow.intensity = 0
+sun.shadow.autoUpdate = false
+export function finer(dt) {
+  if (sun.shadow.intensity === 1) return comeUp(dt)
+  const first = !sun.shadow.intensity
+  comeUp(dt)
+  sun.shadow.intensity = shaded.value
+  if (!shaded.value) return
+  if (first) sun.shadow.needsUpdate = true
+  // A phone draws them only now and then, see phoneScenery.js.
+  sun.shadow.autoUpdate = !phone
+}
 scene.add(sun, sun.target, hemi)
-if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera)
+if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value > 0)
 scene.fog = new T.FogExp2(0xdccfca, 0.00297)
 export function sunlight(x, y, z) {
   const a = Math.round(x / 5) * 5,

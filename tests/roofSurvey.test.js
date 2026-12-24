@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
-import earlier from '../src/earlierRoofs.json' with { type: 'json' }
+import farRoofs from '../public/map/roofs.json' with { type: 'json' }
+import nearRoofs from '../src/earlierRoofs.json' with { type: 'json' }
 import oldNotes from '../tools/earlier-roofs.json' with { type: 'json' }
 import avenue from '../src/deghatanTrees.json' with { type: 'json' }
 import gardens from '../src/kondGardens.json' with { type: 'json' }
@@ -14,8 +15,11 @@ import { roofObservation, surveyedRoof } from '../src/roofSurvey.js'
 import { roofEye } from '../src/roofView.js'
 import { frame } from '../src/sites.js'
 import { civicIds } from '../src/civicPlan.js'
+import { near } from '../tools/roofs.mjs'
 
+const earlier = { ...farRoofs, ...nearRoofs }
 const net = makeNetwork(data)
+net.addRoofs(farRoofs)
 const known = new Map(net.blocks.map((b) => [plotId(b, east, south), b]))
 const sites = net.blocks.filter((b) => b.roofSurvey)
 test('Aerial studies resolve by complete footprint and leave rejected or separate models alone', () => {
@@ -257,4 +261,15 @@ test('The three solar arrays stay inside their own stepped roof outlines', () =>
         }
     }
   }
+})
+
+test('The roofs around the first square and of the landmarks come with the game, the others follow', () => {
+  assert.deepEqual(Object.keys(nearRoofs).filter((key) => !near(key)), [])
+  assert.deepEqual(Object.keys(farRoofs).filter(near), [])
+  const city = makeNetwork(data)
+  assert.equal(city.roofed, false)
+  assert.equal(city.blocks.filter((b) => b.earlierRoof).length, Object.keys(nearRoofs).length)
+  city.addRoofs(farRoofs)
+  assert.equal(city.blocks.filter((b) => b.earlierRoof).length, previous.length)
+  assert.equal(previous.length, Object.keys(earlier).length, 'every study has its house')
 })

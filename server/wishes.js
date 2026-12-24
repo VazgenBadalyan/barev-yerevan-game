@@ -93,7 +93,8 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
   if (!key || key.length < 16) throw new Error('The approval key needs at least 16 characters')
   const catchUp = counts?.key ? savedCount({ db, place: counts, post: ask }) : null
   let ready,
-    pins = null
+    pins = null,
+    greetings = null
   const setup = () =>
     (ready ??= (async () => {
       for (const sql of [...tables, ...(telegram ? telegramTables : []), ...(catchUp ? [countedTable] : [])]) await db.run(sql)
@@ -128,6 +129,15 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
         list: pick(await db.all("SELECT id, at, decided, EXISTS (SELECT 1 FROM photos WHERE wish = wishes.id) AS photo FROM wishes WHERE state = 'shown' ORDER BY decided DESC LIMIT 1000"), now()),
       }
     return json(pins.list, 200, { 'cache-control': 'public, max-age=60' })
+  }
+  // A few of them with their words, for people who wait for the city to open. Only
+  // those with a name and a city, and long enough to say something.
+  async function welcome() {
+    if (!greetings || now() - greetings.made > 60000) {
+      const rows = await db.all("SELECT wish, name FROM wishes WHERE state = 'shown' AND name LIKE '%_,_%' AND name <> 'Your name, City' AND LENGTH(wish) BETWEEN 12 AND 90 ORDER BY decided DESC, id LIMIT 24")
+      greetings = { made: now(), list: rows.map(({ wish, name }) => ({ wish, name })) }
+    }
+    return json(greetings.list, 200, { 'cache-control': 'public, max-age=60' })
   }
   // Once a day has passed, forget who sent what, and drop what was refused long ago.
   async function forget() {
@@ -277,7 +287,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       return (await db.run('DELETE FROM comments WHERE id = ? AND lock = ?', id, lock)) ? json({ removed: true }) : sorry(404, 'This comment is not in the city.')
     if (!(await db.run('DELETE FROM wishes WHERE id = ? AND lock = ?', id, lock))) return sorry(404, 'This message is not in the city.')
     for (const table of ['reports', 'comments', 'hearts', 'photos']) await db.run(`DELETE FROM ${table} WHERE wish = ?`, id)
-    pins = null
+    pins = greetings = null
     return json({ removed: true })
   }
   async function report(id, who) {
@@ -287,7 +297,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     const hidden = (await count('reports WHERE wish = ?', id)) >= enough
     if (hidden) {
       await db.run("UPDATE wishes SET state = 'waiting' WHERE id = ?", id)
-      pins = null
+      pins = greetings = null
     }
     return { hidden, response: json({ reported: true }) }
   }
@@ -325,7 +335,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     const table = commentId(id) ? 'comments' : 'wishes'
     if (!(await db.run(`UPDATE ${table} SET state = ?, decided = ? WHERE id = ?`, state, now(), id))) return false
     if (state !== 'waiting') await db.run('DELETE FROM reports WHERE wish = ?', id)
-    pins = null
+    pins = greetings = null
     return true
   }
   async function decide(id, request) {
@@ -386,6 +396,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     }
     if (first === 'm' && wishId(second) && /^(GET|HEAD)$/.test(method)) return card(second, request, home)
     if (first === 'news' && !second && method === 'GET') return news(new URL(request.url))
+    if (first === 'welcome' && !second && method === 'GET') return welcome()
     if (wishId(first) && second === 'photo' && method === 'GET') return photo(first, request)
     if (wishId(first) && second === 'heart' && method === 'POST') return heart(first, request, await who())
     if (wishId(first) && second === 'comments' && method === 'GET') return comments(first)

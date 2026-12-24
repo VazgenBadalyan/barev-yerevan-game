@@ -3,7 +3,7 @@ import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
 import { connectedDistricts } from './districts.js'
 import { onSteps } from './sites.js'
-import { loadStreets, streets, inCentre } from './streets.js'
+import { loadRoofs, loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
@@ -71,6 +71,7 @@ async function init() {
   await files.at(-1).rest
   if (bar.hidden) return
   window.cityStep?.('city built')
+  if (!streets.roofed) loadRoofs()
   const first = game((camera, t) => {
     const central = inCentre(camera.position.x)
     // Beyond the museum turn the city still needs its distant tile proxies.

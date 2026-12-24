@@ -1,24 +1,73 @@
-#loading { padding-inline: 18px }
-#loading #bar[hidden] + #progress {
-  margin: 26px auto 0;
-  max-width: 360px;
-  justify-self: center;
+/* The player already stands on Republic Square: a picture of the first view, in
+   the same place and size as the city that takes over from it. */
+#loading {
+  isolation: isolate;
+  grid-template: auto auto auto 1fr auto auto auto / minmax(0, 1fr);
+  place-content: stretch;
+  justify-items: center;
+  padding: max(26px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+  background: #8d7f70 url(data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAAAQBQCdASogABIAPuVgpE2pJaMiMAwBIByJYwAAW+l+yQc5YhgggiNQTDh5piYPJKsAAP7e3ks3u7qs+gBmGiFlUUnY1Wq9s9qFOlS/tmfPU0ekIwH9B7GIwAHuqrelTke8deLZXTzQJcM3b6G2tfTlSO1s5t1gWBaV94S0gm03Tu2uJZZjhp71CaczdjiA6FXGaFOGf6D1HpdwAAA=) center / cover;
+  backdrop-filter: none;
+  transition: opacity 0.9s;
+}
+#firstView {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+#firstView.here { opacity: 1 }
+/* Dark enough to read, and the day breaks when the city opens. */
+#loading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#0d1a28d9, #0d1a28ad 24%, #0d1a2838 47%, #0d1a2824 66%, #0d1a28de 96%);
+}
+#loading > small { grid-row: 1; font-size: 11px; font-weight: 650; letter-spacing: 0.13em; color: #dbe4ee }
+#loading > strong { grid-row: 2; font-size: clamp(64px, 9vw, 112px); margin-top: 6px }
+#loading > em { grid-row: 3; font-size: clamp(43px, 5.4vw, 66px) }
+#loading #said {
+  grid-row: 4;
+  align-self: start;
+  max-width: min(330px, 84vw);
+  margin: 22px 0 0;
+  padding: 12px 18px 11px;
+  border-radius: 18px;
+  background: #fffaf0;
+  color: #16202b;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
   text-wrap: balance;
-  line-height: 1.5;
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 26px #0a141f4d;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.4s, transform 0.4s;
 }
-#loadHelp {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  margin-top: 18px;
-  flex-wrap: wrap;
-}
-#loadHelp a { color: #ffcf50; text-underline-offset: 4px }
-#loadHelp button { min-height: 44px; padding: 10px 16px; border-radius: 12px }
-#loading #desktopLink { margin-top: 14px; background: #ffcf50; color: #101c2a; font-weight: 750 }
-@media (max-height: 480px) {
-  #loading:has(#bar[hidden]) .byline { display: none }
-  #loading #bar[hidden] + #progress { margin-top: 10px }
+#loading #said.here { opacity: 1; transform: none }
+#loading #said cite { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; font-style: normal; color: #5c6874 }
+#loading #bar { grid-row: 5; width: min(320px, 78vw); height: 4px; margin: 0; border-radius: 4px; overflow: hidden }
+#loading #progress { grid-row: 6; margin: 12px 0 0; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #0d1a28 }
+#loadHelp { grid-row: 7; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 14px; flex-wrap: wrap }
+/* While the city is on its way there is nothing to press. */
+#loadHelp a { display: none; min-height: 44px; align-items: center; color: #ffcf50; text-underline-offset: 4px }
+#loading #bar[hidden] ~ #loadHelp a { display: inline-flex }
+#loadHelp button { min-height: 44px; padding: 10px 16px; border-radius: 12px; margin-top: 14px }
+#loading #desktopLink { background: #ffcf50; color: #101c2a; font-weight: 750 }
+#loading #bar[hidden] ~ #said { display: none }
+#loading #bar[hidden] + #progress { max-width: 360px; text-wrap: balance; line-height: 1.5 }
+@media (max-height: 520px) {
+  #loading { padding-top: 12px; padding-bottom: 14px }
+  #loading > small { display: none }
+  #loading > strong { font-size: 54px; margin: 0 }
+  #loading > em { font-size: 36px }
+  #loading #said { margin-top: 8px; font-size: 14px; padding: 8px 14px }
+  #loading #bar[hidden] + #progress { margin-top: 4px }
 }

@@ -6,7 +6,10 @@ import { coarsePortrait, cameraTorso } from '../src/photographer.js'
 import { distantWall, skylineRoof, wallPlan } from '../src/skyline.js'
 import { distantPavement, pavementUpgrade } from '../src/streaming.js'
 import surveys from '../src/roofObservations.json' with { type: 'json' }
-import earlier from '../src/earlierRoofs.json' with { type: 'json' }
+import nearRoofs from '../src/earlierRoofs.json' with { type: 'json' }
+import farRoofs from '../public/map/roofs.json' with { type: 'json' }
+
+const earlier = { ...farRoofs, ...nearRoofs }
 
 test('long street schedules, blind returns, shop bases and outward order survive packing', () => {
   const spec = 'bwp-wbe-lapwb-----w-bbaee-ll'

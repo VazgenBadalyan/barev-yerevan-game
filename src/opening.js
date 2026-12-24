@@ -1,17 +1,27 @@
-import { BackSide, DoubleSide, FrontSide, MeshDepthMaterial, RGBADepthPacking, Sphere, Vector3, WebGLRenderTarget } from 'three'
+import { BackSide, Camera, DoubleSide, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, MeshDepthMaterial, RGBADepthPacking, Scene, Sphere, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { spare } from './mirrorReach.js'
+import { soon } from './finer.js'
 
-// The first view needs well over a hundred small graphics programs and many
-// large textures. Drawing asks for them one after another, and the page stands
-// still until the last one is done. Ask for all of the programs at once, so the
-// browser prepares them side by side, and send the textures over a few at a
-// time while they are being made. The picture that follows is the same.
+// The first view needs many small graphics programs and large textures. Drawing
+// asks for them one after another, and the page stands still until the last one
+// is done. Ask for all of the programs at once, so the browser prepares them side
+// by side, and send the textures over a few at a time while they are being made.
+// The city opens as soon as that one picture can be drawn. Everything else, what
+// is behind the player, the first drive, the shadows and the reflections, is
+// prepared in the same way while people already look around.
 const patience = 25000
 const share = 14
 const near = 300
+// While people walk, a frame gives this many milliseconds to what follows.
+const spareTime = 5
+const handful = 6
+// The first use of a program makes the graphics chip wait too. So many per frame.
+const fresh = 2
+const nothing = () => {}
+const eye = new Camera()
 
 // The renderer only reads these two methods from the thing it prepares.
-const group = (list) => ({ traverse: (use) => list.forEach(use), traverseVisible() {} })
+const group = (list) => ({ list, traverse: (use) => list.forEach(use), traverseVisible() {} })
 
 // The strip of the city in front of the camera, from left to right. The picture
 // shows it as far as the camera reaches, and so do the reflections in the water.
@@ -50,15 +60,28 @@ function shadowed(list) {
 }
 
 export function openingView(renderer, scene, now = () => performance.now()) {
-  let state = renderer.extensions.has('KHR_parallel_shader_compile') ? 'new' : 'open',
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
+  let state = parallel ? 'new' : 'open',
     since = 0,
     textures = [],
     total = 1,
     drawn = false,
-    paper = null,
+    following = null,
+    sending = null,
     needed = new Set()
   // One that was thrown away meanwhile would never be ready.
-  const programs = () => renderer.info.programs.filter((q) => needed.has(q) && !q.isReady()).length
+  const programs = () => {
+    let missing = 0
+    for (const q of renderer.info.programs) if (needed.has(q) && !known.has(q)) q.isReady() ? asked(q) : missing++
+    return missing
+  }
+  // The renderer asks a program what it takes before its first use.
+  const known = new WeakSet()
+  function asked(q) {
+    known.add(q)
+    q.getUniforms?.()
+    q.getAttributes?.()
+  }
 
   // What the first picture shows, and everything else around the player: the first
   // turn needs that a moment later.
@@ -85,65 +108,191 @@ export function openingView(renderer, scene, now = () => performance.now()) {
     })
     return { first, later, mirrors }
   }
-  function shadows(seen, camera) {
-    const target = renderer.getRenderTarget()
+  const lamps = () => {
     const lights = []
     scene.traverseVisible((q) => q.isLight && lights.push(q))
+    return lights
+  }
+  // Looking for the lights of the city again for every handful takes too long.
+  const lit = (lights) => Object.create(scene, { traverseVisible: { value: (use) => lights.forEach(use) } })
+  const on = (target, compile) => {
+    const before = renderer.getRenderTarget()
+    renderer.setRenderTarget(target)
+    try {
+      compile()
+    } finally {
+      renderer.setRenderTarget(before)
+    }
+  }
+  function pictures(things, found = new Set()) {
+    for (const { material } of things)
+      for (const one of [material].flat())
+        for (const value of Object.values(one))
+          if (value?.isTexture && !value.isRenderTargetTexture && value.version > 0 && value.image) found.add(value)
+    return found
+  }
+  function submit(camera) {
+    // Nothing has been drawn yet, so objects do not know where they stand.
+    scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    const { first } = gather(camera, [camera])
+    renderer.compile(group(first), camera, scene)
+    needed = new Set(renderer.info.programs)
+    textures = [...pictures(first)]
+    total = Math.max(1, programs() + textures.length)
+    sending = shapes(first)
+  }
+
+  // The shapes are sent over too, a few at a time. The renderer does that when it
+  // draws something, so it draws them plainly, onto one hidden pixel.
+  const sent = new WeakSet(),
+    bench = new Scene(),
+    paper = new WebGLRenderTarget(1, 1),
+    plainly = new MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false }),
+    shape = Object.assign(new Mesh(undefined, plainly), { frustumCulled: false })
+  bench.matrixWorldAutoUpdate = false
+  // Its own programs come first in the queue, or everybody would wait for them.
+  if (parallel) on(paper, () => renderer.compile(group([shape, new InstancedMesh(undefined, plainly, 1)]), eye, bench))
+  const model = (q) => {
+    if (q.isInstancedMesh) return Object.create(q, { material: { value: plainly }, children: { value: [] }, frustumCulled: { value: false }, instanceColor: { value: null }, onBeforeRender: { value: nothing }, onAfterRender: { value: nothing } })
+    shape.geometry = q.geometry
+    return shape
+  }
+  function* shapes(things, time = share) {
+    const list = things.filter((q) => q.isMesh && !q.isBatchedMesh && !q.morphTargetInfluences && q.geometry?.attributes?.position && !sent.has(q.geometry))
+    for (let i = 0; i < list.length; ) {
+      const start = now()
+      do {
+        const q = list[i++]
+        sent.add(q.geometry)
+        bench.children = [model(q)]
+        on(paper, () => renderer.render(bench, eye))
+      } while (i < list.length && now() - start < time)
+      yield
+    }
+    bench.children = []
+  }
+
+  // The chip prepares itself once for every program and every way the shapes that use
+  // it are packed. One thing of each kind is enough. "used" keeps the known kinds.
+  function kinds(things, used, found = []) {
+    for (const q of things)
+      for (const m of [q.material].flat()) {
+        const program = renderer.properties?.get(m).currentProgram
+        if (!program || !q.geometry?.attributes) continue
+        const { attributes } = q.geometry
+        const kind = [program.id, m.blending, m.wireframe, !!q.isLine, !!q.isPoints, ...Object.keys(attributes).map((name) => [name, attributes[name].itemSize, attributes[name].normalized, attributes[name].array?.constructor.name, attributes[name].data?.stride])].join()
+        if (used.has(kind)) continue
+        used.add(kind)
+        found.push(q)
+      }
+    return found
+  }
+  // Draws those onto a single pixel, a few in a frame, before a real picture needs
+  // all of them at once.
+  function* tried(things, view, lights, target = null) {
+    const list = [...new Set(things)].filter((q) => !q.isBatchedMesh)
+    for (let i = 0; i < list.length; i += fresh) {
+      const some = list.slice(i, i + fresh).map((q) => Object.create(q, { children: { value: [] }, visible: { value: true }, frustumCulled: { value: false }, onBeforeRender: { value: nothing }, onAfterRender: { value: nothing } }))
+      const world = Object.create(scene, { children: { value: [...lights, ...some] }, background: { value: null }, matrixWorldAutoUpdate: { value: false }, onBeforeRender: { value: nothing }, onAfterRender: { value: nothing } })
+      const place = target ?? renderer
+      const box = target ? target.scissor.clone() : renderer.getScissor(new Vector4()),
+        cut = target ? target.scissorTest : renderer.getScissorTest()
+      const narrow = (where, on) => (target ? (target.scissor.copy(where), (target.scissorTest = on)) : (place.setScissor(where), place.setScissorTest(on)))
+      narrow(pixel, true)
+      try {
+        on(target, () => renderer.render(world, view))
+      } finally {
+        narrow(box, cut)
+      }
+      yield
+    }
+  }
+  const pixel = new Vector4(0, 0, 1, 1)
+
+  // What follows the first picture. Every yield is a frame in which people walk.
+  function* few(list, compile, after = nothing) {
+    let start = now()
+    for (let i = 0; i < list.length; i += handful) {
+      const things = list.slice(i, i + handful)
+      compile(group(things))
+      // Right away, because the next picture gives the materials other programs.
+      after(things)
+      if (now() - start < spareTime) continue
+      yield
+      start = now()
+    }
+  }
+  function* made() {
+    needed = new Set(renderer.info.programs)
+    for (const start = now(); programs() && now() - start < patience; ) yield
+  }
+  function* around(camera, drive) {
+    const { first, later } = gather(camera, drive ? [camera, drive.view] : [camera])
+    // Cars that are parked out of sight until the first drive.
+    const cars = []
+    for (const thing of drive?.cars ?? []) thing.traverseVisible((q) => q.material && cars.push(q))
+    const list = [...soon, ...first, ...cars, ...later], lights = lamps(), world = lit(lights)
+    const used = new Set(), next = []
+    kinds(first, used)
+    yield* few(list, (things) => renderer.compile(things, camera, world), (things) => kinds(things, used, next))
+    for (const picture of pictures(list)) {
+      const start = now()
+      renderer.initTexture(picture)
+      if (now() - start > 1) yield
+    }
+    yield* shapes(list, spareTime)
+    yield* made()
+    yield* tried(next, camera, lights)
+  }
+  function* shadows(camera) {
+    const { first, later } = gather(camera, [camera]), lights = lamps()
     // The lights alone, without the fog of the scene: that is how shadows are drawn.
-    const lit = { traverseVisible: (use) => lights.forEach(use) }
+    const plain = { traverseVisible: (use) => lights.forEach(use) }
     for (const light of lights) {
       const { shadow } = light
       if (!light.castShadow || !shadow || light.isPointLight) continue
       shadow.updateMatrices(light)
       const reach = shadow.getFrustum()
-      const list = seen.filter((q) => q.isMesh && q.castShadow && q.layers.test(camera.layers) && (!q.frustumCulled || reach.intersectsObject(q)))
-      if (!list.length) continue
-      paper ??= new WebGLRenderTarget(1, 1)
-      renderer.setRenderTarget(paper)
-      renderer.compile(shadowed(list), camera, lit)
+      const list = [...first, ...later].filter((q) => q.isMesh && q.castShadow && q.layers.test(camera.layers) && (!q.frustumCulled || reach.intersectsObject(q)))
+      yield* few(list, (things) => on(paper, () => renderer.compile(shadowed(things.list), camera, plain)))
     }
-    renderer.setRenderTarget(target)
+    yield* made()
   }
-  function ask(list, cars, camera, mirrors) {
-    renderer.compile(group([...list, ...cars]), camera, scene)
-    // Reflections are drawn in linear colour, which takes programs of its own.
+  // Reflections are drawn in linear colour, which takes programs of its own.
+  function* reflections(camera) {
+    const { first, later, mirrors } = gather(camera, [camera]), lights = lamps(), world = lit(lights)
+    const used = new Set(), trials = []
     for (const mirror of mirrors) {
-      const target = renderer.getRenderTarget()
-      renderer.setRenderTarget(mirror.getRenderTarget())
-      renderer.compile(group(list.filter((q) => q !== mirror && q.layers.test(mirror.camera.layers))), mirror.camera, scene)
-      renderer.setRenderTarget(target)
+      const list = [...first, ...later].filter((q) => q !== mirror && q.layers.test(mirror.camera.layers)), next = [], target = mirror.getRenderTarget()
+      yield* few(list, (things) => on(target, () => renderer.compile(things, mirror.camera, world)), (things) => kinds(things, used, next))
+      trials.push([next, mirror.camera, lights, target])
     }
+    yield* made()
+    for (const trial of trials) yield* tried(...trial)
   }
-  function submit(camera, drive) {
-    // Nothing has been drawn yet, so objects do not know where they stand.
-    scene.updateMatrixWorld()
-    camera.updateMatrixWorld()
-    const { first, later, mirrors } = gather(camera, drive ? [camera, drive.view] : [camera])
-    // Cars that are parked out of sight until the first drive.
-    const cars = []
-    for (const thing of drive?.cars ?? []) thing.traverseVisible((q) => q.material && cars.push(q))
-    // Phones choose here what their reflections show, the lights included. Before
-    // that a mirror looks unlit, and programs made for it would be the wrong ones.
-    scene.onBeforeRender(renderer, scene, camera)
-    ask(first, cars, camera, mirrors)
-    if (renderer.shadowMap.enabled) shadows([...first, ...later], camera)
-    needed = new Set(renderer.info.programs)
-    // Nobody waits for these. They are made while the first picture is drawn.
-    ask(later, [], camera, mirrors)
-    const found = new Set()
-    for (const { material } of [...later, ...first, ...cars])
-      for (const one of [material].flat())
-        for (const value of Object.values(one))
-          if (value?.isTexture && !value.isRenderTargetTexture && value.version > 0 && value.image) found.add(value)
-    textures = [...found]
-    total = Math.max(1, programs() + textures.length)
+  function* everything(camera, { drive, arrive }) {
+    if (parallel) yield* around(camera, drive?.())
+    arrive.drive()
+    // One new thing at a time.
+    yield* pause(arrive.rest)
+    if (parallel && renderer.shadowMap.enabled) yield* shadows(camera)
+    arrive.shadows()
+    yield* pause(arrive.rest)
+    if (parallel) yield* reflections(camera)
+    arrive.reflections()
+  }
+  function* pause(time = 700) {
+    for (const start = now(); now() - start < time; ) yield
   }
   function step() {
     const start = now()
     while (textures.length && now() - start < share) renderer.initTexture(textures.pop())
-    if (now() - since > patience || (!textures.length && !programs())) {
+    if (!textures.length && sending?.next().done) sending = null
+    if (now() - since > patience || (!textures.length && !sending && !programs())) {
       state = 'open'
       textures = []
+      sending = null
     }
   }
   return {
@@ -155,14 +304,21 @@ export function openingView(renderer, scene, now = () => performance.now()) {
     get done() {
       return state === 'waiting' ? 1 - (programs() + textures.length) / total : 1
     },
-    // Called in place of the first draw. True when the draw has to wait. The
-    // first drive has cars and a view of its own.
-    hold(camera, drive) {
+    // Called in place of the first draw. True when the draw has to wait.
+    hold(camera) {
       if (state !== 'new') return false
       state = 'waiting'
       since = now()
-      submit(camera, drive?.())
+      submit(camera)
       return true
+    },
+    // Called after every picture. Brings what the first one went without: the
+    // first drive, which has cars and a view of its own, the shadows and the
+    // reflections. "arrive" is told when each of them can be drawn.
+    follow(camera, drive, arrive) {
+      if (!drawn || following?.over) return
+      following ??= everything(camera, { drive, arrive })
+      if (following.next().done) following = { over: true }
     },
     // Called after every pass of the game. The one that only asked for the
     // programs has not drawn anything yet.

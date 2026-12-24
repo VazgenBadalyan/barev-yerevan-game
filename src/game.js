@@ -210,7 +210,9 @@ import {
   obstacles,
   resize,
   opening,
+  finer,
 } from './engine.js'
+import { bringUp, mirrored, shaded } from './finer.js'
 import {
   coversPlayer,
   trimVehicleRigs,
@@ -2552,6 +2554,25 @@ export function game(world, home) {
     }
     return false
   }
+  // Turns round to whoever looks at the screen, waves, and turns back to the city.
+  const hello = { left: 0, lasts: 3.6, home: 0, over() {} }
+  function sayHello(dt, busy) {
+    if (!hello.left) return
+    const face = player.group.rotation
+    if (hello.left === hello.lasts) hello.home = face.y
+    const before = hello.left
+    hello.left = busy || air || focus.aiming ? 0 : Math.max(0, hello.left - dt)
+    const passed = (s) => hello.lasts - before < s && hello.lasts - hello.left >= s
+    // He is turning back already.
+    if (passed(3.1) || !hello.left) hello.over()
+    if (!hello.left) return
+    if (passed(0.55)) {
+      wave = 2
+      replies.say({ body: player }, { hy: 'Բարև՛', en: 'Barev!' })
+    }
+    const to = hello.lasts - hello.left < 2.6 ? Math.atan2(camera.position.x - p.x, camera.position.z - p.z) : hello.home
+    face.y += delta(face.y, to) * (1 - Math.exp(-dt * 6.5))
+  }
   function move(dt, u, v, shift) {
     // Round the bend on a straight walk in from No. 32. Manual
     // steering takes priority, and the reverse route stays free.
@@ -2623,6 +2644,7 @@ export function game(world, home) {
       if (shift || speed > 4.5) wave = 0
     }
     if (air > 0) wave = 0
+    sayHello(dt, speed > 0 && Math.hypot(x, z) > 0.2)
     const oldX = p.x,
       oldZ = p.z
     let nx = p.x + velocity.x * dt,
@@ -3782,6 +3804,15 @@ export function game(world, home) {
   let prepareDrive = !arrival
   const driveRoad = () => streets.nearest(overlook.x, overlook.z, true)
   const firstDrive = () => prepareDrive && !driving && nearSquare(p) && { cars: driveParts(cityCar, cab), view: driveView(camera, driveRoad()) }
+  // What the city opens without comes while people already look around.
+  const arrivals = {
+    drive() {
+      if (firstDrive()) primeDrive(renderer, scene, camera, cityCar, driveRoad(), cab)
+      prepareDrive = false
+    },
+    shadows: () => bringUp(shaded),
+    reflections: () => bringUp(mirrored),
+  }
   el('changeTime').onclick = () => action('KeyZ')
   if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
@@ -4438,12 +4469,10 @@ export function game(world, home) {
       player.group.visible = false
       renderer.render(scene, camera)
       player.group.visible = visible
-    } else if (opening.hold(camera, firstDrive)) return
+    } else if (opening.hold(camera)) return
     else renderer.render(scene, camera)
-    if (prepareDrive) {
-      prepareDrive = false
-      if (!driving && nearSquare(p)) primeDrive(renderer, scene, camera, cityCar, driveRoad(), cab)
-    }
+    finer(dt)
+    opening.follow(camera, firstDrive, arrivals)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
     else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
     wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || !!arcade.type)
@@ -4546,10 +4575,12 @@ export function game(world, home) {
     )
   }, 3000)
   requestAnimationFrame(frame)
-  // What the welcome offers to begin with.
+  // How the welcome begins, and what it offers then.
   return {
+    hello(over) {
+      hello.left = hello.lasts
+      hello.over = over
+    },
     drive: () => driveKentron,
-    vardavar: () => () => festival.start(),
-    message: () => wishes.write,
   }
 }

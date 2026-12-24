@@ -5,8 +5,10 @@ import { evocaExterior } from '../src/evocaFront.js'
 import { ground } from '../src/terrain.js'
 import { makeNetwork } from '../src/streets.js'
 import data from '../public/map/kentron.json' with { type: 'json' }
+import farRoofs from '../public/map/roofs.json' with { type: 'json' }
 
 const net = makeNetwork(data)
+net.addRoofs(farRoofs)
 const block = net.blocks.find((b) => b.id === bankId)
 
 test('Hanrapetutyan 44/2 has six clear treads and a landing aligned to the mapped entrance', () => {

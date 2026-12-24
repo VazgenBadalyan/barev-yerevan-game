@@ -33,6 +33,7 @@ import {
 import { checkFront } from './checkFront.js'
 
 const net = makeNetwork(JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url))))
+net.addRoofs(JSON.parse(readFileSync(new URL('../public/map/roofs.json', import.meta.url))))
 test('Moskovyan, its first lane and Spendiarian use their own wall plans', () => {
   const blocks = net.blocks.filter((b) =>
     /^(Moskovyan Street( 1st lane)?|Aleksandr Spendiarian street)$/i.test(b.profile.en),

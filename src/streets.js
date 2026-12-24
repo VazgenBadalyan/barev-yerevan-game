@@ -30,6 +30,7 @@ import { sarmenSite, courtScreens } from './sarmenKerb.js'
 import { fitCascade, hillWalk } from './cascadePlots.js'
 import { attachSurvey } from './entrances.js'
 import { loadBasin } from './basin.js'
+import { missing, steady } from './steady.js'
 import surfaces from './hardscape.json' with { type: 'json' }
 import {
   ringStops,
@@ -335,6 +336,7 @@ function query(map, x, z, s) {
   return map.get(grid(x, z, s)) || []
 }
 export function makeNetwork(data) {
+  const roofless = []
   const walls = new Map(),
     buildings = new Map(),
     ceilings = new Map(),
@@ -656,6 +658,7 @@ export function makeNetwork(data) {
       // A corner may share its ID with a separate wing in the same block.
       const earlier = earlierRoofs[siteKey]
       if (earlier) building.earlierRoof = earlier
+      else roofless.push([siteKey, building])
     }
     if (pts[0] !== originalRing[0]) building.plotOrigin = originalRing[0]
     if (id === 473409342 && pts.length === 8) {
@@ -1247,6 +1250,12 @@ export function makeNetwork(data) {
     return path.reverse()
   }
   return {
+    // Until the other roof studies are here, see loadRoofs.
+    roofed: false,
+    addRoofs(more) {
+      for (const [key, building] of roofless) if (more[key]) building.earlierRoof = more[key]
+      roofless.length = 0
+    },
     data,
     gardens,
     hallPools,
@@ -1275,6 +1284,23 @@ export function makeNetwork(data) {
   }
 }
 export let streets
+// The roofs far from the first square. They come when the city already stands, and
+// nobody has to wait for them: what is out of sight gets built after they are here.
+export async function loadRoofs() {
+  const url = 'map/roofs.json'
+  try {
+    const more = await steady(async () => {
+      const reply = await fetch(window.bundleFiles?.[url] || './' + url)
+      if (!reply.ok) throw missing(url, reply.status)
+      return reply.json()
+    })
+    streets.addRoofs(more)
+  } catch (error) {
+    // The houses stand without them too, only with plainer roofs.
+    console.warn('The far roofs did not arrive', error)
+  }
+  streets.roofed = true
+}
 export async function loadStreets() {
   const url = 'map/kentron.json'
   // The page may have asked for it already, see web/load.js.
@@ -1283,4 +1309,6 @@ export async function loadStreets() {
   streets = makeNetwork(data)
   streets.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
   loadBasin(streets.pool)
+  // Somebody who arrives in another part of the city sees those roofs first.
+  if (new URLSearchParams(location.search).has('start') || location.hash) await loadRoofs()
 }

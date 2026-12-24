@@ -3,10 +3,12 @@ import { strict as assert } from 'node:assert'
 import { BackSide, BoxGeometry, DirectionalLight, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Texture } from 'three'
 import { phoneScenery, reflectedScenery } from '../src/phoneScenery.js'
 import { openingView } from '../src/opening.js'
+import { soon } from '../src/finer.js'
 
 function stage(parallel = true, shadows = false) {
   const sent = []
   const programs = []
+  const drawn = []
   let clock = 0
   const renderer = {
     extensions: { has: () => parallel },
@@ -19,6 +21,7 @@ function stage(parallel = true, shadows = false) {
       sent.push(q)
       clock += 9
     },
+    render: (world) => drawn.push(world.children[0].geometry),
     compile: (list) => list.traverse(() => programs.push({ ready: false, isReady: () => programs.ready })),
   }
   const scene = new Scene(),
@@ -31,18 +34,38 @@ function stage(parallel = true, shadows = false) {
   behind.position.z = 5000
   scene.add(seen, behind)
   scene.updateMatrixWorld(true)
-  return { renderer, scene, camera, programs, sent, map, tick: (ms) => (clock += ms), opening: openingView(renderer, scene, () => clock) }
+  const opening = openingView(renderer, scene, () => clock)
+  // Everything up to the first picture, and then what follows it while people walk.
+  const arrived = []
+  const arrive = { drive: () => arrived.push('drive'), shadows: () => arrived.push('shadows'), reflections: () => arrived.push('reflections') }
+  const first = () => {
+    opening.hold(camera)
+    programs.ready = true
+    while (opening.waiting) clock += 10
+    opening.drew()
+  }
+  const follow = (drive) => {
+    for (let i = 0; i < 2000 && !arrived.includes('reflections'); i++) {
+      opening.follow(camera, drive, arrive)
+      clock += 16
+    }
+  }
+  return { renderer, scene, camera, programs, sent, drawn, seen, map, arrived, arrive, first, follow, tick: (ms) => (clock += ms), opening }
 }
 
 test('The first view waits for its programs and textures, then never waits again', () => {
-  const q = stage()
+  const q = stage(),
+    own = q.programs.length
+  assert.equal(own, 2, 'two plain programs that send the shapes over')
   assert.equal(q.opening.hold(q.camera), true)
-  assert.equal(q.programs.length, 1, 'only what is near the player is prepared')
+  assert.equal(q.programs.length - own, 1, 'only what the picture shows is prepared')
   q.opening.drew()
   assert.equal(q.opening.open, false, 'that pass only asked for the programs')
   assert.equal(q.opening.waiting, true)
   assert.deepEqual(q.sent, [q.map])
   assert.ok(q.opening.done > 0 && q.opening.done < 1)
+  assert.deepEqual(q.drawn, [q.seen.geometry], 'its shape is already there')
+  assert.equal(q.renderer.target, null)
   q.programs.ready = true
   assert.equal(q.opening.waiting, false)
   assert.equal(q.opening.open, false, 'nothing has been drawn yet')
@@ -84,7 +107,7 @@ function wall(x, z, size = 8) {
 }
 
 test('Reflections on a phone are prepared with the lights on, for what they show', () => {
-  const { renderer, scene, camera, opening } = stage()
+  const { renderer, scene, camera, first, follow } = stage()
   const list = asked(renderer), sun = new DirectionalLight(), water = wall(0, -20), house = wall(0, -30), cup = wall(1, -8, 0.2)
   water.isReflector = true
   water.camera = new PerspectiveCamera()
@@ -92,7 +115,11 @@ test('Reflections on a phone are prepared with the lights on, for what they show
   water.getRenderTarget = () => 'mirror'
   scene.add(sun, water, house, cup)
   scene.onBeforeRender = phoneScenery(scene, sun, camera, () => 0)
-  opening.hold(camera)
+  first()
+  assert.ok(!list.some((q) => q.target === 'mirror'), 'the city opens without them')
+  // The renderer calls this before every picture.
+  scene.onBeforeRender(renderer, scene, camera)
+  follow()
   const mirror = list.find((q) => q.target === 'mirror')
   assert.equal(mirror.lights, 1)
   assert.deepEqual(mirror.things.map((x) => x.q), [house])
@@ -100,18 +127,20 @@ test('Reflections on a phone are prepared with the lights on, for what they show
 })
 
 test('Things far ahead are prepared, those far behind or beyond the view are not', () => {
-  const { renderer, scene, camera, opening } = stage()
+  const { renderer, scene, camera, first, follow } = stage()
   camera.far = 524
   camera.updateProjectionMatrix()
   const list = asked(renderer), ahead = wall(0, -450), behind = wall(0, 450), beyond = wall(0, -7000), beside = wall(450, -20), close = wall(0, 200)
   scene.add(ahead, behind, beyond, beside, close)
-  opening.hold(camera)
-  const turn = (q) => list.findIndex((one) => one.things.some((x) => x.q === q))
-  assert.deepEqual([ahead, close, behind, beyond, beside].map(turn), [0, 1, -1, -1, -1])
+  first()
+  const has = (q) => list.some((one) => one.things.some((x) => x.q === q))
+  assert.deepEqual([ahead, close, behind, beyond, beside].map(has), [true, false, false, false, false])
+  follow()
+  assert.deepEqual([ahead, close, behind, beyond, beside].map(has), [true, true, false, false, false], 'the first turn needs what is close')
 })
 
 test('Shadows are prepared the way the sun draws them', () => {
-  const { renderer, scene, camera, opening } = stage(true, true)
+  const { renderer, scene, camera, first, follow } = stage(true, true)
   const list = asked(renderer), sun = new DirectionalLight(), house = wall(0, -3, 2), fence = wall(1, -3, 1), away = wall(0, -90, 2), none = wall(0, -2, 1)
   sun.castShadow = true
   sun.position.set(0, 10, 0)
@@ -120,7 +149,9 @@ test('Shadows are prepared the way the sun draws them', () => {
   none.castShadow = false
   scene.fog = { isFog: true }
   scene.add(sun, sun.target, house, fence, away, none)
-  opening.hold(camera)
+  first()
+  assert.ok(!list.some((one) => one.things.some((x) => x.depth)), 'the city opens without them')
+  follow()
   const shade = list.find((one) => one.things.some((x) => x.depth))
   assert.deepEqual(shade.things.map(({ q, ...x }) => [q === house ? 'house' : q === fence ? 'fence' : 'other', x]), [
     ['house', { side: BackSide, depth: true, cut: 0 }],
@@ -132,24 +163,79 @@ test('Shadows are prepared the way the sun draws them', () => {
   assert.equal(house.material.isMeshBasicMaterial, true)
 })
 
-test('The city opens as soon as the first picture is ready, and the rest follows', () => {
-  const { renderer, scene, camera, programs, opening } = stage()
-  const ready = new Set()
-  renderer.compile = (things) => things.traverse((q) => programs.push({ q, isReady: () => ready.has(q) }))
+test('The city opens as soon as the first picture is ready, and the rest follows one after another', () => {
+  const { renderer, scene, camera, programs, opening, arrived, first, follow } = stage(true, true)
+  const order = []
+  renderer.compile = (things) => things.traverse((q) => { order.push(q); programs.push({ isReady: () => true }) })
   const front = wall(0, -30), behind = wall(0, 60), road = wall(90, 40), car = wall(0, 0, 2)
   scene.add(front, behind, road)
   const view = camera.clone()
   view.position.set(0, 0, 40)
   view.lookAt(90, 0, 40)
   view.updateMatrixWorld()
-  opening.hold(camera, () => ({ cars: [car], view }))
-  const order = programs.map(({ q }) => q)
-  assert.ok(order.indexOf(front) < order.indexOf(behind))
+  opening.follow(camera, () => null, {})
+  assert.deepEqual(order, [], 'nothing follows a picture that is not there')
+  first()
+  assert.ok(order.includes(front) && !order.includes(behind) && !order.includes(road) && !order.includes(car))
+  assert.equal(opening.open, true)
+  assert.deepEqual(arrived, [])
+  follow(() => ({ cars: [car], view }))
   assert.ok(order.indexOf(road) < order.indexOf(behind), 'the first drive looks there')
-  assert.ok(order.includes(car))
-  for (const q of order) if (q !== behind && q !== car) ready.add(q)
-  assert.equal(opening.waiting, true, 'the car is still missing')
-  programs.splice(order.indexOf(car), 1)
-  assert.equal(opening.waiting, false, 'one that is thrown away is not waited for')
-  assert.ok(order.includes(behind), 'and is on its way')
+  assert.ok(order.indexOf(car) < order.indexOf(behind))
+  assert.deepEqual(arrived, ['drive', 'shadows', 'reflections'])
+  const asked = order.length
+  opening.follow(camera, () => null, {})
+  assert.equal(order.length, asked, 'and then there is nothing left to do')
+})
+
+test('Without preparing side by side, the shadows and reflections still arrive', () => {
+  const { arrived, first, follow, renderer } = stage(false, true)
+  renderer.compile = () => assert.fail('the browser would stand still')
+  first()
+  follow()
+  assert.deepEqual(arrived, ['drive', 'shadows', 'reflections'])
+})
+
+test('A program that is thrown away is not waited for', () => {
+  const { opening, camera, programs } = stage()
+  opening.hold(camera)
+  while (opening.waiting && programs.some((q) => !q.done)) for (const q of programs) q.isReady = () => (q.done = q !== programs.at(-1)) || (q.done = true, false)
+  assert.equal(opening.waiting, true, 'one is still missing')
+  programs.pop()
+  assert.equal(opening.waiting, false)
+})
+
+test('Lamps that are switched on a moment later are prepared too', () => {
+  const { renderer, scene, first, follow } = stage()
+  const lamp = wall(0, -9, 1), list = asked(renderer)
+  lamp.visible = false
+  scene.add(lamp)
+  soon.push(lamp)
+  try {
+    first()
+    follow()
+  } finally {
+    soon.length = 0
+  }
+  assert.equal(list.filter((one) => one.things.some((x) => x.q === lamp)).length, 1)
+})
+
+test('Every kind of surface is tried once on a single pixel before a picture needs it', () => {
+  const { renderer, scene, camera, first, follow } = stage()
+  const same = new MeshBasicMaterial(), kinds = new Map(), tries = []
+  renderer.properties = { get: (m) => ({ currentProgram: { id: (kinds.has(m) || kinds.set(m, kinds.size), kinds.get(m)) } }) }
+  let box = null, cut = false
+  Object.assign(renderer, { getScissor: (q) => q, getScissorTest: () => cut, setScissor: (q) => (box = q), setScissorTest: (q) => (cut = q) })
+  for (let i = 0; i < 5; i++) {
+    const q = wall(0, 40 + i, 2)
+    q.material = same
+    scene.add(q)
+  }
+  scene.add(wall(0, 60, 2), wall(3, 60, 2))
+  const plain = renderer.render
+  renderer.render = (world, view) => (view === camera && tries.push([world.children.filter((q) => q.isMesh).length, cut, box?.width, world.background]), plain(world))
+  first()
+  follow()
+  assert.deepEqual(tries, [[2, true, 1, null], [1, true, 1, null]], 'three kinds, two in a frame')
+  assert.equal(cut, false)
 })

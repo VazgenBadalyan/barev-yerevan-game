@@ -1,244 +1,137 @@
-#hud.welcoming :is(#mission, #hints) {
+/* First the city and a hello, then the rest of the screen. */
+#hud > * {
+  transition: opacity 0.5s;
+}
+#hud.hello > :not(.crowdReply, #touch) {
+  opacity: 0;
+}
+#hud.greeting :is(#mission, #hints, #prompt) {
   visibility: hidden;
 }
 #firstWalk {
   position: absolute;
   /* In front of what people on the square say. */
   z-index: 3;
-  left: var(--pad);
-  top: var(--pad);
-  width: min(286px, 100vw - 2 * var(--pad));
-  padding: 17px 20px 16px;
-  border-radius: 16px;
-  background: linear-gradient(125deg, #101924f7, #121e2deb);
-  box-shadow: 0 6px 22px #10172226;
-  backdrop-filter: blur(10px);
-  font-size: 14px;
-  font-weight: 550;
-  pointer-events: auto;
-}
-#firstWalk h2 {
-  font:
-    400 33px/1.14 Yellowtail,
-    'Noto Sans Armenian',
-    cursive;
-  margin: 0 0 10px;
-}
-#firstWalk em {
-  color: var(--gold);
-  font-style: normal;
-}
-#firstWalk .close {
-  position: absolute;
-  top: 9px;
-  right: 8px;
-  height: 38px;
-  width: 38px;
-  background: transparent;
-  border-radius: 50%;
-}
-#firstWalk button:focus-visible {
-  outline: 2px solid var(--gold);
-}
-#firstWalk p {
-  margin: 0 0 9px;
-  color: #d5dfe6;
-}
-#firstWalk .choices {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--pad) + 46px);
   display: grid;
-  gap: 7px;
-  margin-bottom: 15px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #ffffff24;
+  justify-items: center;
+  gap: 12px;
+  pointer-events: none;
 }
-#firstWalk .choices button {
+#firstWalk button {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 11px;
-  min-height: 44px;
-  padding: 0 14px 0 12px;
+  gap: 12px;
+  min-height: 62px;
+  max-width: calc(100vw - 2 * var(--pad));
+  padding: 0 30px 0 24px;
   border: 0;
-  border-radius: 11px;
-  background: #ffffff17;
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  text-align: left;
+  border-radius: 31px;
+  background: #fffaf0;
+  color: #16202b;
+  font-size: 20px;
+  font-weight: 750;
+  text-shadow: none;
+  white-space: nowrap;
+  box-shadow: 0 8px 28px #0a141f59;
+  pointer-events: auto;
 }
-#firstWalk .choices button[hidden] {
-  display: none;
+#firstWalk button:hover {
+  background: #fff;
 }
-#firstWalk .choices button:hover {
-  background: #ffffff2b;
+#firstWalk button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
 }
-#firstWalk .choices svg {
+#firstWalk svg {
   flex: none;
-  width: 22px;
-  height: 22px;
-}
-/* The colours these things have in the city. */
-#firstWalk [data-first='drive'] svg {
-  color: var(--gold);
-}
-#firstWalk [data-first='vardavar'] svg {
-  color: #6fe0f7;
-}
-#firstWalk [data-first='message'] svg {
-  color: var(--gold);
+  width: 27px;
+  height: 27px;
+  color: #c4272f;
 }
 #firstWalk dl {
-  display: grid;
-  grid-template-columns: 54px 1fr;
-  gap: 7px 13px;
-  margin: 0;
+  display: flex;
   align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 14px 6px 8px;
+  border-radius: 17px;
+  background: #101924c7;
+  font-size: 13px;
+  font-weight: 550;
 }
 #firstWalk dd {
   margin: 0;
 }
-#firstWalk dt,
-#firstWalk footer kbd {
-  text-align: center;
-  background: #ffffff12;
+#firstWalk dd + dt {
+  margin-left: 10px;
+}
+#firstWalk dt {
+  padding: 0 8px;
   border: 1px solid #ffffff36;
-  color: #fff;
   border-radius: 6px;
+  background: #ffffff12;
   font:
-    750 12px/24px 'Inter Variable',
+    750 12px/22px 'Inter Variable',
     'Noto Sans Armenian',
     sans-serif;
 }
 #firstWalk dt kbd {
   all: unset;
 }
-#firstWalk dt span {
-  display: none;
+/* The name of the place needs the lowest line in a narrower window. */
+@media (max-width: 1250px) {
+  #firstWalk {
+    bottom: calc(var(--pad) + 96px);
+  }
 }
-#firstWalk footer {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: #d5dfe6;
-  margin-top: 14px;
-  padding-top: 13px;
-  border-top: 1px solid #ffffff24;
-  font-size: 13px;
-}
-#firstWalk footer kbd {
-  width: 26px;
-  padding: 0;
-  box-shadow: none;
-}
-#firstWalk footer kbd + kbd {
-  margin-left: 15px;
-}
+/* A touch screen shows its stick, right below the button. */
 @media (pointer: coarse), (max-width: 670px) {
-  #firstWalk dt span {
-    display: inline;
-  }
-  /* On a touch screen the other buttons carry their names. */
-  #firstWalk .keyed,
-  #firstWalk dt kbd,
-  #firstWalk footer {
-    display: none;
-  }
-}
-@media (max-width: 540px) {
   #firstWalk {
-    top: calc(var(--pad) + 130px);
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 124px);
+    transition: bottom 0.25s;
   }
-}
-@media (max-height: 540px), (max-width: 820px) and (max-height: 690px) {
-  #firstWalk {
-    font-size: 12px;
-    padding: 12px 15px;
-    width: 247px;
-  }
-  #firstWalk h2 {
-    font-size: 27px;
-    margin-bottom: 6px;
-  }
-  #firstWalk p {
-    margin-bottom: 6px;
-  }
-  #firstWalk .choices {
-    gap: 5px;
-    margin-bottom: 10px;
-    padding-bottom: 11px;
-  }
-  #firstWalk .choices button {
-    min-height: 38px;
-    font-size: 13.5px;
-  }
-  #firstWalk .close {
-    top: 6px;
-    right: 4px;
+  /* What can be done here takes the place next to the stick. */
+  #hud:not(.greeting) #firstWalk {
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 178px);
   }
   #firstWalk dl {
-    gap: 4px 9px;
-    grid-template-columns: 48px 1fr;
-  }
-  #firstWalk dt {
-    font-size: 11px;
-    line-height: 20px;
-  }
-  #firstWalk footer {
     display: none;
   }
 }
-/* A phone on its side: the stick is right below, and it is easy to see. */
+@media (max-width: 360px) {
+  #firstWalk button {
+    min-height: 56px;
+    padding: 0 22px 0 18px;
+    font-size: 18px;
+  }
+  [lang='ru'] #firstWalk button {
+    gap: 9px;
+    padding: 0 18px 0 14px;
+    font-size: 17px;
+  }
+}
+/* A phone on its side: between the stick and the buttons. */
 @media (pointer: coarse) and (max-height: 540px) {
-  #firstWalk dl {
-    display: none;
+  #firstWalk,
+  #hud:not(.greeting) #firstWalk {
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 8px);
   }
-  #firstWalk .choices {
-    margin: 0;
-    padding: 0;
-    border: 0;
+  #firstWalk button {
+    min-height: 54px;
+    font-size: 18px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #firstWalk {
-    animation: greeting 0.24s ease-out;
+  #firstWalk button {
+    animation: greeting 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25);
   }
   @keyframes greeting {
     from {
       opacity: 0;
-      transform: translateY(-6px);
+      transform: translateY(26px) scale(0.94);
     }
-  }
-}
-
-/* The tree fills the right half of a portrait screen. Leave its star clear. */
-@media (max-width: 540px) and (orientation: portrait) {
-  #firstWalk.winter {
-    top: calc(var(--pad) + 94px);
-    width: clamp(216px, 54vw, 245px);
-    padding: 12px;
-    font-size: clamp(11px, 2.87vw, 13px);
-  }
-  #firstWalk.winter h2 {
-    font-size: clamp(21px, 5.9vw, 26px);
-    padding-right: 24px;
-    margin-bottom: 10px;
-  }
-  #firstWalk.winter .choices button {
-    gap: 6px;
-    padding: 4px 7px;
-    font-size: 13px;
-  }
-  #firstWalk.winter .close {
-    right: 2px;
-    top: 6px;
-  }
-  #firstWalk.winter dl {
-    grid-template-columns: auto 1fr;
-    gap: 5px 8px;
-  }
-  #firstWalk.winter dt {
-    padding-inline: 5px;
-    font-size: inherit;
-    line-height: 21px;
   }
 }
