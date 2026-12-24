@@ -11,7 +11,7 @@ import { heartButton } from './hearts.js'
 import { answers } from './answers.js'
 import { bigPhoto } from './bigPhoto.js'
 import { tally } from './counting.js'
-import { reach } from './earshot.js'
+import { reach, tail } from './earshot.js'
 
 // One tap puts a first line in the bubble, said to one person like in a chat:
 // a wish or a memory. The shorter one comes first, so on a phone the next one peeks in.
@@ -59,6 +59,8 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     mode = '',
     now = null,
     held = '',
+    // Where the player stood when a message opened over their head.
+    aloft = null,
     heart = null,
     // The message that was sent a moment ago.
     fresh = null
@@ -79,6 +81,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     mode = ''
     now = null
     held = ''
+    aloft = null
     bubble.close()
   }
 
@@ -381,6 +384,8 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       },
     })
     sharing(card, 'my message')
+    // Away from its place there is nothing to take a picture of.
+    find('[data-save]').hidden = !!aloft
     // Taken once the bubble is open, so the picture has the place as it is now.
     let frame = null
     const taken = snap(now.pos).then((q) => (frame = q))
@@ -464,7 +469,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
   // Somebody's bubble comes into earshot.
   function listen(item) {
     mode = 'reading'
-    const own = (now = { card: item.card, pos: item.pos, since: performance.now() })
+    const own = (now = { card: item.card, pos: item.pos, since: performance.now(), asked: item.card.id === held && !touched() })
     const say = (card) => {
       if (now !== own) return
       own.card = card
@@ -485,17 +490,21 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     })
   }
 
-  // A tap beside the bubble goes back to the city. Dragging only looks around.
-  let tap = null
+  // A click anywhere beside the bubble goes back to the city. Dragging only looks
+  // around, and the buttons for walking only walk.
+  let tap = null,
+    closed = -Infinity
+  const beside = (q) => q instanceof HTMLCanvasElement || (mode === 'reading' && hud.contains(q) && !q.closest('#sayBubble, #touch'))
   addEventListener('pointerdown', (e) => {
-    tap = mode && e.target instanceof HTMLCanvasElement ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
+    tap = mode && beside(e.target) ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
   })
   addEventListener('pointerup', (e) => {
-    if (!tap || !mode) return
-    const still = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 7 && e.timeStamp - tap.t < 500
+    if (!tap || !mode) return (tap = null)
+    const still = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 7 && (e.pointerType === 'mouse' || e.timeStamp - tap.t < 500)
     tap = null
     if (!still) return mode === 'writing' && find('textarea')?.focus({ preventScroll: true })
     if (now) hushed.add(now.card.id)
+    closed = performance.now()
     finish()
   })
   root.addEventListener('click', () => {
@@ -513,6 +522,10 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     finish,
     get mode() {
       return mode
+    },
+    // This click is only for the bubble.
+    get closing() {
+      return !!tap || performance.now() - closed < 200
     },
     // Keep a bubble open that the player asked for by name.
     hold(card) {
@@ -551,8 +564,16 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       }
       if (mode === 'writing') return bubble.place(p.x, p.y + overHead, p.z)
       // Nobody else interrupts while you type a comment.
-      if (now?.pos && thread.typing()) return bubble.place(now.pos.x, now.pos.y, now.pos.z)
-      const next = markers.talking(p, now?.card.id || '', held, hushed)
+      const above = { x: p.x, y: p.y + overHead, z: p.z },
+        put = (at, top) => bubble.place(at.x, at.y, at.z, top)
+      if (now?.pos && thread.typing()) return put(aloft ? above : now.pos)
+      let next = markers.talking(p, now?.card.id || '', held, hushed)
+      if (next && next.card.id === held) {
+        // Out of sight from here, picked from the list: it opens over your own head.
+        // One that was open in its place closes when the player turns away from it.
+        if (!next.here && !now) aloft = { x: p.x, z: p.z }
+        if (aloft ? Math.hypot(p.x - aloft.x, p.z - aloft.z) > tail : !next.here) next = null
+      }
       if (!next) {
         if (mode || bubble.isOpen) finish(true)
         return
@@ -567,7 +588,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
         root.classList.toggle('far', far)
         if (!far) thread.near()
       }
-      bubble.place(next.pos.x, next.pos.y, next.pos.z, innerWidth < 961 ? 150 : 76)
+      put(aloft ? above : next.pos, innerWidth < 961 ? 150 : 76)
     },
   }
 }

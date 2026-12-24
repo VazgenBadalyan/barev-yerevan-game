@@ -27,11 +27,10 @@ function grab(canvas) {
   return frame
 }
 
-export function wishCard({ hud, camera, streets, blocker, here, travel, route, square, halt, softly, toast, chime, open }) {
+export function wishCard({ hud, camera, streets, blocker, here, travel, route, square, halt, toast, chime, open }) {
   const loading = document.getElementById('loading'),
     tip = document.getElementById('toast')
   let viewing = null,
-    waiting = 0,
     note = null,
     listing = false,
     news = [],
@@ -140,29 +139,34 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     dismiss()
     return talk.write(reply)
   }
-  // Stand where the card was made. A highlight's picture is taken again from
-  // there. A message opens in its bubble.
-  function read(card) {
-    const reason = blocker()
-    if (reason) return toast(reason, 3)
+  // A message opens in its bubble, and nobody is moved to it.
+  function hear(card) {
     dismiss()
-    const p = here()
-    const away = Math.hypot(p.x - card.spot.x, p.z - card.spot.z)
-    if (away > 40) softly(() => arriveAt(card, away))
-    else arriveAt(card, away)
+    talk.hold(card)
   }
-  function arriveAt(card, away) {
-    if ((card.from === 'story' || away > 11) && !travel(card.spot)) return toast('This spot has moved', 3)
-    if (card.from !== 'story') return talk.hold(card)
+  // A highlight opens over the view the player has now.
+  async function look(card) {
+    dismiss()
     talk.finish(true)
     listing = false
     const now = (viewing = { card })
-    // The words arrive while the player gets there.
-    now.words = loadStory(card.id).catch((error) => {
-      now.why = error.told ? error.message : ''
-    })
-    waiting = away > 120 ? 1.3 : 0.35
-    hud.hidden = true
+    const frame = linked() ? null : snap(new Vector3(card.spot.x, 0, card.spot.z)).then((q) => q.view)
+    try {
+      now.card = await loadStory(card.id)
+      // A saved copy of the game shares a picture, because it has no page to link to.
+      now.frame = await frame
+      if (viewing === now) open()
+    } catch (error) {
+      if (viewing !== now) return
+      viewing = null
+      toast((error.told && error.message) || 'This card did not load. Check your connection and try again.', 4)
+    }
+  }
+  function read(card) {
+    if (card.from === 'story') return look(card)
+    const reason = blocker()
+    if (reason) return toast(reason, 3)
+    hear(card)
   }
   const metres = (q) => Math.max(10, Math.round(q.distance / 10) * 10)
   // Lead the player to the nearest card that is still hidden.
@@ -183,8 +187,12 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     else toast('Finish here first, then look for the message.', 3)
   }
   const more = () => (nearestHidden(stories, book, here()) ? hunt : undefined)
-  const markers = wishMarkers(camera, streets, shelf, stories, city, book, read)
+  const markers = wishMarkers(camera, streets, shelf, stories, city, book, (card) => (card.from === 'story' ? look(card) : hear(card)))
   const spoken = new Vector3()
+  // A picture of the place without the player, and where the message is in it.
+  function snap(pos) {
+    return new Promise((done) => (pose = { done, pos }))
+  }
   const talk = cityTalk({
     hud,
     camera,
@@ -198,8 +206,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     chime,
     siteAddress: () => siteAddress(),
     touched: () => matchMedia('(pointer: coarse)').matches,
-    // A picture of the place without the player, and where the message is in it.
-    snap: (pos) => new Promise((done) => (pose = { done, pos })),
+    snap,
   })
   const press = (button, act) => {
     button.onclick = () => {
@@ -215,8 +222,9 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
   press(banner.querySelector('[data-look]'), dismiss)
   press(leave, () => start())
 
+  const linked = () => online() && !local()
   const siteAddress = () =>
-    online() && !local() ? location.host + location.pathname.replace(/[^/]*$/, '').replace(/\/$/, '') : ''
+    linked() ? location.host + location.pathname.replace(/[^/]*$/, '').replace(/\/$/, '') : ''
 
   function show(panel, close) {
     if (listing || !viewing) album(panel, close)
@@ -344,13 +352,11 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     read: () => (markers.prompt ? read(markers.close) : talk.prompt && talk.answer()),
     heart: () => talk.love(),
     get active() {
-      return !!note || waiting > 0 || !!talk.mode
+      return !!note || !!talk.mode
     },
-    // Opening another panel cancels a picture that has not been taken yet.
+    // Opening another panel cancels a card that is still on its way.
     cancel() {
-      if (waiting > 0) hud.hidden = false
       talk.finish(true)
-      waiting = 0
       viewing = null
       listing = false
     },
@@ -373,8 +379,11 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
       const kept = shelf.save(link, 'friend')
       if (kept) talk.hold(kept.card)
     },
+    get closing() {
+      return talk.closing
+    },
     // The next frame becomes a picture, so the player steps out of it.
-    still: (dt) => !!shot || (waiting > 0 && waiting <= dt),
+    still: () => !!shot,
     // A message wants a picture of its place. The game draws that frame without
     // the player just before the one people see, so nothing blinks.
     get wantsPlace() {
@@ -393,22 +402,6 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
         shot(grab(canvas))
         shot = null
       }
-      if (waiting <= 0) return
-      waiting -= dt
-      if (waiting > 0) return
-      hud.hidden = false
-      const now = viewing
-      if (!now) return
-      now.frame = grab(canvas)
-      now.words.then((card) => {
-        if (viewing !== now) return
-        if (card) {
-          now.card = card
-          return open()
-        }
-        viewing = null
-        toast(now.why || 'This card did not load. Check your connection and try again.', 4)
-      })
     },
   }
 }

@@ -4,7 +4,7 @@ import { storyYear } from './cityCards.js'
 import { cardTitle, placeCards } from './wishShelf.js'
 import { answers } from './answers.js'
 import { heartIcon } from './hearts.js'
-import { earshot, quietMessages, reach, tail } from './earshot.js'
+import { hears, quietMessages, reach } from './earshot.js'
 
 const starIcon =
   '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 2.6 6.9L22 9.3l-5.7 4.6 1.9 7.1L12 17l-6.2 4 1.9-7.1L2 9.3l7.4-.4z"/></svg>'
@@ -31,6 +31,11 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
   let version = '',
     items = [],
     close = null
+  // In front of the camera and on the screen.
+  const onScreen = (pos) => {
+    view.copy(pos).project(camera)
+    return view.z >= 0 && view.z < 1 && Math.abs(view.x) <= 1 && Math.abs(view.y) <= 1.5
+  }
   const isKnown = (q) => q.from === 'mine' || q.from === 'friend' || book.has(q.id)
   function rebuild() {
     // Hidden cards keep their exact places. Wishes make room for them.
@@ -64,7 +69,8 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
     get prompt() {
       return close && close.walk < reach && close.q.card.from === 'story' ? 'See the highlight' : ''
     },
-    // The message that should be open now: the one the player asked for, else the
+    // The message that should be open now: the one the player asked for, wherever it
+    // is (here: whether its own place can show it from where they stand), else the
     // nearest one in earshot that they can see and did not close. Those that were
     // already around them after loading keep to their icons.
     talking(p, open, held, hushed) {
@@ -74,17 +80,16 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
         if (card.from === 'story') continue
         const walk = Math.hypot(pos.x - p.x, pos.z - p.z)
         const silent = quiet(card.id, walk, card.id === held)
+        if (card.id === held) return { card, pos, walk, here: hears(walk, { asked: true, seen: onScreen(pos) }) }
         if (walk > 30) {
           hushed.delete(card.id)
           continue
         }
         if (silent) continue
-        if (walk > (card.id === held ? 26 : card.id === open ? tail : earshot) || hushed.has(card.id)) continue
+        if (!hears(walk, { open: card.id === open }) || hushed.has(card.id)) continue
         if (Math.abs(pos.y - 2.75 - p.y) > 3) continue
-        if (card.id === held) return { card, pos, walk }
         if (best && walk > best.walk - (best.card.id === open ? 1.5 : 0)) continue
-        view.copy(pos).project(camera)
-        if (view.z >= 1 || view.z < 0 || Math.abs(view.x) > 1 || Math.abs(view.y) > 1.5) continue
+        if (!onScreen(pos)) continue
         const d = pos.distanceTo(camera.position)
         dir.subVectors(pos, camera.position).normalize()
         if (streets.rayDistance(camera.position, dir, d) < d - 0.6) continue

@@ -2402,6 +2402,7 @@ export function game(world, home) {
   const canvas = el('game')
   const input = aimInput(canvas, focus, {
     canAim,
+    taken: () => wishes.closing,
     canTurn: () =>
       !paused &&
       !cake.frozen &&
@@ -3785,7 +3786,6 @@ export function game(world, home) {
       return true
     },
     open: () => showScene('wish'),
-    softly,
     // Stand still while typing.
     halt() {
       input.reset()
@@ -4489,7 +4489,7 @@ export function game(world, home) {
       wishes.takePlace(renderer.domElement)
     }
     if ((speaker && camera.fov === 39) || visit.portrait) portrait()
-    else if (sip || wishes.still(dt)) {
+    else if (sip || wishes.still()) {
       const visible = player.group.visible
       player.group.visible = false
       renderer.render(scene, camera)

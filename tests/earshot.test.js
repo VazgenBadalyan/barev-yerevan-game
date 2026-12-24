@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { quietMessages } from '../src/earshot.js'
+import { hears, quietMessages } from '../src/earshot.js'
 
 test('a message around the player after loading stays an icon while they stand or look around', () => {
   const quiet = quietMessages()
@@ -30,4 +30,11 @@ test('a message further away opens as the player walks by, as before', () => {
   const quiet = quietMessages()
   assert.equal(quiet('far', 40), false)
   assert.equal(quiet('far', 10.9), false)
+})
+test('a message that was clicked opens from any distance while its place is on the screen', () => {
+  assert.equal(hears(80, { asked: true, seen: true }), true)
+  assert.equal(hears(80, { asked: true, seen: false }), false, 'the player turned away')
+  assert.equal(hears(20, { asked: true, seen: false }), true, 'nearby it waits')
+  assert.equal(hears(20, { seen: true }), false, 'nobody asked')
+  assert.deepEqual([hears(10, {}), hears(14, {}), hears(14, { open: true })], [true, false, true])
 })

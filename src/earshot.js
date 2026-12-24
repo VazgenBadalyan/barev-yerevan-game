@@ -1,7 +1,14 @@
 // A message opens by itself this close, and stays open a little further.
 export const reach = 5.5,
   earshot = 11,
-  tail = 15
+  tail = 15,
+  // One the player asked for waits for them a little longer.
+  patience = 26
+
+// Whether a message may speak from here. One that was clicked does so from any
+// distance while its place is on the screen: the player stays where they are.
+export const hears = (walk, { asked, open, seen }) =>
+  asked ? walk <= patience || seen : walk <= (open ? tail : earshot)
 
 // A message speaks when the player walks up to it. One that already hangs around the
 // player when the game first sees it, after loading above all, only shows its icon:
