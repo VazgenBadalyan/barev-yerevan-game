@@ -11,6 +11,7 @@ import { heartButton } from './hearts.js'
 import { answers } from './answers.js'
 import { bigPhoto } from './bigPhoto.js'
 import { tally } from './counting.js'
+import { reach } from './earshot.js'
 
 // One tap puts a first line in the bubble, said to one person like in a chat:
 // a wish or a memory. The shorter one comes first, so on a phone the next one peeks in.
@@ -37,8 +38,7 @@ const icons = {
 const about = 'It stays on this spot for whoever comes next. We read every message first, so leave out surnames and phone numbers.'
 const aboutPhoto = 'Only photos you may share, please. We look at each one first. The place and time hidden in the file stay on your device.'
 const everyone = 'Everyone can find it now.'
-const overHead = 2.15,
-  reach = 5.5
+const overHead = 2.15
 // Keep a last “)))” or emoji on the line of the word before it.
 const tie = (line) => line.replace(/ (?=\S{1,4}$)/u, '\u00a0')
 

@@ -1,0 +1,33 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { quietMessages } from '../src/earshot.js'
+
+test('a message around the player after loading stays an icon while they stand or look around', () => {
+  const quiet = quietMessages()
+  for (const walk of [3, 3, 3.5, 6, 10, 14.9]) assert.equal(quiet('here', walk), true, walk + ' m')
+})
+test('it opens when they come right up to it, or walk away and return', () => {
+  const near = quietMessages()
+  assert.equal(near('a', 9), true)
+  assert.equal(near('a', 6), true)
+  assert.equal(near('a', 5.4), false)
+  assert.equal(near('a', 9), false)
+  const back = quietMessages()
+  assert.equal(back('a', 1), true)
+  assert.equal(back('a', 0.1), true)
+  assert.equal(back('a', 15.1), false)
+  assert.equal(back('a', 10), false)
+})
+test('a tap, a shared link and your own new message open at once and stay open', () => {
+  const quiet = quietMessages()
+  assert.equal(quiet('sent', 0, true), false)
+  assert.equal(quiet('sent', 0), false)
+  assert.equal(quiet('tapped', 4), true)
+  assert.equal(quiet('tapped', 4, true), false)
+  assert.equal(quiet('tapped', 4), false)
+})
+test('a message further away opens as the player walks by, as before', () => {
+  const quiet = quietMessages()
+  assert.equal(quiet('far', 40), false)
+  assert.equal(quiet('far', 10.9), false)
+})

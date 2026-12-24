@@ -4,6 +4,7 @@ import { storyYear } from './cityCards.js'
 import { cardTitle, placeCards } from './wishShelf.js'
 import { answers } from './answers.js'
 import { heartIcon } from './hearts.js'
+import { earshot, quietMessages, reach, tail } from './earshot.js'
 
 const starIcon =
   '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 2.6 6.9L22 9.3l-5.7 4.6 1.9 7.1L12 17l-6.2 4 1.9-7.1L2 9.3l7.4-.4z"/></svg>'
@@ -15,11 +16,7 @@ const photoPin =
 // be read, so they show from further away, like the cards already opened.
 const secret = 48,
   message = 90,
-  known = 150,
-  reach = 5.5,
-  // A message opens by itself this close, and stays open a little further.
-  earshot = 11,
-  tail = 15
+  known = 150
 
 // Little markers above their places in the city: a gold card with the year for a
 // highlight, a small violet bubble for somebody's message, a yellow one for your own.
@@ -29,7 +26,8 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
   root.hidden = true
   document.getElementById('buildingGuide').after(root)
   const view = new Vector3(),
-    dir = new Vector3()
+    dir = new Vector3(),
+    quiet = quietMessages()
   let version = '',
     items = [],
     close = null
@@ -67,17 +65,20 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
       return close && close.walk < reach && close.q.card.from === 'story' ? 'See the highlight' : ''
     },
     // The message that should be open now: the one the player asked for, else the
-    // nearest one in earshot that they can see and did not close.
+    // nearest one in earshot that they can see and did not close. Those that were
+    // already around them after loading keep to their icons.
     talking(p, open, held, hushed) {
       let best = null
       for (const q of items) {
         const { card, pos } = q
         if (card.from === 'story') continue
         const walk = Math.hypot(pos.x - p.x, pos.z - p.z)
+        const silent = quiet(card.id, walk, card.id === held)
         if (walk > 30) {
           hushed.delete(card.id)
           continue
         }
+        if (silent) continue
         if (walk > (card.id === held ? 26 : card.id === open ? tail : earshot) || hushed.has(card.id)) continue
         if (Math.abs(pos.y - 2.75 - p.y) > 3) continue
         if (card.id === held) return { card, pos, walk }
