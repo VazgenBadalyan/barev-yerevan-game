@@ -124,6 +124,8 @@ const button = (k, label) =>
   label +
   '</button>'
 export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
+  // There are no keys to name on a touch screen.
+  const touch = matchMedia('(pointer: coarse)').matches
   const hud = document.getElementById('hud')
   const root = document.createElement('div')
   root.id = 'cakeRun'
@@ -332,7 +334,7 @@ export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
           : s.for
             ? s.notice
             : s.elapsed < 6
-              ? 'WASD  Drive　·　S  Brake　·　Hold steady on turns'
+              ? (touch ? '' : 'WASD  Drive　·　S  Brake　·　') + 'Hold steady on turns'
               : s.damage > 0.7
                 ? 'Easy on the turns!'
                 : ''

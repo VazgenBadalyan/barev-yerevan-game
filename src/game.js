@@ -141,6 +141,7 @@ import { chessCorner } from './crossroadsPlan.js'
 import { parkMenu } from './chessMenu.js'
 import { craftMenu } from './vernissageArt.js'
 import { postcardRack } from './postcards.js'
+import { thumbStick } from './thumbStick.js'
 import { below, interiorBlocked, floorY as galleryFloor, tumanyanLift } from './tashirPlan.js'
 import { tashirVisit } from './tashirVisit.js'
 import { tashirStop } from './northPlan.js'
@@ -422,7 +423,7 @@ export function game(world, home) {
     photo = false,
     eyePhoto = false,
     fast = 0,
-    stick = { x: 0, y: 0 },
+    stick = { x: 0, y: 0, run: false },
     pitchSlope = 0,
     driveBoom = 1
   let savedGraphics
@@ -2487,22 +2488,7 @@ export function game(world, home) {
       }
     }
   }
-  const pad = el('stick')
-  pad.onpointerdown = (e) => {
-    pad.setPointerCapture(e.pointerId)
-    pad.onpointermove(e)
-  }
-  pad.onpointermove = (e) => {
-    if (!pad.hasPointerCapture(e.pointerId)) return
-    const b = pad.getBoundingClientRect()
-    stick.x = clamp((e.clientX - b.left - b.width * 0.5) / 35, -1, 1)
-    stick.y = clamp((e.clientY - b.top - b.height * 0.5) / 35, -1, 1)
-    pad.firstChild.style.transform = 'translate(' + stick.x * 29 + 'px,' + stick.y * 29 + 'px)'
-  }
-  pad.onlostpointercapture = () => {
-    stick.x = stick.y = 0
-    pad.firstChild.style.transform = 'none'
-  }
+  thumbStick(el('stick'), stick, { canRun: () => !driving })
   function blocked(x, z, r, height) {
     if (cartHit(x, z, r, height)) return true
     if (boardYard.hit(x,z,r) || fountainField.hit(x, z, r, height)) return true
@@ -4273,7 +4259,7 @@ export function game(world, home) {
       u = v = 0
     } else if (cake.frozen) soundscape(dt, 0, true, 0, false)
     else if (driving) drive(dt, u, v, shift)
-    else move(dt, u, v, shift && !walk)
+    else move(dt, u, v, (shift || stick.run) && !walk)
     if (!driving && pitch === museumStart.lookout.pitch && atPoetLanding()) pitch = 0.077
     if (pitch === myHotel.lookout.pitch && inLobby(p)) pitch = -0.166
     if (pitch === albaStop.lookout.pitch && inAlba(p)) pitch = -0.058

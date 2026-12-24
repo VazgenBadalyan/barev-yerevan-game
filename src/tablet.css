@@ -1,0 +1,271 @@
+/* A tablet has the same things in the same places as a phone (phone.css), but it is
+   held by its sides: the thumbs rest higher up and have more room, so everything
+   to press is larger and stands further from the corners. */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) {
+  :root {
+    --edge: 26px;
+    --map: 116px;
+    --under: calc(var(--edge) + var(--map) + 22px);
+    /* The buttons are two by two, with rows that carry on above them. */
+    --key: 88px;
+    --gap: 14px;
+    --low: clamp(48px, 9vh, 116px);
+    --step: calc(var(--key) + var(--gap));
+    --block: calc(2 * var(--key) + var(--gap));
+  }
+
+  /* By your thumbs */
+  #touch {
+    bottom: var(--low);
+    display: grid !important;
+    grid-template: var(--key) var(--key) / 1fr var(--key) var(--key);
+    gap: var(--gap);
+  }
+  #stick {
+    position: relative;
+    grid-area: 1 / 1 / 3 / 2;
+    width: var(--block);
+    height: var(--block);
+  }
+  /* A thumb that lands next to the stick takes hold of it too. */
+  #stick::before {
+    content: '';
+    position: absolute;
+    inset: -56px -64px -40px -20px;
+    border-radius: 60px;
+  }
+  #stick div {
+    position: relative;
+    width: 78px;
+    height: 78px;
+  }
+  #touch button,
+  #actions:not(.riding) #spray,
+  #actions.riding #radio {
+    width: var(--key);
+    height: var(--key);
+    border-radius: 50%;
+    font-size: 17px;
+    /* Easy to find on a dark street too. */
+    box-shadow:
+      0 0 0 2px #ffffff4d,
+      0 3px 12px #12192340;
+  }
+  #touch button:nth-of-type(1) {
+    grid-area: 2 / 2;
+  }
+  #touch button:nth-of-type(2) {
+    grid-area: 2 / 3;
+  }
+  #touch button:nth-of-type(3) {
+    grid-area: 1 / 3;
+  }
+  #touch button:nth-of-type(4) {
+    grid-area: 1 / 2;
+  }
+  /* A finger does not hover: what was tapped would stay lifted and gold. */
+  :is(#touch, #actions) button:hover {
+    color: #fff;
+    background: var(--glass);
+    transform: none;
+  }
+  :is(#touch, #actions) button:active,
+  #hud:not(:has(#actions.riding)) #stick.running ~ button:nth-of-type(1) {
+    color: var(--ink);
+    background: var(--gold);
+    transform: scale(0.95);
+  }
+  /* Spray is above Jump, or one row higher while Use has that place. */
+  #hud #actions:not(.riding),
+  #hud:has(#touch.looking) #actions:not(.riding) {
+    right: var(--edge);
+    bottom: calc(var(--low) + var(--step));
+  }
+  #hud:has(#touch:not(.strolling)) #actions:not(.riding) {
+    bottom: calc(var(--low) + 2 * var(--step));
+  }
+  /* In a car the radio is above Boost, and next to View where there is one. */
+  #hud #actions.riding {
+    top: auto;
+    right: calc(var(--edge) + var(--step));
+    bottom: calc(var(--low) + var(--step));
+  }
+  #hud:has(#touch.looking) #actions.riding {
+    right: calc(var(--edge) + 2 * var(--step));
+  }
+  #actions #radio svg {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+  }
+  #speed {
+    right: var(--edge);
+    bottom: calc(var(--low) + 2 * var(--step));
+    width: var(--block);
+    font-size: 46px;
+  }
+  .boost {
+    width: 100%;
+    height: 7px;
+  }
+  #hud:not(.focused) #prompt:not(:empty) {
+    bottom: calc(var(--low) + 2 * var(--step) + 4px);
+    max-width: 60vw;
+    min-height: 64px;
+    padding: 8px 30px;
+    border-radius: 32px;
+    font-size: 18px;
+  }
+  #actions.riding ~ #prompt:not(:empty) {
+    bottom: calc(var(--low) + 2 * var(--step) + 84px) !important;
+  }
+
+  /* The block at the top */
+  #hud #pause,
+  #hud #status #changeSeason {
+    width: 54px;
+    height: 48px;
+    border-radius: 24px;
+  }
+  #hud #status :is(#pause, #changeSeason) svg {
+    width: 26px;
+    height: 26px;
+  }
+  #status {
+    gap: 8px;
+  }
+  #hud:not(.cab) #finds {
+    top: 58px;
+    gap: 8px;
+  }
+  #status :is(#wish, #leaveMessage) {
+    height: 48px;
+    padding: 0 20px 0 15px;
+    border-radius: 24px;
+    gap: 8px;
+    font-size: 16px;
+  }
+  #status :is(#wish, #leaveMessage) svg {
+    width: 25px;
+    height: 25px;
+  }
+  #hud:not(.cab) #miniarea {
+    right: calc(var(--edge) + 130px);
+    gap: 14px;
+  }
+  #hud:not(.cab) #mini {
+    width: var(--map);
+  }
+  #hud:not(.cab) #place {
+    font-size: 36px;
+    line-height: 48px;
+  }
+  :is([lang='hy'], [lang='ru']) #hud:not(.cab) #place {
+    min-height: 48px;
+    font-size: 24px;
+    line-height: 1.12;
+  }
+
+  /* What the city says stays clear of both thumbs. */
+  #mission {
+    max-width: 400px;
+    padding: 13px 18px 14px;
+  }
+  #mission strong {
+    font-size: 26px;
+  }
+  #goal {
+    font-size: 15px;
+  }
+  #toast {
+    top: calc(var(--under) + 8px);
+    padding: 12px 20px;
+    font-size: 16px;
+  }
+  #dialog {
+    bottom: var(--low);
+    width: max-content;
+    max-width: calc(100vw - 2 * (var(--edge) + var(--block) + 24px));
+    font-size: 17px;
+  }
+  #firstWalk {
+    width: 330px;
+    font-size: 16px;
+  }
+  #firstWalk .choices button {
+    min-height: 54px;
+    font-size: 17px;
+  }
+  #firstWalk .close {
+    width: 46px;
+    height: 46px;
+  }
+
+  /* The cake drive: its map goes under the card, off the stick. The card names the place. */
+  #hud.cab #miniarea {
+    top: 222px;
+    bottom: auto;
+  }
+  #hud.cab #location {
+    display: none;
+  }
+  .cakeKeys {
+    right: var(--edge);
+    bottom: 8px;
+    gap: 8px;
+  }
+  #cakeRun .cakeKeys button {
+    min-height: 40px;
+    padding: 0 15px;
+    font-size: 14px;
+  }
+  #cakeRun article button {
+    min-height: 54px;
+    padding: 0 22px;
+    font-size: 17px;
+  }
+
+  /* Vardavar: Spray and Bucket where Run and Jump usually are. */
+  #v-actions {
+    right: var(--edge);
+    bottom: var(--low);
+  }
+  #v-actions .v-bar {
+    padding: 9px;
+    border-radius: 28px;
+    gap: 9px;
+  }
+  #v-actions .v-bar button {
+    height: 96px;
+    min-width: 128px;
+    padding: 0 18px;
+    border-radius: 20px;
+    font-size: 19px;
+  }
+  #v-actions #v-reach {
+    font-size: 13px;
+  }
+  #v-message {
+    bottom: calc(var(--low) + var(--block) + 24px);
+    font-size: 16px;
+  }
+  #v-card button {
+    min-height: 54px;
+    font-size: 16px;
+  }
+
+  /* At the table in Lavash */
+  #supper #bite {
+    min-height: 76px;
+    min-width: 280px;
+    border-radius: 20px;
+    font-size: 20px;
+  }
+}
+/* Upright there is no room for words between the thumbs, so they go above them. */
+@media (pointer: coarse) and (min-width: 600px) and (max-width: 900px) and (min-height: 600px) {
+  #dialog {
+    bottom: calc(var(--low) + 2 * var(--step) + 84px);
+    max-width: 76vw;
+  }
+}

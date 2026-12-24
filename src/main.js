@@ -14,6 +14,7 @@ import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting } from './counting.js'
 import './phone.css'
+import './tablet.css'
 // The page gets to draw, and files that have arrived meanwhile get unpacked.
 const breath = () =>
   new Promise((ok) => {
