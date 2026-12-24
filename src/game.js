@@ -4612,10 +4612,5 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
-    // Chosen on the loading screen, so the city opens right there.
-    begin(choice) {
-      if (choice === 'drive') driveKentron()
-      else if (choice === 'vardavar') festival.start()
-    },
   }
 }

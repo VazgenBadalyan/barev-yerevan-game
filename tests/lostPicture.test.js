@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { watchPicture } from '../src/lostPicture.js'
 
 function watched(t) {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 })
   const canvas = new EventTarget(), page = Object.assign(new EventTarget(), { hidden: false }), told = []
   const now = { again: 0 }
   watchPicture(canvas, { page, tell: (...q) => told.push(q), again: () => now.again++ })

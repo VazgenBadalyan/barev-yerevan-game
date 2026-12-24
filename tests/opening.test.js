@@ -254,17 +254,3 @@ test('When the preparation breaks, the drive, the shadows and the reflections co
   }
   assert.deepEqual(did, ['drive', 'shadows', 'reflections'], 'each of them once')
 })
-
-test('A choice made while the first view is prepared has its own view prepared', () => {
-  const { opening, camera, programs } = stage()
-  opening.hold(camera)
-  const before = programs.length
-  opening.again()
-  opening.hold(camera)
-  assert.ok(programs.length > before, 'asked once more')
-  programs.ready = true
-  for (let i = 0; i < 50 && !opening.open; i++) opening.waiting ? opening.hold(camera) : opening.drew()
-  assert.equal(opening.open, true)
-  opening.again()
-  assert.equal(opening.open, true, 'too late to change anything')
-})

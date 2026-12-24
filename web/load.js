@@ -56,6 +56,8 @@ window.cityOpened = () => {
   try {
     sessionStorage.removeItem(startedOver)
   } catch {}
+  // The pictures of the waiting are not needed any more, so their memory is free again.
+  setTimeout(() => ['scenes', 'stars', 'doing', 'firstView'].forEach((id) => document.getElementById(id)?.remove()), 1500)
 }
 function startOver(error) {
   const reason = 'new version'
