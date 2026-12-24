@@ -12,7 +12,7 @@ import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
-import { notOpened, startCounting, watchOpening } from './counting.js'
+import { startCounting } from './counting.js'
 import './phone.css'
 // The page gets to draw, and files that have arrived meanwhile get unpacked.
 const breath = () =>
@@ -44,6 +44,7 @@ async function init() {
     load((f) => !bar.hidden && !building && show(f * downloaded)),
   ])
   if (bar.hidden) return
+  window.cityStep?.('files here')
   building = true
   // One part at a time. In one go the page would stand still for seconds.
   let rested = 0
@@ -68,6 +69,7 @@ async function init() {
   // A phone is still receiving the last pictures for the first view.
   await files.at(-1).rest
   if (bar.hidden) return
+  window.cityStep?.('city built')
   const first = game((camera, t) => {
     const central = inCentre(camera.position.x)
     // Beyond the museum turn the city still needs its distant tile proxies.
@@ -155,6 +157,7 @@ async function init() {
       phoneStart?.clear()
       firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en' })
+      window.cityOpened?.()
       sharpen()
       welcomeLate()
     } else {
@@ -164,10 +167,9 @@ async function init() {
   }
   requestAnimationFrame(() => requestAnimationFrame(reveal))
 }
-watchOpening()
+window.cityStep?.('game here')
 init().catch((e) => {
   console.error(e)
-  notOpened('error', e)
   if (window.cityLoadFailed) window.cityLoadFailed(e)
   else document.querySelector('#progress').textContent = 'Could not open the city. Please reload to try again.'
 })

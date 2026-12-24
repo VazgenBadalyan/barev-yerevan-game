@@ -85,6 +85,7 @@
    "lines": {
     "Loading Yerevan…": "Ереван загружается…",
     "Loading the city": "Загружаем город",
+    "The connection dropped. Trying again…": "Связь прервалась. Пробуем ещё раз…",
     "Opening the streets…": "Открываем улицы…",
     "The city couldn’t load. Check your connection and make sure WebGL 2 is enabled.": "Город не загрузился. Проверь интернет и убедись, что WebGL 2 включён.",
     "Try again": "Ещё раз",

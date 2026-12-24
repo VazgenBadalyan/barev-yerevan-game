@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import { firstWalk } from '../src/firstWalk.js'
 
 // Just enough of a page for the card: what listens, what is on screen, what is kept.
-function page({ messages = true, busy = {} } = {}) {
+function page({ messages = true, busy = {}, strict = false } = {}) {
   const kept = {}, listeners = {}, did = []
   const buttons = Object.fromEntries(['drive', 'vardavar', 'message'].map((id) => [id, { dataset: { first: id }, hidden: false }]))
   const close = {}, hovered = { on: false }
   let shown = false
   const card = {
-    setAttribute() {}, contains: (q) => q === card || q === close || Object.values(buttons).includes(q),
+    setAttribute() {},
+    // A real card refuses anything that is not a part of the page.
+    contains: (q) => { if (strict && q === window) throw new TypeError('parameter 1 is not of type Node'); return q === card || q === close || Object.values(buttons).includes(q) },
     matches: () => hovered.on,
     querySelector: (q) => (q === '.close' ? close : buttons.message),
     querySelectorAll: () => Object.values(buttons),
@@ -24,7 +26,7 @@ function page({ messages = true, busy = {} } = {}) {
   const open = () => firstWalk(hud, { drive: () => () => did.push('drive'), vardavar: () => () => did.push('vardavar'), message: () => (messages ? () => !busy.on && did.push('message') : null) })
   const key = (code, target = {}) => listeners.keydown?.({ code, key: code, target, preventDefault() {}, stopImmediatePropagation() {} })
   open()
-  return { open, key, click: (button) => listeners.pointerdown?.({ target: { closest: () => button } }), buttons, close, panel, hovered, did, kept, get shown() { return shown } }
+  return { open, key, click: (button) => listeners.pointerdown?.({ target: { closest: () => button } }), buttons, close, card, panel, hovered, did, kept, get shown() { return shown } }
 }
 
 test('Walking and looking around keep the card, and it comes back when nobody answered', () => {
@@ -44,6 +46,17 @@ test('Walking and looking around keep the card, and it comes back when nobody an
   assert.deepEqual(q.kept, {})
   q.open()
   assert.equal(q.shown, true)
+  mock.timers.reset()
+})
+
+test('A key that an add-on sends to the window counts like any other key', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const q = page({ strict: true })
+  assert.throws(() => q.card.contains(window), TypeError)
+  q.key('KeyW', window)
+  assert.equal(q.shown, true)
+  q.key('Enter', window)
+  assert.equal(q.shown, false)
   mock.timers.reset()
 })
 

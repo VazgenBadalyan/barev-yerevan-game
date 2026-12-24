@@ -28,6 +28,20 @@ test('Phone downloads overlap, but at most four assets decode at once', async ()
   assert.equal(done.size, jobs.length)
 })
 
+test('A file lost on the way is asked for again, also when it broke off halfway', async () => {
+  const asked = {}, loaded = [], waits = []
+  const jobs = ['fine', 'cut', 'busy'].map((path) => ({ path, model: true, async load(bytes) { loaded.push(path + ':' + (await new Response(bytes).text())) } }))
+  await phoneDownloads(jobs, String, async (url) => {
+    asked[url] = (asked[url] || 0) + 1
+    if (url === 'cut' && asked[url] < 3) return new Response(new ReadableStream({ start: (c) => c.error(new TypeError('Load failed')) }))
+    if (url === 'busy' && asked[url] === 1) return new Response(null, { status: 503 })
+    return new Response(url)
+  }, async (ms) => waits.push(ms))
+  assert.deepEqual(asked, { fine: 1, cut: 3, busy: 2 })
+  assert.deepEqual(loaded.sort(), ['busy:busy', 'cut:cut', 'fine:fine'])
+  assert.deepEqual(waits.sort((a, b) => a - b), [1000, 1000, 3000])
+})
+
 test('A bad asset stops queued work and lets active decoders finish before disposal', async () => {
   let decoding = 0, started = 0, cancelled = 0
   const jobs = Array.from({ length: 30 }, (_, i) => ({

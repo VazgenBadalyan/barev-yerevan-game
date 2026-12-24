@@ -61,12 +61,16 @@ test('An interrupted launch or explicit retry gets a lighter opening for one vis
   privateTab.clear()
 })
 
-const script = buildSync({
+// As tools/site.mjs packs it, without a key for the counts and with one.
+const pack = (COUNTING) => buildSync({
   entryPoints: [fileURLToPath(new URL('../web/load.js', import.meta.url))],
-  bundle: true, write: false, target: 'safari13',
+  bundle: true, write: false, target: 'safari13', define: { 'import.meta.env': JSON.stringify({ COUNTING }) },
 }).outputFiles[0].text
+const script = pack(null)
+const counted = pack({ key: 'phc_test', host: 'https://eu.i.posthog.com' })
 const destination = 'https://example.com/play?start=pavel'
-function loader({ phone = false, gl = true, data = new Map(), share, preload = false } = {}) {
+function loader({ phone = false, gl = true, data = new Map(), share, preload = false, counts = false, answer, from = '', again = false, random = crypto, hidden = false } = {}) {
+  const sent = [], page = { reloads: 0, clock: 0 }
   const win = Object.assign(new EventTarget(), { phoneTextures: { 'models/aram.glb': './models/phone/aram.glb' }, webTextures: {} })
   const scripts = [], asked = []
   const elements = {
@@ -74,32 +78,43 @@ function loader({ phone = false, gl = true, data = new Map(), share, preload = f
     game: Object.assign(new EventTarget(), { getContext: () => gl ? {} : null }),
     again: Object.assign(new EventTarget(), { hidden: true }), desktopLink: { hidden: true },
   }
-  const document = {
+  const document = Object.assign(new EventTarget(), {
+    hidden, referrer: from,
     getElementById: id => elements[id],
     currentScript: { dataset: { game: './assets/test.js' } },
     createElement: tag => ({ tagName: tag.toUpperCase(), relList: { supports: () => preload } }),
     head: { append: s => scripts.push(s) },
-  }
+  })
   win.document = document
   win.sessionStorage = {
     getItem: k => data.get(k),
     setItem: (k, v) => data.set(k, v),
     removeItem: k => data.delete(k),
   }
-  vm.runInNewContext(script, {
-    window: win, document, location: { href: destination },
-    navigator: { onLine: true, maxTouchPoints: phone ? 5 : 0, share },
+  vm.runInNewContext(counts ? counted : script, {
+    window: win, document, sessionStorage: win.sessionStorage, localStorage: { getItem: () => null, setItem() {} },
+    location: { href: destination, search: '?start=pavel', origin: 'https://example.com', hostname: 'example.com', protocol: 'https:', reload: () => { page.reloads++; win.dispatchEvent(new Event('pagehide')) } },
+    navigator: { onLine: true, maxTouchPoints: phone ? 5 : 0, share, userAgent: phone ? 'iPhone Safari' : 'Windows Chrome' },
+    addEventListener: win.addEventListener.bind(win), performance: { now: () => page.clock, getEntriesByType: () => [{ type: again ? 'reload' : 'navigate' }] }, URL, URLSearchParams, crypto: random,
+    setInterval: (tick) => ((page.tick = tick), 1), clearInterval() {}, clearTimeout() {}, setTimeout: (go) => queueMicrotask(go),
     screen: { width: phone ? 375 : 1440, height: phone ? 667 : 900 },
     matchMedia: () => ({ matches: phone }),
     Response,
-    async fetch(url) {
+    async fetch(url, options) {
+      if (url.includes('posthog') && page.offline) throw TypeError('Load failed')
+      if (url.includes('posthog')) return sent.push(...JSON.parse(options.body).batch)
       asked.push(url)
+      const given = answer?.(url, options)
+      if (given instanceof Error) throw given
+      if (given) return given
       if (url.includes('shops')) throw Error('Failed to fetch')
       return new Response('contents of ' + url)
     },
   })
-  return { ...elements, win, scripts, asked }
+  const events = () => sent.map(({ event, properties: { why, step, reason, again, error, seconds } }) => JSON.parse(JSON.stringify({ event, why, step, reason, again, error, seconds })))
+  return { ...elements, document, win, scripts, asked, page, sent, events }
 }
+const settled = () => new Promise((ok) => setTimeout(ok, 5))
 
 test('Unsupported phones can send the exact destination without fetching the city', async () => {
   let sent
@@ -143,6 +158,7 @@ test('Startup distinguishes a failed drawing surface, lost WebGL context and a d
     [new Event('webglcontextlost'), /draw the city/],
     [new Event('webglcontextcreationerror'), /WebGL 2/],
     [Error('Failed to fetch'), /downloading/],
+    [TypeError('Load failed'), /downloading/],
   ]) {
     const { game, bar, win, progress, again } = loader()
     if (error instanceof Event) game.dispatchEvent(error)
@@ -158,9 +174,9 @@ test('Startup distinguishes a failed drawing surface, lost WebGL context and a d
   assert.equal(again.hidden, true)
 })
 
-test('A privacy blocker can reject optional scripts without stopping the city', () => {
+test('A privacy blocker can reject optional scripts without stopping the city', async () => {
   for (const phone of [true, false]) {
-    const { win, scripts, bar, progress, again } = loader({ phone })
+    const { win, scripts, bar, progress, again, page } = loader({ phone, answer: (url, options) => options?.method === 'HEAD' && Error('Failed to fetch') })
     const blocked = new Event('error')
     Object.defineProperty(blocked, 'target', { value: { tagName: 'SCRIPT', src: 'https://stats.example.com/beacon.js' } })
     win.dispatchEvent(blocked)
@@ -170,7 +186,11 @@ test('A privacy blocker can reject optional scripts without stopping the city', 
     assert.ok(!bar.hidden)
     assert.equal(again.hidden, true)
     const [game] = scripts
-    game.onerror({ target: game })
+    game.onerror({ type: 'error', target: game })
+    assert.match(progress.textContent, /Trying again/)
+    await settled()
+    // Without a connection there is no page to come back to.
+    assert.equal(page.reloads, 0)
     assert.equal(bar.hidden, true)
     assert.match(progress.textContent, /downloading/)
     assert.equal(again.hidden, false)
@@ -203,4 +223,187 @@ test('A phone gets the game and the map first, then the first view while it read
     assert.deepEqual(start.scripts.map((q) => q.tagName), ['SCRIPT'])
     assert.deepEqual(start.asked, ['./map/kentron.json'])
   }
+})
+
+const missing = () => Object.assign(Error('Failed to fetch ./models/phone/aram.glb (404)'), { status: 404 })
+test('A page from before the last release starts over once with the new one', async () => {
+  const data = new Map()
+  const old = loader({ data, counts: true, phone: true })
+  old.win.cityStep('game here')
+  old.page.clock = 4000
+  old.win.cityLoadFailed(missing())
+  old.win.cityLoadFailed(Error('later error'))
+  assert.equal(old.page.reloads, 1)
+  assert.ok(!old.bar.hidden, 'no error on the screen while it starts over')
+  assert.deepEqual(old.events(), [
+    { event: 'loading step', step: 'page', seconds: 0 },
+    { event: 'loading step', step: 'game here', seconds: 0 },
+    { event: 'loading step', step: 'starts over', reason: 'new version', error: 'Error: Failed to fetch ./models/phone/aram.glb (404)', seconds: 4 },
+  ])
+  // It does not go round in circles when that did not help.
+  const fresh = loader({ data, counts: true, phone: true })
+  assert.equal(fresh.events()[0].again, 'new version')
+  assert.equal(fresh.win.phoneStart.recovery, false)
+  fresh.win.cityLoadFailed(missing())
+  assert.equal(fresh.page.reloads, 0)
+  assert.equal(fresh.bar.hidden, true)
+  assert.equal(fresh.again.hidden, false)
+  // Once the city has opened, the next release may do it again.
+  const later = loader({ data, phone: true })
+  later.win.cityOpened()
+  assert.equal(data.has('yerevan.startOver'), false)
+})
+
+test('A lost game file is asked for again under a new address when the connection is back', async () => {
+  let heads = 0
+  const event = { type: 'error', target: { tagName: 'SCRIPT' } }
+  const start = loader({ counts: true, answer: (url, options) => options?.method === 'HEAD' && (++heads < 3 ? TypeError('Load failed') : new Response(null, { status: 200 })) })
+  for (let i = 0; i < 4; i++) {
+    start.scripts.at(-1).onerror(event)
+    assert.match(start.progress.textContent, /Trying again/)
+    await settled()
+  }
+  assert.deepEqual(start.scripts.map((q) => q.src), ['./assets/test.js', './assets/test.js?again=1', './assets/test.js?again=2', './assets/test.js?again=3'])
+  assert.equal(start.page.reloads, 0)
+  assert.equal(start.bar.hidden, true, 'in the end it says so')
+  assert.deepEqual(start.events().map((q) => q.step + ' ' + q.error), ['page undefined', 'game lost error SCRIPT', 'game lost error SCRIPT', 'game lost error SCRIPT', 'page error SCRIPT'])
+  // An error in the game that did arrive is still noticed.
+  const second = loader({ answer: (url, options) => options?.method === 'HEAD' && new Response(null) })
+  second.scripts[0].onerror(event)
+  await settled()
+  second.win.dispatchEvent(Object.assign(new Event('error'), { filename: second.scripts[1].src, error: Error('City canvas unavailable') }))
+  assert.match(second.progress.textContent, /draw the city/)
+  // The game file of an old page is no more.
+  const old = loader({ counts: true, answer: (url, options) => options?.method === 'HEAD' && new Response(null, { status: 404 }) })
+  old.scripts[0].onerror(event)
+  await settled()
+  assert.equal(old.page.reloads, 1)
+  assert.deepEqual([old.scripts.length, old.events().at(-1).step, old.events().at(-1).reason], [1, 'starts over', 'new version'])
+})
+
+test('Starting over keeps the lighter opening, and needs a memory', () => {
+  const data = new Map([['yerevan.opening', 'loading']])
+  const light = loader({ phone: true, data })
+  light.win.cityLoadFailed(missing())
+  assert.equal(light.page.reloads, 1)
+  assert.equal(loader({ phone: true, data }).win.phoneStart.recovery, true)
+  const blank = loader({ data: { get() { throw Error('no') }, set() { throw Error('no') }, delete() { throw Error('no') } } })
+  blank.win.cityLoadFailed(missing())
+  assert.equal(blank.page.reloads, 0)
+  assert.equal(blank.bar.hidden, true)
+})
+
+test('The map is asked for again when it got lost', async () => {
+  let times = 0
+  const { win, progress } = loader({ answer: (url) => url.includes('kentron') && ++times < 3 && TypeError('Load failed') })
+  let told = 0
+  const tell = win.cityDropped
+  win.cityDropped = () => { told++; tell(); assert.match(progress.textContent, /connection dropped/) }
+  assert.equal(await (await win.cityMap).text(), 'contents of ./map/kentron.json')
+  assert.equal(times, 3)
+  assert.equal(told, 2)
+  assert.equal(progress.textContent, 'Loading Yerevan…', 'and says so')
+})
+
+test('The page tells how far people got, from its first second', () => {
+  // Leaving, going to another app and coming back.
+  const gone = loader({ counts: true, phone: true })
+  assert.equal(gone.sent.length, 1, 'before the game is here')
+  assert.equal(gone.sent[0].properties.$os, 'iOS')
+  gone.document.hidden = true
+  gone.document.dispatchEvent(new Event('visibilitychange'))
+  gone.document.hidden = false
+  gone.document.dispatchEvent(new Event('visibilitychange'))
+  gone.page.clock = 9000
+  gone.win.dispatchEvent(new Event('pagehide'))
+  assert.deepEqual(gone.events().slice(1), [
+    { event: 'loading step', step: 'went away', seconds: 0 },
+    { event: 'city did not open', why: 'left', step: 'page', seconds: 9 },
+  ])
+  // No 3D at all, and a second city that was killed.
+  const { events } = loader({ counts: true, phone: true, gl: false })
+  assert.deepEqual(events().at(-1), { event: 'city did not open', why: 'error', step: 'page', error: 'webglcontextcreationerror', seconds: 0 })
+  // Everybody counts once, and nobody after the city has opened.
+  const fine = loader({ counts: true })
+  fine.win.cityOpened()
+  fine.win.cityStep('late')
+  fine.win.dispatchEvent(new Event('pagehide'))
+  assert.equal(fine.sent.length, 1)
+  assert.equal(loader().sent.length, 0, 'nothing without a key')
+})
+
+test('A page that was killed is reported when the browser opens it again', () => {
+  const data = new Map()
+  const start = loader({ counts: true, phone: true, data })
+  start.win.cityStep('files here')
+  start.page.clock = 21000
+  start.page.tick()
+  const again = loader({ counts: true, phone: true, data })
+  assert.deepEqual(again.events()[0], { event: 'city did not open', why: 'crashed', step: 'files here', seconds: 21 })
+  // The phone may also close a page that somebody left for another app.
+  again.document.hidden = true
+  again.document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(loader({ counts: true, phone: true, data }).events()[0].why, 'closed while away')
+  // One that opened leaves nothing behind.
+  const calm = new Map()
+  loader({ counts: true, data: calm }).win.cityOpened()
+  assert.equal(loader({ counts: true, data: calm }).events().length, 1)
+})
+
+test('A page that loads anew still knows what brought the visitor', () => {
+  const data = new Map(), came = ({ sent }) => [sent[0].properties.arrived, sent[0].properties.site]
+  const open = (how) => loader({ counts: true, data, ...how })
+  assert.deepEqual(came(open({ from: 'https://t.co/abc' })), ['place link', 't.co'])
+  const anew = open({ from: 'https://example.com/play', again: true })
+  assert.deepEqual(came(anew), ['place link', 't.co'])
+  // The game itself counts with the same answer.
+  assert.equal(anew.win.cityCame.site, 't.co')
+  assert.equal(anew.win.cityCounts.visits, 0)
+  // A new visit in the same tab has its own.
+  assert.deepEqual(came(open({ from: 'https://www.linkedin.com/' })), ['place link', 'www.linkedin.com'])
+})
+
+test('A browser that refuses to count still opens the city', () => {
+  // The first thing the counts need is a random name.
+  const { scripts, win, sent } = loader({ counts: true, random: { getRandomValues() { throw Error('no') } } })
+  assert.equal(scripts[0].src, './assets/test.js')
+  assert.equal(sent.length, 0)
+  win.cityStep('game here')
+  win.cityOpened()
+})
+
+test('A failure without a connection is told by the next try', async () => {
+  const data = new Map()
+  const cut = loader({ counts: true, data })
+  cut.page.offline = true
+  cut.page.clock = 41000
+  cut.win.cityLoadFailed(TypeError('Load failed'))
+  await settled()
+  cut.win.dispatchEvent(new Event('pagehide'))
+  assert.equal(cut.events().length, 1)
+  const next = loader({ counts: true, data })
+  assert.deepEqual(next.events()[0], { event: 'city did not open', why: 'error', step: 'page', error: 'TypeError: Load failed', seconds: 41 })
+  // With a connection it is told once.
+  next.win.cityLoadFailed(TypeError('Load failed'))
+  await settled()
+  assert.equal(next.events().length, 3)
+  assert.equal(loader({ counts: true, data }).events().length, 1)
+})
+
+test('A lost game file does not come back behind another error', async () => {
+  const { win, scripts, bar } = loader({ answer: (url, options) => options?.method === 'HEAD' && new Response(null) })
+  scripts[0].onerror({ type: 'error', target: { tagName: 'SCRIPT' } })
+  win.cityLoadFailed(Error('City canvas unavailable'))
+  await settled()
+  assert.equal(bar.hidden, true)
+  assert.equal(scripts.length, 1)
+})
+
+test('A tab that was opened in the background and closed by the phone did not crash', () => {
+  const data = new Map()
+  loader({ counts: true, data, hidden: true })
+  assert.equal(loader({ counts: true, data }).events()[0].why, 'closed while away')
+  // A browser without a memory is not a page that started over.
+  const blank = loader({ counts: true, data: { get() { throw Error('no') }, set() { throw Error('no') }, delete() { throw Error('no') } } })
+  assert.equal(blank.events()[0].again, undefined)
 })

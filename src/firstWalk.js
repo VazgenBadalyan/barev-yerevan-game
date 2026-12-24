@@ -87,14 +87,16 @@ export function firstWalk(hud, choices) {
     // The player went for the map, the missions or something else by themselves.
     if (!panel.hidden || hud.hidden) dismiss('other')
   }
+  // Browser add-ons send keys to the whole window, which is not a part of the page.
+  const inside = (e) => !!e.target && e.target !== window && card.contains(e.target)
   looking = setInterval(look, 400)
   look()
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (card.contains(e.target)) return
+      if (inside(e)) return
       // Run and Jump on a touch screen are walking too.
-      const button = e.target.closest?.('button, a')
+      const button = e.target?.closest?.('button, a')
       if (button && !strolling.test(button.dataset?.code)) dismiss('other')
       else stroll()
     },
@@ -105,7 +107,7 @@ export function firstWalk(hud, choices) {
     (e) => {
       if (e.metaKey || e.altKey || e.ctrlKey || ['Tab', 'Meta', 'Alt', 'Control'].includes(e.key)) return
       // Enter and Space press the button they are on.
-      if (card.contains(e.target) && ['Enter', 'Space'].includes(e.code)) return e.stopImmediatePropagation()
+      if (inside(e) && ['Enter', 'Space'].includes(e.code)) return e.stopImmediatePropagation()
       if (strolling.test(e.code)) return stroll()
       if (e.key !== 'Escape') return dismiss('other')
       e.preventDefault()

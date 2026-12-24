@@ -37,7 +37,7 @@ export function arrival(search, before, here) {
 }
 // Enough to see that one kind of browser has trouble, and no more.
 export function system(agent = '') {
-  const first = (names) => names.find(([, sign]) => sign.test(agent))?.[0] ?? 'Other'
+  const first = (names) => names.find((q) => q[1].test(agent))?.[0] ?? 'Other'
   return {
     $browser: first([
       ['Facebook Mobile', /FBAN|FBAV/],
@@ -61,9 +61,16 @@ export function system(agent = '') {
   }
 }
 // What went wrong, without anything in quotes or after a # or ?: those parts of an
-// error can repeat words from a page or a link.
+// error can repeat words from a page or a link. A picture or script that did not
+// load gives only an event, which says what kind of thing it was.
 export const trouble = (error) =>
-  String(error?.message ? (error.name || 'Error') + ': ' + error.message : error || 'unknown')
+  String(
+    error?.message
+      ? (error.name || 'Error') + ': ' + error.message
+      : error?.type
+        ? [error.type, error.target?.tagName].filter(Boolean).join(' ')
+        : error || 'unknown',
+  )
     .replace(/(["'`“‘])[^]*?["'`”’]/g, '…')
     .replace(/[?#]\S*/g, '')
     .slice(0, 120)
@@ -71,7 +78,15 @@ export const trouble = (error) =>
 // Browsers can say "do not follow me". Then nothing is counted.
 export const declined = (nav) => nav?.globalPrivacyControl === true || nav?.doNotTrack === '1'
 
-export function counter(place, { post, keep, sitting, now = Date.now, id = timedId, always = {} }) {
+// Written without unpacking its arguments: the small script on the page has to be
+// readable for old phones too, if only to tell them to use a computer.
+export function counter(place, how) {
+  const post = how.post,
+    keep = how.keep,
+    sitting = how.sitting,
+    now = how.now || Date.now,
+    id = how.id || timedId,
+    always = how.always || {}
   const read = (store, key) => {
     try {
       return JSON.parse(store?.getItem(key) || 'null')
@@ -114,7 +129,7 @@ export function counter(place, { post, keep, sitting, now = Date.now, id = timed
     if (!queue.length) return
     const batch = queue
     queue = []
-    post(place.host + '/batch/', JSON.stringify({ api_key: place.key, batch }), leaving)
+    return post(place.host + '/batch/', JSON.stringify({ api_key: place.key, batch }), leaving)
   }
   // Only the time the game is really on screen counts.
   function clock() {
@@ -182,6 +197,8 @@ export function doing(activity) {
 }
 
 function connect() {
+  // The page started to count before the game was here.
+  if (globalThis.window?.cityCounts) return window.cityCounts
   if (!counting || declined(navigator) || !/^https:$/.test(location.protocol)) return null
   const store = (name) => {
     try {
@@ -223,35 +240,110 @@ export function countPage(event, details) {
 }
 
 const waited = () => Math.round(performance.now() / 1000)
-let opened = false
-// Somebody who leaves before the city opens, or whose browser cannot open it,
-// would otherwise look like somebody who never came.
-export function notOpened(why, error) {
-  if (opened) return
-  opened = true
+const came = () => globalThis.window?.cityCame ?? { arrived: arrival(location.search, document.referrer, location.origin), ...origin() }
+// Follows the opening from its first second, in the small script that comes with
+// the page (web/load.js). The game itself is still megabytes away then, and somebody
+// who leaves, or whose phone gives up, would otherwise look like somebody who never
+// came. "again" says why the page started over by itself.
+const loadingKey = 'yerevan.loading.v1',
+  cameKey = 'yerevan.came.v1'
+export function watchOpening(again) {
   const counts = connect()
-  if (!counts) return
-  for (const q of early.splice(0)) counts.add(...q)
-  counts.add('city did not open', { why, seconds: waited(), ...(error ? { error: trouble(error) } : {}), arrived: arrival(location.search, document.referrer, location.origin), ...origin() })
-  counts.flush(true)
-}
-export function watchOpening() {
-  if (!counting) return
-  addEventListener('pagehide', () => notOpened('left'))
+  if (!counts) return null
+  window.cityCounts = counts
+  // A page that loads anew seems to come from itself. What brought the visitor
+  // here is what it was the first time.
+  let how = came()
+  try {
+    const first = performance.getEntriesByType('navigation')[0]?.type === 'reload' && JSON.parse(sessionStorage.getItem(cameKey))
+    if (first) how = first
+    else sessionStorage.setItem(cameKey, JSON.stringify(how))
+  } catch {}
+  window.cityCame = how
+  let step = 'page',
+    away = document.hidden,
+    over = false
+  // A page that is killed cannot say so. What it wrote down here is still there
+  // when the browser opens the same tab again.
+  const note = (value) => {
+    try {
+      if (value) sessionStorage.setItem(loadingKey, JSON.stringify(value))
+      else sessionStorage.removeItem(loadingKey)
+    } catch {}
+  }
+  const write = () => note({ step, away, seconds: waited() })
+  let before = null
+  try {
+    before = JSON.parse(sessionStorage.getItem(loadingKey))
+  } catch {}
+  const send = (event, details) => {
+    counts.add(event, details)
+    return counts.flush(true)
+  }
+  if (before?.step)
+    counts.add('city did not open', {
+      why: before.error ? 'error' : before.away ? 'closed while away' : 'crashed',
+      step: String(before.step),
+      seconds: Number(before.seconds) || 0,
+      ...(before.error ? { error: trouble(before.error) } : {}),
+      ...came(),
+    })
+  send('loading step', { step, seconds: waited(), ...(again ? { again } : {}), ...came() })
+  write()
+  const writing = setInterval(write, 2000)
+  function end() {
+    over = true
+    clearInterval(writing)
+    note(null)
+  }
+  const failed = (why, error) => {
+    if (over) return
+    end()
+    const what = { step, seconds: waited(), ...(error ? { error: trouble(error) } : {}) }
+    const sent = send('city did not open', { why, ...what, ...came() })
+    if (!error) return
+    // Without a connection this cannot be told now. The next try tells it.
+    note(what)
+    Promise.resolve(sent).then((arrived) => arrived && note(null))
+  }
+  addEventListener('pagehide', () => failed('left'))
+  document.addEventListener('visibilitychange', () => {
+    if (over) return
+    away = document.hidden
+    write()
+    if (away) send('loading step', { step: 'went away', from: step, seconds: waited() })
+  })
   // A site can put links to its makers on the loading screen.
   document.addEventListener('click', (e) => {
-    const link = e.target.closest?.('.byline a[href]')
-    if (link) tally(about(link), { from: 'loading screen' })
+    const link = !over && e.target.closest?.('.byline a[href]')
+    if (link) send(about(link), { from: 'loading screen' })
   })
+  return {
+    reached(name) {
+      if (over) return
+      step = name
+      write()
+      send('loading step', { step, seconds: waited() })
+    },
+    failed: (error) => failed('error', error),
+    lost: (error) => over || send('loading step', { step: 'game lost', from: step, error: trouble(error), seconds: waited() }),
+    startOver(reason, error) {
+      if (over) return
+      end()
+      send('loading step', { step: 'starts over', from: step, reason, error: trouble(error), seconds: waited() })
+    },
+    opened: end,
+  }
 }
 
 export function startCounting(details) {
   if (one) return
-  opened = true
   one = connect()
   if (!one) return
-  one.open({ loading: waited(), arrived: arrival(location.search, document.referrer, location.origin), ...origin(), ...details })
+  one.open({ loading: waited(), ...came(), ...details })
   for (const q of early.splice(0)) one.add(...q)
+  // At once: a phone that gives up a moment later did open the city.
+  one.flush(true)
   document.addEventListener('visibilitychange', () => one.show(!document.hidden))
   addEventListener('pagehide', () => one.show(false))
   // A few are enough to know that something is broken.

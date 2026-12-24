@@ -1,7 +1,8 @@
+import { missing, steady } from './steady.js'
 // Keep the network busy across high-latency connections, without letting a
 // burst of completed downloads start more than four decoders. The next
 // request starts only after one of the twelve slots releases its input.
-export async function phoneDownloads(jobs, resolve, request = fetch) {
+export async function phoneDownloads(jobs, resolve, request = fetch, wait) {
   const controller = new AbortController()
   const { signal } = controller
   const waiting = []
@@ -11,9 +12,14 @@ export async function phoneDownloads(jobs, resolve, request = fetch) {
       while (!signal.aborted && cursor < jobs.length) {
         const job = jobs[cursor++]
         const url = resolve(job.path)
-        const response = await request(url, { signal })
-        if (!response.ok) throw Error('Failed to fetch ' + url + ' (' + response.status + ')')
-        const bytes = job.model ? await response.arrayBuffer() : await response.blob()
+        const bytes = await steady(
+          async () => {
+            const response = await request(url, { signal })
+            if (!response.ok) throw missing(url, response.status)
+            return job.model ? await response.arrayBuffer() : await response.blob()
+          },
+          { signal, wait },
+        )
         if (signal.aborted) return
         if (active === 4) await new Promise((resume) => waiting.push(resume))
         else active++

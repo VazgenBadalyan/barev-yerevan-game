@@ -85,6 +85,7 @@
    "lines": {
     "Loading Yerevan…": "Երևանը բացվում է…",
     "Loading the city": "Քաղաքը բացվում է",
+    "The connection dropped. Trying again…": "Կապն ընդհատվեց։ Նորից ենք փորձում…",
     "Opening the streets…": "Փողոցները բացվում են…",
     "The city couldn’t load. Check your connection and make sure WebGL 2 is enabled.": "Քաղաքը չբացվեց։ Ստուգիր ինտերնետը և տես՝ WebGL 2-ը միացվա՞ծ է։",
     "Try again": "Նորից փորձել",

@@ -31,12 +31,13 @@ export function watchPhoneStart(browser) {
     browser.addEventListener('pagehide', clear, { once: true })
     // Retain the marker only for an explicit retry, never for Back or a
     // later visit in an otherwise healthy tab.
-    browser.document.getElementById('again')?.addEventListener('click', () => {
+    const keep = () => {
       try { storage.setItem(key, 'loading') } catch {}
       browser.removeEventListener('pagehide', clear)
-    }, { capture: true })
-    return { recovery, interrupted, clear }
+    }
+    browser.document.getElementById('again')?.addEventListener('click', keep, { capture: true })
+    return { recovery, interrupted, clear, keep }
   } catch {
-    return { recovery: false, interrupted: false, clear() {} }
+    return { recovery: false, interrupted: false, clear() {}, keep() {} }
   }
 }

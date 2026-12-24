@@ -1,6 +1,8 @@
 // Runs inline before fetching the game, including on direct /play links from chat.
 import { isPhone, watchPhoneStart } from '../src/phoneGraphics.js'
 import { firstFiles } from '../src/firstFiles.js'
+import { dropped, gone, missing, steady } from '../src/steady.js'
+import { watchOpening } from '../src/counting.js'
 
 const loader = document.getElementById('loading')
 const bar = document.getElementById('bar')
@@ -26,13 +28,66 @@ send.onclick = async () => {
   }
 }
 
+// Starting over fetches the page itself anew. That helps when the site was renewed
+// after this page was opened, and its files are no more. It happens once: this is
+// remembered until the city opens. Without a memory it never happens.
+const startedOver = 'yerevan.startOver'
+const remembered = () => {
+  try {
+    return sessionStorage.getItem(startedOver)
+  } catch {
+    return 'unknown'
+  }
+}
+let opening = null
+// Counting may never stand in the way of the city.
+try {
+  const again = remembered()
+  opening = watchOpening(again === 'unknown' ? '' : again)
+} catch {}
+let here = false
+window.cityStep = (step) => {
+  here = true
+  opening?.reached(step)
+}
+window.cityOpened = () => {
+  opening?.opened()
+  try {
+    sessionStorage.removeItem(startedOver)
+  } catch {}
+}
+function startOver(error) {
+  const reason = 'new version'
+  if (remembered()) return false
+  try {
+    sessionStorage.setItem(startedOver, reason)
+  } catch {}
+  if (remembered() !== reason) return false
+  opening?.startOver(reason, error)
+  // A phone that needed the lighter opening gets it again.
+  if (window.phoneStart?.recovery) window.phoneStart.keep()
+  location.reload()
+  return true
+}
+// While a file is asked for again. The next percentage takes its place.
+window.cityDropped = () => {
+  if (!loader.hidden && !bar.hidden) progress.textContent = 'The connection dropped. Trying again…'
+}
+// The game shows percentages. Until it is here, take the words back.
+const resumed = () => {
+  if (!here && !loader.hidden && !bar.hidden) progress.textContent = 'Loading Yerevan…'
+}
+
+let leaving = false
 window.cityLoadFailed = (error) => {
-  if (loader.hidden || bar.hidden) return
+  if (leaving || loader.hidden || bar.hidden) return
+  if (gone(error) && (leaving = startOver(error))) return
+  opening?.failed(error)
   bar.hidden = true
   const unavailable = error?.type === 'webglcontextcreationerror'
   const interrupted = error?.type === 'interrupted'
   const graphics = error?.type === 'webglcontextlost' || error?.message === 'City canvas unavailable'
-  const download = !navigator.onLine || error?.target?.tagName === 'SCRIPT' || /fetch|network/i.test(error?.message)
+  const download = !navigator.onLine || gone(error) || dropped(error)
   let message = 'The city couldn’t open.'
   if (unavailable) message = phone ? '3D graphics aren’t available on this phone.' : 'This browser couldn’t start WebGL 2.'
   else if (interrupted) message = 'This phone had trouble opening the 3D city.'
@@ -58,39 +113,71 @@ function boot() {
     } catch {}
     if (!context) return window.cityLoadFailed({ type: 'webglcontextcreationerror' })
   }
-  const ask = (url) => {
-    const file = fetch(url).then(async (reply) => (reply.ok ? new Response(await reply.blob()) : reply))
-    // The game waits for the same file and tells the visitor if it is lost.
+  // The game waits for the same file. It asks again for a lost one, and tells the
+  // visitor if that does not help.
+  const early = (file) => {
     file.catch(() => {})
     return file
   }
+  const ask = (url) => early(fetch(url).then(async (reply) => (reply.ok ? new Response(await reply.blob()) : reply)))
   // The map comes along with the game.
-  window.cityMap = ask('./map/kentron.json')
-  const game = document.createElement('script')
-  game.type = 'module'
-  game.crossOrigin = 'anonymous'
-  game.src = document.currentScript.dataset.game
-  // The host may inject optional analytics. A blocked beacon must never
-  // cancel startup, even if its error arrives before the first game frame.
-  game.onerror = window.cityLoadFailed
+  const map = './map/kentron.json'
+  window.cityMap = early(
+    steady(async () => {
+      const reply = await fetch(map)
+      if (!reply.ok) throw missing(map, reply.status)
+      resumed()
+      return new Response(await reply.blob())
+    }),
+  )
+  const file = document.currentScript.dataset.game
+  let game,
+    times = 0
+  function play(url) {
+    game = document.createElement('script')
+    game.type = 'module'
+    game.crossOrigin = 'anonymous'
+    game.src = url
+    // The host may inject optional analytics. A blocked beacon must never
+    // cancel startup, even if its error arrives before the first game frame.
+    game.onerror = lost
+    document.head.append(game)
+  }
+  // A browser does not ask twice for the same script. Safari does not even after
+  // the page was loaded anew. So wait until the site answers, and then ask for the
+  // game under an address that is new to the browser.
+  async function lost(event) {
+    window.cityDropped()
+    let answer
+    try {
+      answer = await steady(() => fetch(file, { method: 'HEAD', cache: 'no-store' }))
+    } catch {}
+    // Something else went wrong meanwhile, and the visitor already knows.
+    if (leaving || bar.hidden) return
+    if (gone(answer)) return window.cityLoadFailed(missing(file, answer.status))
+    if (!answer?.ok || ++times > 3) return window.cityLoadFailed(event)
+    opening?.lost(event)
+    resumed()
+    play(file + '?again=' + times)
+  }
   window.addEventListener('error', (event) => {
-    if (event.filename === game.src) window.cityLoadFailed(event.error || event)
+    if (event.filename === game?.src) window.cityLoadFailed(event.error || event)
   })
-  const early = document.createElement('link')
-  if (!phone || window.phoneStart.recovery || !early.relList?.supports?.('modulepreload')) return document.head.append(game)
+  const link = document.createElement('link')
+  if (!phone || window.phoneStart.recovery || !link.relList?.supports?.('modulepreload')) return play(file)
   // A phone needs a second or more to read the game. The files for the first
   // view travel in that time. Any sooner, and they would only slow the game down.
-  early.rel = 'modulepreload'
-  early.crossOrigin = 'anonymous'
-  early.onload = early.onerror = () => {
+  link.rel = 'modulepreload'
+  link.crossOrigin = 'anonymous'
+  link.onload = link.onerror = () => {
     window.firstFiles = {}
     for (const path of firstFiles) {
       const url = window.phoneTextures[path] || window.webTextures[path] || './' + path
       window.firstFiles[url] = ask(url)
     }
-    document.head.append(game)
+    play(file)
   }
-  early.href = game.src
-  document.head.append(early)
+  link.href = file
+  document.head.append(link)
 }
 boot()

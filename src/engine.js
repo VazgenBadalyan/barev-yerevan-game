@@ -3,6 +3,7 @@ import { frost } from './snowfall.js'
 import { phoneDownloads } from './phoneDownloads.js'
 import { dress, fetchAhead, lateArrivals, placeholder, soles } from './lateArrivals.js'
 import { firstNames } from './firstFiles.js'
+import { dropped, missing, steady } from './steady.js'
 import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
@@ -290,6 +291,14 @@ export async function load(progress) {
     })
   const basis = new KTX2Loader(manager).setTranscoderPath('./basis/').detectSupport(renderer)
   if (phone) basis.setWorkerLimit(1)
+  // The unpacker for pictures is two files of its own, asked for only once.
+  const unpacker = basis.init.bind(basis)
+  let ready
+  basis.init = () =>
+    (ready ??= steady(() => {
+      basis.transcoderPending = null
+      return unpacker()
+    }))
   const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)
   const tex = new T.TextureLoader(manager)
   // The browser unpacks these pictures beside the game, already turned the way
@@ -404,16 +413,29 @@ export async function load(progress) {
     })
   }
   async function download() {
+    const unpacking = basis.init()
+    unpacking.catch(() => {})
     try {
       if (smaller && !recovery && !window.bundleFiles) {
-        await phoneDownloads(jobs, (path) => manager.resolveURL(path), (url, options) => window.firstFiles?.[url] ?? fetch(url, options))
+        await phoneDownloads(jobs, (path) => manager.resolveURL(path), (url, options) => {
+          // What the page asked for ahead. If that was lost, ask anew.
+          const ahead = window.firstFiles?.[url]
+          if (ahead) delete window.firstFiles[url]
+          return ahead ?? fetch(url, options)
+        })
       } else {
         // Offline bundles and interrupted launches use the original low-memory path.
         async function run() {
-          while (jobs.length) await jobs.shift().load()
+          while (jobs.length) {
+            const job = jobs.shift()
+            await steady(() => job.load(), { worth: dropped })
+          }
         }
         await Promise.all(Array.from({ length: phone ? 4 : jobs.length }, run))
       }
+      // Models open without their pictures when the unpacker is lost. That
+      // would be a grey city, so it counts as a city that did not arrive.
+      await unpacking
     } finally {
       jobs.length = 0
       window.firstFiles = null
@@ -442,7 +464,7 @@ export async function load(progress) {
       return {
         async fetch() {
           const response = await fetch(manager.resolveURL(path))
-          if (!response.ok) throw Error('Failed to fetch ' + path + ' (' + response.status + ')')
+          if (!response.ok) throw missing(path, response.status)
           return response.arrayBuffer()
         },
         show: async (bytes) => arrived(name, await loader.parseAsync(bytes, './models/')),
