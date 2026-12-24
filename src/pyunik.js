@@ -1,4 +1,4 @@
-import { orb, paint, std, flat, decal, label } from './engine.js'
+import { orb, paint, paintNow, std, flat, decal, label } from './engine.js'
 import { Stone } from './stonework.js'
 import { fieldSurface } from './trainingPitch.js'
 import { goalFrames } from './stadium.js'
@@ -114,7 +114,7 @@ function playingField(f) {
       false,
     )
   }
-  board = paint(512, 252, () => {})
+  board = paintNow(512, 252, () => {})
   updatePyunik(0, 0)
   const g = f.shift(54.15, 7.494, Math.PI / 2)
   g.box(0x442737, 0, 2.392, 0, 3.554, 1.771, 0.148)

@@ -3,7 +3,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {
   mat,
-  paint,
+  paint, paintNow,
   PI,
   TAU,
   box,
@@ -37,7 +37,7 @@ const iron = 0x282c32,
   clay = 0xb65738
 const plaster = 0xf6e5cf
 function oak() {
-  const texture = paint(1024, 512, (c, w, h) => {
+  const texture = paintNow(1024, 512, (c, w, h) => {
     c.fillStyle = '#806140'
     c.fillRect(0, 0, w, h)
     for (let j = 0; j < 16; j++) {
@@ -121,7 +121,7 @@ function carpet() {
   return std(0xffffff, { map })
 }
 function landscape() {
-  const map = paint(768, 492, (c, w, h) => {
+  const map = paintNow(768, 492, (c, w, h) => {
     c.fillStyle = '#eec886'
     c.fillRect(0, 0, w, h)
     c.fillStyle = '#df5e39'
@@ -167,7 +167,7 @@ function landscape() {
   return std(0xffffff, { map, emissive: 0x281007 })
 }
 function printArt(kind) {
-  const map = paint(640, 420, (c, w, h) => {
+  const map = paintNow(640, 420, (c, w, h) => {
     const oval = (x, y, r, t, fill, angle = 0) => {
       c.fillStyle = fill
       c.beginPath()
@@ -238,7 +238,7 @@ function printArt(kind) {
 }
 function woven() {
   return std(0xffffff, {
-    map: paint(256, 256, (c, w, h) => {
+    map: paintNow(256, 256, (c, w, h) => {
       c.fillStyle = '#e9e7df'
       c.fillRect(0, 0, w, h)
       for (let j = 0; j < 256; j += 2)

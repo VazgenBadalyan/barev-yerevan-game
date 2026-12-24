@@ -12,7 +12,8 @@ import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
-import { startCounting } from './counting.js'
+import { startCounting, tally } from './counting.js'
+import { watchPicture } from './lostPicture.js'
 import './phone.css'
 import './tablet.css'
 // The page gets to draw, and files that have arrived meanwhile get unpacked.
@@ -168,11 +169,12 @@ async function init() {
     if (bar.hidden) return
     if (opening.open) {
       document.querySelector('#loading').hidden = true
-      phoneStart?.clear()
+      phoneStart?.opened()
       removeEventListener('firstchoice', choose)
       firstWalk(document.querySelector('#hud'), first, chosen)
       startCounting({ language: document.documentElement.lang || 'en' })
       window.cityOpened?.()
+      watchPicture(document.querySelector('#game'), { tell: (back, seconds) => tally('graphics lost', { back, seconds }) })
       first.afterHello(() => {
         sharpen()
         welcomeLate()

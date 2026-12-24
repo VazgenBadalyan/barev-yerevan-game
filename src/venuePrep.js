@@ -1,3 +1,5 @@
+import { pictured } from './paintLater.js'
+
 // Queue one operation per frame on approach. Work on the material and
 // texture objects that the actual venue uses, never a duplicate render.
 // After a teleport the regular renderer handles the entire visible venue.
@@ -14,7 +16,7 @@ export function venuePrep(renderer, camera, scene, root, limit, mirror) {
       if (!obj.isMesh || !m || Array.isArray(m)) return
       for (const key of ['map', 'normalMap', 'emissiveMap', 'metalnessMap', 'roughnessMap', 'alphaMap']) {
         const map = m[key]
-        if (map?.image && !map.isVideoTexture && !map.isRenderTargetTexture) textures.add(map)
+        if (pictured(map) && !map.isVideoTexture && !map.isRenderTargetTexture) textures.add(map)
       }
       if (!parallel) return
       const key = [

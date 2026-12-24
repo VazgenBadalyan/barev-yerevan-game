@@ -1,4 +1,4 @@
-import { label, flat, paint } from './engine.js'
+import { label, flat, paintNow } from './engine.js'
 import {
   musicSchool,
   youngTheatre,
@@ -114,7 +114,7 @@ function music(f, outline, level, arch) {
 }
 
 function poster(i) {
-  const map = paint(256, 384, (c, w, h) => {
+  const map = paintNow(256, 384, (c, w, h) => {
     c.fillStyle = ['#491727', '#23325b', '#095450'][i]
     c.fillRect(0, 0, w, h)
     c.fillStyle = '#f4cb79'

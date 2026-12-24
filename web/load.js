@@ -52,7 +52,7 @@ window.cityStep = (step) => {
   opening?.reached(step)
 }
 window.cityOpened = () => {
-  opening?.opened()
+  opening?.opened(window.phoneStart?.recovery)
   try {
     sessionStorage.removeItem(startedOver)
   } catch {}
@@ -90,7 +90,7 @@ window.cityLoadFailed = (error) => {
   const graphics = error?.type === 'webglcontextlost' || error?.message === 'City canvas unavailable'
   const download = !navigator.onLine || gone(error) || dropped(error)
   let message = 'The city couldn’t open.'
-  if (unavailable) message = phone ? '3D graphics aren’t available on this phone.' : 'This browser couldn’t start WebGL 2.'
+  if (unavailable) message = phone ? '3D graphics aren’t available on this phone.' : 'This browser has 3D graphics switched off. Turn on graphics acceleration in its settings, or open this page in another browser.'
   else if (interrupted) message = 'This phone had trouble opening the 3D city.'
   else if (graphics) message = 'Your browser couldn’t draw the city.'
   else if (download) message = 'The city didn’t finish downloading. Check your connection and try again.'
@@ -99,6 +99,23 @@ window.cityLoadFailed = (error) => {
   again.hidden = phone && unavailable
 }
 again.onclick = () => location.reload()
+// The graphics were taken away during the game and did not come back. The page
+// opens anew by itself, but not over and over.
+const stoppedAt = 'yerevan.stopped'
+window.cityStopped = () => {
+  let last = Infinity
+  try {
+    last = Date.now() - Number(sessionStorage.getItem(stoppedAt) || 0)
+    sessionStorage.setItem(stoppedAt, String(Date.now()))
+  } catch {}
+  window.phoneStart?.keep()
+  if (last > 120e3 && last < Infinity) return location.reload()
+  loader.hidden = false
+  bar.hidden = true
+  progress.textContent = 'Your browser stopped drawing the city.'
+  send.hidden = !phone
+  again.hidden = false
+}
 canvas.addEventListener('webglcontextcreationerror', window.cityLoadFailed)
 canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 

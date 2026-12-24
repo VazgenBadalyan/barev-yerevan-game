@@ -1,4 +1,4 @@
-import { box, orb, cyl, decal, mat, paint, std, shade, label, PI, TAU, rnd } from './engine.js'
+import { box, orb, cyl, decal, mat, paintNow, std, shade, label, PI, TAU, rnd } from './engine.js'
 import { stones, basins, parkBenches } from './khachkarPlan.js'
 
 // Incised paths, light-catching edges and warm, granular tuff. One surface
@@ -7,7 +7,7 @@ const cuts = []
 export function carving(style) {
   if (cuts[style]) return cuts[style]
   const base = ['#ae6447', '#b77554', '#a3533e'][style]
-  const map = paint(384, 768, (c, w, h) => {
+  const map = paintNow(384, 768, (c, w, h) => {
     c.fillStyle = base
     c.fillRect(0, 0, w, h)
     c.translate(w / 2, h / 2)

@@ -8,7 +8,7 @@ import {
   shade,
   mesh,
   decal,
-  paint,
+  paint, paintNow,
   std,
   flat,
   PI,
@@ -282,7 +282,7 @@ export function promenadeStreet() {
   for (const [i, g] of galleries.entries()) {
     if (g.lift) continue
     const number = flat(0xffffff, {
-      map: paint(160, 160, (c) => {
+      map: paintNow(160, 160, (c) => {
         c.fillStyle = '#14325b'
         c.fillRect(0, 0, 160, 160)
         c.lineWidth = 4

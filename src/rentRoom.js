@@ -10,7 +10,7 @@ import {
   mat,
   cyl,
   PI,
-  paint,
+  paint, paintNow,
   std,
   decal,
   flat,
@@ -28,7 +28,7 @@ const both = [-1, 1],
 let furnishings
 function materials() {
   if (furnishings) return furnishings
-  const boards = paint(1024, 1024, (c) => {
+  const boards = paintNow(1024, 1024, (c) => {
     for (let i = 0; i < 42; i++)
       for (let j = -1; j < 6; j++) {
         const x = i * 24.4,

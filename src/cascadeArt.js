@@ -11,7 +11,7 @@ import {
   solid,
   shade,
   V,
-  paint,
+  paintNow,
   withSeed,
   pick,
   rnd,
@@ -23,7 +23,7 @@ let stone
 export function travertine() {
   if (stone) return stone
   const map = withSeed(31217, () =>
-    paint(1024, 1024, (c, w, h) => {
+    paintNow(1024, 1024, (c, w, h) => {
       c.fillStyle = '#7a5e43'
       c.fillRect(0, 0, w, h)
       for (let row = 0; row < 8; row++)

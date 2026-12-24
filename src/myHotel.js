@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Stone, masonry } from './stonework.js'
-import { mat, box, cyl, shade, orb, std, decal, mesh, label, paint, PI, TAU, rnd } from './engine.js'
+import { mat, box, cyl, shade, orb, std, decal, mesh, label, paint, paintNow, PI, TAU, rnd } from './engine.js'
 import {
   hotelOutline,
   hotelSite,
@@ -267,7 +267,7 @@ function lobby(light) {
 const iron = 0x454245
 function wallArt() {
   return std(0xffffff, {
-    map: paint(640, 255, (c, w, h) => {
+    map: paintNow(640, 255, (c, w, h) => {
       const sky = c.createLinearGradient(0, 0, 0, h)
       sky.addColorStop(0, '#406275')
       sky.addColorStop(0.66, '#f1b076')

@@ -1,4 +1,4 @@
-import { PI, paint, std, orb, solid, box } from './engine.js'
+import { PI, paintNow, std, orb, solid, box } from './engine.js'
 import { sculptures } from './mashtotsMonument.js'
 import { halfWidth, wallLine, stairs, streetLevel, landing, parapets } from './matenadaranPlan.js'
 
@@ -109,7 +109,7 @@ function centralArch(f) {
   const ring = (i, d, z) => [d * Math.cos((PI * i) / 32), spring + d * Math.sin((PI * i) / 32), z]
   // Glazed drum with alternating medallions behind four recessed arch bands.
   const grille = std(0xffffff, {
-    map: paint(640, 1088, (c, w, h) => {
+    map: paintNow(640, 1088, (c, w, h) => {
       c.fillStyle = '#273035'
       c.fillRect(0, 0, w, h)
       for (let i = -1; i <= 8; i++)

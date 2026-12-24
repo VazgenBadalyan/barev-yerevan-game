@@ -14,30 +14,62 @@ export function paintSize(w, h, phone, recovery, maxSide) {
 }
 
 // A killed web process can't report an exception. Leave a per-tab marker until
-// the first scene renders. A normal exit while loading clears it as well.
-const key = 'yerevan.opening'
-export function watchPhoneStart(browser) {
+// the city has stood for a while. A normal exit clears it. Most phones that give
+// up do so right after the opening, when the last people and pictures arrive, so
+// the first minute in the city still belongs to it.
+const key = 'yerevan.opening',
+  lighterKey = 'yerevan.lighter.v1',
+  week = 7 * 24 * 3600e3
+export const firstMinute = 60e3
+export function watchPhoneStart(browser, now = Date.now) {
   try {
     const storage = browser.sessionStorage
     const previous = storage.getItem(key)
-    const recovery = previous === 'loading'
+    // The same phone would give up again tomorrow. It keeps the lighter city for
+    // a week, and then gets another chance.
+    const fell = previous === 'opened'
+    const lately = () => {
+      try {
+        if (fell) browser.localStorage.setItem(lighterKey, String(now()))
+        const age = now() - Number(browser.localStorage.getItem(lighterKey) || NaN)
+        return age >= 0 && age < week
+      } catch {
+        return false
+      }
+    }
+    const known = lately()
     // A second interrupted attempt may be the browser repeatedly reopening
     // the same page. Stop before allocating graphics again.
-    const interrupted = previous === 'recovery'
-    storage.setItem(key, recovery || interrupted ? 'recovery' : 'loading')
+    const interrupted = previous === 'recovery' || previous === 'opened lighter'
+    const recovery = !interrupted && (previous === 'loading' || fell || known)
+    const mark = (value) => {
+      try { storage.setItem(key, value) } catch {}
+    }
     const clear = () => {
       try { storage.removeItem(key) } catch {}
     }
+    storage.setItem(key, recovery || interrupted ? 'recovery' : 'loading')
     browser.addEventListener('pagehide', clear, { once: true })
     // Retain the marker only for an explicit retry, never for Back or a
     // later visit in an otherwise healthy tab.
     const keep = () => {
-      try { storage.setItem(key, 'loading') } catch {}
+      mark('loading')
       browser.removeEventListener('pagehide', clear)
     }
+    // A phone also closes pages that nobody looks at. That says nothing about the city.
+    const opened = () => {
+      const page = browser.document
+      const watch = () => (page.hidden ? clear() : mark(recovery ? 'opened lighter' : 'opened'))
+      watch()
+      page.addEventListener('visibilitychange', watch)
+      setTimeout(() => {
+        page.removeEventListener('visibilitychange', watch)
+        clear()
+      }, firstMinute)
+    }
     browser.document.getElementById('again')?.addEventListener('click', keep, { capture: true })
-    return { recovery, interrupted, clear, keep }
+    return { recovery, interrupted, clear, keep, opened }
   } catch {
-    return { recovery: false, interrupted: false, clear() {}, keep() {} }
+    return { recovery: false, interrupted: false, clear() {}, keep() {}, opened() {} }
   }
 }

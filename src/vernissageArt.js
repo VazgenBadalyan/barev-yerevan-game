@@ -1,5 +1,5 @@
 import { parkPrint } from './parkPrints.js'
-import { paint, std } from './engine.js'
+import { paintNow, std } from './engine.js'
 const palettes = [
   ['#731723', '#f8d68b', '#152d44', '#be4a2f', '#638880'],
   ['#143b4c', '#efd39b', '#91282c', '#337e81', '#c38244'],
@@ -207,7 +207,7 @@ function canvas(c, w, h, variant) {
 const cache = {}
 export function goods(kind) {
   return (cache[kind] ??= catalog[kind].map(([name, price], i) => {
-    const map = paint(824, 562, (c, w, h) =>
+    const map = paintNow(824, 562, (c, w, h) =>
       (kind === 'saryan' ? parkPrint : kind === 'rugs' ? weave : canvas)(c, w, h, i),
     )
     return { name, price, map, material: std(0xffffff, { map, roughness: 0.81 }) }

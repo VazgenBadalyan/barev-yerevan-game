@@ -8,6 +8,9 @@ import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { paintLater } from './paintLater.js'
+import { halved, lighten } from './lighter.js'
+import { tally } from './counting.js'
 import { pixelRatio } from './frameBudget.js'
 import { openingView } from './opening.js'
 import { comeUp, shaded } from './finer.js'
@@ -101,7 +104,7 @@ export function resize(budget) {
   camera.updateProjectionMatrix()
 }
 resize()
-export function paint(w, h, draw) {
+function sheetFor(w, h, draw) {
   const canvas = document.createElement('canvas')
   const [width, height] = paintSize(w, h, phone, recovery, renderer.capabilities.maxTextureSize)
   canvas.width = width
@@ -110,13 +113,35 @@ export function paint(w, h, draw) {
   if (!context) throw new Error('City canvas unavailable')
   context.scale(width / w, height / h)
   draw(context, w, h)
+  return canvas
+}
+function painted(canvas) {
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = phone ? 2 : 8
   return tex
 }
+// For pictures that use the city's own chance, that are painted over during the
+// game, or whose drawing reads something that changes afterwards.
+export const paintNow = (w, h, draw) => painted(sheetFor(w, h, draw))
+// Everything else is painted when it is first shown, see paintLater.js.
+export function paint(w, h, draw) {
+  const tex = painted(null)
+  paintLater(tex.source, () => {
+    try {
+      return sheetFor(w, h, draw)
+    } catch (error) {
+      // One sign without words is better than a city that stops.
+      console.warn(error)
+      const blank = document.createElement('canvas')
+      blank.width = blank.height = 1
+      return blank
+    }
+  })
+  return tex
+}
 function stoneTexture() {
-  return paint(1024, 1024, (c, w, h) => {
+  return paintNow(1024, 1024, (c, w, h) => {
     c.fillStyle = '#a2917e'
     c.fillRect(0, 0, w, h)
     for (let i = 0; i < 8; i++)
@@ -269,7 +294,8 @@ function arrived(name, { scene, animations }) {
 }
 // Makes the graphics programs for something new on the side, so that a phone
 // does not stand still when it is first drawn.
-export const warmUp = (thing) => renderer.compileAsync(thing, camera, scene)
+// Without graphics there is nothing to prepare, see lostPicture.js.
+export const warmUp = async (thing) => renderer.getContext().isContextLost() || renderer.compileAsync(thing, camera, scene)
 let bringLate = async () => 0
 // Called once people are in the city.
 export const welcomeLate = () => bringLate()
@@ -345,6 +371,30 @@ export async function load(progress) {
     t.needsUpdate = true
     return t
   }
+  // The file is here, but the browser could not unpack it: a phone does that when
+  // it is short of memory for a moment. One wall without its picture is better
+  // than no city, so in the end the picture is left out.
+  async function unpacked(which, url) {
+    for (const [ms, ordinary] of [[400, undefined], [1200, true]]) {
+      try {
+        return await picture(which, url, ordinary)
+      } catch {
+        await new Promise((ok) => setTimeout(ok, ms))
+      }
+    }
+    try {
+      return await picture(which, url)
+    } catch (error) {
+      console.warn(error)
+      tally('picture missing', { picture: which })
+      const plain = document.createElement('canvas')
+      plain.width = plain.height = 4
+      const c = plain.getContext('2d')
+      if (c) c.fillStyle = which.endsWith('_n') ? '#8080ff' : '#a59a8d'
+      c?.fillRect(0, 0, 4, 4)
+      return new T.CanvasTexture(plain)
+    }
+  }
   // Pictures inside models are stored the way the graphics card wants them.
   const upright = aside && new T.ImageBitmapLoader(manager)
   const inside = async (path) => {
@@ -406,6 +456,7 @@ export async function load(progress) {
         // The parser holds the input buffers. Keep only the scene and clips.
         const gltf = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
         const { scene, animations } = gltf
+        if (recovery) await lighten(scene)
         models[name] = { scene, animations }
         const urls = later?.[path.slice(2)]
         if (urls) small.push(...modelPictures(gltf, urls).map((q) => ({ ...q, name, read: inside })))
@@ -421,7 +472,8 @@ export async function load(progress) {
       async load(blob) {
         const url = blob ? URL.createObjectURL(blob) : path
         try {
-          let t = await picture(name, url)
+          let t = await (blob ? unpacked(name, url) : picture(name, url))
+          if (recovery && name !== 'sky') t.image = await halved(t.image)
           if (textures[name]) {
             textures[name].image = t.image
             t = textures[name]
@@ -491,7 +543,11 @@ export async function load(progress) {
           if (!response.ok) throw missing(path, response.status)
           return response.arrayBuffer()
         },
-        show: async (bytes) => arrived(name, await loader.parseAsync(bytes, './models/')),
+        async show(bytes) {
+          const gltf = await loader.parseAsync(bytes, './models/')
+          if (recovery) await lighten(gltf.scene)
+          arrived(name, gltf)
+        },
       }
     })
     // The line is free while the city is being built. After an interrupted

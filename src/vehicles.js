@@ -71,7 +71,6 @@ export function registration(group, i, id, offsets = null) {
   return () => {
     m.dispose()
     plate.dispose()
-    plate.image.width = plate.image.height = 1
   }
 }
 const taxiBase = new T.BoxGeometry(0.56, 0.045, 0.23)

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mesh, flat, PI, TAU, paint, mat, std, orb } from './engine.js'
+import { mesh, flat, PI, TAU, paint, paintNow, mat, std, orb } from './engine.js'
 import { letters, stoneBox } from './stationBuildings.js'
 import { sectors } from './eastPlan.js'
 const cream = 0xefd4ac,
@@ -239,7 +239,7 @@ export function showPenalties(goals, tries) {
   scoreboard.needsUpdate = true
 }
 export function stadium(f, t) {
-  scoreboard = paint(768, 202, () => {})
+  scoreboard = paintNow(768, 202, () => {})
   showPenalties(0, 0)
   const screen = flat(0xffffff, { map: scoreboard })
   turf(f)

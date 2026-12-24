@@ -2029,9 +2029,6 @@ export async function centreWorld(pace) {
     }
     const surface = slot.ground.material.map
     surface.dispose()
-    // This canvas belongs to one tile only. Release its drawing buffer
-    // now instead of waiting for collection after a long drive.
-    surface.image.width = surface.image.height = 1
     slot.ground.material.dispose()
   }
   // Cover the northern ridge and the station approach with the same
@@ -2130,7 +2127,6 @@ export async function centreWorld(pace) {
       ground.material.map = pavement(i, j, items, false, true)
       upgrade.remote = false
       previous.dispose()
-      previous.image.width = previous.image.height = 1
     }
     updateLights(p, tiles, halos)
     if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !missing.length && smoothGraphics === lastSmooth) return

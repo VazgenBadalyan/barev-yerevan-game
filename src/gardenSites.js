@@ -11,7 +11,7 @@ import {
   cyl,
   mesh,
   cone,
-  paint,
+  paintNow,
   std,
   solid,
   decal,
@@ -26,7 +26,7 @@ import { east, south, distance } from './streets.js'
 const wood = 0x805032
 function canvasArt(i) {
   return std(0xffffff, {
-    map: paint(280, 220, (c, w, h) => {
+    map: paintNow(280, 220, (c, w, h) => {
       const sky = c.createLinearGradient(0, 0, 0, h)
       sky.addColorStop(0, ['#5c9ebb', '#32668f', '#f89e47', '#167c9c'][i % 4])
       sky.addColorStop(0.64, '#f4d399')

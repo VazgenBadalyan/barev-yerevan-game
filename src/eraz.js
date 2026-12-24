@@ -12,7 +12,7 @@ import {
   mat,
   mesh,
   decal,
-  paint,
+  paint, paintNow,
   label,
   std,
   flat,
@@ -45,7 +45,7 @@ export const districtCars = [
   [286, 109.3, -1],
 ]
 function reflection(arched, light = false) {
-  const tex = paint(256, 384, (c, w, h) => {
+  const tex = paintNow(256, 384, (c, w, h) => {
     c.beginPath()
     if (arched) c.arc(128, 127, 127, PI, 2 * PI)
     else (c.moveTo(0, 0), c.lineTo(w, 0))
@@ -87,7 +87,7 @@ function reflection(arched, light = false) {
 
 // Staggered tuff courses, each with a slightly different mineral colour.
 function tuff() {
-  const map = paint(1024, 1024, (c, w, h) => {
+  const map = paintNow(1024, 1024, (c, w, h) => {
     c.fillStyle = '#ac948c'
     c.fillRect(0, 0, w, h)
     for (let j = 0; j < 12; j++)

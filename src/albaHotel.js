@@ -1,7 +1,7 @@
 import { Stone, masonry } from './stonework.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { mesh, textures, std, paint, PI, box, cyl, orb, mat, shade, label, decal, rnd } from './engine.js'
+import { mesh, textures, std, paintNow, PI, box, cyl, orb, mat, shade, label, decal, rnd } from './engine.js'
 import { alba, deck, pool, wings, frontDesk, courtyard, seats, tables, pond, duckSpots } from './albaPlan.js'
 
 const bronze = 0x342a25,
@@ -11,7 +11,7 @@ const bronze = 0x342a25,
 
 // Repeat at a fixed physical size around the lip, risers and wet wall.
 export function poolTiles() {
-  const map = paint(512, 512, (c) => {
+  const map = paintNow(512, 512, (c) => {
     c.fillStyle = '#aac7d4'
     c.fillRect(0, 0, 512, 512)
     const palette = ['#67add9', '#519bcd', '#317cbb', '#255c9d', '#a8cee4', '#418bbb', '#638bc5', '#2363a3']
@@ -38,7 +38,7 @@ export function poolTiles() {
 }
 
 function flagstones() {
-  const map = paint(512, 512, (c) => {
+  const map = paintNow(512, 512, (c) => {
     c.fillStyle = '#9b8a79'
     c.fillRect(0, 0, 512, 512)
     const at = Array.from({ length: 12 }, (_, i) =>

@@ -1,6 +1,7 @@
 import { BackSide, Camera, DoubleSide, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, MeshDepthMaterial, RGBADepthPacking, Scene, Sphere, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { spare } from './mirrorReach.js'
 import { soon } from './finer.js'
+import { pictured } from './paintLater.js'
 
 // The first view needs many small graphics programs and large textures. Drawing
 // asks for them one after another, and the page stands still until the last one
@@ -128,7 +129,7 @@ export function openingView(renderer, scene, now = () => performance.now()) {
     for (const { material } of things)
       for (const one of [material].flat())
         for (const value of Object.values(one))
-          if (value?.isTexture && !value.isRenderTargetTexture && value.version > 0 && value.image) found.add(value)
+          if (value?.isTexture && !value.isRenderTargetTexture && value.version > 0 && pictured(value)) found.add(value)
     return found
   }
   function submit(camera) {

@@ -104,7 +104,7 @@ import { east, south, streets } from './streets.js'
 import { civic, civicIds } from './civicPlan.js'
 import { elevation } from './elevation.js'
 import { Stone, masonry } from './stonework.js'
-import { box, cyl, orb, solid, label, paint, std, PI, TAU } from './engine.js'
+import { box, cyl, orb, solid, label, paintNow, std, PI, TAU } from './engine.js'
 
 const pair = [-1, 1],
   limestone = 0xe7cda9,
@@ -926,7 +926,7 @@ function cinema(f, outline) {
   )
   // The open summer hall has its own elevated deck and undercroft.
   const art = ['ԱՐԱՐԱՏ', 'ԵՐԵՎԱՆ', 'ԵՐԱԶ'].map((title, i) => {
-    const map = paint(320, 672, (c, w, h) => {
+    const map = paintNow(320, 672, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, w, h)
       g.addColorStop(0, ['#ffcc73', '#30446a', '#8b1935'][i])
       g.addColorStop(0.7, ['#9a3931', '#1472a1', '#211936'][i])
