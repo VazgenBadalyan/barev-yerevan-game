@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { buildSync } from 'esbuild'
 import { publicLink } from './host-url.mjs'
-import { waitingScenes } from './scenes.mjs'
+import { slides } from '../web/slides.js'
 import { cardPages } from './card-pages.mjs'
 import { languages } from './languages.mjs'
 import { lighterModel, modelPictures } from './lighter-model.mjs'
@@ -179,8 +179,6 @@ copy('web/ararat.jpg','ararat.jpg')
 // Places in the city, for the pages of messages left there.
 mkdirSync(dir + 'views')
 for (const name of readdirSync('web/views')) copy('web/views/' + name, 'views/' + name)
-mkdirSync(dir + 'views/scenes')
-for (const name of readdirSync('web/scenes')) copy('web/scenes/' + name, 'views/scenes/' + name)
 await sharp('web/ararat.jpg').resize(1200,630,{position:'center'}).jpeg({quality:92}).toFile(dir+'cover.jpg')
 const shared = await cardPages(dir, address, escape, !!counts)
 // The small inline loader can offer desktop play even when the phone
@@ -193,9 +191,9 @@ const support = `<div id="loadHelp">
   <a href="./">Back to home</a>
 </div>`
 // What people see while they wait. web/load.js picks the picture and the words.
-const waiting = '<blockquote id="said"></blockquote>'
+const waiting = '<p id="doing" aria-hidden="true">' + slides.map(([what, more], i) => `<span><b>${what}</b><small${i === slides.length - 1 ? ' id="said"' : ''}>${more}</small></span>`).join('') + '</p>'
 const firstView = '<img id="firstView" alt="">'
-const css = '<style>' + read('web/load.css') + waitingScenes.css + '</style>'
+const css = '<style>' + read('web/load.css') + '</style>'
 const loader = buildSync({
   entryPoints: ['web/load.js'], bundle: true, write: false, target: 'safari13',
   // The page counts from its first second, long before the game is here.
@@ -209,7 +207,7 @@ ${loader}
 </script>`
 put('play.html', app.replace(entry[0], '').replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
   // People copy this address while they play, so it has a picture in chats too.
-  .replace('</head>',cover+css+'</head>').replace('<div id="loading">', '<div id="loading">'+firstView).replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+waiting+waitingScenes.html+support).replace('</body>',()=>bootstrap+'</body>'))
+  .replace('</head>',cover+css+'</head>').replace('<div id="loading">', '<div id="loading">'+firstView).replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+waiting+support).replace('</body>',()=>bootstrap+'</body>'))
 const credits = read('CREDITS.md')
 const notices = [
   read('LICENSE'), read('CDLA-Permissive-2.0.txt'),

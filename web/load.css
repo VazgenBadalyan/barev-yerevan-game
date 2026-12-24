@@ -35,29 +35,36 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(#0d1a28b3, #0d1a287a 22%, #0d1a2814 42%, #0d1a280d 68%, #0d1a28a3 85%, #0d1a28de 97%);
+  background: linear-gradient(#0d1a28b3, #0d1a287a 22%, #0d1a2814 42%, #0d1a2814 60%, #0d1a2899 78%, #0d1a28de 96%);
 }
 #loading > small { grid-row: 1; font-size: 11px; font-weight: 650; letter-spacing: 0.13em; color: #dbe4ee }
 #loading > strong { grid-row: 2; font-size: clamp(64px, 9vw, 112px); margin-top: 6px }
 #loading > em { grid-row: 3; font-size: clamp(43px, 5.4vw, 66px) }
-#loading #said {
-  grid-row: 4;
-  align-self: start;
-  max-width: min(330px, 84vw);
-  margin: 22px 0 0;
-  padding: 12px 18px 11px;
-  border-radius: 18px;
-  background: #fffaf0;
-  color: #16202b;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.35;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  box-shadow: 0 8px 26px #0a141f4d;
-  opacity: 0;
+/* A few words on what there is to do, one after another. The game keeps the page
+   busy for seconds, so only what browsers move on the side: transform and opacity. */
+#doing { grid-row: 5; align-self: end; display: grid; align-items: end; justify-items: center; margin: 0 0 22px; text-align: center }
+#doing span { grid-area: 1 / 1; display: grid; justify-items: center; gap: 5px; max-width: min(520px, 86vw) }
+#doing b, #doing small { opacity: 0; color: #fffaf0; text-wrap: balance; text-shadow: 0 2px 12px #0d1a28e6, 0 1px 3px #0d1a28b0 }
+#doing b { font-size: clamp(27px, 3.2vw, 40px); font-weight: 800; line-height: 1.15; letter-spacing: -0.015em }
+#doing small { font-size: clamp(16px, 1.5vw, 19px); font-weight: 550; line-height: 1.4; letter-spacing: 0; overflow-wrap: anywhere }
+#doing cite { display: block; font-size: 0.86em; font-style: normal; color: #ffcf50 }
+.slides #doing b, .slides #doing small { animation: slide 17s linear calc(var(--from, 0s) + var(--at)) infinite }
+.slides #doing small { animation-delay: calc(var(--from, 0s) + var(--at) + 0.14s) }
+#doing span:nth-child(1) { --at: 0s }
+#doing span:nth-child(2) { --at: 3.4s }
+#doing span:nth-child(3) { --at: 6.8s }
+#doing span:nth-child(4) { --at: 10.2s }
+#doing span:nth-child(5) { --at: 13.6s }
+@keyframes slide {
+  0% { opacity: 0; transform: translate3d(0, 18px, 0); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1) }
+  2.8% { opacity: 1; transform: none }
+  16.8% { opacity: 1; transform: none; animation-timing-function: ease-in }
+  18.8%, 100% { opacity: 0; transform: translate3d(0, -12px, 0) }
 }
-#loading #said cite { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; font-style: normal; color: #5c6874 }
+@media (prefers-reduced-motion: reduce) {
+  .slides #doing b, .slides #doing small { animation-name: slideStill }
+  @keyframes slideStill { 0% { opacity: 0 } 2.8%, 16.8% { opacity: 1 } 18.8%, 100% { opacity: 0 } }
+}
 #loading #bar { grid-row: 6; width: min(320px, 78vw); height: 4px; margin: 0; border-radius: 4px; overflow: hidden }
 #loading #progress { grid-row: 7; margin: 12px 0 0; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #0d1a28 }
 #loadHelp { grid-row: 8; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 14px; flex-wrap: wrap }
@@ -66,13 +73,15 @@
 #loading #bar[hidden] ~ #loadHelp a { display: inline-flex }
 #loadHelp button { min-height: 44px; padding: 10px 16px; border-radius: 12px; margin-top: 14px }
 #loading #desktopLink { background: #ffcf50; color: #101c2a; font-weight: 750 }
-#loading #bar[hidden] ~ #said { display: none }
+#loading #bar[hidden] ~ #doing { display: none }
 #loading #bar[hidden] + #progress { max-width: 360px; text-wrap: balance; line-height: 1.5 }
 @media (max-height: 520px) {
   #loading { padding-top: 12px; padding-bottom: 14px }
   #loading > small { display: none }
   #loading > strong { font-size: 54px; margin: 0 }
   #loading > em { font-size: 36px }
-  #loading #said { margin-top: 8px; font-size: 14px; padding: 8px 14px }
+  #doing { margin-bottom: 10px }
+  #doing b { font-size: 22px }
+  #doing small { font-size: 14px }
   #loading #bar[hidden] + #progress { margin-top: 4px }
 }

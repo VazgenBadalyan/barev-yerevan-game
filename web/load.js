@@ -56,10 +56,10 @@ window.cityOpened = () => {
   try {
     sessionStorage.removeItem(startedOver)
   } catch {}
-  // The pictures of the waiting are not needed any more, so their memory is free again.
+  // The picture of the first view is not needed any more, so its memory is free again.
   setTimeout(() => {
     loader.classList.add('gone')
-    ;['scenes', 'stars', 'doing', 'firstView'].forEach((id) => document.getElementById(id)?.remove())
+    ;['doing', 'firstView'].forEach((id) => document.getElementById(id)?.remove())
   }, 1000)
 }
 function startOver(error) {
