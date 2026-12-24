@@ -1,3 +1,4 @@
+import { venues as adontsVenues } from './yerazPlan.js'
 import { gardens, gardenBays } from './tamanyanDining.js'
 import { gardenCorners } from './gardenCorners.js'
 import { cafeGuests, charlesDoor, roofRidges } from './tamanyan.js'
@@ -57,18 +58,22 @@ const storefronts = [
   [1, 162.6, 'BEIJING', 14, 11.6, berry, lunch],
   [1, 176.8, 'Sorriso', 12, 11.2, sage, italian, 'stripe'],
 ]
-const adonts = [
-  [163, 26.1, PI / 2, 'Mayis', 14, 13.1, berry, coffee, 'mayis'],
-  [163, 43.5, PI / 2, 'MIX   •   ՀԱՑԱՏՈՒՆ', 13, 9.0, umber, sweet, 'stripe'],
-  [163, 54.5, PI / 2, 'WALTY', 15, 9.7, ink],
-  [163, 64.6, PI / 2, 'Vanilla', 13, 9.15, cream, sweet, 'script'],
-  [178.85, 88, 0, 'Telcell', 20, 8.2, '#e15a26'],
-  [188.1, 88, 0, 'ՉԻՆԱՐ   •   CHINAR', 13, 9.4, sage, lunch, 'stripe'],
-  [230.9, 88, 0, '1001', 17, 11.6, ink],
-  [244.7, 88, 0, 'ԱՐԴՇԻՆԲԱՆԿ', 20, 12.7, '#153e82'],
-  [253, 42, -PI / 2, 'Danieljan   •   ART', 18, 12.4, umber],
-  [253, 56, -PI / 2, 'Peter Marker', 15, 12.8, ink],
-]
+const adontsStyle = {
+  Mayis: [berry, coffee, 'mayis'],
+  'MIX   •   ՀԱՑԱՏՈՒՆ': [umber, sweet, 'stripe'],
+  YUME: [ink],
+  Vanilla: [cream, sweet, 'script'],
+  Telcell: ['#e15a26'],
+  'YEREVAN CITY': ['#1f8a43'],
+  'ԱՄԵՆ ԻՆՉ ՏԱՆ ՀԱՄԱՐ': ['#c4262c'],
+  1001: ['#b51f28'],
+  'ԱՐԴՇԻՆԲԱՆԿ': ['#153e82'],
+  'Danieljan   •   ART': [umber],
+  'Be Friends': [umber, lunch, 'script'],
+  'THE COFFEE': [ink, coffee, 'stripe'],
+  'Peter Marker': [ink],
+}
+const adonts = adontsVenues.map((v) => [...v, ...adontsStyle[v[3]]])
 function wordmark(name, bg, type) {
   const map = paint(1024, 136, (c, w, h) => {
     c.fillStyle = bg
@@ -439,7 +444,7 @@ export function frontages(frame) {
       const f = b.frame(x, z, dir).shift(0, 0.19)
       venue(guests, frame, f, ...data)
     }
-    b.frame(193, 88, 0).sign(label('ԱԴՈՆՑ  6   /   ADONTS', '#183459', '#fff', 5), 0, 2.54, 0.69, 1.64, 0.34)
+    b.frame(211.6, 95.05, 0).sign(label('ԱԴՈՆՑ  6   /   ADONTS', '#183459', '#fff', 5), 0, 2.94, 0.14, 1.64, 0.34)
   }
   b.finish(frame === hill ? 'Tamanyan arcades' : 'Yeraz storefronts')
   return guests?.update

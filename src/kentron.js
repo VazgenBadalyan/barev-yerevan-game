@@ -54,6 +54,8 @@ import { courtPavers } from './abovyanCourt.js'
 import { yardTrees as sayatYardTrees } from './sayatYards.js'
 import { courtTrees } from './pushkinPlan.js'
 import { paintPushkinCourt, pushkinTrees } from './pushkinCourt.js'
+import { paintYeraz } from './yerazPaint.js'
+import { onPaving, yardLane, inGarden } from './yerazPlan.js'
 import { aramTrees, paintAramCourts } from './aramCourts.js'
 import { avenuePaving, avenuePlanting } from './avenueYards.js'
 import { zavaryanTrees, paveZavaryan } from './zavaryanFronts.js'
@@ -246,10 +248,6 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     c.translate(yard.origin.x, yard.origin.z)
     c.rotate(yard.angle)
     c.fillRect(160, 9, 96, 110)
-    c.fillRect(41, 25, 89, 36)
-    c.fillRect(56, 61, 74, 23)
-    c.fillRect(282, 22, 51, 64)
-    c.fillRect(333, 42, 37, 40)
     c.restore()
     for (const f of items)
       if (f.type === 'park' && f.w !== 2) {
@@ -258,6 +256,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         c.fill()
       }
     paintSurfaces(c, items, false)
+    paintYeraz(c, x + size / 2, z + size / 2, size)
     if (x < east + 118 && x + size > east - 9 && z < south - 878 && z + size > south - 1018) {
       // Weeds and soil in the unfinished pit at the top of the Cascade.
       trace(c, pitGround.map(([u, v]) => ({ x: east + u, z: south + v })), true)
@@ -416,7 +415,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       }
     }
     for (const f of items)
-      if (f.type === 'path' || f.type === 'driveway') {
+      if ((f.type === 'path' && !onPaving(f.pts)) || f.type === 'driveway') {
         trace(c, f.pts)
         c.strokeStyle = f.type === 'driveway' ? '#b1a598' : f.w >= 5 ? '#b4a79b' : '#c9bfb0'
         c.lineWidth = f.w
@@ -612,7 +611,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       [0, '#686b72'],
     ]) {
       for (const f of items)
-        if (f.type === 'road') {
+        if (f.type === 'road' && !(f.w < 5 && yardLane(f.pts))) {
           trace(c, f.pts)
           const lane = f.en === 'Simeon Yerevantsi Street'
           c.lineWidth = (lane && offset < 1 ? f.w - 1.25 : f.w) + offset
@@ -745,11 +744,11 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       } else {
         for (let a of [166, 216]) {
           c.fillStyle = '#686b72'
-          c.fillRect(a, 96.08, 34, 6.4)
+          c.fillRect(a, 98.6, 34, 3.9)
           c.fillStyle = '#d9d2bd'
-          for (let j = a; j <= a + 34; j += 6.8) c.fillRect(j, 96.36, 0.101, 2.56)
+          for (let j = a; j <= a + 34; j += 6.8) c.fillRect(j, 98.8, 0.101, 2.4)
           c.fillStyle = '#b85144'
-          c.fillRect(a, 96.2, 34, 0.14)
+          c.fillRect(a, 98.66, 34, 0.14)
         }
         c.fillStyle = '#ede7d8'
         for (let j = 0; j < 12; j++) c.fillRect(205.3, 102 + j * 0.95, 5.4, 0.44)
@@ -1354,7 +1353,7 @@ function treesAndLights(i, j, group, poles) {
   const positions = recorded.filter((q) => q.kind === 'tree' || q.kind === 'street_lamp')
   const paved = items.filter((f) => f.type === 'surface' && f.kind !== 'campus')
   function place(x, z, h, kind, source = 'street') {
-    const record = source === 'measured' || source === 'mapped'
+    const record = source === 'measured' || source === 'mapped' || source === 'garden'
     if (
       !record &&
       x < east - 1850 &&
@@ -1416,7 +1415,7 @@ function treesAndLights(i, j, group, poles) {
       return
     const local = hill.local(x, z)
     if (local.x > 69 && local.x < 103 && local.z > 103 && local.z < 129) return
-    if (inCourt({ x, z }) || neighbourCourt({ x, z }) || (Math.abs(local.x) < 32 && local.z > -345 && local.z < 194)) return
+    if ((source !== 'garden' && (inCourt({ x, z }) || neighbourCourt({ x, z }) || inGarden({ x, z }))) || (Math.abs(local.x) < 32 && local.z > -345 && local.z < 194)) return
     for (const entry of entries) {
       const dx = x - entry.x,
         dz = z - entry.z
@@ -1480,7 +1479,7 @@ function treesAndLights(i, j, group, poles) {
         z,
         q.value || 6.3 + random(x + z) * 6.9,
         q.kind === 'street_lamp' ? -1 : random(z) < 0.14 ? 2 : 1,
-        q.value ? 'measured' : 'mapped',
+        q.garden ? 'garden' : q.value ? 'measured' : 'mapped',
       )
     } else if (q.kind !== 'crossing' && !reserve(q.x - east, q.z - south)) {
       const [x, z] = plazaPoint(q),

@@ -153,7 +153,8 @@ import { scenic } from './driveRoute.js'
 import { adontsDrop, lavash, lavashDoor, motherView } from './sites.js'
 import { streetFloor, alignToRoad } from './elevation.js'
 import { neighborhoodCars } from './vehicles.js'
-import { hill, yard, entrance, inCourt, neighbourCourt, siteName, onSteps, cascadeDrop } from './sites.js'
+import { yerazPlace, wayHome } from './yerazPlan.js'
+import { hill, yard, inCourt, neighbourCourt, siteName, onSteps, cascadeDrop } from './sites.js'
 import { avenueCoords, avenuePoint, avenueAngle, promenade, inAvenue } from './northPlan.js'
 import { buildingGuide } from './buildingGuide.js'
 import { wading } from './basin.js'
@@ -927,7 +928,7 @@ export function game(world, home) {
       )
     else if (!nav.destination && neighbourCourt(p))
       objective('ԵՐԱԶ   /   ARABKIR', 'Adonts ' + neighbourCourt(p), 'Follow the arches to Adonts 6', 'home')
-    else if (!nav.destination && inCourt(p))
+    else if (!nav.destination && ['yard', 'side', 'street'].includes(yerazPlace(p)))
       objective(
         'ԵՐԱԶ   /   ARABKIR',
         'Adonts 6',
@@ -935,9 +936,17 @@ export function game(world, home) {
           ? 'Park by the courtyard'
           : atLift()
             ? 'E   Lift to floor 6'
-            : 'Entrance 3 ahead  ·  Side arches to 6/1 & 4',
+            : yerazPlace(p) === 'yard'
+              ? 'Entrance 3 ahead  ·  Side arches to 6/1 & 4'
+              : yerazPlace(p) === 'side'
+                ? 'Walk through the tunnel into the yard'
+                : 'Go round either corner  ·  Tunnels lead into the yard',
         'home',
       )
+    else if (!nav.destination && yerazPlace(p) === 'park')
+      objective('ԵՐԱԶ   /   ARABKIR', 'Yeraz park', 'Swan boats on the lake  ·  The red heart is south', 'flag')
+    else if (!nav.destination && yerazPlace(p) === 'site')
+      objective('ԵՐԱԶ   /   ARABKIR', 'Yeraz building site', 'These houses are still going up  ·  Park to the east', 'flag')
     else if (!nav.destination && siteName(p) === 'Cascade basketball')
       objective(
         'ԿԱՍԿԱԴ   /   TAMANYAN 2',
@@ -1034,8 +1043,8 @@ export function game(world, home) {
             ? nav.marker
               ? point(nav.marker.x, nav.marker.z)
               : null
-            : inCourt(p) && !driving && !atLift()
-              ? point(entrance.x, entrance.z)
+            : !driving && !atLift() && ['yard', 'side', 'street'].includes(yerazPlace(p))
+              ? point(wayHome(p).x, wayHome(p).z)
               : null
       return
     }
@@ -1702,7 +1711,7 @@ export function game(world, home) {
   function atLift() {
     if (driving || !inCourt(p)) return false
     const q = yard.local(p.x, p.z)
-    return Math.abs(q.x - X) < 1.89 && q.z > 26 && q.z < 29
+    return Math.abs(q.x - X) < 1.89 && q.z > 20.45 && q.z < 23.45
   }
   let dinner = null
   const album = filmWalk()
@@ -2087,7 +2096,8 @@ export function game(world, home) {
       home.use(mappedLift ? V(X, 0, Z + 5.6) : p, {
         warp: (v, a) => {
           if (v.x === X && v.y === 0) {
-            const q = yard.world(v.x, v.z)
+            // The mapped lobby stands 5.55 m further back than the story one.
+            const q = yard.world(v.x, v.z - 5.55)
             warp(point(q.x, q.z), a + yard.angle)
           } else warp(v, a)
         },
@@ -2821,7 +2831,7 @@ export function game(world, home) {
       previousMode = current
     }
     if (inCentre(p.x)) {
-      const district = inCourt(p) || neighbourCourt(p)
+      const district = neighbourCourt(p) || yerazPlace(p)
         ? 'ARABKIR   •   ԵՐԱԶ ԹԱՂԱՄԱՍ'
         : arabkirArea(p)
           ? 'YEREVAN   •   ԱՐԱԲԿԻՐ'
@@ -4327,7 +4337,7 @@ export function game(world, home) {
                 ? p.y < 3.65
                   ? 'summerStairs'
                   : 'summerSeats'
-                : siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
+                : yerazPlace(p) || siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
     if (!mentionedArabkir && inArabkir && !cake.active && !festival.active && !photo && !inside(p)) {
       mentionedArabkir = true
       toast(arabkirNote, 6)

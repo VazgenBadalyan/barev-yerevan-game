@@ -386,14 +386,14 @@ export function population() {
     [hill, 0, 18, 87, 19],
     [hill, 0, 103, 188, 18],
     [hill, 0, -280, -1, 16],
-    [yard, 208, 35, 92, 7],
+    [yard, 205.2, 30, 77, 7],
   ]) {
     for (let i = 0; i < count; i++) {
       const side = i % 2 ? 1 : -1
       const u =
         offset +
         side *
-          (frame === yard ? 2.4 + (i % 3) * 0.27 : lo < 0 ? 18.3 + (i % 4) * 0.965 : 7.54 + (i % 6) * (lo === 18 ? 0.7 : 0.81))
+          (frame === yard ? 0.45 + (i % 3) * 0.27 : lo < 0 ? 18.3 + (i % 4) * 0.965 : 7.54 + (i % 6) * (lo === 18 ? 0.7 : 0.81))
       const v = lo + ((hi - lo) * (i + 0.45)) / count,
         dir = i % 4 < 2 ? 1 : -1
       const a = frame.world(u, v),
@@ -417,8 +417,8 @@ export function population() {
     [hill, 25.31, 111],
     [hill, 27.35, 45],
     [hill, -25.22, 142],
-    [yard, 159.6, 31],
-    [yard, 183, 91.46],
+    [yard, 159.6, 29.4],
+    [yard, 209.6, 97.3],
   ]) {
     for (const k of [-1, 1]) {
       const a = frame.world(x + k * 0.38, z + k * 0.36)

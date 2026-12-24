@@ -1,5 +1,4 @@
 import * as T from 'three'
-import yerazBlocks from './yerazBlocks.json' with { type: 'json' }
 import {
   box,
   orb,
@@ -113,7 +112,7 @@ function tuff() {
   m.customProgramCacheKey = mat.wall.customProgramCacheKey
   return m
 }
-export function buildFronts(mapped = false) {
+function buildFronts() {
   const stone = tuff()
   const glass = [reflection(false), reflection(false, true)],
     arch = reflection(true)
@@ -137,7 +136,7 @@ export function buildFronts(mapped = false) {
   })
   const grille = std(0xffffff, { map: fan })
   // Local +Z is the outward normal. Each bay has a physical reveal, sill and balcony rail.
-  function facade(x, z, angle, width, floors, tint, main = false, shops = false, gates = []) {
+  function facade(x, z, angle, width, floors, tint, main = false, shops = false, raised = false) {
     const cs = Math.cos(angle),
       sn = Math.sin(angle)
     const b = (m, u, h, d, w, y, l, t, rot = 0) =>
@@ -163,7 +162,7 @@ export function buildFronts(mapped = false) {
       const u = (i - (count - 1) / 2) * span
       const tower = i === 1 || i === count - 2 || Math.abs(u) < 1.72
       const balcony = i % 5 === 1 || i % 5 === 2 || tower
-      if (Math.abs(u - portal) > 4.4 && !gates.some(g => Math.abs(z - sn * u - g.a[1]) < 3.22)) {
+      if (Math.abs(u - portal) > 4.4 && !raised) {
         if (i % 3 === 1 || !shops) {
           sign(arch, u, 1.81, 0.056, 2.06, 3.49)
           for (let a = 0; a < 13; a++) {
@@ -257,12 +256,9 @@ export function buildFronts(mapped = false) {
       }
     }
   }
-  function block(x, z, w, d, floors, tint, faces, main = false) {
+  function block(x, z, w, d, floors, tint, faces, main = false, raised = false) {
     const h = base + floors * storey
-    const gates = mapped && d === 58
-      ? yerazBlocks[10790277].portals.filter(g => (g.a[0] < X) === (x < X)).sort((a,b) => a.a[1] - b.a[1])
-      : []
-    if (!mapped) erazBlocks.push([x, z, w, d])
+    if (!raised) erazBlocks.push([x, z, w, d])
     function mass(X, Y, Z, W, H, D, color) {
       box(stone, X, Y + H / 2, Z, W, H, D, color)
       solid(X, Z, W, D, Y, H)
@@ -278,15 +274,7 @@ export function buildFronts(mapped = false) {
       mass(x, base, z, w, F - base - 0.07, d, tint)
       mass(x, F + storey, z, w, h - F - storey, d, tint)
     } else {
-      let start = z - d / 2
-      const section = end => {
-        if (end - start > 0.01) mass(x, 0, (start + end) / 2, w, base, end - start, 0xaba49d)
-      }
-      for (const g of gates) {
-        section(g.a[1] - g.width / 2)
-        start = g.a[1] + g.width / 2
-      }
-      section(z + d / 2)
+      if (!raised) mass(x, 0, z, w, base, d, 0xaba49d)
       mass(x, base, z, w, h - base, d, tint)
     }
     box(mat.wall, x, h + 0.08, z, w + 0.58, 0.34, d + 0.56, tint)
@@ -304,24 +292,22 @@ export function buildFronts(mapped = false) {
         floors,
         tint,
         main && a === 0,
-        !mapped && Math.abs(z + (az * d) / 2 - 102) < 18,
-        gates,
+        !raised && Math.abs(z + (az * d) / 2 - 102) < 18,
+        raised,
       )
     }
   }
   block(X, 24, 68, 16, 8, pink, [0], true)
+  // The front wing closes the yard, as in the real house. The story still
+  // walks in below it.
+  block(X, 81, 33, 14, 7, pink, [0, PI], false, true)
   for (const k of [-1, 1]) {
-    block(X + k * (mapped ? 39.5 : 41.5), 45, mapped ? 11 : 15, 58, 8, k < 0 ? honey : rose, [
-      (-k * PI) / 2,
-      (k * PI) / 2,
-    ])
-    block(X + k * (mapped ? 30 : 35), 81, mapped ? 29 : 38, 14, 7, pink, [0, PI, (-k * PI) / 2])
-    if (mapped) continue
+    block(X + k * 41.5, 45, 15, 58, 8, k < 0 ? honey : rose, [(-k * PI) / 2, (k * PI) / 2])
+    block(X + k * 35, 81, 38, 14, 7, pink, [0, PI, (-k * PI) / 2])
     block(X + k * 68, 47, 16, 62, 8, rose, [0, (-k * PI) / 2])
     block(X + k * 47, 125, 55, 16, 7, k > 0 ? honey : pink, [PI, 0, (-k * PI) / 2])
     block(X + k * 81, 142, 13, 50, 8, pink, [PI, (-k * PI) / 2])
   }
-  if (mapped) return
   block(X, 157, 80, 15, 5, rose, [PI])
   // Frame the T-junction with a stepped row of apartment blocks.
   for (let n = 0; n < 6; n++) {
@@ -329,7 +315,7 @@ export function buildFronts(mapped = false) {
   }
 }
 
-function globes(x, z) {
+export function globes(x, z) {
   beginProp()
   cyl(iron, x, 1.46, z, 0.069, 2.92)
   for (const [r, h, y] of [
@@ -446,12 +432,12 @@ function street() {
     solid(x, 95.41, 0.17, 0.17, 0, 4)
   }
 }
-export function courtyard(mapped = false) {
+function courtyard() {
   box(mat.brick, X, 0.001, 61, 7.9, 0.012, 57)
   for (const k of [-1, 1]) {
     for (const s of [-1, 1]) box(mat.wall, X + s * 3.7, 0.013, 60, 0.18, 0.018, 54, 0xb9a189)
-    for (const z of mapped ? [42, 57] : [45, 68]) {
-      const half = mapped ? 6.6 : 8.35
+    for (const z of [45, 68]) {
+      const half = 8.35
       const x = X + 16.6 * k
       box(mat.grass, x, 0.026, z + 2, 22.6, 0.102, half * 2 + 0.1)
       for (const a of [-1, 1]) {
@@ -466,7 +452,7 @@ export function courtyard(mapped = false) {
       }
       for (let j = 0; j < 6; j++) {
         const xx = X + k * rnd(7.2, 10.4),
-          zz = z + 2 + (j - 2.5) * (mapped ? 2.06 : 2.44)
+          zz = z + 2 + (j - 2.5) * 2.44
         const h = rnd(1.2, 3.25)
         tree(xx, 0, zz, h, 3)
         flowers(X + 6.68 * k, 0.08, zz, 1.43, 2.13, j % 2 ? 0xffa51e : 0xdb3246, 0.53)
@@ -478,9 +464,9 @@ export function courtyard(mapped = false) {
       }
     }
     for (const z of [38.4, 55, 62, 78.4, 86]) globes(X + k * 4.63, z)
-    for (const z of [44, 50.6, 65.2, mapped ? 68 : 73]) bench(X + k * 4.56, 0, z, k)
+    for (const z of [44, 50.6, 65.2, 73]) bench(X + k * 4.56, 0, z, k)
     for (const z of [42, 53, 64]) tree(X + 29.52 * k, 0, z, rnd(5, 8), 1)
-    for (const z of mapped ? [] : [121, 130, 142]) {
+    for (const z of [121, 130, 142]) {
       tree(X + 13.4 * k, 0, z, 8, 0)
       bench(X + 11.78 * k, 0, z, k)
       globes(X + 9.47 * k, z + 2)
@@ -488,7 +474,7 @@ export function courtyard(mapped = false) {
   }
   // Playhouse with a slide, climbing rungs and covered platform.
   const x = X - 14,
-    z = mapped ? 62 : 68
+    z = 68
   box(0xc18c61, x, 0.12, z, 5.7, 0.1, 6.9)
   for (const k of [-1, 1])
     for (const a of [-1, 1]) cyl(0xed843c, x + k * 0.91, 1.48, z + a * 0.87, 0.069, 2.96)

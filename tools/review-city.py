@@ -131,11 +131,14 @@ def main():
     data = json.loads(exported)
     check(stamp == data['timestamp'] == overview['map_snapshot'], 'Different map snapshots')
     index = runtime()
-    indexed = {key for key, points, _ in index['blocks'] if len(points) >= 3}
+    listed = {key for key, points, _ in index['blocks'] if len(points) >= 3}
     curbs = {key for key, _, curb in index['blocks'] if curb}
     home = index['homeBlock']
     raw = {key for key, _, _ in data['blocks']}
-    check(home in raw and home not in indexed and index['portals'] > 0, 'Check Adonts home geometry')
+    # The home keeps its address in the index, but has open passages instead
+    # of the solid outline. Count it apart from the ordinary buildings.
+    check(home in raw and home in listed and index['portals'] > 0, 'Check Adonts home geometry')
+    indexed = listed - {home}
     report = {'map_snapshot': stamp, 'map_sha256': hashlib.sha256(exported).hexdigest(),
               'index_includes_curb_models': sorted(curbs), 'separate_home': home}
     accounted = indexed | {home}

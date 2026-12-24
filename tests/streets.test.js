@@ -117,6 +117,8 @@ test('the Yeraz courtyard, road and walkway stay at ground level north of the or
   assert.equal(siteName(p), 'Yeraz')
   assert.equal(siteName(adontsDrop), 'Adonts Street')
   for (let v = 27; v <= 114; v++) {
+    // The front wing of No. 6 stands between the yard and the street.
+    if (v > 76 && v < 97) continue
     const p = yard.world(208, v)
     assert.equal(onSteps(p.x, p.z), null)
     assert.ok(!map.solid(p.x, p.z))

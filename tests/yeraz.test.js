@@ -1,97 +1,208 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import survey from '../public/map/kentron.json' with { type: 'json' }
-import courts from '../src/yerazBlocks.json' with { type: 'json' }
 import { makeNetwork } from '../src/streets.js'
-import { yard, homeBlock } from '../src/sites.js'
+import { yard, homeBlock, entrance } from '../src/sites.js'
 import { ground } from '../src/terrain.js'
+import { houses, doubled, lobby, chalet, sail, park, yerazPlace, wayHome, yerazTrees, level, onPaving, yardLane } from '../src/yerazPlan.js'
+import { lake, waterLevel } from '../src/yerazGround.js'
+import * as yards from '../src/yerazYards.js'
 
 const net = makeNetwork(survey)
-function walk(points) {
+const ring = (id) => houses.find((q) => q.id === id)
+function free(u, v, r = 0.48) {
+  const { x, z } = yard.world(u, v),
+    y = ground(x, z)
+  return !net.solid(x, z, y + 1) && !net.contact(x, z, r, y)
+}
+function walk(points, steepest = 0.12) {
+  let last = null
   for (let j = 1; j < points.length; j++) {
     const [a, b] = points[j - 1],
       [u, v] = points[j]
-    const samples = Math.ceil(Math.hypot(u - a, v - b) / 0.24)
+    const samples = Math.max(1, Math.ceil(Math.hypot(u - a, v - b) / 0.24))
     for (let k = 0; k <= samples; k++) {
       const i = a + ((u - a) * k) / samples,
-        l = b + ((v - b) * k) / samples
-      const { x, z } = yard.world(i, l)
-      assert.ok(Math.abs(ground(x, z) - 195) < 0.02, 'floor at ' + [i, l])
-      assert.ok(!net.solid(x, z, 196) && !net.contact(x, z, 0.48, 195), 'blocked at ' + [i, l])
+        l = b + ((v - b) * k) / samples,
+        { x, z } = yard.world(i, l),
+        y = ground(x, z)
+      assert.ok(free(i, l), 'blocked at ' + [i.toFixed(1), l.toFixed(1)])
+      if (last !== null) assert.ok(Math.abs(y - last) < steepest, 'step at ' + [i.toFixed(1), l.toFixed(1)])
+      last = y
     }
   }
 }
-test('Adonts 6/1, 6 and 4 have ten foot passages plus a wider driveway with overhead cover', () => {
-  const openings = Object.values(courts).flatMap((q) => q.portals)
-  assert.equal(new Set(openings.map((g) => g.way)).size, 11)
-  assert.equal(openings.filter((g) => g.width < 5).length, 10)
-  for (const { a, b, width } of openings) {
-    walk([a, b])
+test('the ten ring houses keep their numbers, stages and closed yards', () => {
+  assert.deepEqual(houses.map((q) => q.number), ['6/1', '6', '4', '6/2', '4/3', '2/4', '2/5', '2/6', '2/7', '2/3'])
+  assert.deepEqual(houses.filter((q) => q.stage !== 'home').map((q) => q.number + ' ' + q.stage), ['2/6 new', '2/7 shell', '2/3 frame'])
+  for (const q of houses) assert.equal(String(net.blocks.find((b) => b.id === q.id).profile.number), q.number)
+  // The front of No. 6 has no gap any more: the yard opens to the sides only.
+  for (let u = 172; u <= 246; u += 0.5) assert.ok(!free(u, 87), 'front wing open at ' + u)
+  assert.equal(ring(homeBlock).portals.length, 4)
+})
+test('every tunnel is open from end to end, with a ceiling above and solid walls beside it', () => {
+  const portals = houses.flatMap((q) => q.portals.map((g) => ({ ...g, number: q.number })))
+  assert.ok(portals.length >= 27)
+  for (const { a, b, width, ceiling, number } of portals) {
     const dx = b[0] - a[0],
       dz = b[1] - a[1],
-      r = (width / 2 - 0.65) / Math.hypot(dx, dz)
-    for (const sign of [-1, 1]) walk([a, b].map(([u, v]) => [u - sign * r * dz, v + sign * r * dx]))
-    const p = yard.world((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    assert.ok(net.solid(p.x, p.z, 201))
-    assert.ok(Math.abs(net.rayDistance({ ...p, y: 196.6 }, { x: 0, y: 1, z: 0 }, 9) - 2.6) < 0.02)
-  }
-})
-test('continuous walking routes across the three courtyards, out the end passages and back to the lobby', () => {
-  walk([
-    [46, 83.21],
-    [65.08, 73.36],
-    [120.23, 72.72],
-    [134.76, 72.7],
-    [163, 72.05],
-    [208, 72],
-    [253, 71.98],
-    [277.13, 74.71],
-    [295.67, 74.59],
-    [367.66, 72.43],
-    [386, 64.57],
-  ])
-  walk([
-    [82, 101],
-    [81.52, 80.81],
-    [95, 73],
-    [95, 36.6],
-    [119.68, 36.69],
-    [134.98, 36.4],
-    [163, 35.48],
-    [174, 35.48],
-    [208, 35],
-    [242, 34.05],
-    [253, 34.05],
-    [277.08, 30.13],
-    [295.61, 29.81],
-    [322, 30],
-    [322, 73],
-  ])
-  walk([
-    [208, 114],
-    [208, 27.8],
-  ])
-  assert.equal(courts[homeBlock].portals.length, 4)
-  for (const {
-    a: [, z],
-    width,
-  } of courts[homeBlock].portals) {
-    assert.ok(z - width / 2 > 32 && z + width / 2 < 74, 'clear of the returns beside the lobby and shops')
-  }
-})
-test('adjacent walls still block walking and the original addresses remain searchable', () => {
-  for (const [id, number] of [
-    [16234424, '6/1'],
-    [16234425, '4'],
-  ]) {
-    assert.equal(String(net.blocks.find((b) => b.id === id).profile.number), number)
-    for (const g of courts[id].portals) {
-      const [x, z] = g.a,
-        dx = g.b[0] - x,
-        dz = g.b[1] - z
-      const r = (g.width / 2 + 0.75) / Math.hypot(dx, dz)
-      const p = yard.world(x + dx / 2 - dz * r, z + dz / 2 + dx * r)
-      assert.ok(net.solid(p.x, p.z, 196))
+      length = Math.hypot(dx, dz),
+      r = (width / 2 - 0.65) / length
+    for (const s of [-1, 0, 1]) walk([a, b].map(([u, v]) => [u - s * r * dz, v + s * r * dx]))
+    const [u, v] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+      p = yard.world(u, v),
+      floor = ground(p.x, p.z)
+    assert.ok(net.solid(p.x, p.z, ceiling + 1.5), number + ' is open to the sky')
+    const up = net.rayDistance({ ...p, y: floor + 1.6 }, { x: 0, y: 1, z: 0 }, 9)
+    assert.ok(Math.abs(up - (ceiling - floor - 1.6)) < 0.03 && ceiling - floor > 4, number + ' ceiling ' + up)
+    for (const s of [-1, 1]) {
+      const k = (s * (width / 2 + 0.75)) / length
+      assert.ok(!free(u - k * dz, v + k * dx), number + ' has no wall')
     }
   }
+})
+test('Adonts Street leads round both corners, through the tunnels and up to the lift', () => {
+  walk([[208, 114], [208, 96.6], [150, 96.6], [150, 72.75], [163, 72.75], [184, 72.7]])
+  walk([[208, 114], [208, 96.6], [262, 96.6], [262, 72], [252, 72], [232, 72]])
+  walk([[156, 72.75], [156, 35.5], [164, 35.5], [184, 35.5], [208, 35.5], [208, 22.3]])
+  walk([[232, 72], [232, 33.6], [257, 32.8], [257, 72], [252, 72]])
+  assert.ok(!free(208, lobby.back), 'wall behind the lift')
+})
+test('the guide sends a walker to a corner, a tunnel and then the door', () => {
+  const at = (u, v) => yard.world(u, v),
+    next = (u, v) => {
+      const q = wayHome(at(u, v)),
+        l = yard.local(q.x, q.z)
+      return [Math.round(l.x), Math.round(l.z)]
+    }
+  assert.deepEqual([[208, 114], [150, 80], [208, 60], [740, -150], [600, -10], [60, 60]].map((q) => yerazPlace(at(...q))), ['street', 'side', 'yard', 'park', 'site', ''])
+  assert.deepEqual(next(200, 110), [150, 93])
+  assert.deepEqual(next(216, 110), [266, 93])
+  assert.deepEqual(next(150, 80), [164, 73])
+  assert.deepEqual(next(262, 40), [252, 33])
+  assert.deepEqual(wayHome(at(200, 60)), entrance)
+  // Each hint is a place where someone can stand.
+  for (const q of [[200, 110], [216, 110], [150, 80], [150, 40], [262, 80], [262, 40], [208, 60]]) assert.ok(free(...next(...q), 0.4), 'hint inside a wall for ' + q)
+})
+test('Yeraz park has a level lake with a dry rim, and its café house, sail and deck can be walked round', () => {
+  for (const [u, v] of lake) assert.ok(Math.abs(level(u, v) - waterLevel) < 1.2, 'rim at ' + [u, v])
+  const { x, z } = yard.world(715, -240)
+  assert.ok(ground(x, z) < waterLevel - 0.5 && !free(715, -240), 'nobody walks on the lake')
+  for (const id of [chalet.id, sail]) assert.ok(net.blocks.find((b) => b.id === id).custom)
+  assert.ok(free(735.5, -110), 'the sail is open below')
+  for (const k of ['pavilion', 'plaza']) assert.ok(free(park[k][0] + 1.2, park[k][1] + 4))
+  for (const k of ['heart', 'tree', 'piano']) assert.ok(!free(...park[k]))
+  walk([[773, -166], [770, -180], [768, -194], [764.6, -208]])
+  walk([[757, -168], [760, -176], [756, -184]], 0.4)
+})
+test('no tree of Yeraz stands in a wall or a tunnel', () => {
+  for (const [u, v] of yerazTrees) {
+    assert.ok(free(u, v, 0.2), 'tree in a wall at ' + [u.toFixed(0), v.toFixed(0)])
+    for (const q of houses)
+      for (const { a, b, width } of q.portals) {
+        const dx = b[0] - a[0],
+          dz = b[1] - a[1],
+          d2 = dx * dx + dz * dz,
+          t = ((u - a[0]) * dx + (v - a[1]) * dz) / d2,
+          off = Math.abs((u - a[0]) * dz - (v - a[1]) * dx) / Math.sqrt(d2)
+        assert.ok(t < -0.25 || t > 1.25 || off > width / 2 + 0.6, `tree before a tunnel of ${q.number} at ` + [u.toFixed(0), v.toFixed(0)])
+      }
+  }
+})
+test('a jumping player cannot get stuck on the building site', () => {
+  // Every spot that is free to stand on has a free neighbour.
+  for (let u = 480; u < 700; u += 2)
+    for (let v = -150; v < 96; v += 2) {
+      if (!free(u, v)) continue
+      let ways = 0
+      for (let k = 0; k < 16; k++) if (free(u + 0.5 * Math.cos((k * Math.PI) / 8), v + 0.5 * Math.sin((k * Math.PI) / 8))) ways++
+      assert.ok(ways > 1, 'trap at ' + [u, v])
+    }
+  for (const id of doubled) assert.ok(net.blocks.some((b) => b.id === id), 'address kept')
+})
+
+const inside = (ring, x, z) => {
+  let odd = false
+  ring.forEach(([a, b], i) => {
+    const [u, v] = ring[(i + 1) % ring.length]
+    if (b > z !== v > z && x < a + ((u - a) * (z - b)) / (v - b)) odd = !odd
+  })
+  return odd
+}
+const middle = (points) => points.reduce(([a, b], [x, z]) => [a + x / points.length, b + z / points.length], [0, 0])
+const oblong = ({ x, z, w, d }) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]]
+test('the playgrounds and courts lie where the map shows them, clear of trees, lamps and house walls', () => {
+  // Centres of the seven play areas and six courts on the city map.
+  const play = [[212.5, 40.6], [99.4, 61.1], [312.7, 63], [157.6, -39], [142.2, -40.1], [291.3, -44.3], [470.4, 61.6], [421.9, -43.4]]
+  assert.equal(yards.grounds.length, play.length)
+  for (const [u, v] of play)
+    assert.ok(yards.grounds.some((q) => Math.hypot(middle(q.ring)[0] - u, middle(q.ring)[1] - v) < 5), 'playground ' + [u, v])
+  const pitches = [[195, 40.6], [69, 39.3], [336.4, 61.3], [264.5, -21.6], [468, 37.5], [419.3, -66.4]]
+  assert.equal(yards.courts.length, pitches.length)
+  for (const [u, v] of pitches) assert.ok(yards.courts.some((q) => Math.hypot(q.x - u, q.z - v) < 2.5), 'court ' + [u, v])
+  const open = [...yards.grounds.map((q) => q.ring), ...yards.courts.map(oblong)]
+  for (const ring of open) {
+    for (const [u, v] of [...yards.trees, ...yards.thujas, ...yards.lamps, ...yards.rings, ...yards.benches, ...yerazTrees])
+      assert.ok(!inside(ring, u, v), 'something stands on a playground at ' + [u, v])
+    for (const [u, v] of ring)
+      for (const q of houses) assert.ok(!q.wings.some((wing) => inside(wing, u, v)), 'playground inside ' + q.number)
+  }
+  for (const [kind, u, v] of yards.gear)
+    if (kind !== 'gym') assert.ok(yards.grounds.some((q) => inside(q.ring, u, v)), kind + ' off its playground')
+})
+test('a player can walk into every netted court, playground and gazebo and cannot get stuck there', () => {
+  // Flood the yard from the pavement. Every open spot must be connected.
+  const step = 0.4
+  const reach = (from, [x0, z0, x1, z1]) => {
+    const key = (i, j) => i * 4096 + j,
+      seen = new Set(),
+      queue = [[Math.round((from[0] - x0) / step), Math.round((from[1] - z0) / step)]]
+    seen.add(key(...queue[0]))
+    while (queue.length) {
+      const [i, j] = queue.pop()
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const u = i + a,
+          v = j + b
+        if (u < 0 || v < 0 || x0 + u * step > x1 || z0 + v * step > z1 || seen.has(key(u, v))) continue
+        if (!free(x0 + u * step, z0 + v * step, 0.42)) continue
+        seen.add(key(u, v))
+        queue.push([u, v])
+      }
+    }
+    return (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => seen.has(key(Math.round((x - x0) / step) + a, Math.round((z - z0) / step) + b))))
+  }
+  for (const [from, area] of [
+    [[205.2, 53], [184, 29, 236, 78]],
+    [[88, 60], [50, 29, 118, 78]],
+    [[322, 53], [299, 30, 352, 76]],
+    [[452, 48], [424, 26, 488, 68]],
+    [[403, -56], [375, -78, 439, -36]],
+    [[155, -36], [138, -56, 173, -26]],
+    [[255, -36], [243, -55, 303, -12]],
+  ]) {
+    const reached = reach(from, area),
+      here = ([x, z]) => x > area[0] && x < area[2] && z > area[1] && z < area[3]
+    const goals = [
+      ...yards.courts.map((q) => [q.x, q.z]),
+      ...yards.gazebos.map(([x, z]) => [x, z]),
+      ...yards.grounds.filter((q) => q.fence).map((q) => [q.ring[0][0] + 1, q.ring[0][1] + 1]),
+      ...yards.springs.map(([, x, z]) => [x, z + 0.9]),
+    ].filter(here)
+    assert.ok(goals.length)
+    for (const [x, z] of goals) assert.ok(reached(x, z), 'cannot reach ' + [x, z])
+    // No open pocket is closed off from the rest.
+    for (let x = area[0] + 1; x < area[2] - 1; x += 0.8)
+      for (let z = area[1] + 1; z < area[3] - 1; z += 0.8)
+        if (free(x, z, 0.5) && !houses.some((q) => q.wings.some((w) => inside(w, x, z))))
+          assert.ok(reached(x, z), 'closed pocket at ' + [x.toFixed(1), z.toFixed(1)])
+  }
+  // Everything is taller than a jump, so nobody lands on top of it.
+  for (const q of yards.yardWalls) assert.ok(q.top >= 2.1)
+})
+test('ways outside the paved streets are still drawn', () => {
+  const line = (...points) => points.map(([u, v]) => yard.world(u, v))
+  assert.ok(!yardLane(line([37, 80], [21, 89])), 'driveway west of 6/1')
+  assert.ok(!onPaving(line([38, 98], [36, 87])), 'footway west of 6/1')
+  assert.ok(yardLane(line([82, 96], [82, 81])) && yardLane(line([421, 25], [434, 53])))
+  assert.ok(onPaving(line([140, 90], [140, 40])))
 })

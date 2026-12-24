@@ -116,6 +116,33 @@ export function masonry() {
           totalEmissiveRadiance+=dusk*warmth*(.16+mask*divider*(1.-.62*blind));
         }
       }
+      if(kind==32.){
+        // Turned stone balusters in front of a shaded balcony, one per unit
+        // of U. Far away the row blends into its mean tone.
+        float across=abs(fract(uv.x)-.5);
+        float swell=.15+.17*exp(-18.*pow(uv.y-.36,2.))+.09*smoothstep(.62,.84,uv.y);
+        float soft=max(fwidth(uv.x),.012);
+        float stone=1.-smoothstep(swell-soft,swell+soft,across);
+        stone=mix(stone,.5,smoothstep(.45,1.1,soft));
+        stone=max(stone,max(step(uv.y,.12),step(.86,uv.y)));
+        sampled=mix(vec3(.23,.2,.19),vec3(1.-.9*across*step(.12,uv.y)*step(uv.y,.86)),stone);
+      }
+      if(kind==33.||kind==34.){
+        // Cast concrete with shutter joints and stains, or a wall of grey
+        // blocks with pale mortar. Both use metres divided by 4.8.
+        vec2 metres=uv*4.8;
+        float stain=dot(textureGrad(kondStone,.5*fract(uv*.31),dFdx(uv)*.155,dFdy(uv)*.155).rgb,vec3(.33));
+        vec2 unit=kind==33.?vec2(2.44,1.22):vec2(.42,.21);
+        vec2 cell=metres/unit;
+        if(kind==34.)cell.x+=.5*mod(floor(cell.y),2.);
+        vec2 width=max(fwidth(metres),vec2(.009))/unit;
+        vec2 near=min(fract(cell),1.-fract(cell));
+        float joint=max(1.-smoothstep(0.,width.x*1.5,near.x),1.-smoothstep(0.,width.y*1.5,near.y));
+        joint*=1.-smoothstep(.15,.6,max(width.x,width.y));
+        float tone=.86+.25*stain;
+        if(kind==34.)tone+=.09*fract(sin(dot(floor(cell),vec2(12.9,78.2)))*437.5)-.05;
+        sampled=vec3(tone+(kind==33.?-.17:.1)*joint);
+      }
       if(kind==26.){
         // Gold market curtain wall. Trace a virtual reflected sight line
         // across Khorenatsi to the three tower ends and their side walls.
@@ -172,7 +199,7 @@ export function masonry() {
         )
         .replace(
           '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nif((surfaceType>5.5 && surfaceType<21.)||surfaceType==26.||surfaceType>=28.)roughnessFactor=.25;',
+          '#include <roughnessmap_fragment>\nif((surfaceType>5.5 && surfaceType<21.)||surfaceType==26.||(surfaceType>=28.&&surfaceType<31.5))roughnessFactor=.25;',
         )
   }
   return material

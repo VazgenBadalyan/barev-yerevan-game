@@ -1,6 +1,7 @@
 import { ysu, universityStop, hallBarriers } from './ysuCourt.js'
 import { curbSites, stopId } from './curbSites.js'
-import yerazBlocks from './yerazBlocks.json' with { type: 'json' }
+import { houses, houseAt, doubled, overhead, eaves, yerazWalls, yerazTrees, chalet, sail } from './yerazPlan.js'
+import { lake as lakeRing } from './yerazGround.js'
 import { pyunik, pyunikWalls, clay, clayWalls, lawns, smallGoals } from './pyunikPlan.js'
 import { training, trainingWalls } from './academyPlan.js'
 import { bank, bankWalls } from './evocaPlan.js'
@@ -182,7 +183,6 @@ import {
   motherView,
   arcadeBlock,
   arcadeFloor,
-  homeBlock,
   adontsDrop,
   cascadeDrop,
   yard,
@@ -409,6 +409,10 @@ export function makeNetwork(data) {
     if (kind === 'traffic_signals') signals.push(item)
     addTo(fixtures, size, [item], kind === 'crossing' ? 10 : 0, item)
   }
+  for (const [u, v, value] of yerazTrees) {
+    const { x, z } = yard.world(u, v)
+    addTo(fixtures, size, [{ x, z }], 0, { kind: 'tree', x, z, angle: 0, value, garden: true })
+  }
   for (const [kind, ...coords] of surfaces) {
     const rings = coords.map(expand),
       pts = rings[0]
@@ -446,7 +450,6 @@ export function makeNetwork(data) {
     noragyughInfill,
   )
   for (const [index, [id, height, c]] of withHeritage.entries()) {
-    if (id === homeBlock) continue // replace the solid OSM exterior with an open courtyard
     const originalRing = expand(c)
     const pts = mosquePassage(id, originalRing, east, south)
     const profile =
@@ -696,28 +699,17 @@ export function makeNetwork(data) {
     if (yardRecord) building.yardUse = planYardUse(building, yardRecord)
     markRustaveliDoor(building)
     blocks.push(building)
-    const yeraz = yerazBlocks[id]
-    if (yeraz?.wings) {
-      // Retain the survey record and address. The map and physics both
-      // need the cut ground floor, while the camera sees the slab above.
-      const world = ([x,z]) => yard.world(x,z)
-      for (const ring of yeraz.wings) {
-        const pts = ring.map(world)
-        addTo(features, size, pts, 6, { type: 'block', pts, h: building.h, custom: true })
-        addTo(buildings, 32, pts, 0, { pts })
-        for (let i = 0; i < pts.length; i++) {
-          const a = pts[i], b = pts[(i + 1) % pts.length]
-          addTo(walls, 24, [a, b], 2, { ...segment(a,b), h: building.h })
-        }
-      }
-      for (const roof of yeraz.ceilings) suspend(roof.map(world), 195 + building.h, { ceiling: 199.2 })
-      continue
-    }
+    // The Yeraz ring houses keep their address here. Their walls, with every
+    // passage left open, follow below.
+    if (houseAt.has(id) || doubled.has(id)) continue
+    if (id === chalet.id) building.h = chalet.h
+    if (id === chalet.id || id === sail) building.custom = true
     // Keep the footprint and address. The stadium's stands get their own
     // collisions, while the library and shopping gallery are underground.
     if (id === 15806889 || id === 18474969 || id === stadiumId || id === libraryId || id === metronomeId)
       continue
     addTo(features, size, pts, 6, building)
+    if (id === sail) continue
     if (shadeId(id)) {
       registerSite(shopRow, shadeColumns(pts))
       suspend(pts, building.h, { ceiling: eave })
@@ -839,11 +831,20 @@ export function makeNetwork(data) {
       addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site })
     }
   }
-  for (const { a:[x,z], b:[end], width } of yerazBlocks[homeBlock].portals) {
-    const r = width / 2
-    suspend([yard.world(x,z-r), yard.world(end,z-r), yard.world(end,z+r), yard.world(x,z+r)],
-            224.45, { ceiling: 199.2 })
+  const inYard = (ring) => ring.map(([x, z]) => yard.world(x, z))
+  for (const q of houses) {
+    for (const pts of q.wings.map(inYard)) {
+      addTo(features, size, pts, 6, { type: 'block', pts, h: eaves, custom: true })
+      addTo(buildings, 32, pts, 0, { pts })
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i],
+          b = pts[(i + 1) % pts.length]
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: eaves })
+      }
+    }
   }
+  for (const { ring, top, ceiling } of overhead) suspend(inYard(ring), top, { ceiling })
+  const yerazLake = inYard(lakeRing)
   const gateSpan = pushkinGate
   suspend(gateSpan.pts, gateSpan.top, {
     ceiling: gateSpan.spring,
@@ -856,6 +857,7 @@ export function makeNetwork(data) {
     { pts: lovers, h: 1.44 },
     { pts: poplavok, h: 1.44 },
     { pts: lake, h: 0.35 },
+    { pts: yerazLake, h: 2.6 },
     { pts: zodiac, h: 0.56 },
     { pts: komitasPool, h: 0.46 },
     ...hallPools.map((pts) => ({ pts, h: 0.44 })),
@@ -1008,6 +1010,7 @@ export function makeNetwork(data) {
   registerSite(training, trainingWalls)
   registerSite(pyunik, pyunikWalls)
   registerSite(clay, clayWalls)
+  registerSite(yard, yerazWalls)
   registerSite(lawns[0][0], smallGoals)
   registerSite(market, marketWalls)
   registerSite(market, yardFixtures)

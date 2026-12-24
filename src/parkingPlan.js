@@ -99,7 +99,7 @@ export function neighborhoodCars(vehicle, network = streets) {
     [237, 2, silver],
     [245, 4, black],
   ]) {
-    park(yard, x, 97.6, -PI / 2, i, color, i === 1)
+    park(yard, x, 100.05, -PI / 2, i, color, i === 1)
   }
   park(yard, 160, 52, 0, 3, white)
   park(yard, 160, 64, 0, 1, silver)

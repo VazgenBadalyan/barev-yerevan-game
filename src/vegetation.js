@@ -36,7 +36,7 @@ export function vegetation(u, v) {
 // Keep individually surveyed trees, including young ones on sparse streets.
 // Only remove invented trees. Use a fixed draw so tile reloads match.
 export function treeHeight(index, h, kind, draw) {
-  if (kind === 'measured') return h
+  if (kind === 'measured' || kind === 'garden') return h
   const growth = clip((index - 0.11) / 0.45, 1)
   if (kind === 'mapped') return h * (0.54 + 0.46 * growth)
   if (kind === 'designed') return h * (0.78 + 0.22 * growth)

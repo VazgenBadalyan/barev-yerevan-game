@@ -1,4 +1,5 @@
-import { inCentre, yard } from './sites.js'
+import { inCentre } from './sites.js'
+import { levelYeraz } from './yerazGround.js'
 import { davtashenDeck, deckGrade } from './davtashenPlan.js'
 import { onKievyan, deckY, belowDeck } from './kievyanPlan.js'
 import { complexGrade } from './westHill.js'
@@ -92,16 +93,7 @@ for (let z = -876; z >= -996; z -= 12) {
   }
 }
 
-// One level courtyard deck for the three connected Yeraz blocks. Blend
-// into the survey once at load time, never per wheel or camera sample.
-for (let j = 100; j <= 149; j++) {
-  const row = grid[j] = grid[j].slice()
-  for (let i = 354; i < 421; i++) {
-    const { x, z } = yard.local(i * 12 - 9840, j * 12 - 1560)
-    const t = Math.max(0, 12 - x, x - 401, -z, z - 105) / 44
-    if (t < 1) row[i] = 1950 + (row[i] - 1950) * t * t * (3 - 2 * t)
-  }
-}
+levelYeraz(grid)
 
 // Smoothed Skadi elevation samples on a 12 m grid. Return the downhill
 // components, in metres per metre, for the four independent suspension probes.
