@@ -101,6 +101,10 @@ small {
   width: 23px;
   height: 23px;
 }
+/* Nothing to do right now: the map already names the place. */
+#mission.roam {
+  display: none;
+}
 #mission strong {
   display: block;
   font: italic 800 30px/0.98 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;

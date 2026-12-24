@@ -12,7 +12,7 @@ function page() {
   return { said, parts, document: { getElementById: (id) => parts[id], createElement: () => ({}) } }
 }
 const wishes = [{ wish: 'Can I have this car in green?', name: 'Garen, LA' }, { wish: 'I won at nardi!', name: 'Yura, Yerevan' }, { name: 'Nobody, Nowhere' }]
-const own = (more) => ({ get: async () => new Response(JSON.stringify(wishes)), wait: async () => {}, dice: () => 0.99, storage: { getItem: () => null }, wide: () => false, ...more })
+const own = (more) => ({ get: async () => new Response(JSON.stringify(wishes)), wait: async () => {}, dice: () => 0.99, storage: { getItem: () => null }, wide: () => false, elsewhere: () => false, ...more })
 
 test('People who wait see the first view, and what others left in the city, one message after another', async () => {
   const q = page(), asked = []
@@ -29,6 +29,10 @@ test('Winter and a wide screen have a first view of their own', () => {
   const q = page()
   waitingRoom(q.document, '', own({ storage: { getItem: (key) => (key === 'yerevan.season.v2' ? 'winter' : null) }, wide: () => true }))
   assert.equal(q.parts.firstView.src, './views/opening-wide-winter.webp')
+  assert.equal(q.parts.firstView.classList.has('hint'), false)
+  const linked = page()
+  waitingRoom(linked.document, '', own({ elsewhere: () => true }))
+  assert.equal(linked.parts.firstView.classList.has('hint'), true, 'a link to another place does not promise the square')
   const closed = page()
   waitingRoom(closed.document, '', own({ storage: { getItem() { throw Error('SecurityError') } } }))
   assert.equal(closed.parts.firstView.src, './views/opening-tall.webp')
@@ -54,4 +58,32 @@ test('The front page brings the game in quietly, but not over a slow or expensiv
   for (const connection of [{ saveData: true }, { effectiveType: '3g' }, { effectiveType: 'slow-2g' }]) assert.equal(await comeEarly({ get, connection, tall: true }), false)
   assert.deepEqual(asked, [])
   assert.equal(await comeEarly({ get: async () => new Response('something else'), connection: { effectiveType: '4g' }, tall: false }), false)
+})
+
+test('What to begin with can be chosen while the city loads, and changed until the game takes it', () => {
+  const told = []
+  const before = globalThis.window
+  globalThis.window = { dispatchEvent: (e) => told.push([e.type, window.firstChoice]) }
+  try {
+    const ask = (more) => {
+      const q = page(), button = (id) => ({ pressed: 'false', disabled: false, getAttribute: () => id, setAttribute(_, on) { this.pressed = on } })
+      const buttons = ['drive', 'vardavar', 'walk'].map(button)
+      q.parts.choices = { hidden: true, querySelectorAll: () => buttons }
+      if (more?.over) q.parts.bar.hidden = true
+      waitingRoom(q.document, '', own(more))
+      return { choices: q.parts.choices, buttons }
+    }
+    const { choices, buttons } = ask()
+    assert.equal(choices.hidden, false)
+    buttons[0].onclick()
+    buttons[2].onclick()
+    assert.deepEqual(told, [['firstchoice', 'drive'], ['firstchoice', 'walk']])
+    assert.deepEqual(buttons.map((q) => q.pressed), ['false', 'false', 'true'])
+    window.choiceTaken()
+    assert.ok(buttons.every((q) => q.disabled))
+    assert.equal(ask({ elsewhere: () => true }).choices.hidden, true, 'a link already says where to')
+    assert.equal(ask({ over: true }).choices.hidden, true, 'nothing to choose when the city did not open')
+  } finally {
+    globalThis.window = before
+  }
 })

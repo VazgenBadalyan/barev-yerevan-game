@@ -239,3 +239,32 @@ test('Every kind of surface is tried once on a single pixel before a picture nee
   assert.deepEqual(tries, [[2, true, 1, null], [1, true, 1, null]], 'three kinds, two in a frame')
   assert.equal(cut, false)
 })
+
+test('When the preparation breaks, the drive, the shadows and the reflections come anyway', () => {
+  const { renderer, opening, camera, first } = stage(), did = []
+  first()
+  renderer.compile = () => { throw Error('lost') }
+  const arrive = { rest: 0, drive() { did.push('drive'); throw Error('this one too') }, shadows: () => did.push('shadows'), reflections: () => did.push('reflections') }
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    for (let i = 0; i < 5; i++) opening.follow(camera, () => null, arrive)
+  } finally {
+    console.warn = warn
+  }
+  assert.deepEqual(did, ['drive', 'shadows', 'reflections'], 'each of them once')
+})
+
+test('A choice made while the first view is prepared has its own view prepared', () => {
+  const { opening, camera, programs } = stage()
+  opening.hold(camera)
+  const before = programs.length
+  opening.again()
+  opening.hold(camera)
+  assert.ok(programs.length > before, 'asked once more')
+  programs.ready = true
+  for (let i = 0; i < 50 && !opening.open; i++) opening.waiting ? opening.hold(camera) : opening.drew()
+  assert.equal(opening.open, true)
+  opening.again()
+  assert.equal(opening.open, true, 'too late to change anything')
+})

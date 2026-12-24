@@ -332,7 +332,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
         }
       }
       // Let a message, the welcome or any other tip be read first.
-      if (!hinted && !note && !tip.textContent && loading.hidden && !hud.classList.contains('welcoming') && markers.close?.from === 'story') {
+      if (!hinted && !note && !tip.textContent && loading.hidden && !hud.classList.contains('welcoming') && !hud.classList.contains('fresh') && markers.close?.from === 'story') {
         hinted = true
         toast(`A ${storyYear} highlight! Click the star or walk up to it.`, 4)
       }

@@ -191,6 +191,12 @@ const support = `<div id="loadHelp">
 </div>`
 // What people see while they wait. web/load.js picks the picture and the words.
 const waiting = '<blockquote id="said"></blockquote>'
+// What to begin with. Nobody has to answer: then the city simply opens.
+const choice = (id, picture, name) => `<button type="button" data-first="${id}" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${picture}"/></svg><span>${name}</span></button>`
+const choices = '<div id="choices" role="group" aria-labelledby="whereTo" hidden><p id="whereTo">Where to first?</p>' +
+  choice('drive', 'M4.6 10.4 6.3 5.900A2.300 2.300 0 0 1 8.500 4.400h7a2.300 2.300 0 0 1 2.200 1.500l1.700 4.500a2.600 2.600 0 0 1 1.900 2.500v5.300a1.300 1.300 0 0 1-1.300 1.300h-1.400a1.300 1.300 0 0 1-1.300-1.300v-.9H6.700v.9a1.300 1.300 0 0 1-1.300 1.300H4a1.300 1.300 0 0 1-1.300-1.300v-5.300a2.600 2.600 0 0 1 1.900-2.500zm2.500-.2h9.800l-1.200-3.200a.6.600 0 0 0-.6-.4H8.900a.6.600 0 0 0-.6.400zM6.300 15a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500zm11.400 0a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500z', 'Drive around Yerevan') +
+  choice('vardavar', 'M12 2.2c3.7 4.5 6.9 8.2 6.9 12a6.9 6.9 0 0 1-13.8 0c0-3.800 3.2-7.500 6.900-12z', 'Play Vardavar') +
+  choice('walk', 'M13.4 1.800a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400zM10.500 7.300c1-.5 2.300-.3 3 .7l1.500 2.200 2.500 1.200a1 1 0 0 1-.9 1.800l-2.800-1.300a1 1 0 0 1-.4-.3l-.5-.7-.6 3 2.300 2.400c.2.2.3.400.4.700l.900 4.200a1.200 1.200 0 0 1-2.300.5l-.9-3.900-2.900-2.900-.9 3.100a1 1 0 0 1-.2.400l-2.500 3.500a1.200 1.200 0 0 1-2-1.400l2.400-3.300 1.700-7-1.300.8-.7 2.300a1 1 0 0 1-1.900-.6l.8-2.700a1 1 0 0 1 .5-.6z', 'Just walk around') + '</div>'
 const firstView = '<img id="firstView" alt="">'
 const css = '<style>' + read('web/load.css') + '</style>'
 const loader = buildSync({
@@ -206,7 +212,7 @@ ${loader}
 </script>`
 put('play.html', app.replace(entry[0], '').replace('<link rel="icon" href="data:,">','<link rel="icon" href="./sun.svg">')
   // People copy this address while they play, so it has a picture in chats too.
-  .replace('</head>',cover+css+'</head>').replace('<div id="loading">', '<div id="loading">'+firstView).replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+waiting+support).replace('</body>',()=>bootstrap+'</body>'))
+  .replace('</head>',cover+css+'</head>').replace('<div id="loading">', '<div id="loading">'+firstView).replace('Loading Yerevan…</p>', 'Loading Yerevan…</p>'+waiting+choices+support).replace('</body>',()=>bootstrap+'</body>'))
 const credits = read('CREDITS.md')
 const notices = [
   read('LICENSE'), read('CDLA-Permissive-2.0.txt'),

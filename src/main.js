@@ -152,18 +152,34 @@ async function init() {
     districts(camera.position, t)
     centre(camera.position, t)
   }, home)
+  // Chosen on the loading screen. A late choice only changes the first picture.
+  let chosen = null,
+    ready = 0
+  const choose = () => {
+    if (chosen || opening.open || !window.firstChoice) return
+    chosen = window.firstChoice
+    window.choiceTaken?.()
+    first.begin(chosen)
+    opening.again()
+  }
+  choose()
+  addEventListener('firstchoice', choose)
   const reveal = () => {
     if (bar.hidden) return
     if (opening.open) {
       document.querySelector('#loading').hidden = true
       phoneStart?.clear()
-      firstWalk(document.querySelector('#hud'), first)
+      removeEventListener('firstchoice', choose)
+      firstWalk(document.querySelector('#hud'), first, chosen)
       startCounting({ language: document.documentElement.lang || 'en' })
       window.cityOpened?.()
-      sharpen()
-      welcomeLate()
+      first.afterHello(() => {
+        sharpen()
+        welcomeLate()
+      })
     } else {
-      show(built + opening.done * (1 - built))
+      ready = Math.max(ready, opening.done)
+      show(built + ready * (1 - built))
       requestAnimationFrame(reveal)
     }
   }

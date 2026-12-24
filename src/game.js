@@ -2554,24 +2554,35 @@ export function game(world, home) {
     }
     return false
   }
-  // Turns round to whoever looks at the screen, waves, and turns back to the city.
-  const hello = { left: 0, lasts: 3.6, home: 0, over() {} }
+  // Turns round to whoever looks at the screen and waves, in one movement. He stays
+  // like that until somebody walks. Whatever else the city still needs waits for it.
+  const hello = { left: 0, lasts: 2.8, home: 0, turn: 0, step: 0, after: [], over() {} }
+  function endHello() {
+    hello.left = hello.step = 0
+    for (const use of hello.after.splice(0)) use()
+  }
   function sayHello(dt, busy) {
     if (!hello.left) return
     const face = player.group.rotation
-    if (hello.left === hello.lasts) hello.home = face.y
-    const before = hello.left
+    if (hello.left === hello.lasts) {
+      hello.home = face.y
+      hello.turn = delta(face.y, Math.atan2(camera.position.x - p.x, camera.position.z - p.z))
+    }
+    const before = hello.lasts - hello.left
     hello.left = busy || air || focus.aiming ? 0 : Math.max(0, hello.left - dt)
-    const passed = (s) => hello.lasts - before < s && hello.lasts - hello.left >= s
-    // He is turning back already.
-    if (passed(3.1) || !hello.left) hello.over()
-    if (!hello.left) return
-    if (passed(0.55)) {
+    if (!hello.left) {
+      endHello()
+      return hello.over()
+    }
+    const age = hello.lasts - hello.left,
+      part = clamp((age - 0.15) / 1.15, 0, 1)
+    face.y = hello.home + hello.turn * part ** 3 * (part * (6 * part - 15) + 10)
+    // Small steps, or he would turn like a statue.
+    hello.step = 0.5 * Math.sin(PI * part)
+    if (before < 0.6 && age >= 0.6) {
       wave = 2
       replies.say({ body: player }, { hy: 'Բարև՛', en: 'Barev!' })
     }
-    const to = hello.lasts - hello.left < 2.6 ? Math.atan2(camera.position.x - p.x, camera.position.z - p.z) : hello.home
-    face.y += delta(face.y, to) * (1 - Math.exp(-dt * 6.5))
   }
   function move(dt, u, v, shift) {
     // Round the bend on a straight walk in from No. 32. Manual
@@ -2758,7 +2769,7 @@ export function game(world, home) {
       const elevation = sight ? Math.asin(clamp(sight.dir.y, -1, 1)) : camera.rotation.x
       player.move(
         dt,
-        footSpeed,
+        hello.step || footSpeed,
         Math.min(1, air * 2),
         wave > 0,
         footSlope,
@@ -3130,7 +3141,11 @@ export function game(world, home) {
     const invite = invitation()
     if(streetCrews.label && !driving) prompt = streetCrews.label
     if (invite) prompt = invite.prompt
-    if (!prompt && !driving && !air) prompt = wishes.prompt
+    // Not on the very first picture, before anybody took a step.
+    begun ??= p.clone()
+    fresh &&= !driving && dist(p, begun) < 2.5
+    el('hud').classList.toggle('fresh', fresh)
+    if (!prompt && !driving && !air && !fresh) prompt = wishes.prompt
     if (arcade.type || speaker || coffeeShot || roomShot || sip) prompt = ''
     el('spray').hidden = el('aim').hidden = !canAim()
     if (el('touch').dataset.mode !== arcade.type) {
@@ -3802,6 +3817,8 @@ export function game(world, home) {
   let last = performance.now()
   const arrival = new URLSearchParams(location.search).get('start')
   let prepareDrive = !arrival
+  let fresh = !arrival && !location.hash
+  let begun = null
   const driveRoad = () => streets.nearest(overlook.x, overlook.z, true)
   const firstDrive = () => prepareDrive && !driving && nearSquare(p) && { cars: driveParts(cityCar, cab), view: driveView(camera, driveRoad()) }
   // What the city opens without comes while people already look around.
@@ -3812,6 +3829,11 @@ export function game(world, home) {
     },
     shadows: () => bringUp(shaded),
     reflections: () => bringUp(mirrored),
+  }
+  // After every picture of the city, also from a train or a bike.
+  function rounding(dt) {
+    finer(dt)
+    if (!hello.left) opening.follow(camera, firstDrive, arrivals)
   }
   el('changeTime').onclick = () => action('KeyZ')
   if (arrival === 'homecoming') trip.start()
@@ -4204,6 +4226,7 @@ export function game(world, home) {
       if (roofView.step(dt, held)) {
         world(camera, t)
         renderer.render(scene, camera)
+        rounding(dt)
       }
       return quality.reset()
     }
@@ -4219,11 +4242,13 @@ export function game(world, home) {
     if (kino.active) return kino.tick(dt)
     if (rail.active) {
       t += dt
-      return rail.tick(dt, t)
+      rail.tick(dt, t)
+      return rounding(dt)
     }
     if (bike.active) {
       t += dt
-      return bike.tick(dt, t)
+      bike.tick(dt, t)
+      return rounding(dt)
     }
     bike.idle(p, dt)
     rail.idle(p, dt)
@@ -4471,8 +4496,7 @@ export function game(world, home) {
       player.group.visible = visible
     } else if (opening.hold(camera)) return
     else renderer.render(scene, camera)
-    finer(dt)
-    opening.follow(camera, firstDrive, arrivals)
+    rounding(dt)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
     else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
     wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || !!arcade.type)
@@ -4580,7 +4604,18 @@ export function game(world, home) {
     hello(over) {
       hello.left = hello.lasts
       hello.over = over
+      // In the car or on the map. The rest of it must not come minutes later.
+      return endHello
+    },
+    // What makes the picture stop for a moment has to wait for the hello.
+    afterHello(use) {
+      hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
+    // Chosen on the loading screen, so the city opens right there.
+    begin(choice) {
+      if (choice === 'drive') driveKentron()
+      else if (choice === 'vardavar') festival.start()
+    },
   }
 }

@@ -13,12 +13,25 @@ const car = '<path d="M4.6 10.4 6.3 5.900A2.300 2.300 0 0 1 8.500 4.400h7a2.300 
 // An ordinary first arrival. The city has the screen to itself while the player's
 // own character says hello. Then there is one thing to press.
 // Every game input goes through, so the welcome never costs a move or a click.
-// hello: turns, waves and tells when that is over.
+// hello: turns, waves and tells when that is over. Returns what ends it early.
 // drive: returns what to do, or null when that is not possible.
-export function firstWalk(hud, { hello, drive }) {
+// chosen: what they already picked on the loading screen, see web/waiting.js.
+export function firstWalk(hud, { hello, drive }, chosen = null) {
+  let seen = null
+  try {
+    seen = localStorage.getItem(seenKey)
+    if (chosen) localStorage.setItem(seenKey, '1')
+  } catch {
+    // Without persistent storage they are asked again next time.
+  }
+  if (chosen) {
+    // Only the first visit counts as a first choice.
+    if (!seen) tally('first choice', { choice: chosen === 'walk' ? 'look around' : chosen })
+    if (chosen !== 'walk') return
+  }
   if (new URLSearchParams(location.search).has('start') || location.hash || hud.hidden) return
   try {
-    if (localStorage.getItem(seenKey)) return
+    if (!chosen && localStorage.getItem(seenKey)) return
   } catch {
     // Playing from a local file can disable storage.
   }
@@ -44,17 +57,23 @@ export function firstWalk(hud, { hello, drive }) {
     clearTimeout(coming)
     if (offered || events.signal.aborted) return
     offered = true
+    // They said what they want. Nothing more to ask.
+    if (chosen) return dismiss()
     hud.classList.remove('hello')
     hud.append(card)
   }
-  coming = setTimeout(offer, hello ? longest : 0)
-  hello?.(offer)
+  coming = setTimeout(() => {
+    enough?.()
+    offer()
+  }, hello ? longest : 0)
+  const enough = hello?.(offer)
   // answered: chosen or closed on purpose, so it does not have to come back.
   function dismiss(choice, answered) {
     clearInterval(looking)
     clearTimeout(leaving)
     clearTimeout(coming)
     events.abort()
+    enough?.()
     card.remove()
     hud.classList.remove('welcoming', 'greeting', 'hello')
     try {
@@ -62,12 +81,13 @@ export function firstWalk(hud, { hello, drive }) {
     } catch {
       // The button still works without persistent storage.
     }
-    tally('first choice', { choice })
+    if (!chosen) tally('first choice', { choice })
   }
   function stroll() {
     if (leaving) return
     // Somebody who cannot wait does not have to.
     offer()
+    if (chosen) return
     hud.classList.remove('greeting')
     leaving = setTimeout(function leave() {
       if (!card.matches(':hover, :focus-within')) return dismiss('walk')

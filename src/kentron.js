@@ -2083,7 +2083,7 @@ export async function centreWorld(pace) {
     halos.visible = active
     base.visible = active
     const elevated = active && camera.far > 900
-    if (elevated && !panorama && streets.roofed) panorama = lookout(panoramaMaterial(), roofs)
+    if (elevated && !panorama && !streets.awaited) panorama = lookout(panoramaMaterial(), roofs)
     panorama?.(elevated, tiles)
     if (!active && !tiles.size) return
     if (!active) {
@@ -2096,17 +2096,8 @@ export async function centreWorld(pace) {
     for (const slot of tiles.values()) slot.group.userData.signals?.()
     const view = camera.matrixWorld.elements
     const compact = smoothGraphics && !elevated && scene.fog.density > 0.0051
-    // Built before all roofs were here, for somebody who was faster than the file.
-    if (streets.roofed && plain.size) {
-      for (const key of plain)
-        if (tiles.has(key)) {
-          dispose(tiles.get(key))
-          tiles.delete(key)
-        }
-      plain.clear()
-    }
     const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare).filter(
-      (m) => streets.roofed || m.urgent || roofsHere(m),
+      (m) => !streets.awaited || m.urgent || roofsHere(m),
     )
     // The ground nearby cannot wait. Blocks further away take turns with the
     // game, so a slower computer gets a few smooth frames after each of them.
@@ -2116,6 +2107,19 @@ export async function centreWorld(pace) {
     for (const m of missing) {
       create(m.i, m.j, distantPavement(m.i, m.j, size, p))
       if (!streets.roofed && !roofsHere(m)) plain.add(m.i * 2000 + m.j)
+    }
+    // Built before all roofs were here, for somebody who was faster than the file.
+    // One after another, so that no part of the city goes away meanwhile.
+    if (streets.roofed && plain.size && !wanted.length && start >= rested) {
+      const [key] = plain,
+        slot = tiles.get(key)
+      plain.delete(key)
+      if (slot) {
+        dispose(slot)
+        tiles.delete(key)
+        missing.push(slot)
+        create(slot.i, slot.j, distantPavement(slot.i, slot.j, size, p))
+      }
     }
     if (missing.length) rested = blockRest(start, performance.now())
     const upgrade = pavementUpgrade(tiles, size, p, wanted.length > 0)

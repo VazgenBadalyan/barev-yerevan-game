@@ -2,7 +2,7 @@
    the same place and size as the city that takes over from it. */
 #loading {
   isolation: isolate;
-  grid-template: auto auto auto 1fr auto auto auto / minmax(0, 1fr);
+  grid-template: auto auto auto 1fr auto auto auto auto / minmax(0, 1fr);
   place-content: stretch;
   justify-items: center;
   padding: max(26px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
@@ -21,6 +21,7 @@
   transition: opacity 0.35s;
 }
 #firstView.here { opacity: 1 }
+#firstView.hint { filter: blur(16px); transform: scale(1.1) }
 /* Dark enough to read, and the day breaks when the city opens. */
 #loading::before {
   content: '';
@@ -53,9 +54,24 @@
 }
 #loading #said.here { opacity: 1; transform: none }
 #loading #said cite { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; font-style: normal; color: #5c6874 }
-#loading #bar { grid-row: 5; width: min(320px, 78vw); height: 4px; margin: 0; border-radius: 4px; overflow: hidden }
-#loading #progress { grid-row: 6; margin: 12px 0 0; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #0d1a28 }
-#loadHelp { grid-row: 7; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 14px; flex-wrap: wrap }
+/* What to begin with. */
+#choices { grid-row: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: min(760px, 100%); margin-bottom: 24px }
+#choices[hidden], #loading #bar[hidden] ~ #choices { display: none }
+#loading #whereTo { flex: 1 0 100%; margin: 0 0 2px; text-align: center; font-size: 17px; font-weight: 700; color: #fffaf0; text-shadow: 0 1px 6px #0d1a28 }
+#choices button {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 54px; padding: 0 22px 0 18px; border: 0; border-radius: 27px;
+  background: #fffaf0; color: #16202b; font-size: 17px; font-weight: 750; text-shadow: none; white-space: nowrap;
+  box-shadow: 0 6px 22px #0a141f4d; transition: background 0.2s, opacity 0.2s;
+}
+#choices svg { flex: none; width: 24px; height: 24px; color: #c4272f }
+#choices button:hover { background: #fff }
+#choices button:focus-visible { outline: 3px solid #ffcf50; outline-offset: 3px }
+#choices button[aria-pressed='true'] { background: #ffcf50; opacity: 1 }
+#choices:has([aria-pressed='true']) button[aria-pressed='false'] { opacity: 0.55 }
+#loading #bar { grid-row: 6; width: min(320px, 78vw); height: 4px; margin: 0; border-radius: 4px; overflow: hidden }
+#loading #progress { grid-row: 7; margin: 12px 0 0; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #0d1a28 }
+#loadHelp { grid-row: 8; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 14px; flex-wrap: wrap }
 /* While the city is on its way there is nothing to press. */
 #loadHelp a { display: none; min-height: 44px; align-items: center; color: #ffcf50; text-underline-offset: 4px }
 #loading #bar[hidden] ~ #loadHelp a { display: inline-flex }
@@ -63,7 +79,15 @@
 #loading #desktopLink { background: #ffcf50; color: #101c2a; font-weight: 750 }
 #loading #bar[hidden] ~ #said { display: none }
 #loading #bar[hidden] + #progress { max-width: 360px; text-wrap: balance; line-height: 1.5 }
+@media (max-width: 670px) {
+  #choices { gap: 9px; margin-bottom: 20px }
+  #choices button { flex: 1 1 40%; min-height: 50px; padding: 0 14px 0 11px; font-size: 15px; gap: 8px }
+  #choices button[data-first='drive'] { flex-basis: 100%; min-height: 56px; font-size: 18px }
+}
 @media (max-height: 520px) {
+  #choices { flex-wrap: nowrap; margin-bottom: 10px }
+  #loading #whereTo { display: none }
+  #choices button { min-height: 44px; font-size: 14px }
   #loading { padding-top: 12px; padding-bottom: 14px }
   #loading > small { display: none }
   #loading > strong { font-size: 54px; margin: 0 }

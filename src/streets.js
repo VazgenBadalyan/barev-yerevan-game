@@ -1250,8 +1250,10 @@ export function makeNetwork(data) {
     return path.reverse()
   }
   return {
-    // Until the other roof studies are here, see loadRoofs.
+    // Whether the other roof studies are here, and whether far houses wait for them.
+    // See loadRoofs.
     roofed: false,
+    awaited: true,
     addRoofs(more) {
       for (const [key, building] of roofless) if (more[key]) building.earlierRoof = more[key]
       roofless.length = 0
@@ -1286,20 +1288,26 @@ export function makeNetwork(data) {
 export let streets
 // The roofs far from the first square. They come when the city already stands, and
 // nobody has to wait for them: what is out of sight gets built after they are here.
-export async function loadRoofs() {
+// A file can also hang. After a while the houses are built with plainer roofs, and get
+// the right ones if the file still arrives, see kentron.js.
+let coming
+export async function loadRoofs(patience = 8000) {
   const url = 'map/roofs.json'
-  try {
-    const more = await steady(async () => {
-      const reply = await fetch(window.bundleFiles?.[url] || './' + url)
-      if (!reply.ok) throw missing(url, reply.status)
-      return reply.json()
-    })
-    streets.addRoofs(more)
-  } catch (error) {
-    // The houses stand without them too, only with plainer roofs.
-    console.warn('The far roofs did not arrive', error)
-  }
-  streets.roofed = true
+  coming ??= steady(async () => {
+    const reply = await fetch(window.bundleFiles?.[url] || './' + url)
+    if (!reply.ok) throw missing(url, reply.status)
+    return reply.json()
+  }).then(
+    (more) => {
+      streets.addRoofs(more)
+      streets.roofed = true
+    },
+    (error) => console.warn('The far roofs did not arrive', error),
+  )
+  let timer
+  await Promise.race([coming, new Promise((ok) => (timer = setTimeout(ok, patience)))])
+  clearTimeout(timer)
+  streets.awaited = false
 }
 export async function loadStreets() {
   const url = 'map/kentron.json'

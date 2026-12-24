@@ -312,13 +312,29 @@ export function openingView(renderer, scene, now = () => performance.now()) {
       submit(camera)
       return true
     },
+    // The first view has changed while it was being prepared, so ask once more.
+    again() {
+      if (state === 'waiting') state = 'new'
+    },
     // Called after every picture. Brings what the first one went without: the
     // first drive, which has cars and a view of its own, the shadows and the
     // reflections. "arrive" is told when each of them can be drawn.
     follow(camera, drive, arrive) {
       if (!drawn || following?.over) return
       following ??= everything(camera, { drive, arrive })
-      if (following.next().done) following = { over: true }
+      try {
+        if (!following.next().done) return
+      } catch (error) {
+        // Without the preparation they come at once, which is better than never.
+        console.warn('The rest of the city could not be prepared', error)
+        for (const bring of [arrive.drive, arrive.shadows, arrive.reflections])
+          try {
+            bring()
+          } catch (problem) {
+            console.warn(problem)
+          }
+      }
+      following = { over: true }
     },
     // Called after every pass of the game. The one that only asked for the
     // programs has not drawn anything yet.

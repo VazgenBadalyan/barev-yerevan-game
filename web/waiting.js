@@ -8,7 +8,7 @@ const nap = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 // Written without taking objects apart: this runs in browsers from 2019 too.
 export function waitingRoom(page, wishes, own) {
-  const tools = Object.assign({ get: (url) => fetch(url), wait: nap, dice: Math.random, wide: () => innerWidth / innerHeight > 0.75 }, own)
+  const tools = Object.assign({ get: (url) => fetch(url), wait: nap, dice: Math.random, wide: () => innerWidth / innerHeight > 0.75, elsewhere: () => new URLSearchParams(location.search).has('start') || !!location.hash }, own)
   const loading = page.getElementById('loading'),
     picture = page.getElementById('firstView'),
     said = page.getElementById('said'),
@@ -19,8 +19,25 @@ export function waitingRoom(page, wishes, own) {
   try {
     winter = (tools.storage || localStorage).getItem(season) === 'winter'
   } catch {}
+  // A link to another place opens there. Then the square is only a hint of the city.
+  if (tools.elsewhere()) picture.classList.add('hint')
   picture.onload = () => picture.classList.add('here')
   picture.src = './views/opening-' + (tools.wide() ? 'wide' : 'tall') + (winter ? '-winter' : '') + '.webp'
+
+  const choices = page.getElementById('choices')
+  if (choices && !tools.elsewhere() && !bar.hidden) {
+    const buttons = choices.querySelectorAll('button')
+    choices.hidden = false
+    // Taken by the game: from now on it is getting ready for that.
+    window.choiceTaken = () => buttons.forEach((q) => (q.disabled = true))
+    buttons.forEach((button) => {
+      button.onclick = () => {
+        buttons.forEach((q) => q.setAttribute('aria-pressed', String(q === button)))
+        window.firstChoice = button.getAttribute('data-first')
+        window.dispatchEvent(new Event('firstchoice'))
+      }
+    })
+  }
 
   const over = () => loading.hidden || bar.hidden
   async function read() {

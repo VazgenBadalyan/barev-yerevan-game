@@ -46,9 +46,7 @@ export function hints(driving, stairs, indoors) {
       : key('WASD', 'Move') +
         key('Shift', 'Sprint') +
         key('Space', 'Jump') +
-        key('Q', stairs ? 'Ararat view' : 'Look back') +
-        key('M', 'Travel') +
-        key('C', 'Cascade')
+        (stairs ? key('Q', 'Ararat view') : '')
   for (let [i, v] of (driving
     ? ['Boost', 'Drift', 'Exit', 'View']
     : ['Run', 'Jump', 'Use', 'View']

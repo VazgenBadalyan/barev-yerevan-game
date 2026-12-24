@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { firstWalk } from '../src/firstWalk.js'
 
 // Just enough of a page for the welcome: what listens, what is on screen, what is kept.
-function page({ busy = {}, strict = false, greets = 3100, search = '', kept = {} } = {}) {
+function page({ busy = {}, strict = false, greets = 3100, search = '', kept = {}, chosen } = {}) {
   const listeners = {}, did = [], classes = new Set()
   const drive = { dataset: { first: 'drive' } }, hovered = { on: false }
   let shown = false
@@ -21,7 +21,7 @@ function page({ busy = {}, strict = false, greets = 3100, search = '', kept = {}
   globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) }
   globalThis.document = { createElement: () => card, getElementById: () => panel }
   globalThis.window = { addEventListener: (type, use, { signal }) => { listeners[type] = use; signal.addEventListener('abort', () => delete listeners[type]) } }
-  const open = () => firstWalk(hud, { hello: (over) => (did.push('hello'), greets && setTimeout(over, greets)), drive: () => () => !busy.on && did.push('drive') })
+  const open = () => firstWalk(hud, { hello: (over) => (did.push('hello'), greets && setTimeout(over, greets), () => did.push('enough')), drive: () => () => !busy.on && did.push('drive') }, chosen)
   const key = (code, target = {}) => listeners.keydown?.({ code, key: code, target, preventDefault() {}, stopImmediatePropagation() {} })
   open()
   return { open, key, click: (button) => listeners.pointerdown?.({ target: { closest: () => button } }), drive, card, panel, hovered, did, kept, classes, get shown() { return shown } }
@@ -120,7 +120,7 @@ test('A drive that cannot start right now keeps the button for another try', clo
   assert.deepEqual([q.did, q.shown, q.kept], [['hello'], true, {}], 'in the middle of a jump')
   busy.on = false
   q.drive.onclick()
-  assert.deepEqual([q.did, q.shown], [['hello', 'drive'], false])
+  assert.deepEqual([q.did, q.shown], [['hello', 'drive', 'enough'], false], 'the rest of the hello does not come after the drive')
 }))
 
 test('It steps aside for the map, the missions and other buttons, and for people who came for a place', clock(() => {
@@ -141,4 +141,27 @@ test('It steps aside for the map, the missions and other buttons, and for people
   const invited = page({ search: '?start=pavel' })
   mock.timers.tick(4000)
   assert.deepEqual([invited.shown, invited.did], [false, []])
+}))
+
+test('Who chose on the loading screen is not asked again', clock(() => {
+  for (const chosen of ['drive', 'vardavar']) {
+    const q = page({ chosen })
+    mock.timers.tick(8000)
+    assert.deepEqual([q.did, q.shown, q.classes.size, q.kept['yerevan.firstWalk.v2']], [[], false, 0, '1'], chosen)
+  }
+  const walk = page({ chosen: 'walk' })
+  assert.deepEqual([walk.did, walk.classes.has('hello')], [['hello'], true], 'a hello for who came to walk')
+  mock.timers.tick(3200)
+  assert.deepEqual([walk.shown, walk.classes.size, walk.did], [false, 0, ['hello', 'enough']])
+  const hurry = page({ chosen: 'walk' })
+  hurry.key('KeyW')
+  assert.deepEqual([hurry.shown, hurry.classes.size, hurry.did.at(-1)], [false, 0, 'enough'], 'the first step ends it')
+}))
+
+test('A hello that never ends does not hold back the rest of the city', clock(() => {
+  const q = page({ greets: 0 })
+  mock.timers.tick(6900)
+  assert.deepEqual(q.did, ['hello'])
+  mock.timers.tick(200)
+  assert.deepEqual([q.did, q.shown], [['hello', 'enough'], true])
 }))
