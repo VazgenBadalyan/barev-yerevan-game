@@ -47,10 +47,11 @@ const pigment = `
 #include <map_fragment>
 float strand=0.,hair=0.,skin=0.,eyes=0.,pores=0.,bristles=0.;
 float head=0.;
+// Out here, because Pavel and the guests at the Dvin tasting use it in their own clothes.
+vec3 natural=diffuseColor.rgb;
 if(tailoring.x < -1.5){
   ${coatGLSL}
 }else{
-vec3 natural=diffuseColor.rgb;
 head=smoothstep(.59,.662,rest.y);
 float cloth=smoothstep(-.07,.08,rest.y)*(1.-smoothstep(.54,.632,rest.y));
 float warm=smoothstep(.051,.145,natural.r-natural.g)*smoothstep(.12,.27,natural.r);
