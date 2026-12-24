@@ -1,7 +1,7 @@
 // Runs inline before fetching the game, including on direct /play links from chat.
 import { isPhone, watchPhoneStart } from '../src/phoneGraphics.js'
 import { firstFiles } from '../src/firstFiles.js'
-import { dropped, gone, missing, steady } from '../src/steady.js'
+import { dropped, gone, missing, pauses, steady } from '../src/steady.js'
 import { watchOpening } from '../src/counting.js'
 import { waitingRoom } from './waiting.js'
 
@@ -180,6 +180,10 @@ function boot() {
     if (gone(answer)) return window.cityLoadFailed(missing(file, answer.status))
     if (!answer?.ok || ++times > 3) return window.cityLoadFailed(event)
     opening?.lost(event)
+    // The site can answer while a file this large keeps breaking off, so give the
+    // connection a moment, and longer each time.
+    await new Promise((ok) => setTimeout(ok, pauses[times - 1]))
+    if (leaving || bar.hidden) return
     resumed()
     play(file + '?again=' + times)
   }
