@@ -508,10 +508,12 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     finish()
   })
   // Comment goes away once the field is open. The click that follows a touch would
-  // land on the city behind it and take the field away again.
-  addEventListener('touchend', (e) => {
-    if (e.cancelable && thread.typing() && e.target.closest?.('#prompt')) e.preventDefault()
-  })
+  // land on the city behind it and take the field away again. The touch ends on the
+  // word that was touched, even when that has left the page by then.
+  addEventListener('touchstart', ({ target }) => {
+    if (target.closest?.('#prompt'))
+      target.addEventListener('touchend', (e) => e.cancelable && thread.typing() && e.preventDefault(), { once: true })
+  }, { passive: true })
   root.addEventListener('click', () => {
     if (mode === 'reading') now.asked = true
   })
