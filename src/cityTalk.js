@@ -4,7 +4,6 @@ import { messageLink, nameLimit, packSpot, tidyWish, wishId, wishLimit, wishLink
 import { drawSay, sayBubble, sendIcon } from './sayBubble.js'
 import { online } from './shareButtons.js'
 import { sharePreview } from './sharePreview.js'
-import { storyYear } from './cityCards.js'
 import { shelf } from './wishShelf.js'
 import { city } from './cityWishes.js'
 import { canComment, commentThread, soon } from './commentThread.js'
@@ -13,11 +12,12 @@ import { answers } from './answers.js'
 import { bigPhoto } from './bigPhoto.js'
 import { tally } from './counting.js'
 
-// One tap puts a first line in the bubble: a memory, a feeling, a wish.
+// One tap puts a first line in the bubble, said to one person like in a chat:
+// a wish or a memory. The shorter one comes first, so on a phone the next one peeks in.
 const starters = {
-  en: ['We first met here', `See you here in ${storyYear + 1}`],
-  hy: ['Էստեղ ենք ծանոթացել', 'Կարոտել եմ'],
-  ru: ['Мы здесь познакомились', 'Очень скучаю'],
+  en: ['Really want to come here this summer!', 'Darling, our first date was right here'],
+  hy: ['Ոնց եմ ուզում էս ամառ գալ էստեղ', 'Սիրելիս, մեր առաջին ժամադրությունն էստեղ էր'],
+  ru: ['Очень хочу сюда этим летом!', 'Помнишь? Здесь было наше первое свидание'],
 }
 // The language of the game comes first, then the visitor's own. The others stay beside it.
 function firstLines(spoken = navigator.languages || []) {

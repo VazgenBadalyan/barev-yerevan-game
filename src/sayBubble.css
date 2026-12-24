@@ -265,15 +265,14 @@
   display: grid;
   justify-items: center;
   gap: 12px;
-  width: min(640px, calc(100vw - 24px));
+  width: min(760px, calc(100vw - 24px));
   transform: translateX(-50%);
   text-align: center;
 }
-/* A column for each language. */
+/* A row for each language. */
 #sayHelp div {
   display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: auto auto;
+  grid-template-columns: auto auto;
   gap: 8px;
 }
 #sayHelp button {
@@ -295,13 +294,14 @@
   display: none;
 }
 /* Little room, or a keyboard on the screen: one row to swipe. */
-@media (max-width: 670px), (max-height: 500px) {
+@media (max-width: 790px), (max-height: 500px) {
   #sayHelp {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
   #sayHelp div {
-    grid-template-rows: auto;
+    grid-auto-flow: column;
+    grid-template-columns: none;
     justify-content: start;
     justify-self: stretch;
     margin: 0 -12px;
@@ -313,6 +313,7 @@
   }
 }
 #sayHelp p {
+  max-width: 640px;
   margin: 0;
   padding: 9px 16px;
   border-radius: 14px;
