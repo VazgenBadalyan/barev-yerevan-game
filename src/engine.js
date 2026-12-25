@@ -19,6 +19,7 @@ import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
 import * as T from 'three'
+import { CSM } from 'three/addons/csm/CSM.js'
 import { Sky } from 'three/addons/objects/Sky.js'
 import './quickGeometry.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -93,12 +94,25 @@ export function resize(budget) {
   )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   if (budget) {
-    const side = phone ? shadowSize : smooth ? 1536 : smoothGraphics ? 2048 : shadowSize
-    if (sun.shadow.mapSize.x !== side) {
-      sun.shadow.map?.dispose()
-      sun.shadow.map = null
-      sun.shadow.mapSize.set(side, side)
-      renderer.shadowMap.needsUpdate = true
+    if (cascades) {
+      const side = smoothGraphics ? 1024 : 1536
+      if (cascades.shadowMapSize !== side) {
+        cascades.shadowMapSize = side
+        for (const light of cascades.lights) {
+          light.shadow.map?.dispose()
+          light.shadow.map = null
+          light.shadow.mapSize.set(side, side)
+        }
+        cascades.updateFrustums()
+      }
+    } else {
+      const side = phone ? shadowSize : smooth ? 1536 : smoothGraphics ? 2048 : shadowSize
+      if (sun.shadow.mapSize.x !== side) {
+        sun.shadow.map?.dispose()
+        sun.shadow.map = null
+        sun.shadow.mapSize.set(side, side)
+        renderer.shadowMap.needsUpdate = true
+      }
     }
   }
   camera.aspect = innerWidth / innerHeight
@@ -170,6 +184,55 @@ export const textures = {},
   mat = {}
 const sun = new T.DirectionalLight(0xffdfa5, 3.8)
 const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
+const cascades = !phone && !recovery
+  ? new CSM({
+      camera,
+      parent: scene,
+      cascades: 3,
+      maxFar: 900,
+      shadowMapSize: 1536,
+      lightDirection: new T.Vector3(-0.3, -0.85, -0.42).normalize(),
+    })
+  : null
+const csmMaterials = new WeakSet()
+function cascadeMaterial(material) {
+  if (!cascades || csmMaterials.has(material) || (!material.isMeshStandardMaterial && !material.isMeshPhysicalMaterial)) return
+  csmMaterials.add(material)
+  let customCompile = material.onBeforeCompile
+  let customKey = material.customProgramCacheKey
+  cascades.setupMaterial(material)
+  const csmCompile = material.onBeforeCompile
+  const wrappedCompile = function (shader, activeRenderer) {
+    customCompile.call(this, shader, activeRenderer)
+    csmCompile.call(this, shader, activeRenderer)
+  }
+  const wrappedKey = function () { return customKey.call(this) + '|city-cascades' }
+  Object.defineProperties(material, {
+    onBeforeCompile: {
+      configurable: true,
+      get: () => wrappedCompile,
+      set: (compile) => { customCompile = compile },
+    },
+    customProgramCacheKey: {
+      configurable: true,
+      get: () => wrappedKey,
+      set: (key) => { customKey = key },
+    },
+  })
+}
+if (cascades) {
+  const add = scene.add
+  scene.add = function (...objects) {
+    for (const object of objects) object.traverse((item) => [item.material].flat().filter(Boolean).forEach(cascadeMaterial))
+    return add.apply(this, objects)
+  }
+  for (const light of cascades.lights) {
+    light.intensity = 0
+    light.shadow.intensity = 0
+    light.shadow.autoUpdate = false
+    light.shadow.normalBias = 0.033
+  }
+}
 const skyDome = new Sky()
 skyDome.scale.setScalar(100000)
 skyDome.material.uniforms.turbidity.value = 3.4
@@ -183,7 +246,8 @@ skyDome.material.fragmentShader = skyDome.material.fragmentShader
   .replace('vec4( retColor, 1.0 )', 'vec4( retColor * cityExposure, citySkyAlpha )')
 skyDome.material.transparent = true
 skyDome.material.needsUpdate = true
-sun.castShadow = true
+sun.castShadow = !cascades
+if (cascades) sun.intensity = 0
 sun.shadow.mapSize.set(shadowSize, shadowSize)
 Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, near: 1, far: 260 })
 sun.shadow.camera.updateProjectionMatrix()
@@ -194,6 +258,11 @@ sun.shadow.normalBias = 0.033
 sun.shadow.intensity = 0
 sun.shadow.autoUpdate = false
 export function finer(dt) {
+  if (cascades) {
+    comeUp(dt)
+    for (const light of cascades.lights) light.shadow.intensity = shaded.value
+    return
+  }
   if (sun.shadow.intensity === 1) return comeUp(dt)
   const first = !sun.shadow.intensity
   comeUp(dt)
@@ -204,7 +273,8 @@ export function finer(dt) {
   sun.shadow.autoUpdate = !phone
 }
 scene.add(skyDome, sun, sun.target, hemi)
-if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value > 0)
+if (cascades) scene.onBeforeRender = () => cascades.update()
+else if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value > 0)
 scene.fog = new T.FogExp2(0xdccfca, 0.00297)
 export function sunlight(x, y, z) {
   const a = Math.round(x / 5) * 5,
@@ -285,6 +355,16 @@ export function sunlight(x, y, z) {
     sun.intensity += k * (0.62 - sun.intensity)
   }
   mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
+  if (cascades) {
+    cascades.lightDirection.set(-east, -altitude, -south).normalize()
+    for (const light of cascades.lights) {
+      light.color.copy(sun.color)
+      light.intensity = sun.intensity
+      light.shadow.intensity = shaded.value
+      light.shadow.needsUpdate = shaded.value > 0
+    }
+    sun.intensity = 0
+  }
 }
 const snowyFog = new T.Color(0x445574),
   morningSun = new T.Color(0xffd7a1),
