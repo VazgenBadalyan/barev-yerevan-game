@@ -25,7 +25,7 @@ export function restful(start = 0, phone = false) {
       resting = !focused || (!sharp && now - touched > quiet)
       if (suspended) return true
       // Keep deadlines aligned across refresh rates, with no catch-up burst.
-      const period = 1000 / (resting ? 20 : phone ? 30 : 60)
+      const period = 1000 / (!focused || (phone && resting) ? 20 : phone || resting ? 30 : 60)
       if (wasResting && !resting) next = now
       if (now + 1 < next) return true
       if (now - next > period * 0.45) next = now

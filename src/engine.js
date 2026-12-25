@@ -93,7 +93,9 @@ export function resize(budget) {
     budget?.scale ?? 1, phone && !sharp, sharp,
   )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
-  if (budget) cascades?.setMapSizes(smoothGraphics)
+  // Auto can resize the canvas repeatedly. Keep its shadow sampling grid
+  // stable until the player explicitly changes the graphics preset.
+  if (budget) cascades?.setMapSizes(smooth)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
 }
@@ -247,11 +249,7 @@ if (cascades) {
   scene.onBeforeRender = (activeRenderer, _scene, view) => {
     // Reflection and warmup passes reuse the primary view's maps.
     if (!activeRenderer.shadowMap.autoUpdate) return
-    cascades.update(view)
-    for (const light of cascades.lights) {
-      light.shadow.intensity = shaded.value
-      light.shadow.needsUpdate = shaded.value > 0
-    }
+    cascades.prepare(view, performance.now(), shaded.value)
   }
 } else if (phone) {
   scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value)

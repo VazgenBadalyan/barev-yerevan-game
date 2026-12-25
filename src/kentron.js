@@ -795,9 +795,12 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         if (q?.arch) paveArch(c, q)
         trace(c, b.pts, true)
         for (const [width, tint] of [
-          [4.6, '#291a1316'],
-          [2.2, '#291a1322'],
-          [0.76, '#1d111147'],
+          [3.6, '#2b211908'],
+          [2.6, '#2b21190c'],
+          [1.8, '#241a1610'],
+          [1.15, '#241a1617'],
+          [0.62, '#1d17131c'],
+          [0.31, '#1d171324'],
         ]) {
           c.strokeStyle = tint
           c.lineWidth = width

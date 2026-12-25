@@ -276,11 +276,13 @@ function bench(x, z, ry) {
     box(0x343434, X, 0.235, Z, 0.09, 0.46, 0.46, null, 0, a)
     box(0x353535, X, 0.61, Z, 0.071, 0.065, 0.5, null, 0, a)
     box(0x393938, X - 0.27 * Math.sin(a), 0.666, Z - 0.27 * Math.cos(a), 0.072, 0.61, 0.086, null, 0, a)
+    shade(X, 0.009, Z, 0.36, 0.78, a)
   }
   shade(p.x, 0.007, p.z, 2.75, 1.18, a)
 }
 function planter(x, z) {
   const p = cityPoint(x, z)
+  shade(p.x, 0.007, p.z, 1.64, 1.64)
   cyl(0x544f47, p.x, 0.35, p.z, 0.6, 0.7)
   cyl(0x9b9180, p.x, 0.708, p.z, 0.656, 0.09)
   orb(0x455328, p.x, 0.832, p.z, 1.29, 0.49, 1.29)
