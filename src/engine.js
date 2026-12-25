@@ -14,6 +14,7 @@ import { tally } from './counting.js'
 import { pixelRatio } from './frameBudget.js'
 import { CitySunShadows } from './citySunShadows.js'
 import { CityBounceLight } from './cityBounceLight.js'
+import { twilightWeight } from './cityTwilight.js'
 import { openingView } from './opening.js'
 import { comeUp, shaded } from './finer.js'
 import { modelPictures, sharperPictures } from './sharperPictures.js'
@@ -225,14 +226,24 @@ skyDome.material.uniforms.mieDirectionalG.value = 0.82
 skyDome.material.uniforms.cityExposure = { value: 1.18 }
 skyDome.material.uniforms.citySkyAlpha = { value: 0.42 }
 skyDome.material.uniforms.citySunGlow = { value: 0 }
+skyDome.material.uniforms.cityTwilight = { value: 0 }
 skyDome.material.fragmentShader = skyDome.material.fragmentShader
   .replace('uniform float mieDirectionalG;', `uniform float mieDirectionalG;
     uniform float cityExposure;
     uniform float citySkyAlpha;
-    uniform float citySunGlow;`)
+    uniform float citySunGlow;
+    uniform float cityTwilight;`)
   .replace('gl_FragColor = vec4( retColor, 1.0 );', `
     float glow = citySunGlow * smoothstep( 0.88, 0.998, cosTheta );
-    gl_FragColor = vec4( retColor * cityExposure + glow * vec3( 0.36, 0.15, 0.046 ), citySkyAlpha );`)
+    float horizon = 1.0 - smoothstep( 0.025, 0.62, direction.y );
+    vec2 sunHorizon = normalize( vSunDirection.xz );
+    float azimuth = dot( direction.xz, sunHorizon ) / max( 0.01, length( direction.xz ) );
+    float sunward = smoothstep( -0.55, 0.9, azimuth );
+    float twilight = cityTwilight * horizon * mix( 0.56, 1.0, sunward );
+    vec3 twilightColor = mix( vec3( 0.64, 0.30, 0.29 ), vec3( 0.96, 0.28, 0.08 ), sunward );
+    vec3 skyColor = mix( retColor, twilightColor, twilight * ( 1.0 - sundisk ) );
+    float skyAlpha = min( 0.98, citySkyAlpha + 0.10 * twilight );
+    gl_FragColor = vec4( skyColor * cityExposure + glow * vec3( 0.36, 0.15, 0.046 ), skyAlpha );`)
 Object.assign(skyDome.material, { transparent: true, depthWrite: false })
 skyDome.receiveShadow = false
 skyDome.material.needsUpdate = true
@@ -293,6 +304,7 @@ export function sunlight(x, y, z) {
   const dawn = ramp(5.1, 7.2, hour) * (1 - ramp(8.1, 10.2, hour))
   const dusk = ramp(15.9, 18.1, hour) * (1 - ramp(19.3, 20.8, hour))
   const golden = Math.max(dawn, dusk)
+  skyDome.material.uniforms.cityTwilight.value = twilightWeight(solarAltitude, blend)
   skyDome.material.uniforms.citySunGlow.value = (0.12 * noon + 0.88 * golden) * (1 - blend)
   skyDome.material.uniforms.turbidity.value = 3.4 + 1.4 * golden + 0.7 * winter.value
   sun.intensity = 4.05 - 0.72 * golden - 3.42 * blend - winter.value * (1 - blend) * 0.86
