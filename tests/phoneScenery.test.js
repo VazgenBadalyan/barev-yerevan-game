@@ -44,18 +44,19 @@ test('Phone frame budgets preserve detail at 30 fps and recover from sustained l
   assert.equal(pixelRatio(430, 932, 3, false, 1), 1.5)
 })
 
-test('Moving actors keep contact shadows while sun and mirror reuse the buildings', () => {
+test('Phone shadows draw every frame while the scenery scan is cached', () => {
   const scene = new Scene(), sun = new DirectionalLight(), camera = new PerspectiveCamera()
   const wall = new Mesh(new BoxGeometry(20, 12, 12)), walker = new Group(), body = new Mesh()
   const otherPool = new Mesh()
   otherPool.isReflector = true
+  sun.castShadow = true
   wall.castShadow = body.castShadow = body.receiveShadow = true
   walker.userData.contactShadow = true
   walker.add(body)
   scene.add(sun, wall, walker, otherPool)
-  sun.shadow.camera.right = 47
   let time = 0
-  const prepare = phoneScenery(scene, sun, camera, () => time)
+  let intensity = 1
+  const prepare = phoneScenery(scene, sun, camera, () => time, () => intensity)
   function refresh(view = camera) {
     sun.shadow.needsUpdate = false
     prepare(null, scene, view)
@@ -73,19 +74,23 @@ test('Moving actors keep contact shadows while sun and mirror reuse the building
   assert.equal(body.layers.isEnabled(reflectedScenery), false)
   assert.equal(body.layers.isEnabled(0), true)
   time = 300
+  const newWall = new Mesh(new BoxGeometry(15, 10, 10))
+  scene.add(newWall)
   sun.target.position.x += 5
   sun.position.x += 5
-  assert.equal(refresh(), false)
+  assert.equal(refresh(), true)
+  assert.equal(newWall.layers.isEnabled(reflectedScenery), false)
   sun.target.position.x += 25
   sun.position.x += 25
   assert.equal(refresh(), true)
+  assert.equal(newWall.layers.isEnabled(reflectedScenery), true)
   sun.position.x += 4
   assert.equal(refresh(), true)
-  sun.shadow.camera.right = 137
-  assert.equal(refresh(), true)
+  intensity = 0
   assert.equal(refresh(), false)
-  time = 3000
+  intensity = 0.5
   assert.equal(refresh(), true)
+  assert.equal(sun.shadow.intensity, 0.5)
 })
 
 test('Water keeps a stable reflection at rest and refreshes immediately on travel and rotation', () => {

@@ -86,14 +86,16 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
   water.position.set(centre.x, level, centre.z)
   water.name = lake ? 'Swan Lake' : 'Dancing fountains · reflecting pool'
   scene.add(water)
-  const refresh = phone && phoneMirror()
+  const refresh = phoneMirror()
   if (phone) water.camera.layers.set(reflectedScenery)
   const reflect = water.onBeforeRender
   let last = -1
   water.onBeforeRender = function (r, s, c) {
     if (c.userData?.drivePreview || !mirrored.value) return
     // Keep the small reflection target out of the main shadow pass.
-    if (refresh ? !refresh(c, time.value) : time.value - last < 1 / (smoothGraphics ? 20 : 30) && time.value >= last) return
+    if (phone || smoothGraphics) {
+      if (!refresh(c, time.value)) return
+    } else if (time.value - last < 1 / 30 && time.value >= last) return
     const view = region.fit(c)
     if (!view) return
     last = time.value

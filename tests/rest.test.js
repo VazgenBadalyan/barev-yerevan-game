@@ -16,8 +16,17 @@ function second(rest, from, rate, focused = true, busy = false) {
   }
   return { drawn, longest }
 }
-test('Playing always draws every picture', () => {
-  for (const rate of [60, 120]) assert.equal(second(restful(), 1000, rate).drawn, rate)
+test('Playing draws up to 60 pictures a second on high refresh screens', () => {
+  for (const rate of [60, 120, 144]) assert.equal(second(restful(), 1000, rate).drawn, 60)
+})
+test('An unfocused preview stops drawing and resumes immediately on focus', () => {
+  const rest = restful()
+  assert.ok(second(rest, 1000, 120, false).drawn > 0)
+  assert.equal(second(rest, 5000, 120, false).drawn, 0)
+  assert.equal(rest.suspended, true)
+  rest.touch(6000)
+  assert.equal(rest.skip(6000, true, false), false)
+  assert.equal(rest.suspended, false)
 })
 test('A game in another window or untouched for minutes draws about 20 a second', () => {
   for (const rate of [60, 120]) {

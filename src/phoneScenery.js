@@ -6,8 +6,8 @@ function prepare(object, moving) {
   if (!object.visible) return
   moving ||= object.userData.contactShadow || object.isSkinnedMesh
   if (moving) {
-    // These actors carry their own contact shadow. Leaving them in the
-    // cached sun map would leave a silhouette behind after they move.
+    // These actors carry their own contact shadow. Keep their rigs out of
+    // the phone's sun map so it can update with the light every frame.
     object.castShadow = false
   } else if (object.isLight || (object.isMesh && !object.isReflector)) {
     const bounds = object.geometry?.boundingSphere
@@ -17,29 +17,23 @@ function prepare(object, moving) {
   for (const child of object.children) prepare(child, moving)
 }
 
-// Refresh when crossing the inner portion of the sun camera, changing the
-// lighting or travelling. A slow refresh also picks up newly streamed blocks.
-export function phoneScenery(scene, sun, camera, now = () => performance.now(), shaded = () => true) {
+// Shadow projection follows the sun every drawn frame. Only the scan for
+// streamed scenery and actors runs at a slower rate.
+export function phoneScenery(scene, sun, camera, now = () => performance.now(), shaded = () => 1) {
   sun.shadow.autoUpdate = false
-  let last = -Infinity, x = 0, y = 0, z = 0, radius = 0, dx = 0, dz = 0
-  return (renderer, world, view) => {
+  let last = -Infinity, x = 0, y = 0, z = 0
+  return (_renderer, _world, view) => {
     if (view !== camera) return
+    sun.shadow.intensity = shaded()
+    sun.shadow.needsUpdate = sun.castShadow && sun.shadow.intensity > 0
     const time = now()
     const p = sun.target.position
-    const size = sun.shadow.camera.right
-    const sx = sun.position.x - p.x, sz = sun.position.z - p.z
-    if (time - last < 2400 && size === radius &&
-        (x - p.x) ** 2 + (z - p.z) ** 2 < (size * 0.26) ** 2 &&
-        Math.abs(y - p.y) < 5 && Math.abs(sx - dx) + Math.abs(sz - dz) < 3) return
+    if (time - last < 2400 && (x - p.x) ** 2 + (z - p.z) ** 2 < 144 && Math.abs(y - p.y) < 5) return
     last = time
     x = p.x
     y = p.y
     z = p.z
-    dx = sx
-    dz = sz
-    radius = size
     prepare(scene, false)
-    sun.shadow.needsUpdate = shaded()
   }
 }
 
