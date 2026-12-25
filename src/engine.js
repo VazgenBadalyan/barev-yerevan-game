@@ -13,6 +13,7 @@ import { halved, lighten } from './lighter.js'
 import { tally } from './counting.js'
 import { pixelRatio } from './frameBudget.js'
 import { CitySunShadows } from './citySunShadows.js'
+import { CityBounceLight } from './cityBounceLight.js'
 import { openingView } from './opening.js'
 import { comeUp, shaded } from './finer.js'
 import { modelPictures, sharperPictures } from './sharperPictures.js'
@@ -165,24 +166,26 @@ export const textures = {},
   mat = {}
 const sun = new T.DirectionalLight(0xffdfa5, 3.8)
 const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
+const bounce = new CityBounceLight()
 const cascades = !phone && !recovery ? new CitySunShadows(camera, scene) : null
-const csmMaterials = new WeakSet()
-function cascadeMaterial(material) {
-  if (!cascades || csmMaterials.has(material) || (!material.isMeshStandardMaterial && !material.isMeshPhysicalMaterial)) return
-  csmMaterials.add(material)
+const cityMaterials = new WeakSet()
+function cityMaterial(material) {
+  if (!material?.isMeshStandardMaterial || cityMaterials.has(material)) return
+  cityMaterials.add(material)
   let customCompile = material.onBeforeCompile
   let customKey = material.customProgramCacheKey
-  cascades.setupMaterial(material)
-  const csmCompile = material.onBeforeCompile
+  cascades?.setupMaterial(material)
+  const csmCompile = cascades ? material.onBeforeCompile : null
   const wrappedCompile = function (shader, activeRenderer) {
     customCompile.call(this, shader, activeRenderer)
-    csmCompile.call(this, shader, activeRenderer)
+    csmCompile?.call(this, shader, activeRenderer)
+    bounce.shadeReflections(shader)
   }
   const wrappedKey = function () {
     const key = customKey === T.Material.prototype.customProgramCacheKey
       ? customCompile.toString()
       : customKey.call(this)
-    return key + '|city-cascades'
+    return key + '|city-light'
   }
   Object.defineProperties(material, {
     onBeforeCompile: {
@@ -197,12 +200,15 @@ function cascadeMaterial(material) {
     },
   })
 }
+const addCityObject = scene.add
+scene.add = function (...objects) {
+  for (const object of objects) object.traverse((item) => {
+    if (Array.isArray(item.material)) item.material.forEach(cityMaterial)
+    else if (item.material) cityMaterial(item.material)
+  })
+  return addCityObject.apply(this, objects)
+}
 if (cascades) {
-  const add = scene.add
-  scene.add = function (...objects) {
-    for (const object of objects) object.traverse((item) => [item.material].flat().filter(Boolean).forEach(cascadeMaterial))
-    return add.apply(this, objects)
-  }
   for (const light of cascades.lights) {
     light.intensity = 0
     light.shadow.intensity = 0
@@ -245,14 +251,18 @@ export function finer(dt) {
   comeUp(dt)
 }
 scene.add(skyDome, sun, sun.target, hemi)
-if (cascades) {
-  scene.onBeforeRender = (activeRenderer, _scene, view) => {
+const preparePhoneScenery = phone ? phoneScenery(scene, sun, camera, undefined, () => shaded.value) : null
+scene.onBeforeRender = (activeRenderer, world, view) => {
+  if (world !== scene) return
+  bounce.begin()
+  if (cascades) {
     // Reflection and warmup passes reuse the primary view's maps.
     if (!activeRenderer.shadowMap.autoUpdate) return
     cascades.prepare(view, performance.now(), shaded.value)
-  }
-} else if (phone) {
-  scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value)
+  } else preparePhoneScenery?.(activeRenderer, world, view)
+}
+scene.onAfterRender = (_renderer, world) => {
+  if (world === scene) bounce.end()
 }
 scene.fog = new T.FogExp2(0xdccfca, 0.00297)
 export function sunlight(x, y, z) {
@@ -287,12 +297,12 @@ export function sunlight(x, y, z) {
   skyDome.material.uniforms.turbidity.value = 3.4 + 1.4 * golden + 0.7 * winter.value
   sun.intensity = 4.05 - 0.72 * golden - 3.42 * blend - winter.value * (1 - blend) * 0.86
   sun.color.setHex(0xfff7ed).lerp(morningSun, morning * 0.45).lerp(noonSun, noon * 0.18).lerp(goldenSun, golden).lerp(nightSun, blend)
-  hemi.intensity = 1.42 - 0.2 * golden + 0.18 * blend + winter.value * 0.26
-  hemi.color.setHex(0xb8d6f5).lerp(goldenSky, golden).lerp(nightSky, blend)
+  bounce.update(hemi, golden, blend, winter.value)
   scene.environmentIntensity = 0.4 - 0.1 * blend - 0.055 * golden
   if (blend > 0 && y >= -0.15) {
     const glow = blend * terraceGlow(x, z)
     hemi.color.lerp(indoorWhite, 0.83 * glow)
+    hemi.groundColor.lerp(warmPaving, 0.42 * glow)
     hemi.intensity += 0.88 * glow
     scene.environmentIntensity += 0.16 * glow
   }
@@ -304,6 +314,7 @@ export function sunlight(x, y, z) {
     const yard = 68 - Math.hypot(u.x - 88, u.z - 97)
     const warmth = blend * clamp(Math.max(edge, yard) / 45, 0, 1)
     hemi.color.lerp(indoorWhite, 0.65 * warmth)
+    hemi.groundColor.lerp(warmPaving, 0.32 * warmth)
     hemi.intensity += 0.59 * warmth
     scene.environmentIntensity += 0.11 * warmth
   }
@@ -317,6 +328,7 @@ export function sunlight(x, y, z) {
     const k = Math.min(1, (-y - 0.66) * 0.53)
     hemi.intensity += k * (2.09 - hemi.intensity)
     hemi.color.lerp(indoorWhite, k)
+    hemi.groundColor.lerp(indoorWhite, 0.65 * k)
     sun.intensity += k * (0.62 - sun.intensity)
   }
   mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
@@ -334,12 +346,11 @@ const snowyFog = new T.Color(0x445574),
   morningSun = new T.Color(0xffd7a1),
   noonSun = new T.Color(0xfff7ed),
   goldenSun = new T.Color(0xffa45e),
-  goldenSky = new T.Color(0xffc18d),
   goldenFog = new T.Color(0xc98d72)
 const indoorWhite = new T.Color(0xfff2e8)
+const warmPaving = new T.Color(0xeac5a1)
 const nightFog = new T.Color(0x273752),
-  nightSun = new T.Color(0x92b3f0),
-  nightSky = new T.Color(0xc2d2ef)
+  nightSun = new T.Color(0x92b3f0)
 export const faces = [23, 40, 30, 12, 15, 43, 41, 20, 21, 34].map((n) => 'local-' + n)
 export const autos = [
   'electric-gt',

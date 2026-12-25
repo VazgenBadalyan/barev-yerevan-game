@@ -1,6 +1,10 @@
 import { CSMShader } from 'three/addons/csm/CSMShader.js'
 
-const historyGuard = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == CSM_CASCADES'
+// Some materials run the same callback in scenes without cascade shadows.
+// Test for the define before evaluating it in a numeric expression.
+const historyGuard = `#if defined( USE_SHADOWMAP ) && defined( CSM_CASCADES )
+  #if NUM_DIR_LIGHT_SHADOWS == CSM_CASCADES`
+const historyEnd = '#endif\n#endif'
 const coordinate = 'varying vec4 cityPreviousShadowCoord[CSM_CASCADES];'
 const comparison = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )'
 const applyShadow = `directLight.color *= ( directLight.visible && receiveShadow ) ? ${comparison} : 1.0;`
@@ -12,7 +16,7 @@ const lights = CSMShader.lights_fragment_begin.replaceAll(applyShadow, `
         float previous = getShadow( cityPreviousShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, cityPreviousShadowCoord[ i ] );
         visibility = mix( previous, visibility, cityShadowBlend[ i ] );
       }
-    #endif
+    ${historyEnd}
     directLight.color *= visibility;
   }
 `)
@@ -24,7 +28,7 @@ export function addSunShadowHistory(shader) {
       ${historyGuard}
         uniform mat4 cityPreviousShadowMatrix[CSM_CASCADES];
         ${coordinate}
-      #endif
+      ${historyEnd}
     `)
     .replace('#include <shadowmap_vertex>', `
       #include <shadowmap_vertex>
@@ -33,7 +37,7 @@ export function addSunShadowHistory(shader) {
           vec4 receiver = worldPosition + vec4( shadowWorldNormal * directionalLightShadows[cascade].shadowNormalBias, 0.0 );
           cityPreviousShadowCoord[cascade] = cityPreviousShadowMatrix[cascade] * receiver;
         }
-      #endif
+      ${historyEnd}
     `)
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <shadowmap_pars_fragment>', `
@@ -42,7 +46,7 @@ export function addSunShadowHistory(shader) {
         uniform sampler2D cityPreviousShadowMap[CSM_CASCADES];
         uniform float cityShadowBlend[CSM_CASCADES];
         ${coordinate}
-      #endif
+      ${historyEnd}
     `)
     .replace('#include <lights_fragment_begin>', lights)
 }
