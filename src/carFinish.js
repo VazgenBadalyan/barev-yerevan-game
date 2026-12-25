@@ -10,10 +10,20 @@ export function shineOf(map, night) {
   painted = map
   street.night = night
 }
-const share = (shader) => {
+// Strength and extra texture blur for the painted building reflections.
+const skylineFinish = {
+  paint: { value: new T.Vector2(0.45, 1.1) },
+  glass: { value: new T.Vector2(0.58, 0.8) },
+}
+export function useSkylineFinish(shader, surface) {
+  shader.uniforms.skylineFinish = skylineFinish[surface]
+  shader.fragmentShader = 'uniform vec2 skylineFinish;\n' + shader.fragmentShader
+}
+const share = (shader, surface) => {
   street.map.value ??= painted()
   shader.uniforms.streetLight = street.map
   shader.uniforms.night = street.night
+  useSkylineFinish(shader, surface)
 }
 const mirrored = `
   vec3 toEye=normalize(vViewPosition);
@@ -23,7 +33,7 @@ const mirrored = `
 export function finish(extra = {}) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, ...extra })
   m.onBeforeCompile = (shader) => {
-    share(shader)
+    share(shader, 'paint')
     shader.vertexShader =
       'attribute vec3 finish; varying vec3 vFinish; varying vec3 vCar;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCar=position; vFinish=finish;')
@@ -50,7 +60,7 @@ export function finish(extra = {}) {
           '#include <opaque_fragment>',
           `${mirrored}
           float polish=1.-roughnessFactor;
-          vec3 town=texture2D(streetLight,vec2(equirectUv(bounce).x,clamp(bounce.y*.83+.33,0.,1.)),mix(1.8,3.8,roughnessFactor)).rgb*mix(1.,.18,night);
+          vec3 town=texture2D(streetLight,vec2(equirectUv(bounce).x,clamp(bounce.y*.83+.33,0.,1.)),mix(1.8,3.8,roughnessFactor)+skylineFinish.y).rgb*mix(1.,.18,night)*skylineFinish.x;
           if(lacquer>.5){
             // Panels that lean down see the road, those that lean up see the sky.
             outgoingLight*=mix(vec3(.6,.6,.62),vec3(1.),smoothstep(.3,.95,vCar.y));
@@ -74,14 +84,14 @@ export function clearGlass() {
     metalness: 0,
   })
   panes.onBeforeCompile = (shader) => {
-    share(shader)
+    share(shader, 'glass')
     shader.fragmentShader =
       'uniform sampler2D streetLight; uniform float night;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `${mirrored}
         rimmed*=rimmed;
-        vec3 town=texture2D(streetLight,vec2(equirectUv(bounce).x,clamp(bounce.y*.94+.126,0.,1.)),1.4).rgb*mix(1.,.19,night);
+        vec3 town=texture2D(streetLight,vec2(equirectUv(bounce).x,clamp(bounce.y*.94+.126,0.,1.)),1.4+skylineFinish.y).rgb*mix(1.,.19,night)*skylineFinish.x;
         float cover=min(1.,diffuseColor.a+.62*rimmed);
         outgoingLight=(reflectedLight.directSpecular+reflectedLight.indirectSpecular*.6+diffuseColor.rgb*.03+town*(.09+.6*rimmed))/max(cover,.2);
         diffuseColor.a=cover;

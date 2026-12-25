@@ -810,12 +810,12 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
         if (o.material.transmission) o.material.transmission = 0
         headlamps.push(o.material)
       } else if (/glass/.test(m.name)) o.material = tintedGlass()
-      else if (/paint/.test(m.name) && paintColor && !m.name.includes('rim')) {
+      else if (/paint/.test(m.name) && !m.name.includes('rim')) {
         o.material = m.clone()
-        o.material.map = null
-        o.material.color.set(paintColor)
-        o.material.roughness = 0.22
-        o.material.metalness = 0.36
+        if (paintColor) {
+          o.material.map = null
+          o.material.color.set(paintColor)
+        }
         bodyFinish(o)
       } else if (/lamp_red|light_rear|lens_rear|lens_red/.test(m.name)) {
         o.material = m.clone()

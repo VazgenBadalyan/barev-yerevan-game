@@ -3,6 +3,7 @@ import { mesh, paint, std, PI, models, autos } from './engine.js'
 import { evening } from './squareShow.js'
 import { rearTrim } from './coachwork.js'
 import { trafficModel, trafficGeometry } from './trafficGeometry.js'
+import { useSkylineFinish } from './carFinish.js'
 export { neighborhoodCars } from './parkingPlan.js'
 
 // Rear and front bumper offsets measured in the local space of each model.
@@ -187,12 +188,19 @@ function skyline() {
 
 let glass, reflection
 export const cityReflection = () => (reflection ??= skyline())
+const paintFinish = { roughness: 0.30, metalness: 0.28 }
 
 // Keep highlights in world space and the rocker-panel shading in model
 // space. A taxi's paint pass runs before adding its door artwork.
 export function bodyFinish(o) {
   const local = o.matrixWorld.clone()
+  Object.assign(o.material, paintFinish)
+  if (o.material.isMeshPhysicalMaterial) {
+    o.material.clearcoat = Math.min(o.material.clearcoat, 0.42)
+    o.material.clearcoatRoughness = Math.max(o.material.clearcoatRoughness, 0.26)
+  }
   o.material.onBeforeCompile = (shader) => {
+    useSkylineFinish(shader, 'paint')
     shader.uniforms.toCar = { value: local }
     shader.uniforms.streetLight = { value: cityReflection() }
     shader.uniforms.night = evening
@@ -209,11 +217,11 @@ export function bodyFinish(o) {
         `
       vec3 eye=normalize(vViewPosition);
       vec3 r=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-      vec3 tint=texture2D(streetLight,vec2(equirectUv(r).x,clamp(r.y*.83+.33,0.,1.)),2.4).rgb;
+      vec3 tint=texture2D(streetLight,vec2(equirectUv(r).x,clamp(r.y*.83+.33,0.,1.)),2.4+skylineFinish.y).rgb;
       float edge=1.-max(0.,dot(eye,normal));
       float shade=smoothstep(.29,1.28,panelY);
       outgoingLight*=mix(vec3(.54,.56,.61),vec3(1.),shade);
-      outgoingLight+=tint*(.048+.28*edge*edge)*mix(1.,.18,night);
+      outgoingLight+=tint*(.048+.28*edge*edge)*mix(1.,.18,night)*skylineFinish.x;
       #include <opaque_fragment>
     `,
       )
@@ -222,8 +230,9 @@ export function bodyFinish(o) {
 
 export function tintedGlass() {
   if (glass) return glass
-  glass = std(0x233348, { metalness: 0.48, roughness: 0.15, side: T.DoubleSide })
+  glass = std(0x233348, { metalness: 0.38, roughness: 0.22, side: T.DoubleSide })
   glass.onBeforeCompile = (shader) => {
+    useSkylineFinish(shader, 'glass')
     shader.uniforms.streetLight = { value: cityReflection() }
     shader.uniforms.night = evening
     shader.fragmentShader =
@@ -234,9 +243,9 @@ export function tintedGlass() {
       vec3 eye=normalize(vViewPosition);
       vec3 reflected=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
       vec2 skylineUV=vec2(equirectUv(reflected).x,clamp(reflected.y*.94+.126,0.,1.));
-      vec3 windows=texture2D(streetLight,skylineUV,1.75).rgb;
+      vec3 windows=texture2D(streetLight,skylineUV,1.75+skylineFinish.y).rgb;
       float glint=1.-clamp(dot(normal,eye),0.,1.);
-      outgoingLight+=windows*(.094+.27*glint*glint)*mix(1.,.19,night);
+      outgoingLight+=windows*(.094+.27*glint*glint)*mix(1.,.19,night)*skylineFinish.x;
       #include <opaque_fragment>
     `,
       )
@@ -255,7 +264,7 @@ export function trafficCar(i, color, cab, brake, headlamps) {
     if (part === 'trim') {
       m = trim ??= std(0xffffff, { vertexColors: true, metalness: 0.32, roughness: 0.38, side: T.DoubleSide })
     } else if (part === 'paint') {
-      m = std(color ?? 0xf0f0f0, { roughness: 0.22, metalness: 0.36, envMapIntensity: 2.3 })
+      m = std(color ?? 0xf0f0f0, paintFinish)
       m.name = 'paint_traffic'
     } else {
       m = std(0xffffff, { vertexColors: true, metalness: 0.2, roughness: 0.26 })
