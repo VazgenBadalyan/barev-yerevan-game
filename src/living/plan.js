@@ -225,9 +225,9 @@ export function furnish(i, j, wood, boxes, poles) {
     drop(poles, (p) => gone.includes(p))
   }
   for (const t of trees.get(i * 2000 + j) ?? []) wood.push([...t])
-  for (const [x, z, angle] of lamps.get(i * 2000 + j) ?? []) {
+  for (const [x, z, angle, style] of lamps.get(i * 2000 + j) ?? []) {
     poles.push({ x, z })
-    lanterns(boxes, x, z, angle)
+    if (style !== 'wheel') lanterns(boxes, x, z, angle)
   }
 }
 // ?living=0 switches everything off, ?living=<name> loads one stretch only.

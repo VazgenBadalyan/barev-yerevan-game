@@ -383,11 +383,37 @@ export class Spot {
     clumps(56, h * 0.09, CAST, 200)
     clumps(58, h * 0.125, FAR, 300)
   }
-  // The black three-armed post of the old centre, with its light at night.
-  lantern({ x = 0, z = 0, turn = 0 } = {}) {
+  // The black posts of the old centre, with their light at night. "arms" has three
+  // upright lamps. "wheel" has an iron ring with lamps that hang from it, one in each
+  // direction of "lamps": 0 to the right, 3 to the street, 6 to the left, 9 to the house.
+  lantern({ x = 0, z = 0, turn = 0, style = 'arms', lamps = [0, 3, 6, 9] } = {}) {
+    if (!['arms', 'wheel'].includes(style)) throw new Error('Unknown lantern "' + style + '"')
     const s = this.spot(x, z, turn)
-    this.kit.lanterns.push([s.X, s.Z, -s.look * rad])
+    this.kit.lanterns.push([s.X, s.Z, -s.look * rad, style])
     s.solid({ w: 0.42, d: 0.42, h: 4, name: 'lantern' })
+    if (style !== 'wheel' || this.kit.pen.dry) return
+    s.box({ z: -0.24, w: 0.48, h: 0.66, d: 0.48, tone: 'iron', faces: 'flrkt' })
+    // [height, radius below, radius above, length]
+    for (const [y, r, top, h] of [[0.66, 0.23, 0.19, 0.5], [1.16, 0.16, 0.12, 0.9], [2.06, 0.15, 0.15, 0.08], [2.14, 0.1, 0.08, 3.8], [5.94, 0.12, 0.12, 0.16], [6.1, 0.07, 0.06, 0.85]]) s.post({ y, r, top, h, tone: 'iron', sides: 8 })
+    const iron = { sides: 4, tone: 'iron', kind: 'paint', level: MIDDLE },
+      at = (i, r, y) => [Math.cos((i * Math.PI) / 6) * r, y, Math.sin((i * Math.PI) / 6) * r]
+    for (let i = 0; i < 12; i++) {
+      for (const y of [6.18, 6.38]) s.limb(at(i, 0.56, y), at(i + 1, 0.56, y), 0.045, 0.045, iron)
+      if (i % 2) s.limb(at(i, 0.56, 6.18), at(i, 0.56, 6.38), 0.025, 0.025, { ...iron, level: NEAR })
+      if (i % 3 === 0) s.limb(at(i, 0.05, 6.28), at(i, 0.56, 6.28), 0.03, 0.03, iron)
+    }
+    for (const i of lamps) {
+      s.limb(at(i, 0.4, 6.4), at(i, 1.02, 6.95), 0.04, 0.03, iron)
+      const [x, , z] = at(i, 0.98, 0)
+      s.limb([x, 6.5, z], [x, 6.92, z], 0.015, 0.015, iron)
+      s.post({ x, z, y: 6.28, r: 0.27, top: 0.05, h: 0.24, tone: 'iron', level: MIDDLE })
+      s.post({ x, z, y: 5.68, r: 0.12, top: 0.23, h: 0.6, tone: 0xeedfb8, kind: 'glow', level: MIDDLE })
+      s.post({ x, z, y: 5.64, r: 0.13, h: 0.05, tone: 'iron', level: NEAR })
+      for (let k = 0; k < 6; k++) {
+        const [c, d] = [Math.sin((k * Math.PI) / 3), Math.cos((k * Math.PI) / 3)]
+        s.limb([x + c * 0.125, 5.68, z + d * 0.125], [x + c * 0.235, 6.29, z + d * 0.235], 0.014, 0.014, { ...iron, sides: 3, level: NEAR })
+      }
+    }
   }
   // A lit poster box on a foot, the same on both sides.
   advert({ x = 0, z = 0, turn = 0, text = 'ԵՐԵՎԱՆ', small = '', bg = 'wine', fg = '#f6ead2' } = {}) {
@@ -532,6 +558,10 @@ export class Wall extends Spot {
         if (p.out > 0) {
           this.side(q.l, lo, hi, 0, p.out, 1, p.tone, o)
           this.side(q.r, lo, hi, 0, p.out, -1, p.tone, o)
+          // Above and below as well, or one looks through behind the panel.
+          const deep = { kind: 'plaster', level: MIDDLE }
+          if (q.lo > p.lo) this.quad([[q.l, q.lo, p.out], [q.r, q.lo, p.out], [q.r, q.lo, 0], [q.l, q.lo, 0]], p.tone, deep)
+          if (!q.arch && q.hi < p.hi) this.quad([[q.l, q.hi, 0], [q.r, q.hi, 0], [q.r, q.hi, p.out], [q.l, q.hi, p.out]], p.tone, { ...deep, shade: 0.7 })
         }
         if (q.arch && q.hi <= p.hi + 0.01) this.arch(q, p)
       }

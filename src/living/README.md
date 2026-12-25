@@ -176,7 +176,7 @@ They work on both kinds of `at`. x and z are the middle of the part.
 | `bush` | `r (0.5), h, tone` |
 | `bed` | `w, d (1.2), plants ('flowers'): flowers shrubs grass, kerb ('basalt') or null, tone` |
 | `planter` | `w (1), d (0.45), h (0.5), tone` |
-| `lantern` | the black three-armed Yerevan post, lit at night |
+| `lantern` | black Yerevan post, lit at night: `style ('arms'): arms wheel`. `wheel` is the old one of lower Abovyan, an iron ring with hanging lamps, `lamps ([0, 3, 6, 9])`: 0 right, 3 street, 6 left, 9 house |
 | `advert` | lit poster box: `text, small, bg, fg` |
 | `bench`, `bin` | `tone` |
 | `terrace` | tables with two chairs each: `columns (2), rows (1), gap (2.6), umbrella ('lime') or null, top, chair` |

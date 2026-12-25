@@ -175,6 +175,19 @@ test('Cleared strips lose trees, lamps and benches, but never the kerb', () => {
   // The new lantern is made of the usual boxes, so it glows at night like the rest.
   assert.ok(boxes.length > 25)
 })
+test('A wheel lantern gives light like the others but draws its own post', () => {
+  const x = -5964,
+    z = 3317
+  const s = plan.survey('wheel', { places: [{ spot: [x, z] }], build: (g) => g.lantern({ style: 'wheel' }) }, net)
+  assert.throws(() => plan.survey('wrong', { places: [{ spot: [x, z] }], build: (g) => g.lantern({ style: 'moon' }) }, net), /Unknown lantern/)
+  assert.equal(s.solids.filter((q) => q.living === 'lantern').length, 1)
+  plan.accept(s)
+  const boxes = [],
+    poles = []
+  plan.furnish(Math.floor(x / size), Math.floor(z / size), [], boxes, poles)
+  assert.equal(poles.length, 1)
+  assert.equal(boxes.length, 0)
+})
 test('Only strips that ask for it are paved, without a mark on the next picture', () => {
   const strip = { from: [-6380, 3300], to: [-6340, 3300], width: 6 },
     places = [{ spot: [-6364, 3317] }],
