@@ -19,6 +19,7 @@ import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
 import * as T from 'three'
+import { Sky } from 'three/addons/objects/Sky.js'
 import './quickGeometry.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
@@ -169,6 +170,19 @@ export const textures = {},
   mat = {}
 const sun = new T.DirectionalLight(0xffdfa5, 3.8)
 const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
+const skyDome = new Sky()
+skyDome.scale.setScalar(100000)
+skyDome.material.uniforms.turbidity.value = 3.4
+skyDome.material.uniforms.rayleigh.value = 2.1
+skyDome.material.uniforms.mieCoefficient.value = 0.006
+skyDome.material.uniforms.mieDirectionalG.value = 0.82
+skyDome.material.uniforms.cityExposure = { value: 1.18 }
+skyDome.material.uniforms.citySkyAlpha = { value: 0.42 }
+skyDome.material.fragmentShader = skyDome.material.fragmentShader
+  .replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG;\n\t\tuniform float cityExposure;\n\t\tuniform float citySkyAlpha;')
+  .replace('vec4( retColor, 1.0 )', 'vec4( retColor * cityExposure, citySkyAlpha )')
+skyDome.material.transparent = true
+skyDome.material.needsUpdate = true
 sun.castShadow = true
 sun.shadow.mapSize.set(shadowSize, shadowSize)
 Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, near: 1, far: 260 })
@@ -189,7 +203,7 @@ export function finer(dt) {
   // A phone draws them only now and then, see phoneScenery.js.
   sun.shadow.autoUpdate = !phone
 }
-scene.add(sun, sun.target, hemi)
+scene.add(skyDome, sun, sun.target, hemi)
 if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value > 0)
 scene.fog = new T.FogExp2(0xdccfca, 0.00297)
 export function sunlight(x, y, z) {
@@ -211,17 +225,36 @@ export function sunlight(x, y, z) {
   const k = square ? 1.96 : 1
   sun.target.position.set(a, y, b)
   const { morning, noon } = daylight
-  sun.position.set(
-    a + (-76 + 166 * morning + 58 * noon) * k,
-    y + (87 - 17 * morning + 26 * noon) * k,
-    b + (53 - 31 * morning - 9 * noon) * k,
-  )
+  // Yerevan's sun travels east to west across the southern sky. Its position
+  // follows the game's clock; the seasonal toggle shifts the winter sun lower.
+  const latitude = (40.18 * PI) / 180
+  const declination = (winter.value ? -23.44 : 23.44) * PI / 180
+  const hourAngle = ((daylight.minutes / 60 - 12.33) * PI) / 12
+  const east = -Math.cos(declination) * Math.sin(hourAngle)
+  const south = Math.sin(latitude) * Math.cos(declination) * Math.cos(hourAngle) - Math.cos(latitude) * Math.sin(declination)
+  const solarAltitude = Math.sin(latitude) * Math.sin(declination) + Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle)
+  const skySun = skyDome.material.uniforms.sunPosition.value
+  skySun.set(east, solarAltitude, south).normalize().multiplyScalar(450000)
+  const altitude = Math.max(0.12, solarAltitude)
+  const horizontal = Math.sqrt(east * east + south * south)
+  const reach = 108 * k
+  const skyReach = Math.sqrt(1 - altitude * altitude) * reach
+  sun.position.set(a + (east / horizontal) * skyReach, y + altitude * reach, b + (south / horizontal) * skyReach)
   const blend = evening.value
-  sun.intensity = 3.8 - 3.29 * blend - winter.value * (1 - blend) * 0.86
-  sun.color.setHex(0xffdfa5).lerp(morningSun, morning).lerp(noonSun, noon).lerp(nightSun, blend)
-  hemi.intensity = 1.55 + 0.035 * blend + winter.value * 0.26
-  hemi.color.setHex(0xc5dfff).lerp(nightSky, blend)
-  scene.environmentIntensity = 0.38 - 0.085 * blend
+  const hour = daylight.minutes / 60
+  const ramp = (from, to, value) => {
+    const t = clamp((value - from) / (to - from), 0, 1)
+    return t * t * (3 - 2 * t)
+  }
+  const dawn = ramp(5.1, 7.2, hour) * (1 - ramp(8.1, 10.2, hour))
+  const dusk = ramp(15.9, 18.1, hour) * (1 - ramp(19.3, 20.8, hour))
+  const golden = Math.max(dawn, dusk)
+  skyDome.material.uniforms.turbidity.value = 3.4 + 1.4 * golden + 0.7 * winter.value
+  sun.intensity = 4.05 - 0.72 * golden - 3.42 * blend - winter.value * (1 - blend) * 0.86
+  sun.color.setHex(0xfff7ed).lerp(morningSun, morning * 0.45).lerp(noonSun, noon * 0.18).lerp(goldenSun, golden).lerp(nightSun, blend)
+  hemi.intensity = 1.42 - 0.2 * golden + 0.18 * blend + winter.value * 0.26
+  hemi.color.setHex(0xb8d6f5).lerp(goldenSky, golden).lerp(nightSky, blend)
+  scene.environmentIntensity = 0.4 - 0.1 * blend - 0.055 * golden
   if (blend > 0 && y >= -0.15) {
     const glow = blend * terraceGlow(x, z)
     hemi.color.lerp(indoorWhite, 0.83 * glow)
@@ -240,9 +273,11 @@ export function sunlight(x, y, z) {
     scene.environmentIntensity += 0.11 * warmth
   }
   scene.backgroundIntensity = winter.value
-    ? 0.84 * (1 - blend) ** 2 + 0.067
-    : 1.18 * (1 - blend) + 0.054 * blend
-  scene.fog.color.setHex(winter.value ? 0xd7e2f2 : 0xdccfca).lerp(winter.value ? snowyFog : nightFog, blend)
+    ? 0.84 * (1 - blend) ** 2 + 0.067 - 0.12 * golden
+    : 1.18 * (1 - blend) + 0.054 * blend - 0.16 * golden
+  skyDome.material.uniforms.cityExposure.value = scene.backgroundIntensity
+  skyDome.material.uniforms.citySkyAlpha.value = Math.min(0.98, 0.15 + 0.45 * golden + 0.55 * blend)
+  scene.fog.color.setHex(winter.value ? 0xd7e2f2 : 0xdccfca).lerp(goldenFog, golden).lerp(winter.value ? snowyFog : nightFog, blend)
   if (y < -0.66 && z > 3093 && z < 3523 && x > -6060 && x < -5996) {
     const k = Math.min(1, (-y - 0.66) * 0.53)
     hemi.intensity += k * (2.09 - hemi.intensity)
@@ -252,8 +287,11 @@ export function sunlight(x, y, z) {
   mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
 }
 const snowyFog = new T.Color(0x445574),
-  morningSun = new T.Color(0xffecd8),
-  noonSun = new T.Color(0xfff7ed)
+  morningSun = new T.Color(0xffd7a1),
+  noonSun = new T.Color(0xfff7ed),
+  goldenSun = new T.Color(0xffa45e),
+  goldenSky = new T.Color(0xffc18d),
+  goldenFog = new T.Color(0xc98d72)
 const indoorWhite = new T.Color(0xfff2e8)
 const nightFog = new T.Color(0x273752),
   nightSun = new T.Color(0x92b3f0),
