@@ -138,7 +138,7 @@ export const pushkin = [
     'Pushkin 38',
     'Պուշկինի 38',
     pose(place(-160.632, 296.909, 0.773), 0, 0, 0.205),
-    'Look up at the three green balconies',
+    'Look for the green door under the balconies',
     ['38 Pushkin'],
   ),
   innerWalk,
