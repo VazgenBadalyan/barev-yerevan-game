@@ -436,7 +436,7 @@ function materials() {
     retailers.get(id).push({ x: east + u / 10, z: south + v / 10, nx, nz, w, x0: line[12], z0: line[13] })
   }
   shared = {
-    stone: masonry(),
+    stone: masonry(1),
     signStart,
     komitasStart: titles.length - komitasSigns.length,
     signs: std(0xffffff, { map: atlas, side: T.DoubleSide }),

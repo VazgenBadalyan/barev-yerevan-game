@@ -12,7 +12,7 @@ const rose = 0,
   cream = 1
 const white = 0xffffff
 const clampTint = 0xebe0d5
-export function masonry() {
+export function masonry(calm = 0) {
   const material = std(white, {
     map: textures.republic,
     vertexColors: true,
@@ -21,6 +21,7 @@ export function masonry() {
   })
   material.onBeforeCompile = (s) => {
     s.uniforms.dusk = evening
+    s.uniforms.calm = { value: calm }
     s.uniforms.kondStone = { value: oldMasonry() }
     s.uniforms.retail = { value: textures.shops }
     s.vertexShader =
@@ -30,7 +31,7 @@ export function masonry() {
         '#include <begin_vertex>\nsurfaceType=patchID;civic=position;',
       )
     s.fragmentShader =
-      'uniform sampler2D kondStone, retail; uniform float dusk; varying vec3 civic; varying float surfaceType;\n' +
+      'uniform sampler2D kondStone, retail; uniform float dusk, calm; varying vec3 civic; varying float surfaceType;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -138,6 +139,9 @@ export function masonry() {
         sampled=vec3(.19+mix(street,.146,building*(1.-smoothstep(35.,36.,hit.y))));
         totalEmissiveRadiance+=vColor.rgb*sampled*(.38+.23*dusk);
       }
+      // The picture of the stone is itself orange. Ordinary houses take
+      // that out, so that a wall shows the colour written down for it, near and far.
+      if(kind<1.5)sampled*=mix(vec3(1.),kind<.5?vec3(.51,1.33,1.63):vec3(.78,1.05,1.49),calm);
       if(kind<1.5)sampled=mix(sampled,vec3(dot(sampled,vec3(.33))),kind<.5?.16:.07);
       diffuseColor.rgb*=sampled;
       // The fractional part of each window's atlas ID selects an occupied
