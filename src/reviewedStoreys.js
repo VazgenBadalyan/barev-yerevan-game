@@ -3,6 +3,12 @@
 const revisions = new Map([
   // Tumanyan 11/4. Low shop with a single glazed level below its gable.
   ['303598038,4547,5574', [2, 1, 3.76]],
+  // Tumanyan 21/1. Two tall floors of black tuff under an attic with dormers,
+  // Wikimedia Commons, Tumanyan Street 21-1 - 2021-12-03.jpg.
+  ['168367661,715,2022', [4, 2, 10.2]],
+  // Abovyan 31. Four floors of banded black tuff, measured against the shop doors,
+  // Wikimedia Commons, Աբովյան փողոց 31.
+  ['49770052,6492,-2768', [3, 4, 15.8]],
   // DomoPhoto 335695. Roof additions at 21 occupy only part of the frontage.
   ['218635810,-11620,7718', [9, 12, 39.73]],
   ['218635815,-11053,8689', [5, 4, 16.2]],
