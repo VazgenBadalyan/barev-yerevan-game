@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork, pins, distance, east, south } from '../src/streets.js'
 import { ground } from '../src/terrain.js'
-import { streetExtras } from '../src/shopPlan.js'
+import { dailySigns as streetExtras } from '../src/shopPlan.js'
 import { neighborhoodCars } from '../src/parkingPlan.js'
 import { addressGuide } from '../src/addressGuide.js'
 import shopWalks from '../src/shopWalks.json' with { type: 'json' }

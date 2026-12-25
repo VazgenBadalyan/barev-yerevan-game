@@ -417,6 +417,10 @@ The game includes the edited audio. To reproduce the edits with FFmpeg, run `nod
 
 The new ground floors in `src/living/streets/abovyan1.js` are original geometry, modelled after looking at two street views in Yandex Panoramas dated 2024. No picture and no data from Yandex is stored or distributed here. The street file says which parts were seen and which are guesses. Footprints and the shop Axis come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The kinds of two shops without a name, a cocktail bar and a beauty salon, follow [Overture Maps Foundation](https://overturemaps.org) places data: the first from [Foursquare](https://opensource.foursquare.com/places-notice-txt/) under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), the second from Meta under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). Shop names belong to their owners and only describe the street.
 
+## Shop names from open data
+
+84 of the shop and café names in the centre come from the [Overture Maps Foundation](https://overturemaps.org), places data accessed 25 December 2026, with data from [Meta](https://about.meta.com/) under the [Community Data License Agreement, Permissive 2.0](https://cdla.dev/permissive-2-0/). We picked places whose address or position agrees with a house in the game, shortened some names to what a sign would say, and chose window pictures, widths and colours ourselves. The fronts are not copies of the real ones. Overture's record id and the source stand in every row of `src/openPlaces.json`.
+
 ## Photographs behind the rebuilt houses
 
 The houses in `src/living/streets/` are original geometry and drawing. These photographs from [Wikimedia Commons](https://commons.wikimedia.org/) were looked at for shapes, colours and numbers of windows. None of them is part of the game. Each street file says what is a guess.

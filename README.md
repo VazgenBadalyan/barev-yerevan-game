@@ -95,4 +95,4 @@ It uses the few kilobytes in `src/counting.js` instead of PostHog's own script, 
 
 The code is under the [MIT licence](LICENSE). The map, music, photographs, models and artwork have their own terms. Read [ASSETS.md](ASSETS.md) before you reuse them, and see [CREDITS.md](CREDITS.md) for everyone whose work is in the game.
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The view of Ararat uses [a photograph by Serouj Ourishian](https://commons.wikimedia.org/wiki/File:Mount_Ararat_and_the_Yerevan_skyline_in_spring_from_the_Cascade.jpg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized, recoloured and blended into the scene.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Some shop names: Overture Maps Foundation, [overturemaps.org](https://overturemaps.org). The view of Ararat uses [a photograph by Serouj Ourishian](https://commons.wikimedia.org/wiki/File:Mount_Ararat_and_the_Yerevan_skyline_in_spring_from_the_Cascade.jpg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized, recoloured and blended into the scene.

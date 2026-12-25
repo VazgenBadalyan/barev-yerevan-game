@@ -6,6 +6,7 @@ The [MIT licence](LICENSE) covers the program code only. Everything else in the 
 | --- | --- | --- |
 | Map of Yerevan | `public/map/kentron.json`, plus outlines, shop names, paths and terrain data derived from it in `src/` and `tests/` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). If you publish a changed database, share it under the same licence. |
 | Some building outlines | 20 estimates in Noragyugh | Microsoft, [CDLA Permissive 2.0](CDLA-Permissive-2.0.txt) |
+| Some shop and café names | `src/openPlaces.json`, 84 names with their place, made by `tools/openPlaces.py` | Overture Maps Foundation, [overturemaps.org](https://overturemaps.org), places data accessed 25 December 2026. Data from [Meta](https://about.meta.com/), available under [CDLA Permissive 2.0](CDLA-Permissive-2.0.txt). We selected and shortened the names and placed the fronts ourselves. |
 | Terrain and roof surveys | Used to shape the hills and roofs | See the aerial surveys and elevation sources in the credits |
 | Music | `public/music/` | Mostly [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), including four dance recordings by T. Madoyan and Avetisyan Ani. The kanun and Kochari recordings are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The 1912 recording is in the public domain. The credits list each track. |
 | Voices | `public/voice/` | Synthesized speech with fictional lines, made for the game |
