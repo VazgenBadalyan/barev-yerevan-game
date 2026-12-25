@@ -1868,7 +1868,7 @@ function lookout(material, roofs) {
   const distant = new Map()
   const crowns = new Map()
   for (const b of streets.blocks) {
-    if (b.curb) continue
+    if (b.curb || b.custom) continue
     const a = b.pts[0]
     const { x, z } = hill.local(a.x, a.z)
     const nork = a.x > east - 312 && a.x < east + 2350 && a.z > south - 1070 && a.z < south + 1440

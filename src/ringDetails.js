@@ -1,5 +1,5 @@
 import { box, cone, cyl, orb } from './engine.js'
-import { khanBridge, porch } from './khanjyanBridge.js'
+import { khanBridge } from './khanjyanBridge.js'
 import { crossingSteel } from './bridgeSteel.js'
 import { Stone } from './stonework.js'
 import { plate, letters } from './stationBuildings.js'
@@ -71,10 +71,7 @@ export function ringDetails(build, stone) {
       0,
     )
   return [
-    entry(khanBridge, 'Խանջյանի հետիոտնային կամուրջ', (f) => {
-      crossingSteel(f)
-      plate(f, porch.center, 4.688, -10.352, 3.643, 0.381, 'Մ․ ԱԲԵՂՅԱՆ  •  3', '#274363')
-    }),
+    entry(khanBridge, 'Խանջյանի հետիոտնային կամուրջ', crossingSteel),
     entry(abovyanCourt, 'Խաչատուր Աբովյան', university),
     entry(messierGarden, 'Messier garden', garden),
     entry(karas, 'Կարաս', (f) => {

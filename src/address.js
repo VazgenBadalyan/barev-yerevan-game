@@ -55,8 +55,8 @@ export function key(text) {
     .toLowerCase()
     .replace(/\bbagramyan\b/g, 'baghramyan')
     .replace(/^(\d+[\d/]*[a-zա-ֆ]?)\s+(.+)$/u, '$2 $1')
-    .replace(/\b(street|avenue|avenu|st|ave|marshal|mesrop)\b|փողոց|պողոտա|մարշալ|մեսրոպ/gu, '')
-    .replace(/[ .\-]/g, '')
+    .replace(/\b(street|avenue|avenu|st|ave|marshal|mesrop|aghasi)\b|փողոց|պողոտա|մարշալ|մեսրոպ|աղասի/gu, '')
+    .replace(/[ .,\-]/g, '')
 }
 
 export function addressIndex(net) {

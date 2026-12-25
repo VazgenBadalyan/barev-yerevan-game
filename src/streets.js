@@ -138,7 +138,7 @@ import { church, churchId, cathedralWalls, statueBase, forecourt } from './cathe
 import { gorgeStops, riverHeights, diningHeights } from './argishtiPlan.js'
 import { barriers, banks, victory, riverFrame, onVictory, roadLevel } from './gorgePlan.js'
 import { monuments, museumHeights, museumStops } from './museumPlan.js'
-import { projects, westWing } from './kentronWorksPlan.js'
+import { khanjyan, projects, westWing } from './kentronWorksPlan.js'
 import { squarePatio, patioWalls } from './squarePatioPlan.js'
 import { hotelWing } from './kingPapPlan.js'
 import { amiryanWalls } from './amiryanPlan.js'
@@ -817,7 +817,9 @@ export function makeNetwork(data) {
         if (q.kind === 'bus_stop' && Math.hypot(q.x - x, q.z - z) < 0.35) q.shelter = b.id
     }
   }
-  for (const { id, top, pts } of projects) {
+  // Khanjyan 9/3 has an address, so the search needs it among the blocks.
+  blocks.push(khanjyan.block)
+  for (const { id, top, pts } of [...projects, khanjyan]) {
     if (id === westWing) continue
     const site = { top, y: 0, workSite: id }
     addTo(features, size, pts, 0, { type: 'block', pts, h: top, custom: true })
