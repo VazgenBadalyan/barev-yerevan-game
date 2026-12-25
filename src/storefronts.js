@@ -2,6 +2,7 @@ import { bakeryRow } from './moskovyanLane.js'
 import { shopAlignment } from './shopAlignment.js'
 import { streetSigns, streetExtras, archedDress } from './shopPlan.js'
 import { paintInteriors, shopColor, drawShop } from './dailyShops.js'
+import { shopTaken } from './living/plan.js'
 import { elevation } from './elevation.js'
 import * as T from 'three'
 import { paint, std, textures } from './engine.js'
@@ -15,6 +16,7 @@ export function shopBatches() {
   // At 34A the original shop pin gets its own grilles and two signboards.
   const signs = streetSigns(streets.data.shops).concat(streetExtras)
     .filter(([id]) => id !== 1193176060 && id !== 168367696 && id !== bakeryRow)
+    .filter((line) => !shopTaken(line))
   const offsetFromWall = shopAlignment(streets.blocks, signs)
   const paints = [
     ['#204a45', '#673e30', '#813227', '#273332'],

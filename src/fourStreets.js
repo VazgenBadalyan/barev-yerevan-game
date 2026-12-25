@@ -12,6 +12,7 @@ import { ringoWall, laneFlats } from './ringo.js'
 import { studioHouse, foldedHouse, highYard } from './sarianCourts.js'
 import { washId, washFace } from './saryanWash.js'
 import { stairFront } from './stairFront.js'
+import { isCovered } from './living/plan.js'
 
 const granite = 0x715e56,
   red = 0x9c4531,
@@ -203,6 +204,7 @@ export function yard(b, k, f, w, h, g, pattern) {
     for (let j = 0; j < floors; j++) {
       const type = rhythm[i],
         base = j * s
+      if (!j && isCovered(b, k, x + w / 2)) continue
       if (!j && type === 'd') {
         doors(f, x, g(x), 2.4, 1.385, 0x493e36, 8)
         awning(f, x, 2.55, 1.97, 0.53, roof)

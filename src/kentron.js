@@ -95,6 +95,8 @@ import deghatanTrees from './deghatanTrees.json' with { type: 'json' }
 import kondGardens from './kondGardens.json' with { type: 'json' }
 import { elevation, touchesKond, touchesNoragyugh, touchesNork } from './elevation.js'
 import { shopBatches } from './storefronts.js'
+import { livingStreets } from './living/index.js'
+import { furnish, isTaken, paveLiving } from './living/plan.js'
 import { yard, inCourt, neighbourCourt, hill, arcadeBlock, onSteps } from './sites.js'
 import { streetArt } from './streetArt.js'
 import { swanLake } from './swanLake.js'
@@ -598,6 +600,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       paveNorth(c)
       pianoPaving(c)
     }
+    paveLiving(c)
     for (const [offset, color] of [
       [4.6, '#b8afa7'],
       [0.53, '#ebded0'],
@@ -1163,6 +1166,8 @@ function shell(items, material, roofs, group, far = false) {
           d = ring[(k + 1) % ring.length],
           l = distance(a, d)
         if (l < 0.05) continue
+        // A living street draws this wall itself. The far panorama keeps it.
+        if (!far && j < 0 && isTaken(b, k)) continue
         if (design || (fronts && b.footway?.openings.has(k))) {
           fronts.render(b, design ?? character(b), k, topY)
           continue
@@ -1784,6 +1789,7 @@ function treesAndLights(i, j, group, poles) {
     buildLane(lamps, stone, treesHere, poles, owns)
     boxes(group, stone, false, mat.wall)
   }
+  furnish(i, j, treesHere, lamps, poles)
   riverTrees(group, treesHere, random)
   firdusDetail(lamps, treesHere, poles, owns)
   sarmenKerb(lamps, poles, owns)
@@ -1975,6 +1981,7 @@ export async function centreWorld(pace) {
     roofs = roofCover()
   let panorama
   await pace(0.98)
+  const updateLiving = await livingStreets()
   const retail = shopBatches()
   const halos = streetHalos(scene)
   const tiles = new Map(),
@@ -2059,6 +2066,7 @@ export async function centreWorld(pace) {
       )
   }
   return (p, t) => {
+    updateLiving(p, tiles)
     underground(p, t)
     updatePlanters(p)
     updateDining(p, t)
