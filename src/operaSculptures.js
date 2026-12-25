@@ -1,54 +1,15 @@
 import * as T from 'three'
-import { box, orb, cyl, mesh, paint, std, decal, shade, PI, TAU, label } from './engine.js'
+import { scene, box, orb, cyl, mesh, solid, paint, std, decal, shade, warmUp, phone, PI, TAU, label } from './engine.js'
 import { monuments } from './museumPlan.js'
 import { sculptor } from './mashtotsMonument.js'
+import { tamanyanMonument } from './tamanyanMonument.js'
 const pair = [-1, 1],
   dark = 0x464844,
   granite = 0x79766e,
-  light = 0xb0ada3,
   metal = 0x514439
 const signature = (name, y, z, w) => decal(label(name, '#56504b', '#e9d3ad', 9), 0, y, z, w, w / 9)
-// The concentric plan is cut into a low stone tablet facing Moskovyan.
-// Ivory strokes form the ring boulevards and a second, angled grid.
-function tablet() {
-  const map = paint(768, 614, (c, w, h) => {
-    c.fillStyle = '#72716c'
-    c.fillRect(0, 0, w, h)
-    c.translate(w / 2, 248)
-    c.scale(1, 0.826)
-    c.strokeStyle = '#ead8ab'
-    c.lineWidth = 6
-    for (const r of [72, 147, 162, 236, 279]) {
-      c.beginPath()
-      c.arc(0, 0, r, 0.125 * PI, 2.03 * PI)
-      c.stroke()
-    }
-    for (let i = 0; i < 18; i++) {
-      const a = i * 2.4
-      c.beginPath()
-      c.moveTo(72 * Math.cos(a), 72 * Math.sin(a))
-      c.lineTo(318 * Math.cos(a), 318 * Math.sin(a))
-      c.stroke()
-    }
-    c.save()
-    c.rotate(-0.67)
-    for (let i = -3; i <= 3; i++)
-      for (let j of [0, 1]) {
-        c.rotate(PI / 2)
-        c.fillStyle = '#dfceaa'
-        c.fillRect(i * 49, -145, 5, 290)
-      }
-    c.restore()
-    c.fillStyle = '#f1dfb0'
-    c.textAlign = 'center'
-    c.font = 'bold 31px "Noto Sans Armenian"'
-    c.fillText('ԵՐԵՎԱՆ  •  1924', 0, 366)
-  })
-  box(granite, 0, 0.093, 3.921, 2.77, 0.204, 2.22)
-  decal(std(0xffffff, { map }), 0, 0.204, 3.921, 2.718, 2.168, 0, -PI / 2)
-}
 // Forecourt on the Moskovyan side of the Cascade. Keep the north-south
-// promenade and the tablet accessible from both crossings.
+// promenade and the city plan accessible from both crossings.
 function architectPlaza() {
   for (const side of pair) {
     for (let j = 0; j < 3; j++) {
@@ -77,7 +38,8 @@ function architectPlaza() {
       shade(x, 0.063, z, 2.6, 0.94)
     }
   }
-  for (const z of [7.1, 10.84, 14.58]) {
+  // The first cross band of the paving lies under the platform.
+  for (const z of [10.84, 14.58]) {
     box(granite, 0, 0.044, z, 21.24, 0.021, 0.158, null, 0, 0, 0, false)
     box(granite, 0, 0.049, z, 0.91, 0.019, 0.91, null, 0, PI / 4, 0, false)
     box(0xddd1bd, 0, 0.06, z, 0.573, 0.018, 0.573, null, 0, PI / 4, 0, false)
@@ -85,77 +47,7 @@ function architectPlaza() {
 }
 function tamanyan() {
   architectPlaza()
-
-  const grey = 0x908f89,
-    pale = 0xaba9a5
-  const { loft, face, limb, finish } = sculptor(grey, 0x696964, pale)
-  box(granite, 0, 0.086, 0, 8.35, 0.172, 4.97)
-  box(0xaaa69f, 0, 0.198, 0, 7.68, 0.062, 4.631)
-  // The architect leans on the long slab, arms braced to either side.
-  for (const s of pair) {
-    box(grey, s * 2.799, 1.111, 0.253, 1.052, 1.778, 1.763)
-    box(0x656560, s * 2.799, 1.111, 1.143, 0.058, 1.739, 0.055)
-    orb(light, s * 0.642, 0.48, -0.139, 0.757, 0.61, 1.566)
-  }
-  loft(
-    [
-      [0, 0.253, -0.433, 1.157, 0.626],
-      [0, 0.606, -0.551, 1.204, 0.612],
-      [0, 2.74, -0.482, 1.065, 0.649],
-      [0, 3.539, -0.36, 0.858, 0.616],
-      [0, 4.327, -0.136, 0.843, 0.537],
-      [0, 4.599, 0.078, 0.497, 0.372],
-      [0, 4.748, 0.216, 0.284, 0.294],
-    ],
-    0.076,
-  )
-  for (const s of pair) {
-    loft(
-      [
-        [s * 2.14, 3.027, 0.48, 0.516, 0.429],
-        [s * 1.852, 3.213, 0.356, 0.408, 0.418],
-        [s * 1.455, 3.782, 0.065, 0.426, 0.475],
-        [s * 1.014, 4.456, -0.04, 0.439, 0.554],
-        [s * 0.618, 4.784, 0.092, 0.36, 0.49],
-        [s * 0.351, 4.913, 0.19, 0.206, 0.331],
-      ],
-      0.024,
-    )
-    limb(pale, [s * 1.979, 3.134, 0.634], [s * 2.684, 3.124, 0.904], 0.273, 0.303)
-    for (let i = 0; i < 4; i++)
-      limb(
-        pale,
-        [s * (2.225 + i * 0.113), 3.082, 0.745],
-        [s * (2.258 + i * 0.114), 3.063, 1.122],
-        0.094,
-        0.098,
-      )
-    limb(0x66645e, [s * 0.272, 4.702, 0.651], [s * 0.685, 3.606, 0.456], 0.166, 0.172)
-  }
-  face(0, 5.127, 0.708, 0.972, -0.014, true, 0.367)
-  // The two tucked lapels and the vertical coat folds frame the tablet.
-  for (const s of pair) {
-    limb(0x53514c, [s * 0.165, 4.551, 0.886], [s * 0.432, 3.044, 0.84], 0.091, 0.115)
-    for (let k = 1; k <= 3; k++)
-      limb(0x74716d, [s * k * 0.231, 0.315, 0.146], [s * k * 0.192, 1.99, 0.089], 0.076, 0.088)
-  }
-  box(grey, 0, 2.512, 0.453, 5.896, 1.076, 1.744)
-  box(0x797874, 0, 2.946, 0.441, 5.928, 0.086, 1.762)
-  // A subtle speckle breaks up the cut granite of the wide front face.
-  const grain = paint(1024, 184, (c, w, h) => {
-    c.fillStyle = '#908f89'
-    c.fillRect(0, 0, w, h)
-    let seed = 48
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    for (let i = 0; i < 47000; i++) {
-      c.fillStyle = rand() < 0.5 ? 'rgba(15,15,12,.13)' : 'rgba(255,255,252,.19)'
-      c.fillRect(rand() * w, rand() * h, rand() * 2.84, rand() * 2.84)
-    }
-  })
-  decal(std(0xffffff, { map: grain }), 0, 2.51, 1.328, 5.874, 1.046)
-  finish('Ալեքսանդր Թամանյան')
-  tablet()
-  shade(0, 0.016, 0, 9.23, 5.881)
+  tamanyanMonument({ scene, mesh, solid, paint, std, shade, warmUp, phone })
 }
 // The low circular island is small enough to clear the nearest turning
 // lanes. Only the stone plinth is a rigid collision object.

@@ -1,19 +1,38 @@
 import { frame } from './sites.js'
 
-// OSM node 614334689, 44.5155787 E, 40.1840540 N.
-// The front faces the southern approach, with the water behind the sculpture.
-export const pianoSite = frame(-6000 + 49.28, 3000 + 105.04, -0.187)
+// OSM node 614334689, 44.5155787 E, 40.1840540 N, lies between the pianist and
+// the leg of the piano. The piano runs from the lake to the street, its open
+// side looks west over the lawn. The turn comes from what stands behind the
+// monument in the photographs.
+export const pianoSite = frame(-6000 + 49.28, 3000 + 105.04, 1.33)
+// Half widths. Nobody can stand on the slab: the game knows no floor there, so
+// its edge stops a jump as well.
+export const guard = 1.9
+const block = (x, z, w, d, angle = 0, top = guard) => ({ x, z, w, d, angle, y: 0, top })
 export const pianoBase = [
-  { x: -0.36, z: -0.06, w: 2.04, d: 1.18, y: 0, top: 0.434 },
-  { x: -0.94, z: -0.48, w: 0.621, d: 0.534, y: 0, top: 2.731 },
-  { x: 0.37, z: 0.261, w: 1.311, d: 0.658, y: 0, top: 1.276 },
-  { x: 2.11, z: 0.638, w: 0.458, d: 0.472, y: 0, top: 1.32 },
+  block(-0.84, -0.755, 2.2, 0.6, -0.228), // the high back edge
+  block(-2.8, 0.95, 0.33, 1.18),
+  block(-2.15, 0.75, 0.36, 0.93),
+  block(-1.5, 0.48, 0.34, 0.88),
+  block(1.72, -1.05, 0.5, 0.62),
+  block(1.39, -0.285, 3.01, 0.865), // the piano
+  block(-1, 0.4, 0.6, 0.42),
+  block(3.45, 0.75, 1, 0.28),
+  block(4.52, -0.15, 0.3, 0.7),
+  block(4.3, -0.2, 0.42, 0.42, -0.3), // the plate under the leg
+  block(-2.55, 0.05, 0.75, 0.75, 0, 2.75), // the pianist, his coat and the raised arm
+  block(-3.6, 0.45, 0.5, 0.45, 0, 3.3),
+  block(-3.7, -0.22, 0.52, 0.3, 0, 2),
+  block(-3.33, -4.26, 0.13, 0.13, 0, 7), // the lamp post with the painted keys
 ]
-// Aim at the bronze, leaving the curved piano and the lake in frame.
+export const pianoPost = { x: -3.33, z: -4.26, side: 0.21, height: 7 }
+// Look over the slab, so that the pianist stands free to the left of the walker.
+const eye = [-0.9, 5.3],
+  slab = [-0.3, 0]
 const view = {
-  ...pianoSite.world(0.86, 4.68),
-  yaw: pianoSite.angle - Math.atan2(0.86 + 1.312, 4.68),
-  pitch: -0.059,
+  ...pianoSite.world(...eye),
+  yaw: pianoSite.angle - Math.atan2(eye[0] - slab[0], eye[1] - slab[1]),
+  pitch: -0.03,
   visit: true,
 }
 export const arnoStop = {
@@ -42,36 +61,46 @@ export const arnoStop = {
 }
 export const atPiano = (p) => Math.hypot(p.x - pianoSite.origin.x, p.z - pianoSite.origin.z) < 8.24
 
+// The edge of the paving in the frame of the monument, read from the photographs:
+// a bay in the lawn, open to the bank of the lake and closed behind the tail of the
+// piano. The mapped lawn runs round it in the same way.
+// The canvas of the ground and the shape of the close-up paving both draw it.
+export function pianoFloor(path) {
+  path.moveTo(-5.1, -2.5)
+  path.bezierCurveTo(-2.6, -2.75, 0.2, -3.3, 2.6, -3.3)
+  path.bezierCurveTo(4.6, -3.3, 6.1, -2, 6.1, 0)
+  path.bezierCurveTo(6.1, 1.9, 5.1, 2.55, 3.5, 2.5)
+  path.bezierCurveTo(2.7, 2.45, 2.4, 2.15, 1.5, 2.15)
+  path.bezierCurveTo(-0.6, 2.15, -1.6, 2.9, -2.2, 5.1)
+  path.bezierCurveTo(-3.6, 9.4, -9.55, 12.9, -19.76, 11.98)
+  path.lineTo(-18.3, 9.12)
+  path.bezierCurveTo(-12, 7.35, -12.15, 2.5, -9.45, -1.77)
+  path.bezierCurveTo(-8.66, -6.25, -6.44, -9.82, -13.03, -17.16)
+  path.lineTo(-11.41, -20.43)
+  path.bezierCurveTo(-4.76, -14.99, -9.2, -8.6, -6.5, -4.2)
+  path.bezierCurveTo(-6.1, -3.3, -5.9, -2.6, -5.1, -2.5)
+  path.closePath()
+}
 export function pianoPaving(c) {
   const { x, z } = pianoSite.origin
   c.save()
   c.translate(x, z)
-  // The south path widens around the plinth, then forks around the lawns.
+  c.rotate(pianoSite.angle)
   c.beginPath()
-  c.moveTo(-3.04, -1.6)
-  c.bezierCurveTo(-5, -7.5, -14, -5.6, -16.35, -16.33)
-  c.lineTo(-13.22, -15.6)
-  c.bezierCurveTo(-10, -8.44, -5.33, -10, -0.53, -5.37)
-  c.bezierCurveTo(4, -8.99, 8, -7.02, 13.56, -16.75)
-  c.lineTo(17.123, -15.96)
-  c.bezierCurveTo(13.42, -7.76, 4.82, -7.8, 4.66, -1.456)
-  c.bezierCurveTo(6.51, 2.489, 5, 4.267, 4, 5.27)
-  c.lineTo(4.01, 21)
-  c.lineTo(-2.1, 21)
-  c.lineTo(-2.1, 6.759)
-  c.bezierCurveTo(-2.244, 3.343, -6.803, 2.492, -3.04, -1.6)
-  c.closePath()
-  c.fillStyle = '#897d6d'
+  pianoFloor(c)
+  c.fillStyle = '#8f877d'
   c.fill()
-  c.strokeStyle = '#aba49d'
+  c.strokeStyle = '#a49d92'
   c.lineWidth = 0.22
   c.stroke()
   c.clip()
-  const colours = ['#b5a799', '#c1b7aa', '#b1a698', '#b9ad9f', '#c5b7a9']
-  for (let i = -49; i <= 61; i++)
-    for (let j = -24; j <= 24; j++) {
-      c.fillStyle = colours[Math.abs(i * 137 + j * 57 + i * j * 19) % 5]
-      c.fillRect(j * 0.724 + (i % 2) * 0.362, i * 0.349, 0.683, 0.309)
+  // The stones are smaller than a dot of this canvas, only their mixture shows.
+  for (let i = -50; i <= 16; i++)
+    for (let j = -52; j <= 31; j++) {
+      const n = Math.abs(i * 137 + j * 57 + i * j * 19) % 7
+      if (n > 3) continue
+      c.fillStyle = ['#7f797322', '#c9c0b41c', '#8a837b1c', '#bdb5aa1a'][n]
+      c.fillRect(i * 0.4, j * 0.4, 0.4, 0.4)
     }
   c.restore()
 }

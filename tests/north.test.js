@@ -1,4 +1,4 @@
-import { pianoSite, atPiano, arnoStop, pianoWalk } from '../src/babajanyanPlan.js'
+import { pianoSite, pianoPost, atPiano, arnoStop, pianoWalk } from '../src/babajanyanPlan.js'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
@@ -139,16 +139,17 @@ test('The Arno Babajanyan pin at Swan Lake reaches the player side of the piano 
   assert.ok(map.route(pins[0], road).length && map.route(road, pins[0]).length)
   clear(road, view, 0.49)
   assert.ok(!atPiano(road) && atPiano(view))
-  const bronze = pianoSite.world(-1.312, 0),
-    d = distance(bronze, view)
+  const middle = pianoSite.world(-0.3, 0),
+    d = distance(middle, view)
   assert.ok(
-    distance(bronze, { x: view.x + d * Math.sin(view.yaw), z: view.z - d * Math.cos(view.yaw) }) < 0.001,
+    distance(middle, { x: view.x + d * Math.sin(view.yaw), z: view.z - d * Math.cos(view.yaw) }) < 0.001,
   )
-  clear(view, pianoSite.world(0.646, 2.37), 0.47)
+  clear(view, pianoSite.world(0.2, 2.5), 0.47)
   for (const [x, z] of [
     [0, 0],
-    [-0.949, -0.484],
-    [2.033, 0.587],
+    [-2.5, 0], // the pianist
+    [4.3, -0.2], // the leg of the piano
+    [pianoPost.x, pianoPost.z], // the painted lamp post
   ]) {
     const q = pianoSite.world(x, z)
     assert.ok(map.solid(q.x, q.z))

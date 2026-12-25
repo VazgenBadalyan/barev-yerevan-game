@@ -3355,7 +3355,7 @@ export function game(world, home) {
         const t = 0.5 - 0.5 * Math.cos((PI * pianoTime) / 10.4)
         const school = lesson ? musicCamera(t) : null
         const eye = school?.eye ?? pianoSite.world(2.47 - 3.568 * t, 6.31 - 2.07 * t)
-        const subject = school?.subject ?? pianoSite.world(-0.045 - 1.218 * t, 0)
+        const subject = school?.subject ?? pianoSite.world(-0.6 - 1.9 * t, 0)
         player.obj.visible = false
         camera.position.set(eye.x, school?.height ?? 1.73 + 0.54 * Math.sin(PI * t), eye.z)
         camera.lookAt(subject.x, school?.aim ?? 1.478 + 0.335 * t, subject.z)
