@@ -1,7 +1,7 @@
 import { peopleStride, legOf } from './peopleStride.js'
 import { peopleMaterial } from './peopleMaterial.js'
 import { PersonBody, figure, summerBody } from './peopleBody.js'
-import { walkPose } from './peopleWalk.js'
+import { heroMotion } from './heroMotion.js'
 import { greetingRig } from './greeting.js'
 import { aimRig } from './pose.js'
 import * as T from 'three'
@@ -90,6 +90,8 @@ export function hero() {
   const rig = aimRig(root, bones)
   const greet = greetingRig(bones)
   const step = peopleStride(legOf(own.joints), { floor: own.sole, hero: true })
+  const motion = heroMotion(named),
+    waist = hips.position.clone()
   const tall = step.lift + step.sole + step.upper + step.lower
   // One number for both joints of the fingers: 0 relaxed, 1 a fist, below 0 flat.
   function grip(left, right) {
@@ -101,7 +103,11 @@ export function hero() {
   let t = 0,
     a = 0,
     weight = 0,
-    pace = 0
+    pace = 0,
+    turn = null,
+    lean = 0,
+    push = 0,
+    before = 0
   const move = (
     dt,
     speed,
@@ -119,14 +125,23 @@ export function hero() {
     t += dt
     weight = damp(weight, Math.min(1, speed / 0.85), 13, dt)
     pace = damp(pace, clamp((speed - 1.7) / 1.3, 0, 1), 10, dt)
-    a = step.advance(dt, speed, root.scale.z)
-    // Stairs, the water grip, kicks and landings have authored poses.
-    const planted = kickPhase > 0 || weight < .001 ? 0 :
-      (1 - ready) * (1 - jump) * (1 - landing) * (1 - Math.min(1, 3 * slope)) * weight
+    a = motion.advance(dt, speed, root.scale.z)
+    // The water grip, jumps, kicks and landings have authored poses, everything else
+    // is recorded.
+    const recorded = kickPhase > 0 ? 0 : (1 - ready) * (1 - jump) * (1 - landing)
+    // Into a bend one leans, at the start forwards, and backwards to stop.
+    const yaw = group.rotation.y,
+      bend = turn === null || !dt ? 0 : Math.atan2(Math.sin(yaw - turn), Math.cos(yaw - turn)) / dt
+    turn = yaw
+    lean = damp(lean, clamp(-bend * speed * 0.016, -0.2, 0.2), 7, dt)
+    push = damp(push, dt ? clamp(((speed - before) / dt) * 0.012, -0.1, 0.12) : 0, 6, dt)
+    before = speed
+    root.rotation.set(push * recorded, 0, lean * recorded)
     const f = weight * (1 - jump),
       still = 1 - f,
       breath = Math.sin(t * 1.9)
-    hips.position.x = 0.011 * Math.sin(t * 0.62) * still
+    hips.position.copy(waist)
+    hips.position.x += 0.011 * Math.sin(t * 0.62) * still * (1 - recorded)
     hips.rotation.set(0, -0.18 * ready, 0)
     spine.rotation.set(0.012 + 0.03 * pace * f + 0.085 * jump + 0.17 * slope, 0, 0.012 * Math.sin(t * 0.62) * still)
     chest.rotation.set(0.012 * breath, 0.125 * ready, 0.008 * Math.sin(t * 1.6))
@@ -136,13 +151,13 @@ export function hero() {
       0.011 * Math.cos(t * 1.32),
     )
     for (const [b, k] of [[4, 1], [7, -1]]) {
-      bones[b].rotation.set(0.02 - 0.19 * jump + 0.01 * breath, 0.05 * k, k * (0.5 * jump - 0.07 * (1 - ready)))
+      // In a leap the arm opposite the front leg swings forward, the other one back.
+      bones[b].rotation.set(0.02 + (k > 0 ? 0.42 : -0.85) * jump + 0.01 * breath, 0.05 * k, k * (0.2 * jump - 0.07 * (1 - ready)))
       // Restore every axis before blending a greeting or a two-handed grip.
-      bones[b + 1].rotation.set(-0.14 - 0.03 * Math.sin(t * 0.9 + k) - 0.16 * jump, 0, 0)
+      bones[b + 1].rotation.set(-0.14 - 0.03 * Math.sin(t * 0.9 + k) - 0.75 * jump, 0, 0)
       bones[b + 2].rotation.set(0.04 * Math.sin(t * 1.5), 0, 0.03 * k)
     }
     grip(0.06, 0.06)
-    walkPose(named, a, f * (1 - 0.6 * ready), pace, false, 1.06)
     const windup = kickPhase < 0.35 ? Math.sin((PI * kickPhase) / 0.35) ** 2 : 0
     const strike = kickPhase > 0.19 ? Math.sin((PI * (kickPhase - 0.19)) / 0.81) ** 2 : 0
     spine.rotation.x += 0.22 * landing + 0.133 * windup - 0.094 * strike
@@ -168,16 +183,29 @@ export function hero() {
       bones[l].rotation.set(
         thigh,
         0.11 * k * ready,
-        -hips.rotation.z * planted + ready * (0.088 * k + 0.26 * strafe * stride),
+        ready * (0.088 * k + 0.26 * strafe * stride),
       )
       bones[l + 1].rotation.x = calf
       bones[l + 2].rotation.x = -thigh - calf + Math.max(0, calf - 0.51) * 0.49
       toes.rotation.x = 0
       floor = Math.min(floor, -(step.upper * Math.cos(thigh) + step.lower * Math.cos(thigh + calf)))
-      if (planted > 0) step.pose(j, bones[l], bones[l + 1], bones[l + 2], toes, hips.rotation.y, planted)
       bones[b].rotation.z += k * (0.331 * windup + 0.516 * strike)
       bones[b].rotation.x += k * (0.312 * windup - 0.464 * strike)
     }
+    motion.pose(weight, recorded)
+    hips.position.x += motion.sway() * recorded
+    hips.position.z += motion.fore() * recorded
+    if (slope && recorded) {
+      // Up the stairs the knees come higher.
+      for (const l of [10, 13]) {
+        const up = Math.max(0, -bones[l].rotation.x) * slope * 0.9 * recorded
+        bones[l].rotation.x -= up
+        bones[l + 1].rotation.x += up * 1.25
+        bones[l + 2].rotation.x -= up * 0.25
+      }
+      spine.rotation.x += 0.2 * slope * recorded
+    }
+    if (recorded) grip(mix(0.12, 0.62, pace * weight), mix(0.12, 0.62, pace * weight))
     const greeting = greet(dt, wave && ready < 0.25, ready)
     if (greeting || ready) grip(mix(0.06, 0.85, ready), mix(mix(0.06, -0.28, greeting), 0.85, ready))
     expression.set(
@@ -189,7 +217,10 @@ export function hero() {
     rig.pose(ready, tilt, focus?.kick || 0, focus?.lowering || 0, focus?.shoulder ?? 1)
     root.position.y =
       root.scale.y * mix(mix(clamp(step.lift + step.sole - floor, tall - 0.11, tall - 0.004), tall - 0.05, jump) +
-        0.003 * breath * still, step.height(), planted)
+        0.003 * breath * still, motion.height(), recorded)
+    // The lean turns about his feet, not about his waist.
+    root.position.x = -root.position.y * Math.sin(root.rotation.z)
+    root.position.z = root.position.y * Math.sin(root.rotation.x)
     shadow.rotation.x = -PI / 2 + Math.cos(group.rotation.y) * slope
     shadow.position.y = slope ? 0.155 : 0.026
   }

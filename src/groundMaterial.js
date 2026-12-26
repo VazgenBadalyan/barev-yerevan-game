@@ -3,7 +3,7 @@ import { std, textures } from './engine.js'
 import { evening } from './squareShow.js'
 import { treeActive, winter } from './season.js'
 import { bindLamps, lightFieldGLSL } from './streetLighting.js'
-import { bindCover, coverGLSL, pavingGLSL, surfaceGLSL } from './groundCover.js'
+import { bindCover, coverGLSL, groundLean, pavingGLSL, surfaceGLSL } from './groundCover.js'
 import { openings } from './northStreet.js'
 import { metroOpening } from './metroCourt.js'
 import { east, south } from './streets.js'
@@ -104,6 +104,8 @@ function dressGround(s, uniforms, metro, kerb) {
       ${glow}
     `,
     )
+    .replace('#include <normal_fragment_maps>', groundLean.normal)
+    .replace('#include <roughnessmap_fragment>', groundLean.roughness)
   if (!kerb) shineWater(s)
 }
 // Close to the eye one pixel of the canvas is as large as a hand. A soft curve
@@ -204,8 +206,14 @@ export function paintMaterial(metro) {
         tint*=.86+.10*fine.g+.10*grain.b;
         float rub=.42*grain.b+.25*fine.b+.25*grain.r+.9*(wide.g-.46)+.8*(calm.a-.5)+.12;
         share=.96-.72*seed*smoothstep(.42,.90,rub);
+        // Paint lies on the stones and wears off their tops first.
+        vec3 stones=matterAt(5.,gp,dFdx(gp),dFdy(gp),2.3);
+        share*=1.-.55*smoothstep(1.05,1.9,stones.r)*(.35+.65*seed);
+        tint*=mix(1.,stones.r,.28);
+        lean=stones.gb*.5;
       }else if(kind<4.5){
         tint=asphaltColor(.082+.05*seed,gp,fine,wide,calm);
+        lean=roadLean; gloss=roadGloss;
         share=.94;
       }else if(kind<5.5){
         float ragged=abs(at.y)+.7*(fine.g-.5)+.3*(fine.b-.5);
@@ -255,6 +263,8 @@ export function paintMaterial(metro) {
       ${glow}
     `,
       )
+      .replace('#include <normal_fragment_maps>', groundLean.normal)
+      .replace('#include <roughnessmap_fragment>', groundLean.roughness)
   }
   paints.set(metro, m)
   return m

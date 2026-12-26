@@ -136,13 +136,26 @@ export function carSurface(table) {
          return mix(mix(mix(carDot(i),carDot(i+vec3(1,0,0)),f.x),mix(carDot(i+vec3(0,1,0)),carDot(i+vec3(1,1,0)),f.x),f.y),
                     mix(mix(carDot(i+vec3(0,0,1)),carDot(i+vec3(1,0,1)),f.x),mix(carDot(i+vec3(0,1,1)),carDot(i+vec3(1,1,1)),f.x),f.y),f.z);
        }
-       // What lacquer shows of a street: asphalt, the row of houses, the sky.
-       vec3 carStreet(vec3 r,float soft){
-         float a=atan(r.x,r.z);
-         float top=.20+.07*sin(a*5.+.6)+.05*sin(a*11.+2.);
-         vec3 sky=mix(vec3(.62,.72,.84),vec3(.20,.38,.72),clamp(r.y*1.25,0.,1.));
-         vec3 low=mix(vec3(.13,.125,.12),vec3(.25,.19,.155),smoothstep(-.05-soft,.03+soft,r.y));
-         return mix(low,sky,smoothstep(top-.02-soft,top+.02+soft,r.y));
+       // What lacquer shows of a street: the shade of the car on the asphalt, the lit and
+       // the shady row of houses with their windows, trees between them, sky and clouds.
+       vec3 carStreet(vec3 r,float soft,vec3 toSun){
+         float a=atan(r.x,r.z)*3.1830989, own=carOwn.z*9.;
+         float lot=floor(a+own), side=fract(a+own), h=fract(sin(lot*12.99)*437.5), h2=fract(h*57.3);
+         float top=.13+.25*h;
+         float lit=.30+.95*smoothstep(-.35,.6,-dot(normalize(r.xz+vec2(1e-4)),normalize(toSun.xz+vec2(1e-4))));
+         vec3 wall=mix(vec3(.36,.235,.175),vec3(.40,.345,.27),h2);
+         wall=mix(wall,vec3(.085,.115,.045),step(.78,h2)*step(.2,h));
+         float clear=1.-smoothstep(.03,.10,soft);
+         vec2 pane=vec2(side*5.,r.y*26.);
+         wall*=1.-.62*clear*step(h2,.78)*step(.32,fract(pane.x))*step(.38,fract(pane.y))*step(.05,r.y);
+         wall*=lit;
+         vec3 sky=mix(vec3(.86,.94,1.04),vec3(.17,.36,.78),sqrt(clamp(r.y,0.,1.)));
+         vec2 c=r.xz/(r.y+.28)*1.15+own;
+         float cloud=sin(c.x*2.1+1.3*sin(c.y*1.7))*sin(c.y*2.6+1.1*sin(c.x*1.3))+.45*sin(c.x*5.3+c.y*3.1);
+         sky=mix(sky,vec3(1.15,1.14,1.12),.72*smoothstep(.15-soft,.75+soft,cloud)*smoothstep(.12,.4,r.y));
+         vec3 road=mix(vec3(.030),vec3(.175,.168,.158),smoothstep(-.62,-.10,r.y));
+         vec3 low=mix(road,wall,smoothstep(-.035-soft,.02+soft,r.y));
+         return mix(low,sky,smoothstep(top-.012-soft,top+.012+soft,r.y));
        }
        // Behind the glass: seats, a driver, and daylight in the windows opposite.
        vec3 carRoom(vec3 at,vec3 ray,float high,float busy){
@@ -163,9 +176,11 @@ export function carSurface(table) {
            if(s<0.||s>way)continue;
            vec3 p=at+d*s;
            vec2 q=vec2(abs(p.x)-.35,p.y-belt);
-           float seat=(1.-smoothstep(.22,.235,abs(q.x)))*(1.-smoothstep(.10,.12,q.y));
-           seat=max(seat,(1.-smoothstep(.10,.115,abs(q.x)))*(1.-smoothstep(.27,.285,q.y)));
-           room=mix(room,vec3(.030,.029,.029),seat);
+           vec2 b=abs(q-vec2(0.,-.12))-vec2(.14,.13), k=abs(q-vec2(0.,.17))-vec2(.07,.03);
+           float seat=1.-smoothstep(.085,.105,length(max(b,0.))+min(max(b.x,b.y),0.));
+           seat=max(seat,1.-smoothstep(.045,.06,length(max(k,0.))+min(max(k.x,k.y),0.)));
+           seat=max(seat,(1.-smoothstep(.008,.014,abs(abs(q.x)-.05)))*step(abs(q.y-.1),.05));
+           room=mix(room,vec3(.045,.042,.040)*(1.+.5*smoothstep(-.1,.2,q.y)),seat);
            if(i==0&&p.x>0.&&busy>.5){
              float man=1.-smoothstep(.095,.11,length((q-vec2(0.,.24))*vec2(1.08,.86)));
              man=max(man,1.-smoothstep(.98,1.06,length((q-vec2(0.,-.06))/vec2(.23,.19))));
@@ -210,28 +225,54 @@ export function carSurface(table) {
             carFilm=carOwn.y*clamp(low*low*.80+low*.10+.07+.13*max(0.,up)+(.16+.3*low)*(cloud-.5)+.10*(grain-.5),0.,1.);
             if(kind==1){
               tone*=vColor;
-              carGloss=1.; carRough=.36;
+              carGloss=1.; carRough=.30;
+              // Fine metal in the paint: bright where one looks straight at it, deep where it
+              // turns away. White and the old plain colours have none.
+              float metal=(1.-smoothstep(.45,.62,dot(vColor,vec3(.3,.6,.1))))*step(.12,fract(own*7.3));
+              float facing=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);
+              tone*=mix(1.,.62+.62*facing,metal);
+              if(away<5.)tone*=1.+metal*.14*(1.-away/5.)*(carDot(floor(carAt*420.))-.5);
               if(carOwn.w>1.&&abs(up)<.5&&abs(carUp.x)>.6&&carAt.y>.715&&carAt.y<.835&&abs(carAt.z)<1.35){
                 // Two rows of checks along the doors of a taxi.
                 vec2 q=floor(vec2(carAt.z,carAt.y-.715)/.06);
                 tone=mix(vec3(.012),vec3(.86,.50,.02),mod(q.x+q.y,2.));
               }
             }else if(kind==2){
-              carGloss=1.5; carRough=.16; carFilm*=.42;
+              carGloss=1.7; carRough=.10; carFilm*=.35;
               float high=fract(carOwn.w)*10.;
               tone*=.8;
               if(away<42.&&high<2.3&&carAt.y>high*.62)carGlow=carRoom(carAt,carRay,high,carNow.x)*mix(.46,.02,carNight)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
             }
-            else if(kind==3){ carGloss=.9; carRough=.32; carMetal=.55; }
+            else if(kind==3){
+              // Chrome shows more of the street than of itself.
+              float bright=smoothstep(.25,.6,tone.g);
+              carGloss=mix(1.,3.2,bright); carRough=mix(.30,.22,bright); carMetal=.55*bright;
+              if(carIs.z>.5){ carGloss=1.1; carRough=.34; carMetal=.22; carFilm=carOwn.y*(.14+.28*cloud); tone*=.98; }
+            }
+            else if(kind==14){
+              carGloss=1.5; carRough=.08; carFilm*=.4;
+              carGlow=vec3(3.1,2.95,2.5)*carNow.x*carNight+tone*.12;
+            }
+            else if(kind==0&&carIs.z>.5&&carIs.z<4.5){ carRough=.88; carFilm=carOwn.y*(.14+.28*cloud); }
             else if(kind==4){
-              float ribs=abs(fract(carAt.x*13.+carAt.y*5.)-.5)*2.;
-              float cup=smoothstep(.0,.5,length((fract(vec2(carUV.x*2.,carUV.y))-.5)*vec2(1.,.8)));
-              tone=mix(vec3(.62,.66,.70),vec3(.17,.18,.20),cup*.75)*(.8+.3*ribs);
-              carGloss=1.4; carRough=.14; carFilm*=.5;
-              carGlow=vec3(3.1,2.95,2.5)*carNow.x*carNight*(1.-.55*cup);
+              // Clear glass, and a hand's breadth behind it two bowls of chrome with a bulb.
+              vec3 d=normalize(carRay);
+              vec2 in_=carUV+vec2(d.x*(carUp.z>.3?1.:0.)-d.z*carUp.x,d.y)*vec2(.18,.34)*(carUV.x==0.&&carUV.y==.5?0.:1.);
+              vec2 bowl=vec2(fract(in_.x*2.),in_.y)-.5;
+              float r=length(bowl*vec2(1.05,.95)), turn=atan(bowl.y,bowl.x);
+              if(carUV.y==.5&&carUV.x<=.5){ r=(.5-carUV.x)*.92; turn=atan(carAt.y*40.,carAt.x*40.); }
+              float ring=abs(fract(r*7.)-.5)*2., ray=abs(fract(turn*2.86)-.5)*2.;
+              tone=mix(vec3(.70,.73,.77),vec3(.30,.32,.35),ring*.6+.3*ray)*(1.-.55*smoothstep(.30,.50,r));
+              tone=mix(tone,vec3(.05,.052,.056),smoothstep(.44,.50,r));
+              float bulb=1.-smoothstep(.07,.12,r);
+              tone=mix(tone,vec3(.95,.97,1.),bulb);
+              carGloss=1.6; carRough=.10; carFilm*=.4;
+              carGlow=vec3(3.1,2.95,2.5)*carNow.x*carNight*(.35+.65*(1.-smoothstep(.1,.45,r)))+vec3(.10)*bulb;
             }else if(kind==5){
-              float ribs=abs(fract(carAt.y*26.)-.5)*2.;
-              tone*=.75+.4*ribs; carGloss=1.; carRough=.22; carFilm*=.7;
+              // Red glass with prisms, darker towards its frame.
+              float ribs=abs(fract(carAt.y*30.)-.5)*2., prism=abs(fract((carAt.x+carAt.z)*22.)-.5)*2.;
+              tone*=(.55+.35*ribs+.35*prism)*(.8+.5*clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.));
+              carGloss=1.4; carRough=.12; carFilm*=.55;
               carGlow=vec3(1.,.025,.012)*(carNow.x*carNight*.62+carNow.y*(.6+1.*carNight));
             }else if(kind==6){
               carGloss=1.; carRough=.25; carFilm*=.7;
@@ -265,7 +306,7 @@ export function carSurface(table) {
             tone=mix(tone,vec3(.225,.190,.152),clamp(carFilm,0.,.9)*.8);
             // Less light comes under the doors.
             if(carIs.z<.5)tone*=mix(.55,1.,smoothstep(.12,.62,carAt.y));
-            float snow=carWinter*smoothstep(.55,.85,up)*mix(.94,.42,carNow.x)*(kind==9?0.:1.)*smoothstep(.5,.9,carAt.y);
+            float snow=carWinter*smoothstep(.55,.85,up)*mix(.94,.42,carNow.x)*(kind==9||carIs.z>.5?0.:1.)*smoothstep(.5,.9,carAt.y);
             // Who drives has wiped his windows.
             if(kind==2)snow*=1.-.95*carNow.x;
             tone=mix(tone,vec3(.74,.80,.88),snow);
@@ -280,14 +321,18 @@ export function carSurface(table) {
         .replace(
           '#include <opaque_fragment>',
           `if(carGloss>.01){
-            // Lacquer shows the sun as a small spot and the street only at a flat angle.
-            outgoingLight-=reflectedLight.directSpecular*.45;
+            // Lacquer shows the sun as a small spot, the sky from above, and the street
+            // the more the flatter one looks at it.
             vec3 eye=normalize(vViewPosition);
-            float edge=1.-clamp(dot(eye,normal),0.,1.);
+            float edge=1.-clamp(dot(eye,normal),0.,1.), edge2=edge*edge;
             vec3 back=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-            float clean=max(0.,1.-carFilm*1.7);
-            float share=min(1.,carGloss*(.06+.56*edge*edge*edge)*clean);
-            outgoingLight=outgoingLight*(1.-share*.9)+carStreet(back,.02+.5*carFilm)*share*mix(1.,.10,carNight);
+            vec3 toSun=vec3(.4,.8,.3);
+            #if NUM_DIR_LIGHTS>0
+              toSun=inverseTransformDirection(directionalLights[0].direction,viewMatrix);
+            #endif
+            float clean=max(0.,1.-carFilm*1.35);
+            float share=min(.92,carGloss*(.055+.72*edge2*edge*mix(.55,1.,edge))*clean);
+            outgoingLight=outgoingLight*(1.-share*.85)+carStreet(back,.012+.4*carFilm+.05*carRough,toSun)*share*mix(1.25,.10,carNight);
           }
           #include <opaque_fragment>`,
         )

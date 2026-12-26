@@ -5,9 +5,9 @@ import * as T from 'three'
 import { std } from './engine.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
-import { grain } from './facadeMaterial.js'
+import { behind, grain } from './facadeMaterial.js'
 import { shopPicture } from './shopPictures.js'
-import { reflections, shopGlass } from './shopGlass.js'
+import { insides, reflections, shopGlass } from './shopGlass.js'
 
 export function shopMaterial(letters) {
   const material = std(0xffffff, { vertexColors: true, side: T.DoubleSide, roughness: 0.75 })
@@ -16,6 +16,7 @@ export function shopMaterial(letters) {
       dusk: evening,
       winter,
       retail: { value: shopPicture() },
+      insides: behind(),
       letters: { value: letters },
       grainMap: { value: grain() },
     })
@@ -63,6 +64,7 @@ const helpers = `
     float w=max(width,pixel*.75);
     return (1.-smoothstep(w*.45,w*1.25,edge))*min(1.,width/(pixel*.75));
   }
+  ${insides}
   ${reflections}
   ${shopGlass}
   // A colour written as one number, 0xrrggbb.

@@ -78,7 +78,7 @@ export function lightAt({ morning, noon, evening }) {
 
 export const skyGLSL = `
   uniform vec3 airSun, airHaze, airGlow, skyZenith, skyMiddle, skyDisc, skyMood;
-  uniform sampler2D skyClouds;
+  uniform sampler2D skyClouds, skyPhoto;
   uniform float skyDrift;
   vec3 skyColor(vec3 d){
     float h=max(d.y,0.), s=max(dot(d,airSun),0.);
@@ -88,19 +88,33 @@ export const skyGLSL = `
     vec3 color=mix(mix(haze,skyMiddle,1.-exp(-h*4.8)),skyZenith,1.-exp(-h*h*1.9));
     color=mix(color,skyMiddle,.24*s*s*s*s);
     float round=s*s*s; round*=round;
-    // Thin high clouds in long streaks. They end before the horizon.
+    // Photographed clouds. The largest bank stands across from the sun, which shines in
+    // clear blue. Close to the horizon the haze takes them, thin streaks pass above them.
+    vec2 toward=normalize(airSun.xz+vec2(1e-5)), side=normalize(d.xz+vec2(1e-5));
+    float turn=atan(toward.x*side.y-toward.y*side.x,dot(toward,side))/6.2831853;
     vec2 p=d.xz/(h+.34);
     vec2 at=p*.092+vec2(skyDrift,skyDrift*.4);
-    float thick=texture2D(skyClouds,at).r, lit=texture2D(skyClouds,at-airSun.xz*.006).r;
-    float cover=smoothstep(1.-skyMood.z,1.32-skyMood.z*.62,thick)*smoothstep(.015,.16,h);
-    vec3 white=mix(haze,vec3(1.),.74)*skyMood.y+skyDisc*.35*round;
-    white*=1.-.20*clamp((lit-thick)*2.6+.35,0.,1.);
+    float streaks=texture2D(skyClouds,at).r, ragged=texture2D(skyClouds,at*7.3).r-.5;
+    float where=.83+turn+skyDrift*2., high=asin(min(h,1.))*.63661977;
+    vec4 photo=textureLod(skyPhoto,vec2(where,high),0.);
+    // In the photograph the sun burns a white hole into that bank. It is torn open there.
+    vec2 burnt=vec2(fract(where)-.5,high-.42)*vec2(5.,2.6);
+    photo.r-=.30*exp(-dot(burnt,burnt));
+    float thick=clamp(photo.r+ragged*.30*(1.-abs(photo.r*2.-1.)),0.,1.);
+    float cover=smoothstep(.62-skyMood.z,1.30-skyMood.z,thick);
+    cover=max(cover,.55*smoothstep(1.-skyMood.z*.8,1.34-skyMood.z*.5,streaks))*smoothstep(.012,.13,h);
+    // White where the sun gets through, grey blue below thick ones.
+    vec3 white=mix(haze,vec3(1.),.80)*skyMood.y+skyDisc*.35*round;
+    white*=mix(.80,1.03,smoothstep(.52,.95,photo.g))*(1.-.10*ragged*2.);
     color+=skyDisc*(.42*pow(s,48.)+.20*round);
-    color=mix(color,white,cover*.86);
+    color=mix(color,white,cover*.90);
     return color;
   }
 `
 const eye = { value: null }
+// The clouds of public/textures/clouds.jpg. A clear sky until they are here.
+const photo = { value: null }
+export const hangClouds = (texture) => (photo.value = texture)
 export const skyUniforms = {
   airSun: { value: air.sun },
   airHaze: { value: air.haze },
@@ -110,6 +124,7 @@ export const skyUniforms = {
   skyDisc: { value: disc },
   skyMood: { value: mood },
   skyClouds: eye,
+  skyPhoto: photo,
   skyDrift: drift,
 }
 // A triangle over the whole picture, as far away as possible. Drawn after the
@@ -412,6 +427,8 @@ export function wideShadows(renderer, scene, sun) {
 
 export function openAir(renderer, scene) {
   eye.value = clouds(renderer)
+  photo.value ??= new T.DataTexture(new Uint8Array(4), 1, 1)
+  photo.value.needsUpdate = true
   const sky = dome(false)
   scene.add(sky)
   const studio = new T.Scene()

@@ -194,8 +194,10 @@ The underground gallery references [Tashir’s opening description and images](h
 ## Characters and models
 
 - Aram and the passers-by are listed under People below.
-- [Tevy](https://tevy.dev/models), CC0 1.0. Electric GT (two levels of detail), Reindeer, Roe Deer and Wildflower Patch are in the game. Hatchback, Red Fox, Mountain Hare and Bronze Ribbon Sculpture are in the source folder only. The car, the sculptures and the planting have custom materials, detailing and placement. The trees and the other cars are drawn by the game itself.
-- [Poly Haven](https://polyhaven.com/), CC0 1.0. Concrete Pavement 02, Pavement 04, Asphalt 02, Grass Ground and Leafy Grass.
+- [Tevy](https://tevy.dev/models), CC0 1.0. Electric GT (two levels of detail), Reindeer, Roe Deer and Wildflower Patch are in the game. Family Sedan and SUV are the bodies of four kinds of cars in the streets, stretched to their size and painted by the game; the wheels of these two, of the Electric GT and of the Hatchback are on most of the others (`public/models/fleet.glb`, made by `tools/cars.mjs`). Red Fox, Mountain Hare and Bronze Ribbon Sculpture are in the source folder only. The car, the sculptures and the planting have custom materials, detailing and placement. The trees and the bodies of the other cars are drawn by the game itself.
+- [Poly Haven](https://polyhaven.com/), CC0 1.0. Concrete Pavement 02, Pavement 04, Asphalt 02, Grass Ground and Leafy Grass. The grain of tuff, concrete, plaster and asphalt in `matter.jpg` (made by `tools/matter.mjs`) comes from Rock Surface, Granular Concrete, Yellow Plaster, Grey Plaster 02, Rough Concrete, Asphalt Floor and Asphalt 04. The clouds in `clouds.jpg` (`tools/clouds.mjs`) come from the sky Kloofendal 38d Partly Cloudy Pure Sky.
+- [ambientCG](https://ambientcg.com/), CC0 1.0. Travertine 009, also in `matter.jpg`.
+- The rooms and shops behind the windows in `insides.jpg` (`tools/insides.mjs`) are cut from two pictures that were generated for the first version of the game. They show no real shop.
 - Architectural proportions and layout informed by the [Cafesjian Center for the Arts](https://www.cca.am/The-Cascade-Complex), photographs of the Cascade on Wikimedia Commons, and the view from Tamanyan Street. The game models a 302 m run with five terrace sections and 572 risers per side.
 
 ## People
@@ -208,8 +210,9 @@ Aram and the ten kinds of passers-by are built from the [Microsoft Rocketbox Ava
 | Men: `local-12`, `local-15`, `local-21`, `local-40`, `local-41` | bodies and heads of `Avatars/Adults/Male_Adult_13`, `Avatars/Adults/Male_Adult_17` and `Avatars/Professions/Business_Male_05` |
 | Women: `local-20`, `local-23`, `local-30`, `local-34`, `local-43` | bodies and heads of `Avatars/Adults/Female_Adult_17` and `Avatars/Professions/Business_Female_04` |
 | Walking | hip, knee, foot and arm angles of `m_walk_neutral` and `f_walk_neutral` in `Animations/all_animations_max_motextr_xy` |
+| Aram standing, walking and running (`src/heroMotion.json`, made by `tools/motion.mjs`) | `m_idle_neutral_01`, `m_walk_neutral`, `m_run_slow_01`, `m_run_neutral` and `m_run_fast_01` in the same folder |
 
-Changed for the game: other pose and a skeleton of 22 joints, heads and bodies mixed, fewer triangles in three steps, clothes, skin, hair, beards and age painted anew. Part of the hair, skirts, headscarf, hats, cap, work vest, rucksacks, glasses, winter coats and the picture on Aram’s jacket were made for the game, as were running, sitting, dancing, talking and the expressions of the faces.
+Changed for the game: other pose and a skeleton of 22 joints, heads and bodies mixed, fewer triangles in three steps, clothes, skin, hair, beards and age painted anew. Part of the hair, skirts, headscarf, hats, cap, work vest, rucksacks, glasses, winter coats and the picture on Aram’s jacket were made for the game, as were the running of passers-by, sitting, dancing, talking and the expressions of the faces.
 
 > MIT License
 >

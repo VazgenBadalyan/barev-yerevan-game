@@ -78,17 +78,17 @@ for (const [folder, accepts] of Object.entries({
     const path = base + file
     // Keep the atlas coordinates and portrait dimensions unchanged. Only
     // downsample the panorama and the repeated ground textures.
-    if (folder === 'textures' && /^(armen|republic|tuff|dining|ararat|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+    if (folder === 'textures' && /^(armen|republic|tuff|dining|ararat|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02|matter|insides|clouds)\./.test(name)) {
       const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
       const atlas = /^(republic|tuff|dining)\./.test(name)
       const picture = sharp(path)
-      if (!atlas && name !== 'armen.png') picture.resize(name.startsWith('ararat.') ? 2048 : 512)
-      const quality = name === 'armen.png' ? 96 : atlas ? 84 : name.startsWith('ararat.') ? 86 : 91
+      if (!atlas && name !== 'armen.png') picture.resize(/^(ararat|clouds)\./.test(name) ? 2048 : name.startsWith('insides.') ? 1024 : 512)
+      const quality = name === 'armen.png' ? 96 : atlas ? 84 : /^(ararat|clouds|insides)\./.test(name) ? 86 : name.startsWith('matter.') ? 78 : 91
       mkdirSync(dir + 'textures/phone', { recursive: true })
       put(small, await picture.webp({ quality, effort: 5, smartSubsample: true }).toBuffer())
       phone[file] = './' + small
     }
-    if (folder === 'textures' && /^(republic|tuff|dining|ararat|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+    if (folder === 'textures' && /^(republic|tuff|dining|ararat|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02|clouds)\./.test(name)) {
       const output = file.replace(/\.\w+$/, '.webp')
       const webp = await sharp(path).webp({ quality: /pavement|grass|asphalt/.test(name) ? 95 : 91, effort: 5, smartSubsample:true }).toBuffer()
       if (webp.length < statSync(path).size) {
@@ -128,7 +128,7 @@ for (const [folder, accepts] of Object.entries({
     copy(path,file)
   }
 }
-for (const name of ['armen.png', 'ararat.jpg', 'concrete_pavement_02.jpg', 'concrete_pavement_02_n.jpg', 'pavement_04.jpg', 'pavement_04_n.jpg', 'leafy_grass.jpg', 'grass_ground.jpg', 'asphalt_02.jpg']) {
+for (const name of ['armen.png', 'ararat.jpg', 'concrete_pavement_02.jpg', 'concrete_pavement_02_n.jpg', 'pavement_04.jpg', 'pavement_04_n.jpg', 'leafy_grass.jpg', 'grass_ground.jpg', 'asphalt_02.jpg', 'matter.jpg', 'insides.jpg', 'clouds.jpg']) {
   const file = 'textures/' + name
   if (phone[file]) sharper[file] = textures[file] || './' + file
 }

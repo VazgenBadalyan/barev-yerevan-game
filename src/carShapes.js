@@ -9,7 +9,7 @@
 // it is made of ("kind"), carPaint.js does the rest.
 import * as T from 'three'
 
-export const kinds = { plain: 0, paint: 1, glass: 2, metal: 3, head: 4, tail: 5, blink: 6, reverse: 7, plate: 8, wheel: 9, sign: 10, pane: 11, board: 12, beam: 13 }
+export const kinds = { plain: 0, paint: 1, glass: 2, metal: 3, head: 4, tail: 5, blink: 6, reverse: 7, plate: 8, wheel: 9, sign: 10, pane: 11, board: 12, beam: 13, lamp: 14 }
 const { plain, paint, glass, metal, head, tail, blink, reverse, plate, wheel, sign, pane, board } = kinds
 const black = 0x16171a,
   rubber = 0x232427,
@@ -228,9 +228,50 @@ function outline({ long, wide, front = [0.62, 2.5], rear = [0.5, 2.7] }) {
   }
 }
 
+// Four wheels. Their middle stays out of the numbers: the shader turns them.
+function addWheels(s, b, level) {
+  const fine = level === 0,
+    far = level === 2,
+    w = b.wide / 2,
+    r = b.wheel
+  for (const [k, z] of b.axles.entries())
+    for (const side of [1, -1]) {
+      const x = side * (w - (b.inset ?? 0.035)),
+        id = 1 + k * 2 + (side > 0 ? 0 : 1),
+        N = fine ? 18 : far ? 6 : 10
+      const ring = (rad, dx) => (i) => {
+        const a = (i / N) * 2 * PI
+        return [x - side * dx, r + cos(a) * rad * r, z + sin(a) * rad * r]
+      }
+      const look = { group: 'wheel' + id, kind: wheel, rgb: ((b.rim ?? 0) << 16) | 0x8080, wheel: id, crease: 0.5 }
+      const uv = (rad) => (i) => [0.5 + 0.5 * rad * cos((i / N) * 2 * PI), 0.5 + 0.5 * rad * sin((i / N) * 2 * PI)]
+      const rings = fine ? [[1, 0.035], [0.93, 0], [0.68, 0.008], [0.6, 0.035]] : [[1, 0]]
+      for (let q = 0; q < rings.length - 1; q++) {
+        const a = ring(...rings[q]),
+          c = ring(...rings[q + 1]),
+          ua = uv(rings[q][0]),
+          uc = uv(rings[q + 1][0])
+        for (let i = 0; i < N; i++) s.face([a(i), a(i + 1), c(i + 1), c(i)], look, [x - side, r, z], [ua(i), ua(i + 1), uc(i + 1), uc(i)])
+      }
+      const last = ring(...rings.at(-1)),
+        ul = uv(rings.at(-1)[0])
+      if (fine) for (let i = 0; i < N; i++) s.face([last(i), last(i + 1), [x - side * 0.022, r, z]], look, [x - side, r, z], [ul(i), ul(i + 1), [0.5, 0.5]])
+      else for (let i = 1; i < N - 1; i++) s.face([last(0), last(i), last(i + 1)], look, [x - side, r, z], [ul(0), ul(i), ul(i + 1)])
+      if (far) continue
+      const a = ring(1, fine ? 0.035 : 0),
+        c = ring(1, b.tyre ?? 0.21)
+      for (let i = 0; i < N; i++) s.face([a(i), a(i + 1), c(i + 1), c(i)], { group: 'tread' + id, kind: plain, rgb: rubber, wheel: id }, [x, r, z])
+    }
+}
+export function buildWheels(b, level) {
+  const s = new Shell()
+  addWheels(s, b, level)
+  return s.done()
+}
+
 // level 0 is for the street in front of you, 1 for the next hundred steps, 2 is a
 // car at the end of the avenue.
-export function buildBody(b, level = 0) {
+export function buildBody(b, level = 0, { wheels = true } = {}) {
   const s = new Shell(),
     plan = outline(b),
     fine = level === 0,
@@ -248,13 +289,15 @@ export function buildBody(b, level = 0) {
     let [x, z] = plan.point(u)
     const lo = b.sill,
       hi = topAt(z)
-    x *= along(section, (y - lo) / (hi - lo))
+    // Seen from the front the side is round, with a sharp line below the handles.
+    const t = (y - lo) / (hi - lo)
+    x *= b.bus ? along(section, t) : curve(section, t) + (b.old === 1 ? 0 : 0.011 * max(0, 1 - abs(t - 0.735) / (t < 0.735 ? 0.045 : 0.16)))
     const [cf] = b.front ?? [0.62],
       [cr] = b.rear ?? [0.5]
     const f = max(0, min(1, (z - (zn - cf * 1.25)) / (cf * 1.25))),
-      t = max(0, min(1, (-z - (zn - cr * 1.25)) / (cr * 1.25)))
+      e = max(0, min(1, (-z - (zn - cr * 1.25)) / (cr * 1.25)))
     if (f > 0) z -= curve(b.nose, y) * f * (2 - f)
-    if (t > 0) z += curve(b.tail, y) * t * (2 - t)
+    if (e > 0) z += curve(b.tail, y) * e * (2 - e)
     return [x * side, y, z]
   }
   const outwards = (u, y, side) => {
@@ -285,7 +328,7 @@ export function buildBody(b, level = 0) {
     n ??= far ? 1 : max(1, Math.ceil(long / (fine ? 0.13 : 0.4)))
     m ??= far ? 1 : max(1, Math.ceil(tall / (fine ? 0.17 : 0.5)))
     // Straight along the side of a long car, bent only at its corners.
-    if (min(a[0], g[0]) > plan.side(zn - 0.7) && max(c[0], e[0]) < plan.side(-zn + 0.7)) n = min(n, fine ? 3 : 1)
+    if (min(a[0], g[0]) > plan.side(zn - 0.7) && max(c[0], e[0]) < plan.side(-zn + 0.7)) n = min(n, fine ? 12 : 1)
     for (const side of sides) {
       const point = (i, j) => {
         const p = i / n,
@@ -315,7 +358,7 @@ export function buildBody(b, level = 0) {
   const [zf, zr] = b.axles
   const cols = [] // [u, height where the metal begins]
   const add = (u, y) => cols.push([u, y ?? foot(plan.point(u)[1])])
-  const bend = fine ? [0, 0.3, 0.55, 0.72, 0.84, 0.93, 0.985] : far ? [0, 0.8] : [0, 0.55, 0.82, 0.96]
+  const bend = fine ? [0, 0.18, 0.35, 0.5, 0.62, 0.72, 0.8, 0.87, 0.925, 0.965, 0.99] : far ? [0, 0.8] : [0, 0.55, 0.82, 0.96]
   for (const f of bend) add(plan.front(w * f))
   const places = []
   const covered = b.skirts // the rear wheels of a bus stand half hidden
@@ -325,7 +368,7 @@ export function buildBody(b, level = 0) {
       places.push([z + Rk * 0.92, 0], [z + Rk * 0.55, 1], [z - Rk * 0.55, 1], [z - Rk * 0.92, 0])
       continue
     }
-    const steps = fine ? 8 : 4
+    const steps = fine ? 18 : 6
     places.push([z + Rk, 0])
     for (let q = 0; q <= steps; q++) {
       const a = (q / steps) * PI
@@ -333,6 +376,8 @@ export function buildBody(b, level = 0) {
     }
     places.push([z - Rk, 0])
   }
+  // More columns along the sides, so that light runs along them in a soft line.
+  if (fine && !b.bus) for (let z = zn - 0.5; z > -zn + 0.4; z -= 0.2) if (abs(z - zf) > R + 0.05 && abs(z - zr) > R + 0.05) places.push([z, 0])
   for (const z of b.lines ?? []) if (!far || b.bus) places.push([z, 0])
   places.sort((a, c) => c[0] - a[0] || (a[0] > 0 ? a[1] - c[1] : 0))
   // At the edge of an arch the metal first goes down to the sill, then up again.
@@ -354,7 +399,7 @@ export function buildBody(b, level = 0) {
     else add(u, y || undefined)
   }
   for (const f of [...bend].reverse()) add(plan.back(w * f))
-  const rows = b.rows?.[level] ?? (fine ? [0, 0.1, 0.24, 0.42, 0.6, 0.76, 0.9, 1] : far ? [0, 0.45, 1] : [0, 0.22, 0.5, 0.8, 1])
+  const rows = b.rows?.[level] ?? (fine ? [0, 0.05, 0.12, 0.22, 0.34, 0.46, 0.57, 0.66, 0.7, 0.735, 0.76, 0.79, 0.85, 0.92, 0.965, 1] : far ? [0, 0.45, 1] : [0, 0.22, 0.5, 0.8, 1])
   const heightAt = (i, j) => {
     const [u, lo] = cols[i]
     return mix(lo, topAt(plan.point(u)[1]), rows[j])
@@ -369,7 +414,7 @@ export function buildBody(b, level = 0) {
       (i) => inside(skin(cols[i][0], b.belt, side)),
     )
   // Bonnet, boot and what lies under the cabin.
-  const steps = far ? [1, 0] : fine ? [1, 0.93, 0.62, 0.3, 0] : [1, 0.7, 0]
+  const steps = far ? [1, 0] : fine ? [1, 0.97, 0.92, 0.82, 0.62, 0.42, 0.2, 0] : [1, 0.7, 0]
   const crown = b.crown ?? 0.05
   for (const side of [1, -1])
     s.grid(
@@ -393,14 +438,14 @@ export function buildBody(b, level = 0) {
   if (!far)
     for (const side of [1, -1])
       for (const z of [zf, zr]) {
-        const N = fine ? 8 : 4,
+        const N = fine ? 18 : 6,
           deep = 0.3
         const lip = (i, d) => {
           const a = (i / N) * PI,
             Z = z + R * cos(a),
             Y = r + R * sin(a) * (b.arch ?? 1),
-            [x] = skin(plan.side(Z), Y, side)
-          return [x - side * d, Y, Z]
+            [x, , back] = skin(plan.side(Z), Y, side)
+          return [x - side * d, Y, back]
         }
         s.grid((i, j) => lip(i, j * deep), N, 1, { group: 'well', kind: plain, rgb: 0x0b0b0c }, [side * (w - 0.1), r + 5, z])
         for (let i = 0; i < N; i++) s.face([lip(i, deep), lip(i + 1, deep), [side * (w - deep), b.sill, z]], { group: 'well', kind: plain, rgb: 0x070708 }, [0, r, z])
@@ -413,36 +458,7 @@ export function buildBody(b, level = 0) {
     s.face([[-x, y, -l], [x, y, -l], [x, y, l], [-x, y, l]], { group: 'floor', kind: plain, rgb: 0x060606 }, [0, 1, 0])
   }
 
-  // ---- wheels. Their middle stays out of the numbers: the shader turns them.
-  for (const [k, z] of [zf, zr].entries())
-    for (const side of [1, -1]) {
-      const x = side * (w - (b.inset ?? 0.035)),
-        id = 1 + k * 2 + (side > 0 ? 0 : 1),
-        N = fine ? 18 : far ? 6 : 10
-      const ring = (rad, dx) => (i) => {
-        const a = (i / N) * 2 * PI
-        return [x - side * dx, r + cos(a) * rad * r, z + sin(a) * rad * r]
-      }
-      const look = { group: 'wheel' + id, kind: wheel, rgb: ((b.rim ?? 0) << 16) | 0x8080, wheel: id, crease: 0.5 }
-      const uv = (rad) => (i) => [0.5 + 0.5 * rad * cos((i / N) * 2 * PI), 0.5 + 0.5 * rad * sin((i / N) * 2 * PI)]
-      const rings = fine ? [[1, 0.035], [0.93, 0], [0.68, 0.008], [0.6, 0.035]] : [[1, 0]]
-      for (let q = 0; q < rings.length - 1; q++) {
-        const a = ring(...rings[q]),
-          c = ring(...rings[q + 1]),
-          ua = uv(rings[q][0]),
-          uc = uv(rings[q + 1][0])
-        for (let i = 0; i < N; i++) s.face([a(i), a(i + 1), c(i + 1), c(i)], look, [x - side, r, z], [ua(i), ua(i + 1), uc(i + 1), uc(i)])
-      }
-      const last = ring(...rings.at(-1)),
-        ul = uv(rings.at(-1)[0])
-      if (fine) for (let i = 0; i < N; i++) s.face([last(i), last(i + 1), [x - side * 0.022, r, z]], look, [x - side, r, z], [ul(i), ul(i + 1), [0.5, 0.5]])
-      else for (let i = 1; i < N - 1; i++) s.face([last(0), last(i), last(i + 1)], look, [x - side, r, z], [ul(0), ul(i), ul(i + 1)])
-      if (far) continue
-      const a = ring(1, fine ? 0.035 : 0),
-        c = ring(1, b.tyre ?? 0.21)
-      for (let i = 0; i < N; i++) s.face([a(i), a(i + 1), c(i + 1), c(i)], { group: 'tread' + id, kind: plain, rgb: rubber, wheel: id }, [x, r, z])
-    }
-
+  if (wheels) addWheels(s, b, level)
   const kit = { s, b, plan, skin, patch, across, above, fine, far, level, lift, w, zn, topAt }
   if (b.cabin) cabin(kit)
   if (b.bus) busParts(kit)
@@ -574,8 +590,8 @@ function carParts(kit) {
       patch([[a, y0], [c, y0], [c, y1], [a, y1]], { kind: rgb === chrome ? metal : plain, rgb }, { d: fine ? 0.035 : 0.03, m: 1 })
   } else if (!far) {
     const y = b.sill + 0.06
-    patch([[0, y], [F(w * 0.8), y], [F(w * 0.78), b.mouth?.[1] ?? y + 0.13], [0, b.mouth?.[1] ?? y + 0.13]], { kind: plain, rgb: 0x141517 }, { m: 1 })
-    patch([[B(w * 0.72), b.sill + 0.09], [plan.total, b.sill + 0.09], [plan.total, b.sill + 0.2], [B(w * 0.7), b.sill + 0.2]], { kind: plain, rgb: 0x1d1e20 }, { m: 1 })
+    patch([[0, y], [F(w * 0.8), y], [F(w * 0.78), b.mouth?.[1] ?? y + 0.13], [0, b.mouth?.[1] ?? y + 0.13]], { kind: plain, rgb: 0x141517 }, { m: fine ? 5 : 1, d: lift + 0.003 })
+    patch([[B(w * 0.72), b.sill + 0.09], [plan.total, b.sill + 0.09], [plan.total, b.sill + 0.2], [B(w * 0.7), b.sill + 0.2]], { kind: plain, rgb: 0x1d1e20 }, { m: fine ? 5 : 1, d: lift + 0.004 })
   }
   // Headlamps: [x inside, wrap around the corner to z, y0, y1 inside, y0, y1 outside]
   const [hx, hz, h0, h1, h2, h3] = b.lamp
@@ -603,7 +619,7 @@ function carParts(kit) {
   if (b.amber && !far) {
     // Orange glasses beside or below the headlamps.
     const [x0, z1, y0, y1] = b.amber
-    patch([[F(x0), y0], [S(zn - z1), y0], [S(zn - z1), y1], [F(x0), y1]], { kind: blink, rgb: 0xe07a1c }, { d: lift + 0.01, m: 1 })
+    patch([[F(x0), y0], [S(zn - z1), y0], [S(zn - z1), y1], [F(x0), y1]], { kind: blink, rgb: 0xe07a1c }, { d: lift + 0.016, m: fine ? 4 : 1 })
   } else if (!far) {
     const u = lampEnd - 0.1
     patch([[u, mix(h0, h2, 0.85) + 0.02], [lampEnd, h2 + 0.01], [lampEnd, h3 - 0.01], [u, mix(h1, h3, 0.85) - 0.01]], { kind: blink, rgb: b.clear ? 0xd9dde0 : 0xd78a3a }, { d: lift + 0.012, m: 1 })
@@ -651,7 +667,7 @@ function carParts(kit) {
   // Gaps of the doors, the boot lid and the bonnet. [z below, z above]
   const gap = 0.0055,
     belt = b.belt - 0.012
-  for (const [z0, z1, y0 = b.sill + 0.1, y1 = belt] of b.doors) patch([[S(z0) - gap, y0], [S(z0) + gap, y0], [S(z1) + gap, y1], [S(z1) - gap, y1]], dark, { n: 1, m: 5, d: 0.004 })
+  for (const [z0, z1, y0 = b.sill + 0.1, y1 = belt] of b.doors) patch([[S(z0) - gap, y0], [S(z0) + gap, y0], [S(z1) + gap, y1], [S(z1) - gap, y1]], dark, { n: 1, m: 22, d: 0.005 })
   const ends = b.doors.map((d) => d[0])
   patch([[S(max(...ends)), b.sill + 0.1], [S(min(...ends)), b.sill + 0.1], [S(min(...ends)), b.sill + 0.112], [S(max(...ends)), b.sill + 0.112]], dark, { n: 4, m: 1, d: 0.004 })
   for (const [z, y] of b.handles) patch([[S(z + 0.095), y - 0.017], [S(z - 0.095), y - 0.017], [S(z - 0.095), y + 0.017], [S(z + 0.095), y + 0.017]], b.old ? { kind: metal, rgb: b.old === 1 ? 0x9a9da0 : 0x232427 } : { kind: paint, rgb: 0xdadada }, { n: 1, m: 1, d: 0.024 })

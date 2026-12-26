@@ -8,6 +8,8 @@ import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
 import { pixelRatio } from './frameBudget.js'
+import { finishing } from './finish.js'
+import { bringMatterBack, layMatter } from './matter.js'
 import { openingView } from './opening.js'
 import { modelPictures, sharperPictures } from './sharperPictures.js'
 import { Shelf } from './shelf.js'
@@ -17,7 +19,7 @@ import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
 import { lampsAround } from './streetLighting.js'
 import * as T from 'three'
-import { air, openAir, wideShadows } from './air.js'
+import { air, hangClouds, openAir, wideShadows } from './air.js'
 import './quickGeometry.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
@@ -41,7 +43,8 @@ const recovery = phoneStart?.recovery
 const shadowSize = phone ? 1024 : 3072
 export const renderer = new T.WebGLRenderer({
   canvas: document.querySelector('#game'),
-  antialias: !phone,
+  // Computers smooth the edges in finish.js.
+  antialias: false,
   powerPreference: 'high-performance',
 })
 // Reading the shader logs makes the page wait. Contributors still see them.
@@ -97,11 +100,14 @@ resize()
 // Painted pictures, see shelf.js. It has to know when the renderer is asking.
 export const shelf = new Shelf()
 let pictures = 0
+const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
 for (const name of ['render', 'compile', 'initTexture']) {
   const plain = renderer[name]
+  const draw = (...q) => plain.apply(renderer, q)
   renderer[name] = function (...q) {
     shelf.busy++
     try {
+      if (name === 'render' && finish?.wanted(q[1])) return finish.render(draw, q[0], q[1], !smoothGraphics)
       return plain.apply(this, q)
     } finally {
       shelf.busy--
@@ -177,9 +183,9 @@ function stoneTexture() {
     }
   })
 }
-export const textures = {},
-  models = {},
-  mat = {}
+export const textures = {}
+export const models = {}
+export const mat = {}
 export const sun = new T.DirectionalLight(0xffffff, 4.05)
 const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1)
 sun.castShadow = true
@@ -296,7 +302,10 @@ export function arrival(name, use) {
 }
 // What has been unpacked and sent to the graphics card, see unpacked.js.
 const photographs = unpacked({ show: (t) => renderer.initTexture(t) })
-renderer.domElement.addEventListener('webglcontextrestored', () => photographs.bringBack())
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  photographs.bringBack()
+  bringMatterBack()
+})
 // The pictures of a model that travel inside its file, except those the graphics card
 // reads as they are.
 function inFile({ parser }, address) {
@@ -347,8 +356,14 @@ export function twin(texture) {
   small.find((q) => q.textures.includes(texture))?.textures.push(copy)
   return copy
 }
+let sharpMatter
 // Called once people are in the city.
 export async function sharpen() {
+  if (sharpMatter) {
+    const url = sharpMatter
+    sharpMatter = null
+    await layMatter(async () => createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' })).catch(() => {})
+  }
   if (!small.length) return 0
   const order = ['aram', 'concrete_pavement_02', 'concrete_pavement_02_n', ...faces, ...autos]
   const rank = ({ name }) => order.indexOf(name) + 1 || order.length + 1
@@ -434,9 +449,12 @@ export async function load(progress) {
     'leafy_grass',
     'grass_ground',
     'asphalt_02',
+    'insides',
+    'clouds',
   ]
   const glbs = [
     'aram',
+    'fleet',
     ...autos,
     ...faces,
     'reindeer',
@@ -459,7 +477,7 @@ export async function load(progress) {
         t.flipY = !aside
       }
   let n = 0
-  const step = () => progress(++n / (glbs.length + files.length))
+  const step = () => progress(++n / (glbs.length + files.length + 1))
   const jobs = glbs.map((name) => {
     const path = './models/' + name + '.glb'
     return {
@@ -491,6 +509,14 @@ export async function load(progress) {
             t.needsUpdate = true
           } else textures[name] = settings(t, name)
           photographs.known(textures[name], () => picture(name, path))
+          if (name === 'clouds') {
+            // Data, not colours. It goes round the horizon and ends at the top.
+            t.colorSpace = T.NoColorSpace
+            t.wrapT = T.ClampToEdgeWrapping
+            t.generateMipmaps = false
+            t.minFilter = T.LinearFilter
+            hangClouds(t)
+          }
           const full = later?.[path.slice(2)]
           if (full) small.push({ url: full, name, read: (path) => picture(name, path, false), textures: [t] })
           step()
@@ -500,6 +526,17 @@ export async function load(progress) {
       },
     })
   }
+  // The grain of stone and asphalt goes to the card in its own way, see matter.js.
+  const surface = './textures/matter.jpg'
+  const grain = (blob) => async () => createImageBitmap(blob ?? (await (await fetch(manager.resolveURL(surface))).blob()), { colorSpaceConversion: 'none' })
+  jobs.push({
+    path: surface, name: 'matter',
+    async load(blob) {
+      await layMatter(grain(blob), phone ? 2 : 8)
+      if (later?.[surface.slice(2)]) sharpMatter = later[surface.slice(2)]
+      step()
+    },
+  })
   async function download() {
     const unpacking = basis.init()
     unpacking.catch(() => {})

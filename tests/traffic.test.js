@@ -53,7 +53,8 @@ test('bodies are solid shapes of the right size, and simple from afar', () => {
       if (name !== 'trolley') assert.ok(hi.y < b.high + 0.45, name)
       count.push(g.index.count / 3)
     }
-    assert.ok(count[0] < 4600 && count[1] < 1700 && count[2] < 480, name + ' ' + count)
+    // Only the few cars within 20 metres are drawn in the first shape.
+    assert.ok(count[0] < 10500 && count[1] < 1700 && count[2] < 480, name + ' ' + count)
   }
 })
 

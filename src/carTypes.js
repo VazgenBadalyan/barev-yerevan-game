@@ -35,8 +35,8 @@ export function draw(list, at) {
   return list.at(-1)[0]
 }
 export const paintOf = (body, at) => draw(paints[body] ?? usual, at)
-// Dust: most cars are a little dusty, a few very, one in five was just washed.
-export const dustOf = (at) => (at < 0.2 ? 0.16 : 0.3 + 0.55 * ((at - 0.2) / 0.8) ** 1.7)
+// Dust: a third was just washed, most cars are a little dusty, a few very.
+export const dustOf = (at) => (at < 0.35 ? 0.06 : 0.12 + 0.55 * ((at - 0.35) / 0.65) ** 2.4)
 
 // The body for a car the game asks for by its old number: 1 saloon, 2 hatchback,
 // 4 and 5 jeep, 0, 3 and 6 once were sports cars. The red one of the story

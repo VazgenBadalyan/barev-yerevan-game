@@ -3,18 +3,19 @@
 // drives, or stays where it was parked. Its wheels, lamps and dips go into a small
 // table for the shader, so nothing is built or cloned when a car comes near.
 import * as T from 'three'
-import { scene, phone } from './engine.js'
+import { scene, phone, models } from './engine.js'
 import { bodies } from './carBodies.js'
-import { buildBody, taxiSign } from './carShapes.js'
+import { taxiSign } from './carShapes.js'
+import { carGeometry } from './carModels.js'
 import { carTable, carSurface, carShade, carBeam, rowLength } from './carPaint.js'
 import { evening } from './squareShow.js'
 import { measures } from './carTypes.js'
 
 export const most = phone ? 160 : 300
 // Up to where the full body and the middle one are drawn, for the usual view.
-const reach = { near: 15, mid: 50, far: 185, shade: 95 }
-const corners = 92000,
-  faces = 300000
+const reach = { near: 20, mid: 55, far: 185, shade: 95 }
+const corners = phone ? 130000 : 420000,
+  faces = phone ? 420000 : 1300000
 
 let batch, table, shade, beam, conductor
 const shapes = new Map() // name + level -> id in the batch
@@ -92,7 +93,7 @@ function shapeOf(name, level) {
   if (cab) {
     const b = bodies[name.slice(0, -5)]
     g = taxiSign(level).translate(0, b.high + (b.crown ?? 0.05) * 0.5, -0.12)
-  } else g = buildBody(bodies[name], level)
+  } else g = carGeometry(bodies[name], phone ? Math.max(1, level) : level, models.fleet)
   id = batch.addGeometry(g)
   g.dispose()
   shapes.set(key, id)
@@ -288,4 +289,4 @@ function write(id, s) {
   a[k] = s.traits[2]
 }
 // For tests and for the measuring of costs.
-export const fleetState = () => ({ stands: all.size, shown: shown.size, shapes: shapes.size, waiting: waiting.length, syncs: marks, spare: spare.length, all })
+export const fleetState = () => ({ corners: batch?._nextVertexStart, faces: batch?._nextIndexStart, stands: all.size, shown: shown.size, shapes: shapes.size, waiting: waiting.length, syncs: marks, spare: spare.length, all })

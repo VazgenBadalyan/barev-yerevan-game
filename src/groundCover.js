@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { groundCracks, groundNoise } from './groundNoise.js'
+import { matter, matterGLSL } from './matter.js'
 import { vegetationGrid, vegetationExtent } from './vegetation.js'
 import { hillGLSL } from './hillCover.js'
 import { bindWater, waterGLSL } from './waterCover.js'
@@ -16,6 +17,7 @@ export function bindCover(shader, east, south) {
   shader.uniforms.vegetation = { value: cover }
   shader.uniforms.groundNoise = { value: groundNoise() }
   shader.uniforms.groundCracks = { value: groundCracks() }
+  shader.uniforms.matter = { value: matter }
   bindWater(shader)
   bindLand(shader)
   shader.uniforms.coverFrame = {
@@ -55,16 +57,26 @@ export const keys = {
 
 // Functions that kerbs, road paint and the ground use together.
 // The asphalt alone is also laid on the decks of the bridges, see deckRoad.js.
-export const asphaltGLSL = `
+export const asphaltGLSL = matterGLSL + `
  const vec3 asphaltTint=vec3(.985,1.,1.005);
+ // Which way the asphalt leans here, east and south, and how much it shines. The sun
+ // and the sky pick out the single stones with it, see groundLean.
+ vec2 roadLean=vec2(0.);
+ float roadGloss=0.;
  // Stones of a centimetre and sand, the same for the road and its patches.
  // The small picture repeats, the clouds of three sizes hide that.
  vec4 grit(vec2 p){ return texture2D(groundNoise,vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y)*2.3); }
+ // The photograph lies on the road twice, straight and close, turned and large. The
+ // two never fall in step, so one does not see where it begins again.
  vec3 asphaltColor(float tone, vec2 p, vec4 fine, vec4 wide, vec4 calm){
-   vec4 grain=grit(p);
-   float stones=(.84+.30*grain.b)*(.93+.14*grain.r)*(.965+.07*fine.r);
-   float age=1.+.24*(calm.g-.46)+.20*(wide.a-.53)+.09*(wide.g-.46)+.05*(fine.g-.46);
-   return asphaltTint*(.84*tone*stones*age);
+   mat2 turned=mat2(.8,.6,-.6,.8);
+   vec2 dx=dFdx(p), dy=dFdy(p);
+   vec3 stones=matterAt(5.,p,dx,dy,2.3), broad=matterAt(5.,turned*p,turned*dx,turned*dy,7.7);
+   float worn=.5*wide.g+.5*calm.a;
+   float age=1.+.30*(calm.g-.46)+.30*(wide.a-.53)+.12*(wide.g-.46)+.06*(fine.g-.46);
+   roadLean=stones.gb*(.75-.35*worn);
+   roadGloss=.14+.16*smoothstep(.45,.75,worn);
+   return asphaltTint*(.65*tone*age*mix(1.,stones.r,1.05)*mix(1.,broad.r,.42));
  }
  // How dark the cracks are here, 0 to 1. "old" says how many there are, px is
  // the size of a pixel in metres. Few places show the net of small ones.
@@ -87,7 +99,16 @@ export const asphaltGLSL = `
    return open*max(line.x*some*step(.3,luck.w),line.y*net);
  }
 `
-export const pavingGLSL = hillGLSL + waterGLSL + openGroundGLSL + asphaltGLSL + `
+// The lean of the surface and its shine go into the light of the scene. "lean" and
+// "gloss" are the shares of all kinds of ground together.
+export const groundLean = {
+  normal: `
+#include <normal_fragment_maps>
+ if(lean!=vec2(0.))normal=normalize(normal+(viewMatrix*vec4(lean.x,0.,lean.y,0.)).xyz);
+`,
+  roughness: '#include <roughnessmap_fragment>\nroughnessFactor-=gloss;',
+}
+export const pavingGLSL = 'vec2 lean=vec2(0.); float gloss=0.;\n' + hillGLSL + waterGLSL + openGroundGLSL + asphaltGLSL + `
  // Slabs: x is the joint, y and z are chance numbers of one slab.
  vec3 slabs(vec2 q, vec2 dq, vec2 cell, float shift){
    float row=floor(q.y/cell.y);
@@ -165,6 +186,7 @@ export const surfaceGLSL = `
 
  vec3 detail=vec3(.62+.5*fine.b);
  vec3 surface=vec3(0.);
+ lean=vec2(0.); gloss=0.;
  if(roadShare>0.){
    float tone=dot(base,vec3(.3,.4,.3));
    // Footways of asphalt are lighter and were mended piece by piece.
@@ -178,6 +200,7 @@ export const surfaceGLSL = `
    vec3 asphaltTone=asphaltColor(tone,gp,fine,wide,calm);
    if(px<.05)asphaltTone*=1.-.34*crackShare(gp+foot*vec2(5.3,2.7),old,px,wide,calm);
    surface+=roadShare*asphaltTone;
+   lean+=roadShare*roadLean; gloss+=roadShare*roadGloss;
  }
  if(pavedShare>0.){
    vec3 plain=vec3(base.r,clamp(base.g,min(base.r,base.b),(base.r+base.b)*.53),base.b);
@@ -195,8 +218,14 @@ export const surfaceGLSL = `
        : slabs(lay,spread,vec2(.30,.30),0.);
      vec3 tint=pink>.5 ? vec3(1.+slab.z*.10,1.-slab.z*.05,1.-slab.z*.08) : vec3(1.+slab.z*.035,1.,1.-slab.z*.03);
      stone=plain*tint*(1.+slab.y*.19)*(1.-.34*slab.x);
+     // The skin of the stone: tuff for red slabs, sawn basalt or concrete for the others.
+     // Every slab was cut from another place.
+     vec2 at=gp+vec2(slab.y,slab.z)*9.;
+     vec3 skin=matterAt(pink>.5?0.:3.,at,gx,gy,pink>.5?1.3:1.7);
      vec4 grain=grit(gp);
-     stone*=.84*(.92+.08*grain.r+.09*grain.b)*(.90+.17*wide.a+.10*calm.g);
+     stone*=.82*mix(1.,skin.r,pink>.5?.55:.62)*(.94+.12*grain.b)*(.86+.20*wide.a+.16*calm.g);
+     lean+=pavedShare*.7*skin.gb;
+     gloss+=pavedShare*.12;
      // A narrow border stone where the paving ends.
      float pixel=max(length(gx),length(gy));
      float edging=(1.-smoothstep(.13-.5*pixel,.13+.5*pixel,rim))*min(1.,.13/pixel);
@@ -239,6 +268,7 @@ export const surfaceGLSL = `
      vec3 worn=asphaltColor(.192+.03*calm.g,gp,fine,wide,calm);
      if(px<.05)worn*=1.-.36*crackShare(gp,.8,px,wide,calm);
      ground=mix(ground,worn,hard);
+     lean+=hard*(turfShare+yardShare)*roadLean;
    }
    // Only parks are watered. Everywhere else the summer leaves olive and gold.
    float thirsty=turfShare*(1.-park)*(1.-field)*(1.-tended);

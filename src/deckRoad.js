@@ -1,6 +1,7 @@
 import { groundCracks, groundNoise } from './groundNoise.js'
 import { std } from './engine.js'
 import { asphaltGLSL } from './groundCover.js'
+import { matter } from './matter.js'
 import { winter } from './season.js'
 
 // The asphalt of a street on the deck of a bridge. The deck is a box of its own and
@@ -12,7 +13,7 @@ export function deckRoad() {
   one = std(0xffffff, { roughness: 0.94 })
   one.customProgramCacheKey = () => 'deckRoad'
   one.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { groundNoise: { value: groundNoise() }, groundCracks: { value: groundCracks() }, winter })
+    Object.assign(s.uniforms, { groundNoise: { value: groundNoise() }, groundCracks: { value: groundCracks() }, matter: { value: matter }, winter })
     s.vertexShader =
       'varying vec2 deckAt;\n' +
       s.vertexShader.replace(

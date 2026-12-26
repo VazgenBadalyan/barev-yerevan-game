@@ -3,7 +3,8 @@ import { evening } from './squareShow.js'
 import * as T from 'three'
 import { phone, std, textures } from './engine.js'
 import { shopPicture } from './shopPictures.js'
-import { reflections, shopGlass } from './shopGlass.js'
+import { behindGlass, insides, reflections, shopGlass } from './shopGlass.js'
+import { matter, matterGLSL } from './matter.js'
 
 // The number a panel is drawn with (kind), and what one sees:
 //  0, 1    tuff in courses of 40 and 45 cm        32  sawn tuff          33  old hewn tuff
@@ -75,7 +76,7 @@ export function grain() {
   return noise
 }
 
-const helpers = `
+const helpers = matterGLSL + `
   vec2 wallTilt=vec2(0.);
   float wallGloss=-1.;
   float wallHeight=128.;
@@ -125,6 +126,9 @@ const helpers = `
     vec4 cloud=texture2D(grainMap,(counted?civic.xz*.7+civic.yy*vec2(.3,1.):p)*.127), fine=texture2D(grainMap,p*1.9);
     float close=1.-smoothstep(.004,.022,blur), near=1.-smoothstep(.006,.05,blur);
     float value=1.;
+    // Where the photograph of the stone lies, and how fast it changes on the screen.
+    vec2 dx=dFdx(p), dy=dFdy(p);
+    vec3 skin=vec3(1.,0.,0.);
     wallGloss=.88;
     if(foot>.01&&height<foot){
       // Blocks of basalt stand a little proud of the wall and catch the light on top.
@@ -147,12 +151,12 @@ const helpers = `
       float grey=dot(paint,vec3(.3,.5,.2)), w=max(.012,pixel.y*.9);
       vec3 stone=grey*mix(vec3(1.13,.98,.8),vec3(1.,.97,.92),hue);
       paint=mix(paint,stone,.72);
-      value=1.+(light-.5)*.5+(cloud.r-.5)*.2+(fine.r-.5)*.1;
-      value*=1.+close*((fine.g-.5)*.4-(1.-fine.b)*.4);
+      skin=matterAt(4.,p+own*.37,dx,dy,1.1);
+      value=(1.+(light-.5)*.5+(cloud.r-.5)*.2)*mix(1.,skin.r,.9);
       float line=(1.-smoothstep(gap,gap+w,inset))*shown*(1.-.55*smoothstep(.02,.09,blur));
       paint=mix(paint,grey*vec3(1.08,1.02,.92),line*.9);
       value=mix(value*(.84+.3*dent.b*dent.r),1.02+(fine.r-.5)*.24,line);
-      wallTilt=near*(1.-line)*((dent.rg-.5)*.8+(1.-smoothstep(vec2(.0),vec2(.05),edge))*sign(at-wide*.5)*.34);
+      wallTilt=(1.-line)*skin.gb*1.1+near*(1.-line)*((dent.rg-.5)*.8+(1.-smoothstep(vec2(.0),vec2(.05),edge))*sign(at-wide*.5)*.34);
       wallGloss=.95;
     }else if(kind<30.||kind<34.5||kind>37.5&&kind<41.5||kind>46.5){
       if(kind>23.5&&kind<24.5)kind=34.;
@@ -178,49 +182,60 @@ const helpers = `
       vec2 q=vec2(u-column*span,p.y-row*course), block=vec2(span,course), edge=min(q,block-q);
       float shown=1.-smoothstep(.22,.7,blur/course);
       float light=mix(.5,chance(vec2(column,row)),shown), hue=mix(.5,chance(vec2(row,column+19.)),shown);
-      value=1.+(light-.5)*2.*tone+(cloud.r-.5)*.2+(fine.r-.5)*.1;
-      value*=1.+close*((fine.g-.5)*(.16+.3*rough)-(1.-fine.b)*(.34+.2*rough));
+      value=1.+(light-.5)*2.4*tone+(cloud.r-.5)*.24;
+      // The skin of the stone, for every block cut from another place. Which one: tuff
+      // full of pores, layers of travertine, hewn basalt, cast concrete.
+      bool level=kind>33.5&&kind<34.5||kind>46.5, coarse=kind>37.5&&kind<38.5||kind>21.5&&kind<22.5||kind>32.5&&kind<33.5;
+      float layer_=level?1.:coarse?4.:kind>38.5&&kind<39.5?3.:0.;
+      vec2 from=p+shown*9.*vec2(chance(vec2(column,row+31.)),chance(vec2(row+53.,column)));
+      skin=matterAt(layer_,from,dx,dy,level?1.5:kind>40.5&&kind<41.5?.7:1.25);
+      value*=mix(1.,skin.r,kind>46.5?.5:level?1.25:.88);
+      // Ash of other colours came down in one eruption: rose, orange, some blocks violet or brown.
+      float vivid=layer_<.5?1.:.45, odd=chance(vec2(column+7.,row*3.+1.));
       paint*=mix(vec3(1.045,.992,.945),vec3(.958,1.004,1.045),mix(hue,cloud.r,.45));
-      if(kind>33.5&&kind<34.5){
-        // Travertine: layers of the sediment lie level.
-        float layer=texture2D(grainMap,vec2(p.x*.11+chance(vec2(column,row)),p.y*1.7)).r;
-        value*=.9+.2*layer;
-        value*=1.-close*.3*smoothstep(.62,.8,texture2D(grainMap,vec2(p.x*.9,p.y*4.1)).r);
-      }
+      paint*=mix(vec3(1.),mix(vec3(1.10,.985,.88),vec3(.93,.985,1.09),hue),vivid*shown*.62);
+      value*=1.-vivid*shown*.16*step(.84,odd);
+      // Pores and shade are deeper in colour, worn grains are paler.
+      paint*=mix(vec3(1.),mix(vec3(1.05,.985,.93),vec3(.985,1.005,1.03),smoothstep(.55,1.35,skin.r)),.8);
       float hidden=kind>39.5&&kind<40.5?1.:1.-smoothstep(.013,.034,blur);
       if(kind>37.5&&kind<38.5||kind>38.5&&kind<39.5)hidden=1.-smoothstep(.03,.09,blur);
       float line=max(seam(edge.x,joint,pixel.x),seam(edge.y,joint,pixel.y))*hidden;
       value*=1.-line*dark;
       vec2 rim=(1.-smoothstep(vec2(.002),vec2(.012+.06*rough),edge))*sign(q-block*.5);
       if(kind>39.5&&kind<40.5)rim=(1.-smoothstep(vec2(.01),vec2(.05),edge))*sign(q-block*.5)*1.7;
-      wallTilt=near*rim*(.2+.4*rough);
+      wallTilt=near*rim*(.2+.4*rough)+skin.gb*(kind>46.5?.12:level?.6:coarse?1.05:.8);
       if(rough>.5){
         // Hewn faces: every block bulges in its own way.
         vec4 dent=texture2D(grainMap,p*.61+vec2(light,hue));
         wallTilt+=near*(vec2(dent.r,dent.g)-.5)*rough*.9;
-        value*=.86+.28*dent.r;
+        value*=.84+.32*dent.r;
       }
     }else if(kind<35.5){
       // Panels of a whole floor, with their edges a little chipped and patched.
       vec2 q=fract(uv), cell=floor(uv), size=vec2(3.2,3.), edge=min(q,1.-q)*size;
       vec2 line2=vec2(seam(edge.x,.018,pixel.x*3.2),seam(edge.y,.02,pixel.y*3.));
-      value=.96+.1*(chance(cell+.5)-.5)+(cloud.r-.5)*.24+close*(fine.g-.5)*.3;
+      skin=matterAt(3.,q*size+cell*1.37+7.*chance(cell),dFdx(uv)*size,dFdy(uv)*size,2.6);
+      value=(.98+.16*(chance(cell+.5)-.5)+(cloud.r-.5)*.24)*mix(1.,skin.r,.62);
       float patchy=smoothstep(.09,.05,min(edge.x,edge.y))*smoothstep(.5,.62,cloud.r);
       value*=1.+.07*patchy;
       value*=1.-.5*max(line2.x,line2.y);
       vec2 rim=(1.-smoothstep(vec2(.01),vec2(.045),edge))*sign(q-.5);
-      wallTilt=near*rim*.5;
+      wallTilt=near*rim*.5+skin.gb*.9;
       wallGloss=.94;
     }else if(kind<36.5){
-      value=.985+(cloud.r-.5)*.13+(fine.r-.5)*.05+close*(fine.g-.5)*.1;
+      skin=matterAt(2.,p,dx,dy,2.7);
+      value=(.99+(cloud.r-.5)*.17)*mix(1.,skin.r,1.15);
+      paint*=mix(vec3(1.02,.99,.955),vec3(1.),smoothstep(.75,1.05,skin.r));
       // Hairline cracks wander through a few places only.
       float crack=1.-smoothstep(0.,.006+.2*blur,abs(cloud.r-.47));
       value*=1.-.2*crack*close*smoothstep(.52,.7,texture2D(grainMap,p*.031).r);
-      wallTilt=close*(vec2(fine.r,fine.g)-.5)*.12;
+      wallTilt=skin.gb*1.15;
       wallGloss=.93;
     }else if(kind<37.5){
       float board=chance(vec2(floor(p.y/.18),floor(p.x/2.6)));
-      value=.95+(cloud.r-.5)*.36+(board-.5)*.07*near+close*((fine.g-.5)*.24-(1.-fine.b)*.35);
+      skin=matterAt(3.,p,dx,dy,2.3);
+      value=(.97+(cloud.r-.5)*.3+(board-.5)*.08*near)*mix(1.,skin.r,.85);
+      wallTilt=skin.gb;
       value*=1.-.16*seam(abs(fract(p.y/1.44)-.5)*1.44,.012,pixel.y);
       wallGloss=.95;
     }else if(kind<42.5){
@@ -326,8 +341,17 @@ ${reflections}
     vec3 room=mix(inside,linen*folds*.52,cloth);
     if(type>3.5&&type<4.5)room=vec3(.12,.125,.115)*(.7+.6*chance(vec2(cell,level)+seed*50.));
     if(type>5.5&&type<6.5&&chance(vec2(cell,level)+seed*70.)>.78)room=vec3(.33,.31,.28);
+    // Most homes are photographs: curtains, a lamp, a plant, and the street in the glass.
+    float home=type<2.5||type>7.5?step(fract(seed*5.13+.07),.66):type>4.5&&type<6.5?step(chance(vec2(cell,level)+seed*23.),.5):0.;
+    vec3 shot=vec3(0.);
+    if(home>.5){
+      float luck=chance(vec2(cell+seed*91.,level+3.)), over=step(.5,fract(luck*7.));
+      vec2 a=vec2(mix(mx/unit,1.-mx/unit,over),my/storey);
+      shot=homeAt(floor(luck*5.999),a,vec2(pixel.x/unit,pixel.y/storey));
+      room=shot*(.8+.35*other);
+    }
     // Shadow of the reveal on the glass and on the curtain.
-    room*=.45+.55*smoothstep(0.,.2,storey-my-fw)*smoothstep(0.,.1,min(m.x,size.x-m.x)-fw*.5);
+    room*=.34+.66*smoothstep(-.02,.24,size.y-m.y-fw)*smoothstep(-.02,.11,min(m.x,size.x-m.x)-fw*.5);
     room*=1.-.75*dusk;
     // Sky and the houses opposite. No two panes hang quite the same.
     vec3 bend=out3+.022*vec3(chance(vec2(cell+level*7.,seed*91.))-.5,chance(vec2(cell+3.,level+seed*57.))-.5,0.);
@@ -336,6 +360,7 @@ ${reflections}
     float shine=.09+.6*facing*facing*facing*facing*facing;
     if(type>2.5&&type<3.5)shine=.24+.5*facing*facing*facing;
     if(type>3.5&&type<4.5)shine*=.5;
+    shine*=1.-.45*home;
     float day=1.-.95*dusk;
     vec3 profile=frame*(.88+.12*smoothstep(-fw,0.,rim))*(1.-near*(.42*smoothstep(-.012,0.,rim)+.3*seam(abs(rim+fw*.52),.004,px)));
     if(type>7.5){
@@ -349,12 +374,19 @@ ${reflections}
     vec3 lamp=other<.62?vec3(1.,.6,.27):other<.92?vec3(.98,.76,.5):vec3(.6,.75,.95);
     float bulb=.35+.65*smoothstep(.1,1.,q.y);
     vec3 night=lamp*mix(.34*bulb,glowing*folds*(.6+.4*bulb),cloth);
+    if(home>.5)night=shot*lamp*1.9+lamp*.03;
     if(type>3.5&&type<4.5)night*=.35;
     glow=(1.-solid)*(mirror*shine*day+dusk*(1.55*on*night+vec3(.01,.013,.02)));
     wallGloss=mix(.3,.55,solid);
     return mix(room*(1.-shine),profile,solid);
   }
 `
+
+// The photographs of rooms and shops behind the windows.
+export function behind() {
+  behindGlass.value = textures.insides ?? null
+  return behindGlass
+}
 
 // Written colours come out as they are written (calm = 1, all mapped houses).
 // The squares and hotels of the first version chose their tints for a stone
@@ -372,6 +404,8 @@ export function masonry(calm = 0) {
     s.uniforms.kondStone = { value: oldMasonry() }
     s.uniforms.retail = { value: shopPicture() }
     s.uniforms.grainMap = { value: grain() }
+    s.uniforms.matter = { value: matter }
+    s.uniforms.insides = behind()
     s.vertexShader =
       'varying vec3 civic; attribute float patchID; flat varying float surfaceType;\n' +
       s.vertexShader.replace(
@@ -381,7 +415,7 @@ export function masonry(calm = 0) {
     s.fragmentShader =
       'uniform sampler2D kondStone, retail, grainMap; uniform float dusk, calm; varying vec3 civic; flat varying float surfaceType;\n' +
       s.fragmentShader
-        .replace('void main() {', helpers + windows + shopGlass + 'void main() {')
+        .replace('void main() {', helpers + insides + windows + shopGlass + 'void main() {')
         .replace(
           '#include <map_fragment>',
           `

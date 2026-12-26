@@ -46,7 +46,23 @@ export const reflections = `
   }
 `
 
+// What stands behind the glass in the photographs of public/textures/insides.jpg: three
+// rows of three shops, then six window panes of homes. The other trades are drawn.
+const photographed = { coffee: 0, bakery: 1, sweets: 1, snack: 0, restaurant: 2, pub: 2, wine: 2, menswear: 3, clothes: 4, bags: 5, shoes: 5, books: 6, jewellery: 7, phones: 8, electronics: 8 }
+// The walls and the shops hand the picture over (see behind in facadeMaterial.js).
+export const behindGlass = { value: null }
+export const insides = `
+  uniform sampler2D insides;
+  // at: 0 to 1 in the field, fine: how much of it one pixel covers.
+  vec3 insideAt(vec2 corner,vec2 size,vec2 at,vec2 fine){
+    vec2 e=clamp(fine*.6,vec2(.012),vec2(.5));
+    vec2 p=(corner+clamp(at,e,1.-e)*size)/vec2(4.,3.);
+    return textureGrad(insides,p,vec2(fine.x*size.x*.25,0.),vec2(0.,fine.y*size.y/3.)).rgb;
+  }
+  vec3 homeAt(float n,vec2 at,vec2 fine){ return insideAt(vec2(3.+.5*mod(n,2.),2.-floor(n*.5+.01)),vec2(.5,1.),at,fine); }
+`
 export const shopGlass = `
+  const float shopPhoto[24]=float[24](${kinds.map((k) => (photographed[k] ?? -1).toFixed(1)).join()});
   float shopSilent=0.; // 1: no word on the glass
   const float shopList[36]=float[36](${lists.flat().map((k) => n(k) + '.').join()});
   const float shopSingle[7]=float[7](${single.map((k) => n(k) + '.').join()});
@@ -98,6 +114,20 @@ export const shopGlass = `
   // m: metres on the glass. vague: 0 a clear view, 1 only shapes and light.
   vec3 shopRoom(float n,vec2 m,vec3 look,vec2 px,float seed,float sill,float vague){
     float away=length(vViewPosition), deep=2.1+1.5*fract(seed*5.31), tall=2.95;
+    float shot=shopPhoto[int(n+.5)];
+    if(shot>-.5&&vague<.5){
+      // The photograph stands a step behind the glass and moves with the one who walks by.
+      // Side by side the same shop is turned over, brighter or dimmer, and cut elsewhere.
+      float t=.62/look.z, wide=2.55+.5*fract(seed*3.9);
+      vec2 hit=m+look.xy*t;
+      float g=hit.x/wide+seed*7., k=floor(g), turn=step(.5,fract(k*.5));
+      vec2 at=vec2(mix(fract(g),1.-fract(g),turn),(hit.y-.05)/2.75), fine=px*(1.+t/away)/wide;
+      vec3 seen=insideAt(vec2(mod(shot,3.),2.-floor(shot/3.+.01)),vec2(1.),mix(vec2(.03),vec2(.97),at),fine);
+      seen*=1.-smoothstep(1.,1.12,at.y)*.75;
+      float l=dot(seen,vec3(.3,.59,.11));
+      seen=mix(vec3(l),seen,.86)*(.8+.4*fract(seed*37.3+k*.31));
+      return seen*mix(.80,1.25,dusk);
+    }
     float t=deep/look.z, into=1.;
     vec2 hit=m+look.xy*t;
     vec3 back;
@@ -195,7 +225,7 @@ export const shopGlass = `
     vec3 shown=mix(room,film*mix(.55,.5,dusk),covered);
     // Sky and the houses opposite. No two panes hang quite the same.
     vec3 mirror=streetOpposite(eye,out3,out3+.02*vec3(chance(vec2(cell,seed*91.))-.5,chance(vec2(cell+3.,seed*57.))-.5,0.),m.y,blur);
-    float facing=1.-abs(dot(eye,out3)), shine=(.23+.6*facing*facing*facing*facing)*(1.-.95*dusk);
+    float facing=1.-abs(dot(eye,out3)), shine=(.13+.62*facing*facing*facing*facing)*(1.-.95*dusk);
     glow=(1.-solid)*(shown*(1.-shine)+mirror*shine);
     return mix(vec3(.012),profile,solid);
   }
