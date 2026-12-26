@@ -349,7 +349,7 @@ export const autos = [
 ]
 // The close view uses full panels and windows even for a parked traffic car.
 export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6]]
-export const trees = ['plane-tree1', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
+export const trees = ['plane-tree0', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
 // Nothing here is in the first view on Republic Square. A phone gets it after
 // the city has opened, in the order people come across it.
 const lean = phone && !!window.phoneTextures && !window.bundleFiles
@@ -653,11 +653,28 @@ export async function load(progress) {
     if (!recovery) rest.then(() => fetchAhead(others), () => {})
     bringLate = () => lateArrivals(others).finally(() => basis.dispose())
   } else await download()
+  // Tevy's two plane meshes share UV layouts. Keep the full bark and leaf
+  // maps when the branches simplify. Lean mode aliases both to the small tree.
+  const planeMaterials = new Map()
+  models[trees[0]].scene.traverse((o) => {
+    if (o.isMesh) planeMaterials.set(o.name.split('_')[0], o.material)
+  })
+  models[trees[1]].scene.traverse((o) => {
+    if (o.isMesh) o.material = planeMaterials.get(o.name.split('_')[0]) ?? o.material
+  })
   const leaves = new Set()
   for (const tree of trees) models[tree].scene.traverse((o) => {
     if (o.isMesh) leaves.add(o.material)
   })
-  leaves.forEach(frost)
+  for (const material of leaves) {
+    if (material.alphaTest) {
+      material.side = T.DoubleSide
+      material.alphaTest = 0.4
+      material.color.setRGB(1.26, 1.19, 1.06)
+    }
+    if (material.map) material.map.anisotropy = phone ? 2 : 4
+    frost(material)
+  }
   // The cinema draws the panorama on a sign, long after it was exchanged.
   textures.panorama = textures.ararat.image
   const sky = textures.sky
@@ -844,13 +861,6 @@ export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = t
   const master = models[trees[type]].scene
   if (!master.userData.ht) {
     master.userData.ht = new T.Box3().setFromObject(master).getSize(V()).y
-    master.traverse((o) => {
-      if (o.isMesh && o.material.alphaTest) {
-        o.material.side = T.DoubleSide
-        o.material.alphaTest = 0.4
-        o.material.color.setRGB(1.26, 1.19, 1.06)
-      }
-    })
   }
   let scale = h / master.userData.ht
   const inst = master.clone()

@@ -52,16 +52,20 @@ export function riverTrees(group, points, random) {
   for (const kind of treeKinds) {
     const rows = points.filter((p) => p[3] === kind)
     if (!rows.length) continue
-    const { mat, geometry } = silhouette(kind)
+    const plane = kind === 0 || kind === 1
+    const { mat, geometry } = silhouette(plane ? 0 : kind)
     const batch = new T.InstancedMesh(geometry, mat, rows.length * 2)
     for (const [i, p] of rows.entries()) {
       const [x, z, h] = p
       t.position.set(x, elevation(x, z) - 0.27, z)
-      t.scale.setScalar(h)
-      p.card = { batch, i, matrices: [] }
+      // Preserve the individual crown proportions and direction at the swap.
+      const width = plane ? 0.84 + random(x + z * 0.37) * 0.3 : 1
+      const yaw = random(x) * Math.PI * 2
+      t.scale.set(h * width, h, h * width)
+      p.card = { batch, i, matrices: [], width, yaw }
       color.setHex([0xd6d9c3, 0xb8c7ad, 0xfff6dd, 0xdadcdf][Math.floor(random(z) * 4)])
       for (let k = 0; k < 2; k++) {
-        t.rotation.y = random(x) * Math.PI + (k * Math.PI) / 2
+        t.rotation.y = yaw + (k * Math.PI) / 2
         t.updateMatrix()
         batch.setMatrixAt(i * 2 + k, t.matrix)
         batch.setColorAt(i * 2 + k, color)

@@ -114,7 +114,7 @@ for (const [folder, accepts] of Object.entries({
       }
       continue
     }
-    if (folder === 'models' && /^(electric-gt1?|suv|family-sedan1|plane-tree[12]|sugar-maple2|norway-spruce2|lombardy-poplar2|wildflower-patch)\.glb$/.test(name)) {
+    if (folder === 'models' && /^(electric-gt1?|suv|family-sedan1|plane-tree[02]|sugar-maple2|norway-spruce2|lombardy-poplar2|wildflower-patch)\.glb$/.test(name)) {
       const small = 'models/phone/' + name
       const model = readFileSync(path)
       const mobile = await lighterModel(model, { phoneMips: true })

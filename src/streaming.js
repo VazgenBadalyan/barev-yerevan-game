@@ -35,6 +35,16 @@ export function nextBlocks(x, z, side, loaded, aheadX, aheadZ, range, prime = fa
 // took. A fast computer hardly notices, and nobody waits longer than this.
 export const blockRest = (start, end, longest = 160) => end + Math.min(longest, 2 * (end - start))
 
+// Both plane IDs describe the same tree. Pick detail by distance on the
+// sorted, temporary render list, leaving the tile's planting records intact.
+export const closePlanes = 4
+export function selectPlaneDetail(points) {
+  let count = 0
+  for (const point of points) {
+    if (point[3] === 0 || point[3] === 1) point[3] = count++ < closePlanes ? 0 : 1
+  }
+}
+
 // Scratch buckets can be reused every time the camera crosses 7 m. Split
 // nearby trees into a few compact batches so the camera and the sunlight
 // can cull them independently, including trees behind the player.

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { nextBlocks, blockRest, treeBuckets, streetFixtures, primeDrive } from '../src/streaming.js'
+import { nextBlocks, blockRest, selectPlaneDetail, treeBuckets, streetFixtures, primeDrive } from '../src/streaming.js'
 import { axleLayout, detailedCar, trafficGeometry } from '../src/trafficGeometry.js'
 import { rearTrim } from '../src/coachwork.js'
 
@@ -199,4 +199,14 @@ test('far blocks leave room for a few frames, but never wait long', () => {
   assert.equal(blockRest(100, 110), 130)
   assert.equal(blockRest(100, 150), 250)
   assert.equal(blockRest(0, 900), 1060)
+})
+
+test('the nearest four plane trees get detailed branches across both planting IDs', () => {
+  const points = [1, 3, 1, 0, 4, 2, 1, 0, 1].map((kind, d) => [d, 0, 10, kind, d, { id: d }])
+  selectPlaneDetail(points)
+  assert.deepEqual(points.map(p => p[3]), [0, 3, 0, 0, 4, 2, 0, 1, 1])
+  points.reverse()
+  selectPlaneDetail(points)
+  assert.deepEqual(points.map(p => p[3]), [0, 0, 0, 2, 4, 0, 1, 3, 1])
+  for (const p of points) assert.equal(p[0], p[5].id)
 })

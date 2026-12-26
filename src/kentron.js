@@ -42,7 +42,7 @@ import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { terrainTiles } from './terrainTiles.js'
 import { atTheStart } from './roofRange.js'
-import { nextBlocks, blockRest, treeBuckets, distantPavement, pavementUpgrade } from './streaming.js'
+import { nextBlocks, blockRest, closePlanes, selectPlaneDetail, treeBuckets, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter, treeActive } from './season.js'
 import { smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
@@ -1816,7 +1816,7 @@ function treePool() {
       if (o.isMesh && !o.name.includes('autumn'))
         parts.push({ geometry: o.geometry, material: o.material, local: o.matrixWorld.clone() })
     })
-    return { type, height, parts, cells: new Map(), pool: [], limit: [8, 103, 55, 76, 8][type] }
+    return { type, height, parts, cells: new Map(), pool: [], limit: [closePlanes, 111 - closePlanes, 55, 76, 8][type] }
   })
   const t = new T.Object3D(),
     tmp = new T.Matrix4()
@@ -1843,8 +1843,10 @@ function treePool() {
             replaced.add(card)
           }
           t.position.set(x, elevation(x, z), z)
-          t.rotation.y = random(x) * 6.28
-          t.scale.setScalar(h / height)
+          t.rotation.y = card?.yaw ?? random(x) * Math.PI * 2
+          const scale = h / height
+          const width = scale * (card?.width ?? 1)
+          t.scale.set(width, scale, width)
           t.updateMatrix()
           for (let j = 0; j < meshes.length; j++)
             meshes[j].setMatrixAt(i, tmp.multiplyMatrices(t.matrix, parts[j].local))
@@ -2175,7 +2177,9 @@ export async function centreWorld(pace) {
           if (d < treeRange) nearby.push([...t, d, t.card])
         }
     }
-    pool(nearby.sort((a, b) => a[4] - b[4]))
+    nearby.sort((a, b) => a[4] - b[4])
+    selectPlaneDetail(nearby)
+    pool(nearby)
     lastX = p.x
     lastZ = p.z
   }

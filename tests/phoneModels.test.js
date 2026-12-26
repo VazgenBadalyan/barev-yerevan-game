@@ -42,7 +42,7 @@ test('Phone characters retain every position, texture coordinate and triangle in
 })
 
 test('Phone textures decode with the correct mip count and use the original smaller levels', async () => {
-  for (const name of ['electric-gt', 'plane-tree1', 'sugar-maple2', 'wildflower-patch']) {
+  for (const name of ['electric-gt', 'plane-tree0', 'sugar-maple2', 'wildflower-patch']) {
     const raw = source(name)
     const original = model(raw)
     const file = await lighterModel(raw, { phoneMips: true })
