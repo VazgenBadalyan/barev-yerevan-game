@@ -4,7 +4,8 @@ Players can leave one line on the spot where they stand: why they remember the p
 
 Messages are speech bubbles. Walk up to one and it opens, with the comments other people left under it and a field to add your own. A comment waits for your approval too.
 
-- **Hearts.** One tap on the heart in a bubble, or F on a keyboard. A heart has no words, so it counts at once. One browser gives one heart to a message and can take it back.
+- **Hearts.** One tap on the heart in a bubble, or F on a keyboard. Every comment has a heart too. A heart has no words, so it counts at once. One browser gives one heart to a message or a comment and can take it back.
+- **Names.** A comment can have a typed name, no name, or the name and photo of somebody who signed in with Google or Telegram. Nobody has to sign in. Who sends the first comment without a name is asked once who it is from.
 - **Photos.** The writer can add one photo from their phone or computer. It waits for your approval with the message.
 - **Sharing.** The words stay on the spot after sending. **Share** sends them with a picture of the place, without the player in it. The picture is made in the browser and never sent to the server.
 - **Answers.** When somebody comments on your message or likes it, the game tells you on your next visit, or within five minutes while you play, and draws the way there.
@@ -14,6 +15,8 @@ Messages are speech bubbles. Walk up to one and it opens, with the comments othe
 1. Run `npm run dev`. It prints the game's address and an **Approve messages** link.
 2. In the game stand where you want it and press the yellow **Drop a message here** button. Type in the bubble over your head and send it. It then says "Will be posted live for others shortly."
 3. Open the Approve messages link. Your message is under Waiting. After a yes, other players find it as a violet bubble on that spot within a minute. Comments wait in the same list, and each one shows the message it answers. **Find the nearest message** in the same panel leads there.
+
+Signing in is only pretend on your computer: a page asks which made-up person you want to be.
 
 The link ends with your private key. Anybody who has it can approve messages, so keep it to yourself. The messages and the key stay in the `.wishes` folder, which Git ignores.
 
@@ -36,6 +39,31 @@ New messages can come to your own Telegram chat, with **Yes** and **No** under e
 The bot answers only that one chat. `/waiting` shows everything that still needs an answer. After a press the note says what you decided, and one more press takes it back. With more than 30 waiting it sends a number instead of every message. The approval page works as before, and **Stop** there disconnects the chat.
 
 
+## Let people sign in with Google or Telegram
+
+Install the locked dependencies with `npm ci`. The server checks ID token signatures with `jose` using the selected provider’s public keys. Local sign-in uses temporary test keys.
+
+The buttons appear by themselves once the server has the keys of Google, of Telegram or of both. Signing in only puts a name and a photo beside a comment. There are no accounts to look after. In all the addresses below use your own site instead of `https://your-address`.
+
+**Telegram**
+
+1. In Telegram open **@BotFather** and open its mini app. Choose your bot and then **Login Widget**. If it shows one field for a website, press **Switch to OpenID Connect Login** there. The bot that brings you new messages will do. Give it a name and a picture people recognise, because they see both.
+2. Add two allowed addresses, each on its own: `https://your-address` and `https://your-address/wishes/signed/telegram`.
+3. The same page shows a Client ID and a Client Secret. Give them to the server as the secrets `TELEGRAM_ID` and `TELEGRAM_SECRET`.
+
+**Google**
+
+1. Open [Google Cloud](https://console.cloud.google.com/auth/overview), make a project and fill in the name of your site, an email for questions, the front page and the privacy page. Choose **External**. People see that email when they sign in, so use one you do not mind showing. Leave the logo out, because Google reviews sites that add one.
+2. Under **Clients** create one of the kind **Web application**. Add `https://your-address/wishes/signed/google` under **Authorized redirect URIs**.
+3. Give its Client ID and Client Secret to the server as the secrets `GOOGLE_ID` and `GOOGLE_SECRET`.
+4. Under **Audience** press **Publish app**. Until then only the people you list there can sign in. The site asks only for a name and a photo, so Google does not have to review it.
+
+Secrets go in with `npx wrangler secret put GOOGLE_ID -c wrangler.game.jsonc` and so on, or on the Worker's page at Cloudflare under Settings, Variables and Secrets. A site with two addresses, such as one with www, needs the addresses of both.
+
+## Emails for updates
+
+While Telegram is connected, people can leave an email under a shared message after they comment, to hear when something new opens. A page of your own can have the same form: send `{ "email": "…", "from": "front", "lang": "en" }` to `/wishes/updates`. Each email comes to your Telegram chat, and that is the only place that has it. Writing to people, and taking somebody off the list when they answer “stop”, is up to you.
+
 The repository includes one fictional example. Use invented examples for development and keep player submissions out of version control.
 
 While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes go into the game. They live in `community/first-wishes.json`. If you edit that file by hand, run `npm run wishes` afterwards. The code calls every message a wish, from its first version.
@@ -44,13 +72,15 @@ While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes
 
 - The message, the optional first name and city, the place, the time and your decision.
 - The same for a comment, with the message it belongs to instead of a place. When a message is removed, its comments go too.
+- For a comment by somebody who signed in, whether that was with Google or Telegram, and a small copy of their profile photo. Their name is kept like a typed one. The number of their account is not kept. The browser holds a sealed card with the name for 180 days, or until they press Sign out.
+- For an email left for updates, only a code made from it, for two days, so the same one does not reach you twice.
 - For a photo, the picture itself. The browser draws it again in a smaller size before sending, and the server cuts out everything that is not picture, such as where and when it was taken and with which phone.
-- For a heart, the message it belongs to and a code made for that one message. Two hearts from the same person look unrelated.
+- For a heart, the message or comment it belongs to and a code made for that one. Two hearts from the same person look unrelated.
 - A code made from the internet address and a secret. It changes every day and is erased after two days, the next time somebody writes. The address itself is never stored.
 - Two more codes made the same way, one from the internet address and one from a random name the browser gave itself. They are how a mute knows a writer. They do not change every day, and are erased after two days too. If you mute a writer, their two codes stay for the 30 days of the mute.
-- Refused messages are deleted after 30 days in the same way, and their photos after one day.
+- Refused messages and comments are deleted after 30 days in the same way, and their photos after one day.
 
-If you connect Telegram, a copy of each new message, its first name, city and photo goes to your chat there. When the writer removes the message, the bot removes the copy. Telegram lets a bot delete only what is younger than two days, so after that it takes out the words and an older photo stays until you delete it.
+If you connect Telegram, a copy of each new message, its first name, city and photo goes to your chat there. When the writer removes the message, the bot queues the copy and all its comments for deletion. Keep the five-minute timer in `wrangler.game.jsonc` enabled to finish long threads and retry temporary failures. Telegram lets a bot delete only what is younger than two days, so after that it takes out the words and an older photo stays until you delete it.
 
 The message service hears nothing until somebody leaves, likes, reports or removes something, or opens a link to a message. A link can carry the words of a message that waits for your yes. Anybody can change a link, so the page and the game first ask the service whether the message has the same words, and show nothing when it does not. The service does not keep what it was asked. Players who left a message ask every five minutes whether it has answers. It downloads the list of spots once at the start, and the words of a message and its comments only when it is opened. Opening a 2026 highlight loads its picture from the publisher’s site, and pressing play loads YouTube, so those sites see the visit like any other.
 
@@ -64,6 +94,7 @@ They are at the top of `server/wishes.js`.
 - 100 characters for a comment, 40 comments a day from one internet connection, and the newest 30 under each message.
 - One photo in a message, up to 220 KB after shrinking, 8 photos a day from one internet connection and 1,200 in the city.
 - 400 hearts a day from one internet connection.
+- 40 emails for updates a day from one internet connection, and 300 from everybody.
 - No limit on messages in one browser. 200 a day from one internet connection, so a script cannot fill the waiting list.
 - Three different people reporting a message take it down until you check it again. For a message with a photo one report is enough.
 - At most 4 messages near one spot and 400 in the city. The choice changes every day.

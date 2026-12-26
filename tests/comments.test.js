@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { limits, wishServer } from '../server/wishes.js'
 import { first, sqlite, withDrafts } from '../server/local.mjs'
 import { cityWishes } from '../src/cityWishes.js'
-import { commentShelf, together } from '../src/commentShelf.js'
+import { commentShelf, draftShelf, together } from '../src/commentShelf.js'
 
 const key = 'a-key-only-for-this-test',
   day = 86400000,
@@ -124,7 +124,7 @@ test('The game asks for comments once a minute at most, and not at all without a
   assert.deepEqual(await city.talk('first-1'), { hearts: 0, comments: [] })
   await city.open('/wishes')
   asked.length = 0
-  assert.deepEqual(await city.talk('first-1'), { hearts: 3, comments: [{ id: 'c_abcdefghij', words: 'me too', name: 'Vahe' }] })
+  assert.deepEqual(await city.talk('first-1'), { hearts: 3, comments: [{ id: 'c_abcdefghij', words: 'me too', name: 'Vahe', hearts: 0 }] })
   await city.talk('first-1')
   assert.deepEqual(asked, ['/wishes/first-1/comments'])
   answer = () => Response.json({ error: 'no' }, { status: 404 })
@@ -133,6 +133,35 @@ test('The game asks for comments once a minute at most, and not at all without a
   await assert.rejects(city.talk('first-3'))
   answer = () => Response.json([])
   assert.deepEqual(await city.talk('first-3'), { hearts: 0, comments: [] })
+})
+
+test('Signing out keeps the comment but never suggests its profile name for another one', () => {
+  const saved = {}
+  const store = { getItem: (k) => saved[k], setItem: (k, v) => (saved[k] = v) }
+  const shelf = commentShelf(store)
+  shelf.save({ id: 'c_abcdefghij', on: 'first-1', words: 'Me too', name: 'Ani', signed: true })
+  const again = commentShelf(store)
+  assert.equal(again.name, '')
+  assert.equal(again.on('first-1')[0].name, 'Ani')
+  again.save({ id: 'c_0123456789', on: 'first-1', words: 'What time?', name: 'Aram' })
+  assert.equal(again.name, 'Aram')
+})
+
+test('Words that were not sent survive a game that closed while somebody signed in', () => {
+  const saved = {}
+  const store = { getItem: (k) => saved[k] ?? null, setItem: (k, v) => (saved[k] = v), removeItem: (k) => delete saved[k] }
+  const drafts = draftShelf(store)
+  drafts.set('first-1', 'me too')
+  assert.deepEqual(saved, {}, 'nothing is kept before the window opens')
+  drafts.hold('first-1')
+  drafts.set('first-1', 'me too, every Sunday')
+  drafts.set('first-2', 'another one')
+  const again = draftShelf(store)
+  assert.equal(again.get('first-1'), 'me too, every Sunday')
+  assert.equal(again.get('first-2'), '')
+  again.delete('first-1')
+  assert.deepEqual(saved, {}, 'sent words do not come back')
+  for (const q of ['{broken', 'null', '7', JSON.stringify({ on: 'bad', words: 'x' }), JSON.stringify({ on: 'first-1', words: {} })]) assert.equal(draftShelf({ getItem: () => q }).get('first-1'), '', q)
 })
 
 test('Your own comment shows at once, and only once after its yes', () => {

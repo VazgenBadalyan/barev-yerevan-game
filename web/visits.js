@@ -77,8 +77,9 @@ if (!passing && countPage(...seen)) {
     true,
   )
   addEventListener('shared', (e) => tally('shared', { what: 'game', how: e.detail }))
-  // A heart or an answer from the page of a message. Never the words.
-  addEventListener('said', (e) => tally(e.detail, { from: 'message page' }))
+  // A heart or an answer from the page of a message, or an email left for updates. Never
+  // the words or the address.
+  addEventListener('said', (e) => tally(e.detail, { from: message ? 'message page' : facts ? 'about page' : 'front page' }))
   addEventListener('phonenote', (e) => tally('phone note', { answer: e.detail }))
   document.addEventListener('toggle', (e) => e.target.matches?.('details[open]') && tally('more stories opened'), true)
   if (!highlight && !message && !contribute && !list && !facts) {

@@ -13,7 +13,8 @@ const key = 'a-key-only-for-this-test',
   at = [-6154, 3770.4, 45.8, 5.7]
 async function city(more = {}) {
   let now = 1798000000000
-  const handle = wishServer({ db: await sqlite(':memory:'), key, salt: 'salt', now: () => ++now, ...more })
+  const db = await sqlite(':memory:')
+  const handle = wishServer({ db, key, salt: 'salt', now: () => ++now, ...more })
   const ask = (method, path, body, headers = {}) => handle(new Request('https://city.example/' + path, { method, body: body && JSON.stringify(body), headers }), path, '10.0.0.1')
   const add = async (wish, more = {}) => (await ask('POST', '', { wish, name: 'Ani, Gyumri', place: 'Opera', at, ...more })).json()
   const decide = (id, state) => ask('POST', 'approve/' + id, { state }, { authorization: 'Bearer ' + key })
@@ -21,7 +22,7 @@ async function city(more = {}) {
     const r = await ask('GET', 'm/' + id, undefined, { 'accept-language': lang })
     return { status: r.status, headers: r.headers, html: await r.text() }
   }
-  return { ask, add, decide, page }
+  return { ask, add, decide, page, db }
 }
 
 test('A shared message has a page with its words, for people and for chat previews', async () => {
@@ -88,12 +89,38 @@ test('The page shows hearts, answers and a photo, and speaks the language of the
   assert.match(html, /<html lang="hy">/)
   assert.match(html, /Տեսնել տեղում/)
   assert.match(html, /"hearts":1/)
-  assert.match(html, /<li><b>Aram<\/b>Mine &#60;b&#62;too/)
+  assert.match(html, /<li><span><b>Aram<\/b>Mine &#60;b&#62;too/)
+  // Nobody can sign in or leave an email here, because this city has no keys and no chat.
+  assert.ok(!html.includes('data-way') && !html.includes('type="email"'))
   // Counting is there only when the site counts.
   assert.match(headers.get('content-security-policy'), /connect-src 'self' https:\/\/count\.example;/)
   assert.match(html, /src="\/visits\.js"/)
   assert.ok(!(await (await city()).page('w_0000000000')).html.includes('visits.js'))
   assert.deepEqual(['ru-RU,ru;q=0.9', 'fr,ru;q=0.5', 'de-DE', '', null].map(language), ['ru', 'ru', 'en', 'en', 'en'])
+})
+
+test('The page offers what this city has: ways to sign in, faces and hearts on comments', async () => {
+  const keys = { id: 'x', secret: 'y' }
+  const { ask, add, decide, page, db } = await city({ signIn: { google: keys, telegram: keys } })
+  const { id } = await add('Papik used to bring me here')
+  await decide(id, 'shown')
+  const said = []
+  for (const name of ['Ani "A" <P>', 'Aram']) {
+    said.push((await (await ask('POST', id + '/comments', { words: 'Mine too', name })).json()).id)
+    await decide(said.at(-1), 'shown')
+  }
+  await db.run('INSERT INTO signed (comment, via, face) VALUES (?, ?, ?)', said[0], 'google', '')
+  await db.run('INSERT INTO signed (comment, via, face) VALUES (?, ?, ?)', said[1], 'telegram', 'AAAA')
+  await ask('POST', said[1] + '/heart', { me: 'abcdefghij0123456789', on: true })
+  const { html, headers } = await page(id)
+  assert.deepEqual(html.match(/data-way="\w+"/g), ['data-way="google"', 'data-way="telegram"'])
+  assert.match(html, /<i class="face" aria-hidden="true">A<\/i><span><b>Ani &#34;A&#34; &#60;P&#62;<\/b>/)
+  assert.ok(html.includes(`src="/wishes/${said[1]}/photo"`))
+  assert.ok(html.includes(`data-id="${said[1]}" data-n="1"`))
+  assert.match(headers.get('content-security-policy'), /img-src 'self' data:;/)
+  // Google refuses to sign anybody in inside another app.
+  const inside = await ask('GET', 'm/' + id, undefined, { 'user-agent': 'Mozilla/5.0 (iPhone) Instagram 300.0' })
+  assert.deepEqual((await inside.text()).match(/data-way="\w+"/g), ['data-way="telegram"'])
 })
 
 test('A message that came with the game has a page too', async () => {

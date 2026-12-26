@@ -2,6 +2,7 @@
 // other people left. The game asks the server for their spots when it starts and
 // again every few minutes, and reads a wish only when somebody opens it. Without a server the first ones still work.
 import firstPins from './wishPins.json' with { type: 'json' }
+import { signNames } from './signWays.js'
 import { commentId, readSpot, tidy, tidyComment, tidyWish, wishId, wishLimit } from './wishLink.js'
 
 const place = ([id, ...at]) => {
@@ -10,9 +11,12 @@ const place = ([id, ...at]) => {
 }
 // The width and height of a photo, so the bubble keeps its shape while it loads.
 export const readShape = (q) => (Array.isArray(q) && q.length === 2 && q.every((n) => Number.isInteger(n) && n > 0 && n < 5000) ? q : null)
+const many = (n) => Math.max(0, Math.floor(Number(n)) || 0)
 const readTalk = (q) => ({
-  hearts: Math.max(0, Math.floor(Number(q?.hearts)) || 0),
-  comments: (Array.isArray(q?.comments) ? q.comments : []).map((c) => ({ id: commentId(c?.id), ...tidyComment(c) })).filter((c) => c.id && c.words),
+  hearts: many(q?.hearts),
+  comments: (Array.isArray(q?.comments) ? q.comments : [])
+    .map((c) => ({ id: commentId(c?.id), ...tidyComment(c), hearts: many(c?.hearts), ...(c?.signed ? { signed: true } : {}), ...(c?.face ? { face: true } : {}) }))
+    .filter((c) => c.id && c.words),
 })
 const file = 'notes/first.json'
 
@@ -25,11 +29,14 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
   let server = '',
     pins = [],
     listed = '[]',
-    changes = 0
+    changes = 0,
+    ways = []
+  const sameOrigin = () => !!server && !!globalThis.location && new URL(server, location.href).origin === location.origin
+  const learn = (q) => (ways = (Array.isArray(q?.sign) ? q.sign : []).filter((way) => Object.hasOwn(signNames, way)))
   async function ask(path, options = {}, patience = 10000) {
     const r = await get(server + path, { ...options, signal: AbortSignal.timeout(patience) })
     const q = await r.json().catch(() => ({}))
-    if (!r.ok) throw Object.assign(new Error(q.error || 'The city did not answer'), { status: r.status, told: !!q.error })
+    if (!r.ok) throw Object.assign(new Error(q.error || 'The city did not answer'), { status: r.status, told: !!q.error, sign: q.sign })
     return q
   }
   // All the first ones are in one small file.
@@ -52,6 +59,17 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     },
     get changes() {
       return changes
+    },
+    // Where people can sign in, as far as the city has said. The window that signs in and
+    // the game share a browser's storage, so both have to be at one address.
+    get canSignIn() {
+      return sameOrigin()
+    },
+    get ways() {
+      return sameOrigin() ? ways : []
+    },
+    get address() {
+      return server
     },
     all: () => [...first, ...pins.filter((q) => !reported.has(q.id))],
     async open(address) {
@@ -123,9 +141,12 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
       if (!server || !wishId(id)) return Promise.resolve(none)
       const last = talks.get(id)
       if (last && Date.now() - last.at < 60000) return last.talk
-      const talk = ask('/' + id + '/comments').then(readTalk, (error) => {
-        // A message that waits for its yes has nothing to show yet.
-        if (error.status === 404) return none
+      const talk = ask('/' + id + '/comments').then((q) => (learn(q), readTalk(q)), (error) => {
+        // A message that waits for its yes has nothing to show yet, but people can answer it.
+        if (error.status === 404) {
+          learn(error)
+          return none
+        }
         talks.delete(id)
         throw error
       })
@@ -137,17 +158,28 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
       const wanted = ids.filter(wishId).slice(-20)
       if (!server || !wanted.length) return []
       const list = await ask('/news?of=' + wanted.join(','))
-      const found = (Array.isArray(list) ? list : []).filter((q) => Array.isArray(q) && wanted.includes(q[0])).map(([id, q]) => [id, readTalk(q)])
+      const found = (Array.isArray(list) ? list : []).filter((q) => Array.isArray(q) && wanted.includes(q[0])).map(([id, q]) => (learn(q), [id, readTalk(q)]))
       for (const [id, talk] of found) talks.set(id, { at: Date.now(), talk: Promise.resolve(talk) })
       return found
     },
-    async heart(id, me, on) {
-      talks.delete(id)
+    // `under` is the message, when the heart is for a comment.
+    async heart(id, me, on, under = id) {
+      talks.delete(under)
       const { hearts } = await ask('/' + id + '/heart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ me, on }) })
-      return { hearts: Math.max(0, Math.floor(Number(hearts)) || 0) }
+      return { hearts: many(hearts) }
     },
-    comment: (id, q, me) =>
-      ask('/' + id + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...tidyComment(q), ...(me ? { me } : {}) }) }),
+    // `by` is the card of somebody who signed in.
+    comment(id, q, me, by) {
+      const signed = by && sameOrigin()
+      const words = tidyComment(by && !signed ? { words: q.words, name: '' } : q)
+      return ask('/' + id + '/comments', {
+        method: 'POST',
+        ...(signed ? { redirect: 'error' } : {}),
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...words, ...(me ? { me } : {}), ...(signed ? { card: by.card, face: by.face } : {}) }),
+      }, signed ? 20000 : 10000)
+    },
+    face: (id) => server + '/' + id + '/photo',
     forget: (id) => talks.delete(id),
     async remove(id, lock) {
       try {

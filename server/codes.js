@@ -7,7 +7,9 @@ export const code = (length) => {
     for (const n of crypto.getRandomValues(new Uint8Array(length))) if (n < 252 && word.length < length) word += letters[n % 36]
   return word
 }
-export async function digest(text) {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
-  return Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
-}
+const hex = (buffer) => Array.from(new Uint8Array(buffer), (n) => n.toString(16).padStart(2, '0')).join('')
+const bytes = (text) => new TextEncoder().encode(text)
+export const digest = async (text) => hex(await crypto.subtle.digest('SHA-256', bytes(text)))
+// A mark only this server can make. It shows later that nobody changed the text.
+const sealing = (secret) => crypto.subtle.importKey('raw', bytes(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+export const seal = async (secret, text) => hex(await crypto.subtle.sign('HMAC', await sealing(secret), bytes(text)))

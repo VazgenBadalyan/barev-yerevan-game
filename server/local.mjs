@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { readDrafts } from '../tools/first-wishes.mjs'
+import { pretendAsk, pretendDoor, pretendKeys } from './pretend.mjs'
 import { wishServer } from './wishes.js'
 
 export async function sqlite(file) {
@@ -28,7 +29,7 @@ export async function openLocal(dir = '.wishes') {
   if (!existsSync(file))
     writeFileSync(file, JSON.stringify({ key: randomBytes(18).toString('base64url'), salt: randomBytes(18).toString('base64url') }), { mode: 0o600 })
   const { key, salt } = JSON.parse(readFileSync(file, 'utf8'))
-  return { key, handle: wishServer({ db: await sqlite(join(dir, 'wishes.db')), key, salt, first }) }
+  return { key, handle: pretendDoor(wishServer({ db: await sqlite(join(dir, 'wishes.db')), key, salt, first, signIn: pretendKeys, ask: pretendAsk })) }
 }
 // While somebody works on the first wishes, the game on this computer shows all
 // of them, except the refused ones. The published game has only those with a yes.

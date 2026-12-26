@@ -1,6 +1,7 @@
 // Sends every message that waits for a yes to one Telegram chat, with the buttons
 // right under it. It is off until the site has the token of a bot, and it writes
 // to nobody until that chat is connected on the approval page. See WISHES.md.
+import { signNames } from '../src/signWays.js'
 import { commentId, readSpot, wishId, wishLink } from '../src/wishLink.js'
 import { code, digest } from './codes.js'
 import { muteSays } from './mutes.js'
@@ -19,6 +20,7 @@ export const telegramLimits = {
 export const telegramTables = [
   'CREATE TABLE IF NOT EXISTS telegram (id INTEGER PRIMARY KEY, chat TEXT NOT NULL, code TEXT NOT NULL, until INTEGER NOT NULL)',
   // Which note in the chat shows which message. `under` is the message a comment answers.
+  'CREATE TABLE IF NOT EXISTS telegram_removals (chat TEXT NOT NULL, note INTEGER NOT NULL, photo INTEGER NOT NULL, due INTEGER NOT NULL, PRIMARY KEY (chat, note))',
   'CREATE TABLE IF NOT EXISTS told (wish TEXT PRIMARY KEY, note INTEGER NOT NULL, photo INTEGER NOT NULL, under TEXT NOT NULL)',
 ]
 const choices = {
@@ -33,6 +35,9 @@ const writer = (q) =>
 const unseen = '📷 It has a photo that Telegram did not take. Look at it on the approval page before you say yes.'
 const gone = 'Its writer removed this message.'
 const help = 'New messages come here by themselves, with Yes and No under each one.\n\n/waiting shows everything that still needs an answer.'
+// Where somebody left an email for updates, and the language of that page.
+const from = { front: 'the front page', message: 'a shared message', about: 'the about page' }
+const languages = { en: 'English', hy: 'Armenian', ru: 'Russian' }
 const more = { inline_keyboard: [[{ text: 'Show them', callback_data: 'more' }]] }
 
 // What visitors wrote is sent as plain text. Only the place of the bold words is marked.
@@ -41,7 +46,7 @@ export function card(q, home) {
   if (q.reports) lines.push((q.reports === 1 ? '1 person' : q.reports + ' people') + ' reported this. It is hidden until you decide.', '')
   if (q.under) lines.push('Comment on: ' + (q.about || 'a message'), '')
   const before = lines.map((line) => line + '\n').join('')
-  const name = q.name || 'No name'
+  const name = (q.name || 'No name') + (q.via ? ' · signed in with ' + signNames[q.via] : '')
   const after = [q.under ? name : name + ' · ' + (q.place || 'Yerevan'), q.unseen && unseen, stands[q.state], q.state === 'refused' && q.muted && '🔇 ' + muteSays(q)].filter(Boolean).join('\n\n')
   const buttons = [choices[q.state], writer(q)].filter((row) => row.length).map((row) => row.map(([text, to, style]) => ({ text, callback_data: to + ':' + q.id, ...(style && { style }) })))
   const spot = q.state === 'shown' && q.at && home?.startsWith('https:') && readSpot(q.at.split(','))
@@ -84,10 +89,28 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     return Number(n)
   }
 
-  async function wipe(chat_id, { note, photo }) {
-    if (!note || (await quiet(call('deleteMessage', { chat_id, message_id: note })))) return
-    // Telegram deletes nothing older than two days. Take the words out instead.
-    await quiet(call(photo ? 'editMessageCaption' : 'editMessageText', { chat_id, message_id: note, [photo ? 'caption' : 'text']: gone }))
+  async function erase(chat_id, { note, photo }) {
+    const at = { chat_id, message_id: note }
+    try {
+      await call('deleteMessage', at)
+    } catch (error) {
+      if (!error.refused) throw error
+      if (/message to delete not found/i.test(error.message)) return
+      // Older notes can only be edited. A temporary outage must never count as removal.
+      try {
+        await call(photo ? 'editMessageCaption' : 'editMessageText', { ...at, [photo ? 'caption' : 'text']: gone })
+      } catch (edit) {
+        if (!edit.refused || !/message (is not modified|to edit not found)/i.test(edit.message)) throw edit
+      }
+    }
+  }
+  async function wipe(to, item) {
+    if (!item.note) return
+    try {
+      await erase(to, item)
+    } catch {
+      await db.run('INSERT OR IGNORE INTO telegram_removals VALUES (?, ?, ?, ?)', to, item.note, item.photo ? 1 : 0, now() + 60000)
+    }
   }
   // One message has one note in the chat, so a second one replaces the first.
   async function send(chat_id, q) {
@@ -175,11 +198,35 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     const found = new Map((await cards('id', some, some.length)).map((q) => [q.id, q]))
     for (const note of notes) await repaint(chat_id, note, found.get(note.wish), home)
   }
-  async function remove(id) {
-    const to = await chat()
-    const notes = await db.all('SELECT note, photo FROM told WHERE wish = ? OR under = ? LIMIT 20', id, id)
-    await db.run('DELETE FROM told WHERE wish = ? OR under = ?', id, id)
-    if (to) for (const note of notes) await wipe(to, note)
+  // Keep deleted threads in told until their Telegram ids are safely queued.
+  // The timer also finds deletions interrupted before the background task ran.
+  async function collect(to) {
+    if (!to) return
+    const gone = 'NOT EXISTS (SELECT 1 FROM wishes WHERE id = told.wish) AND NOT EXISTS (SELECT 1 FROM comments WHERE id = told.wish)'
+    await db.run(`INSERT OR IGNORE INTO telegram_removals (chat, note, photo, due)
+      SELECT ?, note, photo, 0 FROM told WHERE note > 0 AND ${gone}`, to)
+    await db.run(`DELETE FROM told WHERE ${gone} AND (note = 0 OR note IN (SELECT note FROM telegram_removals WHERE chat = ?))`, to)
+  }
+  async function remove() {
+    await collect(await chat())
+    // Cover five groups of four requests, each with up to two 15-second calls.
+    // Only the owner of this lease can acknowledge these rows after an interruption.
+    const lease = now() + 180000
+    const items = await db.all(`UPDATE telegram_removals SET due = ? WHERE rowid IN
+      (SELECT rowid FROM telegram_removals WHERE due <= ? ORDER BY due, note LIMIT 20)
+      RETURNING rowid AS id, chat, note, photo`, lease, now())
+    const done = []
+    for (let i = 0; i < items.length; i += 4) {
+      await Promise.all(items.slice(i, i + 4).map(async (item) => {
+        try {
+          await erase(item.chat, item)
+          done.push(item.id)
+        } catch {
+          // The next scheduled run can retry after the lease expires.
+        }
+      }))
+    }
+    if (done.length) await db.run(`DELETE FROM telegram_removals WHERE due = ? AND rowid IN (${done.map(() => '?').join(',')})`, lease, ...done)
   }
 
   async function pressed({ id, data = '', message }, home) {
@@ -213,6 +260,7 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
       now_ = await row()
     const key = /^\/start ([0-9a-z]{24})$/.exec(text)?.[1]
     if (key && from.type === 'private' && now_.code && now() < now_.until && (await digest(salt + key)) === now_.code) {
+      if (now_.chat && now_.chat !== to) await collect(now_.chat)
       await db.run("UPDATE telegram SET chat = ?, code = '', until = 0 WHERE id = 1", to)
       if (now_.chat && now_.chat !== to) {
         await db.run('DELETE FROM told')
@@ -226,8 +274,20 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     return /^\/waiting\b/.test(text) ? show(to) : say(to, help)
   }
 
+  // Somebody wants news about the city. True once the chat has the email.
+  async function signUp(q) {
+    const to = await chat()
+    if (!to) return false
+    const title = 'New sign-up for updates',
+      place = Object.hasOwn(from, q.from) ? from[q.from] : 'the site'
+    const text = `✉️ ${title}\n${q.email}\nFrom ${place}${Object.hasOwn(languages, q.lang) ? ', in ' + languages[q.lang] : ''}`
+    await call('sendMessage', { chat_id: to, text, entities: [{ type: 'bold', offset: 3, length: title.length }], link_preview_options: { is_disabled: true } })
+    return true
+  }
+
   return {
     tell,
+    signUp,
     redrawAll,
     remove,
     state: async () => ((await chat()) ? 'on' : 'ready'),
@@ -259,6 +319,7 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     },
     async disconnect() {
       const to = await chat()
+      await collect(to)
       await db.run('DELETE FROM telegram')
       await db.run('DELETE FROM told')
       await quiet(call('deleteWebhook', {}))
