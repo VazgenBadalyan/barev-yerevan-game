@@ -43,7 +43,7 @@ async function city({ signIn = keys, who = {}, provider = {}, picture = jpeg(), 
   }
   const admin = (method, path, body) => http(method, 'approve/' + path, body, { authorization: 'Bearer ' + key })
   const state = async (name = 'google') => new URL((await http('GET', `sign/${name}?state=${own}`)).headers.get('location')).searchParams.get('state')
-  const enter = async (name = 'google') => (await http('POST', 'signed/' + name, { code: 'c0de', state: await state(name) })).body
+  const enter = async (name = 'google', code = 'c0de') => (await http('POST', 'signed/' + name, { code, state: await state(name) })).body
   const { id } = (await http('POST', '', { wish: 'Papik used to bring me here', name: 'Nare', at })).body
   await admin('POST', id, { state: 'shown' })
   const comment = (more) => http('POST', id + '/comments', { words: 'Same, every Sunday', ...more })
@@ -106,8 +106,9 @@ test('An answer that is old, for another site or not from there signs nobody in'
 })
 
 test('A comment carries the name and photo of who signed in, after the yes', async () => {
-  const { enter, comment, talk, admin, http, db } = await city()
-  const me = await enter()
+  const subject = 'test-provider-subject', code = 'test-authorization-code'
+  const { enter, comment, talk, admin, http, db } = await city({ who: { sub: subject } })
+  const me = await enter('google', code)
   assert.ok(!Buffer.from(me.face, 'base64').includes('GPS!'))
   const { status, body } = await comment({ card: me.card, face: me.face, name: 'Somebody famous' })
   assert.equal(status, 201)
@@ -121,9 +122,11 @@ test('A comment carries the name and photo of who signed in, after the yes', asy
   const photo = await http('GET', body.id + '/photo')
   assert.equal(photo.headers.get('content-type'), 'image/jpeg')
   assert.equal(photo.body.toString('base64'), me.face)
-  // Nothing says which account it was.
-  const kept = JSON.stringify([await db.all('SELECT * FROM signed'), await db.all('SELECT * FROM comments')])
-  assert.ok(!/sub|googleusercontent|c0de/.test(kept))
+  // Short strings such as 'sub' and 'c0de' can occur in random IDs and lock hashes.
+  const rows = [...await db.all('SELECT * FROM signed'), ...await db.all('SELECT * FROM comments')]
+  assert.ok(rows.every((row) => !Object.hasOwn(row, 'sub')))
+  const kept = JSON.stringify(rows)
+  for (const value of [subject, code, 'googleusercontent.com', me.card]) assert.ok(!kept.includes(value))
   await http('DELETE', body.id, undefined, { 'x-wish-lock': body.lock })
   assert.equal((await db.all('SELECT * FROM signed')).length, 0)
 })
