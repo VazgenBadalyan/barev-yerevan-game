@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { bringUp, mirrored } from '../src/finer.js'
 import { prepareReflection, reflectionPrep } from '../src/reflectionPrep.js'
 
 test('Reflection prep queues one object at a time near the square and restores the active target', () => {
@@ -27,6 +28,10 @@ test('Reflection prep queues one object at a time near the square and restores t
   assert.deepEqual(calls, [])
   renderer.extensions.has = (name) => name === 'KHR_parallel_shader_compile'
   const step = reflectionPrep(renderer, mirror, scene)
+  // The city opened without reflections. There is nothing to prepare for yet.
+  step(20, 1)
+  assert.deepEqual(calls, [])
+  bringUp(mirrored, true)
   step(460, 3)
   step(152, 0.12)
   assert.deepEqual(calls, [])

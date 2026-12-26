@@ -43,7 +43,8 @@ import { upperWalks } from './upperPlan.js'
 import { alignToRoad } from './elevation.js'
 import { aniAtGarden } from './cascadeRoute.js'
 import { hill, yard, onSteps } from './sites.js'
-import { registration, trafficCar, tintedGlass, bodyFinish } from './vehicles.js'
+import { registration, trafficCar, tintedGlass, bodyFinish, cityReflection } from './vehicles.js'
+import { shineOf } from './carFinish.js'
 import { tuckFins } from './coachwork.js'
 import { axleLayout, axlesOf, wheelMount, detailedCar } from './trafficGeometry.js'
 import { cityCar } from './carRig.js'
@@ -391,14 +392,14 @@ export function population() {
     [hill, 0, 18, 87, 19],
     [hill, 0, 103, 188, 18],
     [hill, 0, -280, -1, 16],
-    [yard, 208, 35, 92, 7],
+    [yard, 205.2, 30, 77, 7],
   ]) {
     for (let i = 0; i < count; i++) {
       const side = i % 2 ? 1 : -1
       const u =
         offset +
         side *
-          (frame === yard ? 2.4 + (i % 3) * 0.27 : lo < 0 ? 18.3 + (i % 4) * 0.965 : 7.54 + (i % 6) * (lo === 18 ? 0.7 : 0.81))
+          (frame === yard ? 0.45 + (i % 3) * 0.27 : lo < 0 ? 18.3 + (i % 4) * 0.965 : 7.54 + (i % 6) * (lo === 18 ? 0.7 : 0.81))
       const v = lo + ((hi - lo) * (i + 0.45)) / count,
         dir = i % 4 < 2 ? 1 : -1
       const a = frame.world(u, v),
@@ -422,8 +423,8 @@ export function population() {
     [hill, 25.31, 111],
     [hill, 27.35, 45],
     [hill, -25.22, 142],
-    [yard, 159.6, 31],
-    [yard, 183, 91.46],
+    [yard, 159.6, 29.4],
+    [yard, 209.6, 97.3],
   ]) {
     for (const k of [-1, 1]) {
       const a = frame.world(x + k * 0.38, z + k * 0.36)
@@ -758,6 +759,7 @@ export function population() {
     },
   }
 }
+shineOf(cityReflection, evening)
 // A long drive should not keep a detailed rig and canvas for every car
 // ever passed. Evict at most two inactive rigs in a single frame.
 const rigs = new Set()
@@ -808,6 +810,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     coming,
     marked,
     far,
+    closeUp = false,
     lit = false
   function buildNear() {
     const detail = here().clone()
@@ -831,12 +834,12 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
         if (o.material.transmission) o.material.transmission = 0
         headlamps.push(o.material)
       } else if (/glass/.test(m.name)) o.material = tintedGlass()
-      else if (/paint/.test(m.name) && paintColor && !m.name.includes('rim')) {
+      else if (/paint/.test(m.name) && !m.name.includes('rim')) {
         o.material = m.clone()
-        o.material.map = null
-        o.material.color.set(paintColor)
-        o.material.roughness = 0.22
-        o.material.metalness = 0.36
+        if (paintColor) {
+          o.material.map = null
+          o.material.color.set(paintColor)
+        }
         bodyFinish(o)
       } else if (/lamp_red|light_rear|lens_rear|lens_red/.test(m.name)) {
         o.material = m.clone()
@@ -890,16 +893,24 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
     wheels,
     pos: group.position,
-    detail(distanceSquared, smooth = false) {
+    // mine: you are the one at the wheel.
+    detail(distanceSquared, smooth = false, mine = false) {
       if(service && !marked){
         marked=serviceBody(service,paint,axles,wheels,brake,headlamps)
         if(custom){
           registration(marked,i,plateId,custom)
+          // It lies on the road with the round shadow, and goes when that goes.
+          if(marked.userData.shade)shadow.add(marked.userData.shade)
           obj.add(marked)
           this.lights(lit,this.braking)
         }
       }
-      if(custom)return
+      if(custom){
+        const { near: close, drive } = marked.userData
+        if(close)close(closeUp = detailedCar(closeUp, distanceSquared, smooth))
+        drive?.(mine ? 'you' : this.local ? 'local' : null)
+        return
+      }
       let high = !!here() && detailedCar(obj.children[0] === near && !!near, distanceSquared, smooth)
       if (high && phone && !near) {
         if (!coming) {
@@ -976,6 +987,7 @@ export function traffic(crossers) {
     if (i < 32 && !service && !cab) rnd()
     const car = service || cab ? vehicle(service?.model ?? 1, 0, 0, 0, 0xf2f0ea, cab, service) : someCar(i)
     car.pos.set(-9100 - i * 10, 0.005, 6900)
+    car.local = true
     const speed = i < 32 ? rnd(5.6, 9) : 5.6 + 3.4 * chance(i, 67)
     fleet.push({ car, central: true, speed, long: car.long ?? { ambulance: 5.6, fire: 7 }[car.service] ?? 4.6 })
   }
@@ -996,6 +1008,7 @@ export function traffic(crossers) {
       entry.wake?.()
       car.signal = 0
       if (car.service) car.beacon(false,0)
+      car.local = false
       garage.push(car)
       return entry.rolling ?? entry.speed
     },

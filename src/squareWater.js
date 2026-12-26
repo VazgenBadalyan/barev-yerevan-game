@@ -1,8 +1,10 @@
+import { mirrorReach } from './mirrorReach.js'
 import { phoneMirror, reflectedScenery } from './phoneScenery.js'
 import { reflectionWindow } from './reflectionWindow.js'
 import { reflectionPrep } from './reflectionPrep.js'
 import { inWater } from './sightcentreMirror.js'
 import { surface } from './basin.js'
+import { mirrored, soon } from './finer.js'
 import { evening, pulse } from './squareShow.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -10,6 +12,7 @@ import { scene, PI, TAU, box, cyl, mat, paint, renderer, smoothGraphics, phone }
 import { streets } from './streets.js'
 import { cityPoint, basin as centre } from './republicPlan.js'
 
+const within = mirrorReach(scene)
 export function reflectingSurface(time, centre, rim, lake = false, otherPools = []) {
   // Share one reflection pass across coplanar basins.
   const shape = [rim, ...otherPools].map(
@@ -45,7 +48,8 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
         varying vec3 eye;
         varying vec2 surface;
         uniform float dusk,beat;
-        uniform float time;
+        uniform float time,mirrored;
+        uniform vec3 haze;
         void main(){
           vec2 p=surface;
           vec2 drift=vec2(sin(p.x*5.+p.y*3.+time*2.5),cos(p.y*11.-p.x*2.+time*3.3));
@@ -61,7 +65,7 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
               : ''
           }
           vec2 uv=vUv.xy/vUv.w;
-          vec3 sky=texture2D(tDiffuse,uv+drift*rippleScale*vec2(.002,.007)).rgb;
+          vec3 sky=mix(haze,texture2D(tDiffuse,uv+drift*rippleScale*vec2(.002,.007)).rgb,mirrored);
           ${lake ? '// Algae in the water take the blue out of the mirrored sky.\n          sky=mix(vec3(dot(sky,vec3(.3,.6,.1))),sky,.34)*vec3(.80,.90,.66);' : ''}
           float facing=1.-clamp(normalize(eye).y,0.,1.);
           vec3 tint=${lake ? 'vec3(.021,.060,.036)' : bright ? 'vec3(.150,.435,.385)' : 'vec3(.035,.235,.212)'}+drift.y*${lake ? 'vec3(.009,.013,.006)' : '.024'};
@@ -93,19 +97,23 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
   water.material.uniforms.rippleScale = { value: region.scale }
   water.material.uniforms.time = time
   water.material.uniforms.dusk = evening
+  water.material.uniforms.mirrored = mirrored
+  water.material.uniforms.haze = { value: scene.fog.color }
   water.material.uniforms.beat = pulse
   water.rotation.x = -PI / 2
   water.position.set(centre.x, level, centre.z)
   water.name = lake ? 'Swan Lake' : 'Dancing fountains · reflecting pool'
   scene.add(water)
-  const refresh = phone && phoneMirror()
+  const refresh = phoneMirror()
   if (phone) water.camera.layers.set(reflectedScenery)
   const reflect = water.onBeforeRender
   let last = -1
   water.onBeforeRender = function (r, s, c) {
-    if (c.userData?.drivePreview) return
+    if (c.userData?.drivePreview || !mirrored.value) return
     // Keep the small reflection target out of the main shadow pass.
-    if (refresh ? !refresh(c, time.value) : time.value - last < 1 / (smoothGraphics ? 20 : 30) && time.value >= last) return
+    if (phone || smoothGraphics) {
+      if (!refresh(c, time.value)) return
+    } else if (time.value - last < 1 / 30 && time.value >= last) return
     const view = region.fit(c)
     if (!view) return
     last = time.value
@@ -114,7 +122,7 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
     const update = s.matrixWorldAutoUpdate
     try {
       s.matrixWorldAutoUpdate = false
-      inWater(() => reflect.call(this, r, s, view))
+      inWater(() => within(c, () => reflect.call(this, r, s, view)))
     } finally {
       s.matrixWorldAutoUpdate = update
     }
@@ -359,6 +367,7 @@ function nozzleLights() {
     flash.position.set(p.x, 0.53, p.z)
     group.add(flash)
   }
+  soon.push(group.children[0])
   return (t, visible) => {
     group.visible = visible && evening.value > 0.01
     if (!group.visible) return

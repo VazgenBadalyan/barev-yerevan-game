@@ -7,7 +7,7 @@ import { isFree, licenseLink } from '../src/photoLicense.js'
 import { placeCards } from '../src/wishShelf.js'
 import { makeNetwork } from '../src/streets.js'
 import { check, pinList, readCards } from '../tools/cards.mjs'
-import { cardPage } from '../tools/card-pages.mjs'
+import { cardPage, isoDate, listPage, nearby } from '../tools/card-pages.mjs'
 import data from '../public/map/kentron.json' with { type: 'json' }
 
 const cards = readCards()
@@ -149,4 +149,53 @@ test('A photo never names an older year under a 2026 highlight', () => {
   const about = (words) => check(id, { ...q, photo: { ...q.photo, about: words } })
   assert.deepEqual(about('The Opera, March 2026'), [])
   assert.deepEqual(about('The Opera in 2019'), ['photo about must not name another year'])
+})
+
+const facts = (html) => JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])['@graph']
+
+test('Dates on the highlights are readable for machines', () => {
+  assert.equal(isoDate('3 April 2026'), '2026-04-03')
+  assert.equal(isoDate('9–10 October 2026'), '2026-10-09/2026-10-10')
+  assert.equal(isoDate('February 2026'), '2026-02')
+  assert.equal(isoDate('Summer 2026'), '2026')
+  assert.equal(isoDate('2026'), '2026')
+})
+
+test('A card page tells machines the same as people, and no word can end the script', () => {
+  const card = { ...cards[0], title: 'A </script> title' }
+  const html = cardPage(card, { address: 'https://example.org/yerevan/', escape, cover: true, total: 5 })
+  const [story, trail] = facts(html)
+  assert.equal(story.headline, card.title)
+  assert.equal(story.description, card.text)
+  assert.equal(story.url, `https://example.org/yerevan/cards/${card.id}/`)
+  assert.deepEqual(story.citation, card.sources)
+  assert.deepEqual(trail.itemListElement.map((q) => q.item), ['https://example.org/yerevan/', 'https://example.org/yerevan/cards/', story.url])
+  // The title is also in words, not only on the picture.
+  assert.ok(html.includes('<span class="unseen">A &lt;/script&gt; title</span></h1>'))
+  assert.ok(!cardPage(card, { address: '', escape, cover: true, total: 5 }).includes('ld+json'))
+})
+
+test('Each card page leads to the nearest ones and to the list', () => {
+  for (const card of cards) {
+    const near = nearby(card, cards)
+    assert.equal(near.length, 3)
+    assert.ok(!near.includes(card))
+    const html = cardPage(card, { address: '', escape, cover: true, total: cards.length, near })
+    for (const q of near) assert.ok(html.includes(`href="../${q.id}/"`))
+    assert.ok(html.includes('href="../"'))
+  }
+})
+
+test('The list has every highlight once, in the order of the year', () => {
+  const html = listPage(cards, { address: 'https://example.org/yerevan/', escape, covers: new Set([cards[0].id]) })
+  for (const q of cards) {
+    assert.equal(html.split(`<li><a href="${q.id}/">`).length, 2, q.id)
+    assert.ok(html.includes(escape(q.text)), q.id)
+  }
+  const [page] = facts(html)
+  assert.equal(page.mainEntity.itemListElement.length, cards.length)
+  const found = [...html.matchAll(/<h2 id="[^"]+">([^<]+)</g)].map((q) => q[1])
+  const months = 'January February March April May June July August September October November December'.split(' ')
+  assert.deepEqual(found, [...months, 'All year'].filter((m) => found.includes(m)))
+  assert.ok(!html.includes('visits.js'))
 })

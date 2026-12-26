@@ -11,7 +11,7 @@ const key = 'a-key-only-for-this-test',
 async function city() {
   const clock = { now: 1798000000000 }
   const db = await sqlite(':memory:')
-  const handle = wishServer({ db, key, salt: 'salt', now: () => clock.now, first: (id) => (id === 'first-1' ? 'Get ready' : '') })
+  const handle = wishServer({ db, key, salt: 'salt', now: () => clock.now, first: (id) => (id === 'first-1' ? { wish: 'Get ready', name: 'Ani', place: 'Opera' } : null) })
   const ask = async (method, path = '', { body, ip = '10.0.0.1', headers = {} } = {}) => {
     const r = await handle(new Request('http://city/' + path, { method, body: body && JSON.stringify(body), headers }), path.split('?')[0], ip)
     return { status: r.status, body: await r.json() }
@@ -106,10 +106,10 @@ test('Words in a comment cannot reach the database as commands', async () => {
 })
 
 test('The game on this computer passes comments on a first message through', async () => {
-  const drafts = () => [{ id: 'first-1', state: 'yes', show: 'en', en: 'Hi', hy: 'Բարև', at }, { id: 'first-2', state: 'no', show: 'en', en: 'No' }]
-  assert.equal(first('first-1', drafts), 'Hi')
-  assert.equal(first('first-2', drafts), '')
-  assert.equal(first('w_0000000000', drafts), '')
+  const drafts = () => [{ id: 'first-1', state: 'yes', show: 'en', en: 'Hi', hy: 'Բարև', name: 'Ani', place: 'Opera', at }, { id: 'first-2', state: 'no', show: 'en', en: 'No' }]
+  assert.deepEqual(first('first-1', drafts), { wish: 'Hi', name: 'Ani', place: 'Opera' })
+  assert.equal(first('first-2', drafts), null)
+  assert.equal(first('w_0000000000', drafts), null)
   const asked = []
   const handle = withDrafts(async (r, path) => (asked.push(path), Response.json([])), drafts)
   await handle(new Request('http://city/first-1/comments'), 'first-1/comments', '')

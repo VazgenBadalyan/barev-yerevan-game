@@ -31,7 +31,7 @@ async function city({ bot = token } = {}) {
     if (method === 'getMe') return Response.json({ ok: true, result: { username: 'city_bot' } })
     return Response.json({ ok: true, result: /^send/.test(method) ? { message_id: ++note } : true })
   }
-  const handle = wishServer({ db, key, salt: 'salt', now: () => clock.now, telegram: bot, ask, first: (id) => (id === 'first-1' ? 'A first message' : '') })
+  const handle = wishServer({ db, key, salt: 'salt', now: () => clock.now, telegram: bot, ask, first: (id) => (id === 'first-1' ? { wish: 'A first message', name: 'Ani', place: 'Opera' } : null) })
   const http = async (method, path = '', { body, ip = '10.0.0.1', headers = {} } = {}) => {
     const r = await handle(new Request(home + '/wishes/' + path, { method, body: body && JSON.stringify(body), headers }), path.split('?')[0], ip, (q) => work.push(q))
     const answer = { status: r.status, body: await r.json() }
@@ -117,7 +117,7 @@ test('A new message arrives with Yes and No, and one press decides', async () =>
   assert.equal(sent.parse_mode, undefined)
   const [bold] = sent.entities
   assert.equal(sent.text.slice(bold.offset, bold.offset + bold.length), 'Papik <b>used</b> to bring me here 🌳')
-  assert.deepEqual(buttons(sent).map((b) => [b.text, b.callback_data]), [['No', 'refused:' + id], ['Yes', 'shown:' + id]])
+  assert.deepEqual(buttons(sent).map((b) => [b.text, b.callback_data]), [['No', 'refused:' + id], ['Yes', 'shown:' + id], ['No, and mute this writer', 'muted:' + id]])
   assert.equal((await http('GET', id)).status, 404)
   await press('shown:' + id, 102)
   assert.equal((await http('GET', id)).status, 200)
@@ -130,7 +130,7 @@ test('A new message arrives with Yes and No, and one press decides', async () =>
   assert.match(see.url, /^https:\/\/city\.example\/\?start=wish&at=-6154,3770\.4,45\.8,5\.7#m=/)
   await press('refused:' + id, 102)
   assert.equal((await http('GET', id)).status, 404)
-  assert.deepEqual(buttons(of('editMessageText').at(-1)).map((b) => b.callback_data), ['shown:' + id])
+  assert.deepEqual(buttons(of('editMessageText').at(-1)).map((b) => b.callback_data), ['shown:' + id, 'muted:' + id])
 })
 
 test('Comments and reported messages come too', async () => {
@@ -164,7 +164,7 @@ test('A photo arrives with its message, and one Telegram refuses holds nothing u
   const [sent] = of('sendPhoto')
   assert.equal(sent.caption, 'Kond\nAni · Paris')
   assert.equal(sent.photo.type, 'image/jpeg')
-  assert.deepEqual(buttons(sent).map((b) => b.text), ['No', 'Yes'])
+  assert.deepEqual(buttons(sent).map((b) => b.text), ['No', 'Yes', 'No, and mute this writer'])
   await press('shown:' + id, 102, me, { photo: [{}] })
   assert.match(of('editMessageCaption').at(-1).caption, /In the city$/)
   pretend.refuse = (method) => method === 'sendPhoto' && 400
@@ -238,4 +238,54 @@ test('A busy day becomes one line, and /waiting shows the oldest first', async (
   await add('After')
   await press('shown:w_0000000000', 1)
   assert.equal(of('sendMessage').length, n)
+})
+
+test('One press mutes a writer, and their next messages stay out of the chat', async () => {
+  const { http, add, connect, press, of } = await city()
+  await connect()
+  const me = 't'.repeat(24),
+    first = (await add('Insult 1', { me })).body.id,
+    second = (await add('Insult 2', { me })).body.id
+  await press('muted:' + first, 102)
+  assert.equal(of('answerCallbackQuery').at(-1).text, 'Refused and muted. 1 more from this writer refused too.')
+  const [one, two] = of('editMessageText').slice(-2)
+  assert.deepEqual([one.message_id, two.message_id], [102, 103])
+  assert.match(one.text, /Refused\. Nobody else will see it\.\n\n🔇 You muted this writer\. The mute ends on \d+ \w+\.$/)
+  assert.match(two.text, /🔇 From a writer you muted\./)
+  assert.deepEqual(buttons(one).map((b) => [b.text, b.callback_data]), [['Put it in the city', 'shown:' + first], ['Unmute this writer', 'unmuted:' + first]])
+  const before = of('sendMessage').length
+  assert.equal((await add('Insult 3', { me })).status, 201)
+  assert.equal((await http('POST', 'first-1/comments', { body: { words: 'Insult 4', me }, ip: '7.7.7.7' })).status, 201)
+  assert.equal(of('sendMessage').length, before)
+  await press('unmuted:' + second, 103)
+  assert.equal(of('answerCallbackQuery').at(-1).text, 'Unmuted. New messages come to you again.')
+  await add('Sorry', { me })
+  assert.match(of('sendMessage').at(-1).text, /^Sorry/)
+  assert.equal(of('sendMessage').length, before + 1)
+})
+
+test('A free host allows 50 questions to the database in one request, and that is enough', async () => {
+  const { clock, db, http, add, connect } = await city()
+  await connect()
+  // Every request may meet a server that has just started.
+  const asked = async (work) => {
+    let n = 0
+    const counting = { all: (...q) => (n++, db.all(...q)), run: (...q) => (n++, db.run(...q)) }
+    const later = [],
+      fresh = wishServer({ db: counting, key, salt: 'salt', now: () => clock.now, telegram: token, counts: { host: 'https://count.example', key: 'k' }, ask: async () => Response.json({ ok: true, result: { message_id: 900 } }) })
+    const r = await work((path, body, headers = {}) => fresh(new Request(home + '/wishes/' + path, { method: 'POST', body: JSON.stringify(body), headers }), path, '10.0.0.1', (q) => later.push(q)))
+    await Promise.all(later)
+    return { n, status: r.status, body: await r.json() }
+  }
+  await asked((send) => send('', { wish: 'The tables', at }))
+  const me = 't'.repeat(24)
+  const first = (await add('Insult', { me })).body.id
+  for (let i = 0; i < 60; i++) await add('Insult ' + i, { me })
+  for (let i = 0; i < 20; i++) await http('POST', 'first-1/comments', { body: { words: 'Insult', me } })
+  const sent = await asked((send) => send('', { wish: 'With a photo', at, me: 'g'.repeat(24), photo: jpeg() }))
+  assert.equal(sent.status, 201)
+  assert.ok(sent.n <= 45, sent.n + ' for a message')
+  const muted = await asked((send) => send('approve/' + first, { mute: true }, { authorization: 'Bearer ' + key }))
+  assert.equal(muted.body.refused.length, 83)
+  assert.ok(muted.n <= 45, muted.n + ' for a mute')
 })

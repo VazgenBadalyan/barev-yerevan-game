@@ -2,6 +2,7 @@ import * as T from 'three'
 import { portraitCast, portraitSeconds, positionInLine, portraitFace } from './photoLine.js'
 import { dressed, skirt } from './dvinGuests.js'
 import { fitPhotographer } from './photographer.js'
+import { arrival, faces } from './engine.js'
 import { ground } from './terrain.js'
 import { resident } from './residents.js'
 import { blob } from './actors.js'
@@ -65,7 +66,7 @@ function build(s, scene) {
   const subject = line ? line[0] : person(...bloggers[i - 1], 1)
   let drape
   if (line) {
-    fitPhotographer(shooter.r, supplied ? file('street-artist.jpg') : null)
+    fitPhotographer(shooter.r, supplied ? file('street-artist.jpg') : null, (use) => arrival(faces[4], use))
     dressed(subject.r, 'dance')(true)
     drape = skirt(subject.r, portraitCast[0].color, true)
     // A fitted sash sits over the junction of the scanned top and the

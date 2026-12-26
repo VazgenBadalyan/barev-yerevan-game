@@ -29,7 +29,7 @@ export const icon = (k) =>
   '</svg>'
 el('pause').innerHTML = icon('pause') + icon('menu')
 // The same rule as in phone.css.
-const handheld = matchMedia('(pointer: coarse), (max-width: 670px)')
+export const handheld = matchMedia('(pointer: coarse), (max-width: 670px)')
 export const hint = (text) => (handheld.matches ? touchWords(text) : text)
 el('weather').innerHTML = icon('sun')
 el('sound').innerHTML = icon('audio')
@@ -46,9 +46,7 @@ export function hints(driving, stairs, indoors) {
       : key('WASD', 'Move') +
         key('Shift', 'Sprint') +
         key('Space', 'Jump') +
-        key('Q', stairs ? 'Ararat view' : 'Look back') +
-        key('M', 'Travel') +
-        key('C', 'Cascade')
+        (stairs ? key('Q', 'Ararat view') : '')
   for (let [i, v] of (driving
     ? ['Boost', 'Drift', 'Exit', 'View']
     : ['Run', 'Jump', 'Use', 'View']

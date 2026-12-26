@@ -2,12 +2,16 @@
 // missions, highlights and messages they open. It is off unless the site was built
 // with a PostHog project key (see tools/counting.mjs). It never sends anything
 // a player wrote, and it stays out of the way until the city is open. The front
-// page uses this same file, see web/visits.js.
+// page uses this same file, see web/visits.js. It is published there as it is, so
+// it cannot import anything.
+
 export const counting = import.meta.env?.COUNTING || null
 const idKey = 'yerevan.visitor.v1',
   sittingKey = 'yerevan.sitting.v1',
   halfHour = 30 * 60e3,
   day = 24 * 3600e3
+// How long the city has to stand before an opening counts as a good one.
+export const firstMinute = 60e3
 
 // PostHog joins events into one sitting by an id that starts with its time.
 export function timedId(now, bytes = crypto.getRandomValues(new Uint8Array(16))) {
@@ -280,7 +284,8 @@ export function watchOpening(again) {
     counts.add(event, details)
     return counts.flush(true)
   }
-  if (before?.step)
+  if (before?.city >= 0) counts.add('city crashed', { seconds: before.city, lighter: !!before.lighter, ...came() })
+  else if (before?.step)
     counts.add('city did not open', {
       why: before.error ? 'error' : before.away ? 'closed while away' : 'crashed',
       step: String(before.step),
@@ -332,7 +337,24 @@ export function watchOpening(again) {
       end()
       send('loading step', { step: 'starts over', from: step, reason, error: trouble(error), seconds: waited() })
     },
-    opened: end,
+    // Many phones that give up do it just after the city opened. For a minute the
+    // page still writes down that it is alive.
+    opened(lighter) {
+      if (over) return
+      end()
+      const begun = Date.now()
+      const stay = () => note(document.hidden ? null : { city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter })
+      stay()
+      const staying = setInterval(stay, 1000)
+      const settled = () => {
+        clearInterval(staying)
+        document.removeEventListener('visibilitychange', stay)
+        note(null)
+      }
+      document.addEventListener('visibilitychange', stay)
+      addEventListener('pagehide', settled, { once: true })
+      setTimeout(settled, firstMinute)
+    },
   }
 }
 

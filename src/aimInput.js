@@ -2,7 +2,8 @@ import { Vector2 } from 'three'
 
 // Mouse down/up handles the left and right buttons independently. Pointer
 // down/up alone only reports the first press and the final release of a chord.
-export function aimInput(canvas, focus, { canAim, canTurn, turn }) {
+// taken: this click only closes something, so no water follows it.
+export function aimInput(canvas, focus, { canAim, canTurn, turn, taken = () => false }) {
   let drag = null,
     touch = null,
     heldAt = 0
@@ -67,7 +68,7 @@ export function aimInput(canvas, focus, { canAim, canTurn, turn }) {
     }
     if (e.button === 0) {
       if (drag && drag.moved <= 5 && !focus.trigger) {
-        if (canAim()) focus.queue(pointer(e.clientX, e.clientY))
+        if (canAim() && !taken()) focus.queue(pointer(e.clientX, e.clientY))
       }
       focus.trigger = false
       drag = null
@@ -91,7 +92,7 @@ export function aimInput(canvas, focus, { canAim, canTurn, turn }) {
   canvas.addEventListener('pointerup', (e) => {
     if (touch?.id !== e.pointerId) return
     if (touch.moved < 8) {
-      if (canAim()) focus.queue(focus.aiming ? null : pointer(touch.x, touch.y))
+      if (canAim() && !taken()) focus.queue(focus.aiming ? null : pointer(touch.x, touch.y))
     }
     touch = null
   })
@@ -107,7 +108,7 @@ export function aimInput(canvas, focus, { canAim, canTurn, turn }) {
       return focus.trigger && drag ? pointer(drag.x, drag.y) : null
     },
     repeat() {
-      if (drag && drag.moved <= 5 && performance.now() - heldAt > 180 && canAim()) {
+      if (drag && drag.moved <= 5 && performance.now() - heldAt > 180 && canAim() && !taken()) {
         focus.trigger = true
       }
       return focus.trigger

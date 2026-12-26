@@ -128,12 +128,14 @@ function bench(x, z, ry) {
     box(0x343434, X, 0.235, Z, 0.09, 0.46, 0.46, null, 0, a)
     box(0x353535, X, 0.61, Z, 0.071, 0.065, 0.5, null, 0, a)
     box(0x393938, X - 0.27 * Math.sin(a), 0.666, Z - 0.27 * Math.cos(a), 0.072, 0.61, 0.086, null, 0, a)
+    shade(X, 0.009, Z, 0.36, 0.78, a)
   }
   shade(p.x, 0.007, p.z, 2.75, 1.18, a)
 }
 // A box of oak boards with a clipped bush.
 function planter(x, z) {
   const p = cityPoint(x, z)
+  shade(p.x, 0.007, p.z, 1.64, 1.64)
   box(0x4a3626, p.x, 0.36, p.z, 0.66, 0.6, 0.66, null, 0, -angle)
   for (let i = 0; i < 4; i++) {
     const a = (i * PI) / 2 - angle

@@ -1,8 +1,9 @@
 // Runs inline before fetching the game, including on direct /play links from chat.
 import { isPhone, watchPhoneStart } from '../src/phoneGraphics.js'
 import { firstFiles } from '../src/firstFiles.js'
-import { dropped, gone, missing, steady } from '../src/steady.js'
+import { dropped, gone, missing, pauses, steady } from '../src/steady.js'
 import { watchOpening } from '../src/counting.js'
+import { waitingRoom } from './waiting.js'
 
 const loader = document.getElementById('loading')
 const bar = document.getElementById('bar')
@@ -51,10 +52,15 @@ window.cityStep = (step) => {
   opening?.reached(step)
 }
 window.cityOpened = () => {
-  opening?.opened()
+  opening?.opened(window.phoneStart?.recovery)
   try {
     sessionStorage.removeItem(startedOver)
   } catch {}
+  // The picture of the first view is not needed any more, so its memory is free again.
+  setTimeout(() => {
+    loader.classList.add('gone')
+    ;['doing', 'firstView'].forEach((id) => document.getElementById(id)?.remove())
+  }, 1000)
 }
 function startOver(error) {
   const reason = 'new version'
@@ -89,7 +95,7 @@ window.cityLoadFailed = (error) => {
   const graphics = error?.type === 'webglcontextlost' || error?.message === 'City canvas unavailable'
   const download = !navigator.onLine || gone(error) || dropped(error)
   let message = 'The city couldn’t open.'
-  if (unavailable) message = phone ? '3D graphics aren’t available on this phone.' : 'This browser couldn’t start WebGL 2.'
+  if (unavailable) message = phone ? '3D graphics aren’t available on this phone.' : 'This browser has 3D graphics switched off. Turn on graphics acceleration in its settings, or open this page in another browser.'
   else if (interrupted) message = 'This phone had trouble opening the 3D city.'
   else if (graphics) message = 'Your browser couldn’t draw the city.'
   else if (download) message = 'The city didn’t finish downloading. Check your connection and try again.'
@@ -98,6 +104,23 @@ window.cityLoadFailed = (error) => {
   again.hidden = phone && unavailable
 }
 again.onclick = () => location.reload()
+// The graphics were taken away during the game and did not come back. The page
+// opens anew by itself, but not over and over.
+const stoppedAt = 'yerevan.stopped'
+window.cityStopped = () => {
+  let last = Infinity
+  try {
+    last = Date.now() - Number(sessionStorage.getItem(stoppedAt) || 0)
+    sessionStorage.setItem(stoppedAt, String(Date.now()))
+  } catch {}
+  window.phoneStart?.keep()
+  if (last > 120e3 && last < Infinity) return location.reload()
+  loader.hidden = false
+  bar.hidden = true
+  progress.textContent = 'Your browser stopped drawing the city.'
+  send.hidden = !phone
+  again.hidden = false
+}
 canvas.addEventListener('webglcontextcreationerror', window.cityLoadFailed)
 canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 
@@ -157,6 +180,10 @@ function boot() {
     if (gone(answer)) return window.cityLoadFailed(missing(file, answer.status))
     if (!answer?.ok || ++times > 3) return window.cityLoadFailed(event)
     opening?.lost(event)
+    // The site can answer while a file this large keeps breaking off, so give the
+    // connection a moment, and longer each time.
+    await new Promise((ok) => setTimeout(ok, pauses[times - 1]))
+    if (leaving || bar.hidden) return
     resumed()
     play(file + '?again=' + times)
   }
@@ -180,4 +207,5 @@ function boot() {
   link.href = file
   document.head.append(link)
 }
+waitingRoom(document, import.meta.env.WISHES)
 boot()

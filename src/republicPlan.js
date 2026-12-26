@@ -25,6 +25,15 @@ export const facades = new Map([
 ])
 export const basin = cityPoint(8, -105)
 export const overlook = cityPoint(6, -69)
+// The parking on the square: which bays are taken in the row facing the
+// fountains and in the one across the oval. A white Niva has a bay of its own.
+export const parkedBays = [
+  [-12, -10, -9, -8, -4, -3, 5, 6, 9, 10, 11],
+  [-9, -8, -7, -4, 1, 2, 5, 7, 8],
+]
+export const bay = (slot, row) => cityPoint((slot + 0.5) * 2.74, row ? 37 : -37)
+export const nivaBay = 4
+export const fountainNiva = { ...bay(nivaBay, 0), yaw: Math.PI - angle }
 
 // Street returns and the first Abovyan block, from the square to Aram.
 export const abovyanHeights = new Map([

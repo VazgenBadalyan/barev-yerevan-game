@@ -140,7 +140,7 @@ const byHand = [
   'court', 'historic',
 ]
 const local = (x, z) => ({ x, z })
-const pick = (palette, n) => palette[n % palette.length]
+const pick = (palette, n) => palette[Math.abs(n) % palette.length]
 
 export function character(b) {
   const { id, profile: p, h, pts, fact } = b

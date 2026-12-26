@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
+import farRoofs from '../public/map/roofs.json' with { type: 'json' }
 import plans from '../src/innerCourtPlans.json' with { type: 'json' }
 import { makeNetwork, insidePolygon, east, south } from '../src/streets.js'
 import { plotId } from '../src/plotVisit.js'
@@ -8,6 +9,7 @@ import { courtEye } from '../src/roofView.js'
 import { elevation } from '../src/elevation.js'
 import { coreWall } from '../src/coreWalls.js'
 const net = makeNetwork(data)
+net.addRoofs(farRoofs)
 const blocks = net.blocks.filter((b) => b.courts)
 test('Each inner outline is assigned to one exact wing and carries real wall collisions', () => {
   assert.equal(blocks.length, 9)

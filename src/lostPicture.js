@@ -1,0 +1,30 @@
+// The browser can take the graphics away in the middle of a walk, mostly on phones
+// and when a computer changes its graphics card. As a rule it gives them back in a
+// second or two and the city draws itself again. When it does not, the screen would
+// stay black for ever, so then the page opens anew.
+export function watchPicture(canvas, { tell, patience = 5000, page = document, again = () => window.cityStopped?.() }) {
+  let since = 0,
+    timer = 0
+  const seconds = () => Math.round((Date.now() - since) / 1000)
+  // Nobody misses a picture on a page that is not on the screen. The browser
+  // gives it back when the page is looked at again.
+  const wait = () => {
+    clearTimeout(timer)
+    if (since && !page.hidden)
+      timer = setTimeout(() => {
+        tell(false, seconds())
+        since = 0
+        again()
+      }, patience)
+  }
+  canvas.addEventListener('webglcontextlost', () => {
+    since ||= Date.now()
+    wait()
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(timer)
+    if (since) tell(true, seconds())
+    since = 0
+  })
+  page.addEventListener('visibilitychange', wait)
+}

@@ -51,6 +51,7 @@ function crew(root) {
     const outfit = i === 0 ? lilit : {
       serial: i,
       tile: tiles[i],
+      bright: true,
       shirt: i === 21 ? 0x735286 : i < 11 ? colors[i % 8] : [0x35b8e4, 0x009b96, 0xf8e4b2][i % 3],
     }
     const body = resident(style, blob, style, outfit, true)

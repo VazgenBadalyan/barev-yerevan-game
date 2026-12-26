@@ -8,7 +8,8 @@ import * as T from 'three'
 // last frame are put back from the kept picture.
 const pause = 10, // frames between two new pictures, unless the player jumped
   most = 60, // places put back one by one, with more of them it is the whole picture
-  sunStep = 0.0022 // the shadow of a tree of 15 metres moves by one dot, so nobody sees it jump
+  sunStep = 0.0022 // the shadow of a tree of 15 metres moves by one dot, so nobody sees it jump.
+  // Low in the evening shadows are long and move faster, so the steps get smaller.
 
 // A place on the shadow picture, from 0 to 1 on both sides, with some room.
 export function spotOf(m, x, y, z, r, across, size) {
@@ -233,7 +234,7 @@ export function perfShadow({ renderer, scene, camera, sun, season, paint }) {
     const far = Math.max(Math.abs(p.x - at.x), Math.abs(p.z - at.z)),
       wide = lens.right - lens.left !== at.across || season.value !== at.season
     const jumped = fresh || wide || far > 14,
-      moved = far > 0.01 || Math.abs(p.y - at.y) > 3 || dir.distanceToSquared(at.dir) > sunStep ** 2
+      moved = far > 0.01 || Math.abs(p.y - at.y) > 3 || dir.distanceToSquared(at.dir) > (sunStep * Math.min(1, dir.y * 2.4)) ** 2
     let again = jumped || (moved && since >= pause)
     if (again) remember()
     gather()

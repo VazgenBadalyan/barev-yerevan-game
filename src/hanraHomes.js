@@ -74,13 +74,14 @@ const rows = [
   ],
   [1013489465, '62/1', 0xa2826d, 'court', { 0: 'w', 1: 'd', 2: 'w', 3: 'g' }],
   [1394863933, null, 0xb69578, 'court', { 0: 'iw', 1: 'wgd', 2: 'ww', 3: 'www' }],
-  [31856527, 67, 0xb58d70, 'tuff', { 1: 'bffd', 2: 'aww', 3: 'wbww', 4: 'bsww' }, 3302],
+  // White flats, then the mosaic front that runs around to Yerevan City.
+  [31856527, 67, 0xe4e0d5, 'plaster', { 1: 'osb', 2: 'aww', 3: 'wbww', 4: 'bsww' }, 3302],
   [
     31856527,
     67,
-    0xb58d70,
-    'tuff',
-    { 0: 'bwwbwdb', 1: 'w', 2: 'vwbswww', 3: 'bwwb', 4: 'wwww', 5: 'wwv', 6: 'vbww' },
+    0xe4e0d5,
+    'mosaic',
+    { 0: 'fffwfdw', 1: 'pp', 2: 'pppwdww', 3: 'wwww', 4: 'wwww', 5: 'www', 6: 'wwww' },
     3469,
   ],
   [820355047, '67/3', 0xc4a388, 'court', { 0: 'bww', 1: 'wwdbw', 2: 'wbw', 3: 'bwsvw' }],
@@ -139,6 +140,6 @@ export function streetHouse({ id, pts, profile: p, h }, key, houses, masks, stre
     floors: p.floors || Math.max(1, Math.round(h / 3.4)),
     residential: p.use === 'apartments',
     pin: p.pin ? (p.sign === 1 ? p.pin : 100 - p.pin) / 100 : null,
-    roof: { tuff: 0x984939, rose: 0x8d6050, court: 0x876c54, loggia: 0x8c7c70, tavern: 0x806d61 }[row.type],
+    roof: { tuff: 0x984939, rose: 0x8d6050, court: 0x876c54, loggia: 0x8c7c70, tavern: 0x806d61, plaster: 0x8d5a48, mosaic: 0x7d4037 }[row.type],
   }
 }

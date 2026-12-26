@@ -1,3 +1,4 @@
+import { soon } from './finer.js'
 import * as T from 'three'
 import { PI, TAU, cyl, orb, mesh, box, std, mat, flat, paint, scene, shade } from './engine.js'
 import { cityPoint, angle } from './republicPlan.js'
@@ -81,6 +82,7 @@ function lights() {
   })
   const objects = new T.Points(bulbs, m)
   scene.add(objects)
+  soon.push(objects)
   return () => {
     objects.visible = evening.value > 0
     m.opacity = evening.value * 0.75

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { slices } from './westHill.js'
 import { turf } from './stadium.js'
-import { paint, flat, mesh, mat, PI, box, std, scene } from './engine.js'
+import { paint, paintNow, flat, mesh, mat, PI, box, std, scene } from './engine.js'
 // Colours of the photographs of 2019 to 2025: raw concrete, sun bleached blue
 // green seats above, yellow, orange and red ones below, rust red stair lines.
 const steel = 0x6c747a,
@@ -210,7 +210,7 @@ function terraces(f) {
     f.box(0x88847c, x + 4.175, 7.63 + 0.296 * h, end + 0.39, 0.62, 15.26 + 0.598 * h, 1.1)
     f.box(0x8c3f31, x, 14.92 + 0.601 * h, end, 8.62, 0.641, 1.032)
     if (Math.abs(i) <= 3) {
-      const map = paint(144, 190, (c) => {
+      const map = paintNow(144, 190, (c) => {
         c.fillStyle = '#e4e2c4'
         c.font = '900 161px sans-serif'
         c.textAlign = 'center'
@@ -298,7 +298,7 @@ function labelBoard() {
 export function hrazdan(f) {
   turf(f.shift(0, 80))
   terraces(f)
-  board = paint(640, 154, () => {})
+  board = paintNow(640, 154, () => {})
   scoreHrazdan(0, 0)
   const display = flat(0xffffff, { map: board })
   for (let s of [-1, 1]) {

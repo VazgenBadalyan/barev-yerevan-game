@@ -22,6 +22,34 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const clamp = (q) => Math.max(0, Math.min(1, q))
 export const mixPoint = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u })
 export const archFactor = (t) => Math.sqrt(Math.max(0, 4 * t * (1 - t)))
+// The import widens a gateway to the clearance of the mapped road. Bring one
+// wall back in where the street photos show a much narrower opening.
+const insets = new Map([['31856527,3302,7783', [2, 1.3]]])
+export function narrowPassage(b, key) {
+  const inset = insets.get(key)
+  if (!inset) return
+  const [k, by] = inset,
+    n = b.pts.length
+  const a = b.pts[k],
+    d = b.pts[(k + 1) % n]
+  // The aerial survey still ends at the mapped wall. The gateway roofs the rest.
+  b.roofPts = b.pts.slice()
+  // Both corners slide along their own facade, towards the other wing.
+  for (const [i, from] of [
+    [k, b.pts[k - 1]],
+    [(k + 1) % n, b.pts[(k + 2) % n]],
+  ]) {
+    const p = i === k ? a : d,
+      len = dist(from, p)
+    b.pts[i] = { ...p, x: p.x + ((p.x - from.x) * by) / len, z: p.z + ((p.z - from.z) * by) / len }
+  }
+  // Doors stay where they were surveyed. Their offset counts from the middle
+  // of a wall that is now a little longer.
+  for (const q of b.profile?.entrances ?? []) {
+    const from = b.pts[q.edge]
+    q.offset = b.profile.sign * (dist(from, q) - dist(from, b.pts[(q.edge + 1) % n]) / 2)
+  }
+}
 export function passagePlans(blocks, east, south) {
   const byKey = new Map()
   for (const b of blocks) if (possible.has(b.id)) byKey.set(plotId(b, east, south), b)

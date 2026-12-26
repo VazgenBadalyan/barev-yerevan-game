@@ -17,6 +17,14 @@ Messages are speech bubbles. Walk up to one and it opens, with the comments othe
 
 The link ends with your private key. Anybody who has it can approve messages, so keep it to yourself. The messages and the key stay in the `.wishes` folder, which Git ignores.
 
+## Stop somebody who only insults
+
+**No, and mute this writer** refuses the message and everything else that waits from the same writer. For 30 days whatever they send is refused at once and does not reach your Telegram. They get the same thank-you as everybody and are never told. Messages that already had your yes stay.
+
+A writer is known by their browser and by their internet connection, so a private window or another network alone does not help them. Several people can share one connection. A message refused only because of the connection says so under **Refused** on the approval page, and one press puts it in the city. **Unmute this writer** is there too, and under the note in Telegram.
+
+A mute can start from a message of the last two days, because older ones no longer have the codes it needs.
+
 ## Approve in Telegram
 
 New messages can come to your own Telegram chat, with **Yes** and **No** under each one. Photos, comments and reported messages come too. This needs the game online, because Telegram has to reach it.
@@ -39,11 +47,12 @@ While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes
 - For a photo, the picture itself. The browser draws it again in a smaller size before sending, and the server cuts out everything that is not picture, such as where and when it was taken and with which phone.
 - For a heart, the message it belongs to and a code made for that one message. Two hearts from the same person look unrelated.
 - A code made from the internet address and a secret. It changes every day and is erased after two days, the next time somebody writes. The address itself is never stored.
+- Two more codes made the same way, one from the internet address and one from a random name the browser gave itself. They are how a mute knows a writer. They do not change every day, and are erased after two days too. If you mute a writer, their two codes stay for the 30 days of the mute.
 - Refused messages are deleted after 30 days in the same way, and their photos after one day.
 
 If you connect Telegram, a copy of each new message, its first name, city and photo goes to your chat there. When the writer removes the message, the bot removes the copy. Telegram lets a bot delete only what is younger than two days, so after that it takes out the words and an older photo stays until you delete it.
 
-The message service hears nothing until somebody leaves, likes, reports or removes something. Players who left a message ask every five minutes whether it has answers. It downloads the list of spots once at the start, and the words of a message and its comments only when it is opened. Opening a 2026 highlight loads its picture from the publisher’s site, and pressing play loads YouTube, so those sites see the visit like any other.
+The message service hears nothing until somebody leaves, likes, reports or removes something, or opens a link to a message. A link can carry the words of a message that waits for your yes. Anybody can change a link, so the page and the game first ask the service whether the message has the same words, and show nothing when it does not. The service does not keep what it was asked. Players who left a message ask every five minutes whether it has answers. It downloads the list of spots once at the start, and the words of a message and its comments only when it is opened. Opening a 2026 highlight loads its picture from the publisher’s site, and pressing play loads YouTube, so those sites see the visit like any other.
 
 A site built with a PostHog key also counts visits (see the README). It counts that a message was written, read or shared, and never its words, name, place or number. Turn on “Discard client IP data” in the PostHog project, so addresses are not kept there either.
 

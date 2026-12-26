@@ -75,7 +75,7 @@ export function resident(index, blob, custom, seated, outside = !seated) {
   // and seated guests aligned with their authored contact points.
   const mobile = !seated && custom === undefined
   const carriage = mobile ? Math.sin(2.389 * serial + 1.403 * n) : 0
-  const cut = seated ? -1 : (n + 3 * Math.floor(serial / 3) + (serial % 3)) % 5
+  const cut = seated ? (seated.bright ? -2 : -1) : (n + 3 * Math.floor(serial / 3) + (serial % 3)) % 5
   const expression = new T.Vector4(0, 0, 0, 0)
   const turn = mobile ? Math.floor(serial / 3) * 2 + (serial % 3) : serial
   const first = lookOf(n, turn, id)

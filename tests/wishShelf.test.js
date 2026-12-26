@@ -60,6 +60,14 @@ test('Broken or blocked storage never stops the game or loses the current card',
   assert.equal(s.all().length, 1)
 })
 
+test('A link finds the card that is already here', () => {
+  const s = wishShelf(memory()),
+    mine = s.save({ ...card('Peace'), id: 'w_abcdefghij', lock: 'key' }).card
+  assert.equal(s.find({ ...card('Other words'), id: 'w_abcdefghij' }), mine)
+  assert.equal(s.find({ ...card('Peace'), id: 'w_bcdefghijk' }), null)
+  assert.equal(s.all().length, 1)
+})
+
 test('A link can never replace a wish that is already here', () => {
   const s = wishShelf(memory())
   s.save({ ...card('Mine'), id: 'w_abcdefghij', lock: 'key' })

@@ -64,7 +64,11 @@ export * as T from 'three'`,
   globalThis.fetch = async () => ({ json: async () => JSON.parse(map) })
   const m = await import(pathToFileURL(outfile))
   rmSync(dir, { recursive: true })
+  // As in the game a moment after the start: all roofs are here, see loadRoofs.
+  globalThis.location ??= { search: '', hash: '' }
   await m.S.loadStreets()
+  m.S.streets.addRoofs(JSON.parse(readFileSync(root + 'public/map/roofs.json', 'utf8')))
+  Object.assign(m.S.streets, { roofed: true, awaited: false })
   globalThis.fetch = before
   const { homes, character, typeOf, elevation, S, T } = m
   return {

@@ -17,29 +17,32 @@ function prepare(object, moving) {
   for (const child of object.children) prepare(child, moving)
 }
 
-// Refresh when crossing the inner portion of the sun camera, changing the
-// lighting or travelling. A slow refresh also picks up newly streamed blocks.
-export function phoneScenery(scene, sun, camera, now = () => performance.now()) {
+// Drawing the sun's map is a second pass over the city, so a phone keeps one while
+// the sun moves less than the map can show. Travelling on asks for a new one. The
+// scan for newly streamed blocks and actors runs at a slower rate still.
+const sunLasts = 600
+export function phoneScenery(scene, sun, camera, now = () => performance.now(), shaded = () => 1) {
   sun.shadow.autoUpdate = false
-  let last = -Infinity, x = 0, y = 0, z = 0, radius = 0, dx = 0, dz = 0
-  return (renderer, world, view) => {
+  let last = -Infinity, x = 0, y = 0, z = 0
+  let drawn = -Infinity, dx = 0, dz = 0
+  return (_renderer, _world, view) => {
     if (view !== camera) return
+    sun.shadow.intensity = shaded()
     const time = now()
     const p = sun.target.position
-    const size = sun.shadow.camera.right
-    const sx = sun.position.x - p.x, sz = sun.position.z - p.z
-    if (time - last < 2400 && size === radius &&
-        (x - p.x) ** 2 + (z - p.z) ** 2 < (size * 0.26) ** 2 &&
-        Math.abs(y - p.y) < 5 && Math.abs(sx - dx) + Math.abs(sz - dz) < 3) return
+    if (sun.castShadow && sun.shadow.intensity > 0 &&
+        (time - drawn >= sunLasts || (dx - p.x) ** 2 + (dz - p.z) ** 2 >= 144)) {
+      drawn = time
+      dx = p.x
+      dz = p.z
+      sun.shadow.needsUpdate = true
+    }
+    if (time - last < 2400 && (x - p.x) ** 2 + (z - p.z) ** 2 < 144 && Math.abs(y - p.y) < 5) return
     last = time
     x = p.x
     y = p.y
     z = p.z
-    dx = sx
-    dz = sz
-    radius = size
     prepare(scene, false)
-    sun.shadow.needsUpdate = true
   }
 }
 

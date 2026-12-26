@@ -26,6 +26,7 @@ const hours = {
   morning: { zenith: 0x3f79be, middle: 0x8fb8dc, haze: 0xd6d6d2, glow: [0.2, 0.11, 0.0], disc: [0.5, 0.4, 0.26], mood: [0, 1, 0.42] },
   noon: { zenith: 0x2a69bd, middle: 0x7badde, haze: 0xccd5da, glow: [0.1, 0.07, 0.03], disc: [0.4, 0.38, 0.33], mood: [0, 1, 0.34] },
   afternoon: { zenith: 0x3270be, middle: 0x86b4dd, haze: 0xd2d6d5, glow: [0.17, 0.11, 0.03], disc: [0.46, 0.4, 0.28], mood: [0, 1, 0.4] },
+  golden: { zenith: 0x3a6cac, middle: 0x9bb0c8, haze: 0xe0c6a6, glow: [0.34, 0.15, -0.08], disc: [0.52, 0.36, 0.16], mood: [0, 0.99, 0.44] },
   low: { zenith: 0x35639f, middle: 0x8ba6c2, haze: 0xd0c0ac, glow: [0.36, 0.16, -0.1], disc: [0.5, 0.33, 0.13], mood: [0, 0.98, 0.5] },
   sunset: { zenith: 0x263f73, middle: 0x716f8f, haze: 0x98808b, glow: [0.72, 0.24, -0.22], disc: [0.42, 0.2, 0.05], mood: [0, 0.72, 0.52] },
   dusk: { zenith: 0x111d40, middle: 0x2e3a60, haze: 0x494a63, glow: [0.7, 0.22, -0.08], disc: [0.1, 0.04, 0.02], mood: [0.45, 0.24, 0.45] },
@@ -49,29 +50,60 @@ const smooth = (a, b, v) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
-// Colours for one moment. All values from 0 to 1.
-export function skyAt({ morning, noon, evening, winter }) {
+// How golden the light is, from 0 to 1: after sunrise and before the evening.
+export function goldenAt(minutes, evening = 0) {
+  if (minutes === undefined) return 0
+  const h = minutes / 60
+  const dawn = smooth(5.1, 7.2, h) * (1 - smooth(8.1, 10.2, h)),
+    dusk = smooth(15.9, 18.1, h) * (1 - smooth(19.3, 20.8, h))
+  return Math.max(dawn, dusk) * (1 - smooth(0.3, 0.9, evening))
+}
+// Colours for one moment. All values from 0 to 1, "minutes" of the day if known.
+export function skyAt({ morning, noon, evening, winter, minutes }) {
+  const golden = goldenAt(minutes, evening)
   towards(hours.afternoon, 1)
   towards(hours.morning, morning)
   towards(hours.noon, noon)
+  towards(hours.golden, golden)
   let from = 0
   for (const [until, look] of evenings) {
     if (evening > from) towards(look, smooth(from, until, evening))
     from = until
   }
-  towards(hours.winter, winter * (1 - smooth(0.1, 0.45, evening)))
+  towards(hours.winter, winter * (1 - 0.5 * golden) * (1 - smooth(0.1, 0.45, evening)))
   towards(hours.winterNight, winter * smooth(0.6, 1, evening))
   return now
 }
+// Yerevan's sun travels from east to west across the southern sky and follows the
+// clock of the game. In winter it stays low. x is east, z is south, y is up.
+const latitude = (40.18 * Math.PI) / 180,
+  tilt = (23.44 * Math.PI) / 180,
+  lowest = 0.12 // it never quite reaches the horizon, or its shadows had no end
+export function sunAt(minutes, winter = 0) {
+  const lean = tilt * (1 - 2 * winter),
+    turn = ((minutes / 60 - 12.33) * Math.PI) / 12
+  const x = -Math.cos(lean) * Math.sin(turn),
+    z = Math.sin(latitude) * Math.cos(lean) * Math.cos(turn) - Math.cos(latitude) * Math.sin(lean),
+    height = Math.sin(latitude) * Math.sin(lean) + Math.cos(latitude) * Math.cos(lean) * Math.cos(turn)
+  const y = Math.max(lowest, height),
+    k = Math.sqrt((1 - y * y) / (x * x + z * z))
+  return { x: x * k, y, z: z * k }
+}
 // Where the sun stands and how strong it is. It sinks in the west while it gets
 // dark. When its light is gone, the moon takes over from the other side.
-export function lightAt({ morning, noon, evening }) {
+export function lightAt({ morning, noon, evening, winter, minutes }) {
   const set = smooth(0, 0.5, evening),
     moon = evening > 0.5
-  const x = moon ? 58 : -76 + 166 * morning + 58 * noon,
-    y = moon ? 88 : (87 - 17 * morning + 26 * noon) * (1 - 0.86 * set),
-    z = moon ? 47 : 53 - 31 * morning - 9 * noon
-  return { x, y, z, sun: moon ? 0 : 1 - smooth(0.2, 0.5, evening), low: smooth(0, 0.4, evening), moon: smooth(0.5, 0.85, evening) }
+  let x = -76 + 166 * morning + 58 * noon,
+    y = 87 - 17 * morning + 26 * noon,
+    z = 53 - 31 * morning - 9 * noon
+  if (minutes !== undefined) {
+    ;({ x, y, z } = sunAt(minutes, winter))
+    // The show on the square brings the evening at any hour.
+    y -= Math.max(0, y - lowest) * set
+  } else y *= 1 - 0.86 * set
+  if (moon) [x, y, z] = [58, 88, 47]
+  return { x, y, z, sun: moon ? 0 : 1 - smooth(0.2, 0.5, evening), low: smooth(0, 0.4, evening), golden: goldenAt(minutes, evening), moon: smooth(0.5, 0.85, evening) }
 }
 
 // ------------------------------------------------------------------- the sky
@@ -328,7 +360,7 @@ chunks.shadowmap_pars_fragment = chunks.shadowmap_pars_fragment.replace(/#endif\
       vec2 off=abs(vDirectionalShadowCoord[0].xy-.5);
       float rim=max(off.x,off.y), s=1.;
       if(rim<.5)s=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
-      if(rim>.47)s=mix(s,wideShadow(),smoothstep(.47,.5,rim));
+      if(rim>.47)s=mix(s,mix(1.,wideShadow(),directionalLightShadows[0].shadowIntensity),smoothstep(.47,.5,rim));
       return s;
     }
   #endif
@@ -393,7 +425,7 @@ export function wideShadows(renderer, scene, sun) {
     update(p) {
       dir.copy(sun.position).sub(sun.target.position).normalize()
       const moved = Math.hypot(p.x - last.x, p.z - last.z)
-      if (moved < 60 && last.stamp === stamp && dir.distanceToSquared(light.userData.dir ?? aim.set(9, 9, 9)) < 0.0004) return
+      if (moved < 60 && last.stamp === stamp && dir.distanceToSquared(light.userData.dir ?? aim.set(9, 9, 9)) < 0.0004 * dir.y ** 2) return
       Object.assign(last, { x: p.x, z: p.z, stamp })
       ;(light.userData.dir ??= new T.Vector3()).copy(dir)
       // Move in whole dots of the shadow picture, or all edges crawl.
@@ -462,7 +494,7 @@ export function openAir(renderer, scene) {
       const r = Math.hypot(state.x, state.y, state.z)
       put(air.sun, [state.x / r, state.y / r, state.z / r])
       // The light from the whole sky is worked out anew in small steps.
-      const step = [hour.morning * 4, hour.noon * 4, hour.evening * 9, hour.winter * 2].map(Math.round).join()
+      const step = [hour.morning * 4, hour.noon * 4, state.golden * 4, hour.evening * 9, hour.winter * 2, (hour.minutes ?? 0) / 40].map(Math.round).join()
       if (step !== key) {
         key = step
         const old = light

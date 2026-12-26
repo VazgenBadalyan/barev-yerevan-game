@@ -5,7 +5,7 @@ import { cellOf } from './shopKinds.js'
 import { across, cell } from './shopCodes.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { scene, paint, flat, std, withSeed, rnd, PI } from './engine.js'
+import { scene, paint, paintNow, flat, std, withSeed, rnd, PI } from './engine.js'
 import { avenueAngle, avenuePoint, avenueCoords } from './northPlan.js'
 import {
   floorY,
@@ -47,7 +47,7 @@ const shopNames = [
 ]
 const fabrics = [0x3e505c, 0xc78c57, 0xdbc39b, 0x733932, 0xe3c7aa, 0x3e3730, 0x68726a]
 function paving() {
-  const tile = paint(1024, 1024, (c, w, h) => {
+  const tile = paintNow(1024, 1024, (c, w, h) => {
     for (let i = 0; i < 6; i++)
       for (let j = 0; j < 6; j++) {
         const a = w / 6,
@@ -337,7 +337,7 @@ function showcase() {
   const posters = ['#083c43', '#8b342a', '#283351'].map((bg, i) =>
     flat(0xffffff, {
       toneMapped: false,
-      map: paint(640, 512, (c) => {
+      map: paintNow(640, 512, (c) => {
         c.fillStyle = bg
         c.fillRect(0, 0, 640, 512)
         c.strokeStyle = '#deb97d'

@@ -23,6 +23,7 @@ import {
   updateLights,
 } from './streetLighting.js'
 import { vegetation, treeHeight } from './vegetation.js'
+import { pitGround } from './cascadePitPlan.js'
 import { paintSurfaces, keys } from './groundCover.js'
 import { groundMaterial } from './groundMaterial.js'
 import { aprons, cornerPath, forecourts, frames, isStreet, joints, lawns, look, narrows, oldLane } from './roadPlan.js'
@@ -42,6 +43,7 @@ import { quarterPaving } from './marketQuarter.js'
 import { observatoryID } from './observatory.js'
 import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
+import { atTheStart } from './roofRange.js'
 import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
 import { phone, renderer, smoothGraphics } from './engine.js'
@@ -56,6 +58,8 @@ import { courtPavers } from './abovyanCourt.js'
 import { yardTrees as sayatYardTrees } from './sayatYards.js'
 import { courtTrees } from './pushkinPlan.js'
 import { paintPushkinCourt, pushkinTrees } from './pushkinCourt.js'
+import { paintYeraz } from './yerazPaint.js'
+import { onPaving, yardLane, inGarden } from './yerazPlan.js'
 import { aramTrees, paintAramCourts } from './aramCourts.js'
 import { avenuePaving, avenuePlanting } from './avenueYards.js'
 import { zavaryanTrees, paveZavaryan } from './zavaryanFronts.js'
@@ -126,7 +130,7 @@ import { squareWater } from './squareWater.js'
 import { abovyan } from './abovyan.js'
 import { facades, centre, plazaPoint, abovyanHeights } from './republicPlan.js'
 import * as T from 'three'
-import { scene, textures, mat, mesh, std, label, paint, camera, V } from './engine.js'
+import { scene, textures, mat, mesh, std, label, paint, paintNow, camera, V } from './engine.js'
 import { streets, east, south, size, inCentre, distance, historic } from './streets.js'
 import teryanTrees from './teryanTrees.json' with { type: 'json' }
 import { metroTrees } from './metroFronts.js'
@@ -228,6 +232,8 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
   const metro = Math.hypot(x + size / 2 + 5913.12, z + size / 2 - 3705.82) < size * 0.71 + 95
   const designed = special || north || station || metro || decorative
   // The streets as kerbs and road paint see them.
+  // The lanes that end in a yard of Yeraz are paved like the yard, see yerazPaint.js.
+  items = items.filter((f) => !(f.type === 'road' && f.w < 5 && yardLane(f.pts)))
   const roads = items.filter((f) => f.type === 'road').sort((a, b) => a.w - b.w)
   const network = roads.filter(isStreet)
   const joint = joints(network, around.filter((p) => p.kind !== 'crossing')),
@@ -235,7 +241,8 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
   const plan = { streets: network, joint, zebras: crossings, arms: streets.signals.arms.filter((a) => Math.abs(a.x - x - size / 2) < 170 && Math.abs(a.z - z - size / 2) < 170) }
   const lots = lotsOf(streets, i, j)
   const res = remote ? 384 : metro || westSide || station || special || north || decorative ? 1536 : 768
-  const tex = paint(res, res, (c, w, h) => {
+  // Painted here and not when it is first shown: this step may take its time.
+  const tex = paintNow(res, res, (c, w, h) => {
     c.fillStyle = '#709947'
     c.fillRect(0, 0, w, h)
     c.scale(w / (size + border * 2), h / (size + border * 2))
@@ -334,9 +341,12 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       trace(c, pts, true)
       c.fill()
     }
-    c.fillStyle = c.strokeStyle = yardStone
-    yardSlabs(c)
-    c.fill()
+    c.fillStyle = c.strokeStyle = '#b0a292'
+    c.save()
+    c.translate(yard.origin.x, yard.origin.z)
+    c.rotate(yard.angle)
+    c.fillRect(160, 9, 96, 110)
+    c.restore()
     for (const f of items)
       if (f.type === 'park' && f.w !== 2) {
         trace(c, f.pts, true)
@@ -359,6 +369,13 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         c.fill()
       }
     southGround(c, items, x + size / 2, z + size / 2, size / 2 + border)
+    paintYeraz(c, x + size / 2, z + size / 2, size)
+    if (x < east + 118 && x + size > east - 9 && z < south - 878 && z + size > south - 1018) {
+      // Weeds and soil in the unfinished pit at the top of the Cascade.
+      trace(c, pitGround.map(([u, v]) => ({ x: east + u, z: south + v })), true)
+      c.fillStyle = keys.yard
+      c.fill()
+    }
     for (const f of items)
       if (f.type === 'park' && f.w === 2) {
         paintWater(c, f.pts)
@@ -470,7 +487,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.fill()
     }
     for (const f of items)
-      if (f.type === 'path' || f.type === 'driveway') {
+      if ((f.type === 'path' && !onPaving(f.pts)) || f.type === 'driveway') {
         // The slabs of the alley below the Cascade are drawn already, its walks have no colour of their own.
         // Nor does a path go down the bank and through the river: there is a footbridge.
         const runs = f.type === 'path' ? offAlley(f.pts).flatMap((run) => dryPieces(run) ?? [run]) : [f.pts]
@@ -482,7 +499,6 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
           trace(c, run)
           c.stroke()
         }
-        yardWay(c, f)
       }
     // Where a path crosses a pavement it has the same stones.
     for (const key of designed ? [] : new Set(stones.map((q) => q.key))) {
@@ -736,7 +752,6 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.lineWidth = f.w
       c.strokeStyle = isStreet(f) || f.en === 'Republic Square' ? look(f).road : keys.lane
       c.stroke()
-      yardWay(c, f)
     }
     for (const { f, pts } of narrows(network)) {
       trace(c, pts, true)
@@ -819,11 +834,11 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       } else {
         for (let a of [166, 216]) {
           c.fillStyle = '#686b72'
-          c.fillRect(a, 96.08, 34, 6.4)
+          c.fillRect(a, 98.6, 34, 3.9)
           c.fillStyle = '#d9d2bd'
-          for (let j = a; j <= a + 34; j += 6.8) c.fillRect(j, 96.36, 0.101, 2.56)
+          for (let j = a; j <= a + 34; j += 6.8) c.fillRect(j, 98.8, 0.101, 2.4)
           c.fillStyle = '#b85144'
-          c.fillRect(a, 96.2, 34, 0.14)
+          c.fillRect(a, 98.66, 34, 0.14)
         }
         c.fillStyle = '#ede7d8'
         for (let j = 0; j < 12; j++) c.fillRect(205.3, 102 + j * 0.95, 5.4, 0.44)
@@ -874,10 +889,15 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         if (q?.arch) paveArch(c, q)
         trace(c, b.pts, true)
         for (const [width, tint] of [
-          // Neutral, or the shade would turn asphalt into paving.
-          [4.6, '#1618201a'],
-          [2.2, '#16182026'],
-          [0.76, '#10121847'],
+          // Neutral, or the shade would turn asphalt into paving. In many small steps,
+          // or one sees where each of them ends.
+          [4.6, '#1618200c'],
+          [3.6, '#1618200e'],
+          [2.6, '#16182010'],
+          [1.8, '#16182014'],
+          [1.15, '#1214181b'],
+          [0.62, '#10121822'],
+          [0.31, '#10121828'],
         ]) {
           c.strokeStyle = tint
           c.lineWidth = width
@@ -1349,7 +1369,7 @@ function treesAndLights(i, j, group, poles) {
     positions.push(post)
   }
   function place(x, z, h, kind, source = 'street') {
-    const record = source === 'measured' || source === 'mapped'
+    const record = source === 'measured' || source === 'mapped' || source === 'garden'
     if (
       !record &&
       x < east - 1850 &&
@@ -1412,7 +1432,7 @@ function treesAndLights(i, j, group, poles) {
       return
     const local = hill.local(x, z)
     if (local.x > 69 && local.x < 103 && local.z > 103 && local.z < 129) return
-    if (inCourt({ x, z }) || neighbourCourt({ x, z }) || (Math.abs(local.x) < 32 && local.z > -345 && local.z < 194)) return
+    if ((source !== 'garden' && (inCourt({ x, z }) || neighbourCourt({ x, z }) || inGarden({ x, z }))) || (Math.abs(local.x) < 32 && local.z > -345 && local.z < 194)) return
     for (const entry of entries) {
       const dx = x - entry.x,
         dz = z - entry.z
@@ -1468,7 +1488,7 @@ function treesAndLights(i, j, group, poles) {
         z,
         q.value || 6.3 + random(x + z) * 6.9,
         q.kind === 'street_lamp' ? -1 : 1,
-        q.value ? 'measured' : 'mapped',
+        q.garden ? 'garden' : q.value ? 'measured' : 'mapped',
       )
     } else if (q.kind !== 'crossing' && !reserve(q.x - east, q.z - south)) {
       const [x, z] = plazaPoint(q),
@@ -1885,6 +1905,10 @@ export async function centreWorld(pace) {
     lastX = Infinity,
     lastZ = Infinity,
     rested = 0
+  // Tiles whose roofs came with the game, and tiles that could not wait for theirs.
+  const roofsHere = (m) =>
+    atTheStart((m.i + 0.5) * size - east, (m.j + 0.5) * size - south, size * Math.SQRT1_2)
+  const plain = new Set()
   // A block takes about as long to build as a frame has room for. Those further
   // away are built in steps, and stand in the city when the last one is done.
   function* building(i, j, remote) {
@@ -1937,9 +1961,6 @@ export async function centreWorld(pace) {
     }
     const surface = slot.ground.material.map
     surface.dispose()
-    // This canvas belongs to one tile only. Release its drawing buffer
-    // now instead of waiting for collection after a long drive.
-    surface.image.width = surface.image.height = 1
     slot.ground.material.dispose()
   }
   // The walls of a block are only kept by the graphics card (stonework.js). When it
@@ -1994,7 +2015,9 @@ export async function centreWorld(pace) {
     // On a computer the far city stands behind the last detailed block, so
     // fewer blocks are enough. On a phone they end in the haze.
     const compact = !phone || (smoothGraphics && !wideView && scene.fog.density > 0.0051)
-    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare)
+    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare).filter(
+      (m) => !streets.awaited || m.urgent || roofsHere(m),
+    )
     // The ground nearby cannot wait. Blocks further away take turns with the
     // game, so a slower computer gets a few smooth frames after each of them.
     const prime = firstSquare
@@ -2004,11 +2027,26 @@ export async function centreWorld(pace) {
     const start = performance.now(),
       full = start - began > 5
     let done = false
-    for (const { i, j, urgent } of missing) {
-      const whole = urgent || prime
-      if (!whole && full) continue
+    const build = ({ i, j }, whole) => {
+      if (!streets.roofed && !roofsHere({ i, j })) plain.add(i * 2000 + j)
       done = create({ i, j, remote: distantPavement(i, j, size, p) }, whole) || done
       rested = blockRest(start, performance.now())
+    }
+    for (const m of missing) {
+      const whole = m.urgent || prime
+      if (whole || !full) build(m, whole)
+    }
+    // Built before all roofs were here, for somebody who was faster than the file.
+    // One after another, so that no part of the city goes away meanwhile.
+    if (streets.roofed && plain.size && !wanted.length && start >= rested) {
+      const [key] = plain,
+        slot = tiles.get(key)
+      plain.delete(key)
+      if (slot) {
+        dispose(slot)
+        tiles.delete(key)
+        build(slot, true)
+      }
     }
     const upgrade = pavementUpgrade(tiles, size, p, wanted.length > 0)
     if (upgrade) {
@@ -2019,7 +2057,6 @@ export async function centreWorld(pace) {
       plotsOn(ground, upgrade.plan)
       upgrade.remote = false
       previous.dispose()
-      previous.image.width = previous.image.height = 1
     }
     updateLights(p, tiles, halos)
     updateFurniture(p, tiles, smoothGraphics)
@@ -2055,26 +2092,4 @@ export async function centreWorld(pace) {
     lastX = p.x
     lastZ = p.z
   }
-}
-
-const yardStone = '#beb7ad'
-function yardSlabs(c) {
-  c.save()
-  c.translate(yard.origin.x, yard.origin.z)
-  c.rotate(yard.angle)
-  c.beginPath()
-  for (const q of [[160, 9, 96, 110], [41, 25, 89, 36], [56, 61, 74, 23], [282, 22, 51, 64], [333, 42, 37, 40]]) c.rect(...q)
-  c.restore()
-}
-// Drives and walks through the Yeraz courts are laid with the same slabs as the courts.
-function yardWay(c, f) {
-  if (f.en || !f.pts.some((p) => Math.hypot(p.x - yard.origin.x, p.z - yard.origin.z) < 390)) return
-  c.save()
-  yardSlabs(c)
-  c.clip()
-  trace(c, f.pts)
-  c.lineWidth = f.w + 0.3
-  c.strokeStyle = yardStone
-  c.stroke()
-  c.restore()
 }

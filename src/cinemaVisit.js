@@ -16,6 +16,7 @@ import {
   seconds,
   screenZ,
 } from './cinemaPlan.js'
+import { handheld } from './hud.js'
 import './cinema.css'
 
 export function cinemaVisit(held, reset, world, player) {
@@ -41,6 +42,8 @@ export function cinemaVisit(held, reset, world, player) {
     full = false,
     prev = '',
     light = 1
+  // A touch screen has no keys to name.
+  const key = (name) => (handheld.matches ? '' : name + ' &nbsp; ')
   const seated = () => mode === 'film' || mode === 'end'
   const about = () => mode === 'lobby' && ticketDesk(x, z)
   const near = () => (mode === 'lobby' ? wing(x, z) : -1)
@@ -61,14 +64,14 @@ export function cinemaVisit(held, reset, world, player) {
       hint = about()
         ? 'Choose a free screening'
         : near() >= 0
-          ? 'E &nbsp; Enter ' + programs[near()].name
-          : 'WASD &nbsp; Walk to the box office'
+          ? key('E') + 'Enter ' + programs[near()].name
+          : key('WASD') + 'Walk to the box office'
       buttons = btn('Digit1', '1', 'Red Hall · Yerevan') + btn('Digit2', '2', 'Blue Hall · Ararat')
     } else {
       name = a.hy
       sub = a.name + '  ·  ' + a.total + ' seats'
       if (mode === 'aisle') {
-        hint = 'WASD &nbsp; Explore the aisles'
+        hint = key('WASD') + 'Explore the aisles'
         buttons =
           btn('KeyE', 'E', 'Watch ' + a.film) + btn('KeyQ', 'Q', 'Balcony view') + btn('KeyB', 'B', 'Foyer')
       } else if (mode === 'balcony') {
@@ -312,6 +315,12 @@ export function cinemaVisit(held, reset, world, player) {
     },
     get mode() {
       return mode
+    },
+    get steers() {
+      return !photo && (mode === 'lobby' || mode === 'aisle')
+    },
+    get bare() {
+      return !!mode && photo
     },
     press,
     close,

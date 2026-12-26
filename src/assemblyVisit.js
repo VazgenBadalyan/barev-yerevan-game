@@ -2,13 +2,16 @@ import { clamp, renderer } from './engine.js'
 import { actionSound, chime, soundscape } from './sound.js'
 import { buildChamber } from './assemblyHall.js'
 import { floorAt, inAisle, atMic, questions } from './chamberPlan.js'
+import { handheld } from './hud.js'
 import './assembly.css'
 export function assemblyVisit(held, money, reset) {
   const panel = document.createElement('section')
   panel.id = 'assembly'
   panel.hidden = true
   document.body.appendChild(panel)
-  const btn = (code, s) => '<button data-hall="' + code + '">' + s + '</button>'
+  // A touch screen has no keys to name.
+  const btn = (code, s) =>
+    '<button data-hall="' + code + '">' + (handheld.matches ? s.replace(/^\w+ &nbsp; /, '') : s) + '</button>'
   panel.innerHTML =
     '<header><strong>ԱԶԳԱՅԻՆ ԺՈՂՈՎ</strong>National Assembly · Open day</header><nav>' +
     btn('KeyQ', 'Q &nbsp; View') +
@@ -38,7 +41,8 @@ export function assemblyVisit(held, money, reset) {
         ? btn('KeyQ', view === 1 ? 'Q &nbsp; Look from the rostrum' : 'Q &nbsp; Return to the aisle')
         : near
           ? btn('KeyE', 'E &nbsp; Take the Yerevan quiz')
-          : '<b>Walk to the microphone</b> &nbsp; W A S D &nbsp; · &nbsp; Drag to look'
+          : '<b>Walk to the microphone</b> &nbsp; ' +
+            (handheld.matches ? '' : 'W A S D &nbsp; · &nbsp; Drag to look')
     } else if (mode === 'done') {
       text =
         '<b>' +
@@ -139,6 +143,12 @@ export function assemblyVisit(held, money, reset) {
   return {
     get active() {
       return active
+    },
+    get steers() {
+      return active && !panel.hidden && mode === 'walk' && !view
+    },
+    get bare() {
+      return active && panel.hidden
     },
     close,
     press,

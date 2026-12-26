@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { buildSync } from 'esbuild'
 import test from 'node:test'
 import vm from 'node:vm'
+import { firstMinute } from '../src/counting.js'
 import { isPhone, paintSize, watchPhoneStart } from '../src/phoneGraphics.js'
 import { firstFiles } from '../src/firstFiles.js'
 
@@ -28,18 +29,16 @@ test('The city sign atlas fits before it is drawn, and labels remain readable', 
   assert.deepEqual(paintSize(1536, 1536, true, false, 4096), [512, 512])
 })
 
-function session() {
-  const data = new Map()
+function session(clock = { now: 1e12 }) {
+  const data = new Map(), kept = new Map()
+  const store = (map) => ({ setItem: (k, v) => map.set(k, v), getItem: (k) => map.get(k) ?? null, removeItem: (k) => map.delete(k) })
   return () => {
     const win = new EventTarget()
     const again = new EventTarget()
-    win.document = { getElementById: () => again }
-    win.sessionStorage = {
-      setItem: (k, v) => data.set(k, v),
-      getItem: k => data.get(k),
-      removeItem: k => data.delete(k),
-    }
-    return { win, again, ...watchPhoneStart(win) }
+    win.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => again })
+    win.sessionStorage = store(data)
+    win.localStorage = store(kept)
+    return { win, again, ...watchPhoneStart(win, () => clock.now) }
   }
 }
 
@@ -62,6 +61,73 @@ test('An interrupted launch or explicit retry gets a lighter opening for one vis
   privateTab.clear()
 })
 
+test('A phone that gives up right after the opening gets the lighter city, for a week', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const clock = { now: 1e12 }, start = session(clock)
+  const first = start()
+  assert.equal(first.recovery, false)
+  first.opened()
+  // No goodbye: the browser closed the page by itself.
+  const second = start()
+  assert.equal(second.recovery, true)
+  second.opened()
+  t.mock.timers.tick(firstMinute)
+  // It stood the first minute. The next visit is a normal one, and still lighter.
+  const third = start()
+  assert.equal(third.recovery, true)
+  assert.equal(third.interrupted, false)
+  third.win.dispatchEvent(new Event('pagehide'))
+  clock.now += 8 * 24 * 3600e3
+  assert.equal(start().recovery, false)
+})
+
+test('When even the lighter city does not stand, the page stops instead of opening for ever', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session()
+  start().opened()
+  start().opened()
+  const third = start()
+  assert.equal(third.interrupted, true)
+  assert.equal(third.recovery, false)
+})
+
+test('A phone that lost its graphics in the first minute reopens the lighter city', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session(), one = start()
+  one.opened()
+  one.keep()
+  // The page hides itself while it reloads, and the first minute may end meanwhile.
+  one.win.document.hidden = true
+  one.win.document.dispatchEvent(new Event('visibilitychange'))
+  t.mock.timers.tick(firstMinute)
+  one.win.dispatchEvent(new Event('pagehide'))
+  assert.equal(start().recovery, true)
+})
+
+test('A phone with trouble last week gets a second quiet try too, and then the page stops', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session()
+  start().opened()
+  const lighter = start()
+  lighter.opened()
+  t.mock.timers.tick(firstMinute)
+  // Days later the phone closes the page twice while the city is on its way.
+  assert.deepEqual([start(), start(), start()].map((q) => [q.recovery, q.interrupted]), [[true, false], [true, false], [false, true]])
+})
+
+test('Leaving, or a page that was put aside, is not a phone that gave up', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const leave of [
+    (q) => q.win.dispatchEvent(new Event('pagehide')),
+    (q) => { q.win.document.hidden = true; q.win.document.dispatchEvent(new Event('visibilitychange')) },
+  ]) {
+    const start = session(), one = start()
+    one.opened()
+    leave(one)
+    assert.equal(start().recovery, false)
+  }
+})
+
 // As tools/site.mjs packs it, without a key for the counts and with one.
 const pack = (COUNTING) => buildSync({
   entryPoints: [fileURLToPath(new URL('../web/load.js', import.meta.url))],
@@ -75,7 +141,7 @@ function loader({ phone = false, gl = true, data = new Map(), share, preload = f
   const win = Object.assign(new EventTarget(), { phoneTextures: { 'models/aram.glb': './models/phone/aram.glb' }, webTextures: {} })
   const scripts = [], asked = []
   const elements = {
-    loading: {}, progress: {}, bar: {},
+    loading: { classList: { add() {} } }, progress: {}, bar: {},
     game: Object.assign(new EventTarget(), { getContext: () => gl ? {} : null }),
     again: Object.assign(new EventTarget(), { hidden: true }), desktopLink: { hidden: true },
   }
@@ -157,7 +223,7 @@ test('Startup distinguishes a failed drawing surface, lost WebGL context and a d
   for (const [error, expected] of [
     [Error('City canvas unavailable'), /draw the city/],
     [new Event('webglcontextlost'), /draw the city/],
-    [new Event('webglcontextcreationerror'), /WebGL 2/],
+    [new Event('webglcontextcreationerror'), /graphics acceleration/],
     [Error('Failed to fetch'), /downloading/],
     [TypeError('Load failed'), /downloading/],
   ]) {
@@ -345,9 +411,16 @@ test('A page that was killed is reported when the browser opens it again', () =>
   again.document.hidden = true
   again.document.dispatchEvent(new Event('visibilitychange'))
   assert.equal(loader({ counts: true, phone: true, data }).events()[0].why, 'closed while away')
-  // One that opened leaves nothing behind.
-  const calm = new Map()
-  loader({ counts: true, data: calm }).win.cityOpened()
+  // Most of them are killed just after the city opened.
+  const short = new Map()
+  loader({ counts: true, phone: true, data: short }).win.cityOpened()
+  const next = loader({ counts: true, phone: true, data: short })
+  assert.deepEqual(next.events()[0], { event: 'city crashed', seconds: 0 })
+  assert.equal(next.sent[0].properties.lighter, false)
+  // One that opened and was left leaves nothing behind.
+  const calm = new Map(), good = loader({ counts: true, data: calm })
+  good.win.cityOpened()
+  good.win.dispatchEvent(new Event('pagehide'))
   assert.equal(loader({ counts: true, data: calm }).events().length, 1)
 })
 

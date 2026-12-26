@@ -1,6 +1,7 @@
 import { ysu, universityStop, hallBarriers } from './ysuCourt.js'
 import { curbSites, stopId } from './curbSites.js'
-import yerazBlocks from './yerazBlocks.json' with { type: 'json' }
+import { houses, houseAt, doubled, overhead, eaves, yerazWalls, yerazTrees, chalet, sail } from './yerazPlan.js'
+import { lake as lakeRing } from './yerazGround.js'
 import { pyunik, pyunikWalls, clay, clayWalls, lawns, smallGoals } from './pyunikPlan.js'
 import { training, trainingWalls } from './academyPlan.js'
 import { bank, bankWalls } from './evocaPlan.js'
@@ -8,7 +9,7 @@ import innerCourtPlans from './innerCourtPlans.json' with { type: 'json' }
 import earlierRoofs from './earlierRoofs.json' with { type: 'json' }
 import { roofObservation } from './roofSurvey.js'
 import { floorPlan, pedestrianRoutes } from './footwayPlan.js'
-import { passagePlans, beneath, ceilingHit } from './passagePlan.js'
+import { passagePlans, narrowPassage, beneath, ceilingHit } from './passagePlan.js'
 import { yardUse, planYardUse } from './yardUsePlan.js'
 import { fitReviewedStoreys } from './reviewedStoreys.js'
 import { fitRecordedLevels } from './roofLevelPlan.js'
@@ -31,6 +32,7 @@ import { attachSurvey } from './entrances.js'
 import { attachFact, factOf, fitFact } from './houseFacts/index.js'
 import { fenceHeight, missingProfile, missingRows, missingSites } from './missingHouses.js'
 import { loadBasin } from './basin.js'
+import { missing, steady } from './steady.js'
 import surfaces from './hardscape.json' with { type: 'json' }
 import {
   ringStops,
@@ -185,7 +187,6 @@ import {
   motherView,
   arcadeBlock,
   arcadeFloor,
-  homeBlock,
   adontsDrop,
   cascadeDrop,
   yard,
@@ -338,6 +339,7 @@ function query(map, x, z, s) {
   return map.get(grid(x, z, s)) || []
 }
 export function makeNetwork(data) {
+  const roofless = []
   const walls = new Map(),
     buildings = new Map(),
     ceilings = new Map(),
@@ -412,6 +414,10 @@ export function makeNetwork(data) {
     if (kind === 'traffic_signals') signals.push(item)
     addTo(fixtures, size, [item], kind === 'crossing' ? 10 : 0, item)
   }
+  for (const [u, v, value] of yerazTrees) {
+    const { x, z } = yard.world(u, v)
+    addTo(fixtures, size, [{ x, z }], 0, { kind: 'tree', x, z, angle: 0, value, garden: true })
+  }
   for (const [kind, ...coords] of surfaces) {
     const rings = coords.map(expand),
       pts = rings[0]
@@ -452,7 +458,6 @@ export function makeNetwork(data) {
     missingRows(data.blocks),
   )
   for (const [index, [id, height, c]] of withHeritage.entries()) {
-    if (id === homeBlock) continue // replace the solid OSM exterior with an open courtyard
     const originalRing = expand(c)
     const pts = mosquePassage(id, originalRing, east, south)
     const built = index > data.blocks.length ? missingProfile(id, pts) : undefined
@@ -643,6 +648,7 @@ export function makeNetwork(data) {
     fitCampus(profile, id, c, pts, actual)
     const building = { id, h: actual, pts, profile, type: 'block' }
     const siteKey = id + ',' + c[0] + ',' + c[1]
+    narrowPassage(building, siteKey)
     // The narrow cinema wing is suspended over a drive. Its outer wall
     // can be seen from the courtyard walk, not from below the seats.
     if (siteKey === '260281399,2090,3670') building.courtOnly = true
@@ -662,6 +668,7 @@ export function makeNetwork(data) {
       // A corner may share its ID with a separate wing in the same block.
       const earlier = earlierRoofs[siteKey]
       if (earlier) building.earlierRoof = earlier
+      else roofless.push([siteKey, building])
     }
     if (fact) attachFact(building, fact)
     if (pts[0] !== originalRing[0]) building.plotOrigin = originalRing[0]
@@ -706,28 +713,17 @@ export function makeNetwork(data) {
     if (yardRecord) building.yardUse = planYardUse(building, yardRecord)
     markRustaveliDoor(building)
     blocks.push(building)
-    const yeraz = yerazBlocks[id]
-    if (yeraz?.wings) {
-      // Retain the survey record and address. The map and physics both
-      // need the cut ground floor, while the camera sees the slab above.
-      const world = ([x,z]) => yard.world(x,z)
-      for (const ring of yeraz.wings) {
-        const pts = ring.map(world)
-        addTo(features, size, pts, 6, { type: 'block', pts, h: building.h, custom: true })
-        addTo(buildings, 32, pts, 0, { pts })
-        for (let i = 0; i < pts.length; i++) {
-          const a = pts[i], b = pts[(i + 1) % pts.length]
-          addTo(walls, 24, [a, b], 2, { ...segment(a,b), h: building.h })
-        }
-      }
-      for (const roof of yeraz.ceilings) suspend(roof.map(world), 195 + building.h, { ceiling: 199.2 })
-      continue
-    }
+    // The Yeraz ring houses keep their address here. Their walls, with every
+    // passage left open, follow below.
+    if (houseAt.has(id) || doubled.has(id)) continue
+    if (id === chalet.id) building.h = chalet.h
+    if (id === chalet.id || id === sail) building.custom = true
     // Keep the footprint and address. The stadium's stands get their own
     // collisions, while the library and shopping gallery are underground.
     if (id === 15806889 || id === 18474969 || id === stadiumId || id === libraryId || id === metronomeId)
       continue
     addTo(features, size, pts, 6, building)
+    if (id === sail) continue
     if (shadeId(id)) {
       registerSite(shopRow, shadeColumns(pts))
       suspend(pts, building.h, { ceiling: eave })
@@ -868,11 +864,20 @@ export function makeNetwork(data) {
       addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site })
     }
   }
-  for (const { a:[x,z], b:[end], width } of yerazBlocks[homeBlock].portals) {
-    const r = width / 2
-    suspend([yard.world(x,z-r), yard.world(end,z-r), yard.world(end,z+r), yard.world(x,z+r)],
-            224.45, { ceiling: 199.2 })
+  const inYard = (ring) => ring.map(([x, z]) => yard.world(x, z))
+  for (const q of houses) {
+    for (const pts of q.wings.map(inYard)) {
+      addTo(features, size, pts, 6, { type: 'block', pts, h: eaves, custom: true })
+      addTo(buildings, 32, pts, 0, { pts })
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i],
+          b = pts[(i + 1) % pts.length]
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: eaves })
+      }
+    }
   }
+  for (const { ring, top, ceiling } of overhead) suspend(inYard(ring), top, { ceiling })
+  const yerazLake = inYard(lakeRing)
   const gateSpan = pushkinGate
   suspend(gateSpan.pts, gateSpan.top, {
     ceiling: gateSpan.spring,
@@ -885,6 +890,7 @@ export function makeNetwork(data) {
     { pts: lovers, h: 1.44 },
     { pts: poplavok, h: 1.44 },
     { pts: lake, h: 0.35 },
+    { pts: yerazLake, h: 2.6 },
     { pts: zodiac, h: 0.56 },
     { pts: komitasPool, h: 0.46 },
     ...hallPools.map((pts) => ({ pts, h: 0.44 })),
@@ -1038,6 +1044,7 @@ export function makeNetwork(data) {
   registerSite(training, trainingWalls)
   registerSite(pyunik, pyunikWalls)
   registerSite(clay, clayWalls)
+  registerSite(yard, yerazWalls)
   registerSite(lawns[0][0], smallGoals)
   registerSite(market, marketWalls)
   registerSite(market, yardFixtures)
@@ -1274,6 +1281,18 @@ export function makeNetwork(data) {
     return path.reverse()
   }
   return {
+    // Whether the other roof studies are here, and whether far houses wait for them.
+    // See loadRoofs.
+    roofed: false,
+    awaited: true,
+    addRoofs(more) {
+      for (const [key, building] of roofless) {
+        if (!more[key]) continue
+        building.earlierRoof = more[key]
+        if (building.fact) attachFact(building, building.fact)
+      }
+      roofless.length = 0
+    },
     data,
     gardens,
     hallPools,
@@ -1302,6 +1321,29 @@ export function makeNetwork(data) {
   }
 }
 export let streets
+// The roofs far from the first square. They come when the city already stands, and
+// nobody has to wait for them: what is out of sight gets built after they are here.
+// A file can also hang. After a while the houses are built with plainer roofs, and get
+// the right ones if the file still arrives, see kentron.js.
+let coming
+export async function loadRoofs(patience = 8000) {
+  const url = 'map/roofs.json'
+  coming ??= steady(async () => {
+    const reply = await fetch(window.bundleFiles?.[url] || './' + url)
+    if (!reply.ok) throw missing(url, reply.status)
+    return reply.json()
+  }).then(
+    (more) => {
+      streets.addRoofs(more)
+      streets.roofed = true
+    },
+    (error) => console.warn('The far roofs did not arrive', error),
+  )
+  let timer
+  await Promise.race([coming, new Promise((ok) => (timer = setTimeout(ok, patience)))])
+  clearTimeout(timer)
+  streets.awaited = false
+}
 export async function loadStreets() {
   const url = 'map/kentron.json'
   // The page may have asked for it already, see web/load.js.
@@ -1310,4 +1352,6 @@ export async function loadStreets() {
   streets = makeNetwork(data)
   streets.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
   loadBasin(streets.pool)
+  // Somebody who arrives in another part of the city sees those roofs first.
+  if (new URLSearchParams(location.search).has('start') || location.hash) await loadRoofs()
 }

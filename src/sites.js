@@ -38,6 +38,12 @@ export function inCourt(p) {
   const { x, z } = yard.local(p.x, p.z)
   return Math.abs(x - 208) < 46 && z > 11 && z < 119
 }
+// The side streets left and right of no. 6, where its tunnels begin.
+export function sideStreet(p) {
+  if (Math.abs(p.x + 5262.6) > 100 || Math.abs(p.z + 74.4) > 100) return false
+  const { x, z } = yard.local(p.x, p.z)
+  return x >= 135 && x <= 277 && Math.abs(x - 208) >= 46 && z > 11 && z < 119
+}
 // Keep the lift trigger specific to no. 6, including in the neighbouring
 // courts where the player should get a passage hint instead.
 export function neighbourCourt(p) {
@@ -65,7 +71,7 @@ export function siteName(p) {
 }
 export const cascadeDrop = hill.world(-22.8, 44)
 export const adontsDrop = yard.world(208, 105.6)
-export const entrance = yard.world(208, 27.8)
+export const entrance = yard.world(208, 22.3)
 
 // The upper floors of this Tamanyan building project over a public arcade.
 export const arcadeBlock = 217848037

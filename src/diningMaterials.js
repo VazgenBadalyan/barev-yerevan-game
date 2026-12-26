@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { std, flat, paint, textures, PI, TAU, rnd } from './engine.js'
+import { std, flat, paint, paintNow, textures, PI, TAU, rnd } from './engine.js'
 import { lavash } from './sites.js'
 export function fabrics() {
   function material(tile, color = 0xffffff, repeat = [1, 1], light = 0) {
@@ -71,7 +71,7 @@ export function fabrics() {
     }),
   })
   const paving = std(0xbfb3aa, {
-    map: paint(768, 768, (c, w, h) => {
+    map: paintNow(768, 768, (c, w, h) => {
       c.fillStyle = '#6e655d'
       c.fillRect(0, 0, w, h)
       for (let k = 0; k < 2; k++)

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, cyl, orb, shade, mesh, paint, std, label, decal, PI } from './engine.js'
+import { box, cyl, orb, shade, mesh, paint, paintNow, std, label, decal, PI } from './engine.js'
 import { sides, coaches, panes, leaf, deskZ, rows } from './kilikiaPlan.js'
 
 const cream = 0xfff1de,
@@ -10,7 +10,7 @@ const cream = 0xfff1de,
   glass = 0x344656,
   blue = 0x20537b
 function lintel(k) {
-  const tex = paint(1536, 128, (c, w, h) => {
+  const tex = paintNow(1536, 128, (c, w, h) => {
     c.fillStyle = '#225077'
     c.fillRect(0, 0, w, h)
     c.fillStyle = '#153448'

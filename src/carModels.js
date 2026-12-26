@@ -4,6 +4,7 @@
 // far away, everything is made by code.
 import * as T from 'three'
 import { buildBody, buildWheels, kinds } from './carShapes.js'
+import { nivaCar } from './carNiva.js'
 
 const width = { position: 3, normal: 4, tint: 4, part: 4 }
 // Reads one mesh of the file as plain lists of numbers.
@@ -81,7 +82,13 @@ const dresses = {
 }
 const same = () => {}
 
+// The room for the shapes of all cars together: corners, and entries in the list of
+// faces. Computers keep three levels of each car, phones only the two lighter ones.
+export const room = { computer: [420000, 1300000], phone: [130000, 420000] }
+
 export function carGeometry(b, level, models) {
+  // Panel by panel up to where nobody can see that any more.
+  if (b.panels && level < 2) return nivaCar(level)
   const body = b.model && read(models, `${b.model}-${level}`)
   const rims = level < 2 && (b.rims ?? b.model)
   const wheel = rims && read(models, `${rims}-wheel-${level}`)

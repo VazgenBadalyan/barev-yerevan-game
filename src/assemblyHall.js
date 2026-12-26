@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { paint } from './engine.js'
+import { paint, paintNow } from './engine.js'
 import { rows, daisZ } from './chamberPlan.js'
 
 const half = Math.PI / 2,
@@ -444,7 +444,7 @@ export function buildChamber() {
   lectern('wood', oak, 0, 1.123, -0.05, 1.026, 0.089, 0.682)
   lectern('gold', brass, 0, 1.082, 0.289, 1.025, 0.035, 0.016)
   for (let s of [-1, 1]) mic(lectern, s * 0.271, 1.171, -0.084)
-  const display = paint(768, 432, () => {})
+  const display = paintNow(768, 432, () => {})
   const lcd = tex(display)
   for (let s of [-1, 1]) shape(new T.PlaneGeometry(2.96, 1.676), lcd, s * 8.1, 4.237, -4.506)
   function screen(top, title, sub) {

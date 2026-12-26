@@ -46,6 +46,12 @@ test('Smooth limits the actual pixel count at desktop and high DPI resolutions',
     assert.ok(pixelRatio(w, h, dpr, true, 0.87) < smooth)
   }
 })
+test('One long stall changes nothing, repeated ones lower the resolution', () => {
+  const budget = frameBudget('Auto')
+  assert.equal(budget.sample(500), false)
+  for (let i = 0; i < 25; i++) budget.sample(500)
+  assert.equal(budget.scale, 0.87)
+})
 test('Fine trim drops before balcony slabs and all details return close up', () => {
   const rows = [
     [1, 2, 4, 0.083, 1, 0.086],

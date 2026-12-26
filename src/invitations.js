@@ -1,11 +1,12 @@
 import { westSites } from './kondPlan.js'
-import { frame } from './sites.js'
+import { frame, yard } from './sites.js'
 import { campusTap } from './campusCourt.js'
 import { courtTap } from './abovyanCourt.js'
 import sites from './drinkingWater.json' with { type: 'json' }
 import walkUps from './walkUpWater.json' with { type: 'json' }
 import { cityPoint } from './republicPlan.js'
 import { water } from './aznavourPlan.js'
+import { springs as yardSprings } from './yerazYards.js'
 export const taps = sites.map(([id, x, z, street]) => ({
   id,
   x: x - 6000,
@@ -17,6 +18,14 @@ export const taps = sites.map(([id, x, z, street]) => ({
 // They serve drinks and count on an active trail, but aren't fast-travel targets.
 for (const [id, x, z, street] of walkUps)
   taps.push({ id, x: x - 6000, z: z + 3000, street, walkUp: true })
+// Fountains in the yards of Yeraz, placed from a second map.
+export const yerazTaps = yardSprings.map(([id, u, v]) => ({
+  id,
+  ...yard.world(u, v),
+  street: 'Nikoghayos Adonts Street',
+  walkUp: true,
+}))
+taps.push(...yerazTaps)
 // A photo-located carved fountain. Keep it separate from imported map IDs.
 taps.push(courtTap, campusTap)
 taps.unshift({ ...water.origin, id: 0, street: 'Aznavour Square', existing: true })

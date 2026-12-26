@@ -10,6 +10,9 @@ if (winter.value) {
   sky.advance(0)
 }
 export const daylight = {
+  get minutes() {
+    return sky.minutes
+  },
   get index() {
     return sky.index
   },

@@ -8,7 +8,7 @@ import {
   TAU,
   shade,
   label,
-  paint,
+  paintNow,
   decal,
   solid,
   rnd,
@@ -189,7 +189,7 @@ export function entrance(m) {
   box(0x292525, -12.97, 8.868, 0.24, 37.49, 0.063, 0.48)
   const stripe = sign(false, 'awning')
   // Upper glass catches the apartments and sky across Tumanyan.
-  const sky = paint(512, 768, (c, w, h) => {
+  const sky = paintNow(512, 768, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h)
     g.addColorStop(0, '#b9d8e8')
     g.addColorStop(1, '#50616f')

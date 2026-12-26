@@ -19,9 +19,11 @@ export function frameBudget(saved, phone = false) {
     level = 0,
     frames = 0,
     elapsed = 0,
-    stable = 0
+    stable = 0,
+    stalled = false
   function reset() {
     frames = elapsed = stable = 0
+    stalled = false
   }
   return {
     get mode() {
@@ -40,7 +42,10 @@ export function frameBudget(saved, phone = false) {
       // Use actual frame time, not the simulation's clamped time step.
       // Isolated stalls (a tab switch, teleport or shader compilation)
       // shouldn't lower resolution for a whole visit.
-      if (mode === 'Sharp' || ms <= 0 || ms > 250) return false
+      if (mode === 'Sharp' || ms <= 0) return false
+      const consecutiveStall = stalled && ms > 250
+      stalled = ms > 250
+      if (stalled && !consecutiveStall) return false
       frames++
       elapsed += Math.min(ms, 100)
       if (elapsed < 2500) return false

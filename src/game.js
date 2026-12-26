@@ -97,7 +97,7 @@ import { courtView } from './abovyanCourt.js'
 import { inSarian, studioDoor, saryanFloor, stairVisit, oldPost } from './saryanPlan.js'
 import { inZoravor, churchWalk, pushkin, zoravor } from './pushkinPlan.js'
 import { zoravorCandle, flicker } from './zoravor.js'
-import { primeDrive } from './streaming.js'
+import { driveParts, driveView, primeDrive } from './streaming.js'
 import { restful } from './rest.js'
 import { cityPrep } from './cityPrep.js'
 import { frameBudget } from './frameBudget.js'
@@ -141,6 +141,8 @@ import { chessCorner } from './crossroadsPlan.js'
 import { parkMenu } from './chessMenu.js'
 import { craftMenu } from './vernissageArt.js'
 import { postcardRack } from './postcards.js'
+import { thumbStick } from './thumbStick.js'
+import { roomStick, withStick } from './roomStick.js'
 import { below, interiorBlocked, floorY as galleryFloor, tumanyanLift } from './tashirPlan.js'
 import { tashirVisit } from './tashirVisit.js'
 import { tashirStop } from './northPlan.js'
@@ -151,7 +153,8 @@ import { scenic } from './driveRoute.js'
 import { adontsDrop, lavash, lavashDoor, motherView } from './sites.js'
 import { streetFloor, alignToRoad } from './elevation.js'
 import { neighborhoodCars } from './vehicles.js'
-import { hill, yard, entrance, inCourt, neighbourCourt, siteName, onSteps, cascadeDrop } from './sites.js'
+import { yerazPlace, wayHome } from './yerazPlan.js'
+import { hill, yard, inCourt, neighbourCourt, siteName, onSteps, cascadeDrop } from './sites.js'
 import { avenueCoords, avenuePoint, avenueAngle, promenade, inAvenue } from './northPlan.js'
 import { buildingGuide } from './buildingGuide.js'
 import { wading } from './basin.js'
@@ -161,7 +164,7 @@ import { daylight, evening, show, tickShow, nearSquare } from './squareShow.js'
 import { winter, updateSeason } from './season.js'
 import { seasonControls } from './seasonControls.js'
 import { snowfall } from './snowfall.js'
-import { angle as squareAngle, overlook, cityPoint } from './republicPlan.js'
+import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
 import {
   streets,
@@ -209,7 +212,9 @@ import {
   obstacles,
   resize,
   opening,
+  finer,
 } from './engine.js'
+import { bringUp, mirrored, shaded } from './finer.js'
 import {
   coversPlayer,
   trimVehicleRigs,
@@ -227,7 +232,7 @@ import { patioStop } from './squarePatioPlan.js'
 import { workViews } from './kentronWorksPlan.js'
 import { monumentHint, summitWalk, deckHeight, monumentSteer } from './monumentWalk.js'
 import { levels, ground, summit } from './cascade.js'
-import { el, key, icon, objective, marker, hint, hints, toast, say, messageTick, drawMap } from './hud.js'
+import { el, key, icon, objective, marker, hint, hints, handheld, toast, say, messageTick, drawMap } from './hud.js'
 import {
   actionSound,
   splashSound,
@@ -360,15 +365,11 @@ export function game(world, home) {
   const cityCar = vehicle(0, east + 4.78, south - 24.85, PI - 0.4, 0xbc171f)
   garage.push(cityCar)
   // Park between the painted dividers, keeping both carriageways clear.
-  const spaces = [
-    [-12, -10, -9, -8, -4, -3, 5, 6, 9, 10, 11],
-    [-9, -8, -7, -4, 1, 2, 5, 7, 8],
-  ]
   const squareCars = []
-  for (const [row, slots] of spaces.entries()) {
+  for (const [row, slots] of parkedBays.entries()) {
     for (const slot of slots) {
       const i = squareCars.length,
-        q = cityPoint((slot + 0.5) * 2.74, row ? 37 : -37)
+        q = bay(slot, row)
       const parked = vehicle(
         [3, 2, 1, 4][i % 4],
         q.x,
@@ -424,7 +425,7 @@ export function game(world, home) {
     photo = false,
     eyePhoto = false,
     fast = 0,
-    stick = { x: 0, y: 0 },
+    stick = { x: 0, y: 0, run: false },
     pitchSlope = 0,
     driveBoom = 1
   let savedGraphics
@@ -523,6 +524,7 @@ export function game(world, home) {
   player.pos.copy(start)
   player.group.rotation.y = PI - yaw
   const held = (...codes) => codes.some((k) => keys.has(k))
+  const heldOrPushed = withStick(held, stick)
   const headingTo = (a, b) => Math.atan2(b.x - a.x, a.z - b.z)
   function money(amount) {
     cash += amount
@@ -720,7 +722,7 @@ export function game(world, home) {
   const line = ropeway()
   const concert = arenaPerformance()
   const kino = cinemaVisit(
-    held,
+    heldOrPushed,
     () => {
       keys.clear()
       input.reset()
@@ -733,7 +735,7 @@ export function game(world, home) {
     input.reset()
     quality.reset()
   })
-  const assembly = assemblyVisit(held, money, () => {
+  const assembly = assemblyVisit(heldOrPushed, money, () => {
     keys.clear()
     input.reset()
   })
@@ -744,7 +746,7 @@ export function game(world, home) {
     quality.reset()
   })
   const rail = railVisit(
-    held,
+    heldOrPushed,
     money,
     (pos, path) => {
       centreTravel(pos)
@@ -930,7 +932,7 @@ export function game(world, home) {
       )
     else if (!nav.destination && neighbourCourt(p))
       objective('ԵՐԱԶ   /   ARABKIR', 'Adonts ' + neighbourCourt(p), 'Follow the arches to Adonts 6', 'home')
-    else if (!nav.destination && inCourt(p))
+    else if (!nav.destination && ['yard', 'side', 'street'].includes(yerazPlace(p)))
       objective(
         'ԵՐԱԶ   /   ARABKIR',
         'Adonts 6',
@@ -938,9 +940,17 @@ export function game(world, home) {
           ? 'Park by the courtyard'
           : atLift()
             ? 'E   Lift to floor 6'
-            : 'Entrance 3 ahead  ·  Side arches to 6/1 & 4',
+            : yerazPlace(p) === 'yard'
+              ? 'Entrance 3 ahead  ·  Side arches to 6/1 & 4'
+              : yerazPlace(p) === 'side'
+                ? 'Walk through the tunnel into the yard'
+                : 'Go round either corner  ·  Tunnels lead into the yard',
         'home',
       )
+    else if (!nav.destination && yerazPlace(p) === 'park')
+      objective('ԵՐԱԶ   /   ARABKIR', 'Yeraz park', 'Swan boats on the lake  ·  The red heart is south', 'flag')
+    else if (!nav.destination && yerazPlace(p) === 'site')
+      objective('ԵՐԱԶ   /   ARABKIR', 'Yeraz building site', 'These houses are still going up  ·  Park to the east', 'flag')
     else if (!nav.destination && siteName(p) === 'Cascade basketball')
       objective(
         'ԿԱՍԿԱԴ   /   TAMANYAN 2',
@@ -1037,8 +1047,8 @@ export function game(world, home) {
             ? nav.marker
               ? point(nav.marker.x, nav.marker.z)
               : null
-            : inCourt(p) && !driving && !atLift()
-              ? point(entrance.x, entrance.z)
+            : !driving && !atLift() && ['yard', 'side', 'street'].includes(yerazPlace(p))
+              ? point(wayHome(p).x, wayHome(p).z)
               : null
       return
     }
@@ -1704,7 +1714,7 @@ export function game(world, home) {
   function atLift() {
     if (driving || !inCourt(p)) return false
     const q = yard.local(p.x, p.z)
-    return Math.abs(q.x - X) < 1.89 && q.z > 26 && q.z < 29
+    return Math.abs(q.x - X) < 1.89 && q.z > 20.45 && q.z < 23.45
   }
   let dinner = null
   const album = filmWalk()
@@ -2089,7 +2099,8 @@ export function game(world, home) {
       home.use(mappedLift ? V(X, 0, Z + 5.6) : p, {
         warp: (v, a) => {
           if (v.x === X && v.y === 0) {
-            const q = yard.world(v.x, v.z)
+            // The mapped lobby stands 5.55 m further back than the story one.
+            const q = yard.world(v.x, v.z - 5.55)
             warp(point(q.x, q.z), a + yard.angle)
           } else warp(v, a)
         },
@@ -2384,6 +2395,7 @@ export function game(world, home) {
   document.addEventListener('visibilitychange', () => {
     input.reset()
     festival.clear()
+    quality.reset()
     if (document.hidden && !paused) quiet(true)
     else if (!paused) quiet(false)
     keys.clear()
@@ -2392,6 +2404,7 @@ export function game(world, home) {
   const canvas = el('game')
   const input = aimInput(canvas, focus, {
     canAim,
+    taken: () => wishes.closing,
     canTurn: () =>
       !paused &&
       !cake.frozen &&
@@ -2488,22 +2501,13 @@ export function game(world, home) {
       }
     }
   }
-  const pad = el('stick')
-  pad.onpointerdown = (e) => {
-    pad.setPointerCapture(e.pointerId)
-    pad.onpointermove(e)
-  }
-  pad.onpointermove = (e) => {
-    if (!pad.hasPointerCapture(e.pointerId)) return
-    const b = pad.getBoundingClientRect()
-    stick.x = clamp((e.clientX - b.left - b.width * 0.5) / 35, -1, 1)
-    stick.y = clamp((e.clientY - b.top - b.height * 0.5) / 35, -1, 1)
-    pad.firstChild.style.transform = 'translate(' + stick.x * 29 + 'px,' + stick.y * 29 + 'px)'
-  }
-  pad.onlostpointercapture = () => {
-    stick.x = stick.y = 0
-    pad.firstChild.style.transform = 'none'
-  }
+  thumbStick(el('stick'), stick, { canRun: () => !driving })
+  const visits = [kino, rail, assembly]
+  const indoorStick = roomStick(stick, visits)
+  // Photo hides the buttons too. Without a keyboard, a tap brings them back.
+  canvas.addEventListener('click', () => {
+    if (handheld.matches && visits.some((room) => room.bare)) action('KeyP')
+  })
   function blocked(x, z, r, height) {
     if (cartHit(x, z, r, height)) return true
     if (boardYard.hit(x,z,r) || fountainField.hit(x, z, r, height)) return true
@@ -2558,6 +2562,36 @@ export function game(world, home) {
     !overlaps(x, z) &&
     !postAt(x, z, 0.24, p.y) &&
     !people.crowd.some(({ body, inactive }) => !inactive && Math.abs(body.pos.y - p.y) < 2 && Math.hypot(body.pos.x - x, body.pos.z - z) < 0.66)
+  // Turns round to whoever looks at the screen and waves, in one movement. He stays
+  // like that until somebody walks. Whatever else the city still needs waits for it.
+  const hello = { left: 0, lasts: 2.8, home: 0, turn: 0, step: 0, after: [], over() {} }
+  function endHello() {
+    hello.left = hello.step = 0
+    for (const use of hello.after.splice(0)) use()
+  }
+  function sayHello(dt, busy) {
+    if (!hello.left) return
+    const face = player.group.rotation
+    if (hello.left === hello.lasts) {
+      hello.home = face.y
+      hello.turn = delta(face.y, Math.atan2(camera.position.x - p.x, camera.position.z - p.z))
+    }
+    const before = hello.lasts - hello.left
+    hello.left = busy || air || focus.aiming ? 0 : Math.max(0, hello.left - dt)
+    if (!hello.left) {
+      endHello()
+      return hello.over()
+    }
+    const age = hello.lasts - hello.left,
+      part = clamp((age - 0.15) / 1.15, 0, 1)
+    face.y = hello.home + hello.turn * part ** 3 * (part * (6 * part - 15) + 10)
+    // Small steps, or he would turn like a statue.
+    hello.step = 0.5 * Math.sin(PI * part)
+    if (before < 0.6 && age >= 0.6) {
+      wave = 2
+      replies.say({ body: player }, { hy: 'Բարև՛', en: 'Barev!' })
+    }
+  }
   function move(dt, u, v, shift) {
     // Round the bend on a straight walk in from No. 32. Manual
     // steering takes priority, and the reverse route stays free.
@@ -2629,6 +2663,7 @@ export function game(world, home) {
       if (shift || speed > 4.5) wave = 0
     }
     if (air > 0) wave = 0
+    sayHello(dt, speed > 0 && Math.hypot(x, z) > 0.2)
     const oldX = p.x,
       oldZ = p.z
     let nx = p.x + velocity.x * dt,
@@ -2751,7 +2786,7 @@ export function game(world, home) {
       const elevation = sight ? Math.asin(clamp(sight.dir.y, -1, 1)) : camera.rotation.x
       player.move(
         dt,
-        footSpeed,
+        hello.step || footSpeed,
         Math.min(1, air * 2),
         wave > 0,
         footSlope,
@@ -2850,7 +2885,7 @@ export function game(world, home) {
       previousMode = current
     }
     if (inCentre(p.x)) {
-      const district = inCourt(p) || neighbourCourt(p)
+      const district = neighbourCourt(p) || yerazPlace(p)
         ? 'ARABKIR   •   ԵՐԱԶ ԹԱՂԱՄԱՍ'
         : arabkirArea(p)
           ? 'YEREVAN   •   ԱՐԱԲԿԻՐ'
@@ -3128,7 +3163,11 @@ export function game(world, home) {
     const invite = invitation()
     if(streetCrews.label && !driving) prompt = streetCrews.label
     if (invite) prompt = invite.prompt
-    if (!prompt && !driving && !air) prompt = wishes.prompt
+    // Not on the very first picture, before anybody took a step.
+    begun ??= p.clone()
+    fresh &&= !driving && dist(p, begun) < 2.5
+    el('hud').classList.toggle('fresh', fresh)
+    if (!prompt && !driving && !air && !fresh) prompt = wishes.prompt
     if (arcade.type || speaker || coffeeShot || roomShot || sip) prompt = ''
     el('spray').hidden = el('aim').hidden = !canAim()
     if (el('touch').dataset.mode !== arcade.type) {
@@ -3712,7 +3751,7 @@ export function game(world, home) {
       if (v.group.visible) {
         // Measure from the camera, including distant or elevated photo views.
         const d2 = v === car && driving ? 0 : place.distanceToSquared(v.pos)
-        v.detail(d2, smoothGraphics)
+        v.detail(d2, smoothGraphics, v === car && driving)
       }
       if (!show || v === roof || target === v.pos || Math.abs(p.y - v.pos.y) >= 3) continue
       const dx = p.x - v.pos.x,
@@ -3768,7 +3807,6 @@ export function game(world, home) {
       return true
     },
     open: () => showScene('wish'),
-    softly,
     // Stand still while typing.
     halt() {
       input.reset()
@@ -3800,6 +3838,24 @@ export function game(world, home) {
   let last = performance.now()
   const arrival = new URLSearchParams(location.search).get('start')
   let prepareDrive = !arrival
+  let fresh = !arrival && !location.hash
+  let begun = null
+  const driveRoad = () => streets.nearest(overlook.x, overlook.z, true)
+  const firstDrive = () => prepareDrive && !driving && nearSquare(p) && { cars: driveParts(cityCar, cab), view: driveView(camera, driveRoad()) }
+  // What the city opens without comes while people already look around.
+  const arrivals = {
+    drive() {
+      if (firstDrive()) primeDrive(renderer, scene, camera, cityCar, driveRoad(), cab)
+      prepareDrive = false
+    },
+    shadows: () => bringUp(shaded),
+    reflections: () => bringUp(mirrored),
+  }
+  // After every picture of the city, also from a train or a bike.
+  function rounding(dt) {
+    finer(dt)
+    if (!hello.left) opening.follow(camera, firstDrive, arrivals)
+  }
   el('changeTime').onclick = () => action('KeyZ')
   if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
@@ -4155,7 +4211,7 @@ export function game(world, home) {
       keys.size ||
       stick.x ||
       stick.y ||
-      (driving && (!phone || Math.abs(carSpeed) > 0.2)) ||
+      (driving && Math.abs(carSpeed) > 0.2) ||
       speaker ||
       listening ||
       feast ||
@@ -4186,10 +4242,12 @@ export function game(world, home) {
     const dt = clamp(elapsed / 1000, 0.0001, 0.055)
     last = now
     snow.hide()
+    indoorStick.update()
     if (roofView && !document.hidden) {
       if (roofView.step(dt, held)) {
         world(camera, t)
         renderer.render(scene, camera)
+        rounding(dt)
       }
       return quality.reset()
     }
@@ -4205,11 +4263,13 @@ export function game(world, home) {
     if (kino.active) return kino.tick(dt)
     if (rail.active) {
       t += dt
-      return rail.tick(dt, t)
+      rail.tick(dt, t)
+      return rounding(dt)
     }
     if (bike.active) {
       t += dt
-      return bike.tick(dt, t)
+      bike.tick(dt, t)
+      return rounding(dt)
     }
     bike.idle(p, dt)
     rail.idle(p, dt)
@@ -4291,7 +4351,7 @@ export function game(world, home) {
       u = v = 0
     } else if (cake.frozen) soundscape(dt, 0, true, 0, false)
     else if (driving) drive(dt, u, v, shift)
-    else move(dt, u, v, shift && !walk)
+    else move(dt, u, v, (shift || stick.run) && !walk)
     if (!driving && pitch === museumStart.lookout.pitch && atPoetLanding()) pitch = 0.077
     if (pitch === myHotel.lookout.pitch && inLobby(p)) pitch = -0.166
     if (pitch === albaStop.lookout.pitch && inAlba(p)) pitch = -0.058
@@ -4354,7 +4414,7 @@ export function game(world, home) {
                 ? p.y < 3.65
                   ? 'summerStairs'
                   : 'summerSeats'
-                : siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
+                : yerazPlace(p) || siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
     if (!mentionedArabkir && inArabkir && !cake.active && !festival.active && !photo && !inside(p)) {
       mentionedArabkir = true
       toast(arabkirNote, 6)
@@ -4450,18 +4510,14 @@ export function game(world, home) {
       wishes.takePlace(renderer.domElement)
     }
     if ((speaker && camera.fov === 39) || visit.portrait) portrait()
-    else if (sip || wishes.still(dt)) {
+    else if (sip || wishes.still()) {
       const visible = player.group.visible
       player.group.visible = false
       renderer.render(scene, camera)
       player.group.visible = visible
-    } else if (opening.hold(camera, prepareDrive ? [cityCar.group, cab?.obj].filter(Boolean) : [])) return
+    } else if (opening.hold(camera)) return
     else renderer.render(scene, camera)
-    if (prepareDrive) {
-      prepareDrive = false
-      if (!driving && nearSquare(p))
-        primeDrive(renderer, scene, camera, cityCar, streets.nearest(overlook.x, overlook.z, true), cab)
-    }
+    rounding(dt)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
     else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
     wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || !!arcade.type)
@@ -4564,10 +4620,18 @@ export function game(world, home) {
     )
   }, 3000)
   requestAnimationFrame(frame)
-  // What the welcome offers to begin with.
+  // How the welcome begins, and what it offers then.
   return {
+    hello(over) {
+      hello.left = hello.lasts
+      hello.over = over
+      // In the car or on the map. The rest of it must not come minutes later.
+      return endHello
+    },
+    // What makes the picture stop for a moment has to wait for the hello.
+    afterHello(use) {
+      hello.left ? hello.after.push(use) : use()
+    },
     drive: () => driveKentron,
-    vardavar: () => () => festival.start(),
-    message: () => wishes.write,
   }
 }

@@ -22,7 +22,7 @@ import {
   TAU,
   rnd,
   pick,
-  paint,
+  paint, paintNow,
   label,
   decal,
 } from './engine.js'
@@ -104,7 +104,7 @@ function facades() {
     emissiveMap: interior,
     emissive: 0xa68c72,
   })
-  const tex = paint(1024, 1024, (c, w, h) => {
+  const tex = paintNow(1024, 1024, (c, w, h) => {
     for (let i = 0; i < 6; i++)
       for (let j = 0; j < 5; j++) {
         let x = (j * w) / 5,

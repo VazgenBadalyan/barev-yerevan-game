@@ -13,6 +13,7 @@ import {
 } from './railwayPlan.js'
 import { heritageTrain } from './heritageTrain.js'
 import { undergroundWalk } from './undergroundWalk.js'
+import { handheld } from './hud.js'
 import './railway.css'
 
 export function railVisit(held, money, leave, reset, player, world) {
@@ -146,7 +147,10 @@ export function railVisit(held, money, leave, reset, player, world) {
       activity = ''
     if (onFoot) {
       line =
-        '<span>WASD &nbsp; Walk &nbsp; · &nbsp; Shift &nbsp; Run</span>' + button('KeyE', 'E', 'Skip to exit')
+        '<span>' +
+        (handheld.matches ? 'Push the stick up to walk' : 'WASD &nbsp; Walk &nbsp; · &nbsp; Shift &nbsp; Run') +
+        '</span>' +
+        button('KeyE', 'E', 'Skip to exit')
     } else if (stopped) {
       line =
         button('KeyE', 'E', 'Step off') +
@@ -166,7 +170,9 @@ export function railVisit(held, money, leave, reset, player, world) {
       line =
         '<span>' +
         Math.round(state.speed * 3.6) +
-        ' km/h</span><span>W &nbsp; Faster &nbsp; · &nbsp; S &nbsp; Brake</span>' +
+        ' km/h</span><span>' +
+        (handheld.matches ? '↑ Faster &nbsp; · &nbsp; ↓ Brake' : 'W &nbsp; Faster &nbsp; · &nbsp; S &nbsp; Brake') +
+        '</span>' +
         button('Space', 'Space', 'Whistle')
     }
     const html =
@@ -288,6 +294,12 @@ export function railVisit(held, money, leave, reset, player, world) {
     blocked: (x, z, r) => byTrain(x, z, station, r),
     get active() {
       return !!mode
+    },
+    get steers() {
+      return !ui.hidden && (mode === 'walk' || mode === 'ride')
+    },
+    get bare() {
+      return !!mode && ui.hidden
     },
   }
 }

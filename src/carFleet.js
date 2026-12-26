@@ -6,7 +6,8 @@ import * as T from 'three'
 import { scene, phone, models } from './engine.js'
 import { bodies } from './carBodies.js'
 import { taxiSign } from './carShapes.js'
-import { carGeometry } from './carModels.js'
+import { carGeometry, room } from './carModels.js'
+import { nivaStep } from './niva.js'
 import { carTable, carSurface, carShade, carBeam, rowLength } from './carPaint.js'
 import { evening } from './squareShow.js'
 import { measures } from './carTypes.js'
@@ -14,8 +15,7 @@ import { measures } from './carTypes.js'
 export const most = phone ? 160 : 300
 // Up to where the full body and the middle one are drawn, for the usual view.
 const reach = { near: 20, mid: 55, far: 185, shade: 95 }
-const corners = phone ? 130000 : 420000,
-  faces = phone ? 420000 : 1300000
+const [corners, faces] = phone ? room.phone : room.computer
 
 let batch, table, shade, beam, conductor
 const shapes = new Map() // name + level -> id in the batch
@@ -31,6 +31,8 @@ function begin() {
   table = carTable(most)
   batch = new T.BatchedMesh(most, corners, faces, carSurface(table))
   batch.name = 'cars'
+  // The paint reads a colour, also when its program is made before the first car.
+  batch._initColorsTexture()
   // Solid things need no order. Hidden cars are left out one by one.
   batch.sortObjects = false
   batch.frustumCulled = false
@@ -74,8 +76,11 @@ function quiet() {
   const idle = globalThis.requestIdleCallback ?? ((f) => setTimeout(() => f({ timeRemaining: () => 5 }), 60))
   const step = (time) => {
     do {
-      const next = waiting.shift()
+      const next = waiting[0]
       if (!next) return
+      // The careful Niva takes a dozen steps of its own.
+      if (next[0] === 'niva' && next[1] < 2 && nivaStep(next[1] ? 'far' : 'near')) continue
+      waiting.shift()
       shapeOf(...next)
     } while (time.timeRemaining() > 12)
     idle(step)
@@ -87,13 +92,19 @@ function shapeOf(name, level) {
   const key = name + level
   let id = shapes.get(key)
   if (id != null) return id
+  // Phones show the middle body also up close. It is stored only once.
+  if (phone && level === 0) {
+    id = shapeOf(name, 1)
+    shapes.set(key, id)
+    return id
+  }
   made++
   const cab = name.endsWith(' sign')
   let g
   if (cab) {
     const b = bodies[name.slice(0, -5)]
     g = taxiSign(level).translate(0, b.high + (b.crown ?? 0.05) * 0.5, -0.12)
-  } else g = carGeometry(bodies[name], phone ? Math.max(1, level) : level, models.fleet)
+  } else g = carGeometry(bodies[name], level, models.fleet)
   id = batch.addGeometry(g)
   g.dispose()
   shapes.set(key, id)

@@ -51,8 +51,10 @@ export const designs = ['stone', 'gallery', 'bands', 'columns', 'point', 'rings'
 const footed = new Set([32, 33, 34, 36, 37, 39, 40])
 const plans = new WeakMap()
 export function sovietPlan(building, style) {
+  // The roof as seen from the air. It can arrive after the first look at a house.
+  const seen = building.roofSurvey ?? building.earlierRoof
   let plan = plans.get(building)
-  if (plan) return plan
+  if (plan && plan.seen === seen) return plan
   const { id, pts, h, profile: p } = building
   const floors = style.floors
   let long = 0,
@@ -118,7 +120,8 @@ export function sovietPlan(building, style) {
     pitched:
       !!(building.roofSurvey || building.earlierRoof) ||
       (p.roof ? p.roof !== 'flat' : !style.formal && !style.shop && floors <= 6 && h < 22 && id % 5 < 2),
-    roofed: !!(building.roofSurvey || building.earlierRoof || p.roofLevel),
+    roofed: !!(seen || p.roofLevel),
+    seen,
   }
   plans.set(building, plan)
   return plan

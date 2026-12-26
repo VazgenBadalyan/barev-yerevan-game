@@ -152,25 +152,34 @@ function words(packed){
   }catch{return ''}
   return text
 }
-// Until a message has its yes, only the link knows the words. They stay after the #.
+// Until a message has its yes, this page has no words of its own. The link carries them
+// after the #. Anybody can write a link, so they show only when the city has the same ones.
 const sent=new URLSearchParams(location.hash.slice(1)),at=sent.get('at')||'',tidy=(t,n)=>Array.from(String(t||'').replace(/[^\\P{C}\\u200d]|\\s/gu,' ').trim()).slice(0,n).join('')
-if(q.carried&&/^-?[\\d.]+(,-?[\\d.]+){3,4}$/.test(at)){
+if(el('#spot').hidden&&/^-?[\\d.]+(,-?[\\d.]+){3,4}$/.test(at)){
   const [wish,place,name]=words(sent.get('m')||'').split('\\n')
-  if(tidy(wish,120)){
-    el('h1').textContent=tidy(wish,120)
-    el('header b').textContent=tidy(name,40)||q.somebody
-    el('header i').textContent=Array.from(tidy(name,40))[0]||'\\u263a'
-    el('header small').textContent=tidy(place,40)
+  const show=()=>{
+    if(q.carried){
+      el('h1').textContent=tidy(wish,120)
+      el('header b').textContent=tidy(name,40)||q.somebody
+      el('header i').textContent=Array.from(tidy(name,40))[0]||'\\u263a'
+      el('header small').textContent=tidy(place,40)
+      for(const s of ['header','form'])el(s).hidden=false
+      el('.note').hidden=true
+    }
     el('#spot').href='/?start=wish&at='+at+'#m='+sent.get('m')
-    for(const s of ['header','#spot','form'])el(s).hidden=false
-    el('.note').hidden=true
+    el('#spot').hidden=false
+  }
+  if(tidy(wish,120)){
+    if(q.carried)el('.bubble').style.visibility='hidden'
+    fetch('/wishes/'+q.id+'/same',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({wish,place,name}),signal:AbortSignal.timeout(6000)})
+      .then((r)=>r.json()).then((d)=>{if(d.same===true)show()}).catch(()=>{}).finally(()=>{el('.bubble').style.visibility=''})
   }
 }
 const heart=el('.heart'),heartsKey='yerevan.hearts.v1'
+let {me,ids}=Object(read(heartsKey))
+if(!Array.isArray(ids))ids=[]
+if(!/^[0-9a-z]{16,40}$/.test(me))me=Array.from(crypto.getRandomValues(new Uint8Array(24)),(n)=>(n%36).toString(36)).join('')
 if(heart){
-  let {me,ids}=Object(read(heartsKey))
-  if(!Array.isArray(ids))ids=[]
-  if(!/^[0-9a-z]{16,40}$/.test(me))me=Array.from(crypto.getRandomValues(new Uint8Array(24)),(n)=>(n%36).toString(36)).join('')
   let n=q.hearts,busy=false
   const draw=()=>{const on=ids.includes(q.id);heart.setAttribute('aria-pressed',on);el('.heart b').textContent=Math.max(n,on?1:0)||''}
   heart.onclick=async()=>{
@@ -200,8 +209,9 @@ if(form){
     if(!c.words||button.disabled)return
     button.disabled=true;status.textContent=''
     try{
-      const r=await fetch('/wishes/'+q.id+'/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(c)}),d=await r.json()
+      const r=await fetch('/wishes/'+q.id+'/comments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...c,me})}),d=await r.json()
       if(!r.ok)throw 0
+      keep(heartsKey,{me,ids})
       keep(said,[...mine(),{...c,...d,on:q.id}].slice(-80))
       add(c);box.value='';form.classList.remove('ready');status.textContent=q.thanks;counted('answer written')
     }catch{status.textContent=q.trouble}
@@ -226,7 +236,7 @@ export function nearestView(spot, list = views) {
 }
 
 // message: { id, wish, name, place, photo } as far as the server may tell, or null
-// when it is gone. view: a picture of its spot. carried: the link itself holds the rest, after the #.
+// when it is gone. view: a picture of its spot. carried: the link itself may hold the rest, after the #.
 export function messagePage({ message, view, carried, talk, others, home, lang, spotLink, counts, nonce }) {
   const t = say[lang],
     q = message,
@@ -243,7 +253,7 @@ export function messagePage({ message, view, carried, talk, others, home, lang, 
     : `<header${carried ? ' hidden' : ''}><i>${first(name)}</i><span><b>${escape(name)}</b><small>${escape(q.place || '')}</small></span><button class="heart" type="button" aria-label="${t.heart}" title="${t.heart}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5.500 16 2.800 12.600 2.800 8.900 2.800 6.100 5 4 7.600 4 9.400 4 11 4.900 12 6.500 13 4.900 14.600 4 16.400 4 19 4 21.200 6.100 21.200 8.900 21.200 12.600 18.500 16 12 20.500Z"/></svg><b></b></button></header>
 <h1>${escape(q.wish || t.waits)}</h1>${q.photo ? `<img class="photo" src="/wishes/${q.id}/photo" width="${q.photo[0]}" height="${q.photo[1]}" alt="${t.photo}">` : ''}
 <p class="note"${q.wish ? ' hidden' : ''}>${t.waitsMore}</p>
-<div class="ways"><a class="go first" id="spot" href="${escape(spotLink || '/')}"${carried ? ' hidden' : ''}>${t.spot}</a><a class="go" href="/?start=wish">${t.own}</a></div>
+<div class="ways"><a class="go first" id="spot" href="${escape(spotLink || '/')}"${spotLink ? '' : ' hidden'}>${t.spot}</a><a class="go" href="/?start=wish">${t.own}</a></div>
 <ol${talk.comments.length ? '' : ' hidden'}>${talk.comments.map((c) => `<li>${c.name ? `<b>${escape(c.name)}</b>` : ''}${escape(c.words)}</li>`).join('')}</ol>
 <form autocomplete="off"${carried ? ' hidden' : ''}><input name="words" maxlength="100" placeholder="${t.comment}" aria-label="${t.comment}" enterkeyhint="send"><button>${t.send}</button><input name="name" maxlength="40" placeholder="${t.name}" aria-label="${t.name}"></form>
 <p role="status"></p>`

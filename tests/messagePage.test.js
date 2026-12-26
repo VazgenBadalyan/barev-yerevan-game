@@ -97,7 +97,7 @@ test('The page shows hearts, answers and a photo, and speaks the language of the
 })
 
 test('A message that came with the game has a page too', async () => {
-  const { page } = await city({ first: (id) => (id === 'first-1' ? 'Get ready' : '') })
+  const { page } = await city({ first: (id) => (id === 'first-1' ? { wish: 'Get ready', name: 'Ani, Glendale', place: 'Opera' } : null) })
   const { status, html } = await page('first-1')
   assert.equal(status, 200)
   assert.match(html, /<h1>Get ready<\/h1>/)
@@ -131,7 +131,10 @@ test('The nearest picture that looks the same way wins', () => {
 })
 
 test('Every place has its picture, and none is heavy', async () => {
-  assert.deepEqual(readdirSync('web/views').sort(), views.map(([name]) => name + '.jpg').sort())
+  const waiting = ['tall', 'wide'].flatMap((shape) => [shape, shape + '-winter']).map((name) => `opening-${name}.webp`)
+  assert.deepEqual(readdirSync('web/views').sort(), [...views.map(([name]) => name + '.jpg'), ...waiting].sort())
+  // The first view of the city, on the page that loads the game.
+  for (const name of waiting) assert.ok(statSync('web/views/' + name).size < 160000, name)
   for (const [name, ...at] of views) {
     assert.match(name, /^[a-z0-9-]+$/)
     assert.ok(at.length === 3 && at.every(Number.isFinite))

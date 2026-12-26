@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { nivaAxles, nivaDriver, nivaShade, nivaShape, nivaStep } from './niva.js'
+import { clearGlass, finish } from './carFinish.js'
 
 // Reuse normal slots in the central traffic pool. Keep taxi slots available.
 export const services = {
@@ -37,18 +39,15 @@ export const niva = {
   model: 4,
   roof: 1.66,
   mass: 1285,
-  plate: [1.83, 0.65, 1.906, 0.46],
-  lamps: [0.56, 0.834, 1.876, 0.682, 0.83, -1.848],
+  plate: [1.738, 0.752, 1.81, 0.505],
+  lamps: [0.645, 0.79, 1.69, 0.7, 0.8, -1.745],
 }
 // A single ordinary SUV slot roams as a white Niva. Claiming it takes
 // it out of traffic just like any other car, without spawning another.
 export const trafficModels = { ...services, 25: niva }
 
 export function serviceAxles(spec) {
-  if (spec.kind === 'niva')
-    return [1.115, -1.085].flatMap((z) =>
-      [-0.707, 0.707].map((x) => ({ x, z, left: x, front: z, rest: 0.354 })),
-    )
+  if (spec.kind === 'niva') return nivaAxles()
   const fire = spec.kind === 'fire'
   const axles = []
   for (const z of fire ? [1.57, -1.57] : [1.62, -1.47])
@@ -172,9 +171,72 @@ function decal(paint, label, bg, fg, mark) {
   return new T.MeshStandardMaterial({ map: tex, roughness: 0.52 })
 }
 
+// The Niva is shaped panel by panel in niva.js: a careful one beside you and a
+// simple one further off. Both use the same parts here, only the shapes change.
+let cabin, under
+function nivaBody(axles, wheels, brakes, lights) {
+  const root = new T.Group()
+  let shown = nivaShape('far')
+  const part = (name, geometry, material, shadow = false) => {
+    const o = new T.Mesh(geometry, material)
+    o.name = name
+    o.castShadow = shadow
+    o.receiveShadow = true
+    root.add(o)
+    return o
+  }
+  cabin ??= finish()
+  const lamps = [finish(), finish()]
+  lights.push(lamps[0])
+  brakes.push(lamps[1])
+  lamps[1].userData.lens = true
+  const body = {
+    paint: part('Niva body', shown.paint, finish({ color: 0xd8d6cf }), true),
+    fittings: part('Niva fittings', shown.fittings, cabin),
+    head: part('Niva headlamps', shown.head, lamps[0]),
+    brake: part('Niva tail lamps', shown.brake, lamps[1]),
+    glass: part('Niva windows', shown.glass, clearGlass()),
+  }
+  body.glass.renderOrder = 1
+  const turning = axles.map((a) => {
+    const o = part('Niva wheel', shown.wheels[a.x > 0 ? 1 : 0], cabin, true)
+    o.position.set(a.x, a.rest, a.z)
+    a.mount = o
+    wheels.push(o)
+    return o
+  })
+  // near: whether you can see the details. The careful shape is made a step at
+  // a time, so nothing stops while it is not there yet.
+  root.userData.near = (near) => {
+    if (near && nivaStep('near')) return
+    const next = nivaShape(near ? 'near' : 'far')
+    if (next === shown) return
+    shown = next
+    for (const [name, o] of Object.entries(body)) o.geometry = next[name]
+    turning.forEach((o, i) => (o.geometry = next.wheels[axles[i].x > 0 ? 1 : 0]))
+  }
+  under ??= new T.Mesh(
+    nivaShade(),
+    new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  )
+  root.userData.shade = under.clone()
+  let driver = null
+  // who: 'local', 'you', or nobody in a parked car.
+  root.userData.drive = (who) => {
+    if (driver) driver.visible = !!who
+    if (!who) return
+    const g = (drivers[who] ??= nivaDriver(who === 'you'))
+    if (driver) driver.geometry = g
+    else driver = part('Niva driver', g, cabin)
+  }
+  return root
+}
+const drivers = {}
+
 // Local +Z is the bonnet. One static body batch, with separate wheels,
 // brake lights, headlamps and lettering. No per-frame texture work.
 export function serviceBody(spec, paint, axles, wheels, brakes, lights) {
+  if (spec.kind === 'niva') return nivaBody(axles, wheels, brakes, lights)
   const root = new T.Group(),
     parts = [],
     fire = spec.kind === 'fire',
@@ -219,80 +281,7 @@ export function serviceBody(spec, paint, axles, wheels, brakes, lights) {
     }
   }
   const pi = Math.PI
-  if (spec.kind === 'niva') {
-    const wheel = tyre(0.354)
-    for (const a of axles) {
-      const o = new T.Mesh(wheel, bodyMat)
-      o.position.set(a.x, a.rest, a.z)
-      a.mount = o
-      o.castShadow = true
-      root.add(o)
-      wheels.push(o)
-    }
-    box(0, 0.49, 0, 1.32, 0.49, 3.46, ink, 0.04)
-    box(0, 0.88, 0, 1.655, 0.315, 3.62, white, 0.064)
-    box(0, 0.58, 0, 1.63, 0.38, 1.44, white, 0.05)
-    box(0, 1.285, -0.524, 1.526, 0.63, 2.245, white, 0.066)
-    box(0, 1.298, 0.569, 1.494, 0.684, 0.125, ink, 0.05, -0.517)
-    box(0, 1.308, 0.594, 1.413, 0.61, 0.119, glass, 0.047, -0.517)
-    box(0, 1.295, -1.642, 1.53, 0.697, 0.137, white, 0.04, 0.36)
-    box(0, 1.295, -1.692, 1.415, 0.553, 0.111, ink, 0.042, 0.36)
-    box(0, 1.295, -1.708, 1.352, 0.506, 0.096, glass, 0.036, 0.36)
-    box(0, 1.614, -0.596, 1.566, 0.091, 2.109, white, 0.044)
-    box(0, 0.827, 1.816, 1.584, 0.257, 0.04, ink, 0.02)
-    for (let i = 0; i < 6; i++) box(0, 0.735 + i * 0.033, 1.846, 0.872, 0.009, 0.01, 0x6d7374)
-    for (const s of [-1, 1]) {
-      box(0, 0.579, s * 1.655, 1.63, 0.395, 0.322, white, 0.036)
-      box(0, 0.461, s * 1.824, 1.722, 0.119, 0.144, ink, 0.03)
-      box(0, 0.48, s * 1.852, 1.638, 0.063, 0.093, silver, 0.015)
-      for (const [z, w] of [
-        [0.001, 1.178],
-        [-1.074, 0.883],
-      ]) {
-        box(0.767 * s, 1.308, z, 0.023, 0.5, w, ink, 0.011)
-        box(0.779 * s, 1.31, z, 0.014, 0.445, w - 0.054, glass)
-      }
-      box(0.79 * s, 1.332, 0.367, 0.013, 0.412, 0.028, ink)
-      box(0.839 * s, 0.677, 0, 0.024, 0.079, 3.48, ink)
-      box(0.829 * s, 0.899, -0.492, 0.031, 0.046, 0.161, ink, 0.014)
-      box(0.829 * s, 0.887, -0.609, 0.009, 0.32, 0.01, 0x747574)
-      box(0.87 * s, 1.117, 0.479, 0.185, 0.042, 0.05, ink)
-      box(0.948 * s, 1.174, 0.479, 0.156, 0.115, 0.09, ink, 0.027)
-      for (const z of [1.115, -1.085])
-        for (let j = -5; j <= 5; j++) {
-          const a = (j * pi) / 12
-          box(
-            0.812 * s,
-            0.346 + 0.407 * Math.cos(a),
-            z + 0.407 * Math.sin(a),
-            0.09,
-            0.061,
-            0.113,
-            ink,
-            0.012,
-            a,
-          )
-        }
-      box(0.56 * s, 0.995, 1.799, 0.206, 0.057, 0.042, 0xf59526, 0.01)
-      box(0.68 * s, 0.806, -1.816, 0.169, 0.339, 0.05, ink, 0.012)
-      box(0.68 * s, 0.919, -1.847, 0.133, 0.069, 0.036, 0xe17925)
-      box(0.68 * s, 0.714, -1.847, 0.133, 0.047, 0.036, 0xefebe4)
-      for (const rear of [true, false]) {
-        const mat = new T.MeshStandardMaterial({ color: rear ? red : 0xe0e5de })
-        const lamp = new T.Mesh(
-          rear
-            ? new T.BoxGeometry(0.137, 0.127, 0.047)
-            : new T.CylinderGeometry(0.102, 0.102, 0.067, 24).rotateX(pi / 2),
-          mat,
-        )
-        lamp.position.set(s * (rear ? 0.68 : 0.56), 0.824, rear ? -1.844 : 1.849)
-        ;(rear ? brakes : lights).push(mat)
-        root.add(lamp)
-      }
-    }
-    box(0, 0.926, -1.817, 1.15, 0.049, 0.026, ink)
-    sign(-0.382, 0.831, -1.824, 0.246, 0.062, pi, 'NIVA', '#262729', '#faf9f2')
-  } else if (police) {
+  if (police) {
     lightbar(1.541, -0.238)
     for (const s of [-1, 1]) {
       sign(s * 0.945, 0.747, -0.05, 2.05, 0.347, (s * pi) / 2, 'POLICE', '#f7f7f3', '#1344a0', 'patrol')

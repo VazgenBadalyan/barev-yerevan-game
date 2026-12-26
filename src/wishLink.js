@@ -6,7 +6,8 @@ export const placeLimit = 40
 export const wishLimit = 120
 export const commentLimit = 100
 
-// Links can be edited by anyone. Drop control and text-direction characters,
+// Links can be edited by anyone, so the city is asked whether it has the same words
+// before they show (`same` in cityWishes.js). Drop control and text-direction characters,
 // keep emoji joiners, and count whole characters.
 export function tidy(value, limit) {
   const line = String(value ?? '')

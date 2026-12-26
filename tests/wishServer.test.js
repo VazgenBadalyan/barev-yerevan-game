@@ -44,6 +44,22 @@ test('Nobody else can read a wish until it is approved', async () => {
   assert.deepEqual((await ask('GET')).body, [])
 })
 
+test('People who wait for the city read a few approved messages, each with a name and a city', async () => {
+  const { ask, add, decide, clock } = await city()
+  const ids = {}
+  for (const [wish, name, ip] of [['Can I have this car in green?', 'Garen, LA', 'a'], ['Hi', 'Ani, Gyumri', 'b'], ['The words of somebody without a city', 'Ani', 'c'], ['Somebody who kept the example', 'Your name, City', 'd'], ['Nobody has read this one yet', 'Aram, Tbilisi', 'e']])
+    ids[name + wish.length] = (await add(wish, { name }, ip)).body.id
+  for (const [who, id] of Object.entries(ids)) if (!who.startsWith('Aram')) await decide(id, 'shown')
+  const read = await ask('GET', 'welcome')
+  assert.deepEqual(read.body, [{ wish: 'Can I have this car in green?', name: 'Garen, LA' }])
+  assert.equal(read.headers.get('cache-control'), 'public, max-age=60')
+  // One that is taken down is not shown to the next person either.
+  await decide(Object.values(ids)[0], 'refused')
+  assert.deepEqual((await ask('GET', 'welcome')).body, [])
+  clock.now += 61000
+  assert.deepEqual((await ask('GET', 'welcome')).body, [])
+})
+
 test('Only the right key opens the list of waiting wishes', async () => {
   const { ask, admin, add, decide } = await city()
   const { id } = (await add('Peace')).body

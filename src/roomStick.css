@@ -1,0 +1,51 @@
+/* A stick in the same place as outside, with what you can press on the other side. */
+#roomStick {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 670px) {
+  #roomStick {
+    display: grid;
+    position: fixed;
+    z-index: 9;
+    left: var(--edge);
+    bottom: 20px;
+    margin: 0;
+  }
+  :is(#kinomoscow, #railway, #assembly) {
+    inset: var(--edge);
+  }
+  /* A long title takes two lines instead of running under the buttons beside it. */
+  :is(#kinomoscow, #railway, #assembly) header {
+    max-width: 60%;
+  }
+  /* There are no keys to name here, only things to tap. */
+  :is(#kinomoscow, #railway) button b {
+    display: none;
+  }
+  :is(#kinomoscow, #railway, #assembly) button {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  body:has(#roomStick:not([hidden])) :is(#kinomoscow, #railway, #assembly) footer {
+    left: auto;
+    right: 0;
+    transform: none;
+    max-width: calc(100% - 99px - 14px);
+  }
+}
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) {
+  #roomStick {
+    bottom: var(--low);
+  }
+  :is(#kinomoscow, #railway, #assembly) {
+    font-size: 17px;
+  }
+  :is(#kinomoscow, #railway, #assembly) button {
+    min-height: 56px;
+    padding: 0 20px;
+  }
+  body:has(#roomStick:not([hidden])) :is(#kinomoscow, #railway, #assembly) footer {
+    bottom: calc(var(--low) - var(--edge));
+    max-width: calc(100% - var(--block) - 40px);
+  }
+}

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
+import farRoofs from '../public/map/roofs.json' with { type: 'json' }
 import { makeNetwork, east, south } from '../src/streets.js'
 import { elevation } from '../src/elevation.js'
 import { upperLaneStudy, upperLaneTrees } from '../src/upperLaneFronts.js'
@@ -30,6 +31,7 @@ import { pushkinFace } from '../src/pushkinFronts.js'
 import { studyFace, yardFacade } from '../src/yardFronts.js'
 
 const net = makeNetwork(data)
+net.addRoofs(farRoofs)
 
 for (const [name, study, count] of [
   ['Pushkin', pushkinFace, 25],

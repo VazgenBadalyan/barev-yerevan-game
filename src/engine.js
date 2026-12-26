@@ -7,10 +7,13 @@ import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { halved, lighten } from './lighter.js'
+import { tally } from './counting.js'
 import { pixelRatio } from './frameBudget.js'
 import { finishing } from './finish.js'
 import { bringMatterBack, layMatter } from './matter.js'
 import { openingView } from './opening.js'
+import { comeUp, shaded } from './finer.js'
 import { modelPictures, sharperPictures } from './sharperPictures.js'
 import { Shelf } from './shelf.js'
 import { pictureInside, unpacked } from './unpacked.js'
@@ -85,7 +88,9 @@ export function resize(budget) {
   )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   if (budget) {
-    const side = phone ? shadowSize : smooth ? 1536 : smoothGraphics ? 2048 : shadowSize
+    // Auto can resize the canvas repeatedly. Its shadows keep their dots until the
+    // player chooses other graphics.
+    const side = phone ? shadowSize : smooth ? 1536 : shadowSize
     if (sun.shadow.mapSize.x !== side) {
       sun.shadow.map?.dispose()
       sun.shadow.map = null
@@ -132,35 +137,55 @@ function forget() {
     if (!--room) return
   }
 }
-export function paint(w, h, draw) {
+function sheetFor(w, h, draw) {
+  const canvas = document.createElement('canvas')
   const [width, height] = paintSize(w, h, phone, recovery, renderer.capabilities.maxTextureSize)
-  const make = () => {
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('City canvas unavailable')
-    context.scale(width / w, height / h)
-    // What it copies is only borrowed.
-    shelf.painting++
-    try {
-      draw(context, w, h)
-    } finally {
-      shelf.painting--
-    }
-    return canvas
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('City canvas unavailable')
+  context.scale(width / w, height / h)
+  // What it copies is only borrowed.
+  shelf.painting++
+  try {
+    draw(context, w, h)
+  } finally {
+    shelf.painting--
   }
-  const chance = seed,
-    start = performance.now(),
-    canvas = make()
+  return canvas
+}
+function painted(canvas, again, ms) {
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = phone ? 2 : 8
-  // The same strokes and spots as the first time.
-  return shelf.add(tex, canvas, () => withSeed(chance, make), performance.now() - start)
+  return shelf.add(tex, canvas, again, ms)
+}
+// For pictures that use the city's own chance, that are painted over during the
+// game, or whose drawing reads something that changes afterwards.
+export function paintNow(w, h, draw) {
+  // The same strokes and spots when it has to be painted once more.
+  const chance = seed,
+    start = performance.now(),
+    canvas = sheetFor(w, h, draw)
+  return painted(canvas, () => withSeed(chance, () => sheetFor(w, h, draw)), performance.now() - start)
+}
+// Everything else is painted when it is first shown, see shelf.js.
+export function paint(w, h, draw) {
+  const chance = seed
+  return painted(null, () => {
+    try {
+      return withSeed(chance, () => sheetFor(w, h, draw))
+    } catch (error) {
+      // One sign without words is better than a city that stops.
+      console.warn(error)
+      const blank = document.createElement('canvas')
+      blank.width = blank.height = 1
+      return blank
+    }
+  })
 }
 function stoneTexture() {
-  return paint(1024, 1024, (c, w, h) => {
+  return paintNow(1024, 1024, (c, w, h) => {
     c.fillStyle = '#a2917e'
     c.fillRect(0, 0, w, h)
     for (let i = 0; i < 8; i++)
@@ -188,18 +213,23 @@ export const models = {}
 export const mat = {}
 export const sun = new T.DirectionalLight(0xffffff, 4.05)
 const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1)
-sun.castShadow = true
+sun.castShadow = !recovery
 sun.shadow.mapSize.set(shadowSize, shadowSize)
 Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, near: 1, far: 260 })
 sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.bias = -0.00012
 sun.shadow.normalBias = 0.033
+// The first picture goes without the shadows of the sun, see finer.js. Rooms
+// have lamps of their own, which are not in a hurry.
+sun.shadow.intensity = 0
+sun.shadow.autoUpdate = false
+export const finer = (dt) => comeUp(dt)
 scene.add(sun, sun.target, hemi)
 const weather = openAir(renderer, scene)
 weather.set({ morning: 0, noon: 0, evening: 0, winter: 0 })
 // Shadows of the houses beyond the sharp ones. A phone does without them.
 export const wide = phone || recovery ? null : wideShadows(renderer, scene, sun)
-if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera)
+if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value)
 scene.fog = new T.FogExp2(0xb4c8da, 0.0006)
 // Colours of the light, linear. The sun is warm, what the sky sends is blue,
 // and what comes back from the ground is the colour of dust and tuff.
@@ -208,12 +238,15 @@ const lights = {
   afternoon: linear(1, 0.86, 0.66),
   morning: linear(1, 0.85, 0.65),
   noon: linear(1, 0.94, 0.82),
+  golden: linear(1, 0.53, 0.22),
   low: linear(1, 0.56, 0.25),
   moon: linear(0.42, 0.58, 1),
   sky: linear(0.84, 0.855, 0.9),
   duskSky: linear(0.56, 0.58, 0.82),
   nightSky: linear(0.44, 0.47, 0.62),
   ground: linear(0.82, 0.68, 0.53),
+  goldenSky: linear(0.8, 0.8, 0.92),
+  goldenGround: linear(1, 0.68, 0.44),
   nightGround: linear(0.44, 0.4, 0.4),
 }
 export function sunlight(x, y, z) {
@@ -235,19 +268,20 @@ export function sunlight(x, y, z) {
   const k = square ? 1.96 : 1
   sun.target.position.set(a, y, b)
   const blend = evening.value,
-    { morning, noon } = daylight
-  const day = weather.set({ morning, noon, evening: blend, winter: winter.value })
+    { morning, noon, minutes } = daylight
+  const day = weather.set({ morning, noon, minutes, evening: blend, winter: winter.value })
   sun.position.set(a + air.sun.x * 126 * k, y + air.sun.y * 126 * k, b + air.sun.z * 126 * k)
-  sun.intensity = (4.05 - 0.35 * noon) * day.sun * (1 - 0.2 * winter.value) + 0.55 * day.moon
-  sun.color.copy(lights.afternoon).lerp(lights.morning, morning).lerp(lights.noon, noon).lerp(lights.low, day.low)
+  sun.intensity = (4.05 - 0.35 * noon) * day.sun * (1 + 0.3 * day.golden) * (1 - 0.2 * winter.value) + 0.55 * day.moon
+  sun.color.copy(lights.afternoon).lerp(lights.morning, morning).lerp(lights.noon, noon).lerp(lights.golden, day.golden).lerp(lights.low, day.low)
   if (day.moon) sun.color.copy(lights.moon)
-  hemi.intensity = 1.47 - 0.45 * day.low - 0.07 * blend + winter.value * 0.18
-  hemi.color.copy(lights.sky).lerp(lights.duskSky, day.low).lerp(lights.nightSky, day.moon)
-  hemi.groundColor.copy(lights.ground).lerp(lights.nightGround, blend)
-  scene.environmentIntensity = 0.45
+  hemi.intensity = 1.47 + 0.24 * day.golden - 0.45 * day.low - 0.07 * blend + winter.value * 0.18
+  hemi.color.copy(lights.sky).lerp(lights.goldenSky, day.golden).lerp(lights.duskSky, day.low).lerp(lights.nightSky, day.moon)
+  hemi.groundColor.copy(lights.ground).lerp(lights.goldenGround, day.golden).lerp(lights.nightGround, blend)
+  scene.environmentIntensity = 0.45 + 0.07 * day.golden
   if (blend > 0 && y >= -0.15) {
     const glow = blend * terraceGlow(x, z)
     hemi.color.lerp(indoorWhite, 0.83 * glow)
+    hemi.groundColor.lerp(warmPaving, 0.42 * glow)
     hemi.intensity += 0.88 * glow
     scene.environmentIntensity += 0.16 * glow
   }
@@ -267,6 +301,7 @@ export function sunlight(x, y, z) {
     const yard = 68 - Math.hypot(u.x - 88, u.z - 97)
     const warmth = blend * clamp(Math.max(edge, yard) / 45, 0, 1)
     hemi.color.lerp(indoorWhite, 0.65 * warmth)
+    hemi.groundColor.lerp(warmPaving, 0.32 * warmth)
     hemi.intensity += 0.59 * warmth
     scene.environmentIntensity += 0.11 * warmth
   }
@@ -275,13 +310,19 @@ export function sunlight(x, y, z) {
     const k = Math.min(1, (-y - 0.66) * 0.53)
     hemi.intensity += k * (2.09 - hemi.intensity)
     hemi.color.lerp(indoorWhite, k)
+    hemi.groundColor.lerp(indoorWhite, 0.65 * k)
     sun.intensity += k * (0.62 - sun.intensity)
   }
   mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
   weather.tick(performance.now() / 1000)
-  wide?.update(sun.target.position)
+  if (phone) return
+  // Until the shadows are prepared nobody draws them, afterwards they come up softly.
+  sun.shadow.intensity = shaded.value
+  sun.shadow.autoUpdate = shaded.value > 0
+  if (shaded.value) wide?.update(sun.target.position)
 }
 const indoorWhite = new T.Color(0xfff2e8),
+  warmPaving = new T.Color(0xeac5a1),
   lampWhite = linear(1, 0.76, 0.5)
 let lamplight = 0
 export const faces = [23, 40, 30, 12, 15, 43, 41, 20, 21, 34].map((n) => 'local-' + n)
@@ -341,7 +382,8 @@ function arrived(name, { scene, animations }) {
 }
 // Makes the graphics programs for something new on the side, so that a phone
 // does not stand still when it is first drawn.
-export const warmUp = (thing) => renderer.compileAsync(thing, camera, scene)
+// Without graphics there is nothing to prepare, see lostPicture.js.
+export const warmUp = async (thing) => renderer.getContext().isContextLost() || renderer.compileAsync(thing, camera, scene)
 let bringLate = async () => 0
 // Called once people are in the city.
 export const welcomeLate = () => bringLate()
@@ -429,6 +471,30 @@ export async function load(progress) {
     t.needsUpdate = true
     return t
   }
+  // The file is here, but the browser could not unpack it: a phone does that when
+  // it is short of memory for a moment. One wall without its picture is better
+  // than no city, so in the end the picture is left out.
+  async function unpacked(which, url) {
+    for (const [ms, ordinary] of [[400, undefined], [1200, true]]) {
+      try {
+        return await picture(which, url, ordinary)
+      } catch {
+        await new Promise((ok) => setTimeout(ok, ms))
+      }
+    }
+    try {
+      return await picture(which, url)
+    } catch (error) {
+      console.warn(error)
+      tally('picture missing', { picture: which })
+      const plain = document.createElement('canvas')
+      plain.width = plain.height = 4
+      const c = plain.getContext('2d')
+      if (c) c.fillStyle = which.endsWith('_n') ? '#8080ff' : '#a59a8d'
+      c?.fillRect(0, 0, 4, 4)
+      return new T.CanvasTexture(plain)
+    }
+  }
   // Pictures inside models are stored the way the graphics card wants them.
   const upright = aside && new T.ImageBitmapLoader(manager)
   const inside = async (path) => {
@@ -486,6 +552,7 @@ export async function load(progress) {
         // The parser holds the input buffers. Keep only the scene and clips.
         const gltf = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
         const { scene, animations } = gltf
+        if (recovery) await lighten(scene)
         models[name] = { scene, animations }
         inFile(gltf, manager.resolveURL(path))
         const urls = later?.[path.slice(2)]
@@ -502,9 +569,12 @@ export async function load(progress) {
       async load(blob) {
         const url = blob ? URL.createObjectURL(blob) : path
         try {
-          let t = await picture(name, url)
+          let t = await (blob ? unpacked(name, url) : picture(name, url))
+          if (recovery && name !== 'sky') t.image = await halved(t.image)
           if (textures[name]) {
             textures[name].image = t.image
+            // The second try of unpacked() gives a picture that is not turned yet.
+            textures[name].flipY = t.flipY
             t = textures[name]
             t.needsUpdate = true
           } else textures[name] = settings(t, name)
@@ -594,6 +664,7 @@ export async function load(progress) {
         async show(bytes) {
           const gltf = await loader.parseAsync(bytes, './models/')
           inFile(gltf, manager.resolveURL(path))
+          if (recovery) await lighten(gltf.scene)
           arrived(name, gltf)
         },
       }

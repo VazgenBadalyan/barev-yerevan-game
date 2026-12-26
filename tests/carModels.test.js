@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { bodies } from '../src/carBodies.js'
-import { carGeometry } from '../src/carModels.js'
+import { carGeometry, room } from '../src/carModels.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
@@ -33,4 +33,18 @@ test('Every car has the size of its kind on the street, modelled or made by code
     }
   }
   assert.ok(modelled >= 4)
+})
+
+test('All cars together fit into the room that is kept for them', () => {
+  for (const [kind, levels] of [['computer', [0, 1, 2]], ['phone', [1, 2]]]) {
+    let corners = 0, entries = 0
+    for (const b of Object.values(bodies)) for (const level of levels) {
+      const g = carGeometry(b, level, fleet)
+      corners += g.attributes.position.count
+      entries += g.index.count
+    }
+    // The roof signs of the taxis need a little as well.
+    assert.ok(corners < room[kind][0] * 0.95, `${kind}: ${corners} corners`)
+    assert.ok(entries < room[kind][1] * 0.95, `${kind}: ${entries} entries`)
+  }
 })

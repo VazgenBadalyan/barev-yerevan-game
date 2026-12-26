@@ -3,7 +3,7 @@ import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
 import { connectedDistricts } from './districts.js'
 import { onSteps } from './sites.js'
-import { loadStreets, streets, inCentre } from './streets.js'
+import { loadRoofs, loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './missingHousesDraw.js'
 import './style.css'
@@ -15,8 +15,10 @@ import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
-import { startCounting } from './counting.js'
+import { startCounting, tally } from './counting.js'
+import { watchPicture } from './lostPicture.js'
 import './phone.css'
+import './tablet.css'
 // The page gets to draw, and files that have arrived meanwhile get unpacked.
 const breath = () =>
   new Promise((ok) => {
@@ -73,6 +75,7 @@ async function init() {
   await files.at(-1).rest
   if (bar.hidden) return
   window.cityStep?.('city built')
+  if (!streets.roofed) loadRoofs()
   const first = game((camera, t) => {
     const central = inCentre(camera.position.x)
     // Beyond the museum turn the city still needs its distant tile proxies.
@@ -160,19 +163,24 @@ async function init() {
     districts(camera.position, t)
     centre(camera.position, t)
   }, home)
+  let ready = 0
   const reveal = () => {
     if (bar.hidden) return
     if (opening.open) {
       document.querySelector('#loading').hidden = true
-      phoneStart?.clear()
+      phoneStart?.opened()
       firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en' })
       window.cityOpened?.()
       shelf.open = true
-      sharpen()
-      welcomeLate()
+      watchPicture(document.querySelector('#game'), { tell: (back, seconds) => tally('graphics lost', { back, seconds }) })
+      first.afterHello(() => {
+        sharpen()
+        welcomeLate()
+      })
     } else {
-      show(built + opening.done * (1 - built))
+      ready = Math.max(ready, opening.done)
+      show(built + ready * (1 - built))
       requestAnimationFrame(reveal)
     }
   }

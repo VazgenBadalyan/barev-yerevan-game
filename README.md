@@ -39,7 +39,7 @@ You can also take any parked car, play nardi, order coffee and gata, drink from 
 
 **You know a street.** That is enough. Look at your building in the game and [tell us what is wrong or missing](../../issues/new?template=building.md): a balcony, a shop sign, the colour of the stone. Armenian and English are both welcome. [These buildings](community/streets.json) need a street view the most.
 
-**You write code.** [CONTRIBUTING.md](CONTRIBUTING.md) walks you through a first change to one building on Aram Street.
+**You write code.** [CONTRIBUTING.md](CONTRIBUTING.md) walks you through a first change to one building on Aram Street. If you change how the city is drawn, check it against the [speed limits](CONTRIBUTING.md#keep-the-city-fast).
 
 **Something broke.** [Report it](../../issues/new?template=bug.md) with your browser and where you were standing.
 

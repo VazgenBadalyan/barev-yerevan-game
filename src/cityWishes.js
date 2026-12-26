@@ -92,7 +92,16 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
       return opened.get(id)
     },
     // Returns the name the city gave the wish, and the lock only its writer has.
-    send: (q, at, photo) => ask('', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...tidyWish(q), at, ...(photo ? { photo } : {}) }) }, photo ? 40000 : 10000),
+    // `me` is the random name of this browser, so that one person who only insults
+    // others can be stopped.
+    send: (q, at, photo, me) => ask('', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...tidyWish(q), at, ...(me ? { me } : {}), ...(photo ? { photo } : {}) }) }, photo ? 40000 : 10000),
+    // Anybody can write any words in a link. True when the city has the same ones. A
+    // copy of the game without a server knows only the link.
+    async same(q) {
+      if (!server) return true
+      if (!wishId(q.id)) return false
+      return (await ask('/' + q.id + '/same', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tidyWish(q)) })).same === true
+    },
     // An address for the photo of a message. Your own needs its lock until it
     // has a yes.
     async photo(id, lock) {
@@ -137,8 +146,8 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
       const { hearts } = await ask('/' + id + '/heart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ me, on }) })
       return { hearts: Math.max(0, Math.floor(Number(hearts)) || 0) }
     },
-    comment: (id, q) =>
-      ask('/' + id + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tidyComment(q)) }),
+    comment: (id, q, me) =>
+      ask('/' + id + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...tidyComment(q), ...(me ? { me } : {}) }) }),
     forget: (id) => talks.delete(id),
     async remove(id, lock) {
       try {

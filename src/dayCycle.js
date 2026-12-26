@@ -1,4 +1,4 @@
-// A full city day takes 16 minutes of unpaused play. The show is a temporary override.
+// A full city day takes 32 minutes of unpaused play. The show is a temporary override.
 const stops = [9 * 60, 14 * 60, 18 * 60 + 42, 21 * 60]
 const names = ['Morning', 'Afternoon', 'Golden hour', 'Night']
 const smooth = (a, b, v) => {
@@ -19,7 +19,7 @@ export function cityClock() {
       return names[this.index]
     },
     advance(dt) {
-      this.minutes = (this.minutes + dt * 1.5) % 1440
+      this.minutes = (this.minutes + dt * 0.75) % 1440
       const h = this.minutes / 60
       this.index = h < 6 || h >= 20.5 ? 3 : h < 11 ? 0 : h < 17 ? 1 : 2
       this.darkness = 1 - smooth(5, 7, h) + smooth(18.8, 21, h)

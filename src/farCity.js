@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { scene, std, phone, wide, shelf, smoothGraphics } from './engine.js'
 import { streets, east, south, size } from './streets.js'
+import { atTheStart } from './roofRange.js'
 import { elevation } from './elevation.js'
 import { character } from './housefronts.js'
 import { typeOf } from './types/index.js'
@@ -215,7 +216,14 @@ export function farCity(isSight) {
     for (let J = Math.floor(plot.z / span); J * span < plot.z + plot.d; J++)
       if (!sectors.has(I * 1000 + J)) sectors.set(I * 1000 + J, { I, J, x: (I + 0.5) * span, z: (J + 0.5) * span, blocks: [], state: 0 })
   const matrix = new T.Matrix4()
-  function stand(s, out, base) {
+  function stand(s, out, base, steps) {
+    s.steps = steps
+    // The same houses with the roofs that arrived later.
+    if (s.mesh) {
+      group.remove(s.mesh)
+      if (s.caster) wide.casters.remove(s.caster)
+      s.mesh.geometry.dispose()
+    }
     const a = out.arrays(),
       g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(a.position, 4))
@@ -236,7 +244,7 @@ export function farCity(isSight) {
     mesh.matrixAutoUpdate = false
     group.add(mesh)
     if (wide) {
-      const caster = new T.Mesh(g, wide.depth)
+      const caster = (s.caster = new T.Mesh(g, wide.depth))
       caster.matrixAutoUpdate = false
       caster.matrixWorld.copy(mesh.matrix)
       wide.casters.add(caster)
@@ -247,19 +255,23 @@ export function farCity(isSight) {
   function* build(s) {
     const base = Math.round(elevation(s.x, s.z))
     const out = new Faces(s.x, base, s.z, s.blocks.length * 40)
-    s.steps = []
+    const steps = []
+    // Built before all roofs were here, see loadRoofs in streets.js.
+    s.plain = !streets.roofed && !atTheStart(s.x - east, s.z - south, span * Math.SQRT1_2)
     let n = 0
     for (const [b, w] of s.blocks.map((b) => [b, weight(b)]).sort((a, b) => b[1] - a[1])) {
-      if (w < 1500 && !s.steps.length) s.steps.push(out.indices)
-      if (w < 380 && s.steps.length < 2) s.steps.push(out.indices)
+      if (w < 1500 && !steps.length) steps.push(out.indices)
+      if (w < 380 && steps.length < 2) steps.push(out.indices)
       const sight = b.custom || isSight(b)
       const style = character(b)
       farHouse(out, b, style, sight ? null : typeOf(b, style), sight)
       if (++n % 24 === 0) yield
     }
-    while (s.steps.length < 3) s.steps.push(out.indices)
+    while (steps.length < 3) steps.push(out.indices)
     yield
-    if (s.blocks.length) stand(s, out, base)
+    if (s.blocks.length) stand(s, out, base, steps)
+    s.state = 2
+    if (s.planted) return
     yield
     const trees = []
     for (let i = s.I * block; i < (s.I + 1) * block; i++)
@@ -280,7 +292,7 @@ export function farCity(isSight) {
       s.trees.renderOrder = 5
       s.total = trees.length
     }
-    s.state = 2
+    s.planted = true
   }
   let work = null,
     current = null,
@@ -317,7 +329,7 @@ export function farCity(isSight) {
           let best = far
           current = null
           for (const s of sectors.values())
-            if (!s.state) {
+            if (s.state ? s.plain && streets.roofed && s.planted : !streets.awaited || atTheStart(s.x - east, s.z - south)) {
               const d = near(p, s)
               if (d < best) [best, current] = [d, s]
             }

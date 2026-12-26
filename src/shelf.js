@@ -13,7 +13,8 @@ export class Shelf {
     this.open = false // people are in the city
     this.waiting = new Set() // painted, and not on the graphics card yet
   }
-  // "again" paints the picture anew, "ms" is how long that takes.
+  // "again" paints the picture anew, "ms" is how long that takes. Without a canvas
+  // the picture is painted for the first time when somebody asks for it.
   add(texture, canvas, again, ms = 0) {
     const shelf = this
     const entry = { canvas, since: this.now(), mine: false, gone: false, seen: 0, dear: ms > 12 }
@@ -49,7 +50,7 @@ export class Shelf {
         Object.defineProperty(source, 'data', { configurable: true, enumerable: true, writable: true, value })
       },
     })
-    source.painted = true
+    source.painted = source.later = true
     const watch = (one) => {
       one.onUpdate = shown
       one.addEventListener('dispose', () => {
@@ -65,6 +66,7 @@ export class Shelf {
       return one
     }
     watch(texture)
+    if (!canvas) return texture
     this.waiting.add(entry)
     // Behind the title most pictures are for places far away.
     if (!this.open && !entry.dear) entry.drop()
