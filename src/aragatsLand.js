@@ -417,14 +417,14 @@ export function litter(ground, parent, phone, taken = () => false) {
 // Sky first, then the far country, then everything near with a fresh depth. That
 // way Ararat, 85 km off, needs no share of the depth the shoes and tyres use.
 export function horizon(ground, scene, grain, sunward) {
-  const share = { sunward: { value: sunward }, haze: { value: new T.Color(haze) }, grain: { value: grain }, time: { value: 0 } }
+  const share = { sunward: { value: sunward }, haze: { value: new T.Color(haze) }, grain: { value: grain }, time: { value: 0 }, storm: { value: 0 }, flash: { value: 0 } }
   const sky = new T.Mesh(
     new T.SphereGeometry(1, 48, 24),
     new T.ShaderMaterial({
       side: T.BackSide, depthTest: false, depthWrite: false, uniforms: share,
       vertexShader: `varying vec3 way;
         void main(){ way=position; vec4 q=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position=vec4(q.xy,q.w*.9999,q.w); }`,
-      fragmentShader: `uniform vec3 sunward,haze; uniform sampler2D grain; uniform float time; varying vec3 way;
+      fragmentShader: `uniform vec3 sunward,haze; uniform sampler2D grain; uniform float time,storm,flash; varying vec3 way;
         void main(){
           vec3 d=normalize(way); float up=max(d.y,0.), s=max(dot(d,sunward),0.);
           vec3 c=mix(haze*1.22,vec3(.15,.33,.66),pow(smoothstep(0.,.62,up),.62));
@@ -436,6 +436,13 @@ export function horizon(ground, scene, grain, sunward) {
           float body=smoothstep(.535,.68,f)*smoothstep(.015,.13,up);
           float lit=texture2D(grain,q+sunward.xz*.013).r;
           c=mix(c,mix(vec3(.63,.69,.77),vec3(1.12,1.1,1.06),smoothstep(.72,.42,lit)),body*.86);
+          // A thundercloud: one low, dark ceiling that rolls, paler over the horizon.
+          if(storm>0.){
+            float roll=texture2D(grain,q*.62+time*vec2(.0013,.0006)).r*.6+texture2D(grain,q*1.9+.4+time*.0009).g*.4;
+            vec3 dark=mix(vec3(.075,.088,.11),vec3(.33,.36,.4),smoothstep(.3,.78,roll));
+            dark=mix(haze*1.15,dark,smoothstep(.0,.2,up));
+            c=mix(c,dark,smoothstep(0.,1.,storm))+flash*vec3(.5,.56,.72)*(.35+roll);
+          }
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -472,7 +479,7 @@ export function horizon(ground, scene, grain, sunward) {
       vertexShader: `varying vec3 n,place; varying float far;
         void main(){ n=normal; place=position; vec4 v=viewMatrix*vec4(position,1.); far=length(v.xyz);
           gl_Position=projectionMatrix*v; gl_Position.z=gl_Position.w-900.; }`,
-      fragmentShader: `uniform vec3 sunward,haze; uniform sampler2D grain; varying vec3 n,place; varying float far;
+      fragmentShader: `uniform vec3 sunward,haze; uniform sampler2D grain; uniform float storm,flash; varying vec3 n,place; varying float far;
         void main(){
           vec4 a=texture2D(grain,place.xz/21000.), b=texture2D(grain,place.xz/4300.);
           float high=place.y+dot(place.xz,place.xz)/14.6e6+3190.;
@@ -481,8 +488,9 @@ export function horizon(ground, scene, grain, sunward) {
           float slope=1.-normalize(n).y;
           c=mix(c,vec3(.86,.9,.96),smoothstep(-160.,240.,high-3950.+(b.r-.5)*900.-slope*900.));
           c*=.5+1.25*max(dot(normalize(n+vec3(b.b-.5,0.,b.a-.5)*.5),sunward),0.);
+          c*=1.-.62*storm+flash;
           // Dusty air lies low, over the plain. Peaks stand clear of it.
-          float air=1.-exp(-far/mix(30000.,118000.,smoothstep(1300.,4300.,high)));
+          float air=1.-exp(-far*(1.+7.*storm)/mix(30000.,118000.,smoothstep(1300.,4300.,high)));
           gl_FragColor=vec4(mix(c,haze,min(air,.9)),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

@@ -485,6 +485,7 @@ export function game(world, home) {
       return
     }
     nav.select(null, '')
+    if (id === 'aragats' || id === 'storm') return visitAragats(true, id)
     if (id === 'khinkali') {
       action('KeyL')
       return
@@ -769,6 +770,12 @@ export function game(world, home) {
     focus,
     input: () => input,
     showAim: showFocus,
+    begun: (id) => tally('mission started', { mission: id }),
+    record(id, stars) {
+      const first = !records.scores[id]
+      records.record(id, stars)
+      if (first) money(700)
+    },
     leave: () => toast('Back in Yerevan', 3),
     clear: () => {
       keys.clear()
@@ -776,14 +783,14 @@ export function game(world, home) {
       quality.reset()
     },
   })
-  function visitAragats() {
+  function visitAragats(byTaxi = false, mission = null) {
     leaveStory()
     arcade.finish()
     home.resetVisit()
     nav.select(null, '')
     // From a car or a room you come back on your feet, on the square.
     centreTravel({ ...cityPoint(8, -70), visit: true, yaw: 0.06, pitch: 0 })
-    aragats.begin()
+    aragats.begin(byTaxi, mission)
   }
   const taxi = aragatsTaxi({
     streets, garage,

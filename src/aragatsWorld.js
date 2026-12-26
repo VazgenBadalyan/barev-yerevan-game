@@ -5,6 +5,7 @@ import { Water } from 'three/addons/objects/Water.js'
 import { aragatsGround, chance } from './aragatsGround.js'
 import { grainTexture, haze, horizon, landMaterial, litter, tiles } from './aragatsLand.js'
 import { station } from './aragatsStation.js'
+import { stormSky } from './stormSky.js'
 
 const { PI, hypot, sin, cos } = Math
 
@@ -136,9 +137,10 @@ export function aragatsWorld(map, phone) {
   cross(ground.top.x + 1.4, ground.height(ground.top.x + 1.4, ground.top.z - 1.2), ground.top.z - 1.2, 3.1, scene)
   cross(map.cross[0], ground.height(...map.cross), map.cross[1], 2.4, scene)
   dragonStone(ground, scene)
+  const weather = stormSky({ scene, share: animate.share, sun, sky, phone, ground })
   const texel = (reach * 2) / sun.shadow.mapSize.x
   return {
-    ground, scene, land, stones, buildings,
+    ground, scene, land, stones, buildings, weather,
     update(p, t, budget) {
       land.update(p, budget)
       stones.update(p)

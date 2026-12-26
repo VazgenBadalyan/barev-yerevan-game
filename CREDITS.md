@@ -419,6 +419,6 @@ The lake, track, summits and building outlines in `public/map/aragats.json` are 
 
 The houses are original geometry with textures drawn in code. Their looks follow photographs, which are not bundled: [Lake Kari](https://commons.wikimedia.org/wiki/File:Lake_Kari_13.jpg) for the restaurant, [the pyramid](https://commons.wikimedia.org/wiki/File:Aragats_Cosmic_Ray_Research_Station_3.jpg) and [the calorimeter](https://commons.wikimedia.org/wiki/File:Aragats_Cosmic_Ray_Research_Station_2.jpg) of the cosmic ray station, the [Cosmic Ray Division](http://crd.yerphi.am/Research_Stations) for its houses, and a [travel report](https://klimovs-travels.ru/georgioarmanitrip-armeniya-chast-1/) for the weather station. Back walls, instruments, power lines and the restaurant sign are estimates.
 
-Mushegh, Hasmik and the hikers use the CC0 models listed above and fictional lines.
+Mushegh, Hasmik and the hikers use the CC0 models listed above and fictional lines. The mission posters are frames from this game.
 
-The hall and the rest room of the cosmic ray station follow videos of the real rooms, which are not bundled. Pictures, plots and murals on the walls are drawn in code. The counting room, the positions of the detectors and Ashot, the physicist on duty, are invented.
+The hall and the rest room of the cosmic ray station follow videos of the real rooms, which are not bundled. Pictures, plots and murals on the walls are drawn in code. The counting room, the positions of the detectors and Ashot, the physicist on duty, are invented. So is the diesel generator. The storm mission simplifies real research there: particle showers, and thunderclouds that speed up electrons until lightning ends it ([Cosmic Ray Division](http://crd.yerphi.am/)).

@@ -68,7 +68,7 @@ export function aragatsMap(ground) {
   for (let level = -100; level < 720; level += 50) lines.push(new Path2D(contour(ground, level).map(([x, z], i) => (i % 2 ? 'L' : 'M') + x.toFixed(0) + ' ' + z.toFixed(0)).join('')))
 
   // k: pixels of a picture for one on the radar. s: pixels for one metre.
-  function draw(c, s, k, { p, yaw, car, cab }) {
+  function draw(c, s, k, { p, yaw, car, cab, goal }) {
     c.imageSmoothingEnabled = true
     c.drawImage(relief, n.x0 - n.cell / 2, n.z0 - n.cell / 2, n.w * n.cell, n.h * n.cell)
     c.strokeStyle = '#ffffff1f'
@@ -80,6 +80,7 @@ export function aragatsMap(ground) {
     for (const ring of houses) line(c, ring, '#d5d0c4', 0, true)
     dot(c, top.x, top.z, '#ff5b3e', (9 * k) / s)
     if (cab) dot(c, cab.x, cab.z, gold, (8 * k) / s)
+    if (goal) dot(c, goal.x, goal.z, gold, (11 * k) / s)
     if (car) dot(c, car.x, car.z, '#59e1e7', (8 * k) / s)
     arrow(c, p.x, p.z, yaw, (1.44 * 1.6 * k) / s)
   }
@@ -95,8 +96,8 @@ export function aragatsMap(ground) {
       c.translate(-view.p.x, -view.p.z)
       draw(c, s, 1, view)
       // The peak stays on the rim until it is near, so you always know the way.
-      const dx = top.x - view.p.x, dz = top.z - view.p.z, d = hypot(dx, dz), rim = 146
-      if (d > rim) dot(c, view.p.x + (dx / d) * rim, view.p.z + (dz / d) * rim, '#ff5b3e', 10)
+      const to = view.goal || top, dx = to.x - view.p.x, dz = to.z - view.p.z, d = hypot(dx, dz), rim = 146
+      if (d > rim) dot(c, view.p.x + (dx / d) * rim, view.p.z + (dz / d) * rim, view.goal ? gold : '#ff5b3e', 10)
       c.restore()
     },
     // The whole climb lies on its side: the lake on the left, the crater on the right.

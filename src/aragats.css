@@ -290,7 +290,7 @@
     max-width: 94%;
   }
 }
-/* The same card as a mission in the city. */
+/* A mission here has the same card as one in the city. */
 #aragats .task {
   position: absolute;
   left: var(--pad);
@@ -321,9 +321,17 @@
   font-size: 16px;
   font-weight: 650;
 }
-#aragats.waiting > #prompt,
+#aragats .task.fresh {
+  animation: freshStep 1.1s ease-out;
+}
+@keyframes freshStep {
+  from {
+    box-shadow: 0 0 0 4px var(--gold);
+  }
+}
+#aragats.waiting > :is(#marker, #prompt),
 #aragats.photo > #prompt,
-#aragats:has(.sheet:not([hidden])) > #prompt {
+#aragats:has(.sheet:not([hidden])) > :is(#marker, #prompt) {
   display: none;
 }
 #aragats .task i {
@@ -338,11 +346,61 @@
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
+#aragats .task.low > b {
+  color: #8fd0ff;
+}
+#aragats .flash {
+  position: absolute;
+  inset: 0;
+  background: white;
+  opacity: 0;
+}
 #aragats .veil {
   position: absolute;
   inset: 0;
   background: #05070a;
   opacity: 0;
+}
+#aragats .showerMap {
+  width: min(720px, 94vw);
+}
+#aragats .showerMap canvas {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(92vh - 210px);
+  margin: 10px auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+#aragats .showerMap p {
+  min-height: 2.6em;
+  margin: 4px 0 10px;
+}
+#aragats .result {
+  width: min(620px, 94vw);
+}
+#aragats .result h1 {
+  margin: 3px 0 12px;
+  font-size: 34px;
+}
+#aragats .result img {
+  display: block;
+  width: 100%;
+  max-height: 46vh;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 5px solid #f3efe6;
+}
+#aragats .result ul {
+  margin: 14px 0 4px;
+  padding: 0;
+  list-style: none;
+  line-height: 1.75;
+  color: #c3ccd6;
+}
+#aragats .result li.yes {
+  color: var(--gold);
+  font-weight: 650;
 }
 @media (pointer: coarse), (max-width: 670px) {
   #aragats .task {
@@ -353,4 +411,13 @@
   #aragats .task > b {
     font-size: 27px;
   }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  #aragats .result { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 18px; align-content: center; }
+  #aragats .result > div:first-child, #aragats .result > .actions { grid-column: 1 / -1; }
+  #aragats .result > ul { align-self: center; }
+  #aragats .showerMap { display: grid; grid-template-columns: auto 1fr; gap: 0 20px; align-content: center; width: fit-content; }
+  #aragats .showerMap canvas { grid-column: 1; grid-row: 1 / 4; margin: 0; max-width: 56vw; max-height: calc(92vh - 36px); }
+  #aragats .showerMap > div, #aragats .showerMap > p { grid-column: 2; }
+  #aragats .showerMap h1 { font-size: 24px; }
 }

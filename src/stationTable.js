@@ -103,7 +103,7 @@ export function billiardTable({ rooms, player, camera, held }) {
   const line = new T.Mesh(new T.PlaneGeometry(0.004, 1).rotateX(-PI / 2).translate(0, 0, -0.5), ink)
   const ghost = new T.Mesh(new T.RingGeometry(r * 0.86, r, 28).rotateX(-PI / 2), ink)
   g.add(stick, line, ghost)
-  const mode = { on: false, state: 'aim', angle: 0, power: 0, t: 0 }
+  const mode = { on: false, state: 'aim', angle: 0, power: 0, t: 0, lesson: null }
   const eye = new T.Vector3(), look = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), axis = new T.Vector3()
   let fresh = true, pull = 0, best = 0
 
@@ -118,20 +118,28 @@ export function billiardTable({ rooms, player, camera, held }) {
     }
   }
   draw()
-  function begin() {
+  function begin(lesson = null) {
     mode.on = true
     mode.state = 'aim'
+    mode.lesson = lesson
     mode.angle = 0
     fresh = true
+    if (lesson) game.rack()
     player.group.visible = false
   }
   function leave() {
     if (!mode.on) return
     mode.on = false
+    mode.lesson = null
     player.group.visible = true
   }
   function rested() {
     const { cue, s } = game
+    if (mode.lesson) {
+      const done = mode.lesson(game.shower)
+      if (done) return leave()
+      return game.rack()
+    }
     if (s.down === 15) {
       chime(true)
       best = best ? min(best, s.shots) : s.shots
@@ -140,18 +148,21 @@ export function billiardTable({ rooms, player, camera, held }) {
   }
   const at = (p) => abs(p.x - pool.x) < w / 2 + 1.5 && abs(p.z - O - pool.z) < l / 2 + 1.5
   return {
-    game, mode, id: 'billiards',
+    game, mode, begin, always: true, id: 'billiards',
     get active() {
       return mode.on
     },
     get frozen() {
       return mode.on
     },
+    // Closed while a mission needs the table for itself.
+    locked: () => false,
+    near: at,
     prompt(p) {
       if (mode.on) return mode.state === 'aim' ? 'Load the cue' : mode.state === 'load' ? 'Shoot' : null
-      return at(p) ? 'Play billiards' : null
+      return !this.locked() && at(p) ? 'Play billiards' : null
     },
-    hints: () => (mode.on && mode.state !== 'roll' ? [['', 'A D', 'Aim'], ['KeyR', 'R', 'New rack'], ['Escape', 'Esc', 'Step away']] : []),
+    hints: () => (mode.on && mode.state !== 'roll' ? [['', 'A D', 'Aim'], ...(mode.lesson ? [] : [['KeyR', 'R', 'New rack']]), ['Escape', 'Esc', 'Step away']] : []),
     press() {
       if (!mode.on) begin()
       else if (mode.state === 'aim') [mode.state, mode.t] = ['load', 0]
@@ -161,9 +172,10 @@ export function billiardTable({ rooms, player, camera, held }) {
         mode.state = 'roll'
         mode.t = 0
       }
+      return true
     },
     key(k) {
-      if (k === 'KeyR' && mode.state !== 'roll') game.rack()
+      if (k === 'KeyR' && !mode.lesson && mode.state !== 'roll') game.rack()
     },
     leave,
     stop() {
@@ -174,6 +186,7 @@ export function billiardTable({ rooms, player, camera, held }) {
     },
     task() {
       const { s } = game
+      if (mode.lesson) return { title: 'One particle', goal: 'The cue ball is a cosmic ray. Hit the atom.', value: mode.state === 'roll' ? game.shower : '1', share: mode.state === 'load' ? mode.power : 0 }
       return { title: 'Billiards', goal: s.down ? `Potted ${s.down} of 15` : 'Look around to aim', value: s.shots, note: best ? 'Best ' + best : '', share: mode.state === 'load' ? mode.power : 0 }
     },
     update(dt) {

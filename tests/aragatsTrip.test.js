@@ -20,8 +20,8 @@ test('Leaving Aragats frees what was made there and keeps what Yerevan uses', ()
   assert.equal(mountain.children.length, 0)
 })
 test('The city never carries the mountain: its code loads on the way there', () => {
-  const heavy = /from '\.\/(aragats(Visit|World|Land|Ground|Station|People|Water|Map)|station(Rooms|Table|Array)|mushegh)\.js'/
-  const mountain = /^(aragats|station|mushegh|billiards)/
+  const heavy = /from '\.\/(aragats(Visit|World|Land|Ground|Station|People|Khash|Storm|Water|Map)|station(Rooms|Table|Array)|stormSky|mushegh)\.js'/
+  const mountain = /^(aragats|station|storm|mushegh|khashRun|billiards)/
   for (const name of readdirSync('src').filter((q) => q.endsWith('.js')))
     if (!mountain.test(name) || ['aragats.js', 'aragatsTaxi.js', 'aragatsRoad.js', 'aragatsFree.js'].includes(name))
       assert.doesNotMatch(readFileSync('src/' + name, 'utf8'), heavy, name)

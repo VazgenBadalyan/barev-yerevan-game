@@ -164,8 +164,9 @@ function sky(g, w, h) {
   g.fillRect(0, 0, w, h)
 }
 
-// The map of all detectors on the wall.
-export function paintMap(g, w, h, ground) {
+// The map of all detectors, on the wall and, larger, in the hands of the player.
+// counts: what each one has seen. mark: [x, z] of a cross. The rest is always the same.
+export function paintMap(g, w, h, ground, { counts, mark, ring, dead } = {}) {
   const { x0, x1, z0, z1 } = sheet, X = (x) => ((x - x0) / (x1 - x0)) * w, Y = (z) => ((z - z0) / (z1 - z0)) * h, u = w / 1000
   g.fillStyle = '#eef0e6'
   g.fillRect(0, 0, w, h)
@@ -191,17 +192,46 @@ export function paintMap(g, w, h, ground) {
     for (const { ring: r } of ground.map.buildings) area(Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2], r[i * 2 + 1]]))
   }
   g.textAlign = 'center'
-  detectors.forEach(({ id, x, z }) => {
-    const s = 13 * u
-    g.fillStyle = '#a5382c'
+  const most = counts ? max(...counts, 1) : 1
+  detectors.forEach(({ id, x, z }, i) => {
+    const n = counts?.[i], share = n ? (Math.log10(n + 1) / Math.log10(most + 1)) ** 2 : 0, s = 13 * u
+    if (share) {
+      g.fillStyle = `rgba(226,60,34,${0.12 + share * 0.3})`
+      g.beginPath()
+      g.arc(X(x), Y(z), (18 + share * 42) * u, 0, 7)
+      g.fill()
+    }
+    g.fillStyle = dead === i ? '#2b2b2b' : '#a5382c'
     g.fillRect(X(x) - s, Y(z) - s, 2 * s, 2 * s)
     g.fillStyle = '#fff'
     g.font = `700 ${17 * u}px Inter, sans-serif`
     g.fillText(id, X(x), Y(z) + 6 * u)
+    if (n === undefined) return
+    g.fillStyle = '#1c2326'
+    g.font = `700 ${25 * u}px Inter, sans-serif`
+    g.fillText(n, X(x), Y(z) + 38 * u)
   })
+  if (ring) {
+    g.strokeStyle = '#1d6fd0'
+    g.lineWidth = 4 * u
+    g.beginPath()
+    g.arc(X(ring[0]), Y(ring[1]), ring[2] ? (ring[2] / (x1 - x0)) * w : 26 * u, 0, 7)
+    g.stroke()
+  }
+  if (mark) {
+    const [x, y] = [X(mark[0]), Y(mark[1])]
+    g.strokeStyle = '#111'
+    g.lineWidth = 4 * u
+    g.beginPath()
+    for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.moveTo(x + a * 9 * u, y + b * 9 * u), g.lineTo(x + a * 34 * u, y + b * 34 * u)
+    g.stroke()
+    g.beginPath()
+    g.arc(x, y, 22 * u, 0, 7)
+    g.stroke()
+  }
 }
 // One of the screens on the desk: counts for every minute.
-function trace(g, w, h, t = 0, k = 0) {
+function trace(g, w, h, t = 0, k = 0, values) {
   g.fillStyle = '#071410'
   g.fillRect(0, 0, w, h)
   g.strokeStyle = '#12352a'
@@ -212,8 +242,8 @@ function trace(g, w, h, t = 0, k = 0) {
   g.beginPath()
   const n = 90
   for (let i = 0; i < n; i++) {
-    const v = 0.2 + chance(i + floor(t * 2), k, 591) * 0.1
-    g.lineTo((i / (n - 1)) * w, h * (0.93 - v * 0.84))
+    const v = values ? (values[floor((i / n) * values.length)] ?? null) : 0.2 + chance(i + floor(t * 2), k, 591) * 0.1
+    if (v !== null) g.lineTo((i / (n - 1)) * w, h * (0.93 - v * 0.84))
   }
   g.stroke()
 }
@@ -583,7 +613,7 @@ export function stationRooms(phone, ground) {
       k.block('plain', frame(x, z0 + 0.42), [-0.27, 0.27, 0.86, 1.24, -0.03, 0.012], 0x202426)
       k.block('plain', frame(x, z0 + 0.4), [-0.03, 0.03, 0.77, 0.9, -0.02, 0.02], 0x202426)
       k.block('plain', frame(x, z0 + 0.42), [-0.12, 0.12, 0.77, 0.785, -0.09, 0.09], 0x202426)
-      const m = board(0.5, 0.33, 320, (g, w, h, t) => trace(g, w, h, t, i), true)
+      const m = board(0.5, 0.33, 320, (g, w, h, t, values) => trace(g, w, h, t, i, values), true)
       screens.push(m)
       put(m, x, 1.05, z0 + 0.437)
     }
@@ -676,10 +706,14 @@ export function indoors(phone, ground) {
   lamp(0, 5.3, -9.4, 0xeaf6ff, 9)
   lamp(7.1, 2.8, -7, 0xeef7ff, 13)
   lamp(0, 2.6, -1.1, 0xffe9c8, 4, 6)
-  for (const [m, color] of lamps) m.color.set(color)
-  for (const m of r.screens) m.material.color.setScalar(1.3)
-  r.clock.material.color.setScalar(1.5)
-  let drawn = -1
+  // A small lamp with its own battery.
+  const spare = new T.PointLight(0xff4a30, 0, 9, 1.6)
+  spare.position.set(0, 2.5, -5)
+  const spares = [spare, spare.clone(), spare.clone()]
+  spares[1].position.set(7.1, 2.6, -8)
+  spares[2].position.set(-6, 2.6, -5)
+  root.add(...spares)
+  let powered = true, level = 1, drawn = -1
 
   const people = []
   function person(look, serial, x, z, face, more) {
@@ -714,10 +748,31 @@ export function indoors(phone, ground) {
     },
     update(dt, t, p) {
       for (const q of people) {
-        const { body } = q, { pos, group, bones } = body, d = hypot(pos.x - p.x, pos.z + O - p.z)
-        const face = d < 4 ? atan2(p.x - pos.x, p.z - O - pos.z) : q.home
+        const { body } = q, { pos, group, bones } = body, to = q.goal, d = hypot(pos.x - p.x, pos.z + O - p.z)
+        let speed = 0, face = d < 4 ? atan2(p.x - pos.x, p.z - O - pos.z) : q.home
+        if (to?.length) {
+          const [x, z] = to[0], dx = x - pos.x, dz = z - pos.z, left = hypot(dx, dz)
+          if (left < 0.08) to.shift()
+          else {
+            speed = q.pace ?? 1.35
+            pos.x += (dx / left) * min(left, speed * dt)
+            pos.z += (dz / left) * min(left, speed * dt)
+            face = atan2(dx, dz)
+          }
+        }
         group.rotation.y += turnTo(group.rotation.y, face) * (1 - exp(-dt * 6))
-        body.move(dt, 0, 0, false, 0, false)
+        body.move(dt, speed, 0, false, 0, speed > 0)
+        // On the red sofa, with his hands around a glass.
+        if (q.pose === 'sofa') {
+          body.root.position.y = 0.6
+          for (const [s, f] of [['L', 1], ['R', -1]]) {
+            bones['UpperLeg_' + s].rotation.set(-1.5, 0.1 * f, 0)
+            bones['LowerLeg_' + s].rotation.set(1.42, 0, 0)
+            bones['UpperArm_' + s].rotation.set(-0.42, 0, -0.03 * f)
+            bones['LowerArm_' + s].rotation.set(-0.9, 0, -0.3 * f)
+          }
+          group.rotation.y = q.home
+        }
         if (q.wave > 0) {
           q.wave -= dt
           const up = min(1, q.wave * 3, (1.9 - q.wave) * 4)
@@ -748,7 +803,7 @@ export function indoors(phone, ground) {
   }
   const room = (x, z) => Object.entries(rooms).find(([, [x0, x1, z0, z1]]) => x > x0 - 0.2 && x < x1 + 0.2 && z - O > z0 - 0.2 && z - O < z1 + 0.2)?.[0]
   return {
-    ...r, crew,
+    ...r, crew, spares, day,
     land: { left: 0, count: 0 },
     ground: { height: (x, z) => floorAt(x, z - O), slope: () => [0, 0], open: () => true, offshore: () => -1e3, wayAt: () => null, snow: () => 0, hill: () => 0, stony: () => 0 },
     stones: { solid() {} },
@@ -761,12 +816,30 @@ export function indoors(phone, ground) {
       return solids.some(([x0, x1, z0, z1, top]) => top > y && x > x0 - 0.16 && x < x1 + 0.16 && q > z0 - 0.16 && q < z1 + 0.16) || (!room(x, z) && !(abs(x) < 4 && q > -6 && q < -2))
     },
     room,
-    update(p, t) {
-      // The screens move on twice a second.
-      const step = floor(t * 2)
-      if (step === drawn || room(p.x, p.z) !== 'counting') return
-      drawn = step
-      for (const m of r.screens) m.userData.paint(t)
+    power(on) {
+      powered = on
+    },
+    get powered() {
+      return powered
+    },
+    // flash: lightning in the windows. dusk: how dark the day is.
+    update(p, t, budget, dt = 0.016, dusk = 0, flash = 0) {
+      level = powered ? min(1, level + dt * (level < 0.5 ? 1.2 : 3)) : 0
+      // Tubes flicker before they burn.
+      const glow = level < 1 && level > 0.05 ? (sin(t * 71) > 0.2 - level ? level : 0.08) : level
+      for (const l of lights) l.intensity = l.userData.power * glow
+      for (const l of spares) l.intensity = powered ? 0 : 2.6 + 0.3 * sin(t * 5)
+      for (const [m, color] of lamps) m.color.set(color).multiplyScalar(0.06 + 0.94 * glow)
+      day.intensity = 1.35 * (1 - dusk * 0.62) * (powered ? 1 : 0.42) + flash * 2.6
+      // The screens move on twice a second. Without power they are black.
+      const step = floor(t * 2) + (powered ? 0 : 0.5)
+      if (step !== drawn && room(p.x, p.z) === 'counting') {
+        drawn = step
+        r.screens.forEach((m, i) => m.userData.paint(t, this.values?.[i]))
+      }
+      for (const m of r.screens) m.material.color.setScalar(powered ? 1.3 : 0)
+      r.clock.material.color.setScalar(powered ? 1.5 : 0)
+      for (const v of r.views) v.material.color.setScalar(1 + flash * 2.4)
     },
   }
 }

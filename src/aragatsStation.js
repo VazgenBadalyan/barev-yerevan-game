@@ -43,7 +43,7 @@ export function station(ground, scene) {
   const turned = (x, z, yaw, l, w) => ({ x, z, u: [cos(yaw), sin(yaw)], n: [-sin(yaw), cos(yaw)], l, w })
 
   // The front door of the main house, filled in when that house is built.
-  const entrance = {}
+  const entrance = {}, generator = {}
 
   restaurant()
   weather()
@@ -597,6 +597,7 @@ export function station(ground, scene) {
     k.block('plain', { ...o, o: at(1.35, 0, 0.6) }, [-0.2, 0.2, 0.7, 1.4, -0.09, 0.09], 0xb9bdba)
     k.block('plain', { ...o, o: at(1.35, 0, 0.6) }, [-0.03, 0.03, 0, 0.7, -0.03, 0.03], 0x4a4d4f)
     solid(0, square(turned(x, z, yaw, 1.7, 0.95)))
+    Object.assign(generator, { x, z, pipe: at(0.1, 3.1, 1.35) })
   }
   function aerial(r, Y) {
     for (const i of [-1.5, 0.4, 2]) {
@@ -670,5 +671,5 @@ export function station(ground, scene) {
       else if (best < r) visit(nx, nz, r - best, s)
     }
   }
-  return { solids, contact, entrance }
+  return { solids, contact, entrance, generator }
 }

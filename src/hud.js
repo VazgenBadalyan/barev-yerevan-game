@@ -73,7 +73,7 @@ export function objective(chapter, title, goal, type) {
   el('goal').textContent = hint(goal)
   el('missionIcon').innerHTML = el('markerIcon').innerHTML = icon(type)
 }
-export function marker(pos, target, heading) {
+export function marker(pos, target, heading, view = camera) {
   let node = el('marker')
   if (!target || dist(pos, target) < 2.65) {
     node.hidden = true
@@ -82,8 +82,8 @@ export function marker(pos, target, heading) {
   node.hidden = false
   let v = target.clone()
   v.y += 2.34
-  let behind = v.clone().sub(camera.position).dot(camera.getWorldDirection(V())) < 0
-  v.project(camera)
+  let behind = v.clone().sub(view.position).dot(view.getWorldDirection(V())) < 0
+  v.project(view)
   let x = (v.x * 0.5 + 0.5) * innerWidth,
     y = (0.5 - 0.5 * v.y) * innerHeight
   let a = Math.atan2(target.x - pos.x, pos.z - target.z) - heading

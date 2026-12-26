@@ -29,7 +29,7 @@ export function aragatsTrip(options) {
   const self = {
     // Somebody is about to go there: a taxi is on its way.
     prepare: () => fetchCode().catch(() => {}),
-    async begin(byTaxi = false) {
+    async begin(byTaxi = false, mission = null) {
       if (trip) return
       const mine = (trip = {})
       showCard()
@@ -40,7 +40,7 @@ export function aragatsTrip(options) {
         const next = aragatsVisit({ ...options, leave: self.leave })
         hideCard()
         visit = next
-        await visit.begin(byTaxi)
+        await visit.begin(byTaxi, mission)
       } catch (error) {
         console.error(error)
         if (trip !== mine || !card) return

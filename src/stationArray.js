@@ -1,4 +1,4 @@
-// The red detector boxes around the station.
+// The red detector boxes around the station, and what a shower leaves in them.
 // Where each box stands is an estimate. No pictures here, so tests can use it.
 export const detectors = [
   [-206, 140], [-200, 178], [-214, 186], [-228, 128], [-150, 118], [-110, 158], [-98, 172], [-240, 186],

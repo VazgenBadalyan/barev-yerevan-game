@@ -108,7 +108,7 @@ export function billiards() {
       for (rest = min(rest + dt, 0.1); rest >= h; rest -= h) tick(events)
       return events
     },
-    // How many balls have been hit.
+    // How many balls one particle has set in motion.
     get shower() {
       return balls.filter((b) => b !== cue && b.moved).length
     },

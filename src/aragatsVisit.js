@@ -3,10 +3,12 @@ import * as T from 'three'
 import { camera as cityCamera, clamp, damp, models, phone, renderer, scene as city } from './engine.js'
 import { delta, vehicle } from './actors.js'
 import { crowdReply } from './crowdReply.js'
-import { key as keyCap } from './hud.js'
+import { icon, key as keyCap, marker } from './hud.js'
 import { carDeck } from './impacts.js'
 import { knockPerson, shoved } from './knocked.js'
 import { aragatsWater } from './aragatsWater.js'
+import { aragatsKhash } from './aragatsKhash.js'
+import { aragatsStorm } from './aragatsStorm.js'
 import { aragatsMap } from './aragatsMap.js'
 import { O, indoors } from './stationRooms.js'
 import { billiardTable } from './stationTable.js'
@@ -25,7 +27,7 @@ const file = 'map/aragats.json'
 let car, cab
 
 // focus, input and showAim are the city's own: one pistol, one way to aim it.
-export function aragatsVisit({ player, held: steer, leave, clear, focus, input, showAim }) {
+export function aragatsVisit({ player, held: steer, leave, clear, focus, input, showAim, record, begun }) {
   const held = (...codes) => +steer(...codes)
   const ui = document.createElement('section')
   ui.id = 'aragats'
@@ -38,18 +40,18 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     <p class="note" role="status"></p>
     <div class="crowdReply" hidden><b></b><span></span></div>
     <footer></footer>
+    <div class="flash"></div>
     <div class="veil"></div>
     <div class="sheet" hidden></div>`
   document.body.append(ui)
   const $ = (s) => ui.querySelector(s)
   const hud = document.getElementById('hud')
   const camera = new T.PerspectiveCamera(56, 1, 0.12, 17000)
-  // What there is to do here. Each job brings its own prompt, card, keys and camera.
-  let jobs = [], mapOpen = false
+  let jobs = [], result = false, mapOpen = false, wish = null, panelKeys = null, panelGone = null
   // The rooms of the station are a second scene. stage is where you are now.
   let rooms, stage, portal = 0
   const inside = () => stage !== world, folk = () => (inside() ? rooms.crew : people)
-  // What the map needs to know: you are at the front door.
+  // What the map and the missions outside need to know: you are at the front door.
   const outside = () => (inside() ? world.buildings.entrance : p)
   let people, world, water, chart, state = '', home, driving = false, compiling = null
   const p = player.pos, velocity = new T.Vector3(), motion = new T.Vector3()
@@ -60,10 +62,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   let label = '', keys = '', note = '', noteTime = 0, been = false, leaving = 0, tilt = 0, failed = false
   // Parts of the city's own screen that come along: the radar with the name of the
   // place, the reticle and the water left.
-  const shared = ['miniarea', 'reticle', 'contact', 'charge', 'speed', 'prompt'].map((id) => document.getElementById(id))
+  const shared = ['miniarea', 'reticle', 'contact', 'charge', 'speed', 'marker', 'prompt'].map((id) => document.getElementById(id))
   const [, , flash] = shared, homes = shared.map((el) => [el.parentNode, el.nextSibling])
   const speedText = document.getElementById('speed')
-  const promptBox = document.getElementById('prompt')
+  const promptBox = document.getElementById('prompt'), pin = document.getElementById('markerIcon'), pinBefore = pin.innerHTML
   const placeName = document.getElementById('place'), areaName = document.getElementById('area'), mini = document.getElementById('mini')
   const replies = crowdReply(ui, camera)
   const aim = new T.Vector3(), eye = new T.Vector3()
@@ -73,9 +75,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     noteTime = seconds
     $('.note').textContent = text
   }
-  async function begin(byTaxi = false) {
+  async function begin(byTaxi = false, mission = null) {
     if (state) return
     state = 'loading'
+    wish = mission
     ride = byTaxi ? { t: 0, up: true } : null
     lane = null
     ui.classList.toggle('riding', byTaxi)
@@ -87,6 +90,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     ui.classList.add('waiting')
     header('Արագած', 'Aragats')
     ui.append(...shared)
+    pin.innerHTML = icon('flag')
     for (const el of shared.slice(1, 4)) el.hidden = true
     $('footer').innerHTML = ''
     keys = ''
@@ -105,6 +109,23 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
           cars: () => [car, cab],
           onSplash: (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
         })
+        const cardUp = (html) => {
+          input().reset()
+          $('.sheet').innerHTML = html
+          $('.sheet').hidden = false
+          result = true
+        }
+        // A page that a mission fills and steers by itself.
+        const panel = {
+          show(html, keys, gone) {
+            cardUp(html)
+            result = false
+            ;[panelKeys, panelGone] = [keys, gone]
+            return $('.sheet')
+          },
+          hide: () => closeMap(),
+        }
+        jobs = [aragatsKhash, aragatsStorm].map((job) => job({ world, people, player, camera, held, indoors: openRooms, panel, say, speak, card: cardUp, record, begun }))
         // People further up the track are prepared now, not when you first meet them.
         if (!renderer.getContext().isContextLost()) await (compiling = renderer.compileAsync(world.scene, camera))
       }
@@ -231,7 +252,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     putDown(cab.pos.x + cos(cabYaw) * 1.9, cab.pos.z + sin(cabYaw) * 1.9, cabYaw)
     player.group.visible = true
     chime()
-    say('Lake Kari. Your taxi waits here to take you home.', 6)
+    say(wish ? guides[wish][0] : 'Lake Kari. Your taxi waits here to take you home.', 6)
   }
   const byCab = () => !driving && !inside() && cab.group.visible && hypot(p.x - cab.pos.x, p.z - cab.pos.z) < 3.2
   function putDown(x, z, turn) {
@@ -242,6 +263,11 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     jump = air = 0
     player.group.rotation.y = PI - yaw
     aim.set(NaN, 0, 0)
+  }
+  // Who gives the mission you came for, and where to find them.
+  const guides = {
+    aragats: ['Hasmik cooks the khash. She stands by the red canopy at the restaurant.', 'While the khash is hot', 'Order khash from Hasmik by the red canopy', () => people.cook.body.pos],
+    storm: ['The physicist on duty waits in the cosmic ray station, across the lake.', 'Thunderstorm accelerator', 'Find Ashot in the cosmic ray station', () => ({ x: -5.6, z: -5.2, room: true })],
   }
   function openRooms() {
     if (!rooms) {
@@ -312,13 +338,18 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     state = ''
     closeMap()
     for (const job of jobs) job.stop()
-    if (world) stage = world
+    if (world) {
+      stage = world
+      world.weather.clear()
+    }
     replies.clear()
     water?.reset()
     for (const [i, el] of [...shared.entries()].reverse()) homes[i][0].insertBefore(el, homes[i][1])
     for (const el of shared.slice(1, 4)) el.hidden = true
     player.obj.visible = true
     speedText.innerHTML = promptBox.innerHTML = promptBox.dataset.text = ''
+    pin.innerHTML = pinBefore
+    marker(p, null)
     placeName.classList.remove('long')
     ui.hidden = true
     ui.classList.remove('waiting')
@@ -389,14 +420,21 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     }
   }
   const busy = () => jobs.find((job) => job.active), frozen = () => jobs.some((job) => job.frozen)
-  // The next step of what you are doing, or something to start.
+  // The next step of a mission here, or the start of one.
   function offer() {
-    if (!inside()) return
-    const now = busy()
-    for (const job of now ? [now] : jobs) {
-      const text = job.prompt(p)
+    const now = busy(), at = outside()
+    // A game of billiards fits into any mission.
+    for (const job of now ? [now, ...jobs.filter((job) => job.always && job !== now && !now.always)] : jobs) {
+      const text = job.always && !inside() ? null : job.prompt(job.indoors || job.always ? p : at, driving, inside())
       if (text) return { job, text }
     }
+  }
+  function choice(key) {
+    const job = busy(), place = job?.stand?.()
+    closeMap()
+    if (place) putDown(place.x, place.z, place.yaw)
+    if (key === 'Again') job.again()
+    else job?.stop()
   }
   // Words over somebody's head.
   const bubble = $('.crowdReply'), over = new T.Vector3()
@@ -502,8 +540,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     ui.classList.add('waiting')
   }
   function press(k) {
+    if (panelKeys) return panelKeys(k)
     if (state === 'loading' || failed) return k === 'Escape' && go()
     if (k === 'KeyP') return ui.classList.toggle('photo')
+    if (result) return k === 'Escape' || k === 'KeyE' || k === 'Enter' ? choice('Stay') : undefined
     if (k === 'KeyM' && state === 'here' && !frozen()) return $('.sheet').hidden ? openMap() : closeMap()
     if (k === 'Escape') {
       if (!$('.sheet').hidden) return closeMap()
@@ -516,7 +556,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     if (state === 'arriving' && k === 'KeyE') return stepOut()
     if (state !== 'here' || !$('.sheet').hidden) return
     if (portal > 0) return
-    if (frozen()) return void (k === 'KeyE' ? busy().press() : busy().key?.(k))
+    if (frozen()) return void (k === 'KeyE' ? busy().press(p, driving, inside()) : busy().key?.(k))
     if (inside() && ['KeyX', 'KeyC', 'KeyK'].includes(k)) return
     if (k === 'KeyX') {
       if (focus.held) input().reset()
@@ -533,7 +573,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     }
     if (k === 'KeyE') {
       const next = offer()
-      if (next) return next.job.press()
+      if (next) return next.job.press(next.job.indoors || next.job.always ? p : outside(), driving, inside())
       if (driving) return exit()
       const person = folk().near(p)
       if (!person && byDoor()) return crossDoor()
@@ -543,7 +583,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       if (!focus.aiming) return recover()
       if (focus.reload()) splashSound('pump')
     }
-    if (k === 'KeyT') return shuttle()
+    if (k === 'KeyT') {
+      if (busy()?.climbing) return say('No shortcut during a mission', 3)
+      return shuttle()
+    }
     if (k === 'Space' && !driving && air <= 0) {
       jump = 5.84
       air = 0.015
@@ -551,11 +594,13 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   }
   ui.onclick = (e) => {
     const b = e.target.closest('button')
-    if (!b?.dataset.key) return
+    if (panelKeys || !b?.dataset.key) return
     const { key } = b.dataset
+    if (key === 'Stay' || key === 'Again') return choice(key)
     if (!$('.sheet').hidden) closeMap()
     else if (key === 'KeyM') return openMap()
     if (key === 'Leave') return go()
+    if (key === 'Drop') return busy()?.stop()
     if (key !== 'KeyM') press(key)
     b.blur()
   }
@@ -565,18 +610,22 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     const { top } = world.ground, at = outside(), up = hypot(at.x - top.x, at.z - top.z) > 400, sheet = $('.sheet')
     sheet.innerHTML = `<article class="atlas"><div class="atlasHead"><div><small>ԱՐԱԳԱԾ &nbsp; / &nbsp; ՔԱՐՏԵԶ</small><h1>Mount Aragats</h1></div></div>
       <canvas width="1680" height="822" aria-label="Map of the climb"></canvas>
-      <div class="actions"><button class="primary" data-key="KeyM">Resume</button><button data-key="KeyT">${up ? 'To the peak' : 'To the lake'}</button><button data-key="Leave">Back to Yerevan</button></div>
+      <div class="actions"><button class="primary" data-key="KeyM">Resume</button>${busy() ? '<button data-key="Drop">Give up the mission</button>' : `<button data-key="KeyT">${up ? 'To the peak' : 'To the lake'}</button>`}<button data-key="Leave">Back to Yerevan</button></div>
       <footer class="credit">© OpenStreetMap contributors</footer></article>`
     sheet.hidden = false
     mapOpen = true
     quiet(true)
-    chart.large(sheet.querySelector('canvas'), { p: at, yaw: driving ? carYaw : yaw, car: driving ? null : car.pos, cab: cab.group.visible && cab.pos })
+    chart.large(sheet.querySelector('canvas'), { p: at, yaw: driving ? carYaw : yaw, car: driving ? null : car.pos, cab: cab.group.visible && cab.pos, goal: goal() })
   }
   function closeMap() {
     if (mapOpen) quiet(false, driving)
     mapOpen = false
     $('.sheet').hidden = true
     $('.sheet').innerHTML = ''
+    result = false
+    const gone = panelGone
+    panelKeys = panelGone = null
+    gone?.()
   }
   function turn(dx, dy) {
     if (state !== 'here' || !$('.sheet').hidden) return
@@ -667,8 +716,8 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     const [sx, sz] = stage.ground.slope(p.x, p.z)
     rise = moved > 0.3 ? (sx * velocity.x + sz * velocity.z) / hypot(velocity.x, velocity.z) : 0
     footSpeed = moved
-    if (inside()) soundscape(dt, moved, false, 0, !air, true)
-    else soundscape(dt, moved, false, max(0, 0.7 + world.ground.offshore(p.x, p.z) / 45) * 0.5 + 0.12, !air)
+    if (inside()) soundscape(dt, moved, false, world.weather.level * 0.5, !air, true)
+    else soundscape(dt, moved, false, max(0, 0.7 + world.ground.offshore(p.x, p.z) / 45) * 0.5 + 0.12 + world.weather.level * 1.4, !air)
   }
   // Aim, spray, and the stride with the pistol in hand.
   function shoot(dt, u, v) {
@@ -708,6 +757,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     car.group.rotation.y = PI - carYaw
     car.update(dt, carSpeed, -wheel, v * carSpeed < 0 || brake)
     const hard = max(r.crash, r.bump > 2.45 ? r.bump * 1.16 : 0)
+    if (r.crash) busy()?.crash?.(r.crash)
     if (hard) shake = max(shake, water.crash(new T.Vector3(car.pos.x + sin(carYaw) * 2, car.pos.y + 0.5, car.pos.z - cos(carYaw) * 2), hard))
     air = car.body.hang
     landing -= dt
@@ -803,7 +853,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       else walk(dt, u, v, shift)
       shoot(dt, u, v)
     } else velocity.set(0, 0, 0)
-    for (const job of jobs) job.update(dt)
+    for (const job of jobs) job.update(dt, job.indoors || job.always ? p : outside(), driving, inside())
     if (inside()) rooms.crew.update(dt, t, p)
     else {
       water.update(dt)
@@ -812,10 +862,32 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     }
     show(dt, driving)
   }
+  // Until you have started the mission you came for, the map shows who gives it.
+  const target = () => (busy() ? busy().goal : wish ? guides[wish][3]() : null)
+  const goal = () => (target()?.room ? world.buildings.entrance : target())
+  // The gold marker of the city, also through the front door of the station.
+  const sign = new T.Vector3()
+  function guide() {
+    const q = frozen() || focus.aiming || state !== 'here' ? null : target()
+    if (!q) return marker(p, null)
+    const { entrance } = world.buildings
+    const [x, z] = q.room ? (inside() ? [q.x, q.z + O] : [entrance.x, entrance.z]) : inside() ? [0, O - 0.4] : [q.x, q.z]
+    marker(p, sign.set(x, stage.ground.height(x, z), z), yaw + PI * rear, camera)
+  }
   let tasked = '', named = ''
   function task() {
-    const q = busy()?.task(), box = $('.task'), text = q ? [q.title, q.goal, q.value, q.note].join('|') : ''
+    const now = busy()
+    if (now?.id === wish) wish = null
+    const q = now ? now.task(p) : wish ? { title: guides[wish][1], goal: guides[wish][2], value: '', share: 0 } : null, box = $('.task'), text = q ? [q.title, q.goal, q.value, q.note, q.low].join('|') : ''
+    const step = q?.step ? `ԱՐԱԳԱԾ · Step ${q.step} of ${q.steps}` : 'ԱՐԱԳԱԾ', small = box.querySelector('small')
+    if (small.dataset.step !== step) {
+      small.dataset.step = small.textContent = step
+      // A new step: the card lights up once.
+      box.classList.remove('fresh')
+      if (q?.step) requestAnimationFrame(() => box.classList.add('fresh'))
+    }
     if (q) box.style.setProperty('--share', clamp(q.share, 0, 1))
+    $('.flash').style.opacity = now?.flash?.() || 0
     if (text === tasked) return
     tasked = text
     box.hidden = !q
@@ -824,6 +896,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     box.querySelector('.goal').textContent = q.goal + (q.note ? ' · ' + q.note : '')
     box.lastChild.textContent = q.value
     ui.style.setProperty('--below', box.offsetTop + box.offsetHeight + 10 + 'px')
+    box.classList.toggle('low', !!q.low)
   }
   function show(dt, inCar) {
     camera.aspect = cityCamera.aspect
@@ -834,7 +907,8 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     replies.update(dt)
     if (portal > 0) portal -= dt
     $('.veil').style.opacity = max(0, portal / 0.3)
-    if (inside()) rooms.update(p, t)
+    world.weather.update(dt, t, inside() ? eye.set(outside().x, 3, outside().z) : camera.position)
+    if (inside()) rooms.update(p, t, 0, dt, world.weather.level, world.weather.flash)
     else world.update(p, t, 3)
     const [hy, en] = where(), area = world.ground.altitude(outside().y).toLocaleString('en-US') + ' M   •   ' + hy.toUpperCase()
     // Compared in English: on the screen it may stand in another language.
@@ -845,13 +919,15 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     if (areaName.textContent !== area) areaName.textContent = area
     if (!driving && speedText.innerHTML) speedText.innerHTML = ''
     footer()
-    chart.radar(mini, { p: outside(), yaw: yaw + PI * rear, car: driving || inCar ? null : car.pos, cab: cab.group.visible && !inCar && cab.pos })
+    guide()
+    chart.radar(mini, { p: outside(), yaw: yaw + PI * rear, car: driving || inCar ? null : car.pos, cab: cab.group.visible && !inCar && cab.pos, goal: goal() })
     if (!been && !inside() && hypot(p.x - world.ground.top.x, p.z - world.ground.top.z) < 9) {
       been = true
       chime(true)
       say('You are on the southern peak. Look north into the crater.', 7)
     }
     renderer.render(stage.scene, camera)
+    for (const job of jobs) job.drawn?.()
   }
   return {
     begin, press, tick, turn, close, dispose,
