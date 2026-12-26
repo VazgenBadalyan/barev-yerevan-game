@@ -11,7 +11,7 @@ import { heartButton, liked } from './hearts.js'
 import { answers } from './answers.js'
 import { bigPhoto } from './bigPhoto.js'
 import { tally } from './counting.js'
-import { reach, tail } from './earshot.js'
+import { openOverPlayer, reach, tail } from './earshot.js'
 
 // One tap puts a first line in the bubble, said to one person like in a chat:
 // a wish or a memory. The shorter one comes first, so on a phone the next one peeks in.
@@ -42,7 +42,7 @@ const overHead = 2.15
 // Keep a last “)))” or emoji on the line of the word before it.
 const tie = (line) => line.replace(/ (?=\S{1,4}$)/u, '\u00a0')
 
-export function cityTalk({ hud, camera, markers, book, blocker, here, travel, halt, toast, chime, snap, siteAddress, touched }) {
+export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toast, chime, snap, siteAddress, touched }) {
   const bubble = sayBubble(camera, document.getElementById('wishMarkers'))
   const { root, find } = bubble
   const help = document.createElement('div')
@@ -384,12 +384,13 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       },
     })
     sharing(card, 'my message')
-    // Away from its place there is nothing to take a picture of.
-    find('[data-save]').hidden = !!aloft
-    // Taken once the bubble is open, so the picture has the place as it is now.
-    let frame = null
-    const taken = snap(now.pos).then((q) => (frame = q))
-    savePicture(() => frame && drawSheet(card, frame, photo && photo.complete && photo.naturalWidth ? photo : null), taken)
+    // Only capture the scene if the message's spot is in view.
+    if (aloft) find('[data-save]').hidden = true
+    else {
+      let frame = null
+      const taken = snap(now.pos).then((q) => (frame = q))
+      savePicture(() => frame && drawSheet(card, frame, photo && photo.complete && photo.naturalWidth ? photo : null), taken)
+    }
     ask(find('[data-remove]'), 'Delete it for good?', 'Delete', async () => {
       if (card.lock && city.on) await city.remove(card.id, card.lock)
       shelf.remove(card.id)
@@ -578,7 +579,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
       if (next && next.card.id === held) {
         // Out of sight from here, picked from the list: it opens over your own head.
         // One that was open in its place closes when the player turns away from it.
-        if (!next.here && !now) aloft = { x: p.x, z: p.z }
+        if (!now && openOverPlayer(next, camera)) aloft = { x: p.x, z: p.z }
         if (aloft ? Math.hypot(p.x - aloft.x, p.z - aloft.z) > tail : !next.here) next = null
       }
       if (!next) {
@@ -595,7 +596,9 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
         root.classList.toggle('far', far)
         if (!far) thread.near()
       }
-      put(aloft ? above : next.pos, innerWidth < 961 ? 150 : 76)
+      // On a landscape phone the centre above the hero is free below the first row.
+      const top = aloft && innerHeight <= 520 && touched() ? 56 : innerWidth < 961 ? 150 : 76
+      put(aloft ? above : next.pos, top)
     },
   }
 }

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hears, quietMessages } from '../src/earshot.js'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { hears, openOverPlayer, quietMessages } from '../src/earshot.js'
 
 test('a message around the player after loading stays an icon while they stand or look around', () => {
   const quiet = quietMessages()
@@ -37,4 +38,19 @@ test('a message that was clicked opens from any distance while its place is on t
   assert.equal(hears(20, { asked: true, seen: false }), true, 'nearby it waits')
   assert.equal(hears(20, { seen: true }), false, 'nobody asked')
   assert.deepEqual([hears(10, {}), hears(14, {}), hears(14, { open: true })], [true, false, true])
+})
+
+test('opening a saved message keeps the view and uses the player for off-screen pins, even nearby', () => {
+  const camera = new PerspectiveCamera(60, 1, 0.1, 500)
+  camera.position.set(3, 2, 4)
+  camera.updateMatrixWorld()
+  const behind = new Vector3(3, 2, 20)
+  const here = hears(16, { asked: true, seen: false })
+  assert.equal(openOverPlayer({ here, pos: behind }, camera), true)
+  assert.equal(openOverPlayer({ here, pos: new Vector3(18, 2, 0) }, camera), true)
+  assert.equal(openOverPlayer({ here: false, pos: new Vector3(3, 2, 164) }, camera), true)
+  assert.equal(openOverPlayer({ here: true, pos: new Vector3(3, 2, -42) }, camera), false)
+  assert.deepEqual(behind.toArray(), [3, 2, 20])
+  assert.deepEqual(camera.position.toArray(), [3, 2, 4])
+  assert.deepEqual(camera.quaternion.toArray(), [0, 0, 0, 1])
 })

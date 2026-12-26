@@ -10,6 +10,14 @@ export const reach = 5.5,
 export const hears = (walk, { asked, open, seen }) =>
   asked ? walk <= patience || seen : walk <= (open ? tail : earshot)
 
+// A nearby message can stay in earshot even behind the camera. When opening
+// one from the album, anchor it to the player if its pin is out of view.
+export function openOverPlayer({ here, pos }, camera) {
+  if (!here) return true
+  const { x, y, z } = pos.clone().project(camera)
+  return !(z >= 0 && z < 1 && Math.abs(x) <= 1 && Math.abs(y) <= 1)
+}
+
 // A message speaks when the player walks up to it. One that already hangs around the
 // player when the game first sees it, after loading above all, only shows its icon:
 // until they come right up to it, walk away and return, or ask for it by a tap.
