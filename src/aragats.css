@@ -272,6 +272,24 @@
     padding: 12px 16px;
   }
 }
+/* Long names of places leave the round map and the buttons their room. */
+#aragats #radar {
+  flex: none;
+}
+#aragats #place.long {
+  font-size: clamp(20px, 2.1vw, 42px);
+}
+@media (max-width: 670px) {
+  #aragats #place.long {
+    display: block;
+    max-width: calc(100vw - 130px);
+  }
+  #aragats #prompt {
+    bottom: 256px;
+    width: max-content;
+    max-width: 94%;
+  }
+}
 /* The same card as a mission in the city. */
 #aragats .task {
   position: absolute;
@@ -285,6 +303,10 @@
   padding: 15px 22px;
   border-radius: 11px;
   background: linear-gradient(108deg, #0b121df2, #101924c9 84%, #141b24ae);
+}
+/* Below the card, never on it. */
+#aragats:has(.task:not([hidden])) .note {
+  top: var(--below, 17%);
 }
 #aragats .task[hidden] {
   display: none;

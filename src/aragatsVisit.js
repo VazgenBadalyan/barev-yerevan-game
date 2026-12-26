@@ -319,6 +319,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     for (const el of shared.slice(1, 4)) el.hidden = true
     player.obj.visible = true
     speedText.innerHTML = promptBox.innerHTML = promptBox.dataset.text = ''
+    placeName.classList.remove('long')
     ui.hidden = true
     ui.classList.remove('waiting')
     hud.hidden = false
@@ -811,7 +812,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     }
     show(dt, driving)
   }
-  let tasked = ''
+  let tasked = '', named = ''
   function task() {
     const q = busy()?.task(), box = $('.task'), text = q ? [q.title, q.goal, q.value, q.note].join('|') : ''
     if (q) box.style.setProperty('--share', clamp(q.share, 0, 1))
@@ -822,6 +823,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     box.querySelector('strong').textContent = q.title
     box.querySelector('.goal').textContent = q.goal + (q.note ? ' · ' + q.note : '')
     box.lastChild.textContent = q.value
+    ui.style.setProperty('--below', box.offsetTop + box.offsetHeight + 10 + 'px')
   }
   function show(dt, inCar) {
     camera.aspect = cityCamera.aspect
@@ -835,7 +837,11 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     if (inside()) rooms.update(p, t)
     else world.update(p, t, 3)
     const [hy, en] = where(), area = world.ground.altitude(outside().y).toLocaleString('en-US') + ' M   •   ' + hy.toUpperCase()
-    if (placeName.textContent !== en) placeName.textContent = en
+    // Compared in English: on the screen it may stand in another language.
+    if (named !== en) {
+      placeName.textContent = named = en
+      placeName.classList.toggle('long', en.length > 15)
+    }
     if (areaName.textContent !== area) areaName.textContent = area
     if (!driving && speedText.innerHTML) speedText.innerHTML = ''
     footer()

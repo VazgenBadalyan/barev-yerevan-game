@@ -118,6 +118,11 @@ test('The houses stand on the ground, off the track, and nobody walks through a 
   assert.ok(triangles < 90000, `${triangles} triangles`)
   for (const id of Object.keys(names)) assert.ok(built.solids.some((s) => s.id === +id), names[id][0])
   for (const [x, z] of ground.track.line) built.contact(x, z, 1.4, (a, b, depth, s) => assert.fail(`house ${s.id} on the track at ${x}, ${z}`))
+  // You go in and out through the house with the chimney, and nothing blocks its door.
+  const { x, z, yaw } = built.entrance, [u, w] = [Math.sin(yaw), -Math.cos(yaw)], behind = []
+  built.contact(x - u * 3, z - w * 3, 0.3, (a, b, depth, s) => behind.push(s.id))
+  assert.ok(behind.includes(187998808), 'the main house of the station')
+  for (const d of [0, 2, 4]) built.contact(x + u * d, z + w * d, 0.4, () => assert.fail('the front door is blocked'))
   // Walk straight at the restaurant from the lake.
   const p = { x: 5, y: 0, z: -64 }, v = { x: 4, z: 0 }
   for (let i = 0; i < 400; i++) {

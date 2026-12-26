@@ -364,7 +364,7 @@ export function station(ground, scene) {
         k.tube('plain', [p[0], Y - 0.1, p[1]], peak, 0.1, 5, 0xc3cbce)
       })
     }
-    // The main house: two storeys of brown stone and an arched window over the door.
+    // The house by the lake: two storeys of brown stone and a wide arched window.
     {
       const id = 187998809
       solid(id, rings[id])
@@ -380,7 +380,6 @@ export function station(ground, scene) {
       for (const s of [a, b]) for (const [e, n] of [[s.front, 6], [s.back, 6], [s.left, 4], [s.right, 4]]) {
         const lake = s === a && e.n[1] < -0.7
         h.row(e, n, top - 2.9, 0.85, 1.6)
-        // The front door needs room in the middle of its side.
         if (e === a.right) for (const t of [0.09, 0.3, 0.7, 0.91]) h.window(e, e.long * t, f.y + 1, 0.85, 1.5)
         else if (!lake) h.row(e, n, f.y + 1, 0.85, 1.5)
         else {
@@ -389,19 +388,22 @@ export function station(ground, scene) {
         }
       }
       aerial(near, top + 2.8)
-      frontDoor(a.right, f.y)
+      h.door(a.right, a.right.long / 2, f.y, 1.1, 2.2)
     }
     diesel(-166, 138, 0.28)
-    // Its neighbour with the boiler house and the rusty chimney.
+    // The main house of the station: eleven windows wide, with a rusty chimney.
     {
       const id = 187998808
       solid(id, rings[id])
       const r = oblong([[-195.3, 157.8], [-158.6, 167], [-155.2, 154.9], [-192.8, 146.5]]), f = floor(rings[id]), top = f.y + 6.4
       const s = h.house(r, f.low, top, basalt)
       h.roof(r, top, 2.8, { color: tin })
-      for (const e of [s.front, s.back]) for (const Y of [f.y + 1, top - 2.6]) h.row(e, 11, Y, 0.95, 1.5)
+      for (const e of [s.front, s.back]) h.row(e, 11, top - 2.6, 0.95, 1.5)
+      h.row(s.front, 11, f.y + 1, 0.95, 1.5)
+      // The front door and its plate take the place of two windows.
+      for (let i = 0; i < 11; i++) if (i !== 5 && i !== 6) h.window(s.back, (s.back.long * (i + 0.5)) / 11, f.y + 1, 0.95, 1.5)
       for (const e of [s.left, s.right]) h.row(e, 3, top - 2.6, 0.95, 1.5)
-      h.door(s.back, s.back.long * 0.55, f.y, 1.1, 2.2)
+      frontDoor(s.back, (s.back.long * 6) / 11, f.y)
       const p = h.point(r, 13, f.y - 0.5, 8.6)
       p[1] = y(p[0], p[2]) - 0.5
       k.tube('plain', p, [p[0], p[1] + 16.5, p[2]], 0.55, 12, rust, true)
@@ -537,8 +539,8 @@ export function station(ground, scene) {
     wires([-62, 262, 24], [-20, 372, 24], 2.6)
   }
   // Two leaves of old wood with patterned glass, a step and the plaque beside them.
-  function frontDoor(e, Y) {
-    const m = e.long / 2, o = { ...e, o: [e.o[0], Y, e.o[2]] }, out = (d) => [e.o[0] + e.u[0] * m + e.n[0] * d, e.o[2] + e.u[1] * m + e.n[1] * d]
+  function frontDoor(e, m, Y) {
+    const o = { ...e, o: [e.o[0], Y, e.o[2]] }, out = (d) => [e.o[0] + e.u[0] * m + e.n[0] * d, e.o[2] + e.u[1] * m + e.n[1] * d]
     k.block('plain', o, [m - 1.2, m + 1.2, 0, 2.45, 0, 0.05], 0x4b3a2e)
     for (const s of [-1, 1]) {
       const at = (p, q) => (s > 0 ? [m + p, m + q] : [m - q, m - p])
