@@ -214,7 +214,7 @@ const bus = (long, wide, high, axles, doors, more = {}) => {
     top: [[-n, high - 0.12], [-n + 0.12, high - 0.05], [n - 0.3, high - 0.05], [n, high - 0.16]],
     nose: [[0.3, 0.05], [0.6, 0.0], [1.0, 0.0], [1.9, 0.07], [high, 0.22]], tail: [[0.3, 0.05], [0.8, 0.0], [2.2, 0.02], [high, 0.08]],
     front: [0.32, 2.6], rear: [0.22, 2.8], plate: [0.52, 0.64],
-    lamp: [0.78, 0.2, 0.62, 0.8, 0.66, 0.94], rearLamp: [w0(wide) - 0.2, 0.06, 0.9, 1.3],
+    lamp: [0.78, 0.2, 0.62, 0.8, 0.66, 0.94], rearLamp: [w0(wide) - 0.15, 0.21, 0.86, 1.32],
     // White between a coloured skirt and a coloured roof.
     two: [0.1, 0.9, 0xeceeec],
     bus: {

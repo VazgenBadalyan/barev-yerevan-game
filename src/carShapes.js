@@ -867,9 +867,10 @@ function busParts(kit) {
   const [hx, hz, h0, h1, h2, h3] = b.lamp
   patch([[F(hx), h0], [S(zn - hz), h2], [S(zn - hz), h3], [F(hx), h1]], { kind: head, rgb: 0xdfe5ea }, { d: L + 0.014, uv: (i, j) => [i, j] })
   const [tx, tz, t0, t1] = b.rearLamp
-  patch([[B(tx), t0], [S(-zn + tz), t0], [S(-zn + tz), t1], [B(tx), t1]], { kind: tail, rgb: 0x96121a }, { d: L + 0.014, uv: (i, j) => [i, j] })
+  patch([[B(tx), t0], [B(tx - tz), t0], [B(tx - tz), t1], [B(tx), t1]], { kind: tail, rgb: 0x96121a }, { d: L + 0.014, uv: (i, j) => [i, j] })
   if (!far) {
-    patch([[B(tx), t1 + 0.03], [S(-zn + tz), t1 + 0.03], [S(-zn + tz), t1 + 0.16], [B(tx), t1 + 0.16]], { kind: blink, rgb: 0xc9641c }, { d: L + 0.014, m: 1 })
+    patch([[B(tx), t1 + 0.02], [B(tx - tz), t1 + 0.02], [B(tx - tz), t1 + 0.17], [B(tx), t1 + 0.17]], { kind: blink, rgb: 0xc9641c }, { d: L + 0.014, m: 1 })
+    patch([[B(tx), t0 - 0.13], [B(tx - tz), t0 - 0.13], [B(tx - tz), t0 - 0.02], [B(tx), t0 - 0.02]], { kind: reverse, rgb: 0xb9bec2 }, { d: L + 0.014, m: 1 })
     patch([[S(zn - hz) + 0.03, h2 + 0.02], [S(zn - hz) + 0.17, h2 + 0.02], [S(zn - hz) + 0.17, h3 - 0.02], [S(zn - hz) + 0.03, h3 - 0.02]], { kind: blink, rgb: 0xd78a3a }, { d: L + 0.014, m: 1 })
     plates(kit)
     across(-1, w * 0.62, 0.78, q.rear[0] - 0.12, { kind: plain, rgb: 0x2a2c2e }, { d: L })
@@ -882,9 +883,16 @@ function busParts(kit) {
       // Seams of the flaps along the skirt.
       for (let z = zn - 2.6; z > -zn + 0.8; z -= 1.15) if (b.axles.every((a) => abs(a - z) > b.wheel + 0.16)) patch([[S(z) - 0.006, b.sill + 0.08], [S(z) + 0.006, b.sill + 0.08], [S(z) + 0.006, y0 - 0.08], [S(z) - 0.006, y0 - 0.08]], { kind: plain, rgb: 0x3a3d40 }, { n: 1, m: 2, d: 0.005 })
     }
-    for (const side of [1, -1]) {
-      s.box(side * (w + 0.13), sy1 - 0.42, zn - 0.02, 0.16, 0.42, 0.12, { kind: plain, rgb: 0x191a1c })
-      s.box(side * (w + 0.02), sy1 - 0.16, zn - 0.06, 0.26, 0.05, 0.06, { kind: plain, rgb: 0x191a1c })
+    for (const side of [1, -1]) busMirror(kit, side, sy1)
+    // Small orange lamps along the skirt, and two long wipers lying at the foot of the screen.
+    for (let z = zn - 1.9; z > -zn + 1; z -= 2.3) {
+      if (b.axles.some((a) => abs(a - z) < b.wheel + 0.2)) continue
+      const sides = q.doors.some(([a, c]) => z < a + 0.1 && z > c - 0.1) ? [1] : [1, -1]
+      patch([[S(z), 0.7], [S(z - 0.11), 0.7], [S(z - 0.11), 0.745], [S(z), 0.745]], { kind: blink, rgb: 0xc9641c }, { sides, d: L + 0.012, n: 1, m: 1 })
+    }
+    for (const [h, d, rgb] of [[0.026, 0.022, 0x0d0e0f], [0.009, 0.03, 0x34373a]]) {
+      const lift = (v) => sy0 + 0.05 + v * 0.11 + (0.026 - h) / 2
+      patch([[0.08, lift(0)], [end * 0.8, lift(1)], [end * 0.8, lift(1) + h], [0.08, lift(0) + h]], { kind: plain, rgb }, { d: L + d, n: fine ? 6 : 3, m: 1 })
     }
   }
   for (const [z, l, h, x = 0.8, rgb] of q.pods ?? []) {
@@ -923,6 +931,40 @@ function busParts(kit) {
         s.box(side * 0.28, 3.34, z + 0.1, 0.16, 0.3, 0.7, { kind: plain, rgb: 0x4a4d50 })
       }
     }
+  }
+}
+
+// The mirror of a bus hangs from an arm in front of the corner of its roof.
+function busMirror({ s, w, zn, fine }, side, top) {
+  const look = { kind: plain, rgb: 0x1b1c1e, crease: 0.4 },
+    N = fine ? 10 : 6
+  const x = side * (w + 0.1),
+    z = zn + 0.13,
+    y = top - 0.52,
+    mid = [x, y, z]
+  // The arm: up from the roof, forward and down into the housing.
+  const way = [[w - 0.2, top + 0.06, zn - 0.2], [w - 0.02, top + 0.1, zn + 0.02], [w + 0.08, top + 0.02, zn + 0.12], [w + 0.1, top - 0.3, zn + 0.13]]
+  const ring = (j, i) => {
+    const [px, py, pz] = way[j],
+      f = (i / 4) * 2 * PI,
+      k = j === 0 ? 0 : j === 3 ? 1 : 0.6
+    return [side * (px + cos(f) * 0.022), py + sin(f) * 0.022 * (1 - k), pz + sin(f) * 0.022 * k]
+  }
+  for (let j = 0; j < 3; j++) {
+    const at = [0, 1, 2].map((e) => (way[j][e] + way[j + 1][e]) / 2)
+    s.grid((i, k) => ring(j + k, i), 4, 1, { ...look, group: 'arm' + side }, [side * at[0], at[1], at[2]])
+  }
+  // The housing is round at its corners and thinner towards the front.
+  const at = (i, k) => {
+    const f = (i / N) * 2 * PI,
+      e = (v) => Math.sign(v) * abs(v) ** 0.45,
+      [size, d] = [[1, -0.05], [1.04, 0], [0.9, 0.055], [0.5, 0.085]][k]
+    return [x + e(cos(f)) * 0.115 * size, y + e(sin(f)) * 0.225 * (1 - (1 - size) * 0.5), z + d]
+  }
+  s.grid(at, N, 3, { ...look, group: 'mirror' + side }, mid)
+  for (let i = 1; i < N - 1; i++) {
+    s.face([at(0, 3), at(i, 3), at(i + 1, 3)], { ...look, group: 'mirror' + side }, mid)
+    s.face([at(0, 0), at(i, 0), at(i + 1, 0)], { group: 'mirrorglass' + side, kind: glass, rgb: 0x3a434b }, mid)
   }
 }
 

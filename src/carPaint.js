@@ -189,6 +189,56 @@ export function carSurface(table) {
          }
          return room;
        }
+       // The hall of a bus: windows opposite, two rows of seats with passengers, yellow
+       // poles along the aisle, a pale ceiling, and the driver behind the windscreen.
+       vec3 busRoom(vec3 at,vec3 ray,float own,float busy){
+         vec3 d=normalize(ray)+vec3(1e-4);
+         vec2 t=(vec2(d.x>0.?1.12:-1.12,d.y>0.?2.58:.55)-at.xy)/d.xy;
+         float way=min(t.x,t.y);
+         vec3 h=at+d*way;
+         vec3 day=mix(vec3(.24,.19,.145),vec3(.50,.58,.66),smoothstep(-.03,.20,d.y+.05*sin(h.z*1.7+own*9.)));
+         vec3 room=vec3(.030,.029,.028);
+         if(t.x<t.y)room=mix(vec3(.10,.10,.095),day,smoothstep(1.16,1.20,h.y)*(1.-smoothstep(2.28,2.32,h.y))*smoothstep(.030,.045,abs(fract(h.z/1.45)-.5)));
+         else if(d.y>0.)room=mix(vec3(.15,.145,.135),vec3(.42,.41,.38),1.-smoothstep(.07,.10,abs(abs(h.x)-.52)));
+         room=mix(room,vec3(.05),smoothstep(4.,11.,way));
+         for(int i=0;i<3;i++){
+           float x=i==1?.24*sign(at.x):(i==0?-.74:.74)*sign(at.x), s=(x-at.x)/d.x;
+           if(s<0.||s>way)continue;
+           vec3 p=at+d*s;
+           if(i==1){
+             float pole=1.-smoothstep(.012,.022,abs(fract(p.z/1.56+own)-.5)*1.56);
+             pole=max(pole,1.-smoothstep(.012,.022,abs(p.y-2.12)));
+             room=mix(room,vec3(.40,.27,.025),pole*step(.6,p.y)*(1.-smoothstep(3.,7.,s)));
+             continue;
+           }
+           float line=p.z*1.28+own+(i==0?.37:0.), row=floor(line), u=(fract(line)-.5)*.78;
+           float who=fract(sin(row*7.13+own*41.+float(i))*91.7), sits=step(.52,who);
+           float y=p.y-1.02;
+           // The back of the seat leans a little; then a head, shoulders and chest before it.
+           vec2 q=abs(vec2(u+.20+.12*y,y-.18))-vec2(.012,.32);
+           float seat=1.-smoothstep(.030,.045,length(max(q,0.)));
+           seat=max(seat,(1.-smoothstep(.20,.22,abs(u-.02)))*(1.-smoothstep(.05,.07,abs(y+.10))));
+           room=mix(room,vec3(.030,.040,.075),seat);
+           float tall=.62+.10*fract(who*37.);
+           vec2 f=vec2(u+.06,(y-tall)*.82);
+           float man=1.-smoothstep(.084,.098,length(f));
+           vec3 skin=mix(vec3(.17,.105,.075),mix(vec3(.018,.014,.012),vec3(.12,.115,.11),step(.8,fract(who*71.))),smoothstep(-.005,.012,f.y*.9-f.x*.8-.012));
+           room=mix(room,skin,man*sits);
+           vec2 b=abs(vec2(u+.05,y-tall+.40))-vec2(.05,.17);
+           float body=1.-smoothstep(.075,.095,length(max(b,0.)));
+           room=mix(room,mix(vec3(.030,.032,.040),mix(vec3(.13,.05,.045),vec3(.11,.12,.13),fract(who*17.)),step(.72,fract(who*53.))),body*sits);
+         }
+         if(busy>.5){
+           float s=(at.z-1.15-at.z)/d.z;
+           if(s>0.&&s<way){
+             vec2 q=at.xy+d.xy*s-vec2(.62,1.72);
+             float man=1.-smoothstep(.098,.112,length(q*vec2(1.08,.86)));
+             room=mix(room,vec3(.10,.065,.05),man);
+             room=mix(room,vec3(.10,.12,.16),1.-smoothstep(.96,1.04,length((q-vec2(0.,-.36))/vec2(.24,.26))));
+           }
+         }
+         return room;
+       }
        // Rims, from the middle (0) to the edge of the metal (1).
        vec4 carRim(vec2 p,int style,float blur){
          float r=length(p)/.655, a=atan(p.y,p.x)/6.2831853;
@@ -242,6 +292,7 @@ export function carSurface(table) {
               float high=fract(carOwn.w)*10.;
               tone*=.8;
               if(away<42.&&high<2.3&&carAt.y>high*.62)carGlow=carRoom(carAt,carRay,high,carNow.x)*mix(.46,.02,carNight)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
+              else if(away<42.&&high>2.4&&carAt.y>.9&&carAt.z>2.&&carUp.z>.3)carGlow=busRoom(carAt,carRay,own,1.)*mix(.40,.02,carNight)*(1.-smoothstep(30.,42.,away));
             }
             else if(kind==3){
               // Chrome shows more of the street than of itself.
@@ -324,7 +375,9 @@ export function carSurface(table) {
               // The tubes at the ceiling, darker towards the seats.
               vec3 room=vec3(.90,.82,.66)*(.16+.30*carUV.y+.55*smoothstep(.80,.86,carUV.y)*(1.-smoothstep(.93,.97,carUV.y)))*(1.-.88*who);
               carGlow=room*carNow.x*carNight*.9;
-              tone+=vec3(.05,.055,.055)*smoothstep(.35,.8,carUV.y)*(1.-who);
+              float inside=1.-smoothstep(34.,48.,away);
+              tone+=vec3(.05,.055,.055)*smoothstep(.35,.8,carUV.y)*(1.-who)*(1.-inside);
+              if(inside>0.&&carNight<1.)carGlow+=busRoom(carAt,carRay,own,0.)*.44*(1.-carNight)*inside*(1.-carFilm);
             }else if(kind==12){ tone=vec3(.006); carGlow=vec3(1.25,.50,.05)*smoothstep(.35,.8,ink.r)*(.75+.35*carNight); carGloss=.7; carRough=.2; carFilm=0.; }
             tone=mix(tone,vec3(.225,.190,.152),clamp(carFilm,0.,.9)*.8);
             // Less light comes under the doors.
