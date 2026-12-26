@@ -5,14 +5,14 @@
 import { bodies } from './carBodies.js'
 
 // Shares of a kind of car on the road.
-const saloons = [['benzE', 22], ['corolla', 14], ['camry', 13], ['elantra', 13], ['benzC', 12], ['prius', 8], ['lada07', 10], ['lada10', 8]]
+const saloons = [['benzE', 18], ['corolla', 12], ['camry', 20], ['elantra', 19], ['benzC', 9], ['prius', 7], ['lada07', 9], ['lada10', 6]]
 const hatches = [['astra', 60], ['tiida', 40]]
 const jeeps = [['cross', 58], ['prado', 42]]
 const taxis = [['corolla', 28], ['prius', 24], ['astra', 20], ['elantra', 16], ['tiida', 12]]
 // All of them together, for parked cars and passing traffic.
 export const everyday = [
-  ['benzE', 13], ['benzC', 7], ['astra', 12], ['corolla', 9], ['camry', 8], ['elantra', 9], ['tiida', 6], ['prius', 6],
-  ['cross', 10], ['prado', 6], ['lada07', 6], ['lada10', 4], ['niva', 3], ['caddy', 2], ['gazelle', 2], ['transit', 2],
+  ['benzE', 11], ['benzC', 6], ['astra', 9], ['corolla', 8], ['camry', 12], ['elantra', 12], ['tiida', 5], ['prius', 5],
+  ['cross', 13], ['prado', 8], ['lada07', 6], ['lada10', 4], ['niva', 3], ['caddy', 2], ['gazelle', 2], ['transit', 2],
 ]
 // Colours of the paint as sRGB.
 const usual = [

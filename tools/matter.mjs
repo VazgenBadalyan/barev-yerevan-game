@@ -5,7 +5,7 @@
 // which way the surface leans, right and up, so that the sun can model it.
 // The colour is left out: the walls keep the paint of the survey.
 // Photographs, all CC0: Poly Haven (rock_surface, granular_concrete, yellow_plaster,
-// grey_plaster_02, rough_concrete, asphalt_floor, asphalt_04), ambientCG (Travertine009).
+// grey_plaster_02, rough_concrete, asphalt_02: public/textures/asphalt_02.jpg), ambientCG (Travertine009).
 import sharp from 'sharp'
 
 const from = process.argv[2] ?? '.',
@@ -111,6 +111,24 @@ const mix = (parts) => {
 }
 const dark = (deep, k) => deep.map((d) => 1 - k * d)
 
+// The photographed road has long cracks, which would come back every few metres. They are
+// covered with sound asphalt from elsewhere in the picture; the shader draws its own.
+function heal(a) {
+  const soft = blur(a, 3), wide = blur(a, 40), bad = new Float32Array(n * n)
+  for (let i = 0; i < n * n; i++) bad[i] = soft[i] < 0.70 * wide[i] ? 1 : 0
+  const near = blur(bad, 5).map((x) => Math.min(1, Math.max(0, x * 9 - 0.25)))
+  const out = a.slice()
+  const ways = [[211, 97], [-173, 260], [390, -140], [-330, -310], [120, 480], [500, 333]]
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const i = y * n + x
+      if (!near[i]) continue
+      const k = ways.map(([u, v]) => wrap(y + v) * n + wrap(x + u)).reduce((p, q) => (near[q] < near[p] ? q : p))
+      out[i] = a[i] * (1 - near[i]) + ((a[k] * wide[i]) / wide[k]) * near[i]
+    }
+  return level(out)
+}
+const road = even(heal(await light('asphalt_02-diff.jpg')), 90, 0.25)
 const holes = pores(6400, 1.3, 13), pits = pores(1500, 1.4, 11, 0.42)
 const sand = await light('granular_concrete-diff.jpg'), sandLean = await lean('granular_concrete-nor_gl.jpg')
 const layers = [
@@ -137,11 +155,9 @@ const layers = [
     { l: even(await light('rough_concrete-diff.jpg'), 90, 0.4), power: 1.3, lean: await lean('rough_concrete-nor_gl.jpg'), slope: 1.3 },
     { l: sand, power: 0.5 },
   ]),
-  // 5 asphalt, 2.3 m
-  mix([
-    { l: even(await light('asphalt_floor-diff.jpg'), 100, 0.2), power: 1, lean: await lean('asphalt_floor-nor_gl.jpg'), slope: 1 },
-    { l: even(await light('asphalt_04-diff.jpg'), 130, 0.3), power: 0.7 },
-  ]),
+  // 5 asphalt, 5.2 m: even tar with pale stones. Those are up to four times as light as
+  // the tar, so the picture holds 0.55 of the contrast and the shader gives it back.
+  mix([{ l: road, power: 0.55, lean: slopes(blur(road, 1), -0.45) }]),
 ]
 const data = Buffer.alloc(n * n * 3 * layers.length)
 layers.forEach(({ l, u, v }, k) => {

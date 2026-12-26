@@ -71,12 +71,18 @@ export const asphaltGLSL = matterGLSL + `
  vec3 asphaltColor(float tone, vec2 p, vec4 fine, vec4 wide, vec4 calm){
    mat2 turned=mat2(.8,.6,-.6,.8);
    vec2 dx=dFdx(p), dy=dFdy(p);
-   vec3 stones=matterAt(5.,p,dx,dy,2.3), broad=matterAt(5.,turned*p,turned*dx,turned*dy,7.7);
+   // The stones are drawn larger than life: at their true size they are mere noise to
+   // somebody who walks. And a little sharper than the card would choose by itself.
+   vec3 stones=matterAt(5.,p,dx*.8,dy*.8,5.2), broad=matterAt(5.,turned*p,turned*dx,turned*dy,9.1);
    float worn=.5*wide.g+.5*calm.a;
    float age=1.+.30*(calm.g-.46)+.30*(wide.a-.53)+.12*(wide.g-.46)+.06*(fine.g-.46);
-   roadLean=stones.gb*(.75-.35*worn);
+   roadLean=stones.gb*(.30-.12*worn);
    roadGloss=.14+.16*smoothstep(.45,.75,worn);
-   return asphaltTint*(.65*tone*age*mix(1.,stones.r,1.05)*mix(1.,broad.r,.42));
+   // Dark tar, and pale stones in it, some a little brown and some a little blue.
+   // The picture holds 0.55 of the contrast, see tools/matter.mjs.
+   float body=max(.12,1.+(stones.r-1.)/.55), chip=smoothstep(1.2,2.,body);
+   vec3 hue=mix(vec3(1.22,1.06,.84),vec3(1.,1.07,1.18),smoothstep(.35,.65,fine.r));
+   return asphaltTint*mix(vec3(1.),hue,chip)*(.54*tone*age*body*mix(1.,broad.r,.38));
  }
  // How dark the cracks are here, 0 to 1. "old" says how many there are, px is
  // the size of a pixel in metres. Few places show the net of small ones.
@@ -94,7 +100,7 @@ export const asphaltGLSL = matterGLSL + `
    // A crack begins and ends softly: it closes where the road is still good.
    float some=smoothstep(.70-.34*old,.92-.34*old,.40*calm.a+.60*wide.a);
    float net=smoothstep(.86-.20*old,1.-.20*old,.35*calm.g+.65*wide.g)*.5;
-   vec2 thin=vec2(.006,.005);
+   vec2 thin=vec2(.010,.007);
    vec2 line=(1.-smoothstep(thin*.5,thin*1.4+px,far))*min(vec2(1.),thin*1.5/px);
    return open*max(line.x*some*step(.3,luck.w),line.y*net);
  }
@@ -198,7 +204,7 @@ export const surfaceGLSL = `
    float px=max(length(gx),length(gy));
    float old=foot>.5?.28:smoothstep(.112,.182,tone);
    vec3 asphaltTone=asphaltColor(tone,gp,fine,wide,calm);
-   if(px<.05)asphaltTone*=1.-.34*crackShare(gp+foot*vec2(5.3,2.7),old,px,wide,calm);
+   if(px<.05)asphaltTone*=1.-.55*crackShare(gp+foot*vec2(5.3,2.7),old,px,wide,calm);
    surface+=roadShare*asphaltTone;
    lean+=roadShare*roadLean; gloss+=roadShare*roadGloss;
  }

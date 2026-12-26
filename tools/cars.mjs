@@ -34,7 +34,8 @@ const stuff = {
   tire: [plain, 0x1f2022], rim_paint: [metal, 0x8d9298], rim_machined: [metal, 0xc4c9ce], brake_disc: [metal, 0x6b6e72],
 }
 // Parts nobody sees from the street.
-const hidden = /interior|belts|steering_wheel$|steering_wheel_mesh|card_|caliper|bays|washer/
+// The bulbs behind the tail lamps stuck out below their glass; the shader draws the light.
+const hidden = /taillamp_internals|interior|belts|steering_wheel$|steering_wheel_mesh|card_|caliper|bays|washer/
 
 const cars = [
   { name: 'saloon', file: 'family-sedan1', faces: [15500, 4200, 760], wheel: [1500, 260] },
@@ -199,6 +200,94 @@ function keep(rows, list) {
   return { rows: out, index }
 }
 
+// ---------------------------------------------------------------- small parts
+
+// What the models lack at both ends of the car. Everything lies on the skin of the
+// body: "reach" looks from outside how far it comes at a place, front (1) or rear (-1).
+function dressing(parts, add) {
+  const skin = parts.filter((p) => p.what[0] !== plate && !/lens|glass/.test(p.name))
+  const reach = (x, y, end) => {
+    let best = null
+    for (const { P, index } of skin)
+      for (let k = 0; k < index.length; k += 3) {
+        const [a, b, c] = [P[index[k]], P[index[k + 1]], P[index[k + 2]]]
+        if (a[2] * end < 1.5) continue
+        const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if (Math.abs(d) < 1e-9) continue
+        const v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d,
+          w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d
+        if (v < 0 || w < 0 || v + w > 1) continue
+        const z = (a[2] + v * (b[2] - a[2]) + w * (c[2] - a[2])) * end
+        if (best == null || z > best) best = z
+      }
+    return best
+  }
+  const made = []
+  // A piece of skin from x0 to x1 and y0 to y1. "flat" pieces are one straight board,
+  // a "curtain" hangs upright behind openings.
+  const piece = (name, what, end, x0, x1, y0, y1, lift, { flat = false, curtain = false, nx = 1, ny = 1, round = false } = {}) => {
+    const P = [], N = [], index = []
+    const at = (i, j) => {
+      const s = (i / nx) * 2 - 1, h = (j / ny) * 2 - 1, k = round ? Math.sqrt(1 - (h * h) / 2) : 1, q = round ? Math.sqrt(1 - (s * s) / 2) : 1
+      return [(x0 + x1) / 2 + ((x1 - x0) / 2) * s * k, (y0 + y1) / 2 + ((y1 - y0) / 2) * h * q]
+    }
+    const far = (y) => Math.max(...[0, 0.25, 0.5, 0.75, 1].map((f) => reach(x0 + (x1 - x0) * f, y, end) ?? 0))
+    const low = flat && far(y0), high = flat && far(y1)
+    for (let j = 0; j <= ny; j++)
+      for (let i = 0; i <= nx; i++) {
+        const [x, y] = at(i, j), z = flat ? low + (high - low) * ((y - y0) / (y1 - y0)) : curtain ? Math.max(...Array.from({ length: 9 }, (_, k) => reach(x, y0 + ((y1 - y0) * k) / 8, end) ?? 0)) : reach(x, y, end)
+        if (z == null) throw new Error(`${name}: no skin at ${x.toFixed(2)} ${y.toFixed(2)}`)
+        P.push([x, y, (z + lift) * end])
+      }
+    const n = nx + 1
+    for (let j = 0; j <= ny; j++)
+      for (let i = 0; i <= nx; i++) {
+        const e = (u, v) => P[Math.min(ny, Math.max(0, j + v)) * n + Math.min(nx, Math.max(0, i + u))]
+        const a = e(1, 0).map((q, k) => q - e(-1, 0)[k]), b = e(0, 1).map((q, k) => q - e(0, -1)[k])
+        const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]].map((q) => q * end), l = Math.hypot(...c)
+        N.push(c.map((q) => q / l))
+      }
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const a = j * n + i, q = [a, a + 1, a + n + 1, a, a + n + 1, a + n]
+        index.push(...(end > 0 ? q : [q[0], q[2], q[1], q[3], q[5], q[4]]))
+      }
+    made.push({ name: 'dress_' + name, stuff: name, what, P, N, index })
+  }
+  add(piece)
+  return made
+}
+// A number plate in its black frame.
+const number = (piece, end, y, lift = 0.006) => {
+  piece('frame', [plain, 0x141516], end, -0.275, 0.275, y - 0.069, y + 0.069, lift, { flat: true })
+  piece('plate', [plate, 0xffffff], end, -0.26, 0.26, y - 0.056, y + 0.056, lift + 0.006, { flat: true })
+}
+const extras = {
+  saloon(piece) {
+    number(piece, -1, 0.83)
+    piece('strip', [metal, 0x8a8f95], -1, -0.44, 0.44, 0.925, 0.943, 0.007, { nx: 10 })
+    piece('badge', [metal, 0x9a9fa5], -1, -0.036, 0.036, 0.963, 1.017, 0.008, { nx: 6, ny: 6, round: true })
+    piece('badge', [metal, 0x33373c], -1, -0.024, 0.024, 0.972, 1.008, 0.011, { nx: 4, ny: 4, round: true })
+    // The bumper: a joint above it, a dark apron below, two reflectors, two exhausts.
+    piece('joint', [plain, seam], -1, -0.84, 0.84, 0.618, 0.625, 0.003, { nx: 20 })
+    piece('apron', [plain, dull], -1, -0.60, 0.60, 0.31, 0.43, 0.004, { nx: 14, ny: 2 })
+    for (const s of [1, -1]) {
+      const [a, b] = [0.58 * s, 0.78 * s].sort((p, q) => p - q), [c, d] = [0.34 * s, 0.52 * s].sort((p, q) => p - q)
+      piece('reflector', [tail, 0x8c1018], -1, a, b, 0.485, 0.512, 0.005, { nx: 4 })
+      piece('exhaust', [metal, chrome], -1, c, d, 0.325, 0.392, 0.009, { nx: 3 })
+      piece('exhaust', [plain, 0x050506], -1, c + 0.014, d - 0.014, 0.337, 0.380, 0.012, { nx: 3 })
+    }
+  },
+  jeep(piece) {
+    number(piece, -1, 0.86)
+    number(piece, 1, 0.56)
+    // One could look through the grille and the lamps to the other side of the street.
+    piece('behind', [plain, 0x0b0b0c], 1, -0.86, 0.86, 0.52, 0.99, -0.11, { curtain: true, nx: 16 })
+    for (const y of [0.655, 0.72, 0.785]) piece('slat', [metal, 0x8a8f95], 1, -0.4, 0.4, y - 0.007, y + 0.007, 0.005, { curtain: true, nx: 8 })
+    for (const s of [1, -1]) for (const x of [0.6, 0.7]) piece('bowl', [lamp, 0xcfd6de], 1, s * x - 0.034, s * x + 0.034, 0.858, 0.908, -0.012, { curtain: true, nx: 6, ny: 6, round: true })
+  },
+}
+
 // ---------------------------------------------------------------- the file
 
 const g = { asset: { version: '2.0', generator: 'tools/cars.mjs' }, extensionsUsed: ['EXT_meshopt_compression', 'KHR_mesh_quantization'], extensionsRequired: ['EXT_meshopt_compression', 'KHR_mesh_quantization'], scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], accessors: [], bufferViews: [], buffers: [] }
@@ -251,9 +340,12 @@ function add(name, { rows, index }, extras) {
 
 for (const car of cars) {
   const { body: parts, wheel, hubs } = gather(car.file)
-  const body = parts.filter((p) => !p.lining),
+  // The number of the saloon was low on its bumper, it goes to the lid.
+  if (car.name === 'saloon') for (const p of parts) if (p.name === 'plates') p.index = p.index.filter((_, k) => p.P[p.index[k - (k % 3)]][2] > 0)
+  const small = extras[car.name] ? dressing(parts.filter((p) => !p.lining), extras[car.name]) : []
+  const body = parts.filter((p) => !p.lining).concat(small.filter((p) => p.stuff === 'plate')),
     lining = simpler(weld(parts.filter((p) => p.lining), true), 900, 0.02, true)
-  const all = weld(body)
+  const all = weld([...body, ...small.filter((p) => p.stuff !== 'plate')])
   const radius = Math.max(...wheel.flatMap((p) => p.P.map((q) => Math.hypot(q[1] - hubs.FL.y, q[2] - hubs.FL.z))))
   const shell = body.filter((p) => p.what[0] === paint && !/mirror/.test(p.name)).flatMap((p) => p.P)
   const range = (q) => [Math.min(...shell.map((p) => p[q])), Math.max(...shell.map((p) => p[q]))]
@@ -266,8 +358,8 @@ for (const car of cars) {
   const large = weld(body.filter((p) => !/slats|bars|wiper|handle|mirror|belt_|trim|fin|repeater|rail|spoiler|jets|internals/.test(p.name) && !/gap|gloss|projector|reflector|chrome/.test(p.stuff)), true)
   // Panes and mirrors bend so little that a simpler one tears at its corners. They
   // keep every face nearby, the rest shares what is left.
-  const panes = weld(body.filter((p) => /^glass_|^mirror_/.test(p.name))),
-    others = weld(body.filter((p) => !/^glass_|^mirror_/.test(p.name)))
+  const panes = weld([...body.filter((p) => /^glass_|^mirror_|^dress_|^boot_body/.test(p.name)), ...small.filter((p) => p.stuff !== 'plate')]),
+    others = weld(body.filter((p) => !/^glass_|^mirror_|^dress_|^boot_body/.test(p.name)))
   const both = [simpler(others, car.faces[0] - (panes.index.length + lining.index.length) / 3, 0.004), panes, lining].reduce((sum, m) => ({
     rows: [...sum.rows, ...m.rows], index: [...sum.index, ...m.index.map((i) => i + sum.rows.length)],
   }))
