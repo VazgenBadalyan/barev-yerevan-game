@@ -133,6 +133,8 @@ import { inShahumyan, waterLevel } from './shahumyanPlan.js'
 import { penaltyGame } from './penaltyGame.js'
 import { lobbyCamera, platformAt, stations, metroApproach } from './metroPlan.js'
 import { metroRide } from './metroRide.js'
+import { aragatsTrip } from './aragats.js'
+import { aragatsTaxi } from './aragatsTaxi.js'
 import { metroStep, nearMetro } from './metroCourt.js'
 import { oldLane } from './kondHomes.js'
 import { bridgeSteer, bridgeFloor, parkTrunk, schoolFloor } from './khanjyanBridge.js'
@@ -760,6 +762,76 @@ export function game(world, home) {
     player,
     world,
   )
+  // The mountain is a scene of its own. Yerevan waits where you left it.
+  const aragats = aragatsTrip({
+    player,
+    held: heldOrPushed,
+    focus,
+    input: () => input,
+    showAim: showFocus,
+    leave: () => toast('Back in Yerevan', 3),
+    clear: () => {
+      keys.clear()
+      input.reset()
+      quality.reset()
+    },
+  })
+  function visitAragats() {
+    leaveStory()
+    arcade.finish()
+    home.resetVisit()
+    nav.select(null, '')
+    // From a car or a room you come back on your feet, on the square.
+    centreTravel({ ...cityPoint(8, -70), visit: true, yaw: 0.06, pitch: 0 })
+    aragats.begin()
+  }
+  const taxi = aragatsTaxi({
+    streets, garage,
+    floor: ground,
+    cars: contacts.cars,
+    say: toast,
+    guide: (q) => nav.select(q, q ? 'Taxi' : ''),
+  })
+  function callTaxi() {
+    leaveStory()
+    arcade.finish()
+    taxi.call(p)
+    aragats.prepare()
+  }
+  // By taxi you come back to the street where it picked you up.
+  function rideToAragats() {
+    nav.select(null, '')
+    home.resetVisit()
+    taxi.away()
+    aragats.begin(true)
+  }
+  // On the map Aragats lies past the edge, in the direction it really has.
+  function aragatsPin(panel) {
+    const b = document.createElement('button')
+    b.id = 'aragatsPin'
+    b.innerHTML = `<svg viewBox="0 0 64 34" aria-hidden="true"><path d="M1 33 18 9l5 5 6-11 7 9 6-5 21 26Z"/><path class="snow" d="m18 9 5 5 6-11 7 9 6-5 6 8-6-2-5 4-6-6-6 6-5-3-6 3Z"/></svg><span><b>Mount Aragats</b><small>↖ 60 km · Call a taxi</small></span>`
+    const go = () => {
+      showScene('')
+      callTaxi()
+    }
+    b.onclick = go
+    const corner = document.createElement('div')
+    corner.className = 'aragatsCorner'
+    corner.append(b)
+    panel.querySelector('#atlas').before(corner)
+    // Typing its name and Enter works as well, or picking it from the list. Leaving
+    // the field for another button is not a call.
+    const street = panel.querySelector('#street')
+    panel.querySelector('#roads').append(new Option('Mount Aragats', 'Mount Aragats'))
+    const typed = (e) => {
+      const chosen = e.type === 'keydown' ? e.key === 'Enter' : !e.inputType || e.inputType === 'insertReplacementText'
+      if (!chosen || !/^\s*(mount |mt\.? |լեռ |гора )?(aragats|արագած|арагац)\s*$/i.test(street.value)) return
+      e.stopImmediatePropagation()
+      go()
+    }
+    street.parentNode.addEventListener('keydown', typed, true)
+    street.parentNode.addEventListener('input', typed, true)
+  }
   const ensemble = conduct()
   let listening = false
   let westView = null
@@ -776,6 +848,7 @@ export function game(world, home) {
     kino.close()
     rail.close()
     metro.close()
+    aragats.close()
     concert.close()
     bike.close()
     assembly.close()
@@ -1140,6 +1213,7 @@ export function game(world, home) {
       ['U', 'Monument drive'],
       ['L', 'Lavash'],
       ['', 'Opera'],
+      ['A', 'Mount Aragats'],
     ]
     const buttons = destinations
       .map(
@@ -1183,7 +1257,8 @@ export function game(world, home) {
             nav.select(null, '')
             centreTravel()
           })
-        } else action(b.dataset.travel)
+        } else if (b.dataset.travel === 'KeyA') visitAragats()
+        else action(b.dataset.travel)
       }
   }
   const metroPin = document.createElement('div')
@@ -1347,6 +1422,7 @@ export function game(world, home) {
         driving,
       )
       travelBar(links)
+      aragatsPin(links)
       return
     }
     const map = name === 'map' || name === 'districts'
@@ -1793,6 +1869,7 @@ export function game(world, home) {
   }
   function interact() {
     if (speaker?.terrace || speaker?.counter) return conversation(null)
+    if (!driving && !speaker && taxi.ready(p)) return softly(rideToAragats)
     if (!driving && wishes.prompt && el('prompt').dataset.text === wishes.prompt) return wishes.read()
     if (coffeeShot) {
       coffeeShot = null
@@ -2186,6 +2263,7 @@ export function game(world, home) {
     }
   }
   function canAim() {
+    if (aragats.active) return aragats.canAim && !paused
     if (cake.active) return false
     if (ensemble.active || festival.active) return false
     if (
@@ -2203,6 +2281,7 @@ export function game(world, home) {
   let going = false
   function action(k) {
     if (metro.active && k !== 'KeyV') return metro.press(k)
+    if (aragats.active && k !== 'KeyV') return aragats.press(k)
     if (roofView) return roofView.action(k)
     if (feast) return feast.press(k)
     if (cake.active && k !== 'KeyV') return cake.press(k)
@@ -2363,7 +2442,7 @@ export function game(world, home) {
   el('missions').onclick = () => action('KeyJ')
   el('pause').onclick = () => (festival.active ? action('Escape') : showScene('pause'))
   el('travel').onclick = () => showScene('map')
-  el('radar').onclick = () => showScene('map')
+  el('radar').onclick = () => (aragats.active ? aragats.press('KeyM') : showScene('map'))
   el('sound').onclick = () => action('KeyV')
   addEventListener('keydown', (e) => {
     wake()
@@ -2414,6 +2493,7 @@ export function game(world, home) {
       if (mall.exhibit.active) return mall.exhibit.turn(dx, dy)
       if (kino.active) return kino.turn(dx, dy)
       if (metro.active) return metro.turn(dx, dy)
+      if (aragats.active) return aragats.turn(dx, dy)
       if (rail.active) return rail.turn(dx, dy)
       if (bike.active) return
       if (assembly.active) return assembly.turn(dx, dy)
@@ -2501,7 +2581,7 @@ export function game(world, home) {
     }
   }
   thumbStick(el('stick'), stick, { canRun: () => !driving })
-  const visits = [kino, rail, assembly]
+  const visits = [kino, rail, assembly, aragats]
   const indoorStick = roomStick(stick, visits)
   // Photo hides the buttons too. Without a keyboard, a tap brings them back.
   canvas.addEventListener('click', () => {
@@ -2533,6 +2613,7 @@ export function game(world, home) {
     let closest = null,
       best = 3.85
     for (const v of contacts.cars) {
+      if (v === taxi.car) continue
       const d = dist(v.pos, p)
       if (d >= best || Math.abs(v.pos.y - p.y) > 2.3 || v.body.clearance > 0.37 || !onMap(v.pos.x, v.pos.z))
         continue
@@ -3143,6 +3224,7 @@ export function game(world, home) {
     const invite = invitation()
     if(streetCrews.label && !driving) prompt = streetCrews.label
     if (invite) prompt = invite.prompt
+    if (!driving && taxi.ready(p)) prompt = 'Ride to Mount Aragats'
     // Not on the very first picture, before anybody took a step.
     begun ??= p.clone()
     fresh &&= !driving && dist(p, begun) < 2.5
@@ -3851,6 +3933,7 @@ export function game(world, home) {
   else if (arrival === 'cake') cake.start()
   else if (arrival === 'vardavar') festival.start()
   else if (arrival === 'metro') centreTravel(stations[2].door)
+  else if (arrival === 'aragats') visitAragats()
   else if (arrival === 'youthMetro') centreTravel(stations[1].door)
   else if (arrival === 'marshalMetro') centreTravel(stations[0].door)
   else if (arrival === 'sorriso') centreTravel(northDining.find((q) => q.title === 'SORRISO').walk.at(-1))
@@ -4199,6 +4282,7 @@ export function game(world, home) {
       show.active ||
       trip.active ||
       metro.active ||
+      aragats.active ||
       kino.active ||
       rail.active ||
       bike.active ||
@@ -4235,6 +4319,10 @@ export function game(world, home) {
     animateVotives(now * 0.001)
     flicker(now * 0.001)
     if (metro.active) return metro.tick(dt)
+    if (aragats.active) {
+      if (quality.sample(elapsed)) resize(quality)
+      return aragats.tick(dt)
+    }
     if (feast) return feast.tick(dt)
     streetCrews.tick(p,dt,t,!driving && !focus.aiming && !arcade.type && !speaker && !festival.active && !line.active && !coffeeShot && !photo && !air)
     boardYard.update(p,t,dt)
@@ -4346,6 +4434,7 @@ export function game(world, home) {
     arcade.update(dt, p, t, driving)
     people.update(dt, p, chaseFloor, contacts.returnSplash, driving || festival.active || !!speaker || !!arcade.type)
     cars.update(dt, p, driving ? car : null, garage, velocity)
+    taxi.update(dt, p)
     contacts.update(dt, p)
     tickShow(p, dt, driving)
     if (ensemble.active)
@@ -4508,6 +4597,8 @@ export function game(world, home) {
     window.test = {
       prep,
       metro,
+      aragats,
+      taxi,
       book,
       cake,
       wishes,
@@ -4583,6 +4674,7 @@ export function game(world, home) {
     doing(
       (line.active && 'ropeway') ||
         (metro.active && 'metro') ||
+        (aragats.active && 'Aragats') ||
         (kino.active && 'cinema') ||
         (rail.active && 'children’s railway') ||
         (bike.active && 'bike') ||

@@ -548,6 +548,19 @@ export function nardiSound(action, steps = 1) {
   if (action === 'win') chime(true)
 }
 
+// Phenolic balls: a dry, high click that grows with the hit. A pocket is a low knock.
+export function ballSound(strength, pocket = false) {
+  if (!ctx || !enabled) return
+  const g = Math.min(1, strength / 3) ** 0.7
+  if (pocket) {
+    tone(168, 0.13, 0.2, 'triangle', 0, 82)
+    tone(410, 0.05, 0.07, 'triangle', 0.05, 240)
+    return
+  }
+  tone(2350, 0.028, 0.16 * g, 'triangle', 0, 1500)
+  tone(3900, 0.016, 0.07 * g, 'sine', 0, 3100)
+}
+
 // Layer short resonant pops over filtered breath for the bite and the broth.
 export function mealSound(kind) {
   if (!ctx || !enabled) return

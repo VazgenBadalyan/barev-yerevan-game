@@ -412,3 +412,13 @@ The wedding uses excerpts from public folk dance performances in Yerevan. The mu
 - Ververi (`ververi.mp3`) follows Mayroke. The car plays four dance recordings from Cascade. The solo dhol performance remains on Yerevan FM and at the arena.
 
 The game includes the edited audio. To reproduce the edits with FFmpeg, run `node tools/wedding-score.mjs tamanyan.webm shoror.webm` for the two measured cuts. For the other ten tracks, place the originals linked above under their Wikimedia Commons filenames in a separate directory, then run `python3 tools/music-edits.py /path/to/originals`. The script checks the source hashes and applies the excerpt times, EQ, levels, fades and MP3 settings. Only the edited audio goes into the player.
+
+## Mount Aragats
+
+The lake, track, summits and building outlines in `public/map/aragats.json` are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Heights use [Mapzen elevation tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (Skadi). SRTM data courtesy of the U.S. Geological Survey. `tools/aragats.mjs` builds the file. The game shapes the shore, the building plots and the southern summit by hand.
+
+The houses are original geometry with textures drawn in code. Their looks follow photographs, which are not bundled: [Lake Kari](https://commons.wikimedia.org/wiki/File:Lake_Kari_13.jpg) for the restaurant, [the pyramid](https://commons.wikimedia.org/wiki/File:Aragats_Cosmic_Ray_Research_Station_3.jpg) and [the calorimeter](https://commons.wikimedia.org/wiki/File:Aragats_Cosmic_Ray_Research_Station_2.jpg) of the cosmic ray station, the [Cosmic Ray Division](http://crd.yerphi.am/Research_Stations) for its houses, and a [travel report](https://klimovs-travels.ru/georgioarmanitrip-armeniya-chast-1/) for the weather station. Back walls, instruments, power lines and the restaurant sign are estimates.
+
+Mushegh, Hasmik and the hikers use the CC0 models listed above and fictional lines.
+
+The hall and the rest room of the cosmic ray station follow videos of the real rooms, which are not bundled. Pictures, plots and murals on the walls are drawn in code. The counting room, the positions of the detectors and Ashot, the physicist on duty, are invented.

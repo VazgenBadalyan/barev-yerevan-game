@@ -1,0 +1,334 @@
+#aragats {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  color: white;
+  --gutter: clamp(12px, 2.4vw, 32px);
+}
+#aragats > :is(header, footer, .note:not(:empty)) {
+  position: absolute;
+  background: #101823e0;
+  border: 1px solid #ffffff23;
+  border-radius: 14px;
+}
+#aragats header {
+  top: var(--gutter);
+  left: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 12px 18px;
+}
+#aragats small {
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+#aragats h2 {
+  margin: 2px 0 0;
+  font: italic 800 clamp(21px, 2.6vw, 32px) / 1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+  text-transform: uppercase;
+}
+#aragats .height {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+#aragats .note {
+  margin: 0;
+  top: 17%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 86vw;
+  padding: 11px 17px;
+  font-weight: 700;
+}
+#aragats > footer {
+  bottom: var(--pad);
+  right: var(--pad);
+  width: max-content;
+  max-width: calc(100vw - 480px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 6px 8px;
+}
+#aragats > footer:empty {
+  display: none;
+}
+#aragats > footer :is(button, span) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+#aragats > footer button {
+  pointer-events: auto;
+  background: #ffffff16;
+}
+#aragats > footer button:hover {
+  background: #ffffff30;
+}
+#aragats > footer b {
+  min-width: 22px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--gold);
+  color: #101823;
+  text-align: center;
+}
+#aragats > footer span b {
+  background: #ffffff2b;
+  color: white;
+}
+#aragats.waiting {
+  background: linear-gradient(#27405c, #8ea7ba 70%, #6d6350);
+}
+#aragats.waiting > :is(#miniarea, #speed, footer) {
+  visibility: hidden;
+}
+#aragats > .back {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+}
+#aragats.photo > * {
+  visibility: hidden;
+}
+@media (pointer: coarse), (max-width: 670px) {
+  #aragats > footer .keys,
+  #aragats > footer b {
+    display: none;
+  }
+  #aragats > footer {
+    right: var(--gutter);
+    bottom: 20px;
+    max-width: calc(100% - 150px);
+  }
+  #aragats > footer button {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+}
+#aragats .road {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(620px, calc(100vw - 2 * var(--gutter)));
+  box-sizing: border-box;
+  padding: 20px 24px 16px;
+  background: #101823e8;
+  border: 1px solid #ffffff23;
+  border-radius: 18px;
+}
+#aragats .road[hidden] {
+  display: none;
+}
+#aragats .road h3 {
+  margin: 0 0 8px;
+  font: italic 800 25px / 1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+  text-transform: uppercase;
+}
+#aragats .road svg {
+  width: 100%;
+  height: auto;
+}
+#aragats .road .hill {
+  fill: #35594d;
+}
+#aragats .road .line {
+  fill: none;
+  stroke: #8fa79b;
+  stroke-width: 3;
+}
+#aragats .road circle {
+  fill: white;
+}
+#aragats .road .you {
+  fill: var(--gold);
+  stroke: #101823;
+  stroke-width: 3;
+}
+#aragats .road text {
+  fill: #ffffffd0;
+  font-size: 14px;
+  font-weight: 700;
+}
+#aragats .road p {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 3em;
+  margin: 10px 0 0;
+  line-height: 1.45;
+}
+#aragats .road p b {
+  flex: 0 0 auto;
+  min-width: 4.2em;
+  color: var(--gold);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+/* On the city map: Aragats lies to the north-west, past the edge. */
+.aragatsCorner {
+  position: relative;
+  z-index: 1;
+  height: 0;
+}
+#aragatsPin {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px 7px 9px;
+  text-align: left;
+  background: #101923ee;
+  border: 1px solid #ffcf6266;
+  border-radius: 11px;
+  color: white;
+}
+#aragatsPin:is(:hover, :focus-visible) {
+  background: #26394a;
+}
+#aragatsPin svg {
+  width: 50px;
+  fill: #8a7b70;
+}
+#aragatsPin .snow {
+  fill: white;
+}
+#aragatsPin span,
+#aragatsPin small {
+  display: block;
+}
+#aragatsPin small {
+  margin-top: 2px;
+  color: #ffcf62;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+/* The header is the title while the mountain loads. After that the radar names the place. */
+#aragats:not(.waiting) > header {
+  display: none;
+}
+#aragats #charge {
+  top: var(--gutter);
+}
+#aragats .sheet {
+  z-index: 5;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  background: #0b1119a8;
+}
+#aragats .sheet[hidden] {
+  display: none;
+}
+#aragats .atlas {
+  display: block;
+  width: min(920px, 95vw);
+  max-height: 96vh;
+  overflow: auto;
+  background: #101923f2;
+  border-radius: 18px;
+}
+#aragats .atlas canvas {
+  max-height: calc(94vh - 170px);
+  object-fit: cover;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid #ffffff20;
+}
+#aragats .atlas .actions {
+  margin-top: 14px;
+}
+#aragats #speed {
+  bottom: calc(var(--pad) + 66px);
+}
+@media (max-width: 1330px) {
+  #aragats #speed {
+    bottom: calc(var(--pad) + 108px);
+  }
+}
+@media (pointer: coarse), (max-width: 670px) {
+  #aragats #speed {
+    bottom: 154px;
+  }
+  #aragats .atlas {
+    padding: 12px 16px;
+  }
+}
+/* The same card as a mission in the city. */
+#aragats .task {
+  position: absolute;
+  left: var(--pad);
+  top: var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: auto;
+  max-width: 46vw;
+  padding: 15px 22px;
+  border-radius: 11px;
+  background: linear-gradient(108deg, #0b121df2, #101924c9 84%, #141b24ae);
+}
+#aragats .task[hidden] {
+  display: none;
+}
+#aragats .task strong {
+  display: block;
+  margin: 4px 0 6px;
+  font: italic 800 clamp(20px, 2.4vw, 30px) / 0.98 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+  text-transform: uppercase;
+}
+#aragats .task .goal {
+  font-size: 16px;
+  font-weight: 650;
+}
+#aragats.waiting > #prompt,
+#aragats.photo > #prompt,
+#aragats:has(.sheet:not([hidden])) > #prompt {
+  display: none;
+}
+#aragats .task i {
+  display: block;
+  height: 4px;
+  margin-top: 9px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold) calc(var(--share, 1) * 100%), #ffffff26 0);
+}
+#aragats .task > b {
+  font: italic 800 38px / 1 'Barlow Condensed', sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#aragats .veil {
+  position: absolute;
+  inset: 0;
+  background: #05070a;
+  opacity: 0;
+}
+@media (pointer: coarse), (max-width: 670px) {
+  #aragats .task {
+    padding: 10px 14px;
+    gap: 12px;
+    max-width: 66vw;
+  }
+  #aragats .task > b {
+    font-size: 27px;
+  }
+}
