@@ -28,6 +28,7 @@ async function city({ signIn = keys, who = {}, provider = {}, picture = jpeg(), 
     if (keyRequest(url)) return (provider.keys ?? await localIssuer()).keys()
     sent.push({ url, ...options, form: options.body ? Object.fromEntries(new URLSearchParams(options.body)) : null })
     if (/\/token$/.test(url)) {
+      if (provider.redirect) return Response.redirect('https://different.example/token', 307)
       const google = url.includes('googleapis')
       const claims = { iss: google ? 'https://accounts.google.com' : 'https://oauth.telegram.org', aud: google ? 'g-id' : 777, sub: '1', exp: clock.now / 1000 + 600, name: 'Ani Petrosyan', picture: google ? 'https://lh3.googleusercontent.com/a/ani=s96-c' : 'https://cdn4.telesco.pe/file/ani.jpg', ...who }
       return refuse ? Response.json({ error: 'invalid_grant' }, { status: 400 }) : Response.json({ id_token: await (provider.signer ?? await localIssuer()).sign(claims) })
@@ -81,6 +82,7 @@ test('Signing in asks only for a name and a photo, and keeps the way back closed
     assert.equal(status, 200)
     assert.deepEqual([body.name, body.via], ['Ani Petrosyan', name])
     const form = sent.findLast((q) => /\/token$/.test(q.url))
+    assert.equal(form.redirect, 'manual')
     assert.equal(form.form.code, 'c0de')
     assert.equal(form.form.redirect_uri, asked.redirect_uri)
     // The proof matches what was promised at the start.
@@ -434,4 +436,13 @@ test('A hidden thread hides photos and rejects hearts without blocking moderatio
   await admin('POST', first.id, { state: 'shown' })
   assert.equal((await http('GET', first.id + '/photo')).status, 200)
   assert.equal((await http('POST', first.id + '/heart', { me: own })).body.hearts, 1)
+})
+
+test('A redirect from a token endpoint stops the exchange before any further fetch', async () => {
+  for (const way of ['google', 'telegram']) {
+    const { sent, enter } = await city({ provider: { redirect: true } })
+    assert.ok((await enter(way)).error)
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].redirect, 'manual')
+  }
 })

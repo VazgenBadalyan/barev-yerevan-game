@@ -98,14 +98,16 @@ export function signDesk({ keys = {}, salt, now, ask = (...q) => fetch(...q) }) 
     let who
     try {
       const r = await ask(token, {
-        redirect: 'error',
+        // Workers support manual redirects. Never forward a code or secret to another URL.
+        redirect: 'manual',
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded', ...(basic ? { authorization: 'Basic ' + btoa(id + ':' + secret) } : {}) },
         body: form.toString(),
         signal: AbortSignal.timeout(10000),
       })
+      if (!r.ok) return null
       const { id_token } = Object(await r.json().catch(() => null))
-      if (!r.ok || typeof id_token !== 'string') return null
+      if (typeof id_token !== 'string') return null
       const { payload } = await jwtVerify(id_token, verify.get(name), {
         algorithms, issuer: from, currentDate: new Date(now()), requiredClaims: ['exp', 'aud', 'sub'],
       })
