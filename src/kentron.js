@@ -84,6 +84,8 @@ import { court } from './matenadaranPlan.js'
 import { plots } from './baghramyanPlan.js'
 import { gallery } from './tashir.js'
 import { paintLanes } from './roadMarkings.js'
+import { wornMarking } from './roadCondition.js'
+import { streetConditions, paintAsphaltRepairs, shapeAsphaltRepairs } from './asphaltRepairs.js'
 import { gardenPaving } from './gardens.js'
 import { clearGarden } from './gardenPlan.js'
 import { curbDetails } from './curbSites.js'
@@ -146,9 +148,7 @@ function trace(c, pts, closed = false) {
   for (const p of pts) c.lineTo(p.x, p.z)
   if (closed) c.closePath()
 }
-// Same seams across neighbouring tiles. Follow each stretch of the
-// mapped road, including its bends. Keep the repairs off the footway.
-function laneRepairs(c, pts) {
+function laneCovers(c, pts) {
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1],
       b = pts[i],
@@ -159,10 +159,6 @@ function laneRepairs(c, pts) {
     c.rotate(Math.atan2(b.z - a.z, b.x - a.x))
     const r = random(a.x + a.z)
     const side = r < 0.5 ? 1 : -1
-    c.fillStyle = '#68686b'
-    c.fillRect(l * 0.21, side * 1.65 - 0.57, l * (0.19 + r * 0.23), 1.057)
-    c.fillStyle = '#6a696e'
-    c.fillRect(0.9, -2.62, l - 1.64, 0.138)
     if (l > 8.4) {
       const x = l * (0.6 + 0.12 * r)
       c.fillStyle = '#4d4c4e'
@@ -182,10 +178,18 @@ function laneRepairs(c, pts) {
 // Rasterize continuous road surfaces in metre coordinates. Neighbouring tiles
 // cover identical margins. Near asphalt and pavement detail remain in world units.
 const border = 2
-function pavement(i, j, items, remote = false, maskOnly = false) {
+function pavement(i, j, items, condition, remote = false, maskOnly = false) {
   const x = i * size,
     z = j * size
   const crossings = streets.fixtures(i, j).filter((p) => p.kind === 'crossing')
+  const repairs = []
+  for (const road of items) {
+    if (road.type !== 'road' || (road.w < 5 && yardLane(road.pts))) continue
+    for (const repair of condition(road).repairs) {
+      if (repair.points.some((p) => p.x >= x - border && p.x <= x + size + border &&
+          p.z >= z - border && p.z <= z + size + border)) repairs.push(repair)
+    }
+  }
   const special = Math.hypot(x + size / 2 - centre.x, z + size / 2 - centre.z) < 265
   const [lateral, along] = avenueCoords({ x: x + size / 2, z: z + size / 2 })
   const north = Math.abs(lateral) < 148 && along > -155 && along < 654
@@ -616,31 +620,19 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
           trace(c, f.pts)
           const lane = f.en === 'Simeon Yerevantsi Street'
           c.lineWidth = (lane && offset < 1 ? f.w - 1.25 : f.w) + offset
-          c.strokeStyle =
-            f.en === 'Noragyugh Street'
-              ? offset === 0
-                ? '#706e6d'
-                : offset < 1
-                  ? '#777571'
-                  : '#a49c91'
-              : lane && offset === 0
-                ? '#77777a'
-                : lane || /^(Kond|Rustaveli)/.test(f.en)
-                  ? offset === 0
-                    ? '#93887a'
-                    : offset === 0.2
-                      ? '#73675b'
-                      : offset === 0.53
-                        ? '#a59986'
-                        : '#b2a392'
-                  : color
+          c.strokeStyle = color
+          if (offset === 0) c.strokeStyle = condition(f).color
+          else if (f.en === 'Noragyugh Street') c.strokeStyle = offset < 1 ? '#777571' : '#a49c91'
+          else if (lane || /^(Kond|Rustaveli)/.test(f.en))
+            c.strokeStyle = offset === 0.2 ? '#73675b' : offset === 0.53 ? '#a59986' : '#b2a392'
           c.stroke()
         }
     }
+    paintAsphaltRepairs(c, repairs, x - border, z - border, size + 2 * border)
     paintPushkinCourt(c, x + size / 2, z + size / 2, size / 2 + border)
     paintAramCourts(c, x + size / 2, z + size / 2, size / 2 + border)
     c.lineCap = 'butt'
-    for (const f of items) if (f.type === 'road' && f.en === 'Simeon Yerevantsi Street') laneRepairs(c, f.pts)
+    for (const f of items) if (f.type === 'road' && f.en === 'Simeon Yerevantsi Street') laneCovers(c, f.pts)
     for (const f of items)
       if (
         f.type === 'road' &&
@@ -650,7 +642,8 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         f.en !== 'Republic Square'
       ) {
         const pts = f.pts
-        paintLanes(c, f)
+        const paint = wornMarking(c, condition(f).wear)
+        paintLanes(c, f, paint)
         if (f.w < 9) continue
         for (let k = 0; k < pts.length - 1; k++) {
           const a = pts[k],
@@ -660,7 +653,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
           c.save()
           c.translate(a.x, a.z)
           c.rotate(Math.atan2(b.z - a.z, b.x - a.x))
-          c.fillStyle = '#e5ddc9'
+          c.fillStyle = paint ?? '#e5ddc9'
           const edge = f.w * 0.5
           for (const [node, t] of [
             [a, 7.4],
@@ -682,7 +675,8 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.save()
       c.translate(x, z)
       c.rotate(angle)
-      c.fillStyle = '#e2ddcf'
+      const street = streets.nearest(x, z)?.edge.street
+      c.fillStyle = (street && wornMarking(c, condition(street).wear)) ?? '#e2ddcf'
       for (let k = -value * 0.05 + 0.49; k < value * 0.05 - 0.43; k += 0.92) c.fillRect(-1.62, k, 3.24, 0.44)
       c.restore()
     }
@@ -902,6 +896,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       (border + uv.getX(n) * size) / (size + 2 * border),
       (border + uv.getY(n) * size) / (size + 2 * border),
     )
+  if (repairs.length) shapeAsphaltRepairs(geo, repairs, x, z, size, border)
   const plane = new T.Mesh(geo, m)
   plane.position.set(x + size / 2, -0.012, z + size / 2)
   plane.rotation.x = -Math.PI / 2
@@ -1987,9 +1982,11 @@ export async function centreWorld(pace) {
   await pace(0.98)
   const retail = shopBatches()
   const halos = streetHalos(scene)
+  const params = new URLSearchParams(location.search)
+  const condition = streetConditions(streets, params.get('roadWear'))
   const tiles = new Map(),
     pool = treePool()
-  let firstSquare = !new URLSearchParams(location.search).get('start')
+  let firstSquare = !params.get('start')
   let lastSmooth = smoothGraphics,
     lastX = Infinity,
     lastZ = Infinity,
@@ -2005,6 +2002,7 @@ export async function centreWorld(pace) {
       i,
       j,
       items.filter((f) => !raisedRoad(f)),
+      condition,
       remote,
     )
     group.add(ground)
@@ -2127,7 +2125,7 @@ export async function centreWorld(pace) {
       const { i, j, ground } = upgrade
       const previous = ground.material.map
       const items = streets.features(i, j).filter((f) => !raisedRoad(f))
-      ground.material.map = pavement(i, j, items, false, true)
+      ground.material.map = pavement(i, j, items, condition, false, true)
       upgrade.remote = false
       previous.dispose()
     }

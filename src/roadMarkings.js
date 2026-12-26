@@ -36,10 +36,10 @@ export function trafficLane(street, dir) {
   if (street.one) return m.min + m.span * (Math.floor(m.count / 2) + 0.5)
   return (m.min + m.span * (m.split + 0.5 * dir)) * dir
 }
-function arrow(c, mask) {
+function arrow(c, mask, paint) {
   c.lineWidth = 0.176
   c.lineJoin = 'round'
-  c.strokeStyle = c.fillStyle = '#eee9d6'
+  c.strokeStyle = c.fillStyle = paint ?? '#eee9d6'
   c.beginPath()
   c.moveTo(-1.79, 0)
   c.lineTo(0.309, 0)
@@ -80,7 +80,7 @@ function arrow(c, mask) {
   }
 }
 
-export function paintLanes(c, street) {
+export function paintLanes(c, street, paint) {
   const { pts, marking: m, w } = street
   const runs = []
   let total = 0
@@ -105,7 +105,7 @@ export function paintLanes(c, street) {
         const d = edge ? (k ? m.max - 0.21 : m.min + 0.21) : m.min + k * m.span
         c.setLineDash(edge || split ? [] : [2.81, 4.38])
         c.lineWidth = edge ? 0.116 : 0.158
-        c.strokeStyle = edge ? '#ddd6c9' : '#efe8d9'
+        c.strokeStyle = paint ?? (edge ? '#ddd6c9' : '#efe8d9')
         for (const extra of split && m.count >= 4 ? [-0.137, 0.137] : [0]) {
           c.beginPath()
           c.moveTo(left, d + extra)
@@ -134,7 +134,7 @@ export function paintLanes(c, street) {
       c.rotate(run.angle)
       c.translate(at - run.from, m.min + (lane + 0.5) * m.span)
       if (dir < 0) c.rotate(Math.PI)
-      arrow(c, mask)
+      arrow(c, mask, paint)
       c.restore()
     }
   }
