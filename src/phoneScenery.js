@@ -6,8 +6,8 @@ function prepare(object, moving) {
   if (!object.visible) return
   moving ||= object.userData.contactShadow || object.isSkinnedMesh
   if (moving) {
-    // These actors carry their own contact shadow. Keep their rigs out of
-    // the phone's sun map so it can update with the light every frame.
+    // These actors carry their own contact shadow. Leaving them in the
+    // cached sun map would leave a silhouette behind after they move.
     object.castShadow = false
   } else if (object.isLight || (object.isMesh && !object.isReflector)) {
     const bounds = object.geometry?.boundingSphere
@@ -17,17 +17,26 @@ function prepare(object, moving) {
   for (const child of object.children) prepare(child, moving)
 }
 
-// Shadow projection follows the sun every drawn frame. Only the scan for
-// streamed scenery and actors runs at a slower rate.
+// Drawing the sun's map is a second pass over the city, so a phone keeps one while
+// the sun moves less than the map can show. Travelling on asks for a new one. The
+// scan for newly streamed blocks and actors runs at a slower rate still.
+const sunLasts = 600
 export function phoneScenery(scene, sun, camera, now = () => performance.now(), shaded = () => 1) {
   sun.shadow.autoUpdate = false
   let last = -Infinity, x = 0, y = 0, z = 0
+  let drawn = -Infinity, dx = 0, dz = 0
   return (_renderer, _world, view) => {
     if (view !== camera) return
     sun.shadow.intensity = shaded()
-    sun.shadow.needsUpdate = sun.castShadow && sun.shadow.intensity > 0
     const time = now()
     const p = sun.target.position
+    if (sun.castShadow && sun.shadow.intensity > 0 &&
+        (time - drawn >= sunLasts || (dx - p.x) ** 2 + (dz - p.z) ** 2 >= 144)) {
+      drawn = time
+      dx = p.x
+      dz = p.z
+      sun.shadow.needsUpdate = true
+    }
     if (time - last < 2400 && (x - p.x) ** 2 + (z - p.z) ** 2 < 144 && Math.abs(y - p.y) < 5) return
     last = time
     x = p.x

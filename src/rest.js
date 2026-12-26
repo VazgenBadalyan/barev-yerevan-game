@@ -3,8 +3,6 @@
 export function restful(start = 0, phone = false) {
   const quiet = phone ? 5000 : 15000
   let touched = start,
-    unfocusedSince = null,
-    suspended = false,
     resting = false,
     next = 0
   return {
@@ -14,16 +12,11 @@ export function restful(start = 0, phone = false) {
     get resting() {
       return resting
     },
-    get suspended() {
-      return suspended
-    },
-    skip(now, focused, busy, sharp = false) {
+    skip(now, focused, busy) {
       if (busy) touched = now
-      const wasResting = resting || suspended
-      unfocusedSince = focused ? null : (unfocusedSince ?? now)
-      suspended = unfocusedSince !== null && now - unfocusedSince >= 4000
-      resting = !focused || (!sharp && now - touched > quiet)
-      if (suspended) return true
+      const wasResting = resting
+      // Next to another window the city goes on, only with fewer pictures.
+      resting = !focused || now - touched > quiet
       // Keep deadlines aligned across refresh rates, with no catch-up burst.
       const period = 1000 / (!focused || (phone && resting) ? 20 : phone || resting ? 30 : 60)
       if (wasResting && !resting) next = now

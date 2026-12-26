@@ -46,11 +46,7 @@ test('Smooth limits the actual pixel count at desktop and high DPI resolutions',
     assert.ok(pixelRatio(w, h, dpr, true, 0.87) < smooth)
   }
 })
-test('Auto caps render pixels more tightly than Sharp and reacts to repeated long stalls', () => {
-  const width = 1920, height = 1080
-  const pixels = (sharp) => width * height * pixelRatio(width, height, 2, false, 1, false, sharp) ** 2
-  assert.ok(pixels(false) <= 2073601)
-  assert.ok(pixels(true) > pixels(false))
+test('One long stall changes nothing, repeated ones lower the resolution', () => {
   const budget = frameBudget('Auto')
   assert.equal(budget.sample(500), false)
   for (let i = 0; i < 25; i++) budget.sample(500)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MeshStandardMaterial, PerspectiveCamera, Scene, ShaderLib, Vector3, WebGLRenderTarget } from 'three'
+import { PerspectiveCamera, Scene, ShaderLib, Vector3, WebGLRenderTarget } from 'three'
 import { CitySunShadows } from '../src/citySunShadows.js'
 
 test('City sun shadow cameras track subtexel movement and have current world matrices', () => {
@@ -34,17 +34,17 @@ test('Shadow maps prioritize the street and keep their coverage when quality cha
   assert.deepEqual(shadows.breaks, breaks)
 })
 
-test('Streamed materials share cascade uniforms without entering a retained material registry', () => {
+test('Every surface shares the same cascade uniforms, and rooms with one lamp are left alone', () => {
   const shadows = new CitySunShadows(new PerspectiveCamera(60, 1.6, 0.065, 1700), new Scene())
   const compile = () => {
-    const material = new MeshStandardMaterial()
     const shader = { ...ShaderLib.physical, uniforms: {} }
-    shadows.setupMaterial(material)
-    material.onBeforeCompile(shader)
+    shadows.shade(shader)
+    for (const text of [shader.vertexShader, shader.fragmentShader])
+      assert.match(text, /^#if NUM_DIR_LIGHT_SHADOWS == 2\n\s*#define USE_CSM/)
     return shader.uniforms
   }
   const first = compile()
-  shadows.aspect(2)
+  shadows.fits({ aspect: 2, fov: 54 })
   assert.equal(compile().CSM_cascades, first.CSM_cascades)
   assert.equal(shadows.shaders.size, 0)
 })
@@ -88,4 +88,34 @@ test('Steady views blend old and new shadow coverage, reusing the same two maps'
   second.addEventListener('dispose', () => disposed.push(second))
   shadows.setMapSizes(true)
   assert.deepEqual(disposed, [first, second])
+})
+
+test('While people move, the street follows every step and the distance only now and then', () => {
+  const view = new PerspectiveCamera(54, 1.6, 0.065, 1700)
+  const shadows = new CitySunShadows(view, new Scene())
+  const drawn = [0, 0]
+  for (let frame = 0; frame < 60; frame++) {
+    view.position.z -= 0.2
+    view.updateMatrixWorld()
+    shadows.prepare(view, frame * 16.7, 1)
+    for (const [index, { shadow }] of shadows.lights.entries()) {
+      if (!shadow.needsUpdate) continue
+      drawn[index]++
+      shadow.map ??= new WebGLRenderTarget(4, 4)
+    }
+  }
+  assert.equal(drawn[0], 60)
+  assert.ok(drawn[1] >= 8 && drawn[1] <= 11, `${drawn[1]} times`)
+  // Looking the other way leaves the old map, so there is a new one at once.
+  view.rotation.y = Math.PI
+  view.updateMatrixWorld()
+  shadows.prepare(view, 60 * 16.7, 1)
+  assert.equal(shadows.lights[1].shadow.needsUpdate, true)
+  assert.equal(shadows.blends[1], 1)
+})
+
+test('Wider views get a wider lens and do not flicker back at its edge', () => {
+  const shadows = new CitySunShadows(new PerspectiveCamera(54, 1.6, 0.065, 1700), new Scene())
+  const lens = (fov) => (shadows.fits({ aspect: 1.6, fov }), shadows.camera.fov)
+  assert.deepEqual([54, 63, 70, 62, 59, 88, 74, 71, 99].map(lens), [64, 64, 76, 76, 64, 90, 90, 76, 90])
 })

@@ -431,7 +431,7 @@ export function game(world, home) {
     savedGraphics = localStorage.getItem('yerevan.graphics')
   } catch {}
   const quality = frameBudget(savedGraphics, phone)
-  if (quality.mode !== 'Auto') resize(quality)
+  if (quality.mode === 'Smooth' || (phone && quality.mode === 'Sharp')) resize(quality)
   const fruit = markers.map((pair) => {
     let pos = hillPoint(...pair)
     return Object.assign(pos, { model: prize(pos), got: false })
@@ -4208,15 +4208,12 @@ export function game(world, home) {
     )
   function frame(now) {
     requestAnimationFrame(frame)
-    if (document.hidden || opening.waiting) {
+    if (opening.waiting) {
       last = now
       return
     }
-    const focused = document.hasFocus()
-    if (rest.skip(now, focused, watching(), quality.mode === 'Sharp') && opening.open) {
-      if (rest.suspended) last = now
-      return
-    }
+    // Sharp is for recording, so it never rests.
+    if (quality.mode !== 'Sharp' && rest.skip(now, document.hasFocus(), watching())) return
     play(now)
     opening.drew()
   }

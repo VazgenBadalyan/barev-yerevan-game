@@ -2,17 +2,22 @@ import { Box3, Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three'
 import { CSM } from 'three/addons/csm/CSM.js'
 import { addSunShadowHistory } from './sunShadowHistory.js'
 
-const range = 240
+const range = 160
 const normalSizes = [1536, 1280]
 const smoothSizes = [1024, 768]
 const updateIntervals = [72, 108]
+// For walking, for driving fast, and for the few wider views. A wider lens draws
+// more of the city into the maps, so take the smallest that holds the picture.
+const lenses = [64, 76, 90]
+// The far map covers a little more than the picture, so it lasts while people move.
+const spare = 1.1
 
 export class CitySunShadows extends CSM {
   constructor(camera, scene) {
-    // Use a fixed lens wide enough for the street camera's widest FOV. Zooming
-    // then changes the view without rescaling the shadow maps under the player.
+    // Use a fixed lens a little wider than the street camera's. Zooming then
+    // changes the view without rescaling the shadow maps under the player.
     super({
-      camera: new PerspectiveCamera(88, camera.aspect, camera.near, camera.far),
+      camera: new PerspectiveCamera(lenses[0], camera.aspect, camera.near, camera.far),
       parent: scene,
       cascades: 2,
       maxFar: range,
@@ -39,13 +44,9 @@ export class CitySunShadows extends CSM {
     }
   }
 
-  setupMaterial(material) {
-    material.defines ??= {}
-    Object.assign(material.defines, { USE_CSM: 1, CSM_CASCADES: this.cascades, CSM_FADE: '' })
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms)
-      addSunShadowHistory(shader)
-    }
+  shade(shader) {
+    Object.assign(shader.uniforms, this.uniforms)
+    addSunShadowHistory(shader, this.cascades)
   }
 
   setMapSizes(smooth) {
@@ -65,10 +66,33 @@ export class CitySunShadows extends CSM {
     }
   }
 
-  aspect(value) {
-    if (this.camera.aspect === value) return
-    this.camera.aspect = value
+  // Whether the maps still have the shape this view needs.
+  fits({ aspect, fov }) {
+    const { camera } = this
+    // Come back from a wide lens a little later, so it never flickers between two.
+    const lens = lenses.find((angle) => fov <= angle - (angle < camera.fov ? 4 : 0)) ?? lenses.at(-1)
+    if (camera.aspect === aspect && camera.fov === lens) return true
+    Object.assign(camera, { aspect, fov: lens })
     this.updateFrustums()
+    return false
+  }
+
+  updateFrustums() {
+    super.updateFrustums()
+    const { camera } = this.lights.at(-1).shadow
+    for (const side of ['left', 'right', 'top', 'bottom']) camera[side] *= spare
+    camera.updateProjectionMatrix()
+  }
+
+  // Whether the map drawn earlier still holds everything this view shows of it.
+  covers(index, view) {
+    const { position, shadow } = this.lights[index]
+    this.viewToMap.copy(this.lightToWorld).setPosition(position).invert().multiply(view.matrixWorld)
+    const { near, far } = this.frustums[index].vertices
+    return [near, far].every((corners) => corners.every((corner) => {
+      const { x, y } = this.corner.copy(corner).applyMatrix4(this.viewToMap)
+      return Math.max(Math.abs(x), Math.abs(y)) <= shadow.camera.right
+    }))
   }
 
   positionLight(index, light) {
@@ -93,13 +117,12 @@ export class CitySunShadows extends CSM {
   }
 
   prepare(view, now, intensity) {
-    const sameAspect = this.camera.aspect === view.aspect
-    this.aspect(view.aspect)
+    const fitting = this.fits(view)
     this.eye.setFromMatrixPosition(view.matrixWorld)
     this.forward.setFromMatrixColumn(view.matrixWorld, 2)
-    const steady = sameAspect && this.lastView === view && now - this.lastFrame < 200 &&
-      this.lastEye.distanceToSquared(this.eye) < 0.0144 && this.lastForward.dot(this.forward) > 0.99985 &&
+    const lasting = fitting && this.lastView === view && now - this.lastFrame < 200 &&
       this.lastSun.dot(this.lightDirection) > 0.9997
+    const still = this.lastEye.distanceToSquared(this.eye) < 0.0144 && this.lastForward.dot(this.forward) > 0.99985
     this.lastFrame = now
     this.lastView = view
     this.lastEye.copy(this.eye)
@@ -113,6 +136,9 @@ export class CitySunShadows extends CSM {
       const history = this.history[index]
       const age = now - history.lastCapture
       const interval = updateIntervals[index]
+      // Shadows at the player's feet follow every step. The distant ones cost the
+      // most and hardly change, so they are drawn again only now and then.
+      const steady = lasting && (index === 0 ? still : this.covers(index, view))
       const capture = intensity > 0 && (!shadow.map || !steady || age >= interval)
       shadow.intensity = intensity
       shadow.needsUpdate = capture
@@ -144,6 +170,7 @@ export class CitySunShadows extends CSM {
   up = new Vector3(0, 1, 0)
   lightToWorld = new Matrix4()
   viewToLight = new Matrix4()
+  viewToMap = new Matrix4()
   bounds = new Box3()
   corner = new Vector3()
   eye = new Vector3()

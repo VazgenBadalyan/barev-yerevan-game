@@ -1,6 +1,13 @@
 import { CSMShader } from 'three/addons/csm/CSMShader.js'
 
-// Some materials run the same callback in scenes without cascade shadows.
+// Rooms with a light of their own use the same materials. Only a scene with as
+// many shadow lights as there are cascades is the city.
+const cityOnly = (cascades) => `#if NUM_DIR_LIGHT_SHADOWS == ${cascades}
+  #define USE_CSM 1
+  #define CSM_CASCADES ${cascades}
+  #define CSM_FADE
+#endif
+`
 // Test for the define before evaluating it in a numeric expression.
 const historyGuard = `#if defined( USE_SHADOWMAP ) && defined( CSM_CASCADES )
   #if NUM_DIR_LIGHT_SHADOWS == CSM_CASCADES`
@@ -21,8 +28,8 @@ const lights = CSMShader.lights_fragment_begin.replaceAll(applyShadow, `
   }
 `)
 
-export function addSunShadowHistory(shader) {
-  shader.vertexShader = shader.vertexShader
+export function addSunShadowHistory(shader, cascades) {
+  shader.vertexShader = cityOnly(cascades) + shader.vertexShader
     .replace('#include <shadowmap_pars_vertex>', `
       #include <shadowmap_pars_vertex>
       ${historyGuard}
@@ -39,7 +46,7 @@ export function addSunShadowHistory(shader) {
         }
       ${historyEnd}
     `)
-  shader.fragmentShader = shader.fragmentShader
+  shader.fragmentShader = cityOnly(cascades) + shader.fragmentShader
     .replace('#include <shadowmap_pars_fragment>', `
       #include <shadowmap_pars_fragment>
       ${historyGuard}

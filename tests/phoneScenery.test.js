@@ -44,7 +44,7 @@ test('Phone frame budgets preserve detail at 30 fps and recover from sustained l
   assert.equal(pixelRatio(430, 932, 3, false, 1), 1.5)
 })
 
-test('Phone shadows draw every frame while the scenery scan is cached', () => {
+test('Phone shadows are drawn again with the sun and on the way, not in every picture', () => {
   const scene = new Scene(), sun = new DirectionalLight(), camera = new PerspectiveCamera()
   const wall = new Mesh(new BoxGeometry(20, 12, 12)), walker = new Group(), body = new Mesh()
   const otherPool = new Mesh()
@@ -78,15 +78,18 @@ test('Phone shadows draw every frame while the scenery scan is cached', () => {
   scene.add(newWall)
   sun.target.position.x += 5
   sun.position.x += 5
-  assert.equal(refresh(), true)
+  assert.equal(refresh(), false)
   assert.equal(newWall.layers.isEnabled(reflectedScenery), false)
   sun.target.position.x += 25
   sun.position.x += 25
   assert.equal(refresh(), true)
   assert.equal(newWall.layers.isEnabled(reflectedScenery), true)
   sun.position.x += 4
+  assert.equal(refresh(), false)
+  time = 950
   assert.equal(refresh(), true)
   intensity = 0
+  time = 2000
   assert.equal(refresh(), false)
   intensity = 0.5
   assert.equal(refresh(), true)

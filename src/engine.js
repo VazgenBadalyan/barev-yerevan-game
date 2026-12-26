@@ -14,6 +14,7 @@ import { tally } from './counting.js'
 import { pixelRatio } from './frameBudget.js'
 import { CitySunShadows } from './citySunShadows.js'
 import { CityBounceLight } from './cityBounceLight.js'
+import { lightEveryMaterial } from './cityMaterials.js'
 import { twilightWeight } from './cityTwilight.js'
 import { openingView } from './opening.js'
 import { comeUp, shaded } from './finer.js'
@@ -88,11 +89,10 @@ export const pick = (arr) => arr[Math.floor(rnd(0, arr.length))]
 export let smoothGraphics = phone
 export function resize(budget) {
   const smooth = budget?.mode === 'Smooth'
-  const sharp = budget?.mode === 'Sharp'
-  smoothGraphics = phone || smooth || (budget?.mode === 'Auto' && budget.scale < 1)
+  smoothGraphics = phone || smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
   const ratio = pixelRatio(
     innerWidth, innerHeight, devicePixelRatio, smooth || recovery,
-    budget?.scale ?? 1, phone && !sharp, sharp,
+    budget?.scale ?? 1, phone && budget?.mode !== 'Sharp',
   )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   // Auto can resize the canvas repeatedly. Keep its shadow sampling grid
@@ -169,46 +169,10 @@ const sun = new T.DirectionalLight(0xffdfa5, 3.8)
 const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
 const bounce = new CityBounceLight()
 const cascades = !phone && !recovery ? new CitySunShadows(camera, scene) : null
-const cityMaterials = new WeakSet()
-function cityMaterial(material) {
-  if (!material?.isMeshStandardMaterial || cityMaterials.has(material)) return
-  cityMaterials.add(material)
-  let customCompile = material.onBeforeCompile
-  let customKey = material.customProgramCacheKey
-  cascades?.setupMaterial(material)
-  const csmCompile = cascades ? material.onBeforeCompile : null
-  const wrappedCompile = function (shader, activeRenderer) {
-    customCompile.call(this, shader, activeRenderer)
-    csmCompile?.call(this, shader, activeRenderer)
-    bounce.shadeReflections(shader)
-  }
-  const wrappedKey = function () {
-    const key = customKey === T.Material.prototype.customProgramCacheKey
-      ? customCompile.toString()
-      : customKey.call(this)
-    return key + '|city-light'
-  }
-  Object.defineProperties(material, {
-    onBeforeCompile: {
-      configurable: true,
-      get: () => wrappedCompile,
-      set: (compile) => { customCompile = compile },
-    },
-    customProgramCacheKey: {
-      configurable: true,
-      get: () => wrappedKey,
-      set: (key) => { customKey = key },
-    },
-  })
-}
-const addCityObject = scene.add
-scene.add = function (...objects) {
-  for (const object of objects) object.traverse((item) => {
-    if (Array.isArray(item.material)) item.material.forEach(cityMaterial)
-    else if (item.material) cityMaterial(item.material)
-  })
-  return addCityObject.apply(this, objects)
-}
+lightEveryMaterial((shader) => {
+  cascades?.shade(shader)
+  bounce.shadeReflections(shader)
+}, 'city-light')
 if (cascades) {
   for (const light of cascades.lights) {
     light.intensity = 0
@@ -253,7 +217,8 @@ Object.assign(skyDome.material, { transparent: true, depthWrite: false })
 skyDome.receiveShadow = false
 skyDome.material.needsUpdate = true
 sun.castShadow = !cascades && !recovery
-if (cascades) sun.intensity = 0
+// The cascades bring their own two lights. This one would only cost time.
+sun.visible = !cascades
 sun.shadow.mapSize.set(phoneShadowSize, phoneShadowSize)
 Object.assign(sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, near: 1, far: 285 })
 sun.shadow.camera.updateProjectionMatrix()
@@ -357,7 +322,6 @@ export function sunlight(x, y, z) {
       light.color.copy(sun.color)
       light.intensity = sun.intensity
     }
-    sun.intensity = 0
   }
 }
 const sunDirection = new T.Vector3()

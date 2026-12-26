@@ -19,16 +19,14 @@ function second(rest, from, rate, focused = true, busy = false) {
 test('Playing draws up to 60 pictures a second on high refresh screens', () => {
   for (const rate of [60, 120, 144]) assert.equal(second(restful(), 1000, rate).drawn, 60)
 })
-test('An unfocused preview stops drawing and resumes immediately on focus', () => {
+test('Next to another window the city goes on, and it is back at full speed on focus', () => {
   const rest = restful()
-  assert.ok(second(rest, 1000, 120, false).drawn > 0)
-  assert.equal(second(rest, 5000, 120, false).drawn, 0)
-  assert.equal(rest.suspended, true)
-  rest.touch(6000)
-  assert.equal(rest.skip(6000, true, false), false)
-  assert.equal(rest.suspended, false)
+  for (const from of [1000, 5000, 60000]) assert.ok(second(rest, from, 120, false).drawn >= 18)
+  rest.touch(62000)
+  assert.equal(rest.skip(62000, true, false), false)
+  assert.equal(second(rest, 62020, 60).drawn, 60)
 })
-test('An unfocused view slows to 20 FPS before suspending and a focused idle view stays at 30', () => {
+test('An unfocused view slows to 20 FPS and a focused idle view stays at 30', () => {
   for (const rate of [60, 120]) {
     const away = second(restful(), 1000, rate, false)
     assert.ok(away.drawn >= 18 && away.drawn <= 21)

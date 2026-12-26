@@ -1,11 +1,10 @@
 // Scale against the actual drawing buffer ceiling, including Retina and
 // large displays where changing the DPR cap alone might do nothing.
-export function pixelRatio(width, height, dpr, smooth, scale, phone = false, sharp = false) {
-  const pixelLimit = smooth ? 1050000 : sharp ? 3100000 : 2073600
+export function pixelRatio(width, height, dpr, smooth, scale, phone = false) {
   const max = Math.min(
     dpr,
     smooth ? 1 : phone ? 1.15 : 1.5,
-    Math.sqrt(pixelLimit / Math.max(1, width * height)),
+    Math.sqrt((smooth ? 1050000 : 3100000) / Math.max(1, width * height)),
   )
   return max * scale
 }
