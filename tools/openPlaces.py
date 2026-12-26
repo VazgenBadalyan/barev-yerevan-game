@@ -1,8 +1,8 @@
 """Real shops and cafes for the centre, from Overture Maps.
 
-Run from the project root: python3 -I tools/openPlaces.py
-Reads ideas/run/places (the Overture extract of the centre and the scripts that
-match places to street walls, neither is in the repository) and asks the game
+Run from the project root: OPEN_PLACES=<folder> python3 -I tools/openPlaces.py
+The folder holds the Overture extract of the centre and the scripts that match
+places to street walls. It is not in the repository. This script asks the game
 itself, with node, which walls, signs, doors and drives it has. Writes
 src/openPlaces.json and prints every row with the reasons for what was left out.
 Run it again when a new living street takes a wall. No packages, no network.
@@ -19,6 +19,7 @@ how BUSY was made: a script looked at those walls in the running game.
 """
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -28,9 +29,9 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-PLACES = ROOT / 'ideas/run/places'
+PLACES = Path(os.environ.get('OPEN_PLACES', ROOT / 'places')).resolve()
 if not (PLACES / 'overture-places.geojson').exists():
-    sys.exit('No ideas/run/places/overture-places.geojson here. src/openPlaces.json stays as it is.')
+    sys.exit(f'No overture-places.geojson in {PLACES}, name its folder in OPEN_PLACES. src/openPlaces.json stays as it is.')
 sys.path.insert(0, str(PLACES))
 import streets as S  # noqa: E402
 import build as B  # noqa: E402

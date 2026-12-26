@@ -1,4 +1,4 @@
-// What the tests and ideas/run/house.mjs know about facts. Not part of the game.
+// What the tests and tools/house.mjs know about facts. Not part of the game.
 import { readdirSync } from 'node:fs'
 import { openBuzand } from '../buzandFronts.js'
 import { shadeId } from '../abovyanWalk.js'
@@ -61,7 +61,7 @@ export function faults(fact, b, type) {
   }
   for (const k of ['trim', 'base', 'surface']) if (fact[k] != null && !fact.type) out.push(k + ' needs a type as well')
   if (fact.base != null && fact.type === 'soviet') out.push('soviet houses have no base colour')
-  if (fact.surface != null && !(fact.surface >= 32 && fact.surface < 48)) out.push('surface is a wall number from 32 to 47, see ideas/run/notes/walls.md')
+  if (fact.surface != null && !(fact.surface >= 32 && fact.surface < 48)) out.push('surface is a wall number from 32 to 47, see the table in src/houseFacts/README.md')
   if (fact.roof != null && !roofs.includes(fact.roof)) out.push(`roof is one of ${roofs.join(', ')}`)
   if (fact.material != null && !materials.includes(fact.material)) out.push(`material is one of ${materials.join(', ')}`)
   if (fact.floors != null && !(Number.isInteger(fact.floors) && fact.floors >= 1 && fact.floors <= 40)) out.push('floors is a whole number from 1 to 40')

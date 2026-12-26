@@ -1,5 +1,5 @@
 // Which cars drive in Yerevan, how often and in which colours. Judged by eye from
-// openly licensed street photos of 2009 to 2023 (ideas/run/notes/traffic.md): every
+// openly licensed street photos of 2009 to 2023: every
 // third car is white, then silver, black and grey; many older German saloons, more
 // and more Japanese and Korean ones, a Lada in every street.
 import { bodies } from './carBodies.js'

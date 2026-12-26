@@ -42,7 +42,7 @@ test('Every fact belongs to a house of the map and says something possible', asy
     living = await livingWalls()
   for (const { file, name, fact } of facts) {
     const list = housesOf(name)
-    if (!list.length) wrong.push(`${file}.js ${name}: no such house, see "node house.mjs id ${name}" in ideas/run`)
+    if (!list.length) wrong.push(`${file}.js ${name}: no such house, see "node tools/house.mjs id ${name}"`)
     if (list.length > 1) t.diagnostic(`${file}.js ${name}: ${list.length} outlines have this number and all of them get the fact`)
     for (const b of list) {
       const type = real.typeOf(b, real.character(b))

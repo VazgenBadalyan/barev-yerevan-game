@@ -3,11 +3,11 @@ import { dress, read } from './frontDress.js'
 import { isStone } from './wallCode.js'
 
 // Walls that stand open to a street and had nothing on them, in houses drawn by
-// hand. The list comes from ideas/run/tmp/oldfronts/boxes40.mjs: every wall of more
+// hand. A script made the list: every wall of more
 // than 70 square metres that one can see, with next to no glass in it. What the
 // photos show on such sides: a row of windows for each floor, less regular than in
 // front, or on halls stone piers with a band of small panes below the eaves.
-// The low houses of the lanes were found by ideas/run/tmp/southcentre/blank.mjs: walls
+// The low houses of the lanes were found by a second script: walls
 // without any glass, 8 m long or more, up to 18 m from the middle of a street.
 // An entry is the number of the wall and its length. The length matters: some houses
 // come in several parts with one id, and each part counts its walls from zero.

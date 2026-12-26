@@ -1,5 +1,5 @@
 // The whole city in Node, without a browser: houses are drawn by the real code,
-// only the renderer (engine.js) is a stub. For ideas/run/house.mjs and the tests,
+// only the renderer (engine.js) is a stub. For tools/house.mjs and the tests,
 // the game never loads this file.
 import { build } from 'esbuild'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'

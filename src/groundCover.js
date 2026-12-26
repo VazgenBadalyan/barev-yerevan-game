@@ -64,7 +64,7 @@ export const asphaltGLSL = `
    vec4 grain=grit(p);
    float stones=(.84+.30*grain.b)*(.93+.14*grain.r)*(.965+.07*fine.r);
    float age=1.+.24*(calm.g-.46)+.20*(wide.a-.53)+.09*(wide.g-.46)+.05*(fine.g-.46);
-   return asphaltTint*(.94*tone*stones*age);
+   return asphaltTint*(.84*tone*stones*age);
  }
  // How dark the cracks are here, 0 to 1. "old" says how many there are, px is
  // the size of a pixel in metres. Few places show the net of small ones.

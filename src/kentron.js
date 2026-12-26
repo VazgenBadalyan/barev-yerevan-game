@@ -71,7 +71,7 @@ import { paintWatered } from './watered.js'
 import { assign, gardenTrees as fruitTrees, lowPlants, paving as hardGround, wildPlants, streetRows } from './treePlan.js'
 import { davtashen } from './davtashenPlan.js'
 import { inGorge, raisedRoad, landing, slope as factorySlope } from './gorgePlan.js'
-import { touchesReach, dryPieces } from './hrazdanReach.js'
+import { touchesReach, dryPieces, inReach } from './hrazdanReach.js'
 import { gardenStone } from './shahumyan.js'
 import { metroPaving } from './metroFountain.js'
 import { libraryId } from './metroCourt.js'
@@ -1363,7 +1363,8 @@ function treesAndLights(i, j, group, poles) {
     )
       return
     if (!record && nearFlight(x, z)) return
-    if (byPitch(x, z, 1.2) || sportsGround(x, z, 1.322)) return
+    // The course of this river is an estimate, some surveyed trees would stand in it.
+    if (byPitch(x, z, 1.2) || sportsGround(x, z, 1.322) || inReach(x, z, 0.8)) return
     if (kind !== -1) {
       if (!record && clearCampus(x - east, z - south)) return
       h = treeHeight(vegetation(x - east, z - south), h, source, random(x * 0.541 + z * 0.827))

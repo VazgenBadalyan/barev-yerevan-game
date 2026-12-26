@@ -20,7 +20,7 @@ const zenith = triple(),
   mood = triple(), // stars, brightness of the clouds, how many clouds
   drift = { value: 0 }
 
-// Colours measured in photos of Yerevan, see ideas/run/notes/air.md.
+// Colours measured in openly licensed photos of Yerevan, by day and in the evening.
 const rgb = (hex) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]
 const hours = {
   morning: { zenith: 0x3f79be, middle: 0x8fb8dc, haze: 0xd6d6d2, glow: [0.2, 0.11, 0.0], disc: [0.5, 0.4, 0.26], mood: [0, 1, 0.42] },

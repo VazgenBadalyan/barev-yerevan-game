@@ -5,7 +5,7 @@ and digits without a hyphen, such as `abovyan1`. It says which house walls
 it draws itself and builds them from a kit of parts, in metres. The game finds the
 file by itself. You never touch the loader, the kit or another stretch.
 
-Read this page and `ideas/run/BRIEF.md`. You need nothing else.
+This page is all you need.
 
 ## A complete example
 
@@ -60,7 +60,7 @@ export function build(at, place) {
 3. `LIVING=<name> node --test tests/livingStreets.test.js` checks only your file.
    Its messages say what is wrong and where.
 4. Photograph it, near and from 60 m, and compare with `living=0`:
-   `cd ideas/run && node shoot.mjs <folder> '[["a", x, z, direction]]' living=<name>`
+   `node tools/photo.mjs <folder> '[["a", x, 1.7, z, direction]]' living=<name>`
    "page errors" must be 0. A stretch that was left out is reported there.
    The game starts in the golden hour, with a low sun from the west-south-west: walls
    whose `look` is between 0 and 110 are in the sun, the others in the shade.
@@ -69,7 +69,7 @@ export function build(at, place) {
 
 - Game coordinates are metres, x to the east, z to the **south**.
 - `look` is the compass direction you face: 0 north, 90 east, 180 south, 270 west.
-  It is the same number as the direction in `look.mjs` and `shoot.mjs`.
+  It is the same number as the direction in `tools/photo.mjs`.
 - Every `at` has its own frame, as you see it when you face it:
   **x to the right, y up, z towards you.**
 
@@ -231,7 +231,7 @@ most 8 cars in sight and mostly `suv` and `sedan`.
 by: at most 2 for a stretch.
 
 All stretches on a tile share four draw calls (stone, glass, signs, leaves), and
-all parked cars one for each model. Check with `shoot.mjs` that calls and triangles
+all parked cars one for each model. Check with `tools/photo.mjs` that calls and triangles
 stay within 10% of `living=0`.
 
 ## When something fails

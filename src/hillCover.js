@@ -74,14 +74,17 @@ export const hillGLSL = `
      flat_=mix(flat_,vec3(.300,.284,.255)*(.7+.5*crumbs.r),smoothstep(.66,.74,stone.a*.6+crumbs.g*.4)*.55*(1.-smoothstep(.012,.045,pixel)));
    }
    vec3 ground=mix(flat_,scree,talus);
+   vec4 rough_=texture2D(groundNoise,p*.043+.6);
    // Old terraces and the paths of sheep: steps that keep their height along a slope.
    // A worn tread, below it a dark edge with weeds. Here and there they are gone.
   // Only from about 13 degrees on: on a gentle slope they lay apart like dunes.
-   float climb=y/1.35+(calm.g-.46)*3.4+(wide.a-.5)*.55, turn=fract(climb), fuzz=fwidth(climb);
-   float steps2=smoothstep(.976,.935,up)*(1.-rock)*smoothstep(.40,.54,calm.a+(wide.b-.5)*.3)*(1.-smoothstep(.10,.30,fuzz));
+   // They wander and break off every few metres. Drawn whole they lay like the
+   // stripes of a tiger on a bank of three metres.
+   float climb=y/1.35+(calm.g-.46)*3.4+(wide.a-.5)*.55+(rough_.g-.5)*.9, turn=fract(climb), fuzz=fwidth(climb);
+   float steps2=smoothstep(.976,.935,up)*(1.-rock)*smoothstep(.40,.54,calm.a+(wide.b-.5)*.3)*smoothstep(.36,.60,rough_.b)*(1.-smoothstep(.10,.30,fuzz));
    float edge2=smoothstep(.56,.70,turn)*smoothstep(1.,.86,turn);
-   ground*=1.+steps2*.14*smoothstep(0.,.14,turn)*smoothstep(.56,.34,turn);
-   ground=mix(ground,vec3(.112,.112,.058),steps2*edge2*.42);
+   ground*=1.+steps2*.08*smoothstep(0.,.14,turn)*smoothstep(.56,.34,turn);
+   ground=mix(ground,vec3(.112,.112,.058),steps2*edge2*.24);
    // Low bushes as dark dots.
    float bush=smoothstep(.70,.80,texture2D(groundNoise,p*.067+.3).a*.7+wide.g*.3)*smoothstep(.12,.32,value)*mid;
    ground=mix(ground,vec3(.070,.095,.036),bush*(.45+.4*talus));

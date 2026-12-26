@@ -7,7 +7,7 @@
 // 15 Nov 2015 by Spetsnaz1991 (all CC BY-SA 4.0).
 // Guess: how far each kind reaches. The footways of the game stay, so everything stands
 // at their outer edge, half a step further from the asphalt than in the city.
-// The lists come from ideas/run/tmp/hills/edges.mjs: left and right end as seen from the
+// The lists were made by a script: left and right end as seen from the
 // road, in decimetres. They leave out crossings, paths and houses.
 import { noise } from '../kit.js'
 

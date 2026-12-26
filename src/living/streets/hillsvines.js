@@ -3,7 +3,7 @@
 // Seen on Commons: Kond in Yerevan by Dor Shabashewitz (CC BY 4.0), Noragyugh, Yerevan,
 // Armenia by Michal Gorski (CC BY-SA 3.0), Streets of Yerevan - Sari Tagh by
 // Armineaghayan (CC BY-SA 4.0), Old Nork neighborhood 02 to 05.
-// Guess: which doors have one. The list comes from ideas/run/tmp/hills/vines.mjs. It keeps
+// Guess: which doors have one. The list was made by a script that keeps
 // off roads, doors and everything solid.
 import { noise } from '../kit.js'
 

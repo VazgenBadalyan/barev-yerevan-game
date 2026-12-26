@@ -9,6 +9,7 @@ import { winter } from './season.js'
 import { vegetation, treeHeight } from './vegetation.js'
 import { farTrees } from './streetTrees.js'
 import { assign, streetRows } from './treePlan.js'
+import { inReach } from './hrazdanReach.js'
 import { insidePolygon } from './streets.js'
 import { terrainTiles } from './terrainTiles.js'
 import { farther, openTrees } from './openLandTrees.js'
@@ -150,7 +151,7 @@ function* plant(i, j) {
   const put = (x, z, h, source) => {
     if (Math.floor(x / size) !== i || Math.floor(z / size) !== j) return
     h = treeHeight(vegetation(x - east, z - south), h, source, random(x * 0.541 + z * 0.827))
-    if (h < 3.4 || streets.solid(x, z)) return
+    if (h < 3.4 || streets.solid(x, z) || inReach(x, z, 0.8)) return
     found.push([x, z, h, 1])
   }
   for (const f of parks) if (f.w === 1) for (let k = 0; k < f.pts.length; k += 5) put(f.pts[k].x, f.pts[k].z, 8 + random(f.pts[k].x) * 7, 'park')

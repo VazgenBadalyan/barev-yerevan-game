@@ -8,7 +8,7 @@ import { quarterDesign, quarterSkin, rust } from '../types/lowQuarter.js'
 // 0666) the lanes look the way src/types/lowQuarter.js draws them, so they only
 // get the type here. The lists are the numbers in order, each as the step from
 // the one before, in base 36: old quarter or hill, one floor or more, a roof of
-// tin or a flat one. ideas/run/tmp/hills/facts.mjs writes them.
+// tin or a flat one. A script wrote them.
 // lists
 const lanes = {
   oldLowTin:

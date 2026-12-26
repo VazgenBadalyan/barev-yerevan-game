@@ -5,7 +5,7 @@ import { elevation } from './elevation.js'
 // which is a little older and leaves out everything under construction, has not.
 // Outlines © OpenStreetMap contributors, ODbL. Which site is finished by now and
 // how far the others have come is judged from the age of the mapping and from the
-// floors it gives, see ideas/run/notes/missing.md.
+// floors it gives.
 const ring = (c) => Array.from({ length: c.length / 2 }, (_, i) => ({ x: c[2 * i] / 10 - 6000, z: c[2 * i + 1] / 10 + 3000 }))
 const named = (k, number) => {
   const [en, hy] = data.streets[k] ?? ['', '']

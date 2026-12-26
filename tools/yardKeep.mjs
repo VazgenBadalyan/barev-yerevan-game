@@ -3,8 +3,8 @@
 // it. Writes src/yardKeep.json, squares of four metres. Run it again after a new
 // place was built by hand:
 //   node tools/yardKeep.mjs [address of the running game]
-// Needs playwright-core, here or in ideas/run.
-import { createRequire } from 'node:module'
+// Needs Chrome and playwright-core: npm install --no-save playwright-core
+import { chromium } from 'playwright-core'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { makeNetwork, east, south } from '../src/streets.js'
@@ -86,8 +86,6 @@ console.log('places', places, 'cells', cells.size)
 
 // What stands in the scene outside the city tiles. Moving things are somewhere
 // else after each jump, so only what is there all three times counts.
-const require = createRequire(root + 'ideas/run/')
-const { chromium } = require('playwright-core')
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 let still
 try {

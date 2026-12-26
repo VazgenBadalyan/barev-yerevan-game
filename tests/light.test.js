@@ -5,7 +5,7 @@ import { lightAt, skyAt, skyGLSL } from '../src/air.js'
 
 // The colours one sees, worked out with the numbers of the game: the light on a
 // grey road, then the curve of three.js that turns light into a picture. The
-// limits come from photos of Yerevan streets, see ideas/run/notes/light.md.
+// limits come from openly licensed photos of Yerevan streets.
 const text = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8')
 const lamp = (name) => text.match(new RegExp(`\\b${name}: linear\\(([^)]+)\\)`))[1].split(',').map(Number)
 const number = (pattern) => Number(text.match(pattern)[1])
