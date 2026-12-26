@@ -17,7 +17,9 @@ import { kerbOf } from './shopTerraces.js'
 import { east, south } from './streets.js'
 import { middleOf } from './roadPlan.js'
 
-const kept = [mashtotsClear, museumClear, centreClear, eastClear, metroClear, westClear, stationClear, crossClear, aramClear, upperClear]
+// Nobody who arrives before the Economics University wants the back of a plate in the picture.
+const arrivals = (x, z) => Math.hypot(x - 803, z - 58) < 10
+const kept = [arrivals, mashtotsClear, museumClear, centreClear, eastClear, metroClear, westClear, stationClear, crossClear, aramClear, upperClear]
 const short = [
   [/ փողոց$/, ' փող.'], [/ պողոտա$/, ' պող.'], [/ հրապարակ$/, ' հրապ.'], [/ նրբանցք$/, ' նրբ.'], [/ փակուղի$/, ' փակ.'], [/ խճուղի$/, ' խճ.'],
   [/ Street$/, ' Str.'], [/ Avenue$/, ' Ave.'], [/ Square$/, ' Sq.'], [/ Highway$/, ' Hwy'], [/ Lane$/, ' Ln'],

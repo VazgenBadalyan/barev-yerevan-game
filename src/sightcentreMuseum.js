@@ -28,7 +28,7 @@ export const museum = {
 // How far the carved band and the cornice have climbed at this place.
 export const gable = (x) => Math.max(0, 1 - Math.abs(x) / 7.6) * 2.2
 
-const stone = 0xd5cdbd, light = 0xe6decd, dark = 0xa39a8a, basalt = 0x6b655f
+const stone = 0xf2dfc8, light = 0xfcecd8, dark = 0xc4ab90, basalt = 0x73665c
 export function museumFront(b) {
   const f = b.frame(7.5, -142, -0.044)
   const { floor, impost, cornice, half, middle } = museum

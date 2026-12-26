@@ -75,7 +75,7 @@ import { touchesReach, dryPieces, inReach } from './hrazdanReach.js'
 import { gardenStone } from './shahumyan.js'
 import { metroPaving } from './metroFountain.js'
 import { libraryId } from './metroCourt.js'
-import { atStation, southGround, southLow, squareTrees, stationRings } from './sightsouthGround.js'
+import { atStation, cinemaPaving, southGround, southLow, squareTrees, stationRings } from './sightsouthGround.js'
 import { market } from './vernissagePlan.js'
 import { isakovStops } from './noragyughPlan.js'
 import { eastGardens } from './norkPlan.js'
@@ -334,16 +334,9 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       trace(c, pts, true)
       c.fill()
     }
-    c.fillStyle = c.strokeStyle = '#beb7ad'
-    c.save()
-    c.translate(yard.origin.x, yard.origin.z)
-    c.rotate(yard.angle)
-    c.fillRect(160, 9, 96, 110)
-    c.fillRect(41, 25, 89, 36)
-    c.fillRect(56, 61, 74, 23)
-    c.fillRect(282, 22, 51, 64)
-    c.fillRect(333, 42, 37, 40)
-    c.restore()
+    c.fillStyle = c.strokeStyle = yardStone
+    yardSlabs(c)
+    c.fill()
     for (const f of items)
       if (f.type === 'park' && f.w !== 2) {
         trace(c, f.pts, true)
@@ -489,6 +482,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
           trace(c, run)
           c.stroke()
         }
+        yardWay(c, f)
       }
     // Where a path crosses a pavement it has the same stones.
     for (const key of designed ? [] : new Set(stones.map((q) => q.key))) {
@@ -563,6 +557,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     paveHillside(c, x + size / 2, z + size / 2, size * 0.72 + border)
     paveLane18(c, x + size / 2, z + size / 2, size * 0.72 + border)
     if (station) stationRings(c)
+    cinemaPaving(c, x + size / 2, z + size / 2, size / 2 + border)
     gardenPaving(c, x + size / 2, z + size / 2)
     c.fillStyle = '#b0a89f'
     c.fillRect(east - 2202, south - 121, 156, 69)
@@ -741,6 +736,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.lineWidth = f.w
       c.strokeStyle = isStreet(f) || f.en === 'Republic Square' ? look(f).road : keys.lane
       c.stroke()
+      yardWay(c, f)
     }
     for (const { f, pts } of narrows(network)) {
       trace(c, pts, true)
@@ -2059,4 +2055,26 @@ export async function centreWorld(pace) {
     lastX = p.x
     lastZ = p.z
   }
+}
+
+const yardStone = '#beb7ad'
+function yardSlabs(c) {
+  c.save()
+  c.translate(yard.origin.x, yard.origin.z)
+  c.rotate(yard.angle)
+  c.beginPath()
+  for (const q of [[160, 9, 96, 110], [41, 25, 89, 36], [56, 61, 74, 23], [282, 22, 51, 64], [333, 42, 37, 40]]) c.rect(...q)
+  c.restore()
+}
+// Drives and walks through the Yeraz courts are laid with the same slabs as the courts.
+function yardWay(c, f) {
+  if (f.en || !f.pts.some((p) => Math.hypot(p.x - yard.origin.x, p.z - yard.origin.z) < 390)) return
+  c.save()
+  yardSlabs(c)
+  c.clip()
+  trace(c, f.pts)
+  c.lineWidth = f.w + 0.3
+  c.strokeStyle = yardStone
+  c.stroke()
+  c.restore()
 }

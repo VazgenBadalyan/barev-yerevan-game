@@ -170,9 +170,9 @@ function jets(time) {
       seed.push((i + rnd()) / count, (rnd() - 0.5) * 1.45, (rnd() - 0.5) * 1.45, 0.047 + 0.083 * rnd())
     }
   }
-  // By day a dense white column stands in the upper bowl and two crowns of
-  // water open in the basin. All other nozzles wait for the evening show: a
-  // phase above 50 marks them.
+  // A dense white column stands in the upper bowl and crowns of water open in the
+  // basin. The other nozzles, marked by a phase above 50, play lower by day and rise
+  // to their full height for the evening show.
   const dark = 100
   for (let j = 0; j < 32; j++) {
     const a = (j * TAU) / 32,
@@ -227,7 +227,7 @@ function jets(time) {
        life=fract(time/duration+seed.x);
        float pressure=.65+.22*sin((time-life*duration)*1.32+flow.w)+.12*cos(time*.95-flow.w);
        pressure+=dusk*(beat*.39+.1);
-       float on=flow.w>50.?smoothstep(.12,.6,dusk):1.;
+       float on=flow.w>50.?mix(.74,1.,smoothstep(.12,.6,dusk)):1.;
        pressure*=on;
        float u=dot(position.xz,vec2(.708,.706));
        vec3 tint=.5+.5*cos(time*.91+u*.32+vec3(.15,4.29,2.09));
@@ -239,7 +239,6 @@ function jets(time) {
        p.x+=f*f*.61;
        vec4 q=modelViewMatrix*vec4(p,1.);
        gl_Position=projectionMatrix*q;
-       if(on<.01)gl_Position=vec4(2.,2.,2.,1.);
        gl_PointSize=clamp(resolution*seed.w*(.66+.94*f)/-q.z,1.05,14.);
        light=.71+.23*sin(seed.y*27.+time*4.);
     }`,
@@ -282,7 +281,7 @@ function jets(time) {
         float f=edge.x;
         float launch=time-f*sqrt(8.*flow.x/9.81);
         float pressure=.65+.22*sin(launch*1.32+flow.w)+.12*cos(time*.95-flow.w)+dusk*(beat*.39+.10);
-        float on=flow.w>50.?smoothstep(.12,.6,dusk):1.;
+        float on=flow.w>50.?mix(.74,1.,smoothstep(.12,.6,dusk)):1.;
         pressure*=on;
         float u=dot(position.xz,vec2(.708,.706));
         vec3 lights=.5+.5*cos(time*.91+u*.32+vec3(.15,4.29,2.09));
@@ -294,7 +293,7 @@ function jets(time) {
         vec4 q=modelViewMatrix*vec4(p,1.);
         vec3 tangent=mat3(modelViewMatrix)*vec3(flow.y+1.22*f,4.*flow.x*pressure*(1.-2.*f),flow.z);
         q.xy+=normalize(vec2(-tangent.y,tangent.x)+.0001)*edge.y*(.06+.39*f);
-        v=edge;gl_Position=on<.01?vec4(2.,2.,2.,1.):projectionMatrix*q;
+        v=edge;gl_Position=projectionMatrix*q;
       }`,
       fragmentShader: `
       varying vec2 v;

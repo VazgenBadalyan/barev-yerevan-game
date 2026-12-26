@@ -3,7 +3,7 @@ import { scene, std } from './engine.js'
 import { evening } from './squareShow.js'
 import { treeActive, winter } from './season.js'
 import { bindLamps, lightFieldGLSL } from './streetLighting.js'
-import { bindCover, coverGLSL, pavingGLSL } from './groundCover.js'
+import { bindCover, coverGLSL, groundLean, pavingGLSL } from './groundCover.js'
 import { openings } from './northStreet.js'
 import { east, south } from './streets.js'
 
@@ -12,8 +12,8 @@ import { east, south } from './streets.js'
 // lies exactly on the flat ground, and the shader draws every slab. All of them
 // share one material. Kinds are listed in sightcentrePlan.js.
 const pattern = `
- const vec3 GREY=vec3(.212,.214,.220), PALE=vec3(.318,.312,.302), DARK=vec3(.098,.099,.104),
-   CREAM=vec3(.520,.425,.335), RED=vec3(.205,.118,.096), ROSE=vec3(.395,.352,.318);
+ const vec3 GREY=vec3(.236,.220,.204), PALE=vec3(.330,.312,.290), DARK=vec3(.112,.104,.100),
+   CREAM=vec3(.560,.440,.320), RED=vec3(.205,.118,.096), ROSE=vec3(.395,.352,.318);
  float ringBand(float d, float lo, float hi, float e){ return smoothstep(lo-e,lo+e,d)*(1.-smoothstep(hi-e,hi+e,d)); }
  float frameDist(vec2 q, vec2 h){ vec2 a=abs(q)-h; return max(a.x,a.y); }
  float rhomb(vec2 q, vec2 h){ q=abs(q); return (q.x/h.x+q.y/h.y-1.)/length(1./h); }
@@ -21,8 +21,14 @@ const pattern = `
  // One stone among its neighbours: its own shade, its joint, its grain.
  vec3 dressed(vec3 tint, vec3 s, vec2 p, vec4 wide, vec4 calm){
    vec4 grain=grit(p);
-   tint*=(1.+s.y*.26)*(1.+s.z*vec3(.07,0.,-.06))*(1.-.40*s.x);
-   return tint*(.86+.09*grain.r+.11*grain.b)*(.88+.17*wide.a+.12*calm.g);
+   tint*=(1.+s.y*.30)*(1.+s.z*vec3(.10,0.,-.09))*(1.-.46*s.x);
+   // The skin of sawn basalt and, on the pale and red bands, of tuff with its pores.
+   // Every slab was cut from another place.
+   vec2 at=p+s.yz*9., gx=dFdx(p), gy=dFdy(p);
+   float tuff=smoothstep(.05,.10,tint.r-tint.b);
+   vec3 skin=mix(matterAt(3.,at,gx,gy,1.5),matterAt(0.,at,gx,gy,1.2),tuff);
+   lean+=skin.gb*.8; gloss+=.12;
+   return tint*mix(1.,skin.r,.72)*(.86+.09*grain.r+.11*grain.b)*(.84+.22*wide.a+.16*calm.g);
  }
  // The fields of nested frames before the fountains, cream bands in grey basalt.
  vec3 terraceFloor(vec2 q, float e){
@@ -187,6 +193,8 @@ export function pavingMaterial() {
       ${finish}
     `,
       )
+        .replace('#include <normal_fragment_maps>', groundLean.normal)
+        .replace('#include <roughnessmap_fragment>', groundLean.roughness)
   }
   return material
 }

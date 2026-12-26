@@ -897,9 +897,9 @@ function assembly(f, outline, level) {
 // Seen on "Abovyan street, Yerevan 49, 50, 55, 57" (23artashes, 2019, CC BY-SA 4.0): the
 // screen, the towers, the frames and the whole ground floor are grey basalt, the walls
 // between are pale yellow stone without a window, with one big diamond in every bay.
-const cinemaGrey = 0x84837f,
-  cinemaDark = 0x5f5e5d,
-  cinemaPale = 0xdacb9c
+const cinemaGrey = 0x8c867d,
+  cinemaDark = 0x65605a,
+  cinemaPale = 0xe2cba2
 function cinemaDiamond(e, x, y, size, z) {
   e.box(cinemaDark, x, y, z, size, size, 0.17, PI / 4)
   e.box(0x61443a, x, y, z + 0.06, size * 0.72, size * 0.72, 0.11, PI / 4)
@@ -946,7 +946,7 @@ function cinema(f, outline) {
           e.panel(x, 6.1, 7.28, 0.075, step - 0.66, cinemaGrey, 45)
           e.box(cinemaGrey, x, 7.37, 0.12, step - 0.6, 0.2, 0.26)
           // The field lies a little deeper than its border.
-          e.panel(x, 7.86, 18.2, 0.055, step - 1.34, 0xdfd1a6, 34)
+          e.panel(x, 7.86, 18.2, 0.055, step - 1.34, 0xe7d3ad, 34)
           cinemaDiamond(e, x, 15.86, 1.83, 0.12)
         }
         for (const y of [8.6, 12.1, 15.6]) {

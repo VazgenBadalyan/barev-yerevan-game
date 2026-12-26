@@ -11,7 +11,7 @@ import { matter, matterGLSL } from './matter.js'
 //  2 to 5  carved bands (public/textures/republic.png)
 //  6 to 11 windows: white plastic, old wood, aluminium
 //  12 to 20 shop windows (shopGlass.js)           21  plain paint        31  lit paint
-//  22 to 25 rubble, old courses, limestone, concrete (kondStone.js)
+//  22 to 25 rubble, old courses, old plaster, concrete (kondStone.js)
 //  26 to 30 single fronts: gold glass, grey courses, mirror glass, round screens
 //  34 limestone slabs     35 concrete panels (+ floor height / 10)       36  plaster
 //  37 bare concrete       38 basalt               39  concrete blocks    40  rusticated stone
@@ -136,6 +136,8 @@ const helpers = matterGLSL + `
       paint=vec3(.115,.108,.104)*(1.+1.1*lip);
       kind=38.;
     }
+    bool aged=kind>23.5&&kind<24.5;
+    if(aged)kind=36.;
     if(edged&&kind>21.5&&kind<22.5){
       // A whole wall of field stone as in the old lanes: rough blocks in rows of uneven
       // height, brown and grey, with pale mortar squeezed out between them.
@@ -149,8 +151,8 @@ const helpers = matterGLSL + `
       float inset=.05-length(max(.05-edge,0.)), gap=.006+.012*chance(own+9.);
       float shown=1.-smoothstep(.22,.7,blur/.2), light=mix(.5,chance(own+3.1),shown), hue=mix(.5,chance(own+41.7),shown);
       float grey=dot(paint,vec3(.3,.5,.2)), w=max(.012,pixel.y*.9);
-      vec3 stone=grey*mix(vec3(1.13,.98,.8),vec3(1.,.97,.92),hue);
-      paint=mix(paint,stone,.72);
+      vec3 stone=grey*mix(vec3(1.27,.96,.72),vec3(1.03,.97,.89),hue);
+      paint=mix(paint,stone,.38+.3*hue)*(.86+.1*hue);
       skin=matterAt(4.,p+own*.37,dx,dy,1.1);
       value=(1.+(light-.5)*.5+(cloud.r-.5)*.2)*mix(1.,skin.r,.9);
       float line=(1.-smoothstep(gap,gap+w,inset))*shown*(1.-.55*smoothstep(.02,.09,blur));
@@ -159,7 +161,6 @@ const helpers = matterGLSL + `
       wallTilt=(1.-line)*skin.gb*1.1+near*(1.-line)*((dent.rg-.5)*.8+(1.-smoothstep(vec2(.0),vec2(.05),edge))*sign(at-wide*.5)*.34);
       wallGloss=.95;
     }else if(kind<30.||kind<34.5||kind>37.5&&kind<41.5||kind>46.5){
-      if(kind>23.5&&kind<24.5)kind=34.;
       // Courses. Height, length, width of the joint, unevenness, difference between blocks, darkness of the joint.
       float course=.4, size=.74, joint=.0042, rough=.12, tone=.115, dark=.36;
       if(kind>32.5&&kind<33.5){ course=.25; size=.46; joint=.008; rough=.85; tone=.13; dark=.36; }
@@ -230,6 +231,19 @@ const helpers = matterGLSL + `
       float crack=1.-smoothstep(0.,.006+.2*blur,abs(cloud.r-.47));
       value*=1.-.2*crack*close*smoothstep(.52,.7,texture2D(grainMap,p*.031).r);
       wallTilt=skin.gb*1.15;
+      if(aged){
+        // The old coat of a lane: clouds of damp, long cracks, and near the ground
+        // places where it came off and the stone below looks out.
+        vec4 broad=texture2D(grainMap,p*.057);
+        value*=(.9+.24*broad.r)*(1.-.17*smoothstep(.55,.72,broad.g));
+        value*=1.-.3*(1.-smoothstep(.002,.008+.25*blur,abs(broad.b-.5)))*close;
+        float off=broad.r*.55+cloud.g*.5+.16*(1.-smoothstep(.2,1.9,height)), w=.012+blur*.4;
+        float bare=smoothstep(.70-w,.70+w,off)*(1.-smoothstep(1.4,2.6,height));
+        float lip=(smoothstep(.70-w-.02,.70-w,off)-smoothstep(.70,.70+w+.03,off))*near*(1.-smoothstep(1.4,2.6,height));
+        paint*=mix(vec3(1.),vec3(.66,.56,.47),bare);
+        value*=(1.+(fine.r-.5)*.5*bare)*(1.-.28*lip);
+        wallTilt+=bare*(fine.rg-.5)*.7;
+      }
       wallGloss=.93;
     }else if(kind<37.5){
       float board=chance(vec2(floor(p.y/.18),floor(p.x/2.6)));
@@ -433,7 +447,11 @@ export function masonry(calm = 0) {
         // Painted sheet on a roof is a little darker than the paint of the survey, not paler.
         bool roofed=kind>41.5&&kind<42.5&&extra>.031&&extra<.0315;
         if(roofed)paint*=.8;
-        else paint=mix(paint,dot(paint,vec3(.3,.59,.11))*vec3(1.09,.98,.89),calm*(.12+.5*smoothstep(.4,.9,(most-least)/max(most,.01))));
+        else{
+          // Pink and red tuff keep their colour in the sun, what looks like fresh paint is held back.
+          float strong=(most-least)/max(most,.01), yellow=smoothstep(.42,.62,(paint.g-least)/max(most-least,.004));
+          paint=max(vec3(0.),mix(paint,dot(paint,vec3(.3,.59,.11))*vec3(1.09,.98,.89),calm*mix(.4*smoothstep(.62,.92,strong)-.14*smoothstep(.2,.45,strong)*(1.-smoothstep(.55,.72,strong)),.08+.42*smoothstep(.45,.95,strong),yellow)));
+        }
         float value=wallSurface(kind,extra*(1.-(1.-calm)*float(early)),uv,uvPixel,paint);
         sampled=value*paint/max(vColor.rgb,vec3(.004));
         if(kind<1.5)sampled*=mix(kind<.5?vec3(.43,.19,.15):vec3(.6,.46,.34),vec3(1.),calm);
@@ -442,10 +460,10 @@ export function masonry(calm = 0) {
           // Painted plaster (36) has no picture behind it and keeps its paint: the orange Grand Hotel.
           vec3 shown=sampled*vColor.rgb;
           float high=max(shown.r,max(shown.g,shown.b)), span=(high-min(shown.r,min(shown.g,shown.b)))/max(high,.004);
-          shown=mix(shown,dot(shown,vec3(.3,.59,.11))*vec3(1.16,.99,.84),.62*smoothstep(.5,.92,span));
+          shown=mix(shown,dot(shown,vec3(.3,.59,.11))*vec3(1.16,.99,.84),.36*smoothstep(.55,.95,span));
           sampled=shown/max(vColor.rgb,vec3(.004));
         }
-        if(early)sampled*=mix(kind<22.5?vec3(.31,.235,.17):kind<23.5?vec3(.35,.24,.19):kind<24.5?vec3(.66,.56,.42):vec3(.31+extra),vec3(kind<23.5?.93:1.),calm);
+        if(early)sampled*=mix(kind<22.5?vec3(.31,.235,.17):kind<23.5?vec3(.35,.24,.19):kind<24.5?vec3(.66,.56,.42):vec3(.31+extra),kind<22.5?vec3(.70,.57,.46):kind<23.5?vec3(.86,.70,.58):kind<24.5?vec3(.93,.80,.68):vec3(1.),calm);
       }else if(pane||kind>11.5&&kind<20.5){
         vec3 glow;
         bool shop=kind<20.5&&kind>11.5||kind>54.5&&kind<55.5||kind>56.5;
@@ -463,7 +481,7 @@ export function masonry(calm = 0) {
         // On single houses the red of the picture comes on top of an orange tint.
         vec3 shown=sampled*vColor.rgb;
         float high=max(shown.r,max(shown.g,shown.b)), span=(high-min(shown.r,min(shown.g,shown.b)))/max(high,.004);
-        shown=mix(shown,dot(shown,vec3(.3,.59,.11))*vec3(1.22,.98,.80),.72*smoothstep(.5,.85,span));
+        shown=mix(shown,dot(shown,vec3(.3,.59,.11))*vec3(1.22,.98,.80),.46*smoothstep(.55,.92,span));
         sampled=shown/max(vColor.rgb,vec3(.004));
       }
       if(kind>20.5)sampled=vec3(1.);

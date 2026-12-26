@@ -179,6 +179,15 @@ function hide(stand) {
 const spot = new T.Matrix4(),
   size = new T.Matrix4()
 let marks = 0
+const seen = new T.Vector3(),
+  back = new T.Quaternion()
+function within(s) {
+  if (s.position.distanceToSquared(eye) > (s.size.long / 2 + 1.4) ** 2) return false
+  seen.copy(eye).sub(s.position).applyQuaternion(back.copy(s.quaternion).invert())
+  // A little more room when it is hidden already, so that it does not flicker.
+  const more = s.id < 0 ? 0.35 : 0.2
+  return Math.abs(seen.x) < s.size.wide / 2 + more && Math.abs(seen.z) < s.size.long / 2 + more && seen.y > -0.5 && seen.y < s.size.roof + more
+}
 function sync(camera) {
   made = Math.max(0, made - 2)
   eye.setFromMatrixPosition(camera.matrixWorld)
@@ -192,6 +201,12 @@ function sync(camera) {
     touched = false
   for (const s of all) {
     if (s.follow && (!s.follow.visible || s.hidden)) {
+      hide(s)
+      continue
+    }
+    // The camera behind the player often comes to stand in a parked car. Nobody
+    // wants to see its inside: it is left out until the camera is out of it.
+    if (within(s)) {
       hide(s)
       continue
     }

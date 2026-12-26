@@ -7,6 +7,8 @@ import { capped, chance, lawns } from './treePlan.js'
 import { groundNoise, side } from './groundNoise.js'
 import { east, size as tile, south } from './streets.js'
 import { furnished } from './yardPlan.js'
+import { cinemaFloor } from './sightsouthGround.js'
+import { railFloor } from './railwayPlan.js'
 import { cardGeometry, cardMaterial, foliageMaterial, foliageShadow, leafGeometry, leafPicture, photographer, reach, views, wind } from './foliage.js'
 
 // All trees, hedges and bushes of the city. Those around the player share one
@@ -273,7 +275,8 @@ function grass() {
             bare = yard && cloud(u, v, 0.0061, 3) + patchy * 1.7 > 0.545
           const green = bare ? 0 : lawn(u, v, patchy - (yard ? 0.07 : 0.01)),
             luck = chance(u * 3 + v)
-          if (green > luck * 0.8) {
+          if (cinemaFloor(u, v) || railFloor(u, v)) q = null
+          else if (green > luck * 0.8) {
             // The gardeners water and cut the parks. All other grass is high and olive.
             const kept = lawn.watered(u, v)
             q = [u, elevation(u, v), v, (0.6 + 0.35 * green + 0.4 * chance(u + v)) * (kept ? 1 : 1 + 0.9 * chance(u * 0.7 - v) ** 3), kept ? 0.3 + 0.35 * chance(u) : 0.72 + 0.5 * chance(u), !kept && chance(u - v * 2) < 0.16 ? 0.5 : 0]

@@ -4,10 +4,10 @@
 import { deck, deckHeight as H, shaft } from './monumentWalk.js'
 import { lay, Slabs } from './sighthillsSlabs.js'
 
-const floor = 0x716f6d,
-  stone = 0x85838a,
-  pale = 0x8f8d92,
-  dark = 0x565457
+const floor = 0x827d77,
+  stone = 0x8f8a86,
+  pale = 0x96928d,
+  dark = 0x5c5853
 export const pedestal = { half: 4.35, high: 5.3, step: 4.85 }
 export const stele = { foot: 2.6, head: 2.05, top: 44.4 }
 const X = (x) => x - shaft.x,
@@ -19,6 +19,17 @@ export function monumentStone() {
     h = pedestal.half
   for (const [a, c, d, e] of [[west, left, back, front], [right, east, back, front], [left, right, back, lip], [left, right, -1020, front]])
     b.floor(rect(a, c, d, e), H, lay.net, floor)
+  // The wall round the deck, with a coping of paler stone.
+  const wall = (x, z, w, l) => {
+    b.block(X(x), Z(z), w, l, H, H + 0.9, lay.slabs, 0x7c7771)
+    b.block(X(x), Z(z), w + 0.12, l + 0.12, H + 0.9, H + 0.99, lay.plain, pale)
+  }
+  for (const x of [west, east]) wall(x, (back + front) / 2, 0.4, front - back)
+  for (const x of [left, right]) wall(x, -1030.5, 0.4, 21)
+  wall((west + east) / 2, front, east - west, 0.4)
+  wall((left + right) / 2, -1020, right - left, 0.4)
+  wall((west + 65.5) / 2, back, 65.5 - west, 0.42)
+  wall((73.5 + east) / 2, back, east - 73.5, 0.42)
   // Two low steps, the carved block, and a cornice above its writing.
   b.block(0, 0, 2 * pedestal.step, 2 * pedestal.step, H, H + 0.24, lay.plain, dark)
   b.block(0, 0, 2 * h + 0.4, 2 * h + 0.4, H + 0.24, H + 0.46, lay.plain, floor)

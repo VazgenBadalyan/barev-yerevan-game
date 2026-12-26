@@ -4,8 +4,8 @@ import { streets } from './streets.js'
 // Colours of the hand made fronts. Whole streets had been given the same two or
 // three browns. A street of Yerevan is made of loads of stone from different
 // quarries: pink from Artik, peach, ochre from Ani, cream, grey beige, and here and
-// there a dark one. The colour of the drawing stays half of the answer.
-const stones = [0xdba898, 0xe5dac6, 0xd3b48a, 0xb9ada1, 0xdfb394]
+// there a dark one. The colour of the drawing stays the larger part of the answer.
+const stones = [0xd49a87, 0xe5d6bc, 0xd0a874, 0xb9aa9b, 0xdca27c]
 const dark = [0x6b5f59, 0x5d534e, 0x77665c]
 const cell = 40
 const stir = (n) => {
@@ -16,6 +16,15 @@ const stir = (n) => {
 const blend = (a, b, t) => {
   const part = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s
   return part(16) | part(8) | part(0)
+}
+// The first drawings wrote pale colours and left the red of the tuff to the picture
+// of the stone. No photo says otherwise of these houses, so half of it goes into the
+// colour here. A house that is red already gets no more: tuff is not fresh paint.
+const redder = (hex) => {
+  a.set(hex)
+  a.g = Math.max(a.g * 0.84, Math.min(a.g, a.r * 0.45))
+  a.b = Math.max(a.b * 0.73, Math.min(a.b, a.r * 0.31))
+  return a.multiplyScalar(0.95).getHex()
 }
 // Which quarry a house belongs to: one that none of its neighbours has, as far as
 // five are enough. Decided once for the whole city, in the order of the map.
@@ -63,7 +72,9 @@ export function streetTint(b, style, tint) {
     const bright = ((tint >> 16) & 255) + ((tint >> 8) & 255)
     // Black tuff: one house in twenty, never a tower, and those that are dark already.
     if (style.floors < 7 && n % 20 === 0) c = dark[(n >>> 6) % 3]
-    else if (bright > 230) c = blend(tint, stones[quarries?.get(id) ?? n % 5], 0.46 + ((n >>> 9) % 22) / 100)
+    else if (bright > 230) {
+      c = redder(blend(tint, stones[quarries?.get(id) ?? n % 5], 0.24 + ((n >>> 9) % 22) / 100))
+    }
   }
   walls.set(id, c)
   return c

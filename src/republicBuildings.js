@@ -10,6 +10,7 @@ import { streets } from './streets.js'
 import { plazaPoint, cityPoint, angle, facades } from './republicPlan.js'
 import { motley, toned } from './sightcentreStone.js'
 import { museumFront } from './sightcentreMuseum.js'
+import { museumBanners } from './museumBanners.js'
 import { governmentWing, ministry, ministryCorner, ministryTower, ministryWing } from './sightcentreMinistry.js'
 import { frame } from './sites.js'
 
@@ -263,6 +264,7 @@ function steps(f, width, count) {
 }
 function gallery(b) {
   museumFront(b)
+  museumBanners(b.frame(7.5, -142, -0.044))
   const block = streets.blocks.find((q) => q.id === galleryId)
   if (block) galleryCrown(b, block)
 }

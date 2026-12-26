@@ -1,12 +1,14 @@
 import * as T from 'three'
 import { mesh, std } from './engine.js'
 import { groundNoise } from './groundNoise.js'
+import { matter, matterGLSL } from './matter.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
 import { bindLamps, lightFieldGLSL } from './streetLighting.js'
 
 // How the stones of sighthillsSlabs.js look. One program for all sights.
-const glsl = `
+const glsl = matterGLSL + `
+ vec2 slabLean=vec2(0.);
  varying vec4 slabAt; varying vec2 slabOver; varying float slabUp;
  uniform sampler2D groundNoise; uniform float dusk, winter;
  float slabHash(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -82,6 +84,11 @@ const colour = `
    diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.+hue,1.,1.-hue),vec3(1.-hue,1.,1.+hue),two),clear);
    diffuseColor.rgb*=1.+.13*(wide.g-.46)+.10*(wide.a-.5)*step(slabUp,.5);
    diffuseColor.rgb*=mix(1.,.90+.14*fine.r+.07*dust.b,1.-smoothstep(.02,.4,px));
+   // The skin of the stone. Every slab was cut from another place.
+   vec2 cut=p+vec2(one,two)*7., gx=dFdx(p), gy=dFdy(p);
+   vec3 skin=way>2.5&&way<3.5?matterAt(0.,cut,gx,gy,1.2):matterAt(3.,cut,gx,gy,1.5);
+   diffuseColor.rgb*=mix(1.,skin.r,.75);
+   slabLean=skin.gb*.7*step(.5,slabUp);
    float line=(1.-smoothstep(seam*.5,seam*.5+max(px,.003),gap))*min(1.,seam*1.3/max(px,.001));
    diffuseColor.rgb*=mix(1.,mark,line);
    // Feet, rain and dust: walls are darker at the foot and under the top edge.
@@ -99,7 +106,7 @@ export function stoneMaterial() {
   shared = std(0xffffff, { vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })
   shared.customProgramCacheKey = () => 'sighthills'
   shared.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { groundNoise: { value: groundNoise() }, dusk: evening, winter })
+    Object.assign(s.uniforms, { groundNoise: { value: groundNoise() }, matter: { value: matter }, dusk: evening, winter })
     bindLamps(s)
     s.vertexShader =
       'attribute vec4 slab; varying vec4 slabAt; varying vec2 slabOver; varying float slabUp;\n' +
@@ -110,6 +117,7 @@ export function stoneMaterial() {
       )
     s.fragmentShader =
       glsl + lightFieldGLSL + s.fragmentShader.replace('#include <color_fragment>', colour).replace('#include <emissivemap_fragment>', light)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if(slabLean!=vec2(0.))normal=normalize(normal+(viewMatrix*vec4(slabLean.x,0.,slabLean.y,0.)).xyz);')
   }
   return shared
 }

@@ -44,13 +44,13 @@ export function quarry(tint) {
     low = Math.min(r, g, b),
     span = high - low
   seen = tint
-  if (high === r && span > 0.27 * high) {
-    const strength = 0.27 + (span / high - 0.27) * 0.45
+  if (high === r && span > 0.3 * high) {
+    const strength = 0.3 + (span / high - 0.3) * 0.52
     // 0 is wine red, 1 is yellow. Reds turn a little towards brown.
     let turn = g > b ? (g - b) / span : 0
     if (turn < 0.3) turn = 0.3 - (0.3 - turn) * 0.4
     // Dark stone in strong colours looks painted: it comes out a little paler.
-    const top = Math.min(255, high * (1 + Math.max(0, 0.2 - Math.abs(high / 255 - 0.6)) * 0.35)),
+    const top = Math.min(255, high * (1 + Math.max(0, 0.2 - Math.abs(high / 255 - 0.6)) * 0.2)),
       base = top * (1 - strength)
     seen = (Math.round(top) << 16) | (Math.round(base + turn * (top - base)) << 8) | Math.round(base)
   }

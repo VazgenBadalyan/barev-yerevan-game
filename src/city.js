@@ -27,6 +27,7 @@ import {
   decal,
 } from './engine.js'
 import { cascade, flowers, lamp, pool, bench, fountains } from './cascade.js'
+import ridge from './ridge.json'
 
 export const blocks = []
 export const parks = [
@@ -394,7 +395,7 @@ function skyline() {
   // An infinitely distant horizon plate behind the 3D city. Only the mountains
   // of the photo are shown, the sky and the haze at their foot are our own.
   const m = new T.ShaderMaterial({
-    uniforms: { ...skyUniforms, panorama: { value: textures.ararat }, ridge: { value: ridge.flat() }, dusk: evening },
+    uniforms: { ...skyUniforms, panorama: { value: textures.ararat }, ridge: { value: ridge.heights }, dusk: evening },
     transparent: true,
     depthWrite: false,
     toneMapped: false,
@@ -404,16 +405,14 @@ function skyline() {
       // Behind everything, in front of the sky.
       gl_Position.z=gl_Position.w*.999999;
     }`,
-    fragmentShader: `uniform sampler2D panorama;uniform float dusk;uniform vec2 ridge[${ridge.length}];varying vec2 p;varying vec3 way;
+    fragmentShader: `uniform sampler2D panorama;uniform float dusk;uniform float ridge[${ridge.heights.length}];varying vec2 p;varying vec3 way;
    ${skyGLSL}
    void main(){
-    float top=0.;
-    for(int i=1;i<${ridge.length};i++)if(p.x<=ridge[i].x){
-      top=mix(ridge[i-1].y,ridge[i].y,clamp((p.x-ridge[i-1].x)/(ridge[i].x-ridge[i-1].x),0.,1.));
-      break;
-    }
+    // The outline of Little and Great Ararat, traced from the photo by tools/ridge.mjs.
+    float k=clamp((p.x-${ridge.from.toFixed(3)})*${((ridge.heights.length - 1) / (ridge.to - ridge.from)).toFixed(3)},0.,${(ridge.heights.length - 1).toFixed(1)}-.001);
+    float top=mix(ridge[int(k)],ridge[int(k)+1],fract(k));
     float edge=smoothstep(.30,.42,p.x)*(1.-smoothstep(.93,1.,p.x));
-    float inside=smoothstep(top+.004,top-.003,p.y);
+    float inside=smoothstep(top+.0002,top-.0014,p.y);
     if(inside*edge<.004||p.y<.5)discard;
     vec3 sky=skyColor(normalize(vec3(way.x,max(way.y,0.),way.z)));
     vec3 rock=pow(texture2D(panorama,p).rgb,vec3(1./2.2));
@@ -438,12 +437,6 @@ function skyline() {
     mountain.position.set(camera.position.x - 146, camera.position.y - 13, camera.position.z + 877)
   }
 }
-// The outline of Little and Great Ararat in the photo, from the east to the west.
-const ridge = [
-  [0, 0.57], [0.35, 0.565], [0.4, 0.57], [0.437, 0.594], [0.47, 0.613], [0.496, 0.633], [0.52, 0.614], [0.545, 0.597], [0.566, 0.597],
-  [0.6, 0.609], [0.625, 0.62], [0.6625, 0.636], [0.7, 0.66], [0.715, 0.673], [0.728, 0.68], [0.759, 0.674], [0.781, 0.655],
-  [0.8125, 0.636], [0.875, 0.629], [0.9125, 0.625], [0.956, 0.599], [1, 0.586],
-]
 export function city() {
   facades()
   avenue()

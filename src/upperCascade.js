@@ -217,8 +217,7 @@ function terrace() {
   slab(left, right, back, lip)
   slab(left, right, -1020, front)
   const parapet = (x, z, w, l) => {
-    block(0x7d7b7a, x, H + 0.45, z, w, 0.903, l)
-    block(0x5a5859, x, H + 0.916, z, w + 0.023, 0.044, l + 0.026)
+    // The stone wall itself belongs to the monument, see sighthillsMonumentPlan.js.
     fence(x, z, w, l, H - 0.15, 1.24)
   }
   for (const a of [west, east]) parapet(a, (back + front) / 2, 0.37, front - back)

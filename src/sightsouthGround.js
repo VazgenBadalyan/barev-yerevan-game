@@ -4,6 +4,7 @@
 import { keys } from './groundCover.js'
 import { terminal } from './kilikiaPlan.js'
 import { centralPool } from './stationPlan.js'
+import { hall as summer } from './summerPlan.js'
 
 const TAU = 2 * Math.PI,
   // Tuff, basalt and a lighter basalt for lines between them.
@@ -19,6 +20,8 @@ export const calm = [
   [-5806, 4440, 40],
   [terminal.origin.x, terminal.origin.z, 62],
   [terminal.origin.x + 40, terminal.origin.z + 30, 24],
+  // The forecourt of the open-air cinema.
+  [summer.origin.x, summer.origin.z, 46],
   // Before the steps of the sports hall.
   [-8786, 2614, 42],
   // Courts and gardens of the streets rebuilt from photos need no entry here: their
@@ -122,6 +125,25 @@ function kilikia(c) {
     for (let k = 0; k < 4; k++) c.fillRect(16 * s - 3, 1 + k * 9, 6, 0.16)
     c.fillRect(16 * s + s * 3 - 0.08, 1, 0.16, 27.16)
   }
+  c.restore()
+}
+
+// The open-air cinema on Tumanyan Street stands on slabs of basalt, with a line of
+// paler ones under the edge of its seats. It lies over the lane of the map.
+// No grass comes through these slabs.
+export function cinemaFloor(x, z) {
+  const p = summer.local(x, z)
+  return Math.abs(p.x) < 20.4 && p.z > -8.4 && p.z < 48.4
+}
+export function cinemaPaving(c, x, z, reach) {
+  if (Math.hypot(x - summer.origin.x, z - summer.origin.z) > reach * 1.42 + 60) return
+  c.save()
+  c.translate(summer.origin.x, summer.origin.z)
+  c.rotate(summer.angle)
+  c.fillStyle = keys.basalt
+  c.fillRect(-20, -8, 40, 56)
+  c.fillStyle = pale
+  for (const z of [5.4, 27.6]) c.fillRect(-20, z, 40, 0.6)
   c.restore()
 }
 
