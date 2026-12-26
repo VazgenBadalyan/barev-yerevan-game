@@ -1,3 +1,4 @@
+import { isMissing } from '../src/missingHouses.js'
 import { key, addressIndex } from '../src/address.js'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
@@ -41,7 +42,7 @@ test('both streets, including spelling variants, have parcel and frontage assign
     ['Tumanyan Street', 72],
     ['Sayat-Nova Avenue', 54],
   ]) {
-    const blocks = net.blocks.filter((b) => b.profile.en?.toLowerCase() === name.toLowerCase())
+    const blocks = net.blocks.filter((b) => b.profile.en?.toLowerCase() === name.toLowerCase() && !isMissing(b.id))
     assert.equal(blocks.length, n)
     assert.ok(blocks.every((b) => b.profile.en === name))
     for (const { id } of blocks)

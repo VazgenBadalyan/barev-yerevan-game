@@ -73,24 +73,24 @@ for (const [folder, accepts] of Object.entries({
   for (const name of readdirSync(base + folder)) {
     if (!portraits && folder === 'textures' && supplied.includes(name)) continue
     if (!accepts.test(name) || name.startsWith('.')) continue
-    if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'mission-family.jpg'].includes(name)) continue
+    if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'hatchback1.glb', 'yerevantsis.png', 'mission-family.jpg'].includes(name)) continue
     const file = folder + '/' + name
     const path = base + file
     // Keep the atlas coordinates and portrait dimensions unchanged. Only
-    // downsample the large sky, panorama and repeated ground textures.
-    if (folder === 'textures' && /^(armen|republic|shops|tuff|dining|ararat|sky|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+    // downsample the panorama and the repeated ground textures.
+    if (folder === 'textures' && /^(armen|republic|tuff|dining|ararat|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
       const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
-      const atlas = /^(republic|shops|tuff|dining)\./.test(name)
+      const atlas = /^(republic|tuff|dining)\./.test(name)
       const picture = sharp(path)
-      if (!atlas && name !== 'armen.png') picture.resize(name.startsWith('sky.') ? 1536 : name.startsWith('ararat.') ? 2048 : 512)
+      if (!atlas && name !== 'armen.png') picture.resize(name.startsWith('ararat.') ? 2048 : 512)
       const quality = name === 'armen.png' ? 96 : atlas ? 84 : name.startsWith('ararat.') ? 86 : 91
       mkdirSync(dir + 'textures/phone', { recursive: true })
       put(small, await picture.webp({ quality, effort: 5, smartSubsample: true }).toBuffer())
       phone[file] = './' + small
     }
-    if (folder === 'textures' && /^(republic|shops|tuff|dining|ararat|sky|yerevantsis|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+    if (folder === 'textures' && /^(republic|tuff|dining|ararat|concrete_pavement_02|pavement_04|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
       const output = file.replace(/\.\w+$/, '.webp')
-      const webp = await sharp(path).webp({ quality: name.startsWith('yerevantsis') ? 96 : /pavement|grass|asphalt/.test(name) ? 95 : 91, effort: 5, smartSubsample:true }).toBuffer()
+      const webp = await sharp(path).webp({ quality: /pavement|grass|asphalt/.test(name) ? 95 : 91, effort: 5, smartSubsample:true }).toBuffer()
       if (webp.length < statSync(path).size) {
         saved += statSync(path).size - webp.length
         textures[file] = './' + output
@@ -113,7 +113,7 @@ for (const [folder, accepts] of Object.entries({
       }
       continue
     }
-    if (folder === 'models' && /^(electric-gt1?|suv|family-sedan1|plane-tree[12]|sugar-maple2|norway-spruce2|lombardy-poplar2|wildflower-patch)\.glb$/.test(name)) {
+    if (folder === 'models' && /^(electric-gt|wildflower-patch)\.glb$/.test(name)) {
       const small = 'models/phone/' + name
       const model = readFileSync(path)
       const mobile = await lighterModel(model, { phoneMips: true })

@@ -169,17 +169,13 @@ function historicShops(f, w, sil, diamond) {
   }
 }
 
-// Arcade on the return from Government House No. 2, facing Abovyan.
+// Pavement café before the long wing of Government House No. 2. The wing itself
+// is drawn with the ministry, see sightcentreMinistry.js.
 function restaurant(f, w) {
   const step = w / 9
   for (let j = -4; j <= 4; j++) {
-    const x = j * step
-    f.arch(x, 3.28, 2.13, 0.58, 6.16, step + 0.05, 1.35, 'glass')
-    f.arch(x, 10.99, 1.42, 7.12, 14.89, step + 0.05, 0.32, 'glass')
-    f.panel(x, 6.12, 7.13, 0, step + 0.05, 0xf2d9bf)
-    f.pillar(x + step * 0.5, 0.09, 0.3, 14.16, 0.57, ivory)
-    balcony(f, x, 7.19, 3.45, 0.56)
     if (j === 0) continue
+    const x = j * step
     const [X, Z] = f.point(x, 1.32)
     cyl(0x635142, X, 0.964, Z, 0.09, 0.83)
     cyl(0x524a3b, X, 1.4, Z, 0.523, 0.067)
@@ -193,8 +189,6 @@ function restaurant(f, w) {
   }
   f.box(0x767370, 0, 0.3, 1.04, w, 0.6, 2.22)
   for (let j = 0; j < 3; j++) f.box(0x837f78, 0, 0.075 * (3 - j), 2.32 + j * 0.39, w, 0.15 * (3 - j), 0.436)
-  f.sign(label('GRAND   OST', '#443524', '#ffe7a4', 7), 0, 6.28, 0.68, 5.27, 0.78)
-  f.cornice(w, 14.9, 1.14, ivory)
 }
 
 function finishBlock(b, block) {

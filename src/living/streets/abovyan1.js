@@ -1,13 +1,14 @@
 // Abovyan Street from Sayat-Nova Avenue towards Tumanyan, the south-eastern side:
-// number 22, the lower house beside it and the bank at the start of number 20. The
-// rest of 20 and the other side of the street keep their old look, nobody has seen
-// them for this file yet.
+// number 22 and the lower house beside it. Number 20 has a file of its own,
+// abovyannumber20.js, with the bank.
 //
 // Seen in a street view from the Sayat-Nova crossing (2024): the left half of 22 up
 // to x 20, its stone, balusters and loggias, the Kärcher shop, the hedge, the poster
 // boxes and the first two trees. In a second one, from across the street: the ground
-// floor of the lower house from x 4 with Villeroy & Boch and okaidi, and the bank. Its
-// places are good to about half a metre. Everything marked
+// floor of the lower house from x 4 with Villeroy & Boch and okaidi. Its places are
+// good to about half a metre. The upper floors of the lower house are from photos of
+// 12 February 2019 by 23artashes (Commons, "Abovyan street, Yerevan 54, 61, 63.jpg",
+// CC BY-SA 4.0): it is as high as its neighbours. Everything marked
 // "guess" below only carries that rhythm on. Nobody has seen the side of 22 to
 // Sayat-Nova Avenue: its windows are a guess as a whole.
 // Shops without a name on their sign: the kind of shop is known from a pin on open
@@ -15,8 +16,6 @@
 const corner = '217834444,3079,2172' // Abovyan 22 up to the drive
 const beyond = '217834444,3010,2248' // Abovyan 22, the narrow piece after the drive
 const low = 1015338623 // the lower house beside it, also number 22
-// Number 20 keeps its old wall. Only the bank gets a new front, up to x = to.
-const aeb = { left: [-5728.9, 3235.6], right: [-5774.4, 3284], to: 10.4, top: 3.5 }
 // The house runs on above the drive. That piece cannot be taken, so it gets a new
 // face half a metre in front of the old one.
 const drive = { from: [-5703.2, 3207.1], to: [-5707, 3211.3], top: 4.3 }
@@ -26,7 +25,6 @@ export const takes = [
   [beyond, 2],
   [low, 3],
 ]
-export const covers = [[217834442, 3, 0, aeb.to]]
 // The old trees, benches and lawns between the houses and the kerb. Lamps stay.
 export const clear = [
   { from: [-5677.8, 3169.5], to: [-5706.8, 3201.2], width: 10.6, keep: ['lamps'], pave: true },
@@ -39,7 +37,6 @@ export const places = [
   { name: 'Abovyan 22, after the drive', wall: [beyond, 2], narrow: true },
   { name: 'Abovyan 22, above the drive', wall: [beyond, 2], over: true },
   { name: 'lower house', wall: [low, 3], low: true },
-  { name: 'bank at number 20', spot: [-5732.5, 3239.4], look: 313, bank: true },
   { name: 'pavement at Sayat-Nova', wall: [corner, 2], ground: 'crossing' },
   { name: 'pavement at 22', wall: [corner, 2], ground: 'hedge' },
   { name: 'pavement at the lower house', wall: [low, 3], ground: 'low' },
@@ -53,7 +50,6 @@ const dark = 'bronze'
 export function build(at, place, kit) {
   if (place.ground) grounds[place.ground](at, kit)
   else if (place.low) cornerHouse(at, kit)
-  else if (place.bank) bankFront(kit)
   else if (place.side) toSayatNova(at, kit)
   else if (place.narrow) afterDrive(at, kit)
   else if (place.over) aboveDrive(kit)
@@ -228,55 +224,49 @@ function aboveDrive(kit) {
   for (const [f, v] of floors.entries()) w.window({ x, y: v + 0.4, w: 1.6, h: 1.8, depth, panes: 'cross', frame: f % 2 ? 'white' : dark, sill: trim, seed: f })
 }
 
+// Seven columns: high shops in pale slabs, then three floors. Columns 2, 4 and 6 have
+// stone balconies, the top windows are round.
 function cornerHouse(w, kit) {
-  w.stone({ tone: pale, course: 0.44 })
-  w.plinth({ tone: 'darkBasalt', top: 0.85, out: 0.08 })
-  w.band({ y: 4.02, h: 0.2, out: 0.11, tone: trim })
-  w.cornice({ h: 0.55, out: 0.6, tone: trim })
+  const { MIDDLE } = kit.levels
+  w.stone({ tone: 0xcbc0a8, course: 0.62, top: 5.9 })
+  w.stone({ tone: pale, course: 0.44, bottom: 5.9 })
+  w.plinth({ tone: 'darkBasalt', kind: 'plaster', top: 0.85, out: 0.08 })
+  w.band({ y: 5.8, h: 0.12, out: 0.06, tone: trim })
+  w.band({ y: 6.1, h: 0.2, out: 0.13, tone: trim })
+  w.box({ x: w.length / 2, y: w.height - 0.85, w: w.length, h: 0.24, d: 0.09, tone: trim, faces: 'fb', level: MIDDLE })
+  w.cornice({ h: 0.52, out: 0.62, tone: trim })
+  const teeth = Math.round(w.length / 0.66)
+  for (let i = 0; i < teeth; i++) w.box({ x: ((i + 0.5) / teeth) * w.length, y: w.height - 0.6, w: 0.26, h: 0.24, d: 0.42, tone: trim, faces: 'flrb', level: MIDDLE })
   const n = 7
   for (let i = 0; i < n; i++) {
-    const x = ((i + 0.5) / n) * w.length
-    tall(w, x, 4.4, kit, { seed: i })
-    w.window({ x, y: 7.75, w: 1.35, h: 1.85, panes: 'cross', frame: i % 3 ? dark : 'white', sill: trim, seed: i + 20 })
+    const x = ((i + 0.5) / n) * w.length,
+      open = i % 2 === 1
+    tall(w, x, 6.45, kit, { seed: i, h: 2.7, frame: i % 3 ? 'walnut' : 'white' })
+    w.window({ x, y: open ? 10.05 : 10.4, w: 1.35, h: open ? 2.3 : 1.95, panes: 'cross', frame: i % 3 === 1 ? 'white' : 'walnut', sill: open ? null : trim, seed: i + 20, hood: open ? null : trim })
+    w.window({ x, y: open ? 13.15 : 13.5, w: 1.35, h: open ? 2.45 : 2.1, arch: true, panes: 'cross', frame: i % 2 ? 'walnut' : 'white', sill: open ? null : trim, surround: trim, seed: i + 30 })
+    if (open) {
+      w.balcony({ x, y: 10.02, w: 2.9, out: 0.95, h: 0.95, style: 'stone', tone: trim })
+      w.balcony({ x, y: 13.12, w: 1.9, out: 0.5, h: 0.9, style: 'iron', tone: trim })
+    }
   }
-  const shop = { frame: 'iron', y: 0.5, h: 2.5 }
+  for (const [x, y] of [[4.2, 11.2], [12.4, 7.5], [20.6, 11.4]]) w.aircon({ x, y })
+  const shop = { frame: 'iron', y: 0.5, h: 3.5 }
   // Villeroy & Boch: door, board, hanging sign and the windows at 5.9 and 13.2 stand
   // where the picture has them. The window at 2.4 is outside of it, a guess.
   for (const [x, width, bays] of [[2.4, 2.4, 2], [5.9, 2.4, 2], [13.2, 1.9, 1]]) w.display({ ...shop, x, w: width, bays, goods: 'tableware' })
-  w.door({ x: 10, w: 1.3, h: 2.4, style: 'glass', goods: 'tableware', fanlight: 0.5 })
-  w.sign({ x: 11.7, y: 3.16, w: 4.4, h: 0.72, text: 'Villeroy & Boch', style: 'board', font: 'serif', bg: 0x1d2c4a })
+  w.door({ x: 10, w: 1.3, h: 2.4, style: 'glass', goods: 'tableware', fanlight: 1.4 })
+  w.sign({ x: 11.7, y: 4.32, w: 4.4, h: 0.72, text: 'Villeroy & Boch', style: 'board', font: 'serif', bg: 0x1d2c4a })
   w.sign({ x: 8.75, y: 2.35, w: 0.7, h: 0.7, text: 'V&B', style: 'hanging', font: 'serif', bg: 0x1d2c4a })
   // okaidi, clothes for children, with its name over the glass door
-  w.door({ x: 16.6, w: 1.5, h: 2.4, style: 'glass', goods: 'clothes', fanlight: 0.5 })
-  w.sign({ x: 16.6, y: 3.16, w: 2.3, h: 0.72, text: 'okaidi', style: 'letters', fg: '#2f3640', lit: false })
+  w.door({ x: 16.6, w: 1.5, h: 2.4, style: 'glass', goods: 'clothes', fanlight: 1.4 })
+  w.sign({ x: 16.6, y: 4.32, w: 2.3, h: 0.72, text: 'okaidi', style: 'letters', fg: '#2f3640', lit: false })
   for (const x of [19.9, 23.3]) w.display({ ...shop, x, w: 2.3, bays: 2, goods: 'clothes' })
-  w.window({ x: 26.9, y: 1.15, w: 0.7, h: 1.9, panes: 'one', frame: dark, sill: trim, goods: 'clothes' })
-  const foot = { top: 0.85, look: { kind: 'rough', course: 0.5 } }
+  // The bank has its address at this wall on the map. The picture shows no front of it.
+  w.sign({ x: 18.05, y: 2.15, w: 1.05, h: 0.44, text: 'ՀԱՅԷԿՈՆՈՄԲԱՆԿ', style: 'board', bg: 'bronze', fg: '#f3e7cf' })
+  w.window({ x: 26.9, y: 1.15, w: 0.7, h: 2.7, panes: 'one', frame: dark, sill: trim, goods: 'clothes' })
+  const foot = { top: 0.85, look: { kind: 'plaster' } }
   for (const x of [0.2, w.length - 0.2]) joint(w, x, { tone: pale, course: 0.44 }, foot)
 }
-// The bank has the first eleven metres of number 20. Door, white letters, window,
-// pale stone and dark foot are from the picture. What is above this ground floor has
-// not been seen, so the house keeps its old look there.
-function bankFront(kit) {
-  // The old wall stays 0.22 m behind. Its first balcony hangs at 3.3 m.
-  const out = 0.22,
-    { left, right, to, top } = aeb,
-    l = Math.hypot(right[0] - left[0], right[1] - left[1]),
-    [dx, dz] = [(right[0] - left[0]) / l, (right[1] - left[1]) / l]
-  const move = (x) => [left[0] + dx * x - dz * out, left[1] + dz * x + dx * out]
-  const w = kit.line(move(0), move(to), top)
-  w.stone({ tone: pale, course: 0.44 })
-  w.plinth({ tone: 'darkBasalt', top: 0.85, out: 0.08 })
-  for (const [x, s] of [[0, -1], [to, 1]]) {
-    w.side(x, -0.3, 0.85, -out, 0, s, 'darkBasalt', { kind: 'rough', course: 0.5 })
-    w.side(x, 0.85, top, -out, 0, s, pale, { kind: 'ashlar', course: 0.44 })
-  }
-  w.box({ x: to / 2, y: top - 0.22, z: -out, w: to, h: 0.22, d: out + 0.1, tone: trim, faces: 'flrtb' })
-  w.door({ x: 4, w: 1.7, h: 2.35, depth: 0.15, y: 0.16, style: 'wood', surround: trim })
-  for (const x of [1.65, 6.35]) w.sign({ x, y: 2, w: 1.5, h: 0.62, text: 'AEB', style: 'letters', fg: '#f5f1e8' })
-  w.window({ x: 8, y: 1.15, w: 1.3, h: 1.75, depth: 0.15, panes: 'two', frame: dark, sill: trim, surround: trim, goods: 'bank' })
-}
-
 // Along the kerb: paving by the houses, a clipped hedge, a green bed with trees.
 const verge = 4.9
 function strip(w, from, to) {
@@ -284,7 +274,8 @@ function strip(w, from, to) {
   w.hedge({ x, z: verge, w: to - from, d: 0.6, h: 0.7 })
   w.bed({ x, z: 7.7, w: to - from, d: 4, plants: 'grass', tone: 0x4f6b30 })
 }
-const crown = (w, x, z, h) => w.tree({ x, z, h, wide: 0.3, grate: false })
+// The tree models of the game, two sorts in turn, as along the rest of the street.
+const crown = (w, x, z, h) => w.tree({ x, z, h: h * 0.86, kind: Math.round(x) % 2 ? 'maple' : 'plane', grate: false })
 const grounds = {
   crossing(w, kit) {
     // The way from the crossing to the houses stays open between x -1 and 4.4.

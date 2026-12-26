@@ -774,7 +774,7 @@ function terrace(w, side, kit) {
   const n = 6
   for (let i = 0; i < n; i++) w.box({ x: 1.05, y: -0.1, w: 1.9, h: 0.1 + (floor * (n - i)) / n, d: 0.42 + i * 0.27, tone: concrete, kind: 'plaster', faces: 'flrt', level: i % 2 ? MIDDLE : undefined })
   w.solid({ x: 1.05, z: 0.85, w: 1.9, d: 1.7, h: 1.9, name: 'steps' })
-  kit.doors.push({ ...w.at(1.05, 2.3), name: 'KFC' })
+  kit.doors.push({ ...w.at(1.05, 2.3), nx: -w.sin, nz: w.cos, name: 'KFC' })
   const rail = ([a, b], [c, e], low = floor, high = low) => {
     const l = Math.hypot(c - a, e - b),
       m = Math.max(1, Math.round(l / 1.3)),
@@ -811,7 +811,7 @@ function parasol(s, u, foot, { MIDDLE, NEAR }) {
 // Everything here is measured from the wall it stands before.
 function pavement40(w, kit) {
   const { levels } = kit
-  tree(w, -2, 3.6, ash, levels)
+  w.tree({ x: -2, z: 3.6, h: 8.6 })
   // A low fence of picture boards before the balloon shop. The pictures are left out.
   const f = w.spot(-3.35, 2, 4)
   f.solid({ w: 5.5, d: 0.14, h: 1.1, name: 'boards' })
@@ -839,48 +839,10 @@ function pinkLamp(s, { MIDDLE, NEAR }) {
     s.post({ x: k * 0.44, y: 1.84, r: 0.11, top: 0.02, h: 0.07, tone, sides: 6, level: MIDDLE })
   }
 }
-// ---- Trees as in the picture, with thin crowns ----
-// Limbs as [radius below, radius above, points], leaves as [x, y, z, radius], both from
-// the foot of the trunk.
-const ash = {
-  bark: 0x6d5f52,
-  tones: [0x5f4a35, 0x775c40, 0x8a6f50],
-  // How many leaves hang around each point close by, further off and far away, and their size.
-  count: [[14, 0.15], [5, 0.24], [4, 0.36]],
-  limbs: [
-    [0.1, 0.07, [[0, -0.1], [-0.12, 1.3], [-0.45, 2.9], [-0.7, 4.2]]],
-    [0.06, 0.015, [[-0.7, 4.2], [-0.8, 5.6], [-0.7, 7], [-0.75, 8.3]]],
-    [0.035, 0.012, [[-0.5, 3.1], [-1.3, 4.1], [-1.9, 5.2], [-2.2, 6]]],
-    [0.035, 0.012, [[-0.62, 3.8], [0.1, 4.8], [0.7, 5.6], [1, 6.5]]],
-    [0.03, 0.01, [[-0.78, 5], [-1.4, 6], [-1.6, 7.1]]],
-    [0.03, 0.01, [[-0.75, 5.8], [-0.2, 6.7], [0.1, 7.6]]],
-    [0.03, 0.01, [[-0.42, 2.8], [0.5, 3.5], [1.3, 3.8]]],
-    [0.025, 0.01, [[-0.45, 2.9], [-1.5, 3.4], [-2.3, 3.6]]],
-  ],
-  leaves: [[-2.1, 5.9, 0, 0.5], [-1.7, 5, 0.2, 0.5], [-1.6, 7, 0.1, 0.45], [-1.3, 6, -0.3, 0.45], [-0.75, 8.1, 0, 0.5], [-0.7, 7, 0.2, 0.45], [0.1, 7.4, 0, 0.45], [-0.3, 6.5, 0.3, 0.4], [1, 6.3, 0.1, 0.5], [0.6, 5.4, -0.2, 0.5], [1.3, 3.9, 0, 0.45], [0.4, 3.6, 0.3, 0.4], [-2.3, 3.7, 0, 0.45], [-1.5, 3.5, 0.2, 0.4], [0.1, 4.8, 0.3, 0.4], [-1.3, 4.2, -0.2, 0.45], [-0.8, 5.5, -0.3, 0.4]],
-}
-// The large plane tree before 42A, pale and wider than high.
-const plane = {
-  bark: 0x9a8f7c,
-  tones: [0x6f5038, 0x876144, 0x997553],
-  count: [[46, 0.15], [16, 0.23], [22, 0.3]],
-  limbs: [
-    [0.3, 0.22, [[0, -0.1], [0.05, 1.6], [0.25, 3.2]]],
-    [0.17, 0.05, [[0.22, 3.1], [-1.6, 4.2], [-3.8, 5], [-6.2, 5.6]]],
-    [0.17, 0.04, [[0.25, 3.2], [1.2, 5], [3.2, 6.6], [5.6, 7.6]]],
-    [0.15, 0.03, [[0.25, 3.2], [0.1, 5.4], [0.6, 7.8], [0.5, 10.6]]],
-    [0.09, 0.03, [[-1.8, 4.3], [-2.5, 6], [-3.4, 7.4], [-3.6, 8.8]]],
-    [0.08, 0.02, [[1.7, 5.5], [3.8, 5.7], [6.2, 5.3]]],
-    [0.07, 0.02, [[0.3, 6.6], [-0.9, 8.2], [-1.5, 10]]],
-    [0.07, 0.02, [[2.4, 6], [2.9, 8], [3.1, 9.6]]],
-    [0.06, 0.02, [[-3.4, 4.9], [-4.6, 6.2], [-5.4, 7.3]]],
-    [0.05, 0.02, [[0.8, 4.2], [2.2, 4.5], [3.7, 4.2]]],
-  ],
-  leaves: [[-6.3, 5.7, 0.2, 1.3], [-4.8, 5, -0.6, 1.2], [-5.3, 7.2, 0.3, 1.3], [-3.7, 6.4, 0.7, 1.3], [-3.6, 8.7, 0, 1.3], [-2.2, 7.4, -0.7, 1.3], [-2.4, 5.4, 0.9, 1.1], [-1.6, 9.9, -0.4, 1.4], [-0.8, 8.2, 0.8, 1.2], [0.5, 10.8, 0.1, 1.3], [0.9, 9, -0.8, 1.3], [-0.3, 6.6, -0.9, 1.1], [1.4, 7.3, 0.8, 1.2], [3.1, 9.5, 0, 1.4], [3, 7.8, -0.6, 1.2], [4.4, 7, 0.5, 1.3], [5.7, 7.8, 0.2, 1.3], [6.3, 5.6, 0.1, 1.3], [4.6, 5.3, 0.8, 1.2], [2.4, 5.4, -0.7, 1.1], [3.7, 4.2, 0, 1], [4.7, 8.9, -0.3, 1.1], [-5.8, 4.4, 0.6, 0.9]],
-}
 function pavement42(w, kit) {
   const { levels } = kit
-  tree(w, 29.4, 2.5, plane, levels)
+  // The large plane tree before 42A
+  w.tree({ x: 29.4, z: 2.5, h: 11.5 })
   // A grey poster column and a street lamp stand between the tree and the lane.
   w.advert({ x: 31.4, z: 1.9, turn: -10, text: 'ԹԱՏՐՈՆ', small: 'ամեն երեկո', bg: 'graphite' })
   w.bin({ x: 18.6, z: 3.9 })
@@ -899,38 +861,4 @@ function mast(s, { MIDDLE, NEAR }) {
   triangle(0.44, 0.18, 0xa3282d)
   triangle(0.3, 0.196, 0xd8d6cf)
   s.box({ y: 2.05, z: 0.16, w: 0.5, h: 0.34, d: 0.03, tone: 0xd8d6cf, level: NEAR })
-}
-function tree(w, x, z, { bark, tones, count, limbs, leaves }, { ALWAYS, MIDDLE, NEAR, CAST, FAR }) {
-  const s = w.spot(x, z)
-  s.solid({ w: 0.36, d: 0.36, h: 2.5, name: 'tree' })
-  s.quad([[-0.6, 0.014, 0.6], [0.6, 0.014, 0.6], [0.6, 0.014, -0.6], [-0.6, 0.014, -0.6]], 0x4d3e2f, { kind: 'plaster', level: MIDDLE })
-  for (const [i, [r, top, path]] of limbs.entries())
-    for (let j = 1; j < path.length; j++) {
-      const thick = (k) => r + ((top - r) * k) / (path.length - 1),
-        // Limbs swing a little out of the plane of the picture.
-        deep = (k) => (i ? (noise(i * 3.7) - 0.5) * 2.4 * (k / (path.length - 1)) ** 1.5 : 0)
-      s.limb([...path[j - 1], deep(j - 1)], [...path[j], deep(j)], thick(j - 1), thick(j), { tone: bark, sides: i ? 5 : 7, level: i ? MIDDLE : ALWAYS })
-      // Bare twigs
-      for (let q = 0; i && q < 3; q++) {
-        const k = (n) => noise(i * 9.1 + j * 4.3 + q * 2.7 + n) - 0.5,
-          [a, b] = path[j - 1].map((v, n) => v + (path[j][n] - v) * (0.3 + 0.3 * q)),
-          c = deep(j - 1) + (deep(j) - deep(j - 1)) * (0.3 + 0.3 * q)
-        s.limb([a, b, c], [a + k(1) * 1.6, b + 0.35 + k(2) * 0.7, c + k(3) * 1.5], 0.014, 0.005, { tone: bark, sides: 3, level: NEAR })
-      }
-    }
-  // Loose leaves: many small pictures close by, a few large ones far away.
-  for (const [a, b, c, r] of leaves)
-    for (const [q, level] of [NEAR, CAST, FAR].entries()) {
-      const [n, size] = count[q]
-      for (let i = 0; i < n; i++) {
-        const k = (j) => noise(a * 7 + b * 3 + level * 19 + i * 5.3 + j),
-          v = 1 - (2 * i + 1) / n,
-          across = Math.sqrt(1 - v * v),
-          m = r * (0.5 + 0.55 * k(1)),
-          [turn, spin, tilt, wide] = [i * 2.4 + k(2), k(3) * 6.3, (k(4) - 0.5) * 2.2, size * r * (0.8 + 0.4 * k(5))]
-        const o = [a + Math.cos(turn) * across * m, b + v * m * 0.85, c + Math.sin(turn) * across * m]
-        const p = (g, h) => [o[0] + (Math.cos(spin) * g - Math.sin(spin) * Math.sin(tilt) * h) * wide, o[1] + Math.cos(tilt) * h * wide, o[2] + (Math.sin(spin) * g + Math.cos(spin) * Math.sin(tilt) * h) * wide]
-        s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tones[v > 0.3 ? 2 : v > -0.4 ? 1 : 0], 4 + (i % 2), level, undefined, [a, b - r, c])
-      }
-    }
 }

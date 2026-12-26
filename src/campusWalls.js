@@ -1,5 +1,6 @@
 import { drawEntries, wallEntries } from './entrances.js'
 import { arch, sash, rail, avenueWall, glassBalcony, aircon } from './prospectWalls.js'
+import { dressWall } from './frontDress.js'
 
 const ivory = 0xe5ddd0,
   metal = 0x41474a,
@@ -574,7 +575,10 @@ function roundedShops(q, k, f, add, top, base, grade, blocked) {
   add(0, top - 0.163, 0.322, w + 0.347, 0.271, 0.768, 0x7b4b39)
 }
 
-export function campusWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function campusWall(...args) {
+  return dressWall(drawCampusWall, args)
+}
+function drawCampusWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const primary = q.front === k,
     feature = q.feature
   const entries = wallEntries(p, k, occupied)

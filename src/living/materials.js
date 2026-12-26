@@ -4,7 +4,10 @@ import * as T from 'three'
 import { paint, phone, std, textures } from '../engine.js'
 import { evening } from '../squareShow.js'
 import { frost } from '../snowfall.js'
-import { cell, columns, home, paintRooms, rows, shelfPieces, sideWalls } from './rooms.js'
+import { winter } from '../season.js'
+import { cell, columns, home, paintRooms, rows, shelfPieces, sideWalls, trades } from './rooms.js'
+import { shopPicture } from '../shopPictures.js'
+import { across, down } from '../shopCodes.js'
 import { paintLeaves } from './leaves.js'
 import { signGap } from './pen.js'
 
@@ -140,6 +143,8 @@ function stoneMaterial(noise) {
         // Splashed and shaded near the ground.
         if(wall&&kind>.5&&kind<3.5)value*=.8+.2*smoothstep(-.1,1.5,p.y);
         diffuseColor.rgb=paint*value;
+        // As dark in the evening as the painted walls beside it, see facadeMaterial.js.
+        if(wall&&(kind<3.5||(kind>6.5&&kind<7.5)))diffuseColor.rgb*=1.-.5*dusk;
         // Shop windows and street lamps warm the lower floors at night.
         if(wall)totalEmissiveRadiance+=dusk*diffuseColor.rgb*vec3(1.6,1.06,.55)*(.05+.17*exp(-abs(p.y-2.9)*.32));
       `,
@@ -164,7 +169,7 @@ const float = (v) => v.toFixed(3)
 function glassMaterial(rooms) {
   const m = std(0xffffff, { roughness: 0.12, side: T.DoubleSide })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { dusk: evening, rooms: { value: rooms }, retail: { value: textures.shops } })
+    Object.assign(s.uniforms, { dusk: evening, rooms: { value: rooms }, retail: { value: shopPicture() } })
     s.vertexShader =
       `attribute vec4 room; varying vec2 pane; varying vec3 sight; flat varying vec4 box; flat varying vec3 out3;\n` +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n pane=uv; box=room; out3=normalize(normal); sight=position-cameraPosition;')
@@ -175,6 +180,13 @@ function glassMaterial(rooms) {
         vec2 grid=vec2(${columns}.,${rows}.);
         vec2 at=vec2(mod(n,grid.x),grid.y-1.-floor(n/grid.x))+mix(vec2(.012),vec2(.988),q);
         return textureGrad(rooms,at/grid,dx/grid,dy/grid);
+      }
+      // The backs of the ordinary shops come from the picture that the whole city uses.
+      const float tradeOf[${trades.length}]=${list('float', trades.map(float))};
+      vec4 trade(float n,vec2 q,vec2 dx,vec2 dy){
+        vec2 grid=vec2(${float(across)},${float(down)});
+        vec2 at=vec2(mod(n,grid.x),grid.y-1.-floor(n/grid.x))+mix(vec2(.008),vec2(.992),q);
+        return textureGrad(retail,at/grid,dx/grid,dy/grid);
       }
       // What stands along the side walls, see rooms.js
       const float sideOf[${home}]=${list('float', sideWalls.map(float))};
@@ -221,10 +233,8 @@ function glassMaterial(rooms) {
             vec2 q=fract(clamp(g,vec2(.001),tiles-.001));
             // Neighbouring pictures are mirrored, so the shelves run on.
             if(mod(floor(g.x)+floor(seed*7.),2.)>.5)q.x=1.-q.x;
-            if(back<8.5){
-              vec2 at=(vec2(mod(back,3.),2.-floor(back/3.))+mix(vec2(.012),vec2(.988),q))/3.;
-              inside=textureGrad(retail,at,gx/3.,gy/3.).rgb;
-            }else inside=painted(backCell(back),q,gx,gy).rgb;
+            if(back<8.5)inside=trade(tradeOf[int(back+.5)],q,gx,gy).rgb;
+            else inside=painted(backCell(back),q,gx,gy).rgb;
             inside*=.92;
           }else if(t==side.y)inside=d.y>0.?vec3(.62,.57,.5)+step(.93,fract(hit.z*1.1+.2))*.6:vec3(.27,.21,.16)*(.8+.2*step(.04,fract(hit.x*1.6)));
           else{
@@ -240,12 +250,11 @@ function glassMaterial(rooms) {
               if(high<.95)inside=vec3(.24,.14,.08)*(.75+.25*step(.05,fract(onSide.x*1.9)))+step(.9,high)*.16;
               else if(stock>-.5&&high<2.45){
                 vec4 piece=shelfOf[int(stock+.5)];
-                vec2 q=vec2(onSide.x*piece.w/piece.z,high-.95)/1.5, by=piece.zw/3.;
+                vec2 q=vec2(onSide.x*piece.w/piece.z,high-.95)/1.5, by=piece.zw;
                 vec2 grow=vec2(piece.w/piece.z,1.)/1.5;
                 // Every second piece is mirrored, so that no seam shows.
                 q.x=abs(mod(q.x+1.,2.)-1.);
-                vec2 at=(vec2(mod(stock,3.),2.-floor(stock/3.))+piece.xy+q*piece.zw)/3.;
-                inside=textureGrad(retail,at,sideX*grow*by,sideY*grow*by).rgb;
+                inside=trade(tradeOf[int(stock+.5)],piece.xy+q*piece.zw,sideX*grow*by,sideY*grow*by).rgb;
               }
             }
           }
@@ -310,12 +319,20 @@ function glassMaterial(rooms) {
 
 const leafMapping = `
   // Dense leaves repeat every 60 cm, the other pictures are shown once.
-  float leafKind=surface;
+  float bare=step(5.5,surface)*step(.5,winter), leafKind=surface-6.*step(5.5,surface);
   vec2 leafSpan=vec2(1./3.,.5);
   float leafy=leafKind<.5?1.7:1.;
   vec2 leafUV=leafKind<.5?fract(wallUV*leafy):clamp(wallUV,0.,1.);
   vec2 leafAt=vec2(mod(leafKind,3.),1.-floor(leafKind/3.));
   vec4 leafed=textureGrad(map,(leafAt+mix(vec2(.006),vec2(.994),leafUV))*leafSpan,dFdx(wallUV)*leafSpan*leafy,dFdy(wallUV)*leafSpan*leafy);
+  // In winter a few canes are left of a vine, and two fans of straight twigs of a
+  // piece of a crown. From far away they are too thin to see.
+  if(bare>.5){
+    vec2 bend=leafKind<.5?vec2(wallUV.x*2.3+.3*sin(wallUV.y*4.1)+.17*sin(wallUV.y*9.7+2.)):vec2((leafUV.x-.5)*(3.+6.*leafUV.y),leafUV.x*6.+leafUV.y*2.6+.05*sin(leafUV.y*21.));
+    vec2 thin=fwidth(bend), wide=vec2(leafKind<.5?.05:.022);
+    vec2 cane=(1.-smoothstep(wide,wide+thin,abs(fract(bend)-.5)))*(1.-smoothstep(.12,.3,thin));
+    leafed=vec4(vec3(.1),max(cane.x,cane.y)*(leafKind<.5?1.:step(length(leafUV-.5),.47)));
+  }
 `
 function leafMaterial(map) {
   const m = std(0xffffff, { map, vertexColors: true, side: T.DoubleSide, roughness: 0.9, alphaTest: 0.42 })
@@ -332,7 +349,7 @@ function leafMaterial(map) {
         // Flowers keep the colours of the picture, until the snow lies on them.
         .replace(
           '#include <color_fragment>',
-          'if(leafKind>1.5&&leafKind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb*1.15,vec3(.3,.35,.42)*(.4+dot(diffuseColor.rgb,vec3(.6))),winter*.85); else diffuseColor.rgb*=vColor.rgb*1.5;',
+          'if(bare>.5)diffuseColor.rgb=leafKind<.5?vec3(.085,.06,.042):vec3(.13,.115,.105); else if(leafKind>1.5&&leafKind<2.5)diffuseColor.rgb=mix(diffuseColor.rgb*1.15,vec3(.3,.35,.42)*(.4+dot(diffuseColor.rgb,vec3(.6))),winter*.85); else diffuseColor.rgb*=vColor.rgb*1.5;',
         )
         // Leaves do not shine. The normals of a crown point away from the viewer on
         // its far side, where low sun would turn every gloss into a pale yellow rim.
@@ -348,7 +365,8 @@ function leafShade(map) {
   const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map, alphaTest: 0.42, side: T.DoubleSide })
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute float kind; varying vec2 wallUV; flat varying float surface;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n wallUV=uv; surface=kind;')
-    s.fragmentShader = 'varying vec2 wallUV; flat varying float surface;\n' + s.fragmentShader.replace('#include <map_fragment>', leafMapping + ' diffuseColor.a=leafed.a;')
+    s.uniforms.winter = winter
+    s.fragmentShader = 'uniform float winter; varying vec2 wallUV; flat varying float surface;\n' + s.fragmentShader.replace('#include <map_fragment>', leafMapping + ' diffuseColor.a=leafed.a;')
   }
   return m
 }

@@ -1,3 +1,4 @@
+import { isMissing } from '../src/missingHouses.js'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
@@ -22,7 +23,7 @@ import {
 import { checkFront } from './checkFront.js'
 const net = makeNetwork(JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url))))
 test('Hanrapetutyan has an individual design for each named section, including both wings at 62 and 67', () => {
-  const pieces = net.blocks.filter((b) => b.profile.en === 'Hanrapetutyan Street')
+  const pieces = net.blocks.filter((b) => b.profile.en === 'Hanrapetutyan Street' && !isMissing(b.id))
   assert.equal(pieces.length, 45)
   for (const b of pieces)
     assert.ok(

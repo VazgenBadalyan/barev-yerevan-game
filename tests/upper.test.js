@@ -1,3 +1,4 @@
+import { isMissing } from '../src/missingHouses.js'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
@@ -34,7 +35,7 @@ import { checkFront } from './checkFront.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const net = makeNetwork(data)
-const blocks = net.blocks.filter((b) => b.profile.en.toLowerCase() === 'abovyan street')
+const blocks = net.blocks.filter((b) => b.profile.en.toLowerCase() === 'abovyan street' && !isMissing(b.id))
 test('each Abovyan footprint has a design, and new infill emits usable geometry on the slope', () => {
   assert.equal(blocks.length, 95)
   const existing = [oldTown, northBuildings, civicIds, facades, abovyanHeights]

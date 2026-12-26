@@ -8,7 +8,7 @@ const ochre = 0xbd9369,
   ash = 0x62534c,
   rust = 0x794732,
   cream = 0xe0c4a4
-export const openBuzand = (id) => id === 1063692913 || id === 1063692914
+export const openBuzand = (id) => id === 1063692913
 function bars(f, x, y, w, h, z, color = iron, n = 9) {
   row(n, w, (u) => f.panel(u, y, y + h, z, 0.033, color, 21), x)
   for (const t of [0.176, 0.77]) band(f, x, y + h * t, z + 0.015, w, 0.057, color)
@@ -50,11 +50,10 @@ function paint(f, x, w, n) {
   )
 }
 function shellFace(b, k, f, w, h) {
-  const broken = b.id === 1063692914
   if (k) {
     const n = k === 2 ? 13 : 8
     row(n, w, (x, i) => {
-      const high = h - (i === 0 || i === n - 1 ? 0 : 0.22 * (1 + ((i * 5 + k) % 7)) + (broken ? 0.77 : 0.36))
+      const high = h - (i === 0 || i === n - 1 ? 0 : 0.22 * (1 + ((i * 5 + k) % 7)) + 0.36)
       ledge(
         f,
         x,
@@ -69,29 +68,24 @@ function shellFace(b, k, f, w, h) {
     })
     return
   }
-  const count = broken ? 4 : 5,
+  const count = 5,
     span = w / count
-  const base = broken ? 2.11 : 2.49,
-    hi = broken ? 4.891 : 5.3
+  const base = 2.49,
+    hi = 5.3
   // The wall is built around actual voids. Give the reveals enough
   // thickness for an oblique view, including the exposed rear surface.
   function stone(x, l, t, width, tone) {
     ledge(f, x, (l + t) / 2, 0.024, width, t - l, 0.54, tone, 1)
     f.panel(x, l, t, -0.521, width, 0x806b58, 22)
   }
-  stone(0, -0.47, base, w, broken ? 0xba9380 : 0x93705d)
+  stone(0, -0.47, base, w, 0x93705d)
   row(count, w, (x, i) => {
-    const wide = broken && i === 1,
-      a = wide ? 1.978 : 1.424
-    const cap = h - (broken ? [0.305, 0.512, 0.108, 0.676][i] : 0.037)
+    const a = 1.424,
+      cap = h - 0.037
     for (const s of sides) stone(x + (s * (span + a)) / 4, base, hi, (span - a) / 2, dust)
-    stone(x, hi, cap, span, broken ? 0xb9907b : dust)
-    if (!broken || i === 0) lintel(f, x, base, hi, a, 0xc19872)
-    else {
-      band(f, x, base, 0.156, a + 0.417, 0.135, cream)
-      band(f, x, hi, 0.151, a + 0.55, 0.191, ash)
-    }
-    if (!broken || i === 0 || i === 3) bars(f, x, base, a, hi - base, -0.132, rust, 8)
+    stone(x, hi, cap, span, dust)
+    lintel(f, x, base, hi, a, 0xc19872)
+    bars(f, x, base, a, hi - base, -0.132, rust, 8)
     if (i % 2 === 1) {
       const u = x - a / 2
       f.quad(
@@ -105,20 +99,14 @@ function shellFace(b, k, f, w, h) {
         ash,
       )
     }
-    if (!broken) row(4, span, (u, j) => paint(f, u, span / 4, i * 4 + j), x)
-    else {
-      band(f, x, 0.917, 0.032, span, 1.51, i % 2 ? 0xb99e89 : 0xc5907c)
-      row(3, span, (u, j) => paint(f, u, span / 3, i * 3 + j), x)
-    }
-    if ((i !== 1 || !broken) && i !== 4) {
+    row(4, span, (u, j) => paint(f, u, span / 4, i * 4 + j), x)
+    if (i !== 4) {
       opening(f, x, 0.124, 1.063, 0.602, 0.135, 0.217, 0.143, 0xae8972, 0.132)
       bars(f, x, 0.126, 1.172, 0.934, 0.194, rust, 6)
     }
     ledge(f, x, cap - 0.186, 0.34, span, 0.351, 0.51, 0x836c5d)
-    if (!broken) {
-      ledge(f, x, cap - 0.493, 0.277, span, 0.144, 0.31, 0xc8a484)
-      row(9, span, (u) => band(f, u, cap - 0.377, 0.35, 0.217, 0.212, 0xad8567))
-    }
+    ledge(f, x, cap - 0.493, 0.277, span, 0.144, 0.31, 0xc8a484)
+    row(9, span, (u) => band(f, u, cap - 0.377, 0.35, 0.217, 0.212, 0xad8567))
   })
   for (const s of sides) {
     const u = s * (w / 2 - 0.352)
@@ -150,28 +138,114 @@ function shellFace(b, k, f, w, h) {
     ledge(f, x, 4.169, -3.53, 0.33, 1.22, 3.734, dust, 22)
     ledge(f, x, 2.861, -5.99, w * 0.407, 0.295, 0.275, ash, 22)
   }
-  if (broken) {
-    // Two non-contiguous sections of folded sheet metal.
-    for (const s of sides)
-      row(
-        s > 0 ? 9 : 5,
-        s > 0 ? 4.05 : 2.25,
-        (x, j) => {
-          f.quad(
-            [
-              [x - 0.225, h - 0.326, -0.427],
-              [x + 0.225, h - 0.326, -0.427],
-              [x + 0.225, h - 0.97, -5.063],
-              [x - 0.225, h - 0.97, -5.063],
-            ],
-            25,
-            j % 3 ? 0x97867b : 0x927a71,
-          )
-        },
-        s * (w / 2 - (s > 0 ? 2.279 : 1.36)),
-      )
-  }
 }
+// Buzand 28 after "28 Pavstos Buzand Street - 2021-12-04.jpg" (Wikimedia Commons,
+// CC0): one high floor of red-brown tuff over a plinth. Three narrow windows with flat
+// arches on the left, on the right a big barred window over a door of rusty steel,
+// between them the grey relief of a man who lived here. The front cuts its own openings.
+const tuff = 0xa1685a,
+  tuffLight = 0xb27a68,
+  tuffDark = 0x7f5247
+function senior(b, k, f, w, h) {
+  if (k) return seniorSide(f, k, w, h)
+  const face = 0.2,
+    back = 0.015,
+    crownAt = h - 0.62,
+    split = w * 0.19 // where the deep joints begin
+  const windows = [-0.359, -0.166, 0.031].map((u) => ({ x: u * w, w: 1.18, lo: 2.86, hi: 5.02, rise: 0.17 }))
+  const big = { x: 0.331 * w, w: 2.12, lo: 3.04, hi: 5.36, rise: 0.24 }
+  const door = { x: 0.331 * w, w: 2.12, lo: 0, hi: 2.66, rise: 0 }
+  const wall = (l, r, lo, hi) => {
+    // Left of the joints smooth blocks, right of them deep courses.
+    if (l < split) f.panel((l + Math.min(r, split)) / 2, lo, hi, face, Math.min(r, split) - l, tuff, 32)
+    if (r > split) f.panel((Math.max(l, split) + r) / 2, lo, hi, face, r - Math.max(l, split), tuff, 40)
+  }
+  const holes = [...windows, big],
+    rows = [-w / 2, ...holes.flatMap((q) => [q.x - q.w / 2, q.x + q.w / 2]), w / 2]
+  for (let i = 0; i < rows.length; i += 2) wall(rows[i], rows[i + 1], -0.5, crownAt)
+  for (const q of holes) {
+    const l = q.x - q.w / 2,
+      r = q.x + q.w / 2,
+      n = 8
+    if (q === big) {
+      wall(l, r, door.hi, q.lo)
+    } else wall(l, r, -0.5, q.lo)
+    const y = (t) => q.hi - q.rise * (2 * t - 1) ** 2
+    for (let i = 0; i < n; i++) {
+      const s = i / n,
+        t = (i + 1) / n,
+        a = l + q.w * s,
+        c = l + q.w * t
+      f.quad([[a, y(s), face], [c, y(t), face], [c, crownAt, face], [a, crownAt, face]], 32, tuff, null, 0.97)
+      f.quad([[a, y(s), back], [c, y(t), back], [c, y(t), face], [a, y(s), face]], 21, tuffDark, null, 0.8)
+      // The hood of flat stones follows the arch.
+      if (q !== big) {
+        const out = (v) => l - 0.14 + (q.w + 0.28) * v
+        f.quad([[out(s), y(s) + 0.12, face + 0.07], [out(t), y(t) + 0.12, face + 0.07], [out(t), y(t) + 0.3, face + 0.07], [out(s), y(s) + 0.3, face + 0.07]], 21, tuffLight)
+        f.quad([[out(s), y(s) + 0.12, face], [out(t), y(t) + 0.12, face], [out(t), y(t) + 0.12, face + 0.07], [out(s), y(s) + 0.12, face + 0.07]], 21, tuffDark, null, 0.8)
+      }
+    }
+    for (const u of [l, r]) f.quad([[u, q.lo, back], [u, q.lo, face], [u, q.hi - q.rise, face], [u, q.hi - q.rise, back]], 21, 0xb9ab97, null, 0.9)
+    f.quad([[l, q.lo, face], [r, q.lo, face], [r, q.lo, back], [l, q.lo, back]], 21, tuffLight)
+    if (q === big) f.panel(q.x, q.lo, q.hi, back, q.w, 0x8d8677, 52)
+    else {
+      f.panel(q.x, q.lo, q.hi, back, q.w, 0xd6cdbd, 49)
+      // White bars before the lower two thirds only.
+      row(5, q.w, (u) => f.panel(u, q.lo + 0.05, q.lo + 1.42, back + 0.05, 0.022, 0xcfc8ba, 21), q.x)
+      for (let i = 1; i < 5; i++) band(f, q.x, q.lo + i * 0.32, back + 0.055, q.w - 0.06, 0.02, 0xcfc8ba)
+    }
+  }
+  // The door: a steel leaf with a small light over it, a sheet of steel beside it.
+  const l = door.x - door.w / 2
+  for (const u of [l, l + door.w]) f.quad([[u, 0, back], [u, 0, face], [u, door.hi, face], [u, door.hi, back]], 21, tuffDark, null, 0.8)
+  f.quad([[l, door.hi, back], [l + door.w, door.hi, back], [l + door.w, door.hi, face], [l, door.hi, face]], 21, 0x4a3a33)
+  f.panel(door.x, 0, door.hi, back, door.w, 0x6b4034, 21, 0.9)
+  f.panel(l + 0.66, 0.04, 2.12, back + 0.035, 0.86, 0x8a5b45, 42)
+  f.panel(l + 0.66, 2.2, 2.58, back + 0.035, 0.86, 0xb9ab97, 52)
+  f.panel(l + 1.58, 0.04, 2.58, back + 0.03, 0.92, 0x7b4a3c, 21, 0.92)
+  f.panel(l + 0.98, 1, 1.12, back + 0.07, 0.1, 0xd0ccbf, 21)
+  band(f, door.x, door.hi + 0.09, face + 0.03, door.w + 0.24, 0.2, 0x5b4238)
+  // Plinth, the course under the windows, cornice and the low wall above it.
+  for (const [a, c] of [[-w / 2, l], [l + door.w, w / 2]]) {
+    ledge(f, (a + c) / 2, 0.62, face + 0.07, c - a, 1.9, 0.07, tuffDark, 38)
+    if (a < l - 1) ledge(f, (a + c) / 2, 2.66, face + 0.08, c - a, 0.14, 0.08, tuffLight)
+  }
+  ledge(f, 0, crownAt + 0.1, face + 0.13, w + 0.1, 0.2, 0.15, tuffLight)
+  ledge(f, 0, crownAt + 0.27, face + 0.22, w + 0.16, 0.16, 0.24, tuffLight)
+  f.panel(0, crownAt + 0.35, h + 0.12, face - 0.05, w, tuff, 32)
+  ledge(f, 0, h + 0.16, face, w + 0.04, 0.1, 0.4, tuffDark)
+  // Small round stars over the windows.
+  for (const q of holes) disc(f, q.x, 5.86, 0.17, face + 0.025, tuffDark, 10), disc(f, q.x, 5.86, 0.1, face + 0.045, tuffLight, 8)
+  relief(f, 0.19 * w, 3.55, face)
+}
+function disc(f, x, y, r, z, tone, n = 12, flat = 1) {
+  const p = (i) => [x + r * Math.cos((i * 2 * Math.PI) / n), y + r * flat * Math.sin((i * 2 * Math.PI) / n), z]
+  for (let i = 0; i < n; i += 2) f.quad([[x, y, z], p(i), p(i + 1), p(i + 2)], 21, tone)
+}
+// A grey stone with a head in a round frame, its text too worn to read.
+function relief(f, x, y, z) {
+  const grey = 0x9b9a95,
+    pale = 0xc6c4bc
+  ledge(f, x, y + 0.42, z + 0.1, 0.84, 1.24, 0.1, grey)
+  ledge(f, x, y - 0.42, z + 0.16, 0.6, 0.42, 0.16, 0x8c8a84)
+  disc(f, x, y + 0.6, 0.33, z + 0.12, 0x7c7a75, 14)
+  disc(f, x, y + 0.66, 0.14, z + 0.17, pale, 12, 1.25)
+  f.quad([[x - 0.24, y + 0.33, z + 0.15], [x + 0.24, y + 0.33, z + 0.15], [x + 0.09, y + 0.55, z + 0.16], [x - 0.09, y + 0.55, z + 0.16]], 21, pale)
+  for (const t of [0.12, 0.03]) band(f, x, y + t, z + 0.112, 0.5, 0.028, 0x6e6c67)
+}
+// Behind the front it is a house of rubble with a few small windows to the yard.
+function seniorSide(f, k, w, h) {
+  f.panel(0, -0.47, h, 0.02, w, 0x927a68, 33)
+  ledge(f, 0, h - 0.08, 0.16, w + 0.1, 0.16, 0.18, 0x7d675a)
+  const n = k === 2 ? 4 : 2
+  row(n, w, (x, i) => {
+    if (k === 2 && i === 1) f.panel(x, 0, 2.2, 0.06, 1.05, 0x6d5140, 43)
+    else f.panel(x, 2.5, 4.2, 0.06, 1.05, 0xd2c8b6, 49)
+    if (k !== 2 || i !== 1) ledge(f, x, 2.42, 0.13, 1.3, 0.12, 0.13, 0xa08a78)
+  })
+}
+// Its openings are cut already, so frontDress.js leaves this house as it is.
+senior.whole = true
 // A shallow arched basement, rusticated end piers and oversized main
 // floor. The corner and the garage have different opening rhythms.
 function oldStone({ id }, k, f, w, h, grade, busy) {
@@ -667,7 +741,8 @@ function wing(b, k, f, w, h, grade, busy) {
       ledge(f, 0, 5.17, 1.429, w, 4.051, 1.41, 0xad7d5c, 1)
       ribbon(f, 0, 5.103, 6.528, 1.462, w * 0.868, 6, ash)
       ledge(f, 0, 7.162, 1.551, w, 0.187, 1.6, ash)
-      band(f, 0, 1.517, 0.067, w - 0.27, 2.836, 0x342b25)
+      // The passage below the bridge is glazed and lit from inside.
+      f.panel(0, 0.12, 2.94, 0.067, w - 0.27, 0x4a3a30, 55)
     }
     row(3, w, (x) => {
       for (let j = 2; j < 6; j++) ribbon(f, x, 1.994 + 3.146 * j, 3.795 + 3.146 * j, 0.115, 1.83, 3, ash)
@@ -1036,8 +1111,7 @@ function cadastre(b, k, f, w, h, grade, busy) {
       ledge(f, s * (w * 0.5 - 0.293), h * 0.482, 0.242, 0.148, h * 0.964, 0.199, 0x6c5949)
     }
     row(3, w - 3.06, (x) => {
-      f.panel(x, 0.738, 2.119, 0.136, 2.178, iron, 21)
-      bars(f, x, 0.738, 2.176, 1.39, 0.185)
+      f.panel(x, 0.738, 2.119, 0.136, 2.178, 0xd9d6cc, 56)
     })
   } else {
     const n = 8
@@ -1125,6 +1199,7 @@ export function buzandFace({ id, profile }, k) {
   if (id === 173656549 && [10, 11, 12].includes(k)) return school
   if (id === 31667078 && (k === 2 || k === 3)) return cadastre
   if (openBuzand(id)) return shellFace
+  if (id === 1063692914) return senior
   if (id === 20424658) return vacant
   if (id === 1063692910 || id === 1063692912 || id === 1063692908) return low
   if ((id === 1052263297 && (k === 0 || k === 3)) || (id === 1013678614 && k === 0)) return oldStone

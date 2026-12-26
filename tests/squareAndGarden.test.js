@@ -49,7 +49,8 @@ test('Aram 1 has one clipped lantern centred on the mapped courtyard with seven 
     },
   }
   galleryCrown({ frame: () => face }, b)
-  assert.equal(panes.size, 14)
+  // Three rows of seven, counted on photos of the tower taken from the square.
+  assert.equal(panes.size, 21)
   assert.ok([...panes.values()].every((n) => n === 4))
 })
 test('The sloping fence blocks vehicles and walkers but leaves the Saryan sidewalk clear', () => {

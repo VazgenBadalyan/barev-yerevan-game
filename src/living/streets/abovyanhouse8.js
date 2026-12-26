@@ -699,7 +699,7 @@ const parts = {
       s.solid({ w: 0.6, d: 0.6, h: 1, name: 'pot' })
       for (const [y, r, top, t] of [[0, 0.17, 0.3, 0.24], [0.24, 0.3, 0.28, h - 0.24], [h, 0.33, 0.33, 0.05]]) s.post({ y, r, top, h: t, tone: 0x6e5546, kind: 'plaster', sides: 10, level: kit.levels.MIDDLE })
       s.disc({ y: h + 0.03, r: 0.3, tone: 0x3d3023, level: kit.levels.MIDDLE })
-      for (const [u, v, e, r] of [[0, 0.28, 0, 0.36], [0.16, 0.12, 0.1, 0.26], [-0.17, 0.14, -0.06, 0.26]]) tuft(s, [u, h + v, e, r], [0x3a5426, 0x55762f, 0x7a9a45], kit.levels)
+      for (const [u, v, e, r] of [[0, 0.28, 0, 0.36], [0.16, 0.12, 0.1, 0.26], [-0.17, 0.14, -0.06, 0.26]]) tuft(s, [u, h + v, e, r], [0x3a5426, 0x55762f, 0x7a9a45], kit.levels, 4)
     }
     const post = w.spot(-0.1, 0.62)
     post.solid({ w: 0.2, d: 0.2, h: 0.9, name: 'post' })
@@ -917,7 +917,8 @@ function plant(w, { x, z, white, tones, limbs, leaves }, levels) {
 }
 // Loose leaves round the end of a branch, darker below: many small pictures close by,
 // a few large ones far away.
-function tuft(s, [x, y, z, r], tones, { NEAR, CAST, FAR }) {
+// crown: 10 for leaves that fall in winter, 4 for box in a pot.
+function tuft(s, [x, y, z, r], tones, { NEAR, CAST, FAR }, crown = 10) {
   for (const [n, size, level] of [[13, 0.44, NEAR], [8, 0.52, CAST], [5, 0.8, FAR]])
     for (let i = 0; i < n; i++) {
       const k = (j) => noise(x * 7 + y * 3 + level * 19 + i * 5.3 + j),
@@ -927,6 +928,6 @@ function tuft(s, [x, y, z, r], tones, { NEAR, CAST, FAR }) {
         [t, roll, tilt, wide] = [i * 2.4 + k(2), k(3) * 6.3, (k(4) - 0.5) * 2.2, size * r * (0.8 + 0.4 * k(5))]
       const c = [x + Math.cos(t) * flat * m, y + v * m * 0.8, z + Math.sin(t) * flat * m]
       const p = (g, h) => [c[0] + (Math.cos(roll) * g - Math.sin(roll) * Math.sin(tilt) * h) * wide, c[1] + Math.cos(tilt) * h * wide, c[2] + (Math.sin(roll) * g + Math.cos(roll) * Math.sin(tilt) * h) * wide]
-      s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tones[v > 0.3 ? 2 : v > -0.4 ? 1 : 0], 4 + (i % 2), level, undefined, [x, y - r, z])
+      s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tones[v > 0.3 ? 2 : v > -0.4 ? 1 : 0], crown + (i % 2), level, undefined, [x, y - r, z])
     }
 }

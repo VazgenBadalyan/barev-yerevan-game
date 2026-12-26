@@ -1,6 +1,7 @@
 import { balconyLife, enclosed } from './livedIn.js'
 import { prospectFront } from './mashtotsFronts.js'
 import { avenueFront } from './boulevardFronts.js'
+import { dress } from './frontDress.js'
 // All details go into the same tile batches as the surrounding homes.
 // Local X follows the mapped street edge and Z faces the sidewalk.
 const cream = 0xebd1ad,
@@ -10,6 +11,16 @@ const cream = 0xebd1ad,
   honey = 0xb6794f
 const sides = [-1, 1]
 export function historicFront(face, f, box, sign, ground, height, tint, stores, avenue = null) {
+  const house = {
+    id: avenue?.id ?? Math.round(f.X * 7 + f.Z),
+    front: avenue ? !!avenue.primary : true,
+    floors: avenue?.floors,
+    grade: (x) => ground + (avenue?.grade?.(x) ?? 0),
+  }
+  return dress(f, box, house, (list, clean) => drawFront(face, f, list, sign, ground, height, tint, stores, avenue, clean))
+}
+// clean: frontDress.js cuts the windows into the wall and makes sills and frames.
+function drawFront(face, f, box, sign, ground, height, tint, stores, avenue, clean = false) {
   const [type, , , , count] = face || [avenue.style, 0, 0, 0, avenue.bays],
     w = f.width,
     bay = w / count
@@ -36,20 +47,26 @@ export function historicFront(face, f, box, sign, ground, height, tint, stores, 
     block(color, x, h, d * 0.47, l, 0.166, d)
     block(color, x, h + 0.13, d * 0.37, l - 0.112, 0.096, d * 0.72)
   }
+  // Teeth and brackets under the eaves come from the wall material, with their shadows.
+  function teeth(color, lo, hi, z, x = 0, l = w) {
+    const n = Math.max(1, Math.round(l / 0.6))
+    f.quad([dot(x - l / 2, lo, z), dot(x + l / 2, lo, z), dot(x + l / 2, hi, z), dot(x - l / 2, hi, z)], 44, color, [[0, 0], [n, 0], [n, 1], [0, 1]])
+  }
   function frieze(color) {
     strip(basalt, height - 0.04, 0.14, 0.71)
     strip(color, height - 0.24, 0.24, 0.62)
-    strip(color, height - 0.62, 0.12, 0.31)
-    const n = Math.floor(w / 0.42)
-    for (let i = 0; i < n; i++)
-      block(color, -w * 0.5 + ((i + 0.5) * w) / n, height - 0.444, 0.173, 0.172, 0.206, 0.259)
+    teeth(color, height - 0.66, height - 0.36, 0.16)
+    strip(color, height - 0.72, 0.12, 0.31)
   }
   function pier(color, x, lo, hi, width = 0.79, rustic = true) {
-    const n = Math.max(1, Math.floor((hi - lo) / 0.42))
-    const step = (hi - lo) / n
-    if (rustic)
-      for (let i = 0; i < n; i++) block(color, x, lo + step * (i + 0.5), 0.102, width, step - 0.046, 0.296)
-    else {
+    if (rustic) {
+      // Long and short stones in turn have their joints in the material.
+      panel(color, x, lo, hi, 0.25, width, 40)
+      for (const side of sides) {
+        const u = x + side * width * 0.5
+        f.quad([dot(u, lo, 0), dot(u, lo, 0.25), dot(u, hi, 0.25), dot(u, hi, 0)], 21, color, null, 0.8)
+      }
+    } else {
       block(color, x, (lo + hi) / 2, 0.107, width, hi - lo, 0.236)
       for (const side of sides)
         block(color, x + side * width * 0.41, (lo + hi) / 2, 0.188, 0.082, hi - lo, 0.169)
@@ -71,7 +88,7 @@ export function historicFront(face, f, box, sign, ground, height, tint, stores, 
         up = key ? trim * 1.58 : trim,
         depth = key ? 0.24 : 0.196
       const m = dot(x, spring, 0.047)
-      f.quad([at(a, 0, 0.047), at(b, 0, 0.047), m, m], 21, 0x352f30)
+      f.quad([at(a, 0, 0.047), at(b, 0, 0.047), m, m], 21, kind < 12 ? 0x66727a : 0x352f30, null, 0.8)
       f.quad(
         [
           at(a + 0.008, 0, depth),
@@ -95,6 +112,14 @@ export function historicFront(face, f, box, sign, ground, height, tint, stores, 
   function sash(x, base, head, l, edge, seed, kind = 6 + (seed % 6), woodwork = 0xe6d7bc) {
     const h = head - base,
       mid = base + h / 2
+    if (clean) {
+      panel(kind >= 12 ? 0xfff4d9 : 0x9fadb8, x, base, head, 0.057, l, kind, 0.76)
+      if (avenue?.residential && !['vineyard', 'slope'].includes(avenue.style) && base < 1.49 && kind < 12) {
+        for (const i of [-1, 0, 1]) block(iron, x + i * l * 0.3, mid, 0.265, 0.03, h, 0.031)
+        if (seed % 7 === 3) boxOfFlowers(x, base, l * 0.718)
+      }
+      return
+    }
     panel(0x403633, x, base - 0.124, head + 0.124, 0.031, l + 0.221)
     panel(kind >= 12 ? 0xfff4d9 : 0x9fadb8, x, base, head, 0.057, l, kind, 0.76)
     for (const s of sides) {
@@ -160,17 +185,19 @@ export function historicFront(face, f, box, sign, ground, height, tint, stores, 
     if (occupied) balconyLife(f, box, x, y(base), l, d, seed)
     block(rail, x, base + 0.974, d, l, 0.096, 0.103)
     block(rail, x, base + 0.196, d, l, 0.083, 0.088)
-    const n = Math.round(l / (stone ? 0.283 : 0.158))
+    // frontIron.js sees a row of bars and makes the rail of this house out of it.
+    const n = clean ? Math.max(4, Math.ceil(l / 0.5)) : Math.round(l / (stone ? 0.283 : 0.158))
     for (let i = 0; i <= n; i++) {
       const u = x + (i / n - 0.5) * (l - 0.071)
       block(rail, u, base + 0.57, d, stone ? 0.12 : 0.042, 0.818, 0.066)
+      if (clean) continue
       if (stone) block(color, u, base + 0.49, d, 0.193, 0.225, 0.167)
       else if (i % 3 === 0) block(rail, u, base + 0.613, d, 0.136, 0.136, 0.062, 0.7854)
     }
     for (const s of sides) {
       block(rail, x + s * (l / 2 - 0.037), base + 0.974, d / 2, 0.078, 0.096, d)
       block(color, x + s * l * 0.34, base - 0.196, d * 0.32, 0.173, 0.32, d * 0.72)
-      for (let i = 1; i < 6; i++)
+      for (let i = 1; i < (clean ? 2 : 6); i++)
         block(rail, x + s * (l / 2 - 0.03), base + 0.55, (d * i) / 6, 0.048, 0.838, 0.044)
     }
   }

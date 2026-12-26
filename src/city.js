@@ -2,8 +2,9 @@ import { inCentre } from './sites.js'
 import { evening } from './squareShow.js'
 import { venues } from './avenue.js'
 import { sculptures, cat } from './art.js'
-import { lowerGarden } from './cascadeGarden.js'
+import { lawnGreen, lowerGarden } from './cascadeGarden.js'
 import * as T from 'three'
+import { skyGLSL, skyUniforms } from './air.js'
 import {
   textures,
   mat,
@@ -287,7 +288,7 @@ function avenue() {
 }
 export function garden(mapped = false) {
   for (const [z, d] of parks) {
-    box(mat.grass, 0, 0.033, z, 13, 0.085, d)
+    box(mat.grass, 0, 0.033, z, 13, 0.085, d, lawnGreen)
     for (let k of [-1, 1]) {
       box(mat.wall, 6.44 * k, 0.046, z, 0.15, 0.13, d)
       for (let a of [-1, 1])
@@ -298,7 +299,7 @@ export function garden(mapped = false) {
         const b = z + a * (d * 0.5 - 3)
         let x = 15.32 * k
         tree(x, 0, b, rnd(9.5, 13.6), z === 32 ? 0 : 1)
-        box(mat.grass, x, 0.21, b, 2.02, 0.43, 2.85, 0x778c45)
+        box(mat.grass, x, 0.21, b, 2.02, 0.43, 2.85, 0xb4ea88)
         solid(x, b, 1.6, 2.6)
         if (a < 1) bench(13.69 * k, 0, b + 3.38, k)
       }
@@ -316,8 +317,8 @@ export function garden(mapped = false) {
       for (const side of [-1, 1]) {
         const z = centre + side * (length * 0.5 - 4.72)
         for (const b of [-1, 1]) {
-          box(mat.grass, k * 4.44 + b * 1.55, 0.265, z, 0.31, 0.39, 7.97, 0x48642f)
-          box(mat.grass, k * 4.44, 0.265, z + b * 3.85, 3.24, 0.39, 0.31, 0x4c682f)
+          box(mat.grass, k * 4.44 + b * 1.55, 0.265, z, 0.31, 0.39, 7.97, 0x9ce67a)
+          box(mat.grass, k * 4.44, 0.265, z + b * 3.85, 3.24, 0.39, 0.31, 0xa2ec7e)
           for (const end of [-1, 1])
             box(
               mat.grass,
@@ -327,7 +328,7 @@ export function garden(mapped = false) {
               2.18,
               0.4,
               0.275,
-              0x547039,
+              0xabf286,
               null,
               (b * end * Math.PI) / 4,
             )
@@ -389,41 +390,59 @@ function skyline() {
       box(windowMat, x, h * 0.5, z, 22, h, 17, 0xdab39f, 0, 0, 0, false)
     }
   for (let i = 0; i < 64; i++) tree(rnd(-112, 112), 0, rnd(174, 205), rnd(9, 15), 1)
-  // An infinitely distant horizon plate behind the 3D city.
+  // An infinitely distant horizon plate behind the 3D city. Only the mountains
+  // of the photo are shown, the sky and the haze at their foot are our own.
   const m = new T.ShaderMaterial({
-    uniforms: { panorama: { value: textures.ararat }, heightBlend: { value: 0 } },
+    uniforms: { ...skyUniforms, panorama: { value: textures.ararat }, ridge: { value: ridge.flat() }, dusk: evening },
     transparent: true,
     depthWrite: false,
-    vertexShader: `varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D panorama;uniform float heightBlend;varying vec2 p;
+    toneMapped: false,
+    vertexShader: `varying vec2 p;varying vec3 way;void main(){
+      p=uv;way=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+      gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);
+      // Behind everything, in front of the sky.
+      gl_Position.z=gl_Position.w*.999999;
+    }`,
+    fragmentShader: `uniform sampler2D panorama;uniform float dusk;uniform vec2 ridge[${ridge.length}];varying vec2 p;varying vec3 way;
+   ${skyGLSL}
    void main(){
-    vec3 rgb=texture2D(panorama,p).rgb;
-    float sky=smoothstep(.61,.852,p.y);
-    float edge=smoothstep(0.,.18,p.x)*(1.-smoothstep(.815,1.,p.x));
-    float haze=mix(smoothstep(.45,.535,p.y),smoothstep(.29,.51,p.y),heightBlend);
-    vec3 fog=vec3(.86,.69,.54);
-    vec3 col=mix(fog,rgb*vec3(1.14,1.02,.92),haze*.88+.12);
-    col=mix(col,vec3(.716,.624,.591),heightBlend*(1.-smoothstep(.36,.52,p.y))*.63);
-    gl_FragColor=vec4(col,edge*(1.-sky));
+    float top=0.;
+    for(int i=1;i<${ridge.length};i++)if(p.x<=ridge[i].x){
+      top=mix(ridge[i-1].y,ridge[i].y,clamp((p.x-ridge[i-1].x)/(ridge[i].x-ridge[i-1].x),0.,1.));
+      break;
+    }
+    float edge=smoothstep(.30,.42,p.x)*(1.-smoothstep(.93,1.,p.x));
+    float inside=smoothstep(top+.004,top-.003,p.y);
+    if(inside*edge<.004||p.y<.5)discard;
+    vec3 sky=skyColor(normalize(vec3(way.x,max(way.y,0.),way.z)));
+    vec3 rock=pow(texture2D(panorama,p).rgb,vec3(1./2.2));
+    // Snow takes the light of the hour. After sunset the mountain is a dark blue shape.
+    float low=smoothstep(0.,.3,dusk), gone=smoothstep(.3,.72,dusk);
+    rock=mix(rock*mix(vec3(1.05,1.02,.98),vec3(1.1,.84,.70),low),sky*.70,gone);
+    // The lowest part of the slopes is lost in the haze of the plain.
+    float up=way.y/length(way);
+    float foot=smoothstep(.505,.585,p.y)*smoothstep(-.006,.05,up);
+    vec3 color=mix(sky,rock,foot*.93);
+    gl_FragColor=sRGBTransferEOTF(vec4(clamp(color,0.,1.),1.));
+    gl_FragColor.a=inside*edge*(1.-smoothstep(.72,.95,dusk));
     #include <colorspace_fragment>
    }`,
   })
   const mountain = mesh(new T.PlaneGeometry(1550, 1033), m, 0, 0, 0, false)
   mountain.rotation.y = PI
   mountain.renderOrder = -10
+  mountain.frustumCulled = false
   return (camera) => {
-    const aerial = inCentre(camera.position.x) && camera.far > 900
-    const k = camera.far < 900 ? 0.43 : aerial ? 0.768 : 1
-    m.uniforms.heightBlend.value = aerial ? 1 : 0
-    mountain.visible = evening.value < 0.38
-    mountain.scale.setScalar(k)
-    mountain.position.set(
-      camera.position.x - 146 * k,
-      camera.position.y - 13 * k - (aerial ? Math.min(34, camera.position.y * 0.41) : 0),
-      camera.position.z + 877 * k,
-    )
+    mountain.visible = evening.value < 0.95
+    mountain.position.set(camera.position.x - 146, camera.position.y - 13, camera.position.z + 877)
   }
 }
+// The outline of Little and Great Ararat in the photo, from the east to the west.
+const ridge = [
+  [0, 0.57], [0.35, 0.565], [0.4, 0.57], [0.437, 0.594], [0.47, 0.613], [0.496, 0.633], [0.52, 0.614], [0.545, 0.597], [0.566, 0.597],
+  [0.6, 0.609], [0.625, 0.62], [0.6625, 0.636], [0.7, 0.66], [0.715, 0.673], [0.728, 0.68], [0.759, 0.674], [0.781, 0.655],
+  [0.8125, 0.636], [0.875, 0.629], [0.9125, 0.625], [0.956, 0.599], [1, 0.586],
+]
 export function city() {
   facades()
   avenue()

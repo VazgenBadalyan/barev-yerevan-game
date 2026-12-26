@@ -1,4 +1,5 @@
 import { drawEntries, wallEntries } from './entrances.js'
+import { dressWall } from './frontDress.js'
 
 const iron = 0x393538,
   slate = 0x4d4540,
@@ -359,7 +360,10 @@ const innerWalls = new Map([
   [473426850, [2, 1]],
 ])
 
-export function avenueWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function avenueWall(...args) {
+  return dressWall(drawAvenueWall, args)
+}
+function drawAvenueWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const { kind, floors, sides } = q,
     plan = sides[k],
     w = f.width

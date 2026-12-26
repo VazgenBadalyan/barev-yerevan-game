@@ -271,7 +271,7 @@ export function highCourt(b, k, f, w, h, g, pattern) {
     start = 4.22,
     s = (h - start - 0.27) / (floors - 1)
   wall(f, w, h, g, tone)
-  ledge(f, 0, 1.97, 0.173, w, 4.32, 0.14, 0x5b4c47, 0)
+  ledge(f, 0, 1.97, 0.14, w, 4.32, 0.12, 0x5b4c47, 0)
   row(count, w, (x, i) => {
     const type = rhythm[Math.floor(((i + 0.5) * rhythm.length) / count)]
     if (i === Math.floor(count / 2)) doors(f, x, g(x), 3.51, Math.min(span - 0.36, 2.61), iron, 9)
@@ -281,9 +281,9 @@ export function highCourt(b, k, f, w, h, g, pattern) {
       for (let j = 1; j < floors; j++) {
         const y = start + s * (j - 1)
         band(f, x, y + s * 0.51, 0.179, span * 0.478, s - 0.052, 0x737779)
-        f.panel(x, y + 0.226, y + s - 0.115, 0.188, span * 0.451, 0x73777d, 7 + (j % 4), 0.67)
+        f.panel(x, y + 0.226, y + s - 0.115, 0.2, span * 0.451, 0x73777d, 7 + (j % 4), 0.67)
       }
-      band(f, x, (h + start) / 2, 0.204, 0.082, h - start, trim)
+      band(f, x, (h + start) / 2, 0.22, 0.082, h - start, trim)
       if (b.id === 1074553841)
         opening(f, x, h - s - 0.044, h - 0.96, span * 0.263, 0.68, 0.226, 0.136, trim, 0.139, 0x504e4c)
       return
@@ -309,7 +309,7 @@ export function highCourt(b, k, f, w, h, g, pattern) {
   })
   if (b.id === 49773081)
     for (let j = 1; j < floors; j++) ledge(f, 0, start + j * s - 0.31, 0.82, w, 0.32, 0.78, 0xe9e0cb)
-  for (const y of [start, h - 0.34]) ledge(f, 0, y, 0.74, w + 0.064, 0.229, 0.714, trim)
+  for (const y of [start, h - 0.34]) ledge(f, 0, y, 0.71, w + 0.064, 0.229, 0.684, trim)
 }
 // The museum has a second mapped mass set behind the two long wings.
 // Continue the warm limestone around the court without another shop row.

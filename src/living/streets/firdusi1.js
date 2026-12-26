@@ -488,21 +488,21 @@ function flight(w, a, b, wide, n, { MIDDLE, NEAR }) {
 function yard(at, levels) {
   kiosk(at, levels)
   const { MIDDLE } = levels
-  // The tall bare tree with last year's seeds, and an old post for the wires
+  // A tall tree, and an old post for the wires
   const s = (x, z) => {
     const [dx, dz] = [x - at.X, z - at.Z]
     return { x: dx * at.cos + dz * at.sin, z: -dx * at.sin + dz * at.cos }
   }
-  tree(at, { ...s(-5836.7, 4090.4), h: 14.6, r: 0.2, fork: 3.9, limbs: 6, wide: 3.7, bark: 0x74665a, leaf: [0x7d5136, 0x93603d, 0x6a4732], many: 7, size: 0.1, sprigs: 6, clump: true, seed: 3 }, levels)
+  tree(at, { ...s(-5836.7, 4090.4), h: 14.6 })
   const p = s(-5839.2, 4088)
   at.solid({ ...p, w: 0.3, d: 0.3, h: 3, name: 'post' })
   at.post({ ...p, y: -0.1, r: 0.14, top: 0.1, h: 8.8, tone: 0x8d8473, kind: 'bark' })
   at.box({ ...p, y: 8.1, w: 0.9, h: 0.07, d: 0.07, tone: 0x4c453c, level: MIDDLE })
-  // Green tree before the end of number 80, where the lines of both pictures meet
-  tree(at, { ...s(-5847.1, 4104.6), h: 11, r: 0.15, fork: 0.7, limbs: 8, wide: 3.9, bark: 0x4d4437, leaf: [0x596335, 0x6d773f, 0x848b52], many: 26, size: 0.27, sprigs: 3, low: 0.36, seed: 8 }, levels)
-  // The tree with dry brown leaves over the roof of the booth. The picture gives its
-  // direction and width. Its distance is a guess, it has to stand clear of number 78.
-  tree(at, { ...s(-5844.4, 4093.1), h: 12, r: 0.17, fork: 3.2, limbs: 8, wide: 5.2, bark: 0x5f5145, leaf: [0x84674f, 0x725742, 0x957c62], many: 18, size: 0.19, sprigs: 4, low: 0.55, seed: 21 }, levels)
+  // One before the end of number 80, where the lines of both pictures meet
+  tree(at, { ...s(-5847.1, 4104.6), h: 11 })
+  // The one over the roof of the booth. The picture gives its direction. Its distance is
+  // a guess, it has to stand clear of number 78.
+  tree(at, { ...s(-5844.4, 4093.1), h: 12 })
 }
 // The booth of the car park: boards with small print on the left, a machine on the right
 function kiosk(at, { MIDDLE, NEAR }) {
@@ -746,7 +746,7 @@ function schoolEnd(w, { MIDDLE }) {
 }
 function garden(w, levels, { from, to }) {
   const inside = ({ x }) => x > from && x <= to
-  for (const q of trees) if (inside(q)) tree(w, { ...q, z: q.z }, levels)
+  for (const q of trees) if (inside(q)) tree(w, q)
   for (const [x, z, r, h, tone] of [
     [2.7, 6.3, 1.15, 1.9, 0x3f4c2c],
     [6.9, 6.5, 0.95, 1.6, 0x6d7842],
@@ -759,15 +759,14 @@ function garden(w, levels, { from, to }) {
   for (const [x, wide] of [[9.6, 4.4], [17.6, 6.6], [27.9, 6], [48.5, 5], [56, 5]]) if (inside({ x })) w.hedge({ x, z: 7.2, w: wide, d: 0.8, h: 0.6, tone: 0x57633a })
 }
 // Seen in the picture: the first five. The other two stand on the map, their shape is a guess.
-const spring = [0x62642f, 0x76773f, 0x8b8850]
 export const trees = [
-  { x: 6.5, z: 4.8, h: 10.2, r: 0.13, fork: 0.5, limbs: 5, wide: 3.4, low: 0.5, leaf: spring, many: 13, size: 0.24, seed: 11 },
-  { x: 11.6, z: 4.5, h: 12.6, r: 0.24, fork: 5.6, limbs: 5, wide: 2.6, leaf: spring, many: 13, size: 0.24, seed: 12 },
-  { x: 14.8, z: 5, h: 9, r: 0.14, fork: 1.4, limbs: 4, wide: 2.7, low: 0.5, leaf: spring, many: 11, size: 0.23, seed: 13 },
-  { x: 28.6, z: 4.7, h: 10.3, r: 0.2, fork: 4.7, limbs: 6, wide: 2.9, leaf: spring, many: 3, size: 0.2, sprigs: 5, seed: 14 },
-  { x: 40.9, z: 4.5, h: 9, r: 0.1, fork: 1, limbs: 4, wide: 2.4, low: 0.5, leaf: spring, many: 11, size: 0.23, seed: 15 },
-  { x: 49.6, z: 5.3, h: 9.6, r: 0.14, fork: 2, limbs: 5, wide: 2.8, leaf: spring, many: 11, size: 0.24, seed: 16 },
-  { x: 56, z: 5.3, h: 10, r: 0.15, fork: 2.6, limbs: 5, wide: 2.8, leaf: spring, many: 11, size: 0.24, seed: 17 },
+  { x: 6.5, z: 4.8, h: 10.2, r: 0.13 },
+  { x: 11.6, z: 4.5, h: 12.6, r: 0.24 },
+  { x: 14.8, z: 5, h: 9, r: 0.14 },
+  { x: 28.6, z: 4.7, h: 10.3, r: 0.2 },
+  { x: 40.9, z: 4.5, h: 9, r: 0.1 },
+  { x: 49.6, z: 5.3, h: 9.6, r: 0.14 },
+  { x: 56, z: 5.3, h: 10, r: 0.15 },
 ]
 // A loose shrub: small clumps on half a ball, a few large ones far away.
 function shrub(w, { x, z, r, h, tone }, { CAST, FAR }) {
@@ -786,54 +785,7 @@ function shrub(w, { x, z, r, h, tone }, { CAST, FAR }) {
       s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tint(tone, 0.78 + 0.45 * up * k(7) + 0.1), 4 + (i % 2), level, undefined, [0, 0, 0])
     }
 }
-// An open tree: limbs that rise and spread from the fork, twigs, and loose leaves at
-// their ends. fork: height where the trunk parts, wide: reach of the limbs, low: how high
-// the lowest limb ends, as a share of the whole tree.
-function tree(w, { x, z, h, r, fork, limbs, wide, bark = 0x43382f, leaf, many, size, sprigs = 2, low = 0.74, clump, seed }, levels) {
-  const s = w.spot(x, z)
-  s.solid({ w: 0.36, d: 0.36, h: 2.5, name: 'tree' })
-  const { ALWAYS, MIDDLE } = levels,
-    k = (n) => noise(seed * 13.7 + n * 1.31)
-  const foot = [(k(1) - 0.5) * fork * 0.12, fork, (k(2) - 0.5) * fork * 0.12]
-  s.limb([0, -0.1, 0], foot, r * 1.25, r, { sides: 7, tone: bark })
-  for (let i = 0; i < limbs; i++) {
-    const a = (i * 2 * Math.PI) / limbs + k(3 + i) * 0.9,
-      reach = wide * (0.55 + 0.45 * k(20 + i)),
-      top = h * (low + (1 - low) * (low < 0.7 ? ((i * 3) % limbs) / (limbs - 1) : k(40 + i)))
-    const on = (t, turn = 0, more = 0) => [foot[0] + Math.cos(a + turn) * (reach * t ** 0.8 + more), fork + (top - fork) * t, foot[2] + Math.sin(a + turn) * (reach * t ** 0.8 + more)]
-    const [knee, elbow, tip] = [on(0.38, 0.12), on(0.7, -0.08), on(1)]
-    s.limb(foot, knee, r * 0.62, r * 0.42, { tone: bark, level: i % 2 ? MIDDLE : ALWAYS })
-    s.limb(knee, elbow, r * 0.42, r * 0.24, { sides: 4, tone: bark, level: MIDDLE })
-    s.limb(elbow, tip, r * 0.24, r * 0.07, { sides: 4, tone: bark, level: MIDDLE })
-    const ends = [tip]
-    for (const [j, [from, t]] of [[knee, 0.62], [knee, 0.72], [elbow, 0.86], [elbow, 0.96]].entries()) {
-      const end = on(t, (j % 2 ? 1 : -1) * (0.35 + 0.3 * k(60 + i * 5 + j)), wide * 0.18)
-      s.limb(from, end, r * 0.2, r * 0.05, { sides: 3, tone: bark, level: levels.CAST })
-      ends.push(end)
-    }
-    for (const [j, end] of ends.entries()) {
-      const tips = Array.from({ length: sprigs }, (_, m) => {
-        const e = (n) => noise(seed * 5.1 + i * 23 + j * 7 + m * 1.7 + n) - 0.5
-        return [end[0] + e(1) * wide * 0.62, end[1] + (e(2) + 0.35) * h * 0.13, end[2] + e(3) * wide * 0.62]
-      })
-      for (const tip of tips) s.limb(end, tip, r * 0.08, r * 0.035, { sides: 3, tone: bark, level: levels.NEAR })
-      loose(s, end, tips, { leaf, many, size, clump, seed: seed + i * 7 + j }, levels)
-    }
-  }
-}
-// Leaves sit along the twigs and dry seed heads at their very ends, none in the open air.
-function loose(s, end, tips, { leaf, many, size, clump, seed }, { NEAR, CAST, FAR }) {
-  for (const [n, big, level] of [[many, 1, NEAR], [Math.ceil(many / 3), 1.15, CAST], [Math.ceil(many / 6), clump ? 1.6 : 2.6, FAR]])
-    for (let i = 0; i < n; i++) {
-      const k = (j) => noise(seed * 3.7 + level * 17 + i * 5.3 + j * 0.9),
-        tip = tips[i % tips.length],
-        t = clump ? 1 : 0.1 + 0.95 * k(1),
-        off = clump ? 0.1 : size * 3
-      const c = end.map((v, j) => v + (tip[j] - v) * t + (k(8 + j) - 0.5) * off)
-      const [turn, tilt, e] = [k(4) * 6.3, (k(5) - 0.5) * 2.4, size * big * (0.75 + 0.5 * k(6))]
-      const p = (g, v) => [c[0] + (Math.cos(turn) * g - Math.sin(turn) * Math.sin(tilt) * v) * e, c[1] + Math.cos(tilt) * v * e, c[2] + (Math.sin(turn) * g + Math.cos(turn) * Math.sin(tilt) * v) * e]
-      s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], leaf[Math.floor(k(7) * 2.99)], clump || level === FAR ? 4 + (i % 2) : 'twigs', level, undefined, [end[0], end[1] - 2, end[2]])
-    }
-}
+// A tree of the city with its summer leaves. The pictures were taken in winter.
+const tree = (w, { x, z, h }) => w.tree({ x, z, h, grate: false })
 
 const parts = { stairWall, streetWall, gallery, arches, sideWall, sheets, yard, guard, hutWall, schoolWall, schoolEnd, garden }

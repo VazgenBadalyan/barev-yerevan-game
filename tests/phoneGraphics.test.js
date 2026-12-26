@@ -4,6 +4,7 @@ import { buildSync } from 'esbuild'
 import test from 'node:test'
 import vm from 'node:vm'
 import { isPhone, paintSize, watchPhoneStart } from '../src/phoneGraphics.js'
+import { firstFiles } from '../src/firstFiles.js'
 
 test('A phone stays on its budget when rotated or connected to a pointer', () => {
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [440, 956]]) {
@@ -107,7 +108,7 @@ function loader({ phone = false, gl = true, data = new Map(), share, preload = f
       const given = answer?.(url, options)
       if (given instanceof Error) throw given
       if (given) return given
-      if (url.includes('shops')) throw Error('Failed to fetch')
+      if (url.includes('dining')) throw Error('Failed to fetch')
       return new Response('contents of ' + url)
     },
   })
@@ -212,10 +213,10 @@ test('A phone gets the game and the map first, then the first view while it read
   assert.deepEqual(scripts.map((q) => [q.tagName, q.rel, q.href]), [['LINK', 'modulepreload', './assets/test.js']])
   scripts[0].onload()
   assert.equal(scripts[1].src, './assets/test.js')
-  assert.ok(asked.includes('./models/phone/aram.glb') && asked.length > 5)
+  assert.ok(asked.includes('./models/phone/aram.glb') && asked.length > firstFiles.length)
   assert.equal(await (await win.firstFiles['./models/phone/aram.glb']).text(), 'contents of ./models/phone/aram.glb')
   assert.equal(await (await win.cityMap).text(), 'contents of ./map/kentron.json')
-  await assert.rejects(win.firstFiles['./textures/shops.png'], /Failed to fetch/)
+  await assert.rejects(win.firstFiles['./textures/dining.png'], /Failed to fetch/)
   // A computer, an older phone browser and a second attempt keep the plain start.
   const data = new Map([['yerevan.opening', 'loading']])
   for (const plain of [{ preload: true }, { phone: true }, { phone: true, preload: true, data }]) {

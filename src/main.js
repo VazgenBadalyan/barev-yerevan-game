@@ -7,7 +7,9 @@ import { loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, sharpen, flush, scene, opening, phoneStart, indexStreetFixtures, welcomeLate } from './engine.js'
+import { load, sharpen, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate } from './engine.js'
+import { clearAir, sights } from './air.js'
+import { winter } from './season.js'
 import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
@@ -108,13 +110,18 @@ async function init() {
             ),
           )
         : 0
-    const far = central && !high && !ridge ? (park > 0 ? 860 : 524) : 1700
+    // The air is clear and the far city ends in the haze, on a phone earlier.
+    const far = !central ? 1700 : phone ? (high || ridge ? 1700 : 1180) : 3400
+    // Models of the sights are not drawn further than before, see air.js. Behind
+    // them stand the plain houses of the far city.
+    Object.assign(sights, camera.position)
+    sights.reach = !central ? Infinity : high || ridge ? 1000 : park > 0 ? 860 : 524
     if (camera.far !== far) {
       camera.far = far
       camera.updateProjectionMatrix()
     }
     const d = Math.hypot(camera.position.x + 6207, camera.position.z - 3815)
-    scene.fog.density = high
+    let near = high
       ? 0.00194
       : central
         ? 0.00364 - 0.00276 * park + Math.min(1, Math.max(0, (d - 170) / 153)) * 0.00196
@@ -127,7 +134,7 @@ async function init() {
         (555 - Math.hypot(camera.position.x - victory.origin.x, camera.position.z - victory.origin.z)) / 225,
       ),
     )
-    scene.fog.density += clearing * (0.00271 - scene.fog.density)
+    near += clearing * (0.00271 - near)
     const approach = Math.min(
       1,
       Math.max(
@@ -135,17 +142,19 @@ async function init() {
         (358 - Math.hypot(camera.position.x - church.origin.x, camera.position.z - church.origin.z)) / 113,
       ),
     )
-    scene.fog.density += approach * (0.00282 - scene.fog.density)
-    scene.fog.density += ridge * (0.00168 - scene.fog.density)
+    near += approach * (0.00282 - near)
+    near += ridge * (0.00168 - near)
     // Preserve the detail on the long axis without flattening the rest of Kentron.
     const axis = Math.max(
       0,
       1 -
         Math.max(0, Math.abs(camera.position.x + 5948) - 32, Math.abs(camera.position.z - 2317) - 260) / 142,
     )
-    scene.fog.density += axis * (0.00194 - scene.fog.density)
-    scene.fog.density += outlook * (0.00104 - scene.fog.density)
-    updateFixtures(camera, scene.fog.density)
+    near += axis * (0.00194 - near)
+    near += outlook * (0.00104 - near)
+    // How far the small things of the streets are drawn.
+    updateFixtures(camera, near)
+    scene.fog.density = !central ? near : (phone ? 0.0017 : clearAir) * (1 + 0.45 * winter.value)
     world(camera, t)
     districts(camera.position, t)
     centre(camera.position, t)

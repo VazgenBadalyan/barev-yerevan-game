@@ -403,7 +403,9 @@ export function metroPaving(c) {
   c.translate(courtSite.origin.x, courtSite.origin.z)
   c.rotate(courtSite.angle)
   c.beginPath()
-  c.moveTo(-45, -33)
+  // Up to Nalbandyan Street, not over it.
+  c.moveTo(-44.3, -13.7)
+  c.lineTo(-31.3, -33.7)
   c.lineTo(19, -36)
   c.lineTo(66, 14)
   c.lineTo(46, 58)

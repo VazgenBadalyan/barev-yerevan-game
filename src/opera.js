@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { avenueAngle as angle, avenuePoint as point } from './northPlan.js'
-import { Stone, masonry } from './stonework.js'
-import { PI, TAU, scene, mat, cyl, shade, std, label, box, mesh, V } from './engine.js'
-import { bakePose } from './residents.js'
+import { motley, toned, tones } from './sightcentreStone.js'
+import { PI, TAU, cyl, shade, std, label, mesh } from './engine.js'
+import { figure, granite, plinth } from './sightcentreMonuments.js'
 
 const grey = 0xa59e95,
   basalt = 0x706c69,
@@ -14,7 +14,7 @@ function auditorium(b, k) {
   const p = point(ox, z)
   function drum(m, y, height, r) {
     const geom = new T.CylinderGeometry(r, r, height, 84, 1, false, -PI / 2, PI)
-    mesh(geom, std(m), p.x, y, p.z).rotation.y = -angle + (k === 1 ? 0 : PI)
+    mesh(geom, std(tones.grey(m)), p.x, y, p.z).rotation.y = -angle + (k === 1 ? 0 : PI)
   }
   // Two half drums meet the granite stage house. Segment the exterior at
   // the piers so the doors, arches and drum above have independent depths.
@@ -120,57 +120,35 @@ function stageHouse(b) {
       g.box(basalt, 0, 0.084 * (5 - j), 4.1 + j * 0.35, 13.17, 0.168 * (5 - j), 1.15)
   }
 }
+// Hovhannes Tumanyan and Alexander Spendiaryan sit in dark bronze on plinths of
+// pink granite, as high as the figures themselves.
 function monument(b, k) {
   const x = k < 0 ? -27.25 : 29.13,
     v = k < 0 ? -43.89 : -44.62
   const f = b.frame(x, v, k * 0.23)
   const [X, Z] = f.point(0, 0)
-  for (let j = 0; j < 4; j++)
-    f.box(j % 2 ? 0xb5866f : 0xc19b82, 0, j * 0.213 + 0.11, 0, 6.5 - j * 0.62, 0.219, 5.9 - j * 0.62)
-  f.box(0x956e60, 0, 0.957, 0, 3.86, 0.264, 3.14)
-  f.panel(0, 0.95, 3.37, 1.33, 3.39, whiteStone, 0)
-  f.box(0xc79a81, 0, 2.26, 0, 3.36, 2.47, 2.63)
-  f.box(0xb18876, 0, 3.51, 0, 3.84, 0.24, 3.05)
-  f.sign(
-    label(k < 0 ? 'Հ. ԹՈՒՄԱՆՅԱՆ' : 'Ա. ՍՊԵՆԴԻԱՐՅԱՆ', '#ac8270', '#422c21', 7),
-    0,
-    2.54,
-    1.36,
-    2.39,
-    0.326,
+  const pink = 0xc79a86, wide = granite(pink, 1), tall = granite(pink, 3)
+  const top = plinth(
+    [
+      [granite(0x9a958c, 1), 0.14, 5.1, 4.66],
+      [wide, 0.13, 3.72, 3.5],
+      [granite(pink, 2), 0.8, 2.86, 2.82],
+      [tall, 2.02, 2.5, 2.46],
+      [wide, 0.17, 2.66, 2.62],
+      [wide, 0.17, 2.84, 2.8],
+      [granite(0xe3cdc1, 0), 0.15, 2.92, 2.88],
+      [granite(0x3a3f3b, 0), 0.12, 2.3, 2.34],
+    ],
+    X, 0, Z, f.yaw,
   )
-  // Pose the same full articulated figure as the pedestrians, then bake it
-  // into bronze. The contrasting arm and leg poses distinguish the sitters.
-  const seat = new T.Group()
-  scene.add(seat)
-  const sitting = (bones) => {
-    bones.Spine.rotation.x = 0.12
-    bones.Head.rotation.y = k * 0.32
-    for (const name of ['L', 'R']) {
-      const side = name === 'L' ? 1 : -1
-      bones['UpperLeg_' + name].rotation.set(-1.39 + side * 0.08, 0.191 * side, side * 0.14)
-      bones['LowerLeg_' + name].rotation.x = 1.39 - 0.24 * k * side
-      bones['UpperArm_' + name].rotation.set(-0.32 - 0.12 * k * side, 0, side * 0.23)
-      bones['LowerArm_' + name].rotation.set(-1.25 - 0.51 * k * side, 0.16 * side, -0.3 * side)
-    }
-  }
-  bakePose(k < 0 ? 4 : 6, sitting, (geo) => {
-    const cast = mesh(geo, mat.bronze, X, 5.72, Z, true, seat)
-    cast.rotation.y = f.yaw
-    cast.scale.setScalar(2.04)
-  })
-  f.box(mat.bronze, 0, 4.42, -0.45, 1.32, 1.68, 1.3)
-  f.box(mat.bronze, 0, 5.05, 0.09, 1.44, 0.39, 1.53)
-  f.box(mat.bronze, 0, 3.76, 0.19, 1.96, 0.22, 2.43)
-  f.box(mat.bronze, 0, 4.09, 0.72, 1.59, 0.67, 1.35)
-  if (k < 0) f.box(0x524037, 0.09, 5.64, 0.91, 0.81, 0.11, 0.62, 0.15)
-  shade(X, 0, Z, 8.23, 7.74)
+  const name = k < 0 ? ['ՀՈՎՀԱՆՆԵՍ', 'ԹՈՒՄԱՆՅԱՆ'] : ['ԱԼԵՔՍԱՆԴՐ', 'ՍՊԵՆԴԻԱՐՅԱՆ']
+  name.forEach((line, i) => f.sign(label(line, '#0000', '#3b2f2a', 5.4), 0, 2.36 - i * 0.29, 1.245, 1.42, 0.263))
+  figure(k < 0 ? 'tumanyan' : 'spendiaryan', X, top - 0.01, Z, { scale: 2.45, yaw: f.yaw, title: name.join(' ') })
+  shade(X, 0, Z, 7.2, 6.8)
 }
 const whiteStone = 0xf3ece3
 export function operaHouse() {
-  const m = masonry()
-  m.color.setHex(0xcbd7e8)
-  const b = new Stone(m, false, angle, point)
+  const b = toned(motley('basalt'), false, 'grey', angle, point)
   stageHouse(b)
   for (const k of [1, -1]) {
     auditorium(b, k)

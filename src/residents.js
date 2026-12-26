@@ -1,27 +1,23 @@
-import { StreetBody } from './winterCoats.js'
-import { groundStride } from './groundStride.js'
-import { talkingHead } from './talkingHead.js'
-import { canLift, sleeveWeights } from './sleeves.js'
-import { complexionMaterial, shape } from './complexion.js'
-import { portraitDetail } from './portraitDetail.js'
+import { peopleStride, legOf } from './peopleStride.js'
+import { peopleMaterial } from './peopleMaterial.js'
+import { PersonBody, figure, legsOnly, second, summerBody } from './peopleBody.js'
+import { lookOf, skins } from './peopleLooks.js'
+import { walkPose, restPose } from './peopleWalk.js'
+import { winterDyes } from './winterCoats.js'
 import * as T from 'three'
-import { scene, textures, models, faces, arrival, PI, clamp, damp } from './engine.js'
+import { scene, models, faces, arrival, PI, clamp, damp } from './engine.js'
 import { isHere } from './lateArrivals.js'
 
-// Neutral-pose measurements in each source mesh. Nose height, depth, stature,
-// two pocketed sleeves (1 for left only), and matching portrait tiles.
-const fit = [
-  [0.759, 0.131, 0.886, 1, [0, 3, 5]],
-  [0.769, 0.137, 0.969, 2, [9, 11, 10]],
-  [0.771, 0.151, 0.904, 0, [1, 6, 3]],
-  [0.765, 0.143, 0.977, 0, [8, 14, 11]],
-  [0.77, 0.135, 0.925, 0, [13, 12]],
-  [0.751, 0.132, 0.88, 0, [5, 2, 0]],
-  [0.766, 0.133, 0.935, 0, [15, 11, 8]],
-  [0.766, 0.134, 0.862, 0, [7, 4, 2]],
-  [0.757, 0.138, 0.958, 2, [14, 9]],
-  [0.729, 0.128, 0.91, 0, [3, 1]],
-]
+// How tall each of the ten figures is, and which faces scenes ask for.
+const height = [0.886, 0.969, 0.904, 0.977, 0.925, 0.88, 0.935, 0.862, 0.958, 0.91]
+const tiles = [[0, 3, 5], [9, 11, 10], [1, 6, 3], [8, 14, 11], [13, 12], [5, 2, 0], [15, 11, 8], [7, 4, 2], [14, 9], [3, 1]]
+const skirted = [5, 7, 9]
+// Suit cloth in the bright colour of a shirt looks like a costume.
+const jackets = [0, 1, 4]
+function cloth(c) {
+  const t = new T.Color(c), h = t.getHSL({})
+  return h.l > 0.8 || h.s < 0.15 ? t : t.setHSL(h.h, h.s * 0.55, h.l * 0.5)
+}
 const choices = [
   [0, 2, 0],
   [1, 8, 1],
@@ -31,186 +27,109 @@ const choices = [
   [5, 7, 5],
   [6, 3, 1],
 ]
-const counts = choices.map(() => 0),
-  shapes = new Map()
+const counts = choices.map(() => 0)
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b)
-function rigGeometry(n, source) {
-  if (!shapes.has(n)) shapes.set(n, source.clone())
-  const geo = shapes.get(n)
-  if (geo.attributes.skinIndex) return geo
-  // On a phone the figure can still be on its way. It moves into this shape,
-  // which everybody of this build is already wearing.
-  if (!isHere(source)) {
-    arrival(faces[n], ({ scene }) => rigGeometry(n, scene.getObjectByProperty('isMesh', true).geometry))
-    return geo
-  }
-  if (!isHere(geo)) geo.copy(source)
-  const v = geo.attributes.position
-  const arms = sleeveWeights(n, v, geo.index.array)
-  const ids = new Uint16Array(v.count * 4),
-    weight = new Float32Array(ids.length)
-  for (let i = 0; i < v.count; i++) {
-    const x = v.getX(i),
-      y = v.getY(i),
-      u = Math.abs(x),
-      side = x > 0 ? 0 : 1
-    const sleeve = 4 + side * 2,
-      hip = 8 + side * 3
-    const arm = arms[i]
-    const elbow = 1 - smooth(y, 0.185, 0.304)
-    let base, blend
-    if (y > 0.535) {
-      base = 2
-      blend = smooth(y, 0.574, 0.706)
-    } else if (y > 0.147) {
-      base = 1
-      blend = smooth(y, 0.147, 0.34)
-    } else if (y > -0.024) {
-      base = 0
-      blend = smooth(y, -0.024, 0.147)
-    } else if (y > -0.29) {
-      base = 0
-      blend = smooth(-y, 0.024, 0.216) * smooth(u, 0.001, 0.051)
-    } else if (y > -0.685) {
-      base = hip
-      blend = smooth(-y, 0.415, 0.555)
-    } else {
-      base = hip + 1
-      blend = smooth(-y, 0.782, 0.9)
-    }
-    ids.set([base, base === 0 && y <= -0.024 ? hip : base + 1, sleeve, sleeve + 1], i * 4)
-    weight.set([(1 - arm) * (1 - blend), (1 - arm) * blend, arm * (1 - elbow), arm * elbow], i * 4)
-  }
-  geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
-  geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weight, 4))
-  geo.computeBoundingBox()
-  return geo
-}
 
-// Armen has a custom torso and arms. Retain just the seated lower body
-// from his source scan, excluding the hands hanging next to the hips.
-function trousers(source, n) {
-  const geo = source.clone()
-  if (!isHere(source)) {
-    arrival(faces[n], () => geo.copy(trousers(source, n)))
-    return geo
+// Nobody looks at the joints of somebody who is not there.
+class Someone extends T.Group {
+  updateMatrixWorld(force) {
+    if (this.visible) super.updateMatrixWorld(force)
   }
-  const pos = geo.attributes.position,
-    ids = geo.index.array,
-    kept = []
-  const keep = (i) => pos.getY(i) < 0.036 && (pos.getY(i) < -0.21 || Math.abs(pos.getX(i)) < 0.221)
-  for (let i = 0; i < ids.length; i += 3) {
-    const a = ids[i],
-      b = ids[i + 1],
-      c = ids[i + 2]
-    if (keep(a) && keep(b) && keep(c)) kept.push(a, b, c)
-  }
-  geo.setIndex(kept)
-  return geo
 }
 
 export function resident(index, blob, custom, seated, outside = !seated) {
   const serial = seated?.serial ?? counts[index]++,
     n = custom ?? (index === 2 && serial === 2 ? 9 : choices[index][serial % 3])
-  const [, , height, pockets, tiles] = fit[n],
-    id =
-      seated?.tile ??
-      (custom !== undefined ? tiles[0] : tiles[(Math.floor(serial / 3) + (serial % 3)) % tiles.length])
-  const female = id < 8
-  const group = new T.Group(),
+  const id =
+    seated?.tile ??
+    (custom !== undefined ? tiles[n][0] : tiles[n][(Math.floor(serial / 3) + (serial % 3)) % tiles[n].length])
+  const own = figure(n)
+  const group = new Someone(),
     obj = new T.Group(),
     root = new T.Group(),
     bones = {},
-    list = [],
-    rest = []
+    list = []
   const parent = seated?.parent ?? scene
   parent.add(group)
   group.add(obj)
   obj.add(root)
-  function joint(name, parent, x, y, z) {
-    const b = new T.Bone()
+  const above = { Hips: null, Spine: 'Hips', Chest: 'Spine', Head: 'Chest', UpperArm: 'Chest', LowerArm: 'UpperArm', Hand: 'LowerArm', Fingers: 'Hand', Tips: 'Fingers', UpperLeg: 'Hips', LowerLeg: 'UpperLeg', Foot: 'LowerLeg', Toes: 'Foot' }
+  for (const [name, at] of Object.entries(own.joints)) {
+    const b = new T.Bone(), side = name.at(-2) === '_' ? name.slice(-2) : ''
     b.name = name
-    b.position.set(x, y, z)
-    rest.push(b.position.clone())
-    if (parent >= 0) b.position.sub(rest[parent])
-    const node = parent < 0 ? root : list[parent]
-    node.add(b)
+    b.position.fromArray(at)
     list.push(b)
     bones[name] = b
+    const from = above[side ? name.slice(0, -2) : name]
+    const up = from && (own.joints[from + side] ? from + side : from)
+    if (up) b.position.sub(new T.Vector3().fromArray(own.joints[up]))
+    b.userData.up = up
   }
-  joint('Hips', -1, 0, -0.065, -0.025)
-  joint('Spine', 0, 0, 0.11, -0.026)
-  joint('Chest', 1, 0, 0.35, -0.024)
-  joint('Head', 2, 0, 0.632, -0.01)
-  for (const side of ['L', 'R']) {
-    const f = side === 'L' ? 1 : -1
-    joint('UpperArm_' + side, 2, f * (female ? 0.169 : 0.204), 0.515, -0.025)
-    joint('LowerArm_' + side, list.length - 1, f * (female ? 0.232 : 0.264), 0.24, -0.025)
-  }
-  for (const side of ['L', 'R']) {
-    const f = side === 'L' ? 1 : -1
-    joint('UpperLeg_' + side, 0, f * 0.099, -0.073, -0.027)
-    joint('LowerLeg_' + side, list.length - 1, f * 0.107, -0.485, -0.021)
-    joint('Foot_' + side, list.length - 1, f * 0.11, -0.85, -0.037)
+  for (const b of list) {
+    ;(b.userData.up ? bones[b.userData.up] : root).add(b)
+    delete b.userData.up
   }
   const model = models[faces[n]].scene.getObjectByProperty('isMesh', true)
-  const geo = rigGeometry(n, model.geometry)
-  const color = [0xffffff, 0x878ea4, 0xd4bf9f, 0x606674, 0x86a49e, 0xdda7a0][
-    custom !== undefined ? 0 : serial % 6
-  ]
+  const late = (use) => arrival(faces[n], ({ scene }) => use(scene.getObjectByProperty('isMesh', true).geometry))
   // Only free pedestrians change silhouette. Keep prop users, commuters
   // and seated guests aligned with their authored contact points.
-  const mobile = !seated && custom === undefined && canLift(n)
+  const mobile = !seated && custom === undefined
   const carriage = mobile ? Math.sin(2.389 * serial + 1.403 * n) : 0
   const cut = seated ? -1 : (n + 3 * Math.floor(serial / 3) + (serial % 3)) % 5
   const expression = new T.Vector4(0, 0, 0, 0)
-  const Body = outside ? StreetBody : T.SkinnedMesh
-  const body = new Body(
-    seated?.armen ? trousers(geo, n) : geo,
-    seated?.armen
-      ? model.material
-      : complexionMaterial(
-          model.material,
-          n,
-          id,
-          seated?.shirt ?? color,
-          expression,
-          fit[n].slice(0, 2),
-          cut,
-        ),
-  )
+  const turn = mobile ? Math.floor(serial / 3) * 2 + (serial % 3) : serial
+  const first = lookOf(n, turn, id)
+  // Rucksacks and hats stay on the street.
+  const wear = seated || custom !== undefined ? first.wear.filter((x) => x === 2 || x === second || (outside && n === 8)) : first.wear
+  // The face stays the one of these hair when only the clothes change.
+  const twin = wear.includes(second) ? own.twin : undefined
+  function dressed(face, shirt) {
+    const look = lookOf(n, turn, face, !!twin), dyes = winterDyes(n, face, cut)
+    // Scenes name the colour of a shirt. A dress is one piece with its skirt.
+    if (shirt !== undefined) {
+      look.top = jackets.includes(n) ? cloth(shirt) : shirt
+      if (n === 9) look.bottom = shirt
+      look.print = undefined
+    }
+    return peopleMaterial(model.material, {
+      ...look, expression, eye: own.eye, jaw: own.jaw, twin, looseHair: true, skin: skins[(serial + face) % skins.length],
+      serial: face, style: n, mission: shirt !== undefined, coat: dyes.coat, muffler: dyes.scarf,
+    })
+  }
+  const geo = seated?.armen
+    ? legsOnly(n, model.geometry, late)
+    : summerBody(n, model.geometry, wear, late)
+  const body = new PersonBody(geo, dressed(id, seated?.shirt))
   body.castShadow = body.receiveShadow = true
   // Encompass the whole walk cycle, including outstretched hands, without
   // skinning the mesh again just to recompute its bounds.
   body.boundingSphere = new T.Sphere(new T.Vector3(0, 0, 0), 1.66)
+  body.outside = outside && !seated?.armen
+  body.style = n
   root.add(body)
-  root.updateMatrixWorld(true)
+  group.updateMatrixWorld(true)
   body.bind(new T.Skeleton(list))
-  group.scale.setScalar(height + (serial % 4) * 0.009)
+  group.scale.setScalar(height[n] + (serial % 4) * 0.009)
   if (mobile) {
-    group.scale.x *= 1 + 0.064 * carriage
-    group.scale.z *= 1 + 0.073 * carriage
+    group.scale.x *= 1 + 0.05 * carriage
+    group.scale.z *= 1 + 0.05 * carriage
+    group.scale.y *= 1 + 0.018 * Math.sin(serial * 1.7 + n)
   }
   if (seated?.parent && seated.parent !== scene) {
-    // Three casts share a rig. Only the portrait and fabric material change.
+    // Three casts share a rig. Only hair and clothes change.
     const looks = new Map([[id, body.material]])
     group.userData.changeGuest = (portrait, shirt) => {
-      if (!looks.has(portrait))
-        looks.set(
-          portrait,
-          complexionMaterial(model.material, n, portrait, shirt, expression, fit[n].slice(0, 2)),
-        )
+      if (!looks.has(portrait)) looks.set(portrait, dressed(portrait, shirt))
       body.material = looks.get(portrait)
     }
   }
   const shadow = blob(group, 1.22, 0.8)
-  if (!isHere(geo)) {
+  if (!isHere(model.geometry)) {
     obj.visible = shadow.visible = false
     arrival(faces[n], () => (obj.visible = shadow.visible = true))
   }
-  let step
-  let phase = serial * 2.43,
-    time = index * 3.19 + serial,
+  const step = peopleStride(legOf(own.joints), { floor: own.sole, skirt: skirted.includes(n), phase: (serial * 0.387) % 1 })
+  let time = index * 3.19 + serial,
     amount = 0,
     speakingTime = 0,
     idleSmile = 0
@@ -244,104 +163,58 @@ export function resident(index, blob, custom, seated, outside = !seated) {
     const speed = Math.abs(velocity)
     amount = damp(amount, clamp(speed / 1.22, 0, 1), 10, dt)
     const run = clamp((speed - 1.72) / 2, 0, 1)
-    const plant = near && !slope && amount > .001
-    if (plant) {
-      // Seed from the cheaper far gait so a closer view keeps the same leading foot.
-      step ??= groundStride(false, -geo.boundingBox.min.y - .85, (phase / (2 * PI) + .75) % 1, n === 9)
-      phase = 2 * PI * step.advance(dt, velocity, group.scale.z) + PI * .5
-    } else {
-      step = null
-      phase += (velocity < 0 ? -dt : dt) * Math.min(10.3, (4.25 + speed * 1.61) * (1 - 0.038 * carriage)) * amount
-    }
-    const sway = Math.sin(phase) * amount
-    const restShift = mobile ? (1 - amount) * Math.sin(0.81 * time + serial) * 0.014 : 0
-    list[0].position.x = restShift
-    list[0].rotation.set(0, -sway * 0.088, 0.027 * sway - restShift * 1.4)
-    list[1].rotation.set(
-      0.008 * Math.sin(time * 2) + amount * 0.055 + run * 0.12,
-      0.164 * sway,
-      -sway * 0.042 + restShift * 0.87,
-    )
-    list[2].rotation.set(
-      0.012 * Math.sin(time * 1.75),
-      0.056 * sway - 0.129 * speaking,
-      0.01 * Math.sin(time),
-    )
-    list[3].rotation.set(
-      (0.045 - 0.025 * speaking) * Math.cos(time * 1.52) -
-        run * 0.15 +
-        speaking * 0.033 * Math.sin(time * 5.7),
-      (0.147 - 0.105 * speaking) * Math.sin(time * 0.768) - 0.104 * sway + 0.236 * speaking,
-      0.038 * Math.sin(time * 0.93),
-    )
+    const cycle = step.advance(dt, velocity, group.scale.z)
+    restPose(bones, { time, serial, speaking, still: 1 - amount, mobile })
+    walkPose(bones, cycle, amount, run, own.female, 1 + 0.12 * carriage)
     let floor = 0
     for (let i = 0; i < 2; i++) {
-      const k = phase + i * PI,
-        b = 4 + i * 2,
-        j = 8 + i * 3
-      if (plant) {
-        list[j].rotation.y = list[j].rotation.z = 0
-        step.pose(i, list[j], list[j + 1], list[j + 2], list[0].rotation.y, 1)
+      const s = i ? '_R' : '_L', thigh = bones['UpperLeg' + s], knee = bones['LowerLeg' + s], ankle = bones['Foot' + s], toes = bones['Toes' + s]
+      // Hips tilt, legs stay upright.
+      const level = -bones.Hips.rotation.z - (i ? 1 : -1) * 0
+      if (!slope) {
+        thigh.rotation.set(0, 0, level)
+        knee.rotation.set(0, 0, 0)
+        ankle.rotation.set(0, 0, 0)
+        toes.rotation.set(0, 0, 0)
+        step.pose(i, thigh, knee, ankle, toes, bones.Hips.rotation.y, 1)
       } else {
+        // Stairs and ramps have a higher knee and no level pavement.
+        const k = 2 * PI * (cycle + i * 0.5) + PI * 0.5
         const swing = Math.sin(k) * amount,
           flex = Math.max(0, Math.cos(k)) * amount
-        const leg = n === 9 ? 0.15 : 0.373 + 0.21 * run + 0.018 * carriage
-        list[j].rotation.set(-leg * swing - flex * (0.23 + 0.28 * run + slope), 0, 0)
-        list[j + 1].rotation.set(flex * (0.58 + 0.59 * run + slope), 0, 0)
-        list[j + 2].rotation.set(-0.19 * flex + 0.14 * swing, 0, 0)
-        const upper = list[j].rotation.x,
-          lower = upper + list[j + 1].rotation.x,
-          foot = lower + list[j + 2].rotation.x
+        const leg = skirted.includes(n) ? 0.15 : 0.373 + 0.21 * run + 0.018 * carriage
+        thigh.rotation.set(-leg * swing - flex * (0.23 + 0.28 * run + slope), 0, level)
+        knee.rotation.set(flex * (0.58 + 0.59 * run + slope), 0, 0)
+        ankle.rotation.set(-0.19 * flex + 0.14 * swing, 0, 0)
+        toes.rotation.set(0, 0, 0)
+        const upper = thigh.rotation.x,
+          lower = upper + knee.rotation.x,
+          foot = lower + ankle.rotation.x
         floor = Math.max(
           floor,
-          0.073 +
-            0.412 * Math.cos(upper) +
-            0.365 * Math.cos(lower) +
-            (-geo.boundingBox.min.y - 0.85) * Math.cos(foot) +
-            0.075 * Math.abs(Math.sin(foot)),
+          step.lift + step.upper * Math.cos(upper) + step.lower * Math.cos(lower) + step.sole * Math.cos(foot) + 0.075 * Math.abs(Math.sin(foot)),
         )
       }
-      const arc = canLift(n) ? 1 : 0.14
-      const sign = i ? -1 : 1
-      const armSwing = Math.sin(k - 0.18) * amount
-      const relaxed = mobile ? (1 - run) * (0.073 + 0.02 * carriage) : 0
-      list[b].rotation.set(
-        arc * (armSwing * (0.29 + 0.26 * run) + relaxed - 0.025),
-        arc * sign * (relaxed * 0.51 + 0.067 * amount),
-        sign * (0.017 + run * 0.07 - relaxed + 0.011 * Math.sin(time * 1.41 + i)),
-      )
-      list[b + 1].rotation.set(
-        -arc * (amount * (0.17 + 0.71 * run) + 0.068 * (1 + armSwing) + 1.64 * relaxed),
-        0,
-        sign * relaxed * 0.21,
-      )
     }
-    root.position.y = plant ? step.height() : floor + 0.003 * Math.sin(time * 1.84)
+    root.position.y = slope ? floor : step.height() + 0.0015 * Math.sin(time * 1.84) * amount
     shadow.rotation.x = -PI / 2 + Math.cos(group.rotation.y) * slope
     shadow.position.y = slope ? 0.11 : 0.026
   }
   move(0, 0)
-  const closeUp = !seated && (n === 5 || (n === 0 && index !== 0))
-  const face = seated
-    ? null
-    : closeUp
-      ? talkingHead(body, bones.Head, n, fit[n], id, expression, textures.yerevantsis)
-      : portraitDetail(body, bones.Head, n, fit[n].slice(0, 2), shape[n])
-  const portrait = face && ((...how) => isHere(geo) && face(...how))
-  if (outside) body.style = n
   return {
     group,
     obj,
     bones,
-    pockets,
-    portrait,
-    closeUp,
-    canLift: canLift(n),
+    pockets: 0,
+    portrait: null,
+    closeUp: false,
+    canLift: true,
     root,
     expression,
+    figure: body,
     move,
     pos: group.position,
-    eyes: (fit[n][0] + 0.03 - geo.boundingBox.min.y) * group.scale.y,
+    eyes: (own.eye[1] - own.sole) * group.scale.y,
   }
 }
 
@@ -363,13 +236,19 @@ function cast(index, applyPose) {
   applyPose(bones)
   pose.group.updateMatrixWorld(true)
   figure.skeleton.update()
-  const geo = figure.geometry.clone(),
-    attr = geo.attributes.position,
-    vtx = new T.Vector3()
+  const source = figure.geometry, zone = source.attributes._zone, [start, count] = source.userData.levels[0]
+  const geo = new T.BufferGeometry(), attr = source.attributes.position.clone(), vtx = new T.Vector3()
   for (let i = 0; i < attr.count; i++) {
     figure.applyBoneTransform(i, vtx.fromBufferAttribute(attr, i))
     attr.setXYZ(i, vtx.x, vtx.y, vtx.z)
   }
+  geo.setAttribute('position', attr)
+  geo.setAttribute('normal', source.attributes.normal.clone())
+  geo.setAttribute('uv', source.attributes.uv)
+  // Metal has no single hairs: of the hair stays the lowest, closed layer.
+  const kept = []
+  for (let i = start; i < start + count; i += 3) if (zone.getX(source.index.array[i]) !== 4 || zone.getY(source.index.array[i]) < 64) kept.push(...source.index.array.slice(i, i + 3))
+  geo.setIndex(kept)
   geo.computeVertexNormals()
   geo.computeBoundingSphere()
   pose.group.removeFromParent()

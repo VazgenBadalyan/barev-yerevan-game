@@ -44,11 +44,13 @@ export function galleryCrown(b, block) {
   const seat = block.h
   drum(root, 18.9, 2.53, seat - 0.28, seat + 0.68, 0xe7d4bd)
   drum(root, 19.05, 2.6, seat + 0.68, seat + 0.92, 0xffecce)
-  drum(root, 16.24, 5.12, seat + 0.9, seat + 1.57, 0xd4bda1)
+  drum(root, 16.24, 2.6, seat + 0.9, seat + 1.57, 0xd4bda1)
   const floor = seat + 1.57,
-    top = floor + 9.27,
+    // Measured from the basin: the cornice stands 36 m above the square and the
+    // corners are narrow. Three rows of windows, the lowest behind the front.
+    top = floor + 14.1,
     radius = 15.76,
-    clip = 5.28
+    clip = 2.5
   drum(root, radius, clip, floor, top, limestone)
   for (const [y, over, thickness, tint] of [
     [floor, 0.31, 0.16, 0xe2c8a9],
@@ -70,12 +72,12 @@ export function galleryCrown(b, block) {
     const side = root.shift(0, 0, (-k * Math.PI) / 2)
     const front = side.shift(0, radius)
     for (const s of [-1, 1]) {
-      front.panel(s * 10.22, floor, top - 0.52, 0.045, 0.33, 0xf3dabc, 1)
-      front.panel(s * 9.94, floor, top - 0.52, 0.053, 0.08, 0xa08369, 21)
+      front.panel(s * (radius - clip - 0.26), floor, top - 0.52, 0.045, 0.33, 0xf3dabc, 1)
+      front.panel(s * (radius - clip - 0.54), floor, top - 0.52, 0.053, 0.08, 0xa08369, 21)
     }
     for (let i = -3; i <= 3; i++) {
-      const x = i * 2.66
-      for (const y of [floor + 0.29, floor + 4.61]) {
+      const x = i * 2.93
+      for (const y of [floor + 0.25, floor + 4.4, floor + 8.55]) {
         front.panel(x, y, y + 3.42, 0.04, 2.04, 0x533f33, 21)
         front.panel(x, y + 0.14, y + 3.27, 0.06, 1.74, 0xb3bfd2, 6 + ((k * 3 + i + 6) % 6), 0.74)
         front.panel(x, y + 0.1, y + 3.29, 0.09, 0.089, 0x675751, 21)

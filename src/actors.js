@@ -43,22 +43,27 @@ import { upperWalks } from './upperPlan.js'
 import { alignToRoad } from './elevation.js'
 import { aniAtGarden } from './cascadeRoute.js'
 import { hill, yard, onSteps } from './sites.js'
-import { registration, taxi, trafficCar, tintedGlass, bodyFinish } from './vehicles.js'
+import { registration, trafficCar, tintedGlass, bodyFinish } from './vehicles.js'
 import { axleLayout, axlesOf, wheelMount, detailedCar } from './trafficGeometry.js'
+import { cityCar } from './carRig.js'
+import { bodyFor, taxiPaint, chance, draw, everyday, paintOf } from './carTypes.js'
 import { avenuePoint, avenueAngle } from './northPlan.js'
 import { cityPoint, angle as squareAngle } from './republicPlan.js'
 import { lilit, fountainWelcome } from './fountainWelcome.js'
 import { pail } from './waterKit.js'
 import { komitasWalks } from './komitasPlan.js'
 import { pavement } from './pavement.js'
-import { sidewalks, localTraffic } from './streetLife.js'
+import { passersby } from './passersby.js'
+import { localTraffic, horizon } from './carTraffic.js'
+import { busFleet } from './carBuses.js'
+import { parkedAlongKerbs } from './carPark.js'
 import { east, south, inCentre, streets } from './streets.js'
 import { splashPose, replyPose } from './sleeves.js'
 import { splashReplies, beginChase, chaseStep } from './splashReplies.js'
 import { resident } from './residents.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
-import { paint, models, mat, scene, mesh, std, V, PI, closeAutos, damp, rnd, pick, phone, warmUp } from './engine.js'
+import { paint, models, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 export const point = (x, z, level) => V(x, ground(x, z, level), z)
@@ -553,9 +558,11 @@ export function population() {
     Object.assign(walker.body.group.userData, { localName: name, marketLine: line })
   }
   const start = crowd.length
-  for (let i = 0; i < 30; i++) add(i % 7, -9000, 6900, -9001, 6900, rnd(0.87, 1.48))
+  // On a summer day there are more shirts and dresses than jackets.
+  const mix = [0, 2, 5, 3, 6, 2, 3, 1, 5, 6, 4, 2, 3, 0, 6, 5, 3]
+  for (let i = 0; i < (phone ? 34 : 110); i++) add(mix[i % mix.length], -9000, 6900, -9001, 6900, 0)
   const passage = pavement()
-  const populate = sidewalks(crowd.slice(start))
+  const populate = passersby(crowd.slice(start))
   neighbours.forEach((a, n) => marketPerson(a, n + marketWalks.length, true))
   return {
     crowd,
@@ -617,6 +624,8 @@ export function population() {
             ? away >= range || counterClosed(body, daylight.index)
             : person.extra && (daylight.index === 3 || (daylight.index === 0 && person.index % 3 === 0))
         body.group.visible = away < range && !person.inactive
+        // Farther off the dark spot under the feet is all one sees of a shadow.
+        if (body.figure) body.figure.castShadow = away < 52
         if (body.closeUp) {
           person.detailed = body.group.visible && (person === first || person === second || !!body.terrace?.table.current)
           body.portrait(person.detailed || !!body.group.userData.talking, body.group.visible && away < 35)
@@ -748,7 +757,6 @@ export function population() {
     },
   }
 }
-const commonAxles = new Map()
 // A long drive should not keep a detailed rig and canvas for every car
 // ever passed. Evict at most two inactive rigs in a single frame.
 const rigs = new Set()
@@ -762,7 +770,22 @@ export function trimVehicleRigs() {
   }
 }
 let plateSerial = 0
+// Lists of cars ask for a brighter white than any lacquer has in the sun.
+const lacquer = (hex) => (Math.min(hex >> 16, (hex >> 8) & 255, hex & 255) > 0xdc ? 0xdcddda : hex)
+// Nearly every car is drawn by carFleet.js. A model of its own have only the red
+// car of the story, the ambulance and the fire engine.
 export function vehicle(i, x, z, angle, paintColor, cab = false, service = null) {
+  const own = service && service.kind !== 'niva' && service.kind !== 'patrol'
+  const body = own ? null : service ? service.kind : bodyFor(i, plateSerial, { cab, color: paintColor })
+  if (body) {
+    const serial = plateSerial++
+    const color = service ? 0xdcdddb : cab ? taxiPaint(serial) : lacquer(paintColor ?? paintOf(body, chance(serial, 7)))
+    const car = cityCar(body, { model: i, serial, color, cab, service, preset: carPreset(i, cab, serial) })
+    car.pos.set(x, inCentre(x) ? ground(x, z) + 0.008 : 0.005, z)
+    car.group.rotation.set(0, angle, 0, 'YXZ')
+    if (inCentre(x)) alignToRoad(car)
+    return car
+  }
   const group = new T.Group(),
     obj = new T.Group()
   scene.add(group)
@@ -770,10 +793,9 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   group.visible = false
   // On a phone the detailed car follows later. Until then the one for distant
   // traffic is good enough.
-  const here = () => models[closeAutos[i]]?.scene
-  if (!commonAxles.has(i)) commonAxles.set(i, here() ? axleLayout(here()) : axlesOf(closeAutos[i]))
+  const here = () => models[autos[0]]?.scene
   const custom = service?.plate
-  const axles = custom ? serviceAxles(service) : commonAxles.get(i).map((a) => ({ ...a }))
+  const axles = custom ? serviceAxles(service) : here() ? axleLayout(here()) : axlesOf(autos[0])
   const wheels = [],
     steer = [],
     brake = [],
@@ -826,7 +848,6 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       o.castShadow = /^(paint|tire|trim_matte|glass)/.test(m.name)
       o.receiveShadow = true
     })
-    if (cab) taxi(detail)
     const freePlate = registration(detail, i, plateId)
     rigs.add(() => {
       if (coming || (group.visible && detail.parent === obj)) return false
@@ -858,8 +879,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     modelIndex: i,
     service: service?.kind,
     lamps: service?.lamps,
-    name: service ? service.name : cab ? 'taxi' : name,
-    preset: carPreset(i, cab, plateId),
+    name: service ? service.name : name,
+    preset: carPreset(i, false, plateId),
     roof: service?.roof ?? roof,
     shadow,
     axles,
@@ -888,7 +909,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
         }
         high = false
       }
-      const next = high ? (near ??= buildNear()) : (far ??= trafficCar(i, paintColor, cab, brake, headlamps))
+      const next = high ? (near ??= buildNear()) : (far ??= trafficCar(paintColor, brake, headlamps))
       if (obj.children[0] === next) return
       // Detach hidden hierarchies so Three doesn't walk their matrices.
       obj.clear().add(next)
@@ -920,6 +941,11 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     },
   }
 }
+// One of the usual cars, in one of the usual colours.
+function someCar(i) {
+  const body = draw(everyday, chance(i, 83))
+  return cityCar(body, { model: 1, serial: plateSerial++, color: paintOf(body, chance(i, 97)), preset: carPreset(1, false, i) })
+}
 export function traffic(crossers) {
   const fleet = []
   for (let i = 0; i < 14; i++) {
@@ -940,19 +966,23 @@ export function traffic(crossers) {
     }
     fleet.push({ car, horiz, sign: s, speed: rnd(4, 7.1), lane: car.pos[horiz ? 'z' : 'x'] })
   }
-  for (let i = 0; i < 32; i++) {
-    const service = trafficModels[i]
-    const car = vehicle(
-      service?.model ?? [4, 1, 6, 2, 1, 3, 5, 1, 2, 1, 4, 6, 1, 2, 1][i % 15],
-      -9100 - i * 10,
-      6900,
-      0,
-      service || i % 5 === 4 ? 0xf2f0ea : pick([0x20242a, 0x47586c, 0xe5e4df, 0xbdbab1, 0x73262e]),
-      i % 5 === 4,
-      service,
-    )
-    fleet.push({ car, central: true, speed: rnd(5.6, 9) })
+  // The first 32 are the ones the city always had: police, ambulance and fire
+  // engine, taxis. More of all kinds follow, for the avenues.
+  for (let i = 0; i < 58; i++) {
+    const service = trafficModels[i],
+      cab = i % 5 === 4
+    if (i < 32 && !service && !cab) rnd()
+    const car = service || cab ? vehicle(service?.model ?? 1, 0, 0, 0, 0xf2f0ea, cab, service) : someCar(i)
+    car.pos.set(-9100 - i * 10, 0.005, 6900)
+    const speed = i < 32 ? rnd(5.6, 9) : 5.6 + 3.4 * chance(i, 67)
+    fleet.push({ car, central: true, speed, long: car.long ?? { ambulance: 5.6, fire: 7 }[car.service] ?? 4.6 })
   }
+  for (const [k, entry] of busFleet().entries()) {
+    entry.car.pos.set(-9100 - k * 16, 0.005, 7000)
+    fleet.push(entry)
+  }
+  const buses = fleet.filter((v) => v.bus)
+  const parked = parkedAlongKerbs(fleet)
   const follow = localTraffic(fleet, crossers)
   return {
     fleet,
@@ -961,15 +991,21 @@ export function traffic(crossers) {
       const i = fleet.findIndex((v) => v.car === car)
       if (i < 0) return 0
       const [entry] = fleet.splice(i, 1)
+      entry.wake?.()
+      car.signal = 0
       if (car.service) car.beacon(false,0)
       garage.push(car)
       return entry.rolling ?? entry.speed
     },
     update(dt, p, active, garage, velocity) {
-      if (inCentre(p.x)) streets.signals.time += dt
+      const centre = inCentre(p.x)
+      if (centre) streets.signals.time += dt
+      for (const v of buses) v.rise()
       for (const entry of fleet) {
+        // Parked cars and the unseen insides of a bus do not drive.
+        if (entry.kerb || entry.part) continue
         const { car, horiz, sign, speed, lane } = entry
-        car.group.visible = dist(car.pos, p) < 95
+        car.group.visible = dist(car.pos, p) < (entry.central ? horizon + 22 : 95)
         if (car.hit) {
           if (car.service) car.beacon(false,0)
           continue
@@ -1003,6 +1039,8 @@ export function traffic(crossers) {
         if (!horiz && (pos.z < 6 || pos.z > 170)) pos.z = k > 0 ? 6 : 170
         if (car.group.visible) car.update(dt, entry.rolling, 0, close)
       }
+      for (const v of buses) v.settle(!!v.edge && centre, p, active)
+      parked.update(dt, p, active, garage, velocity)
     },
   }
 }

@@ -6,10 +6,12 @@ import { readdirSync } from 'node:fs'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import daily from '../src/dailyShops.json' with { type: 'json' }
 import places from '../src/openPlaces.json' with { type: 'json' }
-import { shopColor, drawShop } from '../src/dailyShops.js'
+import { shopColor } from '../src/dailyShops.js'
 import { elevation } from '../src/elevation.js'
 import { accept, fixed, reset, shopTaken, survey, wallEnds } from '../src/living/plan.js'
 import { shopAlignment } from '../src/shopAlignment.js'
+import { drawFront } from '../src/shopFronts.js'
+import { makers } from '../src/shopSheet.js'
 import { dailySigns, streetExtras, streetSigns } from '../src/shopPlan.js'
 import { distance, east, makeNetwork, south } from '../src/streets.js'
 
@@ -157,17 +159,20 @@ test('No row stays where a living street covers part of a wall, and the game dro
     reset()
   }
 })
-test('All signs together still fit one picture of 4,096 pixels, and drawn fronts stay inside their width', () => {
-  assert.ok(496 + 32 * Math.ceil((others.length + places.length) / 16) <= 4096)
-  for (const [, , , , , w, , , name, role, node] of places) {
-    if (!role) continue
+// That all names fit one picture of 4,096 pixels is checked in shops.test.js.
+test('Drawn fronts stay inside their width', () => {
+  for (const [, , , , , w, d, kind, name, role, node] of places) {
     let count = 0
-    const accent = shopColor(role, name)
-    assert.match(accent, /^#[a-f0-9]{6}$/i)
-    drawShop((l, r, lo, hi) => {
-      count++
-      assert.ok(l >= -w / 2 - 0.001 && r <= w / 2 + 0.001 && hi > lo && r >= l, name)
-    }, role, w, 0, 496, accent, 2, node)
+    const accent = role ? shopColor(role, name) : null
+    if (role) assert.match(accent, /^#[a-f0-9]{6}$/i)
+    drawFront(
+      makers((corners) => {
+        count++
+        for (const [a, h] of corners) assert.ok(a >= -w / 2 - 0.001 && a <= w / 2 + 0.001 && h > -0.13 && h < 3.23, name)
+      }),
+      { w, d, kind, name, role, node, accent, seed: 2 },
+      () => ({ left: 0, right: 0.1, top: 1, bottom: 0.99, long: 5 }),
+    )
     assert.ok(count >= 12)
   }
 })

@@ -2,12 +2,16 @@ import * as T from 'three'
 import { slices } from './westHill.js'
 import { turf } from './stadium.js'
 import { paint, flat, mesh, mat, PI, box, std, scene } from './engine.js'
-const steel = 0x50565b,
-  basalt = 0x52433c,
-  stone = 0xbea08b,
-  red = 0xb62e25,
-  blue = 0x3d8cbd,
-  yellow = 0xf8b42c
+// Colours of the photographs of 2019 to 2025: raw concrete, sun bleached blue
+// green seats above, yellow, orange and red ones below, rust red stair lines.
+const steel = 0x6c747a,
+  basalt = 0x5a5854,
+  stone = 0x99958d,
+  red = 0xb3372b,
+  orange = 0xd56a2a,
+  pale = 0x86a8a4,
+  rust = 0xa24a36,
+  yellow = 0xe6b13a
 let board
 export function scoreHrazdan(goals, attempts) {
   if (!board) return
@@ -63,16 +67,20 @@ function lights(f, x, z) {
     }
   }
   const mast = f.shift(x - 4 * sn, z - 4 * cs, PI - a)
+  for (const s of [-1, 1]) for (const t of [0, 1, 2]) mast.box(steel, s * 1.7, 44.9 + t * 5, 0.68 + t * 1.36, 0.16, 5.1, 0.22, 0, false)
+  mast.box(steel, 0, 62.4, 4.4, 0.09, 5.4, 0.09, 0, false)
   for (let j = 0; j < 13; j++) {
     const y = 43 + j * 1.235,
       d = 0.339 * j
-    mast.box(steel, 0, y, d, 6.591, 1.237, 0.414)
-    for (let i = -2; i <= 2; i++) mast.box(mat.bulb, 1.24 * i, y, d + 0.26, 0.916, 0.882, 0.276, 0, false)
+    // A rail with a row of small lamps. The sky shows between the rows.
+    mast.box(steel, 0, y - 0.3, d, 6.9, 0.16, 0.5)
+    for (let i = -3; i <= 3; i++) mast.box(i % 2 ? 0x3f464c : mat.bulb, 0.95 * i, y, d + 0.1, 0.62, 0.46, 0.3, 0, false)
   }
 }
 function terraces(f) {
   const seat = new T.Object3D(),
     seats = [],
+    rows = [],
     shade = new T.Color()
   for (let [i, q] of slices.entries()) {
     const { point, upper, gate, angle } = q
@@ -86,7 +94,7 @@ function terraces(f) {
     for (let j = start; j < 35; j++) {
       const r = 48 + j * 0.764,
         y = 0.45 + j * 0.397
-      const tint = j < 15 ? yellow : red
+      const tint = j < 14 ? yellow : j < 24 ? orange : red
       function strip(r, y, r1, y1, c) {
         f.quad([pt(-1, r, y), pt(1, r, y), pt(1, r1, y1), pt(-1, r1, y1)], 21, c, null, 0.91)
       }
@@ -103,39 +111,58 @@ function terraces(f) {
           21,
           stone,
         )
-      const n = curve ? Math.floor(r * 0.201) : 16
-      for (let k = i % 3 === 1 ? 3 : 0; k < n; k++) {
-        const [x, h, z] = pt(((k + 0.5) * 2) / n - 1, r + 0.481, y + 0.157)
+      const n = curve ? Math.floor(r * 0.201) : 16,
+        first = i % 3 === 1 ? 3 : 0
+      const put = (list, u, wide, light) => {
+        const [x, h, z] = pt(u, r + 0.481, y + 0.157)
         seat.position.set(x, h, z)
         seat.rotation.y = -angle
-        seat.scale.set(0.441, 0.336, 0.252)
+        seat.scale.set(wide, 0.336, 0.252)
         seat.updateMatrix()
-        seats.push([
-          seat.matrix.clone(),
-          shade
-            .set(tint)
-            .multiplyScalar(0.779 + 0.047 * ((i + j + k) % 7))
-            .clone(),
-        ])
+        list.push([seat.matrix.clone(), shade.set(tint).multiplyScalar(light).clone()])
       }
+      for (let k = first; k < n; k++) put(seats, ((k + 0.5) * 2) / n - 1, 0.441, 0.779 + 0.047 * ((i + j + k) % 7))
+      put(rows, first / n, (curve ? (r + 0.481) * Math.tan(PI / 56) : 4.305) * 2 * (1 - first / n), 0.86)
     }
     if (gate) continue
     const [ax, az] = point(75)
     const stand = f.shift(ax, az, angle)
+    // Outside: a dark wall behind leaning ribs that carry the walk under the rim.
     stand.box(basalt, 0, 7.086, 0, 8.658, 14.479, 1.39)
-    stand.box(stone, 0, 14.513, 0.076, 8.782, 0.69, 1.716)
-    stand.box(stone, 0, 8.07, 4.181, 0.696, 16.25, 0.864)
-    stand.box(0x736556, 0, 14.092, 2.05, 8.739, 0.406, 6.472)
-    if (!curve && !upper) stand.box(0xad6e55, 0, 4.567, 5.174, 8.624, 1.107, 1.381)
+    for (const u of [-2.17, 2.17]) {
+      const rib = [[0.6, 0], [1.9, 0], [2.5, 5.5], [5.3, 13.6], [0.6, 13.6]]
+      for (const [k, w] of [[1, u + 0.24], [-1, u - 0.24]]) {
+        const at = (n) => [w, rib[n][1], rib[n][0]]
+        const [p, q] = [[at(0), at(1), at(2), at(4)], [at(2), at(3), at(4), at(4)]]
+        for (const points of [p, q]) stand.quad(k < 0 ? points : points.reverse(), 37, stone, null, 0.85)
+      }
+      for (let n = 2; n < 4; n++) {
+        const [a, c] = [rib[n - 1], rib[n]]
+        stand.quad([[u - 0.24, a[1], a[0]], [u + 0.24, a[1], a[0]], [u + 0.24, c[1], c[0]], [u - 0.24, c[1], c[0]]], 37, stone, null, 1)
+      }
+    }
+    stand.box(0x77746d, 0, 13.85, 2.9, 8.78, 0.42, 5.2)
+    stand.box(0xa29e95, 0, 14.32, 5.42, 8.86, 1.25, 0.42)
+    stand.box(stone, 0, 14.6, 0.076, 8.782, 0.5, 1.5)
   }
-  // A single instanced mesh holds the individual seats.
-  const pack = new T.InstancedMesh(new T.BoxGeometry(), std(0xffffff), seats.length)
-  for (let i = 0; i < seats.length; i++) {
-    pack.setMatrixAt(i, seats[i][0])
-    pack.setColorAt(i, seats[i][1])
+  // One draw call for all seats. Across the gorge a seat is less than a pixel,
+  // there one strip stands for a row. The underside lies on the step: no faces.
+  const cube = new T.BoxGeometry(),
+    stands = new T.LOD()
+  cube.setIndex([...cube.index.array].filter((_, k) => k < 18 || k >= 24))
+  cube.clearGroups()
+  const paintwork = std(0xffffff)
+  for (const [list, from] of [[seats, 0], [rows, 330]]) {
+    const pack = new T.InstancedMesh(cube, paintwork, list.length)
+    for (const [i, [place, colour]] of list.entries()) {
+      pack.setMatrixAt(i, place)
+      pack.setColorAt(i, colour)
+    }
+    pack.frustumCulled = false
+    stands.addLevel(pack, from)
   }
-  pack.frustumCulled = false
-  scene.add(pack)
+  stands.name = 'Seats of Hrazdan'
+  scene.add(stands)
   // The open west stand carries a second tier and the white HRAZDAN legend.
   const letters = 'HRAZDAN'
   for (let i = -8; i <= 8; i++) {
@@ -145,17 +172,17 @@ function terraces(f) {
     for (let j = 0; j < h; j++) {
       const y = 14.99 + 0.598 * j,
         z = 75 + 0.67 * j
-      f.box(blue, x, y, z, 8.379, 0.65, 0.764)
-      f.box(0x274c65, x, y + 0.183, z + 0.269, 8.376, 0.418, 0.277, 0, false)
-      f.box(0xddd3c3, x + 3.852, y + 0.251, z, 0.61, 0.307, 0.78, 0, false)
+      f.box(pale, x, y, z, 8.379, 0.65, 0.764)
+      f.box(0x6d918e, x, y + 0.183, z + 0.269, 8.376, 0.418, 0.277, 0, false)
+      f.box(rust, x + 3.852, y + 0.251, z, 0.61, 0.307, 0.78, 0, false)
     }
-    f.box(0x67554d, x, i === 0 ? 9.97 : 7.6, end, 8.38, i === 0 ? 10.54 : 15.3, 0.63)
+    f.box(0x65625d, x, i === 0 ? 9.97 : 7.6, end, 8.38, i === 0 ? 10.54 : 15.3, 0.63)
     // The retaining wall opens into a ribbed concrete gallery over the gate.
     const bay = f.shift(x, 0)
     for (const y of [6.07, 10.11, 14.17]) {
-      bay.box(0xc1aa92, 0, y, end + 0.696, 8.395, 0.511, 1.523)
+      bay.box(0x9b978f, 0, y, end + 0.696, 8.395, 0.511, 1.523)
       for (let n = -2; n <= 2; n++) {
-        bay.panel(n * 1.544, y + 0.29, y + 3.711, end + 0.359, 1.5, 0x5f767f, 6 + ((n + 2) % 3))
+        bay.panel(n * 1.544, y + 0.29, y + 3.711, end + 0.359, 1.5, 0x59666c, 51)
         bay.box(steel, n * 1.544 + 0.765, y + 2.01, end + 0.389, 0.065, 3.535, 0.189)
       }
       bay.box(steel, 0, y + 1.889, end + 0.484, 8.092, 0.089, 0.096)
@@ -163,19 +190,21 @@ function terraces(f) {
     if (i !== 0) {
       for (let n = -1; n <= 1; n++) {
         const u = 2.553 * n
-        bay.panel(u, 0.22, 4.63, end + 0.394, 2.512, 0x77645d, 1)
+        bay.panel(u, 0.22, 4.63, end + 0.394, 2.512, 0x6c6963, 37)
         bay.box(0x3e3b3a, u, 2.002, end + 0.467, 1.986, 4.145, 0.214)
         for (let r = -4; r <= 4; r++) bay.box(steel, u + 0.198 * r, 1.853, end + 0.622, 0.042, 3.72, 0.049)
-        bay.box(0xb29a83, u, 3.982, end + 0.591, 2.181, 0.271, 0.257)
+        bay.box(0x8f8b84, u, 3.982, end + 0.591, 2.181, 0.271, 0.257)
       }
-      bay.box(0x837066, 0, 5.131, end + 1.29, 8.46, 0.327, 2.071)
+      bay.box(0x7b7871, 0, 5.131, end + 1.29, 8.46, 0.327, 2.071)
     }
+    // The back of the upper stand is bare concrete between the columns.
+    bay.panel(0, 15.1, 14.8 + 0.6 * h, end + 0.4, 8.4, 0x807d76, 37)
     for (let k = 0; k < 3; k++) bay.box(steel, 0, 5.695 + k * 0.753, end + 1.446, 8.421, 0.065, 0.053)
-    f.box(0x974e46, x + 4.175, 7.63 + 0.296 * h, end + 0.39, 0.842, 15.26 + 0.598 * h, 0.897)
-    f.box(stone, x, 14.92 + 0.601 * h, end, 8.573, 0.641, 1.032)
+    f.box(0x88847c, x + 4.175, 7.63 + 0.296 * h, end + 0.39, 0.62, 15.26 + 0.598 * h, 1.1)
+    f.box(0x8c3f31, x, 14.92 + 0.601 * h, end, 8.573, 0.641, 1.032)
     if (Math.abs(i) <= 3) {
       const map = paint(144, 190, (c) => {
-        c.fillStyle = '#fff5d5'
+        c.fillStyle = '#e4e2c4'
         c.font = '900 161px sans-serif'
         c.textAlign = 'center'
         c.fillText(letters[3 - i], 72, 151)
@@ -195,17 +224,17 @@ function terraces(f) {
     f.box(basalt, s * 4.225, 2.307, 70, 0.333, 4.64, 41)
     for (let j = 0; j < 7; j++) f.box(mat.bulb, s * 3.95, 3.11, 53 + j * 5.669, 0.126, 0.171, 2.58)
   }
-  f.box(0x635b56, 0, 4.72, 70, 8.733, 0.337, 40)
+  f.box(0x5f5d59, 0, 4.72, 70, 8.733, 0.337, 40)
   for (let k = 0; k < 8; k++) {
     const z = 51.6 + k * 5
-    f.box(0x898078, 0, 4.435, z, 8.17, 0.211, 0.344)
+    f.box(0x7f7c76, 0, 4.435, z, 8.17, 0.211, 0.344)
     for (let s of [-1, 1]) {
-      f.box(0x887769, s * 3.949, 2.209, z, 0.246, 4.44, 0.342)
+      f.box(0x7f7c76, s * 3.949, 2.209, z, 0.246, 4.44, 0.342)
       f.box(0x902b2a, s * 4.027, 1.33, z, 0.133, 0.563, 5.005)
       f.box(0xffbf3c, s * 4.027, 1.811, z, 0.135, 0.327, 5.005)
     }
   }
-  f.box(0xa59583, 0, 5.68, 90.46, 11.46, 2.236, 0.59)
+  f.box(0x8f8b84, 0, 5.68, 90.46, 11.46, 2.236, 0.59)
   f.sign(labelBoard(), 0, 5.68, 90.81, 10.617, 1.942)
 }
 function labelBoard() {

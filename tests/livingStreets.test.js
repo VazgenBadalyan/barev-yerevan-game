@@ -68,7 +68,9 @@ for (const name of names)
     const module = await import(new URL(name + '.js', folder))
     const s = survey(name, module, net)
     all.push(s)
-    const streets = map.makeNetwork(data)
+    // A street network takes 120 MB. The runner keeps every test until the end.
+    let streets = map.makeNetwork(data)
+    t.after(() => (streets = null))
     streets.registerSite(frame(0, 0, 0), s.solids)
     const walls = new Map(),
       tiles = new Map()

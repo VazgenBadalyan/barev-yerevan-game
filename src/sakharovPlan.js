@@ -78,7 +78,7 @@ export function squareAsphalt(c, x, z, r) {
     [157, 629],
     [145, 614],
   ]
-  polygon(apron, '#b8afa7')
+  polygon(apron, '#96928a')
   const road = [
     [134, 601],
     [150, 587],

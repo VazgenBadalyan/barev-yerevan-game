@@ -138,6 +138,7 @@ const taken = new Map(), // wall name -> { b, k, left, right }
   pieces = new Map(), // tile -> places to draw
   trees = new Map(),
   lamps = new Map(),
+  doors = new Map(),
   zones = []
 export const open = []
 function add(map, key, value) {
@@ -155,12 +156,15 @@ export function accept(s) {
   for (const p of s.pieces) add(pieces, p.key, p)
   for (const t of s.trees) add(trees, tileOf(t[0], t[1]), t)
   for (const t of s.lanterns) add(lamps, tileOf(t[0], t[1]), t)
+  for (const d of s.doors) add(doors, tileOf(d.x, d.z), d)
   zones.push(...s.clear)
 }
 export function reset() {
-  for (const q of [taken, takenIds, fronts, pieces, trees, lamps]) q.clear()
+  for (const q of [taken, takenIds, fronts, pieces, trees, lamps, doors]) q.clear()
   zones.length = open.length = 0
 }
+// The trees that the stretches plant themselves on one tile.
+export const livingTrees = (key) => trees.get(key) ?? []
 export const piecesOn = (key) => pieces.get(key) ?? []
 export const isTaken = (b, k) => takenIds.has(b.id) && taken.has(nameOf(b) + '/' + k)
 // An old elevation asks this before it draws a door or window of its ground floor.
@@ -182,9 +186,9 @@ export function shopTaken([id, x, z, nx, nz]) {
   }
   return false
 }
-function cleared(x, z, what) {
-  return zones.some(({ from: [a, b], to: [c, d], width, keep = [] }) => {
-    if (keep.includes(what)) return false
+function cleared(x, z, what, paved = false) {
+  return zones.some(({ from: [a, b], to: [c, d], width, keep = [], pave }) => {
+    if (keep.includes(what) || (paved && !pave)) return false
     const dx = c - a,
       dz = d - b
     const t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1)))
@@ -207,6 +211,12 @@ export function paveLiving(c) {
     c.restore()
   }
 }
+// All strips, for the plan of the yards: nobody parks, builds or hangs washing there.
+export const sweptStrips = () => zones
+// The doors of the stretches on one tile, as { x, z, nx, nz }.
+export const livingDoors = (key) => doors.get(key) ?? []
+// No grass grows through such paving.
+export const pavedByHand = (x, z) => cleared(x, z, 'grass', true)
 function drop(list, test) {
   let n = 0
   for (const q of list) if (!test(q)) list[n++] = q
@@ -225,8 +235,8 @@ export function furnish(i, j, wood, boxes, poles) {
     drop(poles, (p) => gone.includes(p))
   }
   for (const t of trees.get(i * 2000 + j) ?? []) wood.push([...t])
-  for (const [x, z, angle, style] of lamps.get(i * 2000 + j) ?? []) {
-    poles.push({ x, z })
+  for (const [x, z, angle, style, bright] of lamps.get(i * 2000 + j) ?? []) {
+    poles.push(bright ? { x, z, bright } : { x, z })
     if (style !== 'wheel') lanterns(boxes, x, z, angle)
   }
 }

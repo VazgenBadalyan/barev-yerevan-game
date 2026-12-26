@@ -17,34 +17,36 @@ function lantern(f, x, y, z) {
   cyl(iron, u, y, v, 0.089, 0.433)
   cyl(mat.bulb, u, y + 0.04, v, 0.115, 0.264)
 }
+// Red brown tuff of the brandy factory, quieter than fresh brick.
+const tuff = 0x86604f
 function ararat(f, outline, t, q) {
-  outline(q.height, red, (e, w, h) => {
+  outline(q.height, tuff, (e, w, h) => {
     // Three successive returns on the rose tuff front.
     if (Math.cos(e.dir) > 0.998 && w > 18) {
       const count = w > 24 ? 4 : 3
       each(count, w - 1.97, (x, i) => {
         const r = Math.min(1.92, ((w - 2) / count) * 0.33)
-        t.arch(e, x, 2.34, 12.74, r, 0.14, 0xe79564, 0x40332d)
+        t.arch(e, x, 2.34, 12.74, r, 0.14, 0xb98d70, 0x40332d)
         const u = r * 1.48
         glass(e, x, 2.61, u, 10.125, 0.235, 7 + (i % 3), 3, 0x633d2c)
-        for (let k = 0; k < 3; k++) e.box(0x89523b, x, 4.48 + 3.07 * k, 0.334, u, 0.361, 0.22)
-        for (const s of sides) e.box(0xd28b62, x + s * (r + 0.46), 7.49, 0.259, 0.31, 10.6, 0.346)
-        e.panel(x, 15.54, 16.82, 0.153, 1.471, 0xb56d4a, 3)
+        for (let k = 0; k < 3; k++) e.box(0x75503f, x, 4.48 + 3.07 * k, 0.334, u, 0.361, 0.22)
+        for (const s of sides) e.box(0xae8a70, x + s * (r + 0.46), 7.49, 0.259, 0.31, 10.6, 0.346)
+        e.panel(x, 15.54, 16.82, 0.153, 1.471, 0x966c56, 33)
       })
-      e.panel(0, 0.33, 2.31, 0.115, w, 0x94492e, 1)
-      e.box(0xd99161, 0, 17.581, 0.247, w, 0.288, 0.528)
-      e.box(0xb86842, 0, 18.88, 0.325, w + 0.124, 0.565, 0.916)
-      each(Math.floor(w / 0.89), w, (x) => e.box(0xca8655, x, 18.407, 0.408, 0.316, 0.521, 0.376))
+      e.panel(0, 0.33, 2.31, 0.115, w, 0x74503f, 33)
+      e.box(0xb28d72, 0, 17.581, 0.247, w, 0.288, 0.528)
+      e.box(0x956a52, 0, 18.88, 0.325, w + 0.124, 0.565, 0.916)
+      each(Math.floor(w / 0.89), w, (x) => e.box(0xa98266, x, 18.407, 0.408, 0.316, 0.521, 0.376))
       return
     }
-    if (w > 9) windows(e, w, h, 4, red)
+    if (w > 9) windows(e, w, h, 4, tuff)
   })
   f.box(0x4e3931, 0, 19.516, 0.142, 30.1, 0.465, 0.272)
   for (let i = -6; i <= 6; i++) f.box(iron, i * 2.04, 20.962, 0.109, 0.097, 3.04, 0.139)
   letters(f, 0, 21.32, 0.277, 25.531, 4.261, 'ARARAT', '#ffcf55')
   letters(f, 0, 19.524, 0.318, 28.69, 0.634, 'ԵՐԵՎԱՆԻ ԿՈՆՅԱԿԻ ԳՈՐԾԱՐԱՆ')
   t.tricolor(f, 0, 8.7, 5.23, 3.33)
-  t.portal(f, 0, 0, 2.51, 1.677, 1.137, 0x944b30, false)
+  t.portal(f, 0, 0, 2.51, 1.677, 1.137, 0x7c5040, false)
   for (const s of sides) {
     f.box(basalt, s * 2.326, 0.438, 0.737, 1.117, 0.869, 1.676)
     lantern(f, s * 2.336, 1.093, 1.087)

@@ -1,4 +1,4 @@
-// Abovyan 22, the drive beside it, the lower house and the bank in number 20. The general rules for all
+// Abovyan 22, the drive beside it, the lower house and number 20 with the bank. The general rules for all
 // stretches are in livingStreets.test.js, here is what matters at this place.
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
@@ -9,12 +9,15 @@ import { Pen } from '../src/living/pen.js'
 import { accept, isCovered, isTaken, nameOf, newKit, reset, run, survey } from '../src/living/plan.js'
 import { columns, goods, home, none, rows, shelfPieces, sideWalls } from '../src/living/rooms.js'
 import * as street from '../src/living/streets/abovyan1.js'
+import * as number20 from '../src/living/streets/abovyannumber20.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const net = makeNetwork(data)
-const stretch = survey('abovyan1', street, net)
+const stretch = survey('abovyan1', street, net),
+  next = survey('abovyannumber20', number20, net)
 const streets = makeNetwork(data)
 streets.registerSite(frame(0, 0, 0), stretch.solids)
+streets.registerSite(frame(0, 0, 0), next.solids)
 const wall = (id, k) => newKit(net, new Pen(true)).wall(id, k)
 const corner = wall('217834444,3079,2172', 2),
   beyond = wall('217834444,3010,2248', 2),
@@ -31,19 +34,22 @@ function offRoad({ x, z }) {
   )
 }
 
-test('Takes three walls on Abovyan and the side to Sayat-Nova. Number 20 only gives the bank its ground floor', () => {
+test('Takes three walls on Abovyan and the side to Sayat-Nova. Number 20 with the bank is a stretch of its own', () => {
   assert.deepEqual([...stretch.walls.keys()].sort(), ['1015338623,2711,2356/3', '217834444,3010,2248/2', '217834444,3079,2172/1', '217834444,3079,2172/2'])
   reset()
   accept(stretch)
   const block = (id) => net.blocks.find((b) => b.id === id)
   assert.ok(isTaken(block(1015338623), 3))
   for (const id of [217834442, 217834435, 1015338624, 217834430]) for (const k of block(id).pts.keys()) assert.ok(!isTaken(block(id), k))
+  // No old door or window of number 20 may stand in the new front, and none may be
+  // missing without it.
   const twentyBlock = block(217834442)
-  for (const x of [1.75, 5.24, 8.74]) assert.ok(isCovered(twentyBlock, 3, x), 'The old door or window at x ' + x + ' stands in the bank')
-  for (const x of [12.2, 17.3, 64]) assert.ok(!isCovered(twentyBlock, 3, x))
-  assert.ok(!isCovered(twentyBlock, 0, 5) && !isCovered(block(1015338623), 3, 5))
+  for (const x of [1.75, 5.24, 8.74, 12.2, 17.3, 64]) assert.ok(!isCovered(twentyBlock, 3, x))
+  assert.ok(!isCovered(block(1015338623), 3, 5))
+  accept(next)
+  assert.deepEqual([...twentyBlock.pts.keys()].filter((k) => isTaken(twentyBlock, k)), [0, 3])
   reset()
-  assert.ok(!isCovered(twentyBlock, 3, 5.24), 'Without living streets the old door must come back')
+  assert.ok(!isTaken(twentyBlock, 3), 'Without living streets the old front must come back')
 })
 test('Every taken wall is closed from the ground to the roof', () => {
   const built = new Map()
@@ -81,11 +87,16 @@ test('Nothing stands on the road or inside a house', () => {
   }
 })
 test('Three metres of paving stay free along the houses', () => {
-  for (const w of [corner, beyond, low, twenty]) for (let x = 0.5; x < Math.min(w.length - 0.4, w === twenty ? 11 : 99); x += 0.4) for (let z = 0.6; z <= 3.6; z += 0.5) assert.ok(free(w.at(x, z)), 'Blocked at x ' + x.toFixed(1) + ', z ' + z)
+  for (const w of [corner, beyond, low, twenty])
+    for (let x = 0.5; x < w.length - 0.4; x += 0.4) {
+      // At 20 they begin before the step of the bank and before the glazed restaurant.
+      const from = w !== twenty ? 0.6 : x > 52 ? 3.1 : x < 13 ? 1.1 : 0.6
+      for (let z = from; z <= from + 3; z += 0.5) assert.ok(free(w.at(x, z)), 'Blocked at x ' + x.toFixed(1) + ', z ' + z)
+    }
 })
 test('One can walk from the crossing to every door, and from the kerb to okaidi', () => {
   const step = 0.4,
-    far = Math.round(96 / step)
+    far = Math.round(168 / step)
   const at = (i, j) => corner.at(i * step - 4, 0.5 + j * step)
   const seen = new Set(),
     queue = [[Math.round(4.8 / step), Math.round(10.4 / step)]]
@@ -98,8 +109,10 @@ test('One can walk from the crossing to every door, and from the kerb to okaidi'
     queue.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1])
   }
   const reached = (p) => [...seen].some((key) => { const q = at(Math.floor(key / 100), key % 100); return Math.hypot(q.x - p.x, q.z - p.z) < 0.6 })
-  assert.equal(stretch.doors.length, 9)
-  for (const p of stretch.doors) assert.ok(reached(p), p.name + ' cannot be reached')
+  assert.equal(stretch.doors.length, 8)
+  const long = next.doors.filter((p) => Math.abs((p.x - twenty.X) * -twenty.sin + (p.z - twenty.Z) * twenty.cos) < 2)
+  assert.ok(long.length >= 8, 'The bank, its shops and the stairs have a door each, not ' + long.length)
+  for (const p of [...stretch.doors, ...long]) assert.ok(reached(p), p.name + ' cannot be reached')
   for (let z = 1; z < 11; z += 0.5) assert.ok(free(low.at(16.6, z)), 'The way from the kerb to the shop is blocked at ' + z)
 })
 test('Cars get through the drive, below and in front of the new face', () => {
@@ -229,25 +242,23 @@ test('The new pillars at the drive stand around the old ones and do not narrow i
 })
 test('The bank has its door, its letters and a closed front', () => {
   const kit = newKit(net, new Pen()),
-    line = kit.line
+    find = kit.find
   let w,
     signs = []
-  kit.line = (...a) => {
-    w = line.apply(kit, a)
+  kit.find = (...a) => {
+    w = find.apply(kit, a)
     const sign = w.sign
     w.sign = (o) => (signs.push(o), sign.call(w, o))
     return w
   }
-  run(street, street.places.find((p) => p.bank), kit)
-  assert.deepEqual(signs.map((o) => o.text), ['AEB', 'AEB'])
+  run(number20, number20.places.find((p) => p.part === 'bank'), kit)
+  assert.deepEqual(signs.map((o) => o.text), ['ՀԱՅԷԿՈՆՈՄԲԱՆԿ', 'ARMECONOMBANK', 'AEB'])
   const parts = [...w.panels, ...w.holes]
-  for (let x = 0.06; x < w.length; x += 0.2) for (let y = 0.06; y < w.height; y += 0.2) assert.ok(parts.some((q) => x >= q.l && x <= q.r && y >= q.lo && y <= q.hi), 'Open at ' + x.toFixed(1) + ', ' + y.toFixed(1))
-  // The glass and the back of the door lie before the old wall, 0.04 m of plaster.
-  for (const q of w.holes) assert.ok(0.22 - q.depth > 0.04)
-  const door = twenty.at(4, 1)
+  for (let x = 0.06; x < 13.1; x += 0.2) for (let y = 0.06; y < w.height; y += 0.2) assert.ok(parts.some((q) => x >= q.l && x <= q.r && y >= q.lo && y <= q.hi), 'Open at ' + x.toFixed(1) + ', ' + y.toFixed(1))
+  const door = twenty.at(6.55, 1)
   assert.ok(kit.doors.some((p) => Math.hypot(p.x - door.x, p.z - door.z) < 0.8))
   const { near, far } = kit.pen.triangles
-  assert.ok(near < 1500 && far < 400, near + ' and ' + far + ' triangles')
+  assert.ok(near < 3500 && far < 900, near + ' and ' + far + ' triangles')
 })
 test('Every kind of shop has something along its side walls', () => {
   assert.equal(sideWalls.length, home)

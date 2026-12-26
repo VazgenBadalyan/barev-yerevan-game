@@ -54,8 +54,8 @@ const west = {
   '50897607/2': [0xd6b09a, 'gbwwbbwwdbww', 'city'],
   '49643693/1': [0xb98673, 'gwwbbw', '...'],
   '49643693/2': [0xb47f6b, 'bwwdbbwwwwbbwwbbwwbbwwbbwwb', '..b.....rr..ee..'],
-  '49643704/3': [0xbf937e, 'wwbwgwbbwwgwwbw', '..d..ss.d'],
-  '49643697/1': [0xaf7967, 'bwwwbwbwwbwwwbw', '..d..ss.d.'],
+  '49643704/3': [0xab9079, 'wwbwgwbbwwgwwbw', '..d..ss.d'],
+  '49643697/1': [0x9d7f6c, 'bwwwbwbwwbwwwbw', '..d..ss.d.'],
 }
 function stoneFlats(f, top, grade, busy, sign, [color, bays, units]) {
   backing(f, top, grade, color)
@@ -64,8 +64,8 @@ function stoneFlats(f, top, grade, busy, sign, [color, bays, units]) {
   const rise = grade(w / 2) - grade(-w / 2)
   const first = grade(w / 2) + 4.014
   const dy = (top - first - 0.394) / 4
-  ledge(f, 0, top - 0.341, 0.503, w + 0.108, 0.164, 0.47, 0x906455)
-  row(Math.ceil(w / 0.68), w, (x) => ledge(f, x, top - 0.505, 0.341, 0.191, 0.187, 0.319, 0xa87762))
+  ledge(f, 0, top - 0.341, 0.503, w + 0.108, 0.164, 0.47, 0x86695a)
+  row(Math.ceil(w / 0.68), w, (x) => ledge(f, x, top - 0.505, 0.341, 0.191, 0.187, 0.319, 0x9d7f6b))
   row(bays.length, w, (x, i) => {
     const type = bays[i]
     // No. 3 climbs over four metres. The extra height below the sills

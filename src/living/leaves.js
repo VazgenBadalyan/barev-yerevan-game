@@ -1,7 +1,9 @@
 // One picture for everything green. Six squares, three in a row: dense leaves,
 // loose twigs, flowers, long grass and two clumps of a tree crown. All but the
 // first have a clear ground.
-export const leafRegions = { dense: 0, twigs: 1, flowers: 2, grass: 3, clump: 4 }
+// Six more than a square means the same picture on a plant that is bare in winter:
+// a grape vine with its shoots, the crown of a tree.
+export const leafRegions = { dense: 0, twigs: 1, flowers: 2, grass: 3, clump: 4, vine: 6, shoots: 7, crown: 10 }
 const random = (n) => {
   const x = Math.sin(n * 53.7 + 7.7) * 15731.43
   return x - Math.floor(x)

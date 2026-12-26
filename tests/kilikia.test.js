@@ -15,6 +15,7 @@ import {
   ridgeWalk,
 } from '../src/kilikiaPlan.js'
 import { compound, yardFace, sheetRoof } from '../src/noragyugh.js'
+import { roofKind } from '../src/tinRoof.js'
 import { ground, tyreSurface } from '../src/terrain.js'
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const net = makeNetwork(data)
@@ -133,7 +134,7 @@ test('Noragyugh uses the mapped wall orientations and preserves measured floor c
         assert.ok(pts.flat().every(Number.isFinite))
         if (!uv) return
         assert.ok(uv.flat().every(Number.isFinite))
-        assert.equal(kind, 25)
+        assert.equal(kind, roofKind(colour))
         assert.ok(pts.every((p) => p[1] > b.h && p[1] < b.h + 2.62))
         area += Math.abs(ShapeUtils.area(pts.map(([x, , z]) => new Vector2(x, z))))
       },

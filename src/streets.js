@@ -28,6 +28,8 @@ import { eminWalls } from './eminStreet.js'
 import { sarmenSite, courtScreens } from './sarmenKerb.js'
 import { fitCascade, hillWalk } from './cascadePlots.js'
 import { attachSurvey } from './entrances.js'
+import { attachFact, factOf, fitFact } from './houseFacts/index.js'
+import { fenceHeight, missingProfile, missingRows, missingSites } from './missingHouses.js'
 import { loadBasin } from './basin.js'
 import surfaces from './hardscape.json' with { type: 'json' }
 import {
@@ -444,13 +446,15 @@ export function makeNetwork(data) {
     [[manukyanId, aramHeights.get(manukyanId), manukyanFootprint]],
     southInfill,
     noragyughInfill,
+    missingRows(data.blocks),
   )
   for (const [index, [id, height, c]] of withHeritage.entries()) {
     if (id === homeBlock) continue // replace the solid OSM exterior with an open courtyard
     const originalRing = expand(c)
     const pts = mosquePassage(id, originalRing, east, south)
+    const built = index > data.blocks.length ? missingProfile(id, pts) : undefined
     const profile =
-      id === manukyanId
+      built ? built : id === manukyanId
         ? {
             en: 'Aram Street',
             hy: 'Արամի փողոց',
@@ -614,7 +618,7 @@ export function makeNetwork(data) {
     // across Aygestan 9th Street. The small footprint alone suggested two floors.
     // Pak Shuka's tall arch spans the front hall. The rear wing stays low.
     const abovyanEnd = id === squareHospital && pts.length === 19
-    const actual =
+    const known =
       // At 43 the street eave meets the dish just above the raised pipe.
       // Retain the mapped level count in the address data.
       id === writersId && !profile.measured && !profile.floors ? 10.66 :
@@ -630,6 +634,9 @@ export function makeNetwork(data) {
           : small && id === 1384565857 && yardRecord?.[0] === 'utility'
             ? 3.86
             : h
+    // What somebody has seen on a photo of this very house wins over all tables.
+    const fact = profile ? factOf(id, c) : undefined
+    const actual = fact ? fitFact(fact, profile, known) : known
     fitCampus(profile, id, c, pts, actual)
     const building = { id, h: actual, pts, profile, type: 'block' }
     const siteKey = id + ',' + c[0] + ',' + c[1]
@@ -653,6 +660,7 @@ export function makeNetwork(data) {
       const earlier = earlierRoofs[siteKey]
       if (earlier) building.earlierRoof = earlier
     }
+    if (fact) attachFact(building, fact)
     if (pts[0] !== originalRing[0]) building.plotOrigin = originalRing[0]
     if (id === 473409342 && pts.length === 8) {
       // The mapped five levels apply to the central watch tower only.
@@ -828,6 +836,23 @@ export function makeNetwork(data) {
       const a = pts[i],
         b = pts[(i + 1) % pts.length]
       addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: top, site })
+    }
+  }
+  // The building sites of today: a frame behind a fence, nobody can enter either.
+  for (const { id, rings, yards, top, profile } of missingSites(blocks)) {
+    const enclose = (pts, h, wall) => {
+      addTo(buildings, 32, pts, 0, { pts, h, site: wall.site ?? { top: h, y: 0, workSite: id } })
+      for (const [i, a] of pts.entries()) {
+        const b = pts[(i + 1) % pts.length]
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), ...wall })
+      }
+    }
+    for (const q of rings) enclose(q.pts, q.top, { h: q.top, site: { top: q.top, y: 0, workSite: id } })
+    for (const { pts, gate } of yards) {
+      addTo(features, size, pts, 0, { type: 'block', pts, h: top, custom: true })
+      // The address belongs to the fence. That low, the far city draws no house there.
+      if (gate >= 0) blocks.push({ id, pts, h: fenceHeight, profile, type: 'block', custom: true })
+      enclose(pts, Math.max(...pts.map((p) => elevation(p.x, p.z))) + fenceHeight, { h: fenceHeight })
     }
   }
   function suspend(pts, h, site) {

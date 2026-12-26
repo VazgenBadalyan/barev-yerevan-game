@@ -694,8 +694,8 @@ function pole(w, x, z, { MIDDLE }) {
   }
 }
 // The old elms: a dark, bent trunk with a whitewashed foot, a loose, uneven crown.
-// kind: pale, dark, or young with yellow leaves.
-const leafTones = { old: [0x3f443a, 0x51574a, 0x5f6555], pale: [0x4b4f3b, 0x62664a, 0x727656], dark: [0x343c2d, 0x3f4a35, 0x4b573f], young: [0x635f40, 0x7d7650, 0x8f8660] }
+// kind: pale, dark or young.
+const leafTones = { old: [0x46572f, 0x5c723c, 0x759049], pale: [0x4d5e33, 0x667d41, 0x7f9a50], dark: [0x3d4f2c, 0x4e6637, 0x617c43], young: [0x5a7038, 0x748e47, 0x8ea858] }
 function elm(w, x, z, { h, r, lean, seed, kind = 'old' }, { MIDDLE, CAST, NEAR, FAR }) {
   const s = w.spot(x, z),
     young = kind === 'young',
@@ -741,7 +741,7 @@ function elm(w, x, z, { h, r, lean, seed, kind = 'old' }, { MIDDLE, CAST, NEAR, 
           l = size * wide * (0.8 + 0.5 * q(4)),
           tip = (q(5) - 0.5) * 1.6
         const p = (u, y) => [o[0] + Math.cos(g) * u * l - Math.sin(g) * tip * y * l, o[1] + y * l, o[2] + Math.sin(g) * u * l + Math.cos(g) * tip * y * l]
-        s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tones[v + t * 0.5 > 0.45 ? 2 : v + t * 0.5 > -0.35 ? 1 : 0], 4 + (j % 2), level, undefined, [middle[0], h * 0.45, middle[2]])
+        s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tones[v + t * 0.5 > 0.45 ? 2 : v + t * 0.5 > -0.35 ? 1 : 0], 10 + (j % 2), level, undefined, [middle[0], h * 0.45, middle[2]])
       }
   }
 }

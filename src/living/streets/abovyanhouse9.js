@@ -396,7 +396,7 @@ const parts = {
   },
   pavement(w, kit) {
     // Four trees at the kerb, none before the shop and the porch
-    for (const [x, h, wide] of [[12.4, 11.2, 0.2], [18.2, 9.9, 0.21], [22.9, 11.4, 0.18], [26.9, 9.6, 0.21]]) w.tree({ x, z: 7, h, wide, tone: 0x5f7440 })
+    for (const [x, h, kind] of [[12.4, 10, 'plane'], [18.2, 8.6, 'maple'], [22.9, 10.2, 'plane'], [26.9, 8.4, 'maple']]) w.tree({ x, z: 7, h, kind })
     for (const [x, z] of [[0.9, 4.4], [20.8, 6.9]]) w.lantern({ x, z })
     poster(w, 3.6, 5.6, ['ԵՐԵՎԱՆ', 'իմ քաղաք'], 0x3f8a3a, kit.levels)
     poster(w, 24.8, 6.8, ['ՀԱՄԵՐԳ', 'այս շաբաթ'], 0xd5d8dc, kit.levels, '#28335c')
@@ -405,7 +405,7 @@ const parts = {
   crossing(w, kit) {
     const { MIDDLE } = kit.levels
     w.lantern({ x: 47.4, z: 4.2 })
-    w.tree({ x: 47.4, z: 0.6, h: 10.5, wide: 0.17, tone: 0x6f7a3c })
+    w.tree({ x: 47.4, z: 0.6, h: 8.6, kind: 'maple' })
     shrub(w, 46, 4.5, kit.levels)
     w.bin({ x: 47.2, z: -3.4 })
     for (const [x, z, text, small] of [[45.4, 6, 'arrow'], [41.6, 6.8, 'P', 'ՎՃԱՐՈՎԻ']]) {

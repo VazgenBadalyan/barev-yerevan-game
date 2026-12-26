@@ -19,13 +19,16 @@ import { sarmenKerb } from './sarmenKerb.js'
 import {
   lampHeads,
   streetHalos,
-  bindLamps,
   lightsChanged,
-  lightFieldGLSL,
   updateLights,
 } from './streetLighting.js'
 import { vegetation, treeHeight } from './vegetation.js'
-import { bindCover, coverGLSL, surfaceGLSL, paintSurfaces } from './groundCover.js'
+import { paintSurfaces, keys } from './groundCover.js'
+import { groundMaterial } from './groundMaterial.js'
+import { aprons, cornerPath, forecourts, frames, isStreet, joints, lawns, look, narrows, oldLane } from './roadPlan.js'
+import { kinds, paintFar, paintPlan, wheelTracks } from './roadPaint.js'
+import { dressRoads } from './roadDetail.js'
+import { lotLamps, lotPaint, lotStones, lotsOf, lotTrees } from './sightsouthLots.js'
 import { ringPaving } from './ringPlan.js'
 import { vinePaving } from './vineCourtPlan.js'
 import { schoolPaving } from './rustaveliPlan.js'
@@ -39,14 +42,14 @@ import { quarterPaving } from './marketQuarter.js'
 import { observatoryID } from './observatory.js'
 import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
-import { terrainTiles } from './terrainTiles.js'
-import { nextBlocks, blockRest, treeBuckets, distantPavement, pavementUpgrade } from './streaming.js'
-import { winter, treeActive } from './season.js'
-import { smoothGraphics } from './engine.js'
+import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
+import { winter } from './season.js'
+import { phone, smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
-import { signalHeads } from './signalHeads.js'
+import { mastOf, signalHeads } from './signalHeads.js'
+import { clear as clearPosts, firm, plant, trunk } from './posts.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
 import { courtPavers } from './abovyanCourt.js'
@@ -60,17 +63,18 @@ import { narPaving, chapel, churchTrees } from './narDosPlan.js'
 import { railPaving, rails, insideRailYard } from './railwayPlan.js'
 import { nearHill, westPaving } from './westHill.js'
 import { printPaving } from './printPlan.js'
-import { terminal } from './kilikiaPlan.js'
 import { paving } from './aznavourPlan.js'
 import { courtBounds, church } from './cathedralPlan.js'
 import { gardenPlanting } from './tamanyanHomes.js'
-import { riverTrees, showTreeCard, treeKinds } from './riverTrees.js'
+import { farTrees, forest, treeRange } from './streetTrees.js'
+import { paintWatered } from './watered.js'
+import { assign, gardenTrees as fruitTrees, lowPlants, paving as hardGround, wildPlants, streetRows } from './treePlan.js'
 import { davtashen } from './davtashenPlan.js'
 import { inGorge, raisedRoad, landing, slope as factorySlope } from './gorgePlan.js'
 import { gardenStone } from './shahumyan.js'
 import { metroPaving } from './metroFountain.js'
-import { metroOpening, libraryId } from './metroCourt.js'
-import { stationPaving } from './david.js'
+import { libraryId } from './metroCourt.js'
+import { atStation, southGround, southLow, squareTrees, stationRings } from './sightsouthGround.js'
 import { market } from './vernissagePlan.js'
 import { isakovStops } from './noragyughPlan.js'
 import { eastGardens } from './norkPlan.js'
@@ -79,13 +83,21 @@ import { metronomeId, upperSites, upperPlazas } from './upperPlan.js'
 import { court } from './matenadaranPlan.js'
 import { plots } from './baghramyanPlan.js'
 import { gallery } from './tashir.js'
-import { paintLanes } from './roadMarkings.js'
 import { gardenPaving } from './gardens.js'
 import { clearGarden } from './gardenPlan.js'
 import { curbDetails } from './curbSites.js'
-import { furniture } from './streetFurniture.js'
+import { yardLife } from './yardLife.js'
+import { openTrees } from './openLandTrees.js'
+import { paintLand } from './openLand.js'
+import { openSurface } from './openLandMap.js'
+import { designed as builtByHand } from './yardPlan.js'
+import { kerbside, lampPost, lampRow, lightHeads, poolOf, streetThings, tilePoles, tileWires, visited } from './streetFurniture.js'
+import { streetFurniture } from './streetFurnitureDraw.js'
 import { openBuzand, buzandTrees, buzandCourt } from './buzandFronts.js'
-import { distantWall, skylineRoof } from './skyline.js'
+import { farCity, farGround, tileStands } from './farCity.js'
+import { roofFlat, roofMetal } from './farShapes.js'
+import { paintWater, waterTime } from './waterCover.js'
+import { riverBanks, updateBanks } from './riverBanks.js'
 import { homes, character } from './housefronts.js'
 import { civicIds, reserve, gardenTrees } from './civicPlan.js'
 import { lavash } from './sites.js'
@@ -96,15 +108,15 @@ import kondGardens from './kondGardens.json' with { type: 'json' }
 import { elevation, touchesKond, touchesNoragyugh, touchesNork } from './elevation.js'
 import { shopBatches } from './storefronts.js'
 import { livingStreets } from './living/index.js'
-import { furnish, isTaken, paveLiving } from './living/plan.js'
+import { furnish, isTaken, livingDoors, livingTrees, pavedByHand, paveLiving, shopTaken } from './living/plan.js'
 import { yard, inCourt, neighbourCourt, hill, arcadeBlock, onSteps } from './sites.js'
 import { streetArt } from './streetArt.js'
 import { swanLake } from './swanLake.js'
+import { lakeLawn, wingWalks } from './sightcentreReserve.js'
 import { avenueCoords, northBuildings } from './northPlan.js'
 import { northernFacades } from './northBuildings.js'
-import { paveNorth, northCrossings, promenadeStreet, openings } from './northStreet.js'
+import { paveNorth, northCrossings, promenadeStreet } from './northStreet.js'
 import { plazaDetails } from './squareDetails.js'
-import { evening } from './squareShow.js'
 import { westWing } from './kentronWorksPlan.js'
 import { buildKentronWorks } from './kentronWorks.js'
 import { squareBuildings } from './republicBuildings.js'
@@ -113,8 +125,7 @@ import { squareWater } from './squareWater.js'
 import { abovyan } from './abovyan.js'
 import { facades, centre, plazaPoint, abovyanHeights } from './republicPlan.js'
 import * as T from 'three'
-import { scene, textures, mat, models, trees, mesh, std, label, paint, camera, V } from './engine.js'
-import { lanterns, kerbs } from './oldStreet.js'
+import { scene, textures, mat, mesh, std, label, paint, camera, V } from './engine.js'
 import { streets, east, south, size, inCentre, distance, historic } from './streets.js'
 import teryanTrees from './teryanTrees.json' with { type: 'json' }
 import { metroTrees } from './metroFronts.js'
@@ -122,6 +133,8 @@ import { courtBasin, courtPaving, gorgeTrees, pool } from './dzorapiCourt.js'
 import { upperLaneTrees } from './upperLaneFronts.js'
 import wineTrees from './wineTrees.json' with { type: 'json' }
 import { landmarks } from './landmarks.js'
+import { builder } from './perfBuild.js'
+import { perfDraw } from './perfDraw.js'
 
 const southTrees = [...noragyughTrees, ...isakovTrees]
 function yardTrees(x, z) {
@@ -139,6 +152,7 @@ function random(n) {
   const x = Math.sin(n * 217.17 + 4.35) * 43321.79
   return x - Math.floor(x)
 }
+const middleStrip = [{ x: -5964, z: 2779 }, { x: -5898, z: 2877 }, { x: -5820, z: 2993 }]
 function trace(c, pts, closed = false) {
   c.beginPath()
   for (const p of pts) c.lineTo(p.x, p.z)
@@ -180,10 +194,23 @@ function laneRepairs(c, pts) {
 // Rasterize continuous road surfaces in metre coordinates. Neighbouring tiles
 // cover identical margins. Near asphalt and pavement detail remain in world units.
 const border = 2
+// Beds, car parks and fences come to the picture of the ground when the yards are known.
+function plotsOn(ground, plan, remote = false) {
+  const { image } = ground.material.map,
+    c = image.getContext('2d'),
+    scale = image.width / (size + border * 2)
+  c.setTransform(scale, 0, 0, scale, (border - plan.i * size) * scale, (border - plan.j * size) * scale)
+  paintLand(c, plan, keys, !remote)
+  ground.material.map.needsUpdate = true
+}
+// Tiles that came into view far away wait here for their kerbs and lines.
+const undressed = new Map()
 function pavement(i, j, items, remote = false, maskOnly = false) {
   const x = i * size,
     z = j * size
-  const crossings = streets.fixtures(i, j).filter((p) => p.kind === 'crossing')
+  // A wide zebra at the edge reaches into the next tile, and so does a corner.
+  const around = [...new Set([-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => streets.fixtures(i + a, j + b))))]
+  const crossings = around.filter((p) => p.kind === 'crossing')
   const special = Math.hypot(x + size / 2 - centre.x, z + size / 2 - centre.z) < 265
   const [lateral, along] = avenueCoords({ x: x + size / 2, z: z + size / 2 })
   const north = Math.abs(lateral) < 148 && along > -155 && along < 654
@@ -191,6 +218,14 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
   const station = Math.hypot(x + size / 2 - east + 468, z + size / 2 - south - 3302) < size * 0.72 + 105
   const westSide = touchesKond(x + size / 2, z + size / 2, size / 2)
   const metro = Math.hypot(x + size / 2 + 5913.12, z + size / 2 - 3705.82) < size * 0.71 + 95
+  const designed = special || north || station || metro || decorative
+  // The streets as kerbs and road paint see them.
+  const roads = items.filter((f) => f.type === 'road').sort((a, b) => a.w - b.w)
+  const network = roads.filter(isStreet)
+  const joint = joints(network, around.filter((p) => p.kind !== 'crossing')),
+    { bends } = joint
+  const plan = { streets: network, joint, zebras: crossings, arms: streets.signals.arms.filter((a) => Math.abs(a.x - x - size / 2) < 170 && Math.abs(a.z - z - size / 2) < 170) }
+  const lots = lotsOf(streets, i, j)
   const res = remote ? 384 : metro || westSide || station || special || north || decorative ? 1536 : 768
   const tex = paint(res, res, (c, w, h) => {
     c.fillStyle = '#709947'
@@ -221,8 +256,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.restore()
     }
     paintSurfaces(c, items, true)
-    c.fillStyle = c.strokeStyle = '#beb7ad'
-    c.lineWidth = 14
+    c.strokeStyle = keys.yard
     for (const b of items)
       if (b.type === 'block') {
         const yard =
@@ -237,11 +271,60 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
             b.profile?.southPlot) &&
           b.h < 11
         c.lineWidth = yard ? 5.13 : 14
-        c.fillStyle = c.strokeStyle = yard ? '#a8a092' : '#beb7ad'
         trace(c, b.pts, true)
-        c.fill()
         c.stroke()
       }
+    // Beside the large streets of the centre the ground is paved or planted.
+    const stones = aprons(network)
+    for (const { key, pts } of stones) {
+      trace(c, pts, true)
+      c.fillStyle = key
+      c.fill()
+    }
+    const shore = () => {
+      if (!streets.lake?.length) return
+      trace(c, streets.lake, true)
+      c.strokeStyle = keys.lawn
+      c.lineWidth = 2 * lakeLawn
+      c.stroke()
+    }
+    shore()
+    const blocks = items.filter((b) => b.type === 'block')
+    c.fillStyle = keys.lawn
+    for (const pts of lawns(blocks, network)) {
+      trace(c, pts, true)
+      c.fill()
+    }
+    // Footways reach from the kerb to the houses that stand at the street.
+    // The special squares and gardens are painted over them further below.
+    for (const f of network) {
+      const { walk, reach } = look(f)
+      if (reach < 2.4) continue
+      trace(c, f.pts)
+      c.strokeStyle = walk
+      c.lineWidth = f.w + 2 * reach
+      c.stroke()
+    }
+    const fronts = forecourts(blocks, network, items.filter((f) => f.type === 'path'))
+    stones.push(...fronts)
+    for (const { key, pts } of fronts) {
+      trace(c, pts, true)
+      c.fillStyle = key
+      c.fill()
+    }
+    c.fillStyle = keys.basalt
+    for (const pts of wingWalks) {
+      trace(c, pts, true)
+      c.fill()
+    }
+    // A strip of concrete keeps the rain away from the foot of a house.
+    c.fillStyle = c.strokeStyle = keys.footway
+    c.lineWidth = 2.1
+    for (const b of blocks) {
+      trace(c, b.pts, true)
+      c.fill()
+      c.stroke()
+    }
     c.fillStyle = c.strokeStyle = '#beb7ad'
     c.save()
     c.translate(yard.origin.x, yard.origin.z)
@@ -255,15 +338,28 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     for (const f of items)
       if (f.type === 'park' && f.w !== 2) {
         trace(c, f.pts, true)
-        c.fillStyle = '#6a987b'
+        // Round Republic Square every bed is watered.
+        c.fillStyle = special ? keys.lawn : '#6a987b'
+        c.fill()
+        c.save()
+        c.clip()
+        shore()
+        paintWatered(c, x + size / 2, z + size / 2, size / 2 + border, true)
+        c.restore()
+      }
+    paintWatered(c, x + size / 2, z + size / 2, size / 2 + border, false)
+    paintSurfaces(c, items, false)
+    // Car parks that the map knows only by their lanes.
+    for (const lot of lots)
+      if (!lot.mapped) {
+        trace(c, lot.pts, true)
+        c.fillStyle = keys.lane
         c.fill()
       }
-    paintSurfaces(c, items, false)
+    southGround(c, items, x + size / 2, z + size / 2, size / 2 + border)
     for (const f of items)
       if (f.type === 'park' && f.w === 2) {
-        trace(c, f.pts, true)
-        c.fillStyle = '#4397a4'
-        c.fill()
+        paintWater(c, f.pts)
       }
     railPaving(c, x + size / 2, z + size / 2, size * 0.71 + 42)
     for (const plot of plots) {
@@ -301,9 +397,10 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.save()
       c.translate(east + u, south + v)
       c.rotate(angle)
-      c.fillStyle = '#c2b5a7'
+      // The ground before the Matenadaran is grey basalt like its walls.
+      c.fillStyle = u === 501.75 ? keys.basalt : '#c2b5a7'
       c.fillRect(-width / 2, -1, width, depth)
-      c.fillStyle = '#938779'
+      c.fillStyle = u === 501.75 ? '#6f6d69' : '#938779'
       for (const k of [-1, 1]) c.fillRect(k * (width / 2 - 1), 0, 0.36, depth)
       c.restore()
     }
@@ -340,22 +437,6 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
           tile(1.66, '#aba094')
           tile(1.55, '#c1b4a2')
         }
-      c.restore()
-    }
-    if (Math.hypot(x + size / 2 - terminal.origin.x, z + size / 2 - terminal.origin.z) < 175) {
-      c.save()
-      c.translate(terminal.origin.x, terminal.origin.z)
-      c.rotate(terminal.angle)
-      c.fillStyle = '#ada696'
-      c.fillRect(-20, -9, 40, 65)
-      for (let side of [-1, 1]) {
-        c.fillStyle = '#555455'
-        c.fillRect(side < 0 ? -19 : 13, 1, 6, 29)
-        c.fillStyle = '#ddd5be'
-        for (let j = 0; j < 4; j++) c.fillRect(16 * side - 2.71, 1 + j * 9, 5.423, 0.147)
-        c.fillStyle = '#7c9249'
-        c.fillRect(side < 0 ? -12.1 : 4.9, 24, 7.2, 27)
-      }
       c.restore()
     }
     if (Math.hypot(x + size / 2 + 4977, z + size / 2 - 2897) < 150) {
@@ -395,28 +476,42 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         b = south + v
       if (a < x - border - 3 || a > x + size + border + 3 || b < z - border - 3 || b > z + size + border + 3)
         continue
-      for (let i = 0; i < 3; i++) {
-        c.beginPath()
-        c.ellipse(
-          a + i * 0.189,
-          b - i * 0.123,
-          h * 0.322 - i * 0.403,
-          h * 0.252 - i * 0.337,
-          u * 0.49,
-          0,
-          2 * Math.PI,
-        )
-        c.fillStyle = ['#999269', '#818845', '#7b7548'][i]
-        c.fill()
-      }
+      // Trodden earth. Any brown would be drawn as paving, see keys in groundCover.js.
+      c.beginPath()
+      c.ellipse(a, b, h * 0.2, h * 0.15, u * 0.49, 0, 2 * Math.PI)
+      c.fillStyle = keys.yard
+      c.fill()
     }
     for (const f of items)
       if (f.type === 'path' || f.type === 'driveway') {
         trace(c, f.pts)
-        c.strokeStyle = f.type === 'driveway' ? '#b1a598' : f.w >= 5 ? '#b4a79b' : '#c9bfb0'
+        // Across the paved squares a path keeps the colour of their stone.
+        c.strokeStyle = f.type === 'driveway' ? keys.lane : station || decorative || Math.hypot(x + size / 2 + 6360, z + size / 2 - 3920) < size * 0.71 + 154 ? keys.basalt : north || special ? keys.concrete : designed ? '#c0b5a6' : f.w >= 5 ? keys.concrete : keys.footway
         c.lineWidth = f.w
         c.stroke()
       }
+    // Where a path crosses a pavement it has the same stones.
+    for (const key of designed ? [] : new Set(stones.map((q) => q.key))) {
+      if (key === keys.lawn) continue
+      c.save()
+      c.beginPath()
+      for (const { key: other, pts } of stones) {
+        if (other !== key) continue
+        // All corners in the same order, or two pieces would undo each other.
+        const area = pts.reduce((sum, p, k) => sum + p.x * pts[(k + 1) % 4].z - pts[(k + 1) % 4].x * p.z, 0)
+        for (const [k, p] of (area > 0 ? pts : [...pts].reverse()).entries()) c[k ? 'lineTo' : 'moveTo'](p.x, p.z)
+        c.closePath()
+      }
+      c.clip()
+      c.strokeStyle = key
+      for (const f of items) {
+        if (f.type !== 'path') continue
+        trace(c, f.pts)
+        c.lineWidth = f.w + 0.1
+        c.stroke()
+      }
+      c.restore()
+    }
     // Abovyan 41/2. The glass shop is set back inside the planted strip.
     // Bake the inferred walk and apron into the existing ground tile.
     if (Math.hypot(x + size / 2 - east - 881, z + size / 2 - south + 522) < size * 0.72 + border + 27) {
@@ -465,7 +560,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     paveEmin(c, x + size / 2, z + size / 2, size * 0.72 + border)
     paveHillside(c, x + size / 2, z + size / 2, size * 0.72 + border)
     paveLane18(c, x + size / 2, z + size / 2, size * 0.72 + border)
-    if (station) stationPaving(c)
+    if (station) stationRings(c)
     gardenPaving(c, x + size / 2, z + size / 2)
     c.fillStyle = '#b0a89f'
     c.fillRect(east - 2202, south - 121, 156, 69)
@@ -546,24 +641,21 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.rotate(market.angle)
       quarterPaving(c)
       parkPaving(c)
-      c.fillStyle = '#b9a69b'
+      c.fillStyle = keys.tuff
       c.fillRect(-18.67, 11, 37.34, 331)
-      c.fillStyle = '#c7b9ae'
+      c.fillStyle = '#a5a19b'
       for (const u of [-9.68, 0, 9.68]) {
         c.fillRect(u - 2.39, 12, 4.78, 329)
         c.fillStyle = '#96857c'
         for (const k of [-1, 1]) c.fillRect(u + k * 2.25, 11, 0.18, 330)
-        c.fillStyle = '#c7b9ae'
+        c.fillStyle = '#a5a19b'
       }
       for (const z of [39, 80.5, 119, 153, 191, 218.5, 248.5, 267.5, 297.5, 325]) {
         c.fillRect(-28, z - 1.64, 52, 3.28)
         c.fillStyle = '#a58578'
         for (const side of [-1, 1]) c.fillRect(-18.67, z + side * 1.716, 37.34, 0.292)
-        c.fillStyle = '#c7b9ae'
+        c.fillStyle = '#a5a19b'
       }
-      c.fillStyle = '#926d6066'
-      for (let j = 0; j < 331; j++) c.fillRect(-18.67, j + 11, 37.34, 0.055)
-      for (let i = -18; i < 19; i++) c.fillRect(i, 11, 0.059, 331)
       c.restore()
     }
     if (westSide) {
@@ -601,87 +693,74 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       pianoPaving(c)
     }
     paveLiving(c)
-    for (const [offset, color] of [
-      [4.6, '#b8afa7'],
-      [0.53, '#ebded0'],
-      [0.2, '#383b41'],
-      [0, '#686b72'],
-    ]) {
-      for (const f of items)
-        if (f.type === 'road') {
-          trace(c, f.pts)
-          const lane = f.en === 'Simeon Yerevantsi Street'
-          c.lineWidth = (lane && offset < 1 ? f.w - 1.25 : f.w) + offset
-          c.strokeStyle =
-            f.en === 'Noragyugh Street'
-              ? offset === 0
-                ? '#706e6d'
-                : offset < 1
-                  ? '#777571'
-                  : '#a49c91'
-              : lane && offset === 0
-                ? '#77777a'
-                : lane || /^(Kond|Rustaveli)/.test(f.en)
-                  ? offset === 0
-                    ? '#93887a'
-                    : offset === 0.2
-                      ? '#73675b'
-                      : offset === 0.53
-                        ? '#a59986'
-                        : '#b2a392'
-                  : color
+    // Footways first, then the rounded corners, then the asphalt. Yard drives
+    // have no footway, they lie in the bare ground.
+    for (const f of roads) {
+      const own = oldLane(f),
+        square = f.en === 'Republic Square'
+      if (!own && !square && !isStreet(f)) continue
+      trace(c, f.pts)
+      // Kond, Rustaveli and Noragyugh have no footway: trodden earth at the walls.
+      c.strokeStyle = square ? '#b8afa7' : !own ? look(f).walk : f.en === 'Simeon Yerevantsi Street' ? '#b2a392' : keys.yard
+      c.lineWidth = f.w + 4.6
+      c.stroke()
+    }
+    for (const q of bends) {
+      c.beginPath()
+      for (const p of [q.corner, q.from, q.o, q.to]) c.lineTo(p.x, p.z)
+      c.closePath()
+      c.fillStyle = look(q.a.f).walk
+      c.fill()
+    }
+    // One lawn from kerb to kerb between the two roads of Sayat-Nova Avenue, from the
+    // Opera to Teryan Street (Commons, Sayat Nova Avenue (Yerevan) 14, 2019).
+    trace(c, middleStrip)
+    c.strokeStyle = keys.lawn
+    c.lineWidth = 8.4
+    c.stroke()
+    for (const q of bends) {
+      cornerPath(c, q)
+      c.fillStyle = look(q.a.f.w > q.b.f.w ? q.a.f : q.b.f).road
+      c.fill()
+    }
+    for (const f of roads) {
+      trace(c, f.pts)
+      if (oldLane(f)) {
+        // The others are old asphalt from wall to wall (Commons, Kond in Yerevan 1 to 4).
+        const lane = f.en === 'Simeon Yerevantsi Street'
+        for (const [offset, tint] of lane ? [[0.53, '#a59986'], [0.2, '#73675b'], [0, '#77777a']] : [[1.1, keys.lane]]) {
+          c.lineWidth = (lane ? f.w - 1.25 : f.w) + offset
+          c.strokeStyle = tint
           c.stroke()
         }
+        continue
+      }
+      c.lineWidth = f.w
+      c.strokeStyle = isStreet(f) || f.en === 'Republic Square' ? look(f).road : keys.lane
+      c.stroke()
     }
+    for (const { f, pts } of narrows(network)) {
+      trace(c, pts, true)
+      c.fillStyle = look(f).road
+      c.fill()
+    }
+    if (!remote) wheelTracks(c, network, joint, plan.arms)
+    // Islands between the rows of a car park, with grass or bare earth.
+    for (const lot of lots)
+      for (const q of lot.islands) {
+        c.save()
+        c.translate(q.x, q.z)
+        c.rotate(Math.atan2(lot.nz, lot.nx))
+        c.fillStyle = lot.grey < 0.5 && q.strip ? keys.lawn : keys.yard
+        c.fillRect(-q.hu, -q.hv, 2 * q.hu, 2 * q.hv)
+        c.restore()
+      }
     paintPushkinCourt(c, x + size / 2, z + size / 2, size / 2 + border)
     paintAramCourts(c, x + size / 2, z + size / 2, size / 2 + border)
     c.lineCap = 'butt'
     for (const f of items) if (f.type === 'road' && f.en === 'Simeon Yerevantsi Street') laneRepairs(c, f.pts)
-    for (const f of items)
-      if (
-        f.type === 'road' &&
-        f.w >= 6 &&
-        f.en !== 'Simeon Yerevantsi Street' &&
-        f.en !== 'Noragyugh Street' &&
-        f.en !== 'Republic Square'
-      ) {
-        const pts = f.pts
-        paintLanes(c, f)
-        if (f.w < 9) continue
-        for (let k = 0; k < pts.length - 1; k++) {
-          const a = pts[k],
-            b = pts[k + 1],
-            l = distance(a, b)
-          if (l < 13) continue
-          c.save()
-          c.translate(a.x, a.z)
-          c.rotate(Math.atan2(b.z - a.z, b.x - a.x))
-          c.fillStyle = '#e5ddc9'
-          const edge = f.w * 0.5
-          for (const [node, t] of [
-            [a, 7.4],
-            [b, l - 10.6],
-          ]) {
-            if (node.links.length < 3 || l < 22 || crossings.some((q) => distance(q, node) < 17)) continue
-            if (special) {
-              const [u, v] = plazaPoint(node)
-              if (Math.abs(u) < 118 && Math.abs(v) < 83) continue
-            }
-            for (let k = -edge + 0.6; k < edge - 0.5; k += 1) c.fillRect(t, k, 3.2, 0.46)
-          }
-          c.restore()
-        }
-      }
-    for (const { x, z, angle, value } of crossings) {
-      const [u, v] = plazaPoint({ x, z })
-      if (Math.abs(u) < 119 && Math.abs(v) < 85) continue
-      c.save()
-      c.translate(x, z)
-      c.rotate(angle)
-      c.fillStyle = '#e2ddcf'
-      for (let k = -value * 0.05 + 0.49; k < value * 0.05 - 0.43; k += 0.92) c.fillRect(-1.62, k, 3.24, 0.44)
-      c.restore()
-    }
+    // Close by the lines are a mesh of their own, see roadDetail.js.
+    if (remote) paintFar(c, paintPlan({ ...plan, box: { x: x - border, z: z - border, size: size + 2 * border } }).shapes.concat(lotPaint(streets, i, j, kinds.white)))
     squareAsphalt(c, x + size / 2, z + size / 2, size / 2 + border)
     // Pedestrian priority at the market gate between the taxi queues.
     if (Math.abs(fair.x) < size * 0.72 + 16 && Math.abs(fair.z) < size * 0.72 + 16) {
@@ -757,16 +836,19 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.save()
       c.translate(church.origin.x, church.origin.z)
       c.rotate(church.angle)
-      c.fillStyle = '#cbbfb0'
-      c.fillRect(-9.11, 28.15, 18.22, 147.86)
-      c.fillRect(-28.71, -10.38, 57.42, 31.94)
-      c.fillRect(-11.33, 21.49, 22.66, 1.07)
+      // Grey basalt round the church, asphalt ramps beside the steps.
+      c.fillStyle = keys.basalt
+      c.fillRect(-40, -108, 80, 136.2)
+      c.fillRect(-9.11, 28.1, 18.22, 147.86)
+      // The wide paved place at its foot, up to the pavement of the avenue.
+      c.fillRect(-15, 175.8, 30, 21)
+      c.fillStyle = '#8a867f'
+      for (const [u, v, w, d] of [[-33, -101, 66, 0.5], [-33, 24, 66, 0.5], [-33, -101, 0.5, 125.5], [32.5, -101, 0.5, 125.5]]) c.fillRect(u, v, w, d)
       for (const k of [-1, 1]) {
-        c.fillStyle = '#70685c'
-        c.fillRect(k * 8.96 - 0.139, 28.15, 0.278, 147.86)
-        c.fillRect(k * 5.55 - 0.124, 28.15, 0.248, 147.86)
-        c.fillStyle = '#4f6931'
-        c.fillRect(k * 11.26 - 1.44, 28.15, 2.88, 143.99)
+        c.fillStyle = keys.lane
+        c.fillRect(k * 7.2 - 1.55, 28.15, 3.1, 147.86)
+        c.fillStyle = keys.lawn
+        c.fillRect(k * 11.26 - 1.9, 28.15, 3.8, 146)
       }
       c.restore()
     }
@@ -786,14 +868,17 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.restore()
     }
     for (const b of items)
-      if (b.type === 'block') {
+      // Churches are drawn simpler than their outline on the map. A shade along
+      // that outline would lie beside the walls.
+      if (b.type === 'block' && !(b.profile?.use === 'church' && b.pts.length > 12)) {
         const q = b.profile?.prospect
         if (q?.arch) paveArch(c, q)
         trace(c, b.pts, true)
         for (const [width, tint] of [
-          [4.6, '#291a1316'],
-          [2.2, '#291a1322'],
-          [0.76, '#1d111147'],
+          // Neutral, or the shade would turn asphalt into paving.
+          [4.6, '#1618201a'],
+          [2.2, '#16182026'],
+          [0.76, '#10121847'],
         ]) {
           c.strokeStyle = tint
           c.lineWidth = width
@@ -801,64 +886,28 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
         }
       }
   })
-  if (maskOnly) return tex
-  const m = std(0xffffff, { map: tex, roughness: 0.94 })
-  m.onBeforeCompile = (s) => {
-    s.uniforms.dusk = evening
-    s.uniforms.winter = winter
-    s.uniforms.treeActive = treeActive
-    bindCover(s, east, south)
-    bindLamps(s)
-    for (const key of ['asphalt_02', 'concrete_pavement_02', 'leafy_grass', 'grass_ground'])
-      s.uniforms[key] = { value: textures[key] }
-    s.vertexShader =
-      'varying vec2 streetUV;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n streetUV=(modelMatrix*vec4(position,1.)).xz;',
-      )
-    s.fragmentShader =
-      coverGLSL +
-      lightFieldGLSL +
-      'uniform float dusk, winter, treeActive; varying vec2 streetUV; uniform sampler2D asphalt_02,concrete_pavement_02,leafy_grass,grass_ground;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      ${openings}
-      ${Math.hypot(x + size / 2 + 5913.12, z + size / 2 - 3705.82) < size * 0.71 + 65 ? metroOpening : ''}
-      if(length(streetUV-vec2(-8080.71,2916.))<14.71)discard;
-      vec2 bridge=streetUV-vec2(-5070.,711.);
-      float along=dot(bridge,vec2(.591923,-.805994));
-      if(abs(dot(bridge,vec2(.805994,.591923))-1.52)<9.22 && abs(along-1.)>18.46 && abs(along)<105.9)discard;
-      vec3 base=texture2D(map,vMapUv).rgb;
-      vec3 detail=texture2D(concrete_pavement_02,streetUV*.30).rgb*2.72;
-      ${surfaceGLSL}
-      vec2 local=streetUV-vec2(-6207.,3815.);
-      vec2 plaza=vec2(dot(local,vec2(.708,.706)),dot(local,vec2(-.706,.708)));
-      if(winter>0.){
-        // Parks collect the most snow. Keep road paint and the oval's mosaic legible.
-        float turf=step(max(base.r*1.25,base.b),base.g);
-        float paving=smoothstep(.14,.36,base.r)*(1.-step(base.r,base.b));
-        float snow=max(turf*.91,paving*.46)*clamp(.66+.45*detail.r,.43,1.);
-        vec3 ice=vec3(.72,.83,.96)*clamp(.67+.38*detail.g,.56,1.18);
-        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.91,1.,1.11),ice,snow);
-        if(treeActive>0.){
-          float radius=length(local);
-          diffuseColor.rgb*=.47+.53*smoothstep(8.,11.,radius);
-          totalEmissiveRadiance+=dusk*vec3(.64,.29,.065)*(1.-smoothstep(8.,19.,radius));
-        }
-      }
-      float span=abs(plaza.x-8.);
-      float spill=exp(-abs(plaza.y+88.)*.12)*step(span,36.);
-      if(dusk>0.){
-        float lamps=streetLight(streetUV);
-        float road=1.-smoothstep(.055,.21,max(base.r,max(base.g,base.b)));
-        vec3 warm=vec3(.92,.65,.36)*lamps;
-        totalEmissiveRadiance+=dusk*diffuseColor.rgb*(spill*vec3(.16,.18,.32)+warm*(.67+road*.87)+vec3(.39,.348,.31)*road);
-      }
-    `,
-      )
+  const dress = (ground, trees) => {
+    ground.material.userData.street.lay(frames(x - border, z - border, size + 2 * border, roads))
+    dressRoads(ground, {
+      ...plan, x, z, size, network,
+      more: lots.length && { shapes: lotPaint(streets, i, j, kinds.white), stones: lotStones(streets, i, j) },
+      cuts: ground.geometry.parameters.widthSegments,
+      others: items.filter((f) => (f.type === 'road' && !isStreet(f) && f.en !== 'Republic Square') || f.type === 'driveway' || f.type === 'path'),
+    }, trees)
   }
+  if (maskOnly) {
+    const tile = undressed.get(i * 2000 + j)
+    undressed.delete(i * 2000 + j)
+    if (tile) dress(tile.ground, tile.trees)
+    return tex
+  }
+  const m = groundMaterial(tex, {
+    x: x - border,
+    z: z - border,
+    span: size + 2 * border,
+    designed,
+    metro: Math.hypot(x + size / 2 + 5913.12, z + size / 2 - 3705.82) < size * 0.71 + 65,
+  })
   const byCourt =
     Math.abs(x + size / 2 - court.origin.x) < size / 2 + 46 &&
     Math.abs(z + size / 2 - court.origin.z) < size / 2 + 46
@@ -899,47 +948,15 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
   plane.position.set(x + size / 2, -0.012, z + size / 2)
   plane.rotation.x = -Math.PI / 2
   plane.receiveShadow = true
+  // The trees of the tile are planted later. create() calls this with them.
+  plane.userData.dress = (trees) => {
+    if (!remote) return dress(plane, trees)
+    undressed.set(i * 2000 + j, { ground: plane, trees })
+    geo.addEventListener('dispose', () => undressed.delete(i * 2000 + j))
+  }
   return plane
 }
 
-function panoramaMaterial() {
-  const m = std(0xffffff, { map: textures.tuff, vertexColors: true, side: T.DoubleSide, roughness: 0.82 })
-  m.onBeforeCompile = (s) => {
-    s.uniforms.dusk = evening
-    s.vertexShader =
-      'attribute vec2 style; flat varying vec2 wallCodes;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n wallCodes=style;')
-    s.fragmentShader =
-      'uniform float dusk; flat varying vec2 wallCodes;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-        vec2 bay = vMapUv;
-        int column = clamp(int(floor(bay.x)),0,21);
-        int bits = column < 11 ? int(wallCodes.x) : int(wallCodes.y);
-        int type = (bits >> ((column % 11)*2)) & 3;
-        bool shop = bay.y < 1. && wallCodes.y >= 4194304.;
-        // Choose individual bays from the tuff atlas. Derive the mip level
-        // from continuous wall coordinates, never across a tile boundary.
-        vec2 tile = shop ? vec2(0.) : type == 2 ? vec2(0.,.5)
-          : type == 3 ? vec2(.5,0.) : vec2(.5,.5);
-        float row = shop || (type == 1 && bay.y < 1.) ? 0. : 1.;
-        vec2 atlas = tile + .125*vec2(mod(bay.x,4.),row+mod(bay.y-row,4.-row));
-        vec3 sampleRGB = textureGrad(map,atlas,dFdx(bay)*.125,dFdy(bay)*.125).rgb;
-        float light = dot(sampleRGB,vec3(.3,.55,.15));
-        float gain = shop ? 3.4 : type == 3 ? 1.82 : type == 2 ? 2.9 : 1.62;
-        float value = type==0 ? .89 : min(1.31,light*gain+.041);
-        float pane = type==0 ? 0. : 1.-smoothstep(.09,.45,value);
-        vec3 surface = mix(diffuseColor.rgb,vec3(.39,.48,.55),pane*.75);
-        diffuseColor.rgb = surface*value*(.57+.43*smoothstep(0.,1.15,bay.y));
-        // Interior lights stay fixed to the facade as the camera pans.
-        float lamp = fract(dot(floor(bay),vec2(.313,.417)) + fract(wallCodes.x*.00073));
-        totalEmissiveRadiance += vec3(.98,.62,.32)*pane*dusk*(shop ? .48 : step(.68,lamp)*.29);
-      `,
-      )
-  }
-  return m
-}
 function facadeMaterial() {
   const m = std(0xffffff, { map: textures.tuff, vertexColors: true, side: T.DoubleSide, roughness: 0.82 })
   m.onBeforeCompile = (s) => {
@@ -962,10 +979,6 @@ function facadeMaterial() {
   return m
 }
 const reusableBox = new T.BoxGeometry()
-// The same roof sheet and colour must survive transitions between nearby
-// tiles and the panoramic mesh above the Cascade. One atlas, no extra draws.
-const roofMetal = [0x945340, 0xa46048, 0x816660, 0x75635e, 0x827775, 0x96604c, 0x8c827a]
-const roofFlat = [0x83776d, 0x9b9488, 0x625e5c, 0x837774, 0x7a7270, 0x8e847c]
 function roofCover() {
   const map = paint(512, 512, (c, w, h) => {
     c.fillStyle = '#ededed'
@@ -1006,7 +1019,20 @@ function roofCover() {
   }
   return roof
 }
-function shell(items, material, roofs, group, far = false) {
+// Buildings that have a model of their own in another file.
+const sight = ({ id }) =>
+  id === westWing ||
+  id === libraryId ||
+  id === metronomeId ||
+  civicIds.has(id) ||
+  id === 446861635 ||
+  id === 1267677 ||
+  id === 15806889 ||
+  facades.has(id) ||
+  abovyanHeights.has(id) ||
+  northBuildings.has(id)
+// House by house, so that no single frame has to wait for a whole block.
+function* shell(items, material, roofs, group) {
   const walls = [],
     uv = [],
     styles = [],
@@ -1016,31 +1042,20 @@ function shell(items, material, roofs, group, far = false) {
     roofRGB = [],
     roofTint = new T.Color(),
     trim = []
-  const fronts = far ? null : homes(group, trim)
+  const fronts = homes(group, trim)
   for (const original of items) {
+    yield
     const b = original.upperWing
       ? {
           ...original,
           h: original.upperWing.base,
           profile: { ...original.profile, floors: original.upperWing.floors ?? 5 },
         }
-      : original.watch && !far
+      : original.watch
         ? { ...original, h: 10.6 }
         : original
     const { id, h, pts } = b
-    if (
-      id === westWing ||
-      id === libraryId ||
-      id === metronomeId ||
-      civicIds.has(id) ||
-      id === 446861635 ||
-      id === 1267677 ||
-      id === 15806889 ||
-      facades.has(id) ||
-      abovyanHeights.has(id) ||
-      northBuildings.has(id)
-    )
-      continue
+    if (sight(b)) continue
     const topY = Math.max(...pts.map((p) => elevation(p.x, p.z))) + h
     const detailed = fronts && b.profile && id !== 32804175 && id !== arcadeBlock
     if (detailed && id === observatoryID) {
@@ -1054,7 +1069,7 @@ function shell(items, material, roofs, group, far = false) {
     const design = detailed ? character(b) : null
 
     // Only the two legacy close-range upper shells use the original texture layout.
-    const style = far ? 0 : id % 4
+    const style = id % 4
     const q =
       b.profile?.cascade ??
       b.profile?.prospect ??
@@ -1067,20 +1082,14 @@ function shell(items, material, roofs, group, far = false) {
       b.profile?.downtown ??
       b.profile?.southwest
 
-    const tint = far ? 1 : 0.74 + random(id) * 0.38
+    const tint = 0.74 + random(id) * 0.38
     const levels = Math.max(1, Math.round(h / 3.45))
-    const survey =
-      far && !b.upperWing && id !== 1278603831 && id !== 1556397989 && id !== 375365229 && id !== 375365230
-        ? (b.roofSurvey ?? b.earlierRoof)
-        : null
-    const shape = survey ? null : pts.map((p) => new T.Vector2(p.x, p.z))
+    const shape = pts.map((p) => new T.Vector2(p.x, p.z))
     const holes = b.courts?.map((c) => c.pts.map((p) => new T.Vector2(p.x, p.z))) ?? []
-    const triangles = survey ? [] : T.ShapeUtils.triangulateShape(shape, holes)
-    if (survey)
-      skylineRoof(survey, pts[0], topY, tops, roofUV, roofRGB, roofTint, id === 133142441 ? 0.26 : 1)
+    const triangles = T.ShapeUtils.triangulateShape(shape, holes)
     const deck = b.courts ? pts.concat(...b.courts.map((c) => c.pts)) : pts
     if (design && b.courts) fronts.court(b, design, topY)
-    // Two empty shells near Koghbatsi have no continuous roof deck.
+    // The empty shell near Koghbatsi has no continuous roof deck.
     const open = design && openBuzand(id)
     if (design && !open && !shadeId(id) && id !== kitchen && id !== dining && id !== 612348940) fronts.roofline(b, design, topY, triangles)
     if (fronts && b.footway) fronts.interior(b, design ?? character(b))
@@ -1134,31 +1143,13 @@ function shell(items, material, roofs, group, far = false) {
             [a, peak],
           ]) {
             walls.push(p.x, y, p.z)
-            if (far) {
-              uv.push(
-                p === a ? 0 : Math.max(1, Math.round(distance(a, d) / 3.7)),
-                y === topY ? 0 : Math.max(1, Math.round((peak - topY) / 3.45)),
-              )
-              styles.push(0x155555, 0x155555)
-            } else {
-              uv.push(p === a ? 0 : distance(a, d) / 16, y === topY ? 0 : 4)
-              styles.push((style % 2) * 0.5, style < 2 ? 0.5 : 0)
-            }
+            uv.push(p === a ? 0 : distance(a, d) / 16, y === topY ? 0 : 4)
+            styles.push((style % 2) * 0.5, style < 2 ? 0.5 : 0)
             colors.push(0.823, 0.665, 0.485)
           }
         }
       }
     }
-    const proxy = far
-      ? q
-        ? {
-            floors: q.floors,
-            tint: b.profile.wallColor ?? q.wall,
-            shop: b.profile.use === 'retail' || b.profile.use === 'commercial',
-          }
-        : character(b)
-      : null
-    if (proxy) roofTint.setHex(proxy.tint)
     for (let j = -1; j < (!design && b.courts ? b.courts.length : 0); j++) {
       const ring = j < 0 ? pts : b.courts[j].pts
       for (let k = 0; k < ring.length; k++) {
@@ -1166,8 +1157,8 @@ function shell(items, material, roofs, group, far = false) {
           d = ring[(k + 1) % ring.length],
           l = distance(a, d)
         if (l < 0.05) continue
-        // A living street draws this wall itself. The far panorama keeps it.
-        if (!far && j < 0 && isTaken(b, k)) continue
+        // A living street draws this wall itself.
+        if (j < 0 && isTaken(b, k)) continue
         if (design || (fronts && b.footway?.openings.has(k))) {
           fronts.render(b, design ?? character(b), k, topY)
           continue
@@ -1178,29 +1169,6 @@ function shell(items, material, roofs, group, far = false) {
           continue
         }
         const passage = id === arcadeBlock && hill.local(a.x, a.z).x > -30 && hill.local(d.x, d.z).x > -30
-        if (proxy) {
-          const floor = (p) =>
-            restaurant ? 8.88 : passage ? 4.68 : elevation(p.x, p.z) - (topY > h ? 0.75 : 0)
-          const floorA = floor(a),
-            floorD = floor(d)
-          const startLevel = restaurant ? 3 : passage ? 1 : 0
-          distantWall(b, proxy, j < 0 ? k : -1, l, (from, to, count, low, high) => {
-            const put = (f, u, upper) => {
-              const bottom = floorA + (floorD - floorA) * f
-              walls.push(a.x + (d.x - a.x) * f, upper ? topY : bottom, a.z + (d.z - a.z) * f)
-              uv.push(u, upper ? proxy.floors : startLevel)
-              styles.push(low, high)
-              colors.push(roofTint.r, roofTint.g, roofTint.b)
-            }
-            put(from, 0, false)
-            put(to, count, false)
-            put(to, count, true)
-            put(from, 0, false)
-            put(to, count, true)
-            put(from, 0, true)
-          })
-          continue
-        }
         const span = Math.max(1, Math.round(l / 3.98)) / 4
         for (const [point, y] of [
           [a, 0],
@@ -1226,7 +1194,7 @@ function shell(items, material, roofs, group, far = false) {
           if (q) colors.push(roofTint.r, roofTint.g, roofTint.b)
           else colors.push(tint, tint * (0.92 + random(id + 7) * 0.11), tint * (0.86 + random(id + 3) * 0.16))
         }
-        if (!far && l > 3) {
+        if (l > 3) {
           const ang = -Math.atan2(d.z - a.z, d.x - a.x)
           const x = (a.x + d.x) / 2,
             z = (a.z + d.z) / 2
@@ -1271,7 +1239,7 @@ function shell(items, material, roofs, group, far = false) {
     }
     g.computeVertexNormals()
     const building = new T.Mesh(g, m)
-    building.castShadow = building.receiveShadow = !far
+    building.castShadow = building.receiveShadow = true
     group.add(building)
   }
   fronts?.finish()
@@ -1335,6 +1303,15 @@ function drawCurbSite(b, group, lamps) {
   boxes(group, masonry, false, mat.wall)
 }
 
+// Squares, courtyards, pitches and gardens that are furnished by hand elsewhere.
+function openSite(x, z) {
+  const [u, v] = plazaPoint({ x, z }),
+    [cross, along] = avenueCoords({ x, z })
+  if ((Math.abs(u) < 121 && v < 77 && v > -151) || (Math.abs(cross) < 15 && along > 0 && along < 549)) return false
+  if (reserve(x - east, z - south) || clearGarden(x - east, z - south) || clearCampus(x - east, z - south)) return false
+  return !(onSteps(x, z) || inCourt({ x, z }) || neighbourCourt({ x, z }) || nearFlight(x, z) || byPitch(x, z, 1.2) || sportsGround(x, z, 1.322))
+}
+const forGrass = (x, z) => openSite(x, z) && !pavedByHand(x, z)
 function treesAndLights(i, j, group, poles) {
   const treesHere = [],
     baghramyanTrees = [],
@@ -1350,7 +1327,22 @@ function treesAndLights(i, j, group, poles) {
   const owns = (x, z) => Math.floor(x / size) === i && Math.floor(z / size) === j
   const oldQuarter = (x, z) => x > east - 50 && x < east + 448 && z > south + 44 && z < south + 554
   const positions = recorded.filter((q) => q.kind === 'tree' || q.kind === 'street_lamp')
-  const paved = items.filter((f) => f.type === 'surface' && f.kind !== 'campus')
+  const paved = items.filter((f) => f.type === 'surface' && f.kind !== 'campus' && !openSurface(f))
+  for (const lot of lotsOf(streets, i, j)) if (!lot.mapped) paved.push(lot)
+  // Electric poles stand first, the planting keeps its distance from them.
+  const mapped = []
+  for (const post of tilePoles(items, owns)) {
+    if (!openSite(post.x, post.z)) continue
+    poles.push({ x: post.x, z: post.z, post })
+    positions.push(post)
+  }
+  // Lamps with two arms on the islands of the car parks.
+  for (const p of lotLamps(streets, i, j)) {
+    if (!openSite(p.x, p.z) || poles.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 12)) continue
+    const post = { kind: 'double', street: '', along: 0, ...p }
+    poles.push({ x: p.x, z: p.z, post })
+    positions.push(post)
+  }
   function place(x, z, h, kind, source = 'street') {
     const record = source === 'measured' || source === 'mapped'
     if (
@@ -1436,23 +1428,15 @@ function treesAndLights(i, j, group, poles) {
       if (Math.hypot(x - e.a.x - t * e.nx, z - e.a.z - t * e.nz) < e.street.w * 0.5 + 0.53) return
     }
     if (kind === -1) {
-      poles.push({ x, z })
-      if (oldQuarter(x, z)) {
-        const { edge } = streets.nearest(x, z)
-        if (edge.street.en === 'Abovyan Street') return lanterns(lamps, x, z, -Math.atan2(edge.nz, edge.nx))
-      }
-      lamps.push(
-        [x, 3.33, z, 0.117, 6.66, 0.117, 0, 0x343c42],
-        [x, 0.44, z, 0.25, 0.88, 0.25, 0, 0x343236],
-        [x, 6.68, z, 0.75, 0.16, 0.41, 0, 0x404043],
-        [x, 6.61, z, 0.68, 0.08, 0.33, 0, 0xfdeac7],
-      )
+      // The map has some lamps twice, a metre apart.
+      const post = !poles.some((p) => Math.hypot(p.x - x, p.z - z) < 6) && lampPost(x, z, record)
+      if (post) poles.push({ x, z, post })
     } else treesHere.push([x, z, h, kind])
   }
   for (const q of recorded) {
     if (q.shelter) continue
     if (q.kind === 'tree' || q.kind === 'street_lamp') {
-      let { x, z } = q
+      let { x, z } = q.kind === 'street_lamp' ? kerbside(q.x, q.z) : q
       // The first of two unmeasured hotel trees on the map lands in
       // the centre of the mapped doorway. Flank the stone entrance
       // with both, leaving the source fixture coordinates untouched.
@@ -1477,14 +1461,14 @@ function treesAndLights(i, j, group, poles) {
         x,
         z,
         q.value || 6.3 + random(x + z) * 6.9,
-        q.kind === 'street_lamp' ? -1 : random(z) < 0.14 ? 2 : 1,
+        q.kind === 'street_lamp' ? -1 : 1,
         q.value ? 'measured' : 'mapped',
       )
     } else if (q.kind !== 'crossing' && !reserve(q.x - east, q.z - south)) {
       const [x, z] = plazaPoint(q),
         [u, v] = avenueCoords(q)
       if ((Math.abs(x) < 121 && z < 77 && z > -151) || (Math.abs(u) < 15 && v > 0 && v < 549)) continue
-      if (!onSteps(q.x, q.z) && !inCourt(q) && !neighbourCourt(q)) furniture(lamps, q)
+      if (!onSteps(q.x, q.z) && !inCourt(q) && !neighbourCourt(q)) mapped.push(q)
     }
   }
   for (const item of items) {
@@ -1497,7 +1481,7 @@ function treesAndLights(i, j, group, poles) {
       for (let k = 0; k < item.pts.length; k += 5) {
         const p = item.pts[k]
         if (Math.abs(p.x - east - 7) < 50 && Math.abs(p.z - south + 40) < 60) continue
-        place(p.x, p.z, 8 + random(p.x) * 7, random(p.z) < 0.25 ? 2 : 1, 'park')
+        place(p.x, p.z, 8 + random(p.x) * 7, 1, 'park')
       }
     }
     if (item.type !== 'road' || item.w < 6.6 || item.en === 'Davtashen bridge') continue
@@ -1508,13 +1492,6 @@ function treesAndLights(i, j, group, poles) {
       if (len < 1) continue
       const dx = (b.x - a.x) / len,
         dz = (b.z - a.z) / len
-      if (
-        item.w >= 7 &&
-        item.en &&
-        item.en !== 'Republic Square' &&
-        (item.en === 'Komitas Avenue' || Math.hypot(a.x - east, a.z - south) < 1640)
-      )
-        kerbs(lamps, item, a, b, dx, dz, len, owns, crossings)
       if (len < 11) continue
       // Trees line the outside pavements at the villas and on the climb.
       // Work only when the street cell is built. The same crosswalk and
@@ -1537,20 +1514,15 @@ function treesAndLights(i, j, group, poles) {
           baghramyanTrees.push([x - east, z - south, 9.91 + random(x) * 3.56, 1])
         }
       }
-      const komitas = item.en === 'Komitas Avenue'
-      for (const side of [-1, 1]) {
-        // The two one-way carriageways meet in the middle. Keep the
-        // planted strips along the outside pavements only.
-        if (komitas && side < 0) continue
-        let n = 0
-        for (let u = 7 + random(a.x + side) * 5; u < len - 3; u += komitas ? 8.9 : 13) {
-          const dst = (item.w * 0.5 + (komitas ? 2.28 : 1.27)) * side
-          const x = a.x + u * dx - dz * dst,
-            z = a.z + u * dz + dx * dst
-          place(x, z, 8.8 + random(x) * 4.8, n++ % 3 === 2 ? -1 : random(a.x) < 0.16 ? 2 : 1)
-        }
-      }
     }
+    // Only the lamps. The rows of trees follow when all other plants are known.
+    for (const [x, z, dx, dz] of lampRow(item))
+      if (
+        owns(x, z) &&
+        !poles.some((p) => Math.hypot(p.x - x, p.z - z) < 11) &&
+        !crossings.some((c) => Math.hypot(c.x - x, c.z - z) < 20 && Math.abs((x - c.x) * dx + (z - c.z) * dz) < 2.8)
+      )
+        place(x, z, 0, -1)
   }
   // Fill gaps between mapped streets with seeded woodland. Reject water,
   // paved paths and building lots, including those crossing tile borders.
@@ -1611,7 +1583,7 @@ function treesAndLights(i, j, group, poles) {
       : hillsidePlots
         ? 4.65 + random(hash + 0.17) * 5.826
         : (garden && park ? 7.9 : hillside ? 7.3 : 4.5) + random(hash + 0.17) * 9.5
-    place(x, z, height, random(hash + 0.5) < (bank ? 0.48 : 0.24) ? 2 : 1, park ? 'park' : 'infill')
+    place(x, z, height, bank && random(hash + 0.5) < 0.48 ? 2 : 1, park ? 'park' : 'infill')
   }
   if (i * size < -7110 && i * size + size > -7810 && j * size > 2400 && j * size < 3740) {
     for (let k = 0; k < rails.length; k += 2) {
@@ -1752,6 +1724,8 @@ function treesAndLights(i, j, group, poles) {
       z = south + v
     if (owns(x, z)) treesHere.push([x, z, treeHeight(vegetation(u, v), h, 'designed'), kind])
   }
+  for (const [x, z, h, kind] of lotTrees(streets, i, j).concat(squareTrees.filter(([x, z]) => owns(x, z))))
+    if ((openSite(x, z) || atStation(x, z)) && !treesHere.some(([a, b]) => Math.hypot(a - x, b - z) < 3) && !poles.some((p) => Math.hypot(p.x - x, p.z - z) < 1.6)) treesHere.push([x, z, h, kind])
   for (const [u, v, h, kind] of gardenPlanting) {
     const { x, z } = hill.world(u, v)
     if (owns(x, z)) treesHere.push([x, z, h, kind])
@@ -1789,14 +1763,61 @@ function treesAndLights(i, j, group, poles) {
     buildLane(lamps, stone, treesHere, poles, owns)
     boxes(group, stone, false, mat.wall)
   }
+  // Rows along the streets, and fruit behind the walls of private houses. Not in
+  // front of the sights. Before a house that was rebuilt from photos the street trees
+  // stay, but not those behind the pavement and no bushes.
+  const shown = (x, z, row = false) =>
+    items.some((b) => b.type === 'block' && b.pts.some((p, k) => {
+      if (!b.custom && (row || !isTaken(b, k))) return false
+      const q = b.pts[(k + 1) % b.pts.length],
+        dx = q.x - p.x,
+        dz = q.z - p.z,
+        t = ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz || 1),
+        u = Math.max(0, Math.min(1, t))
+      return (b.custom || t === u) && Math.hypot(x - p.x - u * dx, z - p.z - u * dz) < (b.custom ? 15 : 9)
+    }))
+  const byHand = livingTrees(i * 2000 + j)
+  const wild = openTrees(streets, i, j, items, { hard: hardGround(streets, i, j, items), free: (x, z) => !builtByHand(x, z) && !visited(x, z, 2.5) })
+  for (const [source, gap, list] of [['row', 5.2, streetRows(streets, i, j, items)], ['garden', 3, fruitTrees(streets, i, j, items)], ['garden', 3.4, wild]])
+    for (const t of list) {
+      const [x, z] = t
+      if (treesHere.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || poles.some((p) => Math.hypot(p.x - x, p.z - z) < 1.9) || !openSite(x, z) || shown(x, z, source === 'row')) continue
+      if (byHand.some(([a, b]) => Math.hypot(a - x, b - z) < gap)) continue
+      const n = treesHere.length
+      place(x, z, t[2], t[3], source)
+      if (treesHere.length > n && t.ground) Object.assign(treesHere[n], { ground: t.ground, stretch: t.stretch, wild: t.wild })
+    }
   furnish(i, j, treesHere, lamps, poles)
-  riverTrees(group, treesHere, random)
   firdusDetail(lamps, treesHere, poles, owns)
   sarmenKerb(lamps, poles, owns)
   eminKerb(lamps, owns)
   signalHeads(group, lamps, owns)
   boxes(group, lamps)
-  const heads = lampHeads(lamps, elevation)
+  // The strips that the rebuilt streets clear stay clear of the new things too.
+  const swept = (x, z) => {
+    const probe = [[x, 0, z, 0, 0]]
+    furnish(i, j, [], probe, [])
+    return probe[0]?.[0] !== x
+  }
+  // Species by place, then the hedges and bushes between the trees.
+  assign(treesHere, streets, items)
+  treesHere.low = lowPlants(streets, i, j, items, { entries, taken: isTaken, trees: treesHere }).concat(wildPlants(streets, i, j, items, { entries, trees: treesHere })).filter(([x, z]) => openSite(x, z) && !swept(x, z) && !shown(x, z)).concat(southLow.filter(([x, z]) => owns(x, z)))
+  farTrees(group, treesHere.concat(treesHere.low))
+  const posts = poles.flatMap((p) => p.post ?? [])
+  const things = streetThings({
+    i, j, items, crossings, entries: entries.concat(livingDoors(i * 2000 + j)), owns, posts: poles, trees: treesHere, boxes: lamps, recorded: mapped, shopTaken,
+    free: (x, z, known) => (known || openSite(x, z)) && !swept(x, z),
+  })
+  const wires = tileWires(items, posts, owns, (x, z) => openSite(x, z) && !swept(x, z))
+  const heads = lampHeads(lamps, elevation).concat(lightHeads(posts), poles.flatMap((p) => p.bright ?? []))
+  for (const p of poles) if (p.post) Object.assign(p, poolOf(p.post))
+  // What the player cannot walk or drive through.
+  const masts = streets.signals.arms.filter((a) => owns(a.x, a.z)).flatMap((a) => mastOf(a) ?? [])
+  const solid = [
+    ...treesHere.map(([x, z, h, kind]) => [x, z, trunk(kind, h)]),
+    ...poles.concat(masts).map(({ x, z }) => [x, z, 0.12]),
+  ]
+  plant(i * 2000 + j, firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r]) => [x, z, r, elevation(x, z)]))
   for (const b of items) if (b.curb?.lit) {
     const { x, z } = b.curb.site.origin
     if (owns(x,z)) {
@@ -1804,154 +1825,7 @@ function treesAndLights(i, j, group, poles) {
       heads.push([x, b.curb.level + 2.62, z])
     }
   }
-  return { wood: treesHere, heads }
-}
-function treePool() {
-  const species = treeKinds.map((type) => {
-    const source = models[trees[type]].scene
-    const height = new T.Box3().setFromObject(source).getSize(V()).y
-    source.updateMatrixWorld(true)
-    const parts = []
-    source.traverse((o) => {
-      if (o.isMesh && !o.name.includes('autumn'))
-        parts.push({ geometry: o.geometry, material: o.material, local: o.matrixWorld.clone() })
-    })
-    return { type, height, parts, cells: new Map(), pool: [], limit: [8, 103, 55, 76, 8][type] }
-  })
-  const t = new T.Object3D(),
-    tmp = new T.Matrix4()
-  const replaced = new Set()
-  return (points) => {
-    for (const card of replaced) showTreeCard(card, true)
-    replaced.clear()
-    for (const { type, height, parts, cells, pool, limit } of species) {
-      treeBuckets(points, type, limit, cells)
-      let k = 0
-      for (const rows of cells.values()) {
-        // Reuse a batch for each occupied patch and species. All bindings
-        // have room for the full cap even if two patches merge into one.
-        const meshes = (pool[k++] ??= parts.map(({ geometry, material }) => {
-          const m = new T.InstancedMesh(geometry, material, limit)
-          m.castShadow = m.receiveShadow = true
-          scene.add(m)
-          return m
-        }))
-        for (let i = 0; i < rows.length; i++) {
-          const [x, z, h, , , card] = rows[i]
-          if (card) {
-            showTreeCard(card, false)
-            replaced.add(card)
-          }
-          t.position.set(x, elevation(x, z), z)
-          t.rotation.y = random(x) * 6.28
-          t.scale.setScalar(h / height)
-          t.updateMatrix()
-          for (let j = 0; j < meshes.length; j++)
-            meshes[j].setMatrixAt(i, tmp.multiplyMatrices(t.matrix, parts[j].local))
-        }
-        for (const m of meshes) {
-          m.visible = true
-          m.count = rows.length
-          m.instanceMatrix.clearUpdateRanges()
-          m.instanceMatrix.addUpdateRange(0, 16 * m.count)
-          m.instanceMatrix.needsUpdate = true
-          m.computeBoundingSphere()
-        }
-      }
-      for (; k < pool.length; k++) for (const m of pool[k]) m.visible = false
-    }
-  }
-}
-// The climb opens up a much longer sight line than a street corner. Use
-// untrimmed, mapped buildings and a coarse canopy past the detailed tiles.
-function lookout(material, roofs) {
-  const distant = new Map()
-  const crowns = new Map()
-  for (const b of streets.blocks) {
-    if (b.curb || b.custom) continue
-    const a = b.pts[0]
-    const { x, z } = hill.local(a.x, a.z)
-    const nork = a.x > east - 312 && a.x < east + 2350 && a.z > south - 1070 && a.z < south + 1440
-    if (!nork && (Math.abs(x) > 695 || z < -210 || z > 790)) continue
-    const id = Math.floor(a.x / size) * 2000 + Math.floor(a.z / size)
-    if (!distant.has(id)) distant.set(id, { group: new T.Group(), blocks: [] })
-    distant.get(id).blocks.push(b)
-  }
-  const vista = new T.Group()
-  scene.add(vista)
-  for (const entry of distant.values()) {
-    shell(entry.blocks, material, roofs, entry.group, true)
-    vista.add(entry.group)
-  }
-  for (const e of streets.edges) {
-    const a = e.a
-    const { x, z } = hill.local(a.x, a.z)
-    if (e.street.w < 6.3 || Math.abs(x) > 590 || z < -19 || z > 680) continue
-    for (let t = 6; t < e.length - 4; t += 11.5) {
-      for (let k of [-1, 1]) {
-        const w = k * (e.street.w / 2 + 1.8)
-        const u = a.x + e.nx * t - e.nz * w,
-          v = a.z + e.nz * t + e.nx * w
-        if (streets.solid(u, v)) continue
-        const h = treeHeight(
-          vegetation(u - east, v - south),
-          6 + 6 * random(u),
-          'street',
-          random(u * 0.541 + v * 0.827),
-        )
-        if (!h) continue
-        const tile = Math.floor(u / size) * 2000 + Math.floor(v / size)
-        if (!crowns.has(tile)) crowns.set(tile, [])
-        const group = crowns.get(tile)
-        for (let j = 0; j < 4; j++) {
-          const r = h * (0.2 + random(v + j) * 0.132)
-          group.push([
-            u + Math.cos(j * 1.74) * h * 0.151,
-            h * (0.6 + random(u + j) * 0.29),
-            v + Math.sin(j * 1.74) * h * 0.151,
-            r,
-          ])
-        }
-      }
-    }
-  }
-  // Keep one draw call for the whole skyline. When a close tile loads,
-  // hide the matching proxy crowns rather than layering both sets.
-  const count = Array.from(crowns.values()).reduce((a, b) => a + b.length, 0)
-  const mesh = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), mat.plain, count)
-  const t = new T.Object3D(),
-    color = new T.Color()
-  const proxies = []
-  let i = 0
-  for (const [key, rows] of crowns) {
-    proxies.push({ key, first: i, end: i + rows.length, visible: true })
-    for (const [x, y, z, r] of rows) {
-      t.position.set(x, y + elevation(x, z), z)
-      t.scale.set(r, r * 1.13, r)
-      t.rotation.y = x
-      t.updateMatrix()
-      mesh.setMatrixAt(i, t.matrix)
-      mesh.setColorAt(i++, color.setHex(0x68703c).multiplyScalar(0.4 + random(x) * 0.68))
-    }
-  }
-  mesh.computeBoundingSphere()
-  const matrices = mesh.instanceMatrix.array.slice()
-  vista.add(mesh)
-  return (active, tiles) => {
-    vista.visible = active
-    if (!active) return
-    for (const [key, entry] of distant) entry.group.visible = !tiles.has(key)
-    for (const entry of proxies) {
-      const visible = !tiles.has(entry.key)
-      if (entry.visible === visible) continue
-      const lo = entry.first * 16,
-        hi = entry.end * 16
-      if (visible) mesh.instanceMatrix.array.set(matrices.subarray(lo, hi), lo)
-      else mesh.instanceMatrix.array.fill(0, lo, hi)
-      mesh.instanceMatrix.needsUpdate = true
-      entry.visible = visible
-    }
-  }
+  return { wood: treesHere, heads, things: posts.concat(things), wires }
 }
 // pace(part): lets the page breathe, and says how much of the centre stands.
 export async function centreWorld(pace) {
@@ -1979,19 +1853,35 @@ export async function centreWorld(pace) {
   await pace(0.96)
   const material = facadeMaterial(),
     roofs = roofCover()
-  let panorama
   await pace(0.98)
   const updateLiving = await livingStreets()
   const retail = shopBatches()
   const halos = streetHalos(scene)
+  const updateFurniture = streetFurniture(scene)
   const tiles = new Map(),
-    pool = treePool()
+    woods = forest()
+  // Houses that are drawn as the map says hide what is behind them.
+  const perf = perfDraw(
+    (b) =>
+      b.profile &&
+      !b.custom &&
+      !b.curb &&
+      !b.footway &&
+      !b.yardUse?.pavilion &&
+      !civicIds.has(b.id) &&
+      !shadeId(b.id) &&
+      !openBuzand(b.id) &&
+      ![westWing, libraryId, metronomeId, observatoryID, arcadeBlock, kitchen, dining, 32804175, 612348940, 446861635, 1267677, 15806889].includes(b.id),
+    tiles,
+  )
   let firstSquare = !new URLSearchParams(location.search).get('start')
   let lastSmooth = smoothGraphics,
     lastX = Infinity,
     lastZ = Infinity,
     rested = 0
-  function create(i, j, remote) {
+  // A block takes about as long to build as a frame has room for. Those further
+  // away are built in steps, and stand in the city when the last one is done.
+  function* building(i, j, remote) {
     const group = new T.Group()
     const items = streets.features(i, j)
     const ground = pavement(
@@ -2001,6 +1891,9 @@ export async function centreWorld(pace) {
       remote,
     )
     group.add(ground)
+    // The plain ground of the far city below it goes away in the same frame.
+    ground.userData.atOnce = true
+    yield
     const buildings = items.filter(
       (b) =>
         b.type === 'block' &&
@@ -2008,16 +1901,29 @@ export async function centreWorld(pace) {
         Math.floor(b.pts[0].x / size) === i &&
         Math.floor(b.pts[0].z / size) === j,
     )
-    shell(buildings, material, roofs, group)
+    yield* shell(buildings, material, roofs, group)
+    yield
     retail(i, j, group)
     const lamps = []
-    const { wood, heads } = treesAndLights(i, j, group, lamps)
+    const { wood, heads, things, wires } = treesAndLights(i, j, group, lamps)
+    ground.userData.dress(wood)
+    riverBanks(group, items, i, j, streets)
+    const { plan } = yardLife(i, j, group, wood, lamps.concat(things))
+    plotsOn(ground, plan, remote)
+    // The weeds along the fences, only for the trees and bushes close by.
+    wood.low.push(...plan.plants ?? [])
     lightsChanged()
     scene.add(group)
-    tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, remote })
+    tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, things, wires, remote, plan })
+    perf.changed()
+    tileStands(i, j, true)
   }
+  const create = builder(({ i, j, remote }) => building(i, j, remote))
   function dispose(slot) {
     lightsChanged()
+    perf.changed()
+    tileStands(slot.i, slot.j, false)
+    clearPosts(slot.i * 2000 + slot.j)
     scene.remove(slot.group)
     for (const obj of slot.group.children) {
       if (obj.isInstancedMesh) obj.dispose()
@@ -2030,42 +1936,10 @@ export async function centreWorld(pace) {
     surface.image.width = surface.image.height = 1
     slot.ground.material.dispose()
   }
-  // Cover the northern ridge and the station approach with the same
-  // number of distant terrain vertices as the original centre map.
-  const farGround = new T.PlaneGeometry(9480, 11160, 288, 297).translate(0, 1310, 0)
-  const terrain = farGround.attributes.position
-  for (let n = 0; n < terrain.count; n++)
-    terrain.setZ(n, elevation(east + terrain.getX(n), south - terrain.getY(n)) - 18)
-  farGround.computeVertexNormals()
-  const base = new T.Group(),
-    baseMaterial = std(0xffffff)
-  base.position.set(east, -0.08, south)
-  base.rotation.x = -Math.PI / 2
-  for (const tile of terrainTiles(farGround)) mesh(tile, baseMaterial, 0, 0, 0, false, base)
-  scene.add(base)
-  baseMaterial.onBeforeCompile = (s) => {
-    s.uniforms.winter = winter
-    bindCover(s, east, south)
-    s.vertexShader =
-      'varying vec2 streetUV;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n streetUV=(modelMatrix*vec4(position,1.)).xz;',
-      )
-    s.fragmentShader =
-      coverGLSL +
-      'uniform float winter; varying vec2 streetUV;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        openings +
-          `
-        float ndvi=summerIndex(streetUV);
-        diffuseColor.rgb=mix(vec3(.297,.244,.182),vec3(.141,.181,.08),smoothstep(.17,.54,ndvi));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.74,.85),winter*(.68+.22*ndvi));
-        `,
-      )
-  }
+  const base = farGround(),
+    farHouses = farCity(sight)
   return (p, t) => {
+    const began = performance.now()
     updateLiving(p, tiles)
     underground(p, t)
     updatePlanters(p)
@@ -2079,42 +1953,65 @@ export async function centreWorld(pace) {
     const active = inCentre(p.x)
     halos.visible = active
     base.visible = active
-    const elevated = active && camera.far > 900
-    if (elevated && !panorama) panorama = lookout(panoramaMaterial(), roofs)
-    panorama?.(elevated, tiles)
-    if (!active && !tiles.size) return
+    // Phones see that far only from the terraces above the city.
+    const wideView = active && camera.far > 900
+    farHouses.update(p, wideView)
+    waterTime.value = t
+    updateBanks(p)
+    woods.update(p, t, active && streets, forGrass)
+    if (!active && !tiles.size) {
+      if (Math.hypot(lastX - p.x, lastZ - p.z) >= 7) {
+        lastX = p.x
+        lastZ = p.z
+        woods.fill([], p)
+      }
+      return
+    }
     if (!active) {
       for (const slot of tiles.values()) dispose(slot)
       tiles.clear()
-      pool([])
+      woods.fill([], p)
+      updateFurniture(p, tiles, smoothGraphics)
       lastX = Infinity
       return
     }
     for (const slot of tiles.values()) slot.group.userData.signals?.()
     const view = camera.matrixWorld.elements
-    const compact = smoothGraphics && !elevated && scene.fog.density > 0.0051
+    // On a computer the far city stands behind the last detailed block, so
+    // fewer blocks are enough. On a phone they end in the haze.
+    const compact = !phone || (smoothGraphics && !wideView && scene.fog.density > 0.0051)
     const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare)
     // The ground nearby cannot wait. Blocks further away take turns with the
     // game, so a slower computer gets a few smooth frames after each of them.
-    const missing = firstSquare || wanted[0]?.urgent || performance.now() >= rested ? wanted : []
+    const prime = firstSquare
+    const missing = prime || wanted[0]?.urgent || performance.now() >= rested ? wanted : []
     firstSquare = false
-    const start = performance.now()
-    for (const m of missing) create(m.i, m.j, distantPavement(m.i, m.j, size, p))
-    if (missing.length) rested = blockRest(start, performance.now())
+    // Nor do they come on top of other work in the same frame.
+    const start = performance.now(),
+      full = start - began > 5
+    let done = false
+    for (const { i, j, urgent } of missing) {
+      const whole = urgent || prime
+      if (!whole && full) continue
+      done = create({ i, j, remote: distantPavement(i, j, size, p) }, whole) || done
+      rested = blockRest(start, performance.now())
+    }
     const upgrade = pavementUpgrade(tiles, size, p, wanted.length > 0)
     if (upgrade) {
       const { i, j, ground } = upgrade
       const previous = ground.material.map
       const items = streets.features(i, j).filter((f) => !raisedRoad(f))
       ground.material.map = pavement(i, j, items, false, true)
+      plotsOn(ground, upgrade.plan)
       upgrade.remote = false
       previous.dispose()
       previous.image.width = previous.image.height = 1
     }
     updateLights(p, tiles, halos)
-    if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !missing.length && smoothGraphics === lastSmooth) return
+    updateFurniture(p, tiles, smoothGraphics)
+    if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !done && smoothGraphics === lastSmooth) return
     lastSmooth = smoothGraphics
-    const treeRange = smoothGraphics ? 53 : 85
+    const seen = treeRange()
     const nearby = []
     for (const [key, slot] of tiles) {
       const r = Math.hypot((slot.i + 0.5) * size - p.x, (slot.j + 0.5) * size - p.z)
@@ -2137,12 +2034,10 @@ export async function centreWorld(pace) {
         cell.batch.visible = cell.batch.count > 0
       }
       if (r < 214)
-        for (const t of slot.wood) {
-          const d = Math.hypot(t[0] - p.x, t[1] - p.z)
-          if (d < treeRange) nearby.push([...t, d, t.card])
-        }
+        for (const list of [slot.wood, slot.wood.low])
+          for (const t of list) if (Math.hypot(t[0] - p.x, t[1] - p.z) < seen) nearby.push(t)
     }
-    pool(nearby.sort((a, b) => a[4] - b[4]))
+    woods.fill(nearby, p)
     lastX = p.x
     lastZ = p.z
   }

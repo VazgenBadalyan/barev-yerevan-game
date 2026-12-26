@@ -1,5 +1,6 @@
 import { garden, pools } from './shahumyanPlan.js'
 import { cityPoint } from './republicPlan.js'
+import { museumTread } from './sightcentreSteps.js'
 
 // One surveyed outline drives the rendered coping, tyre contacts and wading.
 // Return undefined outside the approach. The short bevel lets a foot climb
@@ -48,7 +49,7 @@ function gardenFloor(x, z) {
   }
 }
 export function basinFloor(x, z) {
-  return squareFloor(x, z) ?? gardenFloor(x, z)
+  return squareFloor(x, z) ?? gardenFloor(x, z) ?? museumTread(x, z)
 }
 export function waterSurface(x, z) {
   const h = squareFloor(x, z)

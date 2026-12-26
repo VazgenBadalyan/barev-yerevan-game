@@ -1,7 +1,8 @@
 // What stands behind the glass. Every window is one flat face; the shader in
 // material.js looks into a box behind it, so shelves shift as you walk past.
 // A room has a back wall and a row of goods close to the glass.
-// Backs 0 to 8 are the shop pictures the game already has, the rest is painted here.
+// Backs 0 to 8 are pictures of the ordinary shops, see trades. The rest is painted here.
+import { cellOf } from '../shopKinds.js'
 export const cell = 256
 export const columns = 8
 export const rows = 5
@@ -56,18 +57,19 @@ sideWalls[goods.clothes[0]] = square(back('garments'))
 sideWalls[goods.phones[0]] = square(back('devices'))
 sideWalls[back('office')] = goods.books[0]
 sideWalls[back('lobby')] = -1
-// The shelves in the nine old shop pictures: left, bottom, width and height as a
-// share of one picture.
+// The first nine backs are fields of the picture that all shops of the city share.
+export const trades = ['coffee', 'bakery', 'restaurant', 'menswear', 'clothes', 'shoes', 'books', 'jewellery', 'phones'].map(cellOf)
+// Their shelves: left, bottom, width and height as a share of one field.
 export const shelfPieces = [
-  [0.44, 0.48, 0.48, 0.24],
-  [0.43, 0.43, 0.41, 0.27],
-  [0.41, 0.45, 0.44, 0.3],
-  [0.32, 0.47, 0.4, 0.42],
-  [0, 0, 1, 1],
-  [0.16, 0.38, 0.68, 0.53],
-  [0.37, 0.44, 0.24, 0.26],
-  [0.12, 0.38, 0.76, 0.32],
-  [0, 0, 1, 1],
+  [0.55, 0.4, 0.41, 0.4],
+  [0.05, 0.4, 0.9, 0.45],
+  [0.05, 0.56, 0.9, 0.3],
+  [0.03, 0.3, 0.94, 0.56],
+  [0.02, 0.3, 0.96, 0.56],
+  [0.02, 0.28, 0.96, 0.55],
+  [0.02, 0.2, 0.96, 0.68],
+  [0.02, 0.4, 0.96, 0.44],
+  [0.02, 0.3, 0.3, 0.52],
 ]
 export function roomCode(name, seed = 0, near = true) {
   const pair = goods[name]

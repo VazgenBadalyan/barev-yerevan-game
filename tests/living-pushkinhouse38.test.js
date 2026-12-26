@@ -139,8 +139,8 @@ test('Every window downstairs has a pale grille, the door has none before it', (
     for (const { tone } of bars) assert.ok(Math.min(...tone) > 150)
   }
 })
-test('Number plate, plaque and no other words', () => {
-  assert.deepEqual(drawn.flatMap(({ texts }) => texts), ['38', 'ԱՅՍ ՏԱՆԸ 1918-20 ԹԹ. ԱՊՐԵԼ Է', 'ՍԱՐԴԱՐԱՊԱՏԻ ՃԱԿԱՏԱՄԱՐՏԻ', 'ՀԵՐՈՍ ԳԵՆԵՐԱԼ ՄՈՎՍԵՍ ՍԻԼԻԿՈՎԸ', '(ՍԻԼԻԿՅԱՆ) 1862-1937 ԹԹ.'])
+test('Number plate, plaque, the one name of the map and no other words', () => {
+  assert.deepEqual(drawn.flatMap(({ texts }) => texts), ['38', 'ԱՅՍ ՏԱՆԸ 1918-20 ԹԹ. ԱՊՐԵԼ Է', 'ՍԱՐԴԱՐԱՊԱՏԻ ՃԱԿԱՏԱՄԱՐՏԻ', 'ՀԵՐՈՍ ԳԵՆԵՐԱԼ ՄՈՎՍԵՍ ՍԻԼԻԿՈՎԸ', '(ՍԻԼԻԿՅԱՆ) 1862-1937 ԹԹ.', 'ՌՈՒՄԶ'])
 })
 test('One can walk along the house and up to the door', () => {
   for (let x = -0.5; x < wall.length; x += 0.3) for (let z = 1.9; z <= 4.4; z += 0.5) assert.ok(free(wall.at(x, z)), 'Blocked at x ' + x.toFixed(1) + ', z ' + z)

@@ -189,7 +189,7 @@ function rossia(f, outline, q, t) {
         b = (j + 1) / 25
       for (const k of [0, 1]) {
         const strip = [point(a, k, 0), point(b, k, 0), point(b, k, 1), point(a, k, 1)]
-        f.quad(strip, 1, j % 2 ? 0xccb8a0 : 0xc4b29c, null, 0.915)
+        f.quad(strip, 21, j % 2 ? 0xcdc6ba : 0xc5beb2, null, 0.915)
         const first = strip[0],
           end = strip[3],
           dy = end[1] - first[1]
@@ -198,7 +198,7 @@ function rossia(f, outline, q, t) {
           const [x, y, z] = point(a, k, n),
             [X, Y] = point(b, k, n)
           f.box(
-            0xe1c8a2,
+            0xd8d2c6,
             (x + X) / 2,
             (y + Y) / 2,
             z,
@@ -212,14 +212,14 @@ function rossia(f, outline, q, t) {
       for (const level of [0, 1])
         f.quad(
           [point(a, 0, level), point(b, 0, level), point(b, 1, level), point(a, 1, level)],
-          1,
-          level ? 0x948d85 : 0x6d6358,
+          21,
+          level ? (j % 2 ? 0x9fa4a7 : 0x999ea1) : 0xd6d8d8,
         )
       const [x, y] = point(a, 0, 0),
         [X, Y] = point(b, 0, 0)
       for (let k = 0; k <= 16; k++)
         f.box(
-          0x938473,
+          0xd0d1ce,
           (x + X) / 2,
           (y + Y) / 2 - 0.257,
           4.162 - 4.087 * k,
@@ -230,7 +230,7 @@ function rossia(f, outline, q, t) {
         )
     }
     for (const u of [0, 1]) {
-      f.quad([point(u, 0, 0), point(u, 0, 1), point(u, 1, 1), point(u, 1, 0)], 1, 0xb59f86)
+      f.quad([point(u, 0, 0), point(u, 0, 1), point(u, 1, 1), point(u, 1, 0)], 21, 0xc2bbaf)
       const [x, y, z] = point(u, 0, 0)
       f.box(0xa38c73, x, y - 0.147, z - 32.81, 0.34, 0.723, 65.91)
     }
@@ -260,8 +260,61 @@ function fruit(f, x, z, colour, extra) {
   for (const s of sides) f.box(iron, x + s * 1.427, 1.756, z - 0.443, 0.056, 1.853, 0.069)
   solid(x, z, 3, 1.056, 0, 1.284)
 }
+// What stands on the large flat roof of the market hall: rows of ridge lights, vents and
+// the huts over the stairs. No open photo shows the roof, their number is a guess.
+function hallRoof(f, ring, y) {
+  let area = 0,
+    best = [0, null]
+  ring.forEach(([x, z], i) => {
+    const [u, v] = ring[(i + 1) % ring.length],
+      l = Math.hypot(u - x, v - z)
+    area += x * v - u * z
+    if (l > best[0]) best = [l, [x, z, (u - x) / l, (v - z) / l]]
+  })
+  const [length, [x0, z0, dx, dz]] = best,
+    s = area > 0 ? 1 : -1
+  // u runs along the longest side, v away from it into the house.
+  const at = (u, v) => [x0 + dx * u - s * dz * v, z0 + dz * u + s * dx * v]
+  const inside = (u, v) => {
+    const [x, z] = at(u, v)
+    let hit = false
+    ring.forEach(([a, b], i) => {
+      const [c, d] = ring[(i + 1) % ring.length]
+      if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit
+    })
+    return hit
+  }
+  const fits = (u, v, a, b) => [-a, 0, a].every((i) => [-b, b].every((j) => inside(u + i, v + j)))
+  const q = (points, tint, shade = 1) =>
+    f.quad(points.map(([u, h, v]) => { const [x, z] = at(u, v); return [x, y + h, z] }), 21, tint, null, shade)
+  const block = (u, v, a, b, h, tint, lid) => {
+    const c = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([i, j]) => [u + i, v + j])
+    c.forEach((p, i) => { const r = c[(i + 1) % 4]; q([[p[0], 0, p[1]], [r[0], 0, r[1]], [r[0], h, r[1]], [p[0], h, p[1]]], tint, i % 2 ? 0.86 : 1) })
+    q(c.map(([i, j]) => [i, h, j]), lid)
+  }
+  const step = 19
+  for (let row = 0, v = 11; v < 90; v += 13, row++)
+    for (let i = 0; (i + 1) * step < length; i++) {
+      const u = (i + 0.5) * step + (length % step) / 2
+      if (!fits(u, v, 7.6, 3)) continue
+      if ((i * 5 + row * 3) % 11 === 4) {
+        block(u, v, 2.1, 1.7, 2.5, 0xa49a8c, 0x6d6a66)
+        continue
+      }
+      // Two panes that lean against each other on a low curb
+      for (const k of [-1, 1]) {
+        q([[u - 7, 0, v + k * 1.6], [u + 7, 0, v + k * 1.6], [u + 7, 0.5, v + k * 1.6], [u - 7, 0.5, v + k * 1.6]], 0xa9a49b)
+        q([[u - 7, 0.5, v + k * 1.6], [u + 7, 0.5, v + k * 1.6], [u + 7, 1.45, v], [u - 7, 1.45, v]], (i + row) % 3 ? 0x8fa3ab : 0x7d939d)
+        q([[u + 7 * k, 0, v - 1.6], [u + 7 * k, 0, v + 1.6], [u + 7 * k, 0.5, v + 1.6], [u + 7 * k, 0.5, v - 1.6]], 0xa9a49b)
+        q([[u + 7 * k, 0.5, v - 1.6], [u + 7 * k, 0.5, v + 1.6], [u + 7 * k, 1.45, v], [u + 7 * k, 1.45, v]], 0x8b8a86)
+      }
+      if (fits(u, v + 5.5, 2, 1)) block(u + ((i * 7) % 5) - 2, v + 5.4, 0.55, 0.55, 0.9, 0xb2b0aa, 0x8a8c8c)
+    }
+}
 function gum(f, outline, q, t) {
+  const ring = []
   outline(9.48, 0x93826c, (e, w) => {
+    ring.push(e.point(-w / 2, 0))
     const n = Math.round(w / 5.1)
     for (let i = 0; i < n; i++) {
       const x = middle(i, n, w)
@@ -273,6 +326,7 @@ function gum(f, outline, q, t) {
       e.box(j % 2 ? 0x4c5153 : 0x676665, 0, 8.657 + j * 0.137, 1.23, w, 0.153, 3.492)
     e.box(iron, 0, 8.434, 1.356, w, 0.292, 3.712)
   })
+  if (ring.length > 2) hallRoof(f, ring, 9.5)
   // A shallow blue elliptical canopy over the main doors.
   const path = (a, y, d = 1) => [7.414 * Math.cos(a) * d, y, 0.34 + 4.541 * Math.sin(a) * d]
   for (let j = 0; j < 28; j++) {

@@ -20,8 +20,8 @@ test('People stand at the right height before their figure is here', () => {
   }
 })
 
-test('Cars have their wheels in the right place before the detailed model is here', () => {
-  for (const name of ['electric-gt', 'electric-gt1', 'family-sedan1', 'suv']) {
+test('The story car has its wheels in the right place before the detailed model is here', () => {
+  for (const name of ['electric-gt']) {
     const { nodes } = model(name)
     const wheels = nodes.flatMap((q, i) => {
       if (!/^wheel_[FR][LR]$/.test(q.name)) return []

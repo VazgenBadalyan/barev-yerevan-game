@@ -92,6 +92,7 @@ import { aramDraw } from './aramBuildings.js'
 import { upperSites, upperCounters, upperPlazas } from './upperPlan.js'
 import { upperDraw, plazaDraw } from './upper.js'
 import { repository } from './matenadaran.js'
+import { motley, toned } from './sightcentreStone.js'
 import { museum } from './matenadaranPlan.js'
 import { shopFront } from './mashtotsShops.js'
 import { counters, mashtotsSites } from './mashtotsPlan.js'
@@ -260,6 +261,10 @@ const models = [
   [235841246, -803.5, 785.4, PI, mosque],
 ]
 
+// Bitumen and sheet metal on the big flat roofs in the south: station, market,
+// the theatres. They are grey, not brown.
+const southRoofs = { 17797379: 0x6f7072, 31651862: 0x7b7e80, 1009118074: 0x77797a, 31654049: 0x696a6b }
+
 // pace: lets the page breathe between two buildings.
 export async function civicBuildings(build, pace) {
   const stone = masonry()
@@ -295,7 +300,8 @@ export async function civicBuildings(build, pace) {
       arshak.find((q) => q.id === id)?.hy ||
       'Ստանիսլավսկու անվան թատրոն'
     const sight = build(site, name, () => {
-      const b = new Stone(stone, false, 0, local),
+      // The Matenadaran is cut from one grey basalt, block by block.
+      const b = id === 20960090 ? toned(motley('grey'), false, 'grey', 0, local) : new Stone(stone, false, 0, local),
         f = b.frame(0, 0)
       const level = (x, z) => {
         const p = site.world(x, z)
@@ -317,7 +323,7 @@ export async function civicBuildings(build, pace) {
           for (const tri of T.ShapeUtils.triangulateShape(shape, [])) {
             const pts = tri.map((k) => [nodes[k].x, height, nodes[k].z])
             // Clockwise as seen from the roof.
-            f.quad([pts[2], pts[1], pts[0], pts[0]], 21, 0x756961)
+            f.quad([pts[2], pts[1], pts[0], pts[0]], 21, southRoofs[id] ?? 0x756961)
           }
           for (const [k, a] of nodes.entries()) {
             const d = nodes[(k + 1) % nodes.length],
@@ -459,16 +465,6 @@ export async function civicBuildings(build, pace) {
       const b=new Stone(stone,false,0,local)
       movEntry(b.frame(0,0))
     }),
-    build(
-      frame(east - 49.92, south + 72.53, 0),
-      'Թումանյան 23',
-      () => {
-        const drum = new Stone(stone, false, 0, local)
-        cornerLantern(drum)
-        drum.finish('Tumanyan 23 · round corner')
-      },
-      0,
-    ),
     build(
       frame(east + 566.6, south - 150.65, -0.835),
       'Աբովյան 23/2',
@@ -1009,37 +1005,6 @@ function cinema(f, outline) {
   f.box(0x928c87, 0, 0.76, 0.57, 29.71, 1.63, 3.61)
   flight(f, 29.71, 2.367, -0.03, 1.6, 9, 0.338, 0x928c87)
 }
-// A continuous polygonal lantern over the three short corner facets.
-// No extra collision footprint or floating detail below the cornice.
-function cornerLantern(drum) {
-  const n = 32,
-    rot = TAU / n,
-    radius = 5.57
-  const point = (angle, r, y) => [Math.sin(angle) * r, y, Math.cos(angle) * r]
-  const root = drum.frame(0, 0)
-  for (let j = 0; j < n; j++) {
-    const a = j * rot,
-      b = (j + 1) * rot
-    const f = root.shift(0, 0, -(a + b) / 2).shift(0, radius * Math.cos(rot / 2))
-    const span = 2 * radius * Math.sin(rot / 2)
-    f.panel(0, 9.95, 14.26, 0, span + 0.022, 0x684941, 0)
-    f.panel(0, 11.28, 13.74, 0.055, span - 0.181, 0x929b9d, 6 + (j % 4))
-    for (const [y, h, tone] of [
-      [10.58, 0.31, 0x64483f],
-      [11.1, 0.138, 0xa48567],
-      [13.49, 0.069, 0x513831],
-      [13.99, 0.266, 0x794438],
-    ])
-      f.panel(0, y - h / 2, y + h / 2, 0.084, span + 0.076, tone, 21)
-    const ring = (r, y, r2, y2, col) =>
-      root.quad([point(a, r, y), point(b, r, y), point(b, r2, y2), point(a, r2, y2)], 21, col)
-    ring(radius, 13.991, 5.941, 14.179, 0x60332c)
-    ring(5.941, 14.179, 4.26, 15.252, 0x994d40)
-    ring(4.26, 15.252, 2.21, 15.946, 0xa45441)
-    ring(2.21, 15.946, 0, 16.235, 0x9d4f40)
-  }
-}
-
 function theatre(f, outline) {
   outline(18.3, 0xe1ba87, (e, w) => {
     if (e.z > -1) return
@@ -1084,14 +1049,20 @@ function balcony(e, x, y, w, stone = 0xcbb097, depth = 1.04) {
 // The dark historic frontages stay on their separate Abovyan footprints.
 // The long pale block sits behind them with a recessed roof pavilion.
 function ibis(f, outline) {
-  const ash = 0x4c4542,
+  // Dark tuff, not black: the wall towards Pushkin Street lies in the shade all day.
+  const ash = 0x857a70,
     honey = 0xd6b894,
     cream = 0xefddbb
   const logo = label('ibis', '#b81823', '#fff7ee', 1)
   outline(42.99, cream, (e, w) => {
-    e.panel(0, -0.42, 10.42, 0.038, w, ash)
+    e.panel(0, -0.42, 10.42, 0.038, w, ash, 34.2)
     e.box(ash, 0, 10.44, 0.165, w + 0.074, 0.56, 0.51)
     if (w < 4) return
+    // Above the shops the old fronts had an upper floor with windows of its own.
+    const more = w > 10 && w <= 19.3 ? pair : []
+    for (const s of more) {
+      for (const y of [1.1, 6.95]) e.window(s * w * 0.33, y, y + 2.2, 1.55, 0.09, s + 2, false)
+    }
     const long = w > 19.3,
       n = long ? Math.max(3, Math.round(w / 6.72)) : 1
     const span = long ? w - 1.34 : 3.41,
@@ -1126,15 +1097,22 @@ function ibis(f, outline) {
   f.box(cream, 11, 44.594, -7.55, 20.841, 0.32, 10.323)
 }
 function grand(f, outline) {
-  outline(20.39, 0xf19e76, (e, w) => {
+  // Photos of 2015 to 2025: orange plaster, everything else on it dark basalt, the
+  // ground floor of grey basalt blocks with glazed arches.
+  const plaster = 0xc9714a,
+    blocks = 0x77726c,
+    trim = 0x5c5650
+  outline(20.39, plaster, (e, w) => {
     if (e.z > -1.85) return
-    for (const side of pair) e.box(0x634d41, side * (w / 2 - 0.19), 11, 0.138, 0.42, 11.51, 0.39)
-    e.panel(0, -0.42, 5.55, 0.052, w, 0x897568)
-    e.cornice(w, 16.73, 0.7, 0x887063)
+    for (const side of pair) e.box(trim, side * (w / 2 - 0.19), 11, 0.138, 0.42, 11.51, 0.39)
+    e.panel(0, 5.5, 20.39, 0.02, w, plaster, 36)
+    e.panel(0, -0.42, 5.55, 0.052, w, blocks, 40)
+    e.cornice(w, 16.73, 0.7, trim)
     const n = Math.floor(w / 3.82)
     for (let j = 0; j < n; j++) {
       const x = centered(j, n, w)
-      arch(e, x, 0.3, 3.11, 1.36, 0.097, basalt)
+      arch(e, x, 0.3, 3.11, 1.36, 0.097, basalt, 0x66757c)
+      e.panel(x, 0.34, 3.05, 0.112, 2.68, 0x4c3a30, 55)
       for (let k = 0; k < 2; k++) {
         const y = 6.18 + k * 5.06
         e.window(x, y, y + 3.34, 1.81, 0.117, j + k)
@@ -1147,9 +1125,9 @@ function grand(f, outline) {
   for (let j = -3; j <= 3; j++) {
     const a = -0.172 * j,
       e = f.shift(-Math.sin(a) * 16.84, 1.41 - 16.84 * (1 - Math.cos(a)), a)
-    e.box(0x994c31, 0, 10, -0.95, 3.1, 20.1, 1.94)
-    e.panel(0, -0.65, 6.49, 0.123, 2.97, 0x776559)
-    e.panel(0, 6.48, 20.61, 0.112, 2.97, 0xea9367)
+    e.box(0x9a5236, 0, 10, -0.95, 3.1, 20.1, 1.94)
+    e.panel(0, -0.65, 6.49, 0.123, 2.97, blocks, 40)
+    e.panel(0, 6.48, 20.61, 0.112, 2.97, plaster, 36)
     if (j % 2 !== 0) {
       for (const x of [-0.715, 0.715]) {
         e.pillar(x, 1.095, 6.45, 15.37, 0.394, 0xfff9ec)
@@ -1176,7 +1154,7 @@ function grand(f, outline) {
       }
       e.box(iron, 0, 13.8, 0.252, 1.42, 0.824, 0.106)
       e.box(0xefdec4, 0, 13.8, 0.356, 0.096, 1.091, 0.17)
-      arch(e, 0, 0.2, 3.37, 1.162, 0.284, 0x897667)
+      arch(e, 0, 0.2, 3.37, 1.162, 0.284, 0x897667, 0x66757c)
       portal(e, 0, 0.2, 3.37, 1.162, 0.373, basalt, false)
     }
     e.box(basalt, 0, 6.46, 0.53, 3.33, 0.39, 2.28)

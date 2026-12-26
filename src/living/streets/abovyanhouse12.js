@@ -549,6 +549,6 @@ function tuft(s, [x, y, z, r], tones, { NEAR, CAST, FAR }) {
         [a, turn, tilt, wide] = [i * 2.4 + k(2), k(3) * 6.3, (k(4) - 0.5) * 2.2, size * r * (0.8 + 0.4 * k(5))]
       const c = [x + Math.cos(a) * flat * m, y + v * m * 0.8, z + Math.sin(a) * flat * m]
       const p = (g, h) => [c[0] + (Math.cos(turn) * g - Math.sin(turn) * Math.sin(tilt) * h) * wide, c[1] + Math.cos(tilt) * h * wide, c[2] + (Math.sin(turn) * g + Math.cos(turn) * Math.sin(tilt) * h) * wide]
-      s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tones[v > 0.3 ? 2 : v > -0.4 ? 1 : 0], 4 + (i % 2), level, undefined, [x, y - r, z])
+      s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], tones[v > 0.3 ? 2 : v > -0.4 ? 1 : 0], 10 + (i % 2), level, undefined, [x, y - r, z])
     }
 }

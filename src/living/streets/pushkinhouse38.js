@@ -257,6 +257,8 @@ function ground(w, levels) {
   for (const [i, q] of openings.slice(0, 8).entries()) lowWindow(w, q, i, levels)
   entrance(w, door.x, levels)
   plaque(w, (axes[4] + axes[5]) / 2, levels)
+  // A name that the map has at this wall, on a small board one window further on.
+  w.sign({ x: (axes[5] + axes[6]) / 2, y: 2.45, z: main.z + 0.105, w: 0.7, h: 0.32, text: 'ՌՈՒՄԶ', style: 'board', bg: 0x3a4148, fg: '#efe8da' })
 }
 
 // The tall green door at the right end, a step back in the wall.

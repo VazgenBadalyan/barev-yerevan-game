@@ -185,6 +185,7 @@ import { X, Z, F } from './interior.js'
 import { districtCars } from './eraz.js'
 import { chassis } from './dynamics.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
+import { postAt } from './posts.js'
 import { activities, stops, vendors } from './avenue.js'
 import { hero } from './hero.js'
 import * as T from 'three'
@@ -2651,6 +2652,15 @@ export function game(world, home) {
           p.x += dx
           p.z += dz
         }
+      }
+    }
+    // Around the trunk of a tree or a lamp post, unless a wall is in the way.
+    const post = inCentre(p.x) && !upstairs(p) && !shopping() ? postAt(p.x, p.z, 0.24, p.y) : null
+    if (post) {
+      const { x, z } = post
+      if (!overlaps(p.x + x, p.z + z)) {
+        p.x += x
+        p.z += z
       }
     }
     // Integrate world height so jumping downhill doesn't pull the player

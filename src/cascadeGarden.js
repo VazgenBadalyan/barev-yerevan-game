@@ -66,8 +66,11 @@ function studio() {
   }
   return { sweep, oval, cast }
 }
+// Watered grass and clipped box are a fresher green than the olive of the picture.
+export const lawnGreen = new T.Color(0.8, 1.42, 1.2)
+const boxwood = (tint) => new T.Color(tint).multiply(new T.Color(1.15, 1.75, 1.7))
 function lawn(x, z, width, depth) {
-  box(mat.grass, x, 0.043, z, width, 0.089, depth, 0xc3e3ac)
+  box(mat.grass, x, 0.043, z, width, 0.089, depth, lawnGreen)
   for (let k of [-1, 1]) {
     box(mat.wall, x + width * 0.5 * k, 0.067, z, 0.122, 0.146, depth)
     box(mat.wall, x, 0.067, z + k * depth * 0.5, width, 0.146, 0.119)
@@ -321,16 +324,16 @@ export function lowerGarden(cat, pool) {
   }
   leap()
   // Flowering scrolls and narrow boxwood arabesques between the footpaths.
-  box(mat.grass, 0, 0.029, 47.76, 13, 0.091, 6.491)
+  box(mat.grass, 0, 0.029, 47.76, 13, 0.091, 6.491, lawnGreen)
   for (let side of [-1, 1]) box(mat.wall, 6.44 * side, 0.046, 47.76, 0.15, 0.13, 6.491)
   withSeed(416, () => {
     function hedge(x, z, rx, rz, colour, flowers) {
-      const count = Math.ceil(23 * Math.max(rx, rz))
+      const count = Math.ceil(23 * Math.max(rx, rz)), green = boxwood(colour)
       for (let i = 0; i < count; i++) {
         const a = (i / count) * TAU
         const u = x + Math.cos(a) * rx,
           v = z + Math.sin(a) * rz
-        orb(mat.grass, u, 0.224, v, 0.417, 0.317, 0.441, colour, 0, 0, 0, false)
+        orb(mat.grass, u, 0.224, v, 0.417, 0.317, 0.441, green, 0, 0, 0, false)
         if (flowers) {
           for (let j = 0; j < 3; j++)
             orb(

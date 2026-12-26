@@ -320,15 +320,14 @@ export class Spot {
         }
       }
   }
-  // kind: 'street' has a dark forked trunk and a dense crown. 'plane', 'poplar',
-  // 'spruce' and 'maple' are the tree models the game already has.
-  tree({ x = 0, z = 0, h = 8.5, kind = 'street', wide = 0.31, tone: colour = 0x5c7640, grate = true, solid = true } = {}) {
-    const type = { street: -1, plane: 0, poplar: 2, spruce: 3, maple: 4 }[kind]
+  // The trees of the city, see treeShapes.js. 'street' grows what else grows along this
+  // street, with its summer leaves. blue: a spruce with blue-grey needles.
+  tree({ x = 0, z = 0, h = 8.5, kind = 'street', grate = true, solid = true, blue = false } = {}) {
+    const type = { street: 1, plane: 0, poplar: 2, spruce: 3, maple: 4 }[kind]
     if (type === undefined) throw new Error('Unknown tree "' + kind + '"')
     const s = this.spot(x, z)
     if (solid) s.solid({ w: 0.36, d: 0.36, h: 2.5, name: 'tree' })
-    if (type < 0) s.crown(h, wide, colour)
-    else this.kit.trees.push([s.X, s.Z, h, type])
+    this.kit.trees.push(blue ? [s.X, s.Z, h, type, 0, 1] : [s.X, s.Z, h, type])
     if (!grate || this.kit.pen.dry) return
     // An open square of soil in the paving.
     s.quad([[-0.62, 0.014, 0.62], [0.62, 0.014, 0.62], [0.62, 0.014, -0.62], [-0.62, 0.014, -0.62]], 0x4d3e2f, { kind: 'plaster', level: MIDDLE })
@@ -337,59 +336,15 @@ export class Spot {
       s.box({ x: k * 0.62, y: -0.04, z: -0.57, w: 0.1, h: 0.08, d: 1.14, tone: 'granite', faces: 'lrt', level: NEAR })
     }
   }
-  crown(h, wide, colour) {
-    if (this.kit.pen.dry) return
-    const k = (n) => noise(this.seed + n * 1.7)
-    const r = 0.03 + h * 0.016,
-      fork = h * (0.23 + 0.06 * k(1)),
-      foot = [(k(2) - 0.5) * 0.35, fork, (k(3) - 0.5) * 0.35]
-    this.limb([0, -0.1, 0], foot, r * 1.3, r, { sides: 7 })
-    for (let i = 0; i < 3; i++) {
-      const a = k(4) * 6.3 + i * 2.1 + (k(5 + i) - 0.5) * 0.7,
-        out = h * wide * (0.3 + 0.2 * k(8 + i))
-      const knee = [foot[0] + Math.cos(a) * out, h * (0.47 + 0.1 * k(11 + i)), foot[2] + Math.sin(a) * out]
-      this.limb(foot, knee, r * 0.74, r * 0.46)
-      for (const s of pair) {
-        const b = a + s * (0.5 + 0.3 * k(14 + i)),
-          far = h * wide * 0.42
-        this.limb(knee, [knee[0] + Math.cos(b) * far, h * (0.7 + 0.12 * k(17 + i + s)), knee[2] + Math.sin(b) * far], r * 0.42, r * 0.12, { sides: 4, level: CAST })
-      }
-    }
-    const middle = [foot[0], h * 0.655, foot[2]],
-      size = [h * wide, h * 0.34, h * wide]
-    // Leafy clumps on a ball: many small ones close by, a few large ones far away.
-    const clumps = (n, width, level, offset) => {
-      for (let i = 0; i < n; i++) {
-        const q = offset + i,
-          v = 1 - (2 * (i + 0.5)) / n,
-          a = i * 2.39996 + k(q) * 0.6,
-          deep = level === CAST ? 0.45 + 0.35 * k(q + 0.3) : 0.72 + 0.3 * k(q + 0.3)
-        const o = [Math.cos(a) * Math.sqrt(1 - v * v), v, Math.sin(a) * Math.sqrt(1 - v * v)]
-        const c = o.map((e, j) => middle[j] + e * size[j] * deep)
-        const n1 = o.map((e, j) => e + (k(q + 0.5 + j * 0.13) - 0.5) * 1.3)
-        // Any direction across the clump will do, so that no two lie alike.
-        const roll = [0.7, 0.75, 0.8].map((j) => k(q + j) - 0.5)
-        const t = [n1[1] * roll[2] - n1[2] * roll[1], n1[2] * roll[0] - n1[0] * roll[2], n1[0] * roll[1] - n1[1] * roll[0]],
-          m = Math.hypot(...t) || 1,
-          e = t.map((w) => w / m)
-        const f = [n1[1] * e[2] - n1[2] * e[1], n1[2] * e[0] - n1[0] * e[2], n1[0] * e[1] - n1[1] * e[0]],
-          g = Math.hypot(...f) || 1,
-          w = width * (0.8 + 0.45 * k(q + 0.9))
-        const p = (s, u) => c.map((base, j) => base + (e[j] * s + (f[j] / g) * u) * w)
-        this.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], dim(colour, (0.62 + 0.24 * (v + 1)) * (0.8 + 0.35 * k(q + 0.2))), 4 + (q % 2), level, undefined, [middle[0], h * 0.5, middle[2]])
-      }
-    }
-    clumps(130, h * 0.074, NEAR, 40)
-    clumps(56, h * 0.09, CAST, 200)
-    clumps(58, h * 0.125, FAR, 300)
-  }
   // The black posts of the old centre, with their light at night. "arms" has three
   // upright lamps. "wheel" has an iron ring with lamps that hang from it, one in each
   // direction of "lamps": 0 to the right, 3 to the street, 6 to the left, 9 to the house.
   lantern({ x = 0, z = 0, turn = 0, style = 'arms', lamps = [0, 3, 6, 9] } = {}) {
     if (!['arms', 'wheel'].includes(style)) throw new Error('Unknown lantern "' + style + '"')
     const s = this.spot(x, z, turn)
-    this.kit.lanterns.push([s.X, s.Z, -s.look * rad, style])
+    // Where the light of a wheel comes from. The other kind says so in its boxes.
+    const bright = style === 'wheel' ? lamps.map((i) => s.at(Math.cos((i * Math.PI) / 6) * 0.98, Math.sin((i * Math.PI) / 6) * 0.98)).map((p) => [p.x, s.Y + 5.98, p.z]) : undefined
+    this.kit.lanterns.push(bright ? [s.X, s.Z, -s.look * rad, style, bright] : [s.X, s.Z, -s.look * rad, style])
     s.solid({ w: 0.42, d: 0.42, h: 4, name: 'lantern' })
     if (style !== 'wheel' || this.kit.pen.dry) return
     s.box({ z: -0.24, w: 0.48, h: 0.66, d: 0.48, tone: 'iron', faces: 'flrkt' })
@@ -617,9 +572,11 @@ export class Wall extends Spot {
       dark = (n >> 16) + ((n >> 8) & 255) + (n & 255) < 330
     this.glass(x, y, z, w, h, { goods, seed, depth: dark ? 13.4 : 3.4 })
     const strip = (u, v, sw, sh, level) => this.sheet(u, v, z + 0.03, sw, sh, frame, level)
-    for (const s of pair) strip(x + s * (w / 2 - 0.035), y, 0.07, h, MIDDLE)
-    strip(x, y, w, 0.08, MIDDLE)
-    strip(x, y + h - 0.07 - rise, w, 0.07, MIDDLE)
+    // From 45 m on the glass of a flat draws this frame itself, see materials.js.
+    const rim = goods === 'home' ? NEAR : MIDDLE
+    for (const s of pair) strip(x + s * (w / 2 - 0.035), y, 0.07, h, rim)
+    strip(x, y, w, 0.08, rim)
+    strip(x, y + h - 0.07 - rise, w, 0.07, rim)
     for (const u of verticals) strip(x + u * 2 * (w / 2), y, 0.065, h - rise * 0.2, NEAR)
     if (panes === 'cross') strip(x, y + h * 0.68, w, 0.06, NEAR)
     if (panes === 'vent') strip(x + w * 0.31, y + h * 0.7, w * 0.38, 0.05, NEAR)
@@ -781,7 +738,7 @@ export class Wall extends Spot {
       full = h + fanlight + rise
     this.hole({ x, y: lo, w, h: full, depth, arch: rise })
     const count = y > 0.1 ? Math.ceil(y / 0.17) : 0
-    this.kit.doors.push({ ...this.at(x, 1 + count * 0.3), name: 'door at x ' + x.toFixed(1) })
+    this.kit.doors.push({ ...this.at(x, 1 + count * 0.3), nx: -this.sin, nz: this.cos, name: 'door at x ' + x.toFixed(1) })
     if (y > 0.3) this.solid({ x, z: (count * 0.3) / 2, w: w + 0.5, d: count * 0.3, h: y, name: 'steps' })
     if (this.kit.pen.dry) return
     for (let i = 0; i < count; i++) this.box({ x, y: ground - 0.1, w: w + 0.5 + i * 0.12, h: 0.1 + (y * (count - i)) / count, d: 0.3 * (i + 1) + 0.05, tone: steps, kind: 'plaster', level: i ? MIDDLE : ALWAYS })

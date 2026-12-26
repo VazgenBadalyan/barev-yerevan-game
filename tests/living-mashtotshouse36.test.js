@@ -84,10 +84,12 @@ test('The old trees and benches go, the lamps stay', () => {
       for (const z of [3, 5.5, 7.5]) {
         const p = side.at(x, z),
           tile = [Math.floor(p.x / 144), Math.floor(p.z / 144)]
-        const wood = [[p.x, p.z]],
+        const old = [p.x, p.z],
+          wood = [old],
           poles = [{ x: p.x, z: p.z }]
         furnish(...tile, wood, [], poles)
-        assert.equal(wood.length, 0, 'An old tree may stand at ' + p.x.toFixed(1) + ', ' + p.z.toFixed(1))
+        // The new ones of the house come instead.
+        assert.ok(!wood.includes(old), 'An old tree may stand at ' + p.x.toFixed(1) + ', ' + p.z.toFixed(1))
         assert.equal(poles.length, 1)
       }
   reset()

@@ -1,6 +1,7 @@
 import { noragyughWall } from './noragyughWalls.js'
 import { drawEntries, wallEntries } from './entrances.js'
 import { aircon, sash } from './prospectWalls.js'
+import { dressWall } from './frontDress.js'
 
 const iron = 0x413c37,
   sill = 0xdbc9b0,
@@ -137,7 +138,10 @@ function yardFront(q, k, f, add, top, base, grade, side) {
 
 // Old Kond has short worn walls between larger courtyard galleries.
 // Keep small outbuildings and shared walls cheap in this very dense grid.
-export function coreWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function coreWall(...args) {
+  return dressWall(drawCoreWall, args)
+}
+function drawCoreWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const side = q.sides[k]
   if (!side || !side.replaceAll('-', '')) return
   const entries = wallEntries(p, k, occupied)

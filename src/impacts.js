@@ -13,6 +13,7 @@ import { dist, delta } from './actors.js'
 import { waterFX, blaster } from './waterKit.js'
 import { actionSound, impact, splashSound } from './sound.js'
 import { parks } from './city.js'
+import { postAt } from './posts.js'
 
 const lawn = (x, z) =>
   Math.abs(x) < 6.5 && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
@@ -30,6 +31,8 @@ const near = (x, z, o, r) => Math.abs(x - o.x) < o.w + r && Math.abs(z - o.z) < 
 const overlapsHeight = (o, y) => y < o.top - 0.07 && y > o.y - 1.45
 const radius = 0.93
 const probes = [-1.32, 0, 1.32]
+// From the middle of a car to its outer circles. A van or a bus is longer.
+export const reach = (v) => Math.max(1.32, (v.long ?? 0) / 2 - 0.96)
 
 export function chaseSurface(cars, blocked, rail) {
   // Check the same solid geometry and vehicles as the player, at the
@@ -62,7 +65,7 @@ export function carDeck(v, x, z, margin = 0) {
     dz = z - v.pos.z
   const left = dx * Math.cos(a) - dz * Math.sin(a)
   const front = dx * Math.sin(a) + dz * Math.cos(a)
-  const end = v.name === 'hatchback' ? 2.04 : 2.28
+  const end = v.name === 'hatchback' ? 2.04 : Math.max(2.28, (v.long ?? 0) / 2)
   if (Math.abs(left) > 0.94 + margin || Math.abs(front) > end + margin) return -Infinity
   const roof = v.roof * v.obj.scale.y
   const hood = ease((front - 0.56) / 0.99)
@@ -71,12 +74,13 @@ export function carDeck(v, x, z, margin = 0) {
   return v.pos.y + (height - front * Math.sin(v.group.rotation.x) + left * Math.sin(v.group.rotation.z))
 }
 
-// The same three overlapping circles form the footprint on a flat road or on steps.
+// Overlapping circles form the footprint on a flat road or on steps.
 function closest(v, point) {
-  const dir = carDir(v)
+  const dir = carDir(v),
+    far = reach(v)
   return v.pos
     .clone()
-    .addScaledVector(dir, clamp((point.x - v.pos.x) * dir.x + (point.z - v.pos.z) * dir.z, -1.32, 1.32))
+    .addScaledVector(dir, clamp((point.x - v.pos.x) * dir.x + (point.z - v.pos.z) * dir.z, -far, far))
 }
 
 export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash) {
@@ -503,6 +507,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         if (inCentre(X)) {
           const wall = streets.contact(X, Z, radius, Y)
           if (wall && wall.x * (X - ox) + wall.z * (Z - oz) < 0) normal = V(wall.x, 0, wall.z).normalize()
+          // Trees and lamp posts are as hard as walls.
+          const post = !normal && postAt(X, Z, radius, Y)
+          if (post && post.x * (X - ox) + post.z * (Z - oz) < 0) normal = V(post.x, 0, post.z).normalize()
         } else
           for (const o of obstacles) {
             if (o.down || !near(X, Z, o, radius) || !overlapsHeight(o, Y)) continue
@@ -550,7 +557,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           velocity.multiplyScalar(0.94)
         }
         for (const v of cars) {
-          if (v === car || dist(v.pos, at) > 3.32 || Math.abs(Y - v.pos.y) > 1.65) continue
+          if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(Y - v.pos.y) > 1.65) continue
           const contact = closest(v, at)
           if (dist(at, contact) >= 1.86) continue
           const normal = contact.clone().sub(at).setY(0).normalize()

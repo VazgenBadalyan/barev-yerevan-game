@@ -1,4 +1,5 @@
 import observations from './roofObservations.json' with { type: 'json' }
+import { roofKind, sheetUv } from './tinRoof.js'
 
 // Centimetres relative to the unmodified first point of each OSM part.
 // Source dates, coverage and modelling limits stay in the offline inspector.
@@ -31,13 +32,19 @@ export function surveyedRoof(record, origin, top, f, site = null) {
     const a = tris[k],
       b = tris[k + 1],
       c = tris[k + 2]
-    f.quad(
-      [nodes[a], nodes[b], nodes[c], nodes[c]],
-      flat ? 21 : 25,
-      pigments[k / 3] ?? paint,
-      [tex[a], tex[b], tex[c], tex[c]],
-      0.95,
-    )
+    const tint = pigments[k / 3] ?? paint,
+      kind = flat ? 21 : roofKind(tint)
+    let uv = [tex[a], tex[b], tex[c], tex[c]]
+    if (kind > 42) {
+      // Which way the water runs on this face.
+      const [p, q, r] = [nodes[a], nodes[b], nodes[c]],
+        gx = (q[1] - p[1]) * (r[2] - p[2]) - (r[1] - p[1]) * (q[2] - p[2]),
+        gz = (r[1] - p[1]) * (q[0] - p[0]) - (q[1] - p[1]) * (r[0] - p[0]),
+        l = Math.hypot(gx, gz) || 1,
+        [ox, , oz] = nodes[0]
+      uv = [p, q, r, r].map(([x, , z]) => sheetUv(((x - ox) * gz - (z - oz) * gx) / l, ((x - ox) * gx + (z - oz) * gz) / l))
+    }
+    f.quad([nodes[a], nodes[b], nodes[c], nodes[c]], kind, tint, uv, 0.95)
   }
   // A narrow folded cap covers each hip and ridge. A short parapet
   // continues around the exposed edges of terraces and utility decks.

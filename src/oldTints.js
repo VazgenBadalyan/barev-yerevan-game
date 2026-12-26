@@ -1,0 +1,98 @@
+import { Color } from 'three'
+import { streets } from './streets.js'
+
+// Colours of the hand made fronts. Whole streets had been given the same two or
+// three browns. A street of Yerevan is made of loads of stone from different
+// quarries: pink from Artik, peach, ochre from Ani, cream, grey beige, and here and
+// there a dark one. The colour of the drawing stays half of the answer.
+const stones = [0xdba898, 0xe5dac6, 0xd3b48a, 0xb9ada1, 0xdfb394]
+const dark = [0x6b5f59, 0x5d534e, 0x77665c]
+const cell = 40
+const stir = (n) => {
+  n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d)
+  n = Math.imul(n ^ (n >>> 12), 0x297a2d39)
+  return (n ^ (n >>> 15)) >>> 0
+}
+const blend = (a, b, t) => {
+  const part = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s
+  return part(16) | part(8) | part(0)
+}
+// Which quarry a house belongs to: one that none of its neighbours has, as far as
+// five are enough. Decided once for the whole city, in the order of the map.
+let quarries = null
+function deal() {
+  quarries = new Map()
+  const grid = new Map(),
+    { blocks } = streets
+  for (const b of blocks) {
+    const { pts } = b
+    if (!pts?.length) continue
+    let x = 0,
+      z = 0
+    for (const q of pts) {
+      x += q.x
+      z += q.z
+    }
+    x /= pts.length
+    z /= pts.length
+    const X = Math.floor(x / cell),
+      Z = Math.floor(z / cell),
+      far = [0, 0, 0, 0, 0]
+    for (let i = -1; i < 2; i++)
+      for (let j = -1; j < 2; j++)
+        for (const o of grid.get((X + i) * 8192 + Z + j) ?? []) far[o.n] += 1 / (9 + (o.x - x) ** 2 + (o.z - z) ** 2)
+    let n = stir(b.id | 0) % 5
+    for (let i = 0; i < 5; i++) if (far[i] < far[n]) n = i
+    const key = X * 8192 + Z
+    ;(grid.get(key) ?? grid.set(key, []).get(key)).push({ x, z, n })
+    quarries.set(b.id, n)
+  }
+}
+const walls = new Map()
+// The colour of a house, for the wall close by and for the far city.
+export function streetTint(b, style, tint) {
+  const { id, profile: p, fact } = b
+  if (tint == null || style.historic || style.court || style.util) return tint
+  // The wings of one house on the map are one house.
+  const wing = quarries?.has(id) && walls.get(id)
+  if (wing) return wing
+  let c = tint
+  if (fact?.wall == null && p.wallColor == null && !p.material) {
+    const n = stir(id | 0)
+    if (!quarries && streets.blocks?.length) deal()
+    const bright = ((tint >> 16) & 255) + ((tint >> 8) & 255)
+    // Black tuff: one house in twenty, never a tower, and those that are dark already.
+    if (style.floors < 7 && n % 20 === 0) c = dark[(n >>> 6) % 3]
+    else if (bright > 230) c = blend(tint, stones[quarries?.get(id) ?? n % 5], 0.46 + ((n >>> 9) % 22) / 100)
+  }
+  walls.set(id, c)
+  return c
+}
+export const tintOf = (id) => walls.get(id)
+
+const a = new Color(),
+  b = new Color()
+// What turns the colours of a drawing into those of the house: every stone that is
+// a shade of the old wall becomes the same shade of the new one. Null if there is
+// nothing to do.
+export function repaint(from, hex) {
+  if (hex == null) return null
+  a.copy(from)
+  b.set(hex)
+  if (Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 0.012) return null
+  const fr = a.r || 0.001,
+    fg = a.g || 0.001,
+    fb = a.b || 0.001,
+    { r, g, b: bl } = b
+  return (c) => {
+    const x = c.r / fr,
+      y = c.g / fg,
+      z = c.b / fb,
+      k = (x + y + z) / 3
+    if (k < 0.4 || k > 1.45 || Math.max(Math.abs(x - k), Math.abs(y - k), Math.abs(z - k)) > 0.17 * k) return false
+    c.r = Math.min(1, r * k)
+    c.g = Math.min(1, g * k)
+    c.b = Math.min(1, bl * k)
+    return true
+  }
+}

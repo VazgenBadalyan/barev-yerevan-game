@@ -111,19 +111,6 @@ function bunch(s, [x, y, z], r, n, tones, level, size = 0.45) {
     s.leaves([[u - c, v, t - e], [u + c, v, t + e], [u + c + f, v + 2 * q, t + e + g], [u - c + f, v + 2 * q, t - e + g]], tones[i % tones.length], 4 + (i % 2), level)
   }
 }
-// A shoot with its leaves: a strip of the picture of twigs, narrow at its foot. The whole
-// picture is 0.8 m wide, so that a leaf is about 7 cm long.
-function shoot(s, from, to, width, tone, level) {
-  const [a, b, c] = to.map((v, i) => v - from[i]),
-    turn = noise(to[0] * 5.1 + to[1] * 3.7 + to[2]) * 6.3,
-    // Across the shoot, turned any way around it
-    [u, v, t] = [Math.cos(turn) * b, Math.sin(turn) * c - Math.cos(turn) * a, -Math.sin(turn) * b],
-    l = Math.hypot(u, v, t) || 1,
-    p = (q, k) => q.map((e, i) => e + ([u, v, t][i] / l) * width * k),
-    part = Math.min(1, width / 0.8),
-    cut = (1 - part) * noise(to[0] * 9.7 + to[1])
-  s.leaves([p(from, -0.15), p(from, 0.15), p(to, 0.5), p(to, -0.5)], tone, 'twigs', level, [[cut, 0], [cut + part, 0], [cut + part, 1], [cut, 1]])
-}
 
 // ---- The house ----
 function front(w, kit) {
@@ -551,99 +538,8 @@ function lamp(s, x, y, z, { MIDDLE, NEAR }) {
 }
 
 // ---- Along the kerb ----
-// Three old planes, thick trunks and few leaves. Limbs: [radius below, above, points].
-// The points are where the picture has them, only their depth is a guess.
-// low: young shoots around the head of the trunk, from one height to another, how many.
-const trees = [
-  {
-    x: 7.68,
-    z: 5,
-    low: [3.6, 6, 42],
-    limbs: [
-      [0.31, 0.27, [[0, -0.1, 0], [0.08, 2.2, 0], [0.12, 3.2, 0.02], [0.45, 4.3, 0.05]]],
-      [0.16, 0.03, [[0.4, 4.2, 0.05], [-0.1, 6.4, 0.5], [-0.6, 7.9, 0.8], [-1.3, 10.1, 1], [-1.9, 11.5, 1.1]]],
-      [0.14, 0.03, [[0.3, 4.3, 0], [-0.1, 6.7, -0.5], [-1.4, 8.8, -1], [-2.5, 11.1, -1.1]]],
-      [0.17, 0.03, [[0.5, 4.2, 0.05], [0.7, 6.6, 0.1], [0.85, 8.8, -0.2], [1, 11.6, -0.1]]],
-      [0.14, 0.03, [[0.6, 4.5, 0.05], [1.35, 6.9, -0.3], [1.8, 8, -0.3], [2.1, 9.5, 0.2], [2.5, 11.8, 0.3]]],
-    ],
-  },
-  {
-    x: 15.35,
-    z: 5,
-    low: [4, 5.4, 8],
-    limbs: [
-      [0.32, 0.27, [[0, -0.1, 0], [0.02, 1.9, 0], [0.08, 3.6, 0], [-0.1, 4.9, 0]]],
-      [0.17, 0.03, [[-0.2, 4.8, 0], [-0.75, 6.2, 0.3], [-1.1, 7.4, 0.6], [-1.2, 9, 0.7], [-1.3, 12, 0.6]]],
-      [0.14, 0.03, [[-0.15, 4.8, 0], [-0.55, 6.9, -0.5], [-0.5, 9.1, -0.9], [-0.3, 12.2, -1]]],
-      [0.17, 0.03, [[0, 4.7, 0], [0.5, 7.1, 0.1], [0.8, 8.7, 0.1], [1.1, 10.9, -0.2], [1.5, 12.4, -0.3]]],
-    ],
-  },
-  {
-    x: 21.3,
-    z: 5,
-    low: [4.4, 7, 40],
-    limbs: [
-      [0.31, 0.2, [[0, -0.1, 0], [-0.08, 2, 0], [0.05, 3.8, 0], [0.3, 5.8, 0]]],
-      [0.13, 0.03, [[0.25, 5.7, 0], [-0.55, 7, 0.4], [-1.3, 8.6, 0.7], [-2.1, 10.1, 0.8], [-2.7, 11.5, 0.7]]],
-      [0.13, 0.03, [[0.3, 5.7, 0], [0.45, 7.8, -0.4], [0.7, 9.5, -0.6], [0.9, 12.6, -0.5]]],
-      [0.13, 0.03, [[0.35, 5.6, 0], [1.6, 7.4, 0], [2.9, 9.2, 0.3], [3.8, 11.1, 0.5], [4.3, 12.8, 0.5]]],
-      [0.09, 0.02, [[0.3, 5.5, 0], [-0.7, 6.3, -0.9], [-1.7, 7.4, -1.7], [-2.3, 8.7, -2.1]]],
-    ],
-  },
-]
-const autumn = [0xa8924e, 0xbd9857, 0x8c8a50, 0xb07f4b],
-  bark = 0x443a32,
-  twig = 0x5d4c3f
-function tree(w, { x, z, low, limbs }, levels) {
-  const { MIDDLE, NEAR, CAST, FAR } = levels,
-    s = w.spot(x, z),
-    k = (n) => noise(x * 3.7 + n * 1.9),
-    // A point near p: which way, how far out, how much higher
-    from = (p, turn, out, up) => [p[0] + Math.sin(turn) * out, p[1] + up, p[2] + Math.cos(turn) * out]
-  s.solid({ w: 0.6, d: 0.6, h: 3, name: 'tree' })
-  s.quad([[-0.7, 0.014, 0.6], [0.7, 0.014, 0.6], [0.7, 0.014, -0.7], [-0.7, 0.014, -0.7]], 0x4d3e2f, { kind: 'plaster', level: MIDDLE })
-  for (const [i, [r, top, path]] of limbs.entries()) {
-    const n = path.length - 1,
-      thick = (j) => r + ((top - r) * j) / n
-    for (let j = 1; j <= n; j++) s.limb(path[j - 1], path[j], thick(j - 1), thick(j), { sides: i ? 5 : 9, tone: i ? twig : bark })
-    if (!i) {
-      // Knots where branches were cut
-      for (const [a, y] of [[2.2, 2.9], [3.9, 3.3], [0.6, 3.6], [5.2, 2.4]]) s.limb(from([0, y, 0], a, 0.16, 0), from([0, y, 0], a, 0.34, 0.12), 0.17, 0.1, { sides: 6, tone: bark, level: NEAR })
-      continue
-    }
-    for (let m = 0; m < 9; m++) {
-      const t = 0.16 + m * 0.105,
-        j = Math.min(n - 1, Math.floor(t * n)),
-        a = path[j].map((v, e) => v + (path[j + 1][e] - v) * (t * n - j)),
-        turn = i * 1.7 + m * 2.4 + k(i * 9 + m),
-        end = from(a, turn, 1.7 - 0.7 * t + 0.6 * k(i * 7 + m + 0.4), 0.6 + 0.9 * k(m + i)),
-        half = a.map((v, e) => (v + end[e]) / 2 - (e === 1 ? 0.12 : 0)),
-        tone = autumn[(i + m) % 4],
-        // Below the branches still have their leaves, further up only a few are left.
-        leafy = a[1] < 7.4
-      s.limb(a, half, 0.035, 0.022, { sides: 3, tone: twig, level: MIDDLE })
-      s.limb(half, end, 0.022, 0.008, { sides: 3, tone: twig, level: CAST })
-      for (const [q, [p, d, up]] of [[half, 1.1, 0.75], [half, -0.9, 0.95], [end, 0.5, 0.8], [end, -0.7, 0.6]].entries()) {
-        const tip = from(p, turn + d, 0.65, up)
-        s.limb(p, tip, 0.012, 0.004, { sides: 3, tone: twig, level: NEAR })
-        if (leafy || (q + m) % 2) shoot(s, p, tip, leafy ? 0.5 : 0.26, tone, q % 2 ? NEAR : CAST)
-      }
-      if (leafy || m % 2) shoot(s, half, from(end, turn, 0.2, 0.5), leafy ? 1.1 : 0.5, tone, FAR)
-    }
-  }
-  const [y0, y1, count] = low
-  for (let i = 0; i < count; i++) {
-    const turn = i * 2.4,
-      foot = from([limbs[0][2].at(-1)[0] * 0.6, y0 + ((y1 - y0) * i) / count, 0], turn, 0.2, 0),
-      out = 0.6 + 1.5 * k(i + 0.5),
-      rise = 0.1 + 0.9 * k(i + 0.7),
-      half = from(foot, turn, out * 0.45, rise * 0.7),
-      tip = from(foot, turn + 0.5 * k(i), out, rise)
-    s.limb(foot, half, 0.02, 0.012, { sides: 3, tone: twig, level: NEAR })
-    shoot(s, half, tip, 0.4 + 0.3 * k(i + 0.2), autumn[i % 3], i % 3 ? CAST : MIDDLE)
-    shoot(s, half, from(half, turn - 0.9, out * 0.4, 0.5 * k(i + 0.9)), 0.4, autumn[(i + 1) % 3], NEAR)
-  }
-}
+// Three old planes. The points are where the picture has them, only their depth is a guess.
+const trees = [{ x: 7.68, z: 5, h: 12.4 }, { x: 15.35, z: 5, h: 13 }, { x: 21.3, z: 5, h: 13.4 }]
 // Ivy on a trunk
 function ivy(s, y0, y1, { MIDDLE }) {
   for (let i = 0; i < 16; i++) bunch(s, [Math.sin(i * 2.3) * 0.33, y0 + ((y1 - y0) * i) / 16 + 0.2, Math.cos(i * 2.3) * 0.33], 0.12, 2, [0x4c5d2f, 0x62703a, 0x7f7f40], MIDDLE, 0.26)
@@ -665,7 +561,7 @@ function pickets(w, l, r, z0, z1, { MIDDLE, NEAR }) {
 function kerb(w, kit) {
   const { levels } = kit,
     { MIDDLE, NEAR } = levels
-  for (const q of trees) tree(w, q, levels)
+  for (const q of trees) w.tree(q)
   pickets(w, 14.86, 16.7, 4.1, 5.5, levels)
   pickets(w, 20.45, 22.65, 4.45, 5.6, levels)
   ivy(w.spot(15.35, 5), 0.5, 3.6, levels)

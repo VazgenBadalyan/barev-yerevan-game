@@ -825,93 +825,7 @@ function flowerStand(w, x, z, { MIDDLE, NEAR }) {
 }
 
 // ---- Pavement ----
-// Plane trees stand in a row between the pavement and the kerb, big old ones and young
-// ones. Limbs as [radius below, above, points], leaves as [x, y, z, radius].
-const plane = {
-  limbs: [
-    [0.3, 0.23, [[0, -0.1], [0.08, 2], [-0.05, 4.2]]],
-    [0.2, 0.05, [[-0.05, 4.1], [-0.9, 6.8], [-1.5, 9.8], [-1.4, 13.2]]],
-    [0.19, 0.04, [[-0.05, 4.2], [0.8, 6.6], [1.1, 9.6], [1.7, 12.6]]],
-    [0.1, 0.03, [[0.7, 6.4], [2.2, 7.8], [3.5, 8.9]]],
-    [0.1, 0.03, [[-0.8, 6.6], [-2.4, 7.9], [-3.7, 8.6]]],
-    [0.08, 0.02, [[-0.3, 5], [-1.8, 5.7], [-3.4, 5.9]]],
-    [0.08, 0.02, [[0.4, 5.6], [1.9, 5.9], [3.3, 5.7]]],
-    [0.07, 0.02, [[-1.4, 9.2], [-2.6, 10.8], [-3, 12.2]]],
-    [0.07, 0.02, [[1.1, 9.4], [2.4, 10.9], [2.9, 12]]],
-    [0.06, 0.02, [[0.2, 7], [0.1, 10], [0.2, 13.8]]],
-  ],
-  leaves: [[-1.5, 13.3, 0, 1.3], [0.2, 14, 0.3, 1.25], [1.7, 12.8, -0.2, 1.3], [-3, 12, 0.3, 1.2], [2.9, 11.7, 0.4, 1.25], [-1.1, 11.2, -0.9, 1.3], [0.7, 11.2, 0.9, 1.3], [-2.6, 10.1, -0.4, 1.3], [2.6, 9.8, -0.7, 1.3], [-3.8, 8.7, 0.2, 1.35], [3.7, 8.9, 0.2, 1.35], [-0.2, 9.2, 1.1, 1.25], [-2.2, 7.8, 1, 1.25], [2, 7.7, 0.9, 1.25], [0.5, 8.2, -1.2, 1.25], [-3.5, 6.2, -0.4, 1.3], [3.4, 6.1, -0.3, 1.3], [-1.9, 6, -0.9, 1], [1.8, 6.1, 0.9, 1], [-3, 4.8, 0.3, 0.9], [2.9, 4.6, 0.4, 0.85]],
-}
-const young = {
-  limbs: [
-    [0.09, 0.07, [[0, -0.1], [0.05, 1.4], [0, 2.6]]],
-    [0.06, 0.015, [[0, 2.6], [0.1, 4.2], [0, 6]]],
-    [0.035, 0.01, [[0, 2.5], [-0.7, 3.3], [-1.2, 4.2]]],
-    [0.035, 0.01, [[0.05, 2.8], [0.8, 3.5], [1.3, 4.1]]],
-    [0.025, 0.01, [[0.08, 3.6], [-0.5, 4.6], [-0.7, 5.4]]],
-  ],
-  count: [[22, 0.29], [9, 0.38], [9, 0.48]],
-  leaves: [[0, 6, 0, 0.6], [-0.7, 5.3, 0.1, 0.65], [0.5, 5.2, -0.1, 0.65], [-1.2, 4.2, 0, 0.65], [1.2, 4.1, 0.1, 0.65], [0, 4.4, 0.4, 0.6], [-0.6, 3.4, -0.2, 0.55], [0.7, 3.4, 0.1, 0.55]],
-}
-// The dead young tree before Elen
-const bare = {
-  limbs: [
-    [0.1, 0.07, [[0.1, -0.1], [-0.05, 1.5], [0.15, 2.9]]],
-    [0.05, 0.012, [[0.15, 2.9], [0.4, 4.6], [0.35, 7.2]]],
-    [0.045, 0.012, [[0.1, 2.7], [-0.9, 4], [-1.6, 5.8]]],
-    [0.035, 0.01, [[0.2, 3], [1.2, 3.8], [2.1, 5]]],
-    [0.03, 0.01, [[-0.6, 3.6], [-1.6, 4.1], [-2.3, 4.4]]],
-    [0.03, 0.01, [[0.35, 4.2], [1.1, 5.2], [1.5, 6.4]]],
-    [0.025, 0.01, [[0.3, 3.8], [-0.4, 5], [-0.6, 6.4]]],
-  ],
-  leaves: [],
-}
-const greens = [0x4b5530, 0x606638, 0x7d6f3c]
-function tree(w, x, z, { limbs, leaves, count = [[30, 0.225], [13, 0.3], [17, 0.38]] }, { h = 1, turn = 1, bark = 0x857c6d, white = true, full }, { ALWAYS, MIDDLE, NEAR, CAST, FAR }) {
-  const s = w.spot(x, z),
-    big = limbs[0][0] > 0.2
-  s.solid({ w: big ? 0.62 : 0.3, d: big ? 0.62 : 0.3, h: 2.5, name: 'tree' })
-  const q = big ? 0.8 : 0.5
-  s.quad([[-q, 0.014, q], [q, 0.014, q], [q, 0.014, -q], [-q, 0.014, -q]], 0x4d3e2f, { kind: 'plaster', level: MIDDLE })
-  const at = ([a, b], i, t) => [a * turn * h, b * h, (i ? (noise(i * 3.7 + x) - 0.5) * 3.4 * t ** 1.4 : 0) * h * (big ? 1 : 0.4)]
-  for (const [i, [r, top, path]] of limbs.entries())
-    for (let j = 1; j < path.length; j++) {
-      const n = path.length - 1,
-        [a, b] = [j - 1, j].map((k) => at(path[k], i, k / n)),
-        thick = (k) => (r + ((top - r) * k) / n) * h
-      s.limb(a, b, thick(j - 1), thick(j), { tone: bark, sides: i ? 4 : 8, level: i > 2 ? MIDDLE : ALWAYS })
-      // Bare twigs
-      for (let m = 0; i && m < (leaves.length ? 1 : 3); m++) {
-        const k = (n) => noise(i * 9.1 + j * 4.3 + m * 2.7 + n + x) - 0.5,
-          t = 0.35 + 0.28 * m,
-          o = a.map((v, n) => v + (b[n] - v) * t)
-        s.limb(o, [o[0] + k(1) * 1.7, o[1] + 0.4 + k(2) * 0.7, o[2] + k(3) * 1.6], 0.016, 0.005, { tone: bark, sides: 3, level: NEAR })
-      }
-    }
-  // The foot of the trunk is painted white against insects.
-  const [foot, bend] = limbs[0][2].map((p) => at(p, 0, 0)),
-    r = limbs[0][0] * h + 0.02,
-    k = 1.1 / bend[1]
-  if (white && big) s.limb(foot, [bend[0] * k, 1.1, 0], r, r * 0.95, { tone: 0xc9c5ba, sides: 8, kind: 'plaster', level: MIDDLE })
-  // Loose leaves: many small pictures close by, a few large ones far away.
-  for (const [u, v, d, r0] of leaves)
-    for (const [k, level] of [NEAR, CAST, FAR].entries()) {
-      const [n, size] = (full ?? count)[k],
-        [a, b, c, r] = [u * turn * h, v * h, d * h, r0 * h]
-      for (let i = 0; i < n; i++) {
-        const e = (j) => noise(u * 7 + v * 3 + level * 19 + i * 5.3 + j + x),
-          up = 1 - (2 * i + 1) / n,
-          across = Math.sqrt(1 - up * up),
-          m = r * (0.55 + 0.6 * e(1)),
-          spin = e(3) * 6.3,
-          tilt = (e(4) - 0.5) * 2.2,
-          wide = size * r * (0.8 + 0.45 * e(5)),
-          o = [a + Math.cos(i * 2.4 + e(2)) * across * m, b + up * m * 0.85, c + Math.sin(i * 2.4 + e(2)) * across * m]
-        const p = (g, f) => [o[0] + (Math.cos(spin) * g - Math.sin(spin) * Math.sin(tilt) * f) * wide, o[1] + Math.cos(tilt) * f * wide, o[2] + (Math.sin(spin) * g + Math.cos(spin) * Math.sin(tilt) * f) * wide]
-        s.leaves([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], greens[e(6) > 0.86 ? 2 : up > 0.1 ? 1 : 0], 4 + (i % 2), level, undefined, [a, b - r, c])
-      }
-    }
-}
+// Plane trees stand in a row between the pavement and the kerb, big old ones and young ones.
 // A grey mast with two lamps over the road and a lower one over the pavement
 function mast(w, x, z, { MIDDLE, NEAR }) {
   const s = w.spot(x, z),
@@ -929,20 +843,11 @@ function mast(w, x, z, { MIDDLE, NEAR }) {
     s.quad([[d - 0.09, b - 0.08, f], [d + 0.09, b - 0.08, f], [d + 0.09, b - 0.08, f + 0.45], [d - 0.09, b - 0.08, f + 0.45]], 0xfff0cf, { kind: 'glow', level: NEAR })
   }
 }
-// Each tree: x, which one, size, side of its lean
-export const trees = [
-  [13.4, plane, { h: 1.22, turn: -1, full: [[56, 0.19], [16, 0.3], [19, 0.39]] }],
-  [21.5, bare, { h: 1, white: false, bark: 0x7b746a }],
-  [27.9, young, { h: 1.08 }],
-  [34.4, young, { h: 0.98, turn: -1 }],
-  [41.1, plane, { h: 0.86 }],
-  [48.1, young, { h: 0.95 }],
-  [60.6, plane, { h: 0.74, turn: -1 }],
-  [67.8, plane, { h: 0.95 }],
-]
+// Each tree: x, height
+export const trees = [[13.4, 15], [21.5, 7.4], [27.9, 7], [34.4, 6.4], [41.1, 12.4], [48.1, 6.2], [60.6, 10.8], [67.8, 13.2]]
 const verge = 5.7
 function pavement(w, { from, to }, { levels }) {
-  for (const [x, kind, o] of trees) if (x >= from && x < to) tree(w, x, verge, kind, o, levels)
+  for (const [x, h] of trees) if (x >= from && x < to) w.tree({ x, z: verge, h })
   if (from === 0) {
     mast(w, 17.3, verge + 0.9, levels)
     w.bin({ x: 24.6, z: verge + 0.3, tone: 0x7d4c2e })

@@ -927,75 +927,12 @@ function roofs(kit, { MIDDLE, NEAR }) {
 }
 
 // ---- Pavement ----
-const bark = 0x75675a
-const dry = [0x8a5a3c, 0x7a5236, 0x94704a]
-// A bare tree of February. limbs: paths of points from the foot of the trunk. Branches,
-// twigs and their thin ends grow from them by themselves. Only a few dry leaves are left.
-function tree(w, x, z, { r, limbs, turn = 0, tone = bark, many = 1, twigs = 5 }, { MIDDLE, NEAR, CAST }) {
-  const s = w.spot(x, z, turn),
-    k = (n) => noise(s.seed + n * 1.31)
-  s.solid({ w: 0.4, d: 0.4, h: 2.5, name: 'tree' })
-  if (w.kit.pen.dry) return
-  // A flat sliver is enough for the thinnest ones.
-  const sliver = ([a, b, c], [d, e, f], t, level) => s.quad([[a - t, b, c - t], [a + t, b, c + t], [d, e, f], [d, e, f]], tone, { kind: 'bark', level })
-  const from = (p, turn, up, l) => [p[0] + Math.cos(turn) * l, p[1] + up * l, p[2] + Math.sin(turn) * l]
-  for (const [i, path] of limbs.entries()) {
-    const wide = i ? r * 0.68 : r,
-      t = (n) => wide * (1 - (n / path.length) * (i ? 0.85 : 0.5))
-    for (let j = 1; j < path.length; j++) {
-      const b = path[j]
-      // Each piece begins a little inside the one before, or the bends show a crack.
-      s.limb(path[j - 1].map((v, h) => v - (b[h] - v) * 0.06), b, t(j - 1), t(j), { tone, sides: i ? 5 : 7 })
-      if (!i || j < 2) continue
-      for (let n = 0; n < 3; n++) {
-        const id = i * 31 + j * 7 + n * 3,
-          f = k(id) * 2 + n * 2.1,
-          l = (1 + 1.1 * k(id + 1)) * (1.2 - 0.08 * j),
-          e = from(b, f, 0.45 + 0.6 * k(id + 2), l)
-        s.limb(b, e, t(j) * 0.5, 0.012, { tone, sides: 4, level: n ? MIDDLE : 0 })
-        for (let m = 0; m < twigs; m++) {
-          const c = b.map((v, h) => v + (e[h] - v) * (0.32 + (0.68 * m) / (twigs - 1))),
-            o = f + (m % 2 ? 1 : -1) * (0.5 + 0.7 * k(id + m + 5)),
-            tip = from(c, o, 0.35 + 0.8 * k(id + m + 13), 0.45 + 0.55 * k(id + m + 9))
-          s.limb(c, tip, 0.011, 0.004, { tone, sides: 3, level: m % 2 ? CAST : MIDDLE })
-          for (const g of [0.45, 0.75]) sliver(c.map((v, h) => v + (tip[h] - v) * g), from(tip, o + (g < 0.6 ? 0.9 : -0.8), 0.5, 0.32), 0.005, NEAR)
-          if (k(id + m + 21) > 0.2 * many) continue
-          const q = 0.055,
-            [u, v] = [Math.cos(o) * q, Math.sin(o) * q]
-          s.leaves([[tip[0] - u, tip[1] - 2 * q, tip[2] - v], [tip[0] + u, tip[1] - 2 * q, tip[2] + v], [tip[0] + u, tip[1], tip[2] + v], [tip[0] - u, tip[1], tip[2] - v]], dry[(id + m) % 3], 4, NEAR)
-        }
-      }
-    }
-  }
-}
-// The big one at the crossing, drawn after the picture: it forks at eye height.
-const big = {
-  r: 0.27,
-  twigs: 8,
-  limbs: [
-    [[0, -0.1, 0], [-0.03, 0.8, 0], [0.02, 1.65, 0]],
-    [[0, 1.5, 0], [-0.55, 2.6, 0.1], [-0.8, 3.5, 0.2], [-1.35, 4.6, 0.1], [-2.0, 5.9, -0.3], [-2.9, 7.3, -0.4]],
-    [[0, 1.55, 0], [0.08, 2.4, -0.2], [-0.2, 3.6, -0.5], [-0.1, 4.8, -0.9], [-0.5, 6.3, -1.1], [-0.35, 7.9, -1.4]],
-    [[0.05, 1.6, 0], [0.5, 2.8, 0.2], [0.66, 3.9, 0.4], [0.65, 4.9, 0.8], [1.3, 6.2, 1.2], [1.9, 7.6, 1.5]],
-    [[0.6, 3.6, 0.35], [1.4, 4.7, 0], [2.3, 5.5, -0.2], [3.1, 6.7, -0.5]],
-  ],
-}
-// The ones along Pushkin lean over the street. away: how far
-const leaning = (away, h) => ({
-  r: 0.17,
-  limbs: [
-    [[0, -0.1, 0], [-0.25, 1.3, away * 0.12], [-0.5, 2.5, away * 0.3]],
-    [[-0.5, 2.45, away * 0.3], [-1.0, 3.4, away * 0.5], [-1.5, 4.5, away * 0.7], [-2.1, 5.5, away * 0.9]],
-    [[-0.5, 2.5, away * 0.3], [-0.4, 3.5, away * 0.6], [-0.6, 4.7, away * 0.9], [-0.5, h, away * 1.2]],
-    [[-0.45, 2.4, away * 0.3], [0.3, 3.3, away * 0.3], [1.1, 4.3, away * 0.2], [1.6, 5.4, away * 0.4]],
-  ],
-})
 function pavement(kit, L) {
   const { MIDDLE, NEAR } = L,
     w = chamfer(kit)
   // The corner now stands before the old one.
   w.solid({ x: w.length / 2, z: -0.43, w: 3.3, d: 0.84, h: 4, name: 'corner' })
-  tree(w, 1.0, 6.1, big, L)
+  w.tree({ x: 1, z: 6.1, h: 9, grate: false })
   // A low bed with a stone kerb and a few small shrubs round the tree
   const bed = w.spot(3.9, 6.7, 6)
   for (const [x, z, l, d] of [[0, 0.72, 7.6, 0.18], [0, -0.72, 7.6, 0.14], [-3.72, 0, 0.16, 1.44], [3.72, 0, 0.16, 1.44]]) bed.box({ x, y: -0.05, z: z - d / 2, w: l, h: z > 0.5 ? 0.24 : 0.19, d, tone: z > 0.5 ? 0x4f4c4a : 0x807a74, kind: 'plaster', faces: 'fklrt' })
@@ -1009,7 +946,8 @@ function pavement(kit, L) {
   w.box({ x: 5.25, y: 0, z: 4.68, w: 0.46, h: 0.62, d: 0.44, tone: 0x2a2523, kind: 'wood', faces: 'flrk' })
   w.box({ x: 5.25, y: 0.62, z: 4.64, w: 0.54, h: 0.07, d: 0.52, tone: 0x1f1d1c, level: MIDDLE })
   w.solid({ x: 5.25, z: 4.9, w: 0.5, d: 0.5, h: 0.7, name: 'bin' })
-  tree(w, ...local(w, [-6330.37, 3151.6]), { ...plane(0.75, 7.4), turn: 40 }, L)
+  const [px, pz] = local(w, [-6330.37, 3151.6])
+  w.tree({ x: px, z: pz, h: 8.8 })
   mast(w, L)
 }
 // The grey mast of the trolleybus wires with its boxes. A bundle of cables sags from it
@@ -1045,21 +983,7 @@ function kerbside(kit, L) {
   w.solid({ x: (l + r) / 2, z: 0.55, w: r - l, d: 0.9, h: 0.6, name: 'cellar lid' })
   w.solid({ x: w.u(3.47), z: step + 0.24, w: 1, d: 0.48, h: 1.1, name: 'boards' })
   // More trees like the pale one at the corner, a guess
-  for (const [i, s] of [9.6, 17.6, 25.4].entries()) tree(w, w.u(s), 6.4, plane(0.35 - 0.15 * i, 7.6 + 0.6 * i), L)
-}
-// They lean along the avenue. a: how far, h: height
-function plane(a, h) {
-  return {
-    r: 0.17,
-    tone: 0x9a8b78,
-    many: 0.6,
-    limbs: [
-      [[0, -0.1, 0], [a * 0.5, 1.6, 0], [a * 1.3, 3.2, 0.1]],
-      [[a * 1.3, 3.1, 0.1], [a * 1.4, 4.3, 0.4], [a + 0.3, 5.6, 0.8], [a + 0.7, 6.8, 1.0], [a + 0.6, h, 1.4]],
-      [[a * 1.3, 3.2, 0.1], [a * 2.4, 4.4, -0.2], [a * 3.4, 5.6, -0.5], [a * 4.4, 6.9, -0.6]],
-      [[a * 1.2, 3.0, 0.1], [a - 0.6, 4.2, 0.2], [a - 1.4, 5.3, 0.3], [a - 1.8, 6.6, 0.1]],
-    ],
-  }
+  for (const [i, s] of [9.6, 17.6, 25.4].entries()) w.tree({ x: w.u(s), z: 6.4, h: 8.8 + 0.7 * i })
 }
 // Pushkin: leaning trees behind a clipped hedge with a low iron fence, as by night in the
 // second picture. The way from the street to the doors stays open.
@@ -1082,7 +1006,7 @@ function verge(kit, L) {
     w = front(kit, P, 0, 20),
     u = w.u
   hedges(w, [[6.2, 11.6], [13.4, 17.6]], L)
-  for (const [s, z, away, h] of [[2.2, 5.3, 1.1, 6.6], [4.1, 6.8, 1.3, 6.9], [8.2, 6.7, 1.0, 6.4], [12.6, 6.5, 1.2, 7.0], [17.0, 6.5, 1.0, 6.7]]) tree(w, u(s), z, { ...leaning(away, h), tone: 0x54483f }, L)
+  for (const [s, z, h] of [[2.2, 5.3, 7.2], [4.1, 6.8, 7.6], [8.2, 6.7, 7], [12.6, 6.5, 7.8], [17, 6.5, 7.4]]) w.tree({ x: u(s), z, h, grate: false })
   flowerStall(w, 3.9, 3.5, L)
   // A concrete post with the lamp of the street, a yellow one, and two cabinets behind them
   const m = w.spot(...local(w, postAt))
@@ -1123,5 +1047,5 @@ function flowerStall(w, s, z, { MIDDLE, NEAR }) {
 function vergeEnd(kit, L) {
   const w = front(kit, P, 17, endP)
   hedges(w, [[20.6, 27.4], [35.8, 38], [40, 49.6]], L)
-  for (const [i, s] of [21.6, 26.2, 30.9, 35.4, 40, 44.6, 49.2, 53.6].entries()) tree(w, w.u(s), 6.5, { ...leaning(0.8 + 0.5 * noise(i + 3), 6.3 + 0.9 * noise(i + 8)), turn: (i % 3) * 14 - 14, tone: 0x54483f }, L)
+  for (const [i, s] of [21.6, 26.2, 30.9, 35.4, 40, 44.6, 49.2, 53.6].entries()) w.tree({ x: w.u(s), z: 6.5, h: 7 + noise(i + 8), grate: false })
 }

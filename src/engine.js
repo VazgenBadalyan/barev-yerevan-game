@@ -1,5 +1,4 @@
 import { winter } from './season.js'
-import { frost } from './snowfall.js'
 import { phoneDownloads } from './phoneDownloads.js'
 import { dress, fetchAhead, lateArrivals, placeholder, soles } from './lateArrivals.js'
 import { firstNames } from './firstFiles.js'
@@ -15,6 +14,7 @@ import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
 import * as T from 'three'
+import { air, openAir, wideShadows } from './air.js'
 import './quickGeometry.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
@@ -31,7 +31,7 @@ class CityScene extends T.Scene {
   }
 }
 export const scene = new CityScene()
-export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
+export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 3400)
 export const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
 export const phoneStart = window.phoneStart ?? (phone ? watchPhoneStart(window) : null)
 const recovery = phoneStart?.recovery
@@ -132,8 +132,8 @@ function stoneTexture() {
 export const textures = {},
   models = {},
   mat = {}
-const sun = new T.DirectionalLight(0xffdfa5, 3.8)
-const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
+export const sun = new T.DirectionalLight(0xffffff, 4.3)
+const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1)
 sun.castShadow = true
 sun.shadow.mapSize.set(shadowSize, shadowSize)
 Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, near: 1, far: 260 })
@@ -141,8 +141,27 @@ sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.bias = -0.00012
 sun.shadow.normalBias = 0.033
 scene.add(sun, sun.target, hemi)
+const weather = openAir(renderer, scene)
+weather.set({ morning: 0, noon: 0, evening: 0, winter: 0 })
+// Shadows of the houses beyond the sharp ones. A phone does without them.
+export const wide = phone || recovery ? null : wideShadows(renderer, scene, sun)
 if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera)
-scene.fog = new T.FogExp2(0xdccfca, 0.00297)
+scene.fog = new T.FogExp2(0xb4c8da, 0.0006)
+// Colours of the light, linear. The sun is warm, what the sky sends is blue,
+// and what comes back from the ground is the colour of dust and tuff.
+const linear = (r, g, b) => new T.Color().setRGB(r, g, b)
+const lights = {
+  afternoon: linear(1, 0.85, 0.63),
+  morning: linear(1, 0.85, 0.65),
+  noon: linear(1, 0.94, 0.82),
+  low: linear(1, 0.56, 0.25),
+  moon: linear(0.42, 0.58, 1),
+  sky: linear(0.66, 0.77, 0.94),
+  duskSky: linear(0.56, 0.58, 0.82),
+  nightSky: linear(0.36, 0.46, 0.8),
+  ground: linear(0.66, 0.54, 0.42),
+  nightGround: linear(0.4, 0.38, 0.42),
+}
 export function sunlight(x, y, z) {
   const a = Math.round(x / 5) * 5,
     b = Math.round(z / 5) * 5
@@ -161,18 +180,17 @@ export function sunlight(x, y, z) {
   }
   const k = square ? 1.96 : 1
   sun.target.position.set(a, y, b)
-  const { morning, noon } = daylight
-  sun.position.set(
-    a + (-76 + 166 * morning + 58 * noon) * k,
-    y + (87 - 17 * morning + 26 * noon) * k,
-    b + (53 - 31 * morning - 9 * noon) * k,
-  )
-  const blend = evening.value
-  sun.intensity = 3.8 - 3.29 * blend - winter.value * (1 - blend) * 0.86
-  sun.color.setHex(0xffdfa5).lerp(morningSun, morning).lerp(noonSun, noon).lerp(nightSun, blend)
-  hemi.intensity = 1.55 + 0.035 * blend + winter.value * 0.26
-  hemi.color.setHex(0xc5dfff).lerp(nightSky, blend)
-  scene.environmentIntensity = 0.38 - 0.085 * blend
+  const blend = evening.value,
+    { morning, noon } = daylight
+  const day = weather.set({ morning, noon, evening: blend, winter: winter.value })
+  sun.position.set(a + air.sun.x * 126 * k, y + air.sun.y * 126 * k, b + air.sun.z * 126 * k)
+  sun.intensity = 4.3 * day.sun * (1 - 0.2 * winter.value) + 0.55 * day.moon
+  sun.color.copy(lights.afternoon).lerp(lights.morning, morning).lerp(lights.noon, noon).lerp(lights.low, day.low)
+  if (day.moon) sun.color.copy(lights.moon)
+  hemi.intensity = 1.05 - 0.1 * blend + winter.value * 0.26
+  hemi.color.copy(lights.sky).lerp(lights.duskSky, day.low).lerp(lights.nightSky, day.moon)
+  hemi.groundColor.copy(lights.ground).lerp(lights.nightGround, blend)
+  scene.environmentIntensity = 0.4
   if (blend > 0 && y >= -0.15) {
     const glow = blend * terraceGlow(x, z)
     hemi.color.lerp(indoorWhite, 0.83 * glow)
@@ -190,10 +208,7 @@ export function sunlight(x, y, z) {
     hemi.intensity += 0.59 * warmth
     scene.environmentIntensity += 0.11 * warmth
   }
-  scene.backgroundIntensity = winter.value
-    ? 0.84 * (1 - blend) ** 2 + 0.067
-    : 1.18 * (1 - blend) + 0.054 * blend
-  scene.fog.color.setHex(winter.value ? 0xd7e2f2 : 0xdccfca).lerp(winter.value ? snowyFog : nightFog, blend)
+  scene.fog.color.setRGB(air.haze.x, air.haze.y, air.haze.z, T.SRGBColorSpace)
   if (y < -0.66 && z > 3093 && z < 3523 && x > -6060 && x < -5996) {
     const k = Math.min(1, (-y - 0.66) * 0.53)
     hemi.intensity += k * (2.09 - hemi.intensity)
@@ -201,32 +216,19 @@ export function sunlight(x, y, z) {
     sun.intensity += k * (0.62 - sun.intensity)
   }
   mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
+  weather.tick(performance.now() / 1000)
+  wide?.update(sun.target.position)
 }
-const snowyFog = new T.Color(0x445574),
-  morningSun = new T.Color(0xffecd8),
-  noonSun = new T.Color(0xfff7ed)
 const indoorWhite = new T.Color(0xfff2e8)
-const nightFog = new T.Color(0x273752),
-  nightSun = new T.Color(0x92b3f0),
-  nightSky = new T.Color(0xc2d2ef)
 export const faces = [23, 40, 30, 12, 15, 43, 41, 20, 21, 34].map((n) => 'local-' + n)
-export const autos = [
-  'electric-gt',
-  'family-sedan2',
-  'hatchback1',
-  'electric-gt2',
-  'suv2',
-  'suv',
-  'electric-gt1',
-]
-// The close view uses full panels and windows even for a parked traffic car.
-export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6]]
-export const trees = ['plane-tree1', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
+// The red car of the story, close by and from further away. carFleet.js draws
+// all other cars, foliage.js draws the trees.
+export const autos = ['electric-gt', 'electric-gt2']
 // Nothing here is in the first view on Republic Square. A phone gets it after
 // the city has opened, in the order people come across it.
 const lean = phone && !!window.phoneTextures && !window.bundleFiles
 const late = lean
-  ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'family-sedan1', 'suv', 'electric-gt1', 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
+  ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
   : []
 const expected = new Map(late.map((name) => [name, []]))
 // Hands over a model: right away, or as soon as it is here.
@@ -263,7 +265,7 @@ export function twin(texture) {
 // Called once people are in the city.
 export async function sharpen() {
   if (!small.length) return 0
-  const order = ['aram', 'concrete_pavement_02', 'concrete_pavement_02_n', ...faces, ...closeAutos, ...trees]
+  const order = ['aram', 'concrete_pavement_02', 'concrete_pavement_02_n', ...faces, ...autos]
   const rank = ({ name }) => order.indexOf(name) + 1 || order.length + 1
   const basis = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer).setWorkerLimit(1)
   try {
@@ -302,7 +304,7 @@ export async function load(progress) {
   const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)
   const tex = new T.TextureLoader(manager)
   // The browser unpacks these pictures beside the game, already turned the way
-  // the graphics card wants them. Signs copy parts of the other three, so those
+  // the graphics card wants them. Signs copy parts of the other two, so those
   // stay ordinary pictures. Older Safari and Firefox do not turn them.
   const version = (name) => Number(navigator.userAgent.match(name)?.[1] ?? Infinity)
   const aside =
@@ -313,7 +315,7 @@ export async function load(progress) {
           colorSpaceConversion: 'none',
         })
       : null
-  const copied = ['shops', 'dining', 'ararat']
+  const copied = ['dining', 'ararat']
   async function picture(name, path, ordinary = copied.includes(name)) {
     if (!aside || ordinary) return tex.loadAsync(path)
     const t = new T.Texture(await aside.loadAsync(path))
@@ -329,11 +331,8 @@ export async function load(progress) {
     return t
   }
   const files = [
-    'sky',
-    'yerevantsis',
     'tuff',
     'republic',
-    'shops',
     'dining',
     ...(import.meta.env.HOST_PORTRAIT ? ['armen'] : []),
     'ararat',
@@ -347,22 +346,18 @@ export async function load(progress) {
   ]
   const glbs = [
     'aram',
-    ...trees,
-    ...new Set([...autos, ...closeAutos]),
+    ...autos,
     ...faces,
     'reindeer',
     'roe-deer',
     'wildflower-patch',
     'babajanyan',
-    // A phone shows the plainer of the two planes for both.
-  ].filter((name) => !expected.has(name) && !(lean && name === trees[0]))
+  ].filter((name) => !expected.has(name))
   const early = new Set(firstNames)
   const settings = (t, name) => {
     if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
-    if (name !== 'sky') {
-      t.anisotropy = phone ? 2 : 8
-      t.wrapS = t.wrapT = T.RepeatWrapping
-    }
+    t.anisotropy = phone ? 2 : 8
+    t.wrapS = t.wrapT = T.RepeatWrapping
     return t
   }
   // The walls and pavements already get their texture. Its picture follows.
@@ -390,7 +385,7 @@ export async function load(progress) {
     }
   })
   for (const name of files) {
-    const png = ['yerevantsis', 'tuff', 'republic', 'shops', 'dining', 'armen'].includes(name)
+    const png = ['tuff', 'republic', 'dining', 'armen'].includes(name)
     const path = './textures/' + name + (png ? '.png' : '.jpg')
     jobs.push({
       path, name,
@@ -457,7 +452,6 @@ export async function load(progress) {
     })
     rest = download()
     await Promise.race([buildable, rest])
-    models[trees[0]] = models[trees[1]]
     for (const name of late) if (soles[name]) models[name] = { scene: new T.Group().add(placeholder(name, figure('aram'))), animations: [] }
     const others = late.map((name) => {
       const path = './models/' + name + '.glb'
@@ -475,21 +469,10 @@ export async function load(progress) {
     if (!recovery) rest.then(() => fetchAhead(others), () => {})
     bringLate = () => lateArrivals(others).finally(() => basis.dispose())
   } else await download()
-  const leaves = new Set()
-  for (const tree of trees) models[tree].scene.traverse((o) => {
-    if (o.isMesh) leaves.add(o.material)
-  })
-  leaves.forEach(frost)
   // The cinema draws the panorama on a sign, long after it was exchanged.
   textures.panorama = textures.ararat.image
-  const sky = textures.sky
-  sky.mapping = T.EquirectangularReflectionMapping
-  scene.environment = sky
-  scene.environmentIntensity = 0.38
-  scene.background = sky
-  scene.backgroundIntensity = 1.18
-  scene.backgroundRotation.y = 1.2
-  scene.environmentRotation.y = 1.2
+  // Rooms with windows are lit by the sky of a clear afternoon.
+  textures.sky = weather.daylight
   textures.stone = stoneTexture()
   textures.stone.wrapS = textures.stone.wrapT = T.RepeatWrapping
   const paving = textures.concrete_pavement_02
@@ -513,7 +496,7 @@ export async function load(progress) {
     bronze: std(0x49382f, { roughness: 0.32, metalness: 0.64 }),
     glass: std(0x394856, { roughness: 0.17, metalness: 0.5 }),
     bulb: flat(0xfff0c6),
-    water: std(0x25b7c2, { roughness: 0.18, metalness: 0.26 }),
+    water: std(0x3c8285, { roughness: 0.18, metalness: 0.26 }),
   })
   mat.flowerBed.onBeforeCompile = (s) => {
     s.uniforms.winter = winter
@@ -662,30 +645,14 @@ export function mesh(g, m, x = 0, y = 0, z = 0, shadows = true, parent = scene) 
   return obj
 }
 export const vegetation = []
+// Single trees at the sights. streetTrees.js draws them together with those of
+// the streets. What comes back only marks the place, and may be moved or stretched.
+export const planted = []
 export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = true) {
-  const master = models[trees[type]].scene
-  if (!master.userData.ht) {
-    master.userData.ht = new T.Box3().setFromObject(master).getSize(V()).y
-    master.traverse((o) => {
-      if (o.isMesh && o.material.alphaTest) {
-        o.material.side = T.DoubleSide
-        o.material.alphaTest = 0.4
-        o.material.color.setRGB(1.26, 1.19, 1.06)
-      }
-    })
-  }
-  let scale = h / master.userData.ht
-  const inst = master.clone()
+  const inst = new T.Object3D()
   inst.position.set(x, y, z)
   inst.rotation.y = angle
-  inst.scale.setScalar(scale)
-  inst.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true
-      o.receiveShadow = true
-      if (o.name.includes('autumn')) o.visible = false
-    }
-  })
+  planted.push({ inst, h, type })
   scene.add(inst)
   vegetation.push(inst)
   if (y < 2) shade(x, y, z, 4, 4)

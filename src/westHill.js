@@ -1,3 +1,5 @@
+import { mother, square } from './sighthillsMotherSquare.js'
+import { graves } from './sighthillsMemorialPlan.js'
 import { valley, nearBridge, kievyan, bridgeWalls, onKievyan } from './kievyanPlan.js'
 import { frame } from './sites.js'
 export const at = (x, z) => ({ x: x - 6000, z: z + 3000 })
@@ -79,6 +81,8 @@ export const memoryWalls = [
   volume(0, 0, 4.27, 4.27, 1),
   volume(-47.9, 13.91, 4.21, 3.39, 44),
   volume(-81.71, -17.83, 100, 1.83, 3.36, 0.051),
+  // Nobody walks over the five graves in front of the wall.
+  ...graves.map(([x, z]) => volume(x, z, 3.5, 1.6, 1, 0.051)),
 ]
 // Orient one gap west, towards the central path and the museum.
 for (let i = 0; i < 12; i++) {
@@ -138,6 +142,8 @@ export function westOpen(x, z) {
   const a = at(x, z)
   const h = hamalir.local(a.x, a.z)
   if (Math.hypot(h.x, h.z) < 128 || (Math.abs(h.x) < 26 && h.z > 104 && h.z < 298)) return true
+  // The striped walk behind the hall.
+  if (Math.abs(h.x) < 21.6 && h.z > -198 && h.z < -110) return true
   const d = dalma.local(a.x, a.z)
   if (Math.abs(d.x) < 114 && d.z > -121 && d.z < 74) return true
   if (x > -2350 && x < -2036 && z > -117 && z < -6) return true
@@ -146,6 +152,13 @@ export function westOpen(x, z) {
     Math.hypot(Math.max(0, Math.abs(p.x) - 47.3), p.z) < 99 || (Math.abs(p.x) < 14 && p.z > 70 && p.z < 131)
   )
 }
+
+export const slopePaths = [
+  [[-17, 128], [-25.5, 118], [-29.2, 95.8], [-35.1, 85], [-46.2, 70.3]],
+  [[-2.3, 115.5], [-3.1, 100.2], [-3.2, 97.4], [-5, 61.6], [12.6, 62.2], [13.6, 97.3], [13.8, 102.1], [-2.3, 115.5]],
+  [[-3.3, 93.8], [13.5, 93.3]],
+  [[1.1, 52.3], [1.2, 61.8]],
+]
 
 export function westPaving(c, x, z, margin) {
   function paint(site, reach, fn) {
@@ -159,9 +172,9 @@ export function westPaving(c, x, z, margin) {
   paint(hamalir, 310, () => {
     c.beginPath()
     c.arc(0, 0, 115.9, 0, 2 * Math.PI)
-    c.fillStyle = '#b6a894'
+    c.fillStyle = '#96928a'
     c.fill()
-    c.fillStyle = '#8d9956'
+    c.fillStyle = '#5a9c84'
     for (let s of [-1, 1]) {
       c.beginPath()
       c.moveTo(75 * s, -54)
@@ -169,27 +182,60 @@ export function westPaving(c, x, z, margin) {
       c.quadraticCurveTo(s * 144, 0, 75 * s, -54)
       c.fill()
     }
-    c.fillStyle = '#c7bba9'
+    c.fillStyle = '#96928a'
     c.fillRect(-20.8, 101, 41.6, 192)
-    c.fillStyle = '#928270'
+    c.fillStyle = '#7d7a74'
     for (let i = 0; i < 8; i++) c.fillRect(-37, 80 + i * 4.89, 74, 0.175)
+    // Behind the hall wavy pavers lie in rose and grey stripes down to the park.
+    c.fillStyle = '#96928a'
+    c.fillRect(-21.4, -197, 41.6, 76)
+    c.fillStyle = '#9b8b84'
+    for (let i = 0; i < 7; i++) c.fillRect(-19.6 + i * 5.9, -195, 2.9, 72)
+    c.fillStyle = '#7d7a74'
+    for (const [u, v, w, d] of [[-12.6, -174, 25, 0.5], [-12.6, -146, 25, 0.5], [-12.6, -174, 0.5, 28], [11.9, -174, 0.5, 28]]) c.fillRect(u, v, w, d)
   })
-  paint(memory, 164, () => {
-    c.fillStyle = '#729055'
-    c.fillRect(-146, -17, 134, 40)
-    c.fillStyle = '#bcb5aa'
-    c.fillRect(-155, -13, 159, 14.6)
-    c.fillRect(-138, -22, 103, 6)
+  // The slabs themselves are a mesh, see sighthillsMemorialPlan.js. The ground
+  // below only has to know where no grass grows. The lawns are watered.
+  const area = (tint, pts) => {
+    c.fillStyle = tint
     c.beginPath()
-    c.arc(0, 0, 33.1, 0, 2 * Math.PI)
+    for (const [u, v] of pts) c.lineTo(u, v)
     c.fill()
-    c.fillRect(-56, 7, 49, 14)
-    c.fillStyle = '#8d8881'
-    for (let i = 0; i < 45; i++) c.fillRect(-150 + i * 3.25, -12.85, 0.079, 14.42)
-    for (let i = 0; i < 60; i++) {
-      c.rotate(Math.PI / 30)
-      c.fillRect(-0.056, 15, 0.112, 17.8)
+  }
+  paint(memory, 190, () => {
+    area('#5a9c84', [[-176, -1.5], [-175.6, -6.4], [-61.5, -1.5], [-62.3, 22.6], [-14.4, 24], [-14.3, 30.9], [-135.8, 25.2], [-135.6, 18.8], [-163.7, 17.8], [-163.5, 13.7], [-170.6, 13.4], [-170.3, 5.8]])
+    area('#5a9c84', [[-174.8, -14.8], [-61.3, -9.5], [-60.6, -30.1], [5.8, -28], [33.6, -32.4], [32.8, -7.7], [36.3, 3.5], [35.6, 32], [8, 31], [8, 26], [26, 26], [26, -27], [-3.9, -28.3], [-3.6, -34.8], [-173.5, -42.4]])
+    area('#96928a', [[-61.5, 22.9], [24.8, 25.6], [26.4, -27.2], [-59.8, -29.9]])
+    area('#96928a', [[-61.7, -1.7], [-60.7, -9.4], [-174.8, -14.6], [-175.6, -6.6]])
+    area('#96928a', [[-3.8, -28], [5.7, -27.7], [5.5, -35.3], [-3.7, -35.3]])
+    area('#96928a', [[-14.1, 24], [8.2, 24.7], [8, 32.2], [-14.1, 31.4]])
+    area('#5a9c84', [[-53.9, 8.9], [-42.5, 9.3], [-42.9, 20.7], [-54.3, 20.3]])
+  })
+  // Mother Armenia stands on a level square. The slope below it is a lawn.
+  paint(mother, 130, () => {
+    area('#96928a', [[-48, -8], [-47.5, 30], [-26, 55], [-14, 50.5], [18, 49.5], [38, 52], [53.5, 32], [53.5, -7], [37, -7], [28, -27], [-27, -27], [-36, -9]])
+    for (const bed of [
+      [[-27, 56], [-14, 50.5], [18, 49.5], [30, 57], [24, 78], [30, 104], [-34, 104], [-30, 78]],
+      [[-13, 34.4], [-6.6, 34.4], [-6.6, 46.8], [-12, 47.6]],
+      [[7, 34], [18.6, 33.4], [30, 44.5], [22.6, 46.4], [7, 46.8]],
+      // Beds of the map between the paths.
+      [[41.6, 41.7], [52.6, 30.3], [52.4, 6.9], [38.4, 7.1], [38.3, 29.1], [33.7, 33.9]],
+      [[37.5, 45.7], [39.5, 43.5], [31.6, 35.9], [29.5, 38]],
+      [[-26.8, 50.9], [-19.7, 43.2], [-22.2, 41], [-29.2, 48.7]],
+      [[-31.6, 46.5], [-24.6, 38.8], [-27.1, 36.7], [-33.9, 44.3]],
+      [[-47.2, 31.7], [-36.4, 42], [-29.5, 34.5], [-34.6, 30.1], [-36.1, 8.4], [-47.5, 9.9]],
+    ]) area('#5a9c84', bed)
+    // The footpaths of the map run over the lawn of the slope.
+    c.strokeStyle = '#96928a'
+    c.lineWidth = 2.2
+    c.lineJoin = 'round'
+    for (const way of slopePaths) {
+      c.beginPath()
+      for (const [u, v] of way) c.lineTo(u, v)
+      c.stroke()
     }
+    area('#96928a', square.outline)
+    area('#96928a', [[-6.2, 37], [6.4, 37], [6.4, 45.4], [2.6, 45.4], [2.8, 54], [-2.4, 54], [-2.2, 45.4], [-6.2, 45.4]])
   })
   paint(dalma, 154, () => {
     c.fillStyle = '#777470'
@@ -205,12 +251,12 @@ export function westPaving(c, x, z, margin) {
   })
   paint(bowl, 170, () => {
     c.lineWidth = 190
-    c.strokeStyle = '#a19c90'
+    c.strokeStyle = '#8a857c'
     c.beginPath()
     c.moveTo(-47, 0)
     c.lineTo(47, 0)
     c.stroke()
-    c.fillStyle = '#baab96'
+    c.fillStyle = '#96928a'
     c.fillRect(-11, 90, 22, 40)
   })
 }

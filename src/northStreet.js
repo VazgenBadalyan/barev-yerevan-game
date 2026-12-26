@@ -18,59 +18,56 @@ import {
   tree,
   arrival,
 } from './engine.js'
-import { streets } from './streets.js'
+import { size, streets } from './streets.js'
+import { kinds } from './treeShapes.js'
+import { keys } from './groundCover.js'
+import { avenueFloor, forum } from './sightcentrePlan.js'
+import { pavingMesh } from './sightcentrePaving.js'
 
+const stones = '#aaa49f'
+// Walks of the park around the Opera and the lake: small grey pavers.
+let walks
+function parkWalks() {
+  if (walks) return walks
+  const seen = new Set()
+  const o = point(0, 0), i = Math.floor(o.x / size), j = Math.floor(o.z / size)
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 1; b++)
+    for (const f of streets.features(i + a, j + b)) if (f.type === 'path' && f.pts.some((q) => Math.hypot(q.x - o.x, q.z - o.z + 60) < 190)) seen.add(f)
+  return (walks = [...seen])
+}
 // Draw in the avenue's own frame before painting the drivable cross streets.
 export function paveNorth(c) {
   const zero = point(0, 0)
   c.save()
+  c.strokeStyle = keys.wave
+  for (const f of parkWalks()) {
+    c.beginPath()
+    for (const q of f.pts) c.lineTo(q.x, q.z)
+    c.lineWidth = f.w
+    c.stroke()
+  }
   c.translate(zero.x, zero.z)
   c.rotate(angle)
-  c.fillStyle = '#b5aba2'
+  // Pale slabs with a breath of rose. The rows of stones, the dark red strips
+  // and the paint of the crossings are drawn by sightcentrePlan.js on top of this.
+  c.fillStyle = stones
   c.fillRect(-13.8, 72, 27.6, 478)
   for (const [x, z, w, h] of [
     [-22, 195, 49, 42],
     [-15, 256, 38, 142],
     [12, 295, 32, 42],
     [-14, 436, 29, 96],
-    [-5.9, 0, 12, 83],
+    // The entrance to Europe Square opens into the eastern building.
+    [11.9, 298, 19, 38.6],
+    [30.9, 309, 12.7, 20],
   ]) {
     c.fillRect(x, z, w, h)
   }
-  for (let j = 0; j < 170; j++) {
-    const z = 76 + j * 2.79
-    c.fillStyle = j % 2 ? '#b4a699' : '#bbada1'
-    c.fillRect(-11.8, z, 23.6, 2.77)
-    for (const k of [-1, 1]) {
-      c.fillStyle = j % 4 ? '#ab9b90' : '#9f9186'
-      c.fillRect(k * 9.29 - 2.14, z, 4.28, 2.75)
-      c.fillStyle = j % 2 ? '#8b7a6b' : '#8e7d70'
-      c.fillRect(k * 7.12 - 0.135, z, 0.27, 2.8)
-      c.fillStyle = '#dbcebb'
-      c.fillRect(k * 6.81 - 0.051, z, 0.102, 2.78)
-      c.fillRect(k * 11.59 - 0.124, z, 0.248, 2.79)
-    }
-    c.fillStyle = j % 4 === 0 ? '#7d7068' : '#d2c4b4'
-    c.fillRect(-11.8, z, 23.6, j % 4 === 0 ? 0.17 : 0.074)
-  }
-  // The entrance to Europe Square opens into the eastern building.
-  c.fillStyle = '#baa995'
-  c.fillRect(11.9, 298, 19, 38.6)
-  c.fillStyle = '#cbbba6'
-  c.fillRect(30.9, 309, 12.7, 20)
-  for (const [x, z, r] of [
-    [22, 318, 8.3],
-    [1.37, 525, 4.36],
-    [0, -21, 30.7],
-  ]) {
-    for (let i = 0; i < 4; i++) {
-      c.beginPath()
-      c.arc(x, z, r - i * 0.41, 0, TAU)
-      c.strokeStyle = i % 2 ? '#796e66' : '#d7ccb9'
-      c.lineWidth = 0.234
-      c.stroke()
-    }
-  }
+  c.beginPath()
+  for (const [x, z] of forum) c.lineTo(x, z)
+  c.closePath()
+  c.fillStyle = '#98958f'
+  c.fill()
   c.restore()
 }
 export const shopHoles = galleries
@@ -94,10 +91,6 @@ export function northCrossings(c) {
     c.rotate(a)
     c.fillStyle = '#686b72'
     c.fillRect(-5.3, -w / 2, 10.6, w)
-    c.fillStyle = '#f0e9d8'
-    for (let j = -w / 2 + 0.26; j < w / 2 - 0.21; j += 0.93) c.fillRect(-4.2, j, 8.4, 0.438)
-    c.fillStyle = '#d2b258'
-    for (const k of [-1, 1]) c.fillRect(4.43 * k, -w / 2, 0.16, w)
     c.restore()
   }
   c.restore()
@@ -164,14 +157,15 @@ function light(x, z, ring) {
 }
 function planter(x, z, i, patches) {
   const q = point(x, z)
-  slab(0x8a6856, x, 0.192, z, 1.31, 0.38, 3.81)
-  slab(0xc6ad8f, x, 0.45, z, 1.43, 0.14, 3.92)
+  // Red granite around the beds.
+  slab(0x6b4138, x, 0.192, z, 1.31, 0.38, 3.81)
+  slab(0x7b4c41, x, 0.45, z, 1.43, 0.14, 3.92)
   slab(0x4d372b, x, 0.531, z, 1.21, 0.054, 3.78)
   for (const sign of [-1, 1]) {
     const p = point(x, z + sign * 0.862)
     patches.push([p, sign])
   }
-  if (i % 2) tree(q.x, 0.51, q.z, 3.42 + (i % 3) * 0.25, 1, i * 1.37)
+  if (i % 2) tree(q.x, 0.51, q.z, 3.2 + (i % 3) * 0.35, i % 4 === 1 ? kinds.spruce : kinds.young, i * 1.37)
   shade(q.x, 0.002, q.z, 2.64, 4.49, -angle)
 }
 function flowers(patches) {
@@ -217,6 +211,7 @@ function seat(x, z) {
   shade(p.x, 0.002, p.z, 1.51, 3.07, -angle)
 }
 export function promenadeStreet() {
+  pavingMesh('Stone floor of Northern Avenue', avenueFloor(crossings))
   const glass = std(0xb4d3d8, {
     roughness: 0.078,
     metalness: 0.34,

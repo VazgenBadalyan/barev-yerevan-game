@@ -31,7 +31,7 @@ test('Plans for the two southern roads match each footprint and retain mapped he
     2667,
   )
   const source = new Map(data.blocks.map(([id, h, c]) => [prospectKey(id, c), h]))
-  for (const { id, h, profile: p, pts } of plots) {
+  for (const { id, h, profile: p, pts, fact } of plots) {
     const key = prospectKey(id, [Math.round((pts[0].x + 6000) * 10), Math.round((pts[0].z - 3000) * 10)])
     assert.ok(keys.delete(key), key)
     const q = p.prospect
@@ -39,8 +39,9 @@ test('Plans for the two southern roads match each footprint and retain mapped he
     assert.equal(q.front, designs[key][4])
     assert.ok(q.sides.every((s) => /^[wpltegbav-]*$/.test(s)))
     assert.ok(q.floors > 0 && q.front >= 0 && q.front < pts.length)
-    if (p.floors) assert.equal(q.floors, p.floors)
-    if (p.measured) assert.equal(h, source.get(key))
+    // The table was measured from the air. A fact from a photo (src/houseFacts) knows better.
+    if (p.floors) assert.equal(fact?.floors ?? q.floors, p.floors)
+    if (p.measured) assert.equal(h, fact?.height ?? source.get(key))
   }
   assert.equal(keys.size, 0)
 })

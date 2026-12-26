@@ -1,3 +1,4 @@
+import { roofKind, sheetUv } from './tinRoof.js'
 import edges from './noragyughEdges.json' with { type: 'json' }
 // Keys include the first surveyed vertex because the OSM importer splits some IDs.
 export function edgeCode(id, x, z) {
@@ -248,7 +249,8 @@ export function sheetRoof(b, q, top, triangles, f) {
   if (hi - lo < 1.38) return
   const ridge = (hi + lo) / 2
   const rise = Math.min(2.56, (hi - lo) * (q.slope ?? 0.194))
-  const eaves = top + 0.053
+  const eaves = top + 0.053,
+    kind = roofKind(q.roof)
   if (q.shape === 'hip' && points.length === 4) {
     // The compiler limits hips to convex quadrilaterals. Join the
     // midpoints of the two end walls, setting the ridge back at each end.
@@ -268,9 +270,9 @@ export function sheetRoof(b, q, top, triangles, f) {
     ].entries()) {
       f.quad(
         face.map((p, j) => [p.x, j < 2 ? eaves : eaves + rise, p.z]),
-        25,
+        kind,
         q.roof,
-        face.map((p) => [p.u / 6, p.v / 4]),
+        face.map((p) => (kind > 42 ? sheetUv(...(i % 2 ? [p.v, p.u] : [p.u, p.v])) : [p.u / 6, p.v / 4])),
         [0.98, 0.88, 0.8, 0.91][i],
       )
     }
@@ -296,9 +298,9 @@ export function sheetRoof(b, q, top, triangles, f) {
       if (poly.length === 3) poly.push(poly[2])
       f.quad(
         poly.map((p) => [p.x, height(p), p.z]),
-        25,
+        kind,
         q.roof,
-        poly.map((p) => [p.u / 6, p.v / 4]),
+        poly.map((p) => (kind > 42 ? sheetUv(p.u, p.v) : [p.u / 6, p.v / 4])),
         s === 1 ? 0.82 : 1,
       )
     }

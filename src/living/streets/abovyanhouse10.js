@@ -367,7 +367,7 @@ function porch(w, x, kit) {
     [wide, back, deep, top] = [0.95, 0.24, 0.55, 3.88],
     n = 8
   w.solid({ x, z: 0.4, w: 2.2, d: 0.8, h: 4, name: 'porch' })
-  kit.doors.push({ ...w.at(x, 1.35), name: 'glass porch' })
+  kit.doors.push({ ...w.at(x, 1.35), nx: -w.sin, nz: w.cos, name: 'glass porch' })
   if (kit.pen.dry) return
   for (const s of [-1, 1]) w.box({ x: x + s * (wide + 0.1), y: 0, w: 0.2, h: 4.06, d: back + 0.06, tone: 0x3d3a37, kind: 'metal', faces: 'flrt' })
   const at = (i, r = 0) => {

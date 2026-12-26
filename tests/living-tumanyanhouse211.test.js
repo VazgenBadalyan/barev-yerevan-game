@@ -197,16 +197,12 @@ test('Everything on the pavement stays off the road and out of the houses', () =
         assert.ok(!net.solid(p.x, p.z), q.living + ' reaches into a house')
       }
 })
-test('The trees are whole and thinly leaved', () => {
-  const bark = faces(kerb.kit.pen.stone).filter((p) => p.kind === 9),
-    green = faces(kerb.kit.pen.leaf)
-  for (const x of [7.68, 15.35, 21.3])
-    for (let y = 0; y < 10; y += 0.1) assert.ok(bark.some((p) => Math.abs(p[0][0] - x) < 3 && covers(p, 1, y)), 'The tree at x ' + x + ' is cut at ' + y.toFixed(1))
-  const points = bark.flat()
-  for (const p of green.filter((p) => span(p, 1)[0] > 4)) {
-    const [x, y, z] = [0, 1, 2].map((i) => p.reduce((n, c) => n + c[i] / 4, 0))
-    assert.ok(points.some((c) => Math.hypot(c[0] - x, c[1] - y, c[2] - z) < 1.3), 'Leaves float at x ' + x.toFixed(1) + ', y ' + y.toFixed(1))
-    assert.ok(z > 0.3 || y > 9.7, 'Leaves grow into the wall at x ' + x.toFixed(1) + ', y ' + y.toFixed(1))
+test('Three tall trees of the city grow at the kerb, clear of the wall', () => {
+  assert.equal(stretch.trees.length, 3)
+  for (const [x, z, h, kind] of stretch.trees) {
+    assert.equal(kind, 1)
+    assert.ok(h > 12 && h < 14)
+    assert.ok(!net.contact(x, z, 4.2), 'A crown reaches into a house')
   }
 })
 test('It looks the same each time and stays cheap', () => {

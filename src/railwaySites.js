@@ -320,6 +320,23 @@ export function underpasses(build, stone) {
       )
       for (let i = 0; i < 6; i++)
         f.box(0xe9cb8e, 0, 3.863 - i * 0.317, 0.106, 0.316 / (1 + i * 0.417), 0.049, 0.073)
+      // The back and the ends stand on the pavement of Saryan Street: the same stone, a
+      // darker foot, and on the back a walled up arch as wide as the open one in front.
+      const back = f.shift(0, -1.852, PI)
+      for (const [e, w] of [
+        [back, 6.236],
+        [f.shift(3.124, -0.916, -PI / 2), 1.86],
+        [f.shift(-3.124, -0.916, PI / 2), 1.86],
+      ]) {
+        e.panel(0, -0.234, 4.56, 0.026, w, 0xc4a488, 22)
+        e.panel(0, -0.234, 0.62, 0.05, w, 0x86705f, 22)
+      }
+      for (let k = 0; k < 14; k++) {
+        const [u, v] = [k, k + 1].map((n) => (n * PI) / 14)
+        const at = (a, r) => [r * Math.cos(a), 2.183 + r * Math.sin(a), 0.074]
+        back.quad([at(u, r), at(u, r + 0.371), at(v, r + 0.371), at(v, r)], 1, k % 2 ? 0xd4b599 : 0xae8e71)
+      }
+      for (let s of pair) back.panel(s * (r + 0.186), 0.62, 2.183, 0.074, 0.371, 0xc3a285, 1)
       b.finish('Pedestrian arch')
     }),
   )

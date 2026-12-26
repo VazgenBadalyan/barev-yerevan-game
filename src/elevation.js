@@ -55,6 +55,7 @@ import northern from './arabkirRelief.json' with { type: 'json' }
 const northX = northern.x0 - 6000, northZ = northern.z0 + 3000
 const northMax = northX + northern.cell * (northern.rows[0].length - 1)
 const joinZ = northZ + northern.cell * (northern.rows.length - 1)
+const runOut = 700
 
 // The coarse hillside tilted the entire walk in front of the arch and
 // buried the lower windows opposite it. Ease the lane into its own bench
@@ -137,6 +138,24 @@ export function elevation(x, z, wheel) {
       wheel.grade = mix * wheel.grade + (sampled - edge) * 6 * t * (1 - t) / 120
     }
     return edge + mix * (sampled - edge)
+  }
+  // Beside the northern survey its edge runs out into the coarse map. Without this
+  // the ground ended in a wall of thirty to sixty metres at x = -7152.
+  if (z < joinZ && x < northMax) {
+    const cx = Math.max(x, northX + 0.01),
+      cz = Math.max(z, northZ + 0.01),
+      d = 1 - Math.hypot(x - cx, z - cz) / runOut
+    if (d > 0) {
+      const row = Math.min(639.99999, (cx + 9840) / 12),
+        k = Math.floor(row),
+        first = grid[0][k] + (grid[0][k + 1] - grid[0][k]) * (row - k)
+      const height = (p + (q - p) * a) / 10 + d * d * (3 - 2 * d) * (elevation(cx, cz) - first / 10)
+      if (wheel) {
+        wheel.gradeX = elevation(x - 0.5, z) - elevation(x + 0.5, z)
+        wheel.grade = elevation(x, z - 0.5) - elevation(x, z + 0.5)
+      }
+      return height
+    }
   }
   const h1 = p + (q - p) * a,
     h2 = r + (s - r) * a

@@ -76,25 +76,27 @@ function music(f, w, h, corner) {
     awning(f, -4.96, 2.69, 4.62, 1.197, 0x3b3739)
   }
 }
-// Original diamond mosaic with four-colour pinwheels, continuing across two plots.
-function tile(f, x, y, w, h, n) {
-  const inks = [0xd54e29, 0x28819e, 0xe5a426, 0xebe6d4, 0x264469, 0xd23e34, 0xaac6b9, 0xeee5ba]
-  f.panel(x, y, y + h, 0.096, w, 0xc5ceca, 21)
+// Diamonds inside diamonds in red, yellow, blue, green and white, as on the photo of the
+// band over the shops. The order of the colours is our own. It goes on across two plots.
+function tile(f, x, y, w, h, n, out = 0) {
+  const inks = [0xd8472a, 0xe9b91f, 0x2f62ad, 0x2f7d46, 0x7d7680, 0xe07f24],
+    white = 0xe9e8e2,
+    span = w / n,
+    v = y + h / 2
+  f.panel(x, y, y + h, 0.096 + out, w, 0x3a68a8, 21)
+  const diamond = (u, r, z, ink) =>
+    f.quad([[u, v - h * 0.49 * r, z], [u + span * 0.5 * r, v, z], [u, v + h * 0.49 * r, z], [u - span * 0.5 * r, v, z]], 21, ink)
   row(
     n,
     w,
     (u, i) => {
-      const r = (w / n) * 0.48,
-        v = y + h / 2
-      for (const s of sides)
-        for (const t of sides) {
-          const vertex = (a, b) => [u + a * r * s, v + b * h * 0.47 * t, 0.118]
-          f.quad(
-            [vertex(0, 0), vertex(0.49, 0), vertex(1, 1), vertex(0, 0.49)],
-            21,
-            inks[(3 * i + 3 + s + t * 2) % 8],
-          )
-        }
+      const own = i * 5 + Math.round(y)
+      // Four triangles stay free around it, two of them in another colour.
+      f.quad([[u - span / 2, y, 0.106 + out], [u, y, 0.106 + out], [u - span / 2, v, 0.106 + out], [u - span / 2, v, 0.106 + out]], 21, inks[(own + 3) % 6])
+      f.quad([[u, y + h, 0.106 + out], [u + span / 2, v, 0.106 + out], [u + span / 2, y + h, 0.106 + out], [u + span / 2, y + h, 0.106 + out]], 21, inks[(own + 1) % 6])
+      diamond(u, 1, 0.116 + out, i % 3 === 1 ? inks[own % 6] : white)
+      diamond(u, 0.7, 0.126 + out, i % 3 === 1 ? white : inks[(own + 2) % 6])
+      diamond(u, 0.36, 0.136 + out, inks[(own + (i % 2 ? 1 : 5)) % 6])
     },
     x,
   )
@@ -118,7 +120,7 @@ function parade(f, w, h, side, strip, stores) {
     if (stores(x, 1.887)) return
     if (strip && i < 3) {
       f.panel(x, 0.12, 3.215, 0.128, 3.842, 0xb35334, 1)
-      if (i === 2) for (let j = 0; j < 3; j++) tile(f, x, 0.136 + 0.992 * j, 3.91, 0.991, 4)
+      if (i === 2) for (let j = 0; j < 3; j++) tile(f, x, 0.136 + 0.992 * j, 3.91, 0.991, 4, 0.05)
     } else shop(f, x, 1.544, side ? 13 : strip ? 14 : 16 + (i % 5), false, ash)
   })
   if (strip)

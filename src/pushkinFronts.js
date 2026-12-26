@@ -113,12 +113,25 @@ function bank(k, f, w, h, grade, busy) {
     ledge(f, x, 4.934, 0.208, 5.383, 0.96, 0.18, 0xcfb897)
     band(f, x - 2.174, 4.97, 0.241, 0.437, 0.47, 0xeaae22)
     ledge(f, w * 0.266, h * 0.745, 0.739, w * 0.41, h * 0.477, 0.731, 0xc0a887, 1)
+    // No photo shows these two walls. A bank of this age has narrow windows in dark
+    // frames, so the stone does not stand there without any.
+    for (const u of [-0.14, 0, 0.14]) {
+      ledge(f, w * (0.266 + u), h * 0.62, 1.5, 0.98, 0.14, 0.05, 0xcab293)
+      f.panel(w * (0.266 + u), h * 0.64, h * 0.86, 1.476, 0.86, 0x4b4c4d, 50)
+    }
+    for (const u of [-1.4, 1.4]) f.panel(x + u, h * 0.62, h * 0.82, 0.06, 1.1, 0x4b4c4d, 50)
+    if (!busy(w * 0.266, 1.6)) f.panel(w * 0.266, grade(w * 0.266) + 1.05, 3.45, 0.06, 2.6, 0x4b4c4d, 50)
   } else if (k === 1 || k === 4) {
     const x = w * (k === 1 ? 0.212 : -0.188)
     ribbon(f, x, 3.344, h - 0.865, 0.111, 2.837, 2, 0x383937, 0x687c86, 29)
     for (let j = 0; j < 22; j++)
       ledge(f, x + 2.404, h - 0.259 - j * 0.373, 1.125 - j * 0.021, 3.211, 0.358, 1.116 - j * 0.021, 0xcab293)
     for (let j = 0; j < 4; j++) band(f, x - 1, j * 1.463 + 4.213, 0.189, 0.85, 0.078, iron)
+    for (let u = -w / 2 + 1.35; u < w / 2 - 0.9; u += 2.24) {
+      if (u > x - 2.1 && u < x + 4.75) continue
+      f.panel(u, 1.62, 2.46, 0.06, 0.92, 0x4b4c4d, 56)
+      for (const y of [h * 0.37, h * 0.67]) f.panel(u, y, y + h * 0.2, 0.06, 0.92, 0x4b4c4d, 50)
+    }
   }
 }
 
