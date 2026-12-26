@@ -7,7 +7,7 @@ import { sharePreview } from './sharePreview.js'
 import { shelf } from './wishShelf.js'
 import { city } from './cityWishes.js'
 import { canComment, commentThread, soon } from './commentThread.js'
-import { heartButton } from './hearts.js'
+import { heartButton, liked } from './hearts.js'
 import { answers } from './answers.js'
 import { bigPhoto } from './bigPhoto.js'
 import { tally } from './counting.js'
@@ -211,7 +211,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, travel, ha
     root.classList.add('sending')
     status.textContent = ''
     try {
-      const { id, lock } = await city.send(mine, packSpot(spot), mine.photo?.data)
+      const { id, lock } = await city.send(mine, packSpot(spot), mine.photo?.data, liked.me)
       tally('message written', { photo: !!mine.photo, answer: !!mine.reply })
       const saved = shelf.save({ ...tidyWish(mine), spot, id, lock, ...(mine.photo ? { photo: [mine.photo.wide, mine.photo.tall] } : {}) })
       draft = null

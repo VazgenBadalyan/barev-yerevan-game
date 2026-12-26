@@ -32,6 +32,26 @@ Each highlight is a short true story about something that happened in Yerevan in
 
 The messages from other players are described in [WISHES.md](WISHES.md).
 
+## Keep the city fast
+
+The city has to stay smooth on phones and ordinary laptops. Check the speed when you change light, shadows, water, materials, crowds or traffic, or add something large.
+
+1. On `main`, run `npm run dev` and open `/?start=square`. Choose Graphics · Sharp in the pause screen, so both versions draw the same number of pixels. Go back to the game and wait until the city has finished loading.
+2. Run `(await import('/tools/speed.js')).default()` in the browser console. It draws the square while moving and while standing still. Run it twice and close other heavy tabs, because a busy computer gives wrong times.
+3. Do the same on your branch, on the same computer, with the same window size and from the same spot.
+4. Turn on the phone view in the browser's developer tools, reload and repeat both. The game picks its phone settings while loading.
+
+| Moving and standing still, on a computer and in the phone view | Limit |
+| --- | --- |
+| `ms`, the time to draw one picture | At most 10% more than `main` |
+| `draw calls` and `triangles` | At most 10% more than `main` |
+
+- Do not win the time back by lowering the default sharpness.
+- Load new pictures, models and sounds when the player comes near, not while the city opens.
+- After a change to light or materials, also look at the Yeraz buildings (`/?start=adonts`), at people up close, and for shader errors in the console. The tests do not see these.
+
+If something is worth more than the limit, open the pull request anyway, with the numbers and the reason.
+
 ## Other contributions
 
 - Missions live in `src/missionBook.js` and `src/invitations.js`. Include the entry point, finish, replay and exit back to the city.

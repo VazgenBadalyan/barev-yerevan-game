@@ -54,12 +54,17 @@ export function wishShelf(store, now = Date.now) {
     },
     all: () => [...kept],
     has: (id) => kept.some((q) => q.id === id),
+    // The card a link opens, when it is already here.
+    find(card) {
+      const next = parse({ ...card, link: pack(card) })
+      return (next && kept.find((q) => q.id === next.id || pack(q) === pack(next))) || null
+    },
     // Returns the card on the shelf and whether the browser kept it. A link can
     // never replace a wish that is already here.
     save(card, from = 'mine') {
       const next = parse({ ...card, from, made: now(), link: pack(card) })
       if (!next) return null
-      const same = kept.find((q) => q.id === next.id || pack(q) === pack(next))
+      const same = this.find(card)
       if (same) return { card: same, stored: true }
       kept.push(next)
       // Make room by dropping the oldest card from a link, never one of yours.

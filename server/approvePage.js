@@ -18,7 +18,9 @@ article [data-reports]{margin:0 0 10px;color:#ffb4a4;font-weight:700}
 article [data-under]{margin:0 0 10px;padding-left:12px;border-left:3px solid #ffcf50}
 article img{display:block;max-width:100%;max-height:60vh;margin:0 0 14px;border-radius:10px;background:#101c2a}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.choices :only-child{grid-column:1/-1}
+.choices :only-child,.choices :has(+ .writer):first-child,.choices .writer{grid-column:1/-1}
+.choices .writer{min-height:44px;border-style:dashed;color:#c3cfd9}
+article [data-muted]{margin:0 0 10px;color:#ffcf50}
 .yes{background:#ffcf50;border-color:#ffcf50;color:#101c2a}
 #telegram{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:26px 0 0;padding-top:18px;border-top:1px solid #ffffff24;font-size:14px;color:#c3cfd9}
 #telegram a{display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border-radius:11px;font:700 15px/1.2 Inter,system-ui,sans-serif;text-decoration:none}
@@ -68,6 +70,25 @@ async function choose(id,from,to,undone){
   }catch(e){say(e.message)}
   await load()
 }
+// Refuses this message, everything that waits from the same writer, and what they send next.
+async function mute(q){
+  try{
+    const {refused}=await ask('/'+q.id,{mute:true}),more=refused.filter(id=>id!==q.id).length
+    say('Refused, and this writer is muted for 30 days.'+(more?' '+more+' more from them '+(more===1?'was':'were')+' refused too.':''),async()=>{
+      try{
+        await ask('/'+q.id,{mute:false})
+        for(const id of refused)await ask('/'+id,{state:'waiting'})
+        say('Undone.')
+      }catch(e){say(e.message)}
+      await load()
+    })
+  }catch(e){say(e.message)}
+  await load()
+}
+async function unmute(q){
+  try{await ask('/'+q.id,{mute:false});say('Unmuted. New messages from this writer come to you again.')}catch(e){say(e.message)}
+  await load()
+}
 function draw(q){
   const card=document.createElement('article'),words=document.createElement('blockquote'),about=document.createElement('p'),row=document.createElement('div')
   if(q.reports){
@@ -89,6 +110,12 @@ function draw(q){
     fetch(base+'/'+q.id+'/photo',{headers:{authorization:'Bearer '+key}}).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{img.src=URL.createObjectURL(b)}).catch(()=>{img.alt='The photo did not load. Open this page again before you decide.'})
     card.append(img)
   }
+  if(q.why&&view==='refused'){
+    const why=document.createElement('p')
+    why.dataset.muted=''
+    why.textContent=q.why
+    card.append(why)
+  }
   words.dir='auto'
   words.textContent=q.wish
   about.textContent=[q.name||'No name',q.place||'Yerevan',ago(q.made)].join('  ·  ')
@@ -99,6 +126,14 @@ function draw(q){
     if(to==='shown')b.className='yes'
     b.setAttribute('aria-label',label+': '+q.wish)
     b.onclick=()=>{for(const o of row.children)o.disabled=true;choose(q.id,view,to)}
+    row.append(b)
+  }
+  if(view!=='shown'&&(q.muted||q.mutable)){
+    const b=document.createElement('button')
+    b.className='writer'
+    b.textContent=q.muted?'Unmute this writer':view==='waiting'?'No, and mute this writer':'Mute this writer'
+    b.setAttribute('aria-label',b.textContent+': '+q.wish)
+    b.onclick=()=>{for(const o of row.children)o.disabled=true;q.muted?unmute(q):mute(q)}
     row.append(b)
   }
   card.append(words,about,row)

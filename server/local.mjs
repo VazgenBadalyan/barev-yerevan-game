@@ -17,10 +17,10 @@ export async function sqlite(file) {
     close: () => db.close(),
   }
 }
-// The words of a first message, unless it was refused.
+// A first message, unless it was refused.
 export const first = (id, drafts = readDrafts) => {
   const q = id.startsWith('first-') && drafts().find((q) => q.id === id && q.state !== 'no')
-  return q ? q[q.show] : ''
+  return q ? { wish: q[q.show], name: q.name, place: q.place } : null
 }
 export async function openLocal(dir = '.wishes') {
   mkdirSync(dir, { recursive: true })

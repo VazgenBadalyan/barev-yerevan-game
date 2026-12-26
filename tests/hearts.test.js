@@ -16,7 +16,7 @@ const key = 'a-key-only-for-this-test',
 async function city() {
   const clock = { now: 1798000000000 }
   const db = await sqlite(':memory:')
-  const handle = wishServer({ db, key, salt: 'salt', now: () => clock.now, first: (id) => (id === 'first-1' ? 'Get ready' : '') })
+  const handle = wishServer({ db, key, salt: 'salt', now: () => clock.now, first: (id) => (id === 'first-1' ? { wish: 'Get ready', name: 'Ani', place: 'Opera' } : null) })
   const raw = (method, path = '', { body, ip = '10.0.0.1', headers = {} } = {}) =>
     handle(new Request('http://city/' + path, { method, body: body && JSON.stringify(body), headers }), path.split('?')[0], ip)
   const ask = async (...q) => {

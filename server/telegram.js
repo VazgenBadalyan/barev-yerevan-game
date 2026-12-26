@@ -3,6 +3,7 @@
 // to nobody until that chat is connected on the approval page. See WISHES.md.
 import { commentId, readSpot, wishId, wishLink } from '../src/wishLink.js'
 import { code, digest } from './codes.js'
+import { muteSays } from './mutes.js'
 
 export const telegramLimits = {
   // /waiting sends this many at once.
@@ -10,6 +11,8 @@ export const telegramLimits = {
   // On a very busy day the chat gets a number instead of every message.
   busy: 30,
   every: 25,
+  // So many notes change after one mute. The others change when they are pressed.
+  redraw: 15,
   // How long the link that connects a chat works.
   link: 15 * 60000,
 }
@@ -24,6 +27,9 @@ const choices = {
   refused: [['Put it in the city', 'shown']],
 }
 const stands = { waiting: '', shown: '✅ In the city', refused: '🚫 Refused. Nobody else will see it.' }
+// The second row of buttons: about the writer, not only about this one message.
+const writer = (q) =>
+  q.state === 'shown' ? [] : q.muted ? [['Unmute this writer', 'unmuted']] : q.mutable ? [[q.state === 'waiting' ? 'No, and mute this writer' : 'Mute this writer', 'muted']] : []
 const unseen = '📷 It has a photo that Telegram did not take. Look at it on the approval page before you say yes.'
 const gone = 'Its writer removed this message.'
 const help = 'New messages come here by themselves, with Yes and No under each one.\n\n/waiting shows everything that still needs an answer.'
@@ -36,8 +42,8 @@ export function card(q, home) {
   if (q.under) lines.push('Comment on: ' + (q.about || 'a message'), '')
   const before = lines.map((line) => line + '\n').join('')
   const name = q.name || 'No name'
-  const after = [q.under ? name : name + ' · ' + (q.place || 'Yerevan'), q.unseen && unseen, stands[q.state]].filter(Boolean).join('\n\n')
-  const buttons = [choices[q.state].map(([text, to, style]) => ({ text, callback_data: to + ':' + q.id, ...(style && { style }) }))]
+  const after = [q.under ? name : name + ' · ' + (q.place || 'Yerevan'), q.unseen && unseen, stands[q.state], q.state === 'refused' && q.muted && '🔇 ' + muteSays(q)].filter(Boolean).join('\n\n')
+  const buttons = [choices[q.state], writer(q)].filter((row) => row.length).map((row) => row.map(([text, to, style]) => ({ text, callback_data: to + ':' + q.id, ...(style && { style }) })))
   const spot = q.state === 'shown' && q.at && home?.startsWith('https:') && readSpot(q.at.split(','))
   if (spot) buttons.push([{ text: 'See it in the city', url: wishLink(home + '/', { ...q, spot }) }])
   return {
@@ -47,9 +53,10 @@ export function card(q, home) {
   }
 }
 
-// cards(field, value, limit) → messages, settle(id, state) → true when it changed,
+// cards(field, value or values, limit) → messages, settle(id, state) → true when it changed,
+// mute(id) → { refused } or { error }, unmute(id) → true when it changed,
 // picture(id) → the bytes of a photo
-export function telegramBot({ token, db, salt, now, cards, settle, picture, ask = (...q) => fetch(...q) }) {
+export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute, picture, ask = (...q) => fetch(...q) }) {
   async function call(method, body) {
     let answer
     try {
@@ -149,11 +156,24 @@ export function telegramBot({ token, db, salt, now, cards, settle, picture, ask 
     if (!note) [note] = await db.all('SELECT note, photo FROM told WHERE wish = ? AND note > 0', id)
     if (!note) return
     const [q] = await cards('id', id, 1)
+    return repaint(chat_id, note, q, home)
+  }
+  async function repaint(chat_id, note, q, home) {
     if (!q) return wipe(chat_id, note)
     const { text, entities, reply_markup } = card(q, home)
     const at = { chat_id, message_id: note.note, reply_markup }
     if (note.photo) await quiet(call('editMessageCaption', { ...at, caption: text, caption_entities: entities }))
     else await quiet(call('editMessageText', { ...at, text, entities, link_preview_options: { is_disabled: true } }))
+  }
+  // A mute can refuse many at once. Telegram takes about 20 changes a minute in one chat.
+  async function redrawAll(ids, home) {
+    const chat_id = await chat(),
+      some = ids.slice(0, telegramLimits.redraw)
+    if (!chat_id || !some.length) return
+    const notes = await db.all(`SELECT wish, note, photo FROM told WHERE note > 0 AND wish IN (${some.map(() => '?').join(',')}) ORDER BY note`, ...some)
+    if (!notes.length) return
+    const found = new Map((await cards('id', some, some.length)).map((q) => [q.id, q]))
+    for (const note of notes) await repaint(chat_id, note, found.get(note.wish), home)
   }
   async function remove(id) {
     const to = await chat()
@@ -172,14 +192,21 @@ export function telegramBot({ token, db, salt, now, cards, settle, picture, ask 
       return show(to)
     }
     const [state, which = ''] = data.split(':')
-    if (!['shown', 'refused'].includes(state) || !(wishId(which) || commentId(which))) return answer()
-    let text = 'That did not work. Press it again.'
+    if (!['shown', 'refused', 'muted', 'unmuted'].includes(state) || !(wishId(which) || commentId(which))) return answer()
+    let text = 'That did not work. Press it again.',
+      others = []
     try {
-      text = (await settle(which, state)) ? (state === 'shown' ? 'It’s in the city.' : 'Refused.') : gone
+      if (state === 'muted') {
+        const { error, refused = [] } = await mute(which)
+        others = refused.filter((id) => id !== which)
+        text = error || 'Refused and muted.' + (others.length ? ` ${others.length} more from this writer refused too.` : '')
+      } else if (state === 'unmuted') text = (await unmute(which)) ? 'Unmuted. New messages come to you again.' : 'This writer is not muted.'
+      else text = (await settle(which, state)) ? (state === 'shown' ? 'It’s in the city.' : 'Refused.') : gone
     } finally {
       await answer(text)
     }
     await redraw(which, home, { note: message.message_id, photo: !!message.photo }, to)
+    await redrawAll(others, home)
   }
   async function written({ chat: from, text = '' }) {
     const to = String(from?.id ?? ''),
@@ -201,7 +228,7 @@ export function telegramBot({ token, db, salt, now, cards, settle, picture, ask 
 
   return {
     tell,
-    redraw,
+    redrawAll,
     remove,
     state: async () => ((await chat()) ? 'on' : 'ready'),
     // What Telegram calls when somebody presses a button or writes to the bot.

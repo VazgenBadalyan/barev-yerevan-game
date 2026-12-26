@@ -97,7 +97,7 @@ test('The page shows hearts, answers and a photo, and speaks the language of the
 })
 
 test('A message that came with the game has a page too', async () => {
-  const { page } = await city({ first: (id) => (id === 'first-1' ? 'Get ready' : '') })
+  const { page } = await city({ first: (id) => (id === 'first-1' ? { wish: 'Get ready', name: 'Ani, Glendale', place: 'Opera' } : null) })
   const { status, html } = await page('first-1')
   assert.equal(status, 200)
   assert.match(html, /<h1>Get ready<\/h1>/)
