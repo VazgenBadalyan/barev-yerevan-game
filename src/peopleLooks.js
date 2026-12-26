@@ -5,7 +5,7 @@ const black = 0x1b1b20, coal = 0x31333a, navy = 0x25304c, slate = 0x566375, ash 
   coral = 0xd0705a, mint = 0x9fc0aa, lilac = 0xa99cc0, blue = 0x4a6c9c
 const denim = 0x47597b, faded = 0x839ab6, ink = 0x28324a, stone = 0xa09a8b
 // Hair: mostly black and dark brown, some dyed chestnut, a few fair heads, much grey among the old.
-const jet = 0x191412, dark = 0x281c15, cocoa = 0x36231a, chestnut = 0x40271b, henna = 0x502d20, fair = 0x917450, silver = 0xaaa7a2, grey = 0x77726c, pepper = 0x47423e, wool = 0xc4c0b9
+const jet = 0x191412, dark = 0x281c15, cocoa = 0x36231a, chestnut = 0x40271b, henna = 0x44291f, fair = 0x917450, silver = 0xaaa7a2, grey = 0x77726c, pepper = 0x47423e, wool = 0xc4c0b9
 const shoe = 0x26211f, tan = 0x6b4a32, trainer = 0xd6d4ce
 const leg = 0xc79c82
 // Every figure is two people: 11 among the worn things asks for the second one.

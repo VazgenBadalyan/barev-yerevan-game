@@ -2,7 +2,7 @@ import { peopleStride, legOf } from './peopleStride.js'
 import { peopleMaterial } from './peopleMaterial.js'
 import { PersonBody, figure, legsOnly, second, summerBody } from './peopleBody.js'
 import { lookOf, skins } from './peopleLooks.js'
-import { walkPose, restPose } from './peopleWalk.js'
+import { walkPose, restPose, standLegs } from './peopleWalk.js'
 import { winterDyes } from './winterCoats.js'
 import * as T from 'three'
 import { scene, models, faces, arrival, PI, clamp, damp } from './engine.js'
@@ -164,7 +164,7 @@ export function resident(index, blob, custom, seated, outside = !seated) {
     amount = damp(amount, clamp(speed / 1.22, 0, 1), 10, dt)
     const run = clamp((speed - 1.72) / 2, 0, 1)
     const cycle = step.advance(dt, velocity, group.scale.z)
-    restPose(bones, { time, serial, speaking, still: 1 - amount, mobile })
+    const lean = restPose(bones, { time, serial, speaking, still: 1 - amount, mobile })
     walkPose(bones, cycle, amount, run, own.female, 1 + 0.12 * carriage)
     let floor = 0
     for (let i = 0; i < 2; i++) {
@@ -196,7 +196,8 @@ export function resident(index, blob, custom, seated, outside = !seated) {
         )
       }
     }
-    root.position.y = slope ? floor : step.height() + 0.0015 * Math.sin(time * 1.84) * amount
+    const sunk = lean && !slope ? standLegs(bones, lean, skirted.includes(n) ? 0.6 : 1) : 0
+    root.position.y = slope ? floor : step.height() + sunk + 0.0015 * Math.sin(time * 1.84) * amount
     shadow.rotation.x = -PI / 2 + Math.cos(group.rotation.y) * slope
     shadow.position.y = slope ? 0.11 : 0.026
   }

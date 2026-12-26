@@ -2,6 +2,7 @@
 // walks (a man and a woman) of the Rocketbox library: c and s are the cosine and
 // sine of the step, zero when the left heel touches the ground.
 const TAU = Math.PI * 2
+const tilt = 0.055 // of the hips of somebody who stands on one leg
 const mix = (a, b, t) => a + (b - a) * t
 const add = (r, x, y, z) => { r.x += x; r.y += y; r.z += z }
 
@@ -29,26 +30,40 @@ export function walkPose(bones, cycle, amount, run, female, width = 1) {
 }
 
 // Somebody who stands is never quite still: breath, weight from one leg to the
-// other, a look around.
+// other, a look around. The hip above the loose leg sinks, the shoulders answer.
+// Gives back how much of the weight is on the left leg (1) or on the right one (-1).
 export function restPose(bones, { time, serial, speaking, still, mobile }) {
   const breath = Math.sin(time * 1.75), look = Math.sin(time * 0.768) + 0.5 * Math.sin(time * 0.31 + serial)
   const lean = mobile ? still * Math.tanh(2.2 * Math.sin(time * 0.23 + serial * 1.9)) : 0
   const { Hips, Spine, Chest, Head } = bones
-  Hips.position.x = lean * 0.016
-  Hips.rotation.set(0, 0, 0)
-  Spine.rotation.set(0.006 * Math.sin(time * 2), 0.012 * lean, lean * 0.022)
-  Chest.rotation.set(0.011 * breath, -0.129 * speaking, 0.01 * Math.sin(time) - lean * 0.03)
+  Hips.position.x = lean * 0.024
+  Hips.rotation.set(0, lean * 0.05, lean * tilt)
+  Spine.rotation.set(0.006 * Math.sin(time * 2) + 0.012 * Math.abs(lean), -0.03 * lean, -lean * tilt * 0.9)
+  Chest.rotation.set(0.011 * breath, -0.129 * speaking - 0.02 * lean, 0.01 * Math.sin(time) - lean * tilt * 0.6)
   Head.rotation.set(
     (0.045 - 0.025 * speaking) * Math.cos(time * 1.52) + speaking * 0.033 * Math.sin(time * 5.7),
     (0.13 - 0.1 * speaking) * look * still + 0.236 * speaking,
-    0.038 * Math.sin(time * 0.93) + lean * 0.012,
+    0.038 * Math.sin(time * 0.93) + lean * tilt * 0.5,
   )
   for (const side of [1, -1]) {
     const n = side > 0 ? '_L' : '_R', q = Math.sin(time * 0.9 + side + serial)
-    bones['UpperArm' + n].rotation.set(0.012 * breath + (mobile ? 0.03 * still : 0), side * 0.03, side * ((mobile ? -0.075 : 0) + 0.008 * breath))
-    bones['LowerArm' + n].rotation.set(mobile ? -still * (0.1 + 0.03 * q) : -0.03, 0, 0)
+    // The arm on the side of the loose leg hangs a little further in front.
+    const loose = Math.max(0, -side * lean)
+    bones['UpperArm' + n].rotation.set(0.012 * breath + (mobile ? still * (0.05 - 0.1 * loose) : 0), side * 0.03, side * ((mobile ? -0.075 - 0.02 * still : 0) + 0.008 * breath))
+    bones['LowerArm' + n].rotation.set(mobile ? -still * (0.2 + 0.03 * q + 0.08 * loose) : -0.03, 0, 0)
     bones['Hand' + n].rotation.set(0.03 * q, 0, 0)
-    bones['Fingers' + n].rotation.set(0, 0, 0)
-    bones['Tips' + n].rotation.set(0, 0, 0)
+    bones['Fingers' + n].rotation.set(0, 0, mobile ? -side * 0.16 * still : 0)
+    bones['Tips' + n].rotation.set(0, 0, mobile ? -side * 0.22 * still : 0)
   }
+  return lean
+}
+// The legs of somebody who stands: one carries, the other has a soft knee.
+export function standLegs(bones, lean, soft = 1) {
+  for (const side of [1, -1]) {
+    const n = side > 0 ? '_L' : '_R', loose = Math.max(0, -side * lean) * soft, put = Math.abs(lean) * soft
+    add(bones['UpperLeg' + n].rotation, -0.15 * loose, side * 0.1 * put, -0.027 * lean)
+    add(bones['LowerLeg' + n].rotation, 0.29 * loose, 0, 0)
+    add(bones['Foot' + n].rotation, -0.14 * loose, side * 0.1 * put, 0)
+  }
+  return -0.005 * Math.abs(lean)
 }
