@@ -141,6 +141,7 @@ import { gorgeStops, riverHeights, diningHeights } from './argishtiPlan.js'
 import { barriers, banks, victory, riverFrame, onVictory, roadLevel } from './gorgePlan.js'
 import { monuments, museumHeights, museumStops } from './museumPlan.js'
 import { projects, westWing } from './kentronWorksPlan.js'
+import { gallery, galleryWalls } from './gallerySteps.js'
 import { squarePatio, patioWalls } from './squarePatioPlan.js'
 import { hotelWing } from './kingPapPlan.js'
 import { amiryanWalls } from './amiryanPlan.js'
@@ -914,6 +915,7 @@ export function makeNetwork(data) {
   registerSite(shuka, shukaWalls)
   registerSite(blueSite, blueWalls)
   registerSite(bank, bankWalls)
+  registerSite(gallery, galleryWalls)
   registerSite(squarePatio, patioWalls)
   registerSite(hotelWing, amiryanWalls)
   registerSite(president, hotelObstacles)

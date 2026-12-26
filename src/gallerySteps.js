@@ -1,0 +1,33 @@
+import { angle, cityPoint } from './republicPlan.js'
+import { frame } from './sites.js'
+
+// Stair boxes overlap by 10 cm. Use the same upper faces for drawing and walking.
+export function entranceSteps(width, count, offset = 0) {
+  return Array.from({ length: count }, (_, i) => ({
+    z: offset + 0.25 + i * 0.33,
+    width: width + i * 0.12,
+    height: 0.148 * (count - i),
+    depth: 0.43,
+  }))
+}
+
+export const front = { x: 7.5, z: -142, angle: -0.044, width: 73 }
+const center = cityPoint(front.x, front.z)
+export const gallery = frame(center.x, center.z, angle + front.angle)
+export const treads = entranceSteps(front.width + 1, 8, 2.12)
+const first = treads[0], last = treads.at(-1)
+const foot = last.z + last.depth / 2
+// The mapped building ends behind the portico. Stop cars at the bottom step,
+// but allow people to climb the whole flight up to the doors.
+export const galleryWalls = [
+  { x: 0, z: foot / 2, w: last.width / 2, d: foot / 2, y: 0, top: first.height, carsOnly: true },
+  { x: 0, z: 0.75, w: front.width / 2, d: 1.25, y: 0, top: 8.5 },
+]
+
+export function galleryFloor(x, z) {
+  if (Math.abs(x - center.x) > 39 || Math.abs(z - center.z) > 39) return
+  const p = gallery.local(x, z)
+  for (const tread of treads) {
+    if (Math.abs(p.x) <= tread.width / 2 && Math.abs(p.z - tread.z) <= tread.depth / 2) return tread.height
+  }
+}
