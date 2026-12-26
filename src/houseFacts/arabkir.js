@@ -65,7 +65,7 @@ export default {
   473145715: ray(0xcca27b),
 
   // ---- Seen wrong in the game: orange paint and dark brown panels ----
-  98621612: soviet('stone', 0xcfae98), // Kochar 2Ա
+  98621612: soviet('stone', 0x8b5b4d, { floors: 5, height: 18.2, roof: 'flat', source: 'Commons, Հայ Փոստ 2.JPG (Chaojoker, CC BY-SA 3.0, 2013) and Barekamutyun Square, Yerevan and (1) (Armineaghayan, CC BY-SA 4.0, 2015)' }), // Kochar 2Ա, front by hand: src/living/streets/barekamutyuncurve.js
   140358778: soviet('stone', 0xa88d7f), // Kochar 6
 
   // ---- Hrachya Kochar Street ----

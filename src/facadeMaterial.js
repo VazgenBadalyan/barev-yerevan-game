@@ -402,8 +402,9 @@ export function masonry(calm = 0) {
         float value=wallSurface(kind,extra*(1.-(1.-calm)*float(early)),uv,uvPixel,paint);
         sampled=value*paint/max(vColor.rgb,vec3(.004));
         if(kind<1.5)sampled*=mix(kind<.5?vec3(.43,.19,.15):vec3(.6,.46,.34),vec3(1.),calm);
-        if(calm<.5){
+        if(calm<.5&&abs(kind-36.)>.5){
           // The models of single houses take the red of the old picture, but not all of it.
+          // Painted plaster (36) has no picture behind it and keeps its paint: the orange Grand Hotel.
           vec3 shown=sampled*vColor.rgb;
           float high=max(shown.r,max(shown.g,shown.b)), span=(high-min(shown.r,min(shown.g,shown.b)))/max(high,.004);
           shown=mix(shown,dot(shown,vec3(.3,.59,.11))*vec3(1.16,.99,.84),.62*smoothstep(.5,.92,span));

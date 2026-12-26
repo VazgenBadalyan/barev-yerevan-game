@@ -151,25 +151,26 @@ export default {
     roof: 'hipped', roofColor: 0x9a6350,
     source: 'look of the street: the row of plaster houses goes on behind the trees',
   },
-  // Brown tuff, the gables to the avenue
+  // Brown tuff, the gables to the avenue: three rows of windows, the top one under the slope.
+  // The fronts: src/living/streets/baghramyanfifty.js
   82681537: {
-    type: 'stalin', design: 'attic', floors: 4, height: 13.8, wall: 0xa8826f, trim: 0x957160, base: 0x957b6d, shops: [],
+    type: 'stalin', design: 'attic', floors: 3, height: 9.2, wall: 0x897168, trim: 0x6b564e, base: 0x786860, shops: [],
     roof: 'gabled', roofColor: 0x8c8782,
     source: 'Commons, A 29 and A 32, 2019',
   },
   82681494: {
-    type: 'stalin', design: 'late', floors: 4, height: 13.8, wall: 0xa37b68, trim: 0x90695a, base: 0x92776c, shops: [],
+    type: 'stalin', design: 'late', floors: 3, height: 9.2, wall: 0x897168, trim: 0x6b564e, base: 0x786860, shops: [],
     roof: 'gabled', roofColor: 0x6f6460,
     source: 'Commons, A 28 and A 29, 2019: three floors and a timbered attic under the gable',
   },
   379138327: {
-    type: 'stalin', design: 'attic', floors: 4, height: 13.8, wall: 0xac8874, trim: 0x997463, base: 0x957b6d, shops: [],
+    type: 'stalin', design: 'attic', floors: 3, height: 9.2, wall: 0x897168, trim: 0x6b564e, base: 0x786860, shops: [],
     roof: 'gabled', roofColor: 0x8c8782,
     source: 'Commons, A 32, 2019: the house at the left edge with two round openings under the gable',
   },
   82683496: {
-    type: 'stalin', design: 'late', floors: 4, height: 13.8, wall: 0x9f7a6a, trim: 0x8c695b, base: 0x91796d, shops: [],
-    source: 'Commons, A 28, 2019: four floors behind the kiosk',
+    type: 'stalin', design: 'late', floors: 4, height: 13.8, wall: 0x8f766c, trim: 0x745d54, base: 0x91796d, shops: [],
+    source: 'Commons, A 28 and A 29, 2019: four floors behind the kiosk',
   },
   // School 52. The front: src/living/streets/baghramyanschool52.js
   82681462: {

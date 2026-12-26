@@ -53,8 +53,8 @@ export default {
   32388303: stalin('late', 0xac8a78, 0xc6a996, 0x726660), // 65
   474872264: stalin('attic', 0x97796b, 0xb59a8b, 0x675b54), // 67
   532541196: soviet('gallery', 0xb9ab9b, { trim: 0xc9bdae }),
-  543276840: stalin('late', 0xb08f7b, 0xcab09d, 0x72665f), // 69
-  543277151: stalin('terrace', 0x9a7264, 0xb59082, 0x7e6358, { floors: 5, source: 'Commons, 2014 Erywań, Aleja Tigran Mec 69: red brown tuff, arches in the ground floor' }), // 71, corner of the square
+  543276840: stalin('attic', 0x8f7068, 0x755b54, 0x675b54, { floors: 5 }), // 69, front by hand: src/living/streets/tigranmetsstation.js
+  543277151: stalin('attic', 0x92756d, 0x755b54, 0x675b54, { floors: 5, source: 'Commons, 2014 Erywań, Aleja Tigran Mec 69: red brown tuff, arches in the ground floor' }), // 71, corner of the square, fronts by hand: src/living/streets/tigranmetsstation.js
 
   // ---- West side, from the square to Agatangeghos Street ----
   222273302: stalin('terrace', 0xa98f84, 0xc4aca0, 0x6f635d), // 6

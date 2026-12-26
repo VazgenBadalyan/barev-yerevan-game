@@ -1,7 +1,7 @@
 import { winterSquare } from './winterSquare.js'
 import { buildSquarePatio } from './squarePatio.js'
 import { galleryCrown, galleryId } from './galleryCrown.js'
-import { museumRear } from './aramStreet.js'
+import { museumBlank, museumRear } from './aramStreet.js'
 import { amiryanReturn } from './amiryanSquare.js'
 import { evening } from './squareShow.js'
 import * as T from 'three'
@@ -378,6 +378,10 @@ function shell(b, id) {
       if (w < 0.025) continue
       if (id === 2983284 && pts.length === 9 && (i === 3 || i === 2)) {
         museumRear(f, h, false)
+        continue
+      }
+      if (id === 2983284 && (pts.length === 9 ? i !== 4 && i !== 5 : f.x > 40)) {
+        museumBlank(f, h)
         continue
       }
       if (amiryanReturn(f, id, i, h, pts.length)) continue

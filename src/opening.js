@@ -59,7 +59,7 @@ export function openingView(renderer, scene, now = () => performance.now()) {
     for (const { material } of seen)
       for (const one of [material].flat())
         for (const value of Object.values(one))
-          if (value?.isTexture && !value.isRenderTargetTexture && value.version > 0 && value.image) found.add(value)
+          if (value?.isTexture && !value.isRenderTargetTexture && value.version > 0 && (value.source?.painted || value.image)) found.add(value)
     textures = [...found]
     total = Math.max(1, programs() + textures.length)
   }

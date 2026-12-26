@@ -6,6 +6,8 @@ import { Stone, masonry } from './stonework.js'
 import { lamp } from './squareGround.js'
 import { streets } from './streets.js'
 
+const redTuff = 0x9d6656,
+  redDark = 0x815144
 const ivory = 0xe2ceb1,
   stone = 0xb0917c,
   basalt = 0x6d6560,
@@ -139,10 +141,10 @@ function storefront(f, w, name, awningColor, signColor) {
 function historicShops(f, w, sil, diamond) {
   const n = Math.max(1, Math.round(w / 3.24)),
     h = sil ? 8.8 : 11.4
-  f.panel(0, 0, 4.33, 0, w + 0.04, sil ? 0x514947 : 0xaf9886, 1)
-  f.panel(0, 4.33, h, 0, w + 0.04, sil ? 0xf9d9c6 : 0xdbc5a7, sil ? 0 : 1)
+  f.panel(0, 0, 4.33, 0, w + 0.04, sil ? 0x514947 : redTuff, sil ? 1 : 36)
+  f.panel(0, 4.33, h, 0, w + 0.04, sil ? 0xf9d9c6 : redTuff, sil ? 0 : 36)
   for (let i = 0; i < 10; i++)
-    f.box(sil ? 0x514942 : 0x988068, 0, 0.21 + i * 0.442, 0.047, w, 0.028, 0.032, 0, false)
+    f.box(sil ? 0x514942 : redDark, 0, 0.21 + i * 0.442, 0.047, w, 0.028, 0.032, 0, false)
   for (let j = 0; j < n; j++) {
     const u = ((j + 0.5) / n - 0.5) * w
     f.panel(u, 0.19, 3.24, 0.14, 2.49, 0xffffff, sil ? 15 + (j % 3) : 12 + (j % 3))
@@ -153,7 +155,7 @@ function historicShops(f, w, sil, diamond) {
       for (let k = -1; k <= 1; k++) f.window(u + k * 0.86, 9.09, 10.44, 0.56, 0.05, j, false)
     }
   }
-  for (const y of [4.43, 8.46, h - 0.26]) f.cornice(w, y, 0.53, sil ? 0x896450 : 0xaf9781)
+  for (const y of [4.43, 8.46, h - 0.26]) f.cornice(w, y, 0.53, sil ? 0x896450 : redDark)
   if (w > 8) balcony(f, 0, 4.56, Math.min(6.9, w - 0.61), 1.11)
   if (sil) {
     if (w > 6) f.sign(label('ՍԻԼ ՊԼԱԶԱ', '#5b4039', '#eee3c6', 7), 0, 7.41, 0.36, 6.32, 0.85)
@@ -167,6 +169,67 @@ function historicShops(f, w, sil, diamond) {
   } else if (w > 7) {
     f.sign(label('ԿԱՐԱՍ    •    KARAS', '#8c3122', '#ffe8c4', 7), 0, 3.69, 1.51, 5.42, 0.77)
   }
+}
+
+// Abovyan 1/1: red tuff, two tall floors, in the middle a portal with columns, a stone balcony
+// and an attic with vases. Followed "Old building in Abovyan Street, Yerevan" (2022, Commons).
+function vase(f, x, y) {
+  const [X, Z] = f.point(x, 0.1)
+  f.box(redTuff, x, y + 0.42, 0.1, 0.92, 0.84, 0.8)
+  f.box(redDark, x, y + 0.9, 0.1, 1.1, 0.14, 0.96)
+  cyl(redDark, X, y + 1.16, Z, 0.15, 0.4)
+  cyl(redTuff, X, y + 1.52, Z, 0.34, 0.42)
+  cyl(redDark, X, y + 1.8, Z, 0.2, 0.2)
+}
+function redHouse(f, w, h) {
+  const n = 12,
+    step = w / n,
+    at = (j) => w * ((j + 0.5) / n - 0.5),
+    mid = 5
+  f.panel(0, 0, 4.3, 0, w + 0.04, redTuff, 36)
+  f.panel(0, 4.3, h, 0, w + 0.04, redTuff, 36)
+  for (let i = 0; i < 9; i++) f.box(redDark, 0, 0.45 + i * 0.44, 0.035, w, 0.045, 0.05, 0, false)
+  f.box(0x54443f, 0, 0.3, 0.05, w, 0.6, 0.3)
+  for (let j = 0; j < n; j++) {
+    const x = at(j)
+    if (j !== mid) {
+      f.panel(x, 0.3, 3.24, 0.07, step - 0.9, 0xffffff, 12 + ((j * 5) % 9))
+      for (const s of [-1, 1]) f.box(redTuff, x + s * (step / 2 - 0.36), 1.9, 0.1, 0.26, 3.4, 0.24)
+      if (j % 4 !== 3) {
+        f.quad([[x - step / 2 + 0.3, 2.72, 1.25], [x + step / 2 - 0.3, 2.72, 1.25], [x + step / 2 - 0.3, 3.62, 0.12], [x - step / 2 + 0.3, 3.62, 0.12]], 21, 0xa33a35)
+        f.panel(x, 2.44, 2.73, 1.25, step - 0.6, 0x932f2c, 21)
+      }
+      f.panel(x, 5.2, 8.3, 0.06, 1.62, 0x9a6a38, 49)
+      for (const s of [-1, 1]) f.box(redTuff, x + s * 0.95, 6.75, 0.1, 0.26, 3.3, 0.22)
+      f.box(redDark, x, 5.06, 0.14, 2.3, 0.2, 0.36)
+      f.box(redDark, x, 8.5, 0.12, 2.24, 0.24, 0.3)
+      f.box(redTuff, x, 8.58, 0.2, 0.34, 0.6, 0.3)
+    }
+  }
+  for (const [y, t, d] of [[4.42, 0.34, 0.5], [9.35, 0.18, 0.3], [10.72, 0.22, 0.5], [11.02, 0.36, 0.86], [h - 0.06, 0.18, 1.1]])
+    f.box(redDark, 0, y, d * 0.3, w + 0.1, t, d)
+  const m = f.shift(at(mid), 0)
+  for (const s of [-1, 1]) {
+    m.panel(s * 2.1, 0.3, 10.5, 0.24, 0.9, redTuff, 36)
+    for (let i = 0; i < 11; i++) m.box(i % 2 ? redTuff : redDark, s * 2.1, 0.75 + i * 0.93, 0.2, i % 2 ? 0.86 : 1.02, 0.84, 0.3)
+    for (const k of [0, 0.44]) m.pillar(s * (1.02 + k * 0.9), 0.52, 5.3, 9.1, 0.15, redTuff)
+    vase(m, s * 2.7, h + 2)
+  }
+  m.panel(0, 0.1, 2.9, 0.07, 2.7, 0x2f2826, 21)
+  for (let i = 0; i < 8; i++) {
+    const [a, b] = [i, i + 1].map((k) => (k * PI) / 8)
+    m.quad([[1.35 * Math.cos(a), 2.9 + 0.95 * Math.sin(a), 0.07], [1.35 * Math.cos(b), 2.9 + 0.95 * Math.sin(b), 0.07], [0, 2.9, 0.07], [0, 2.9, 0.07]], 21, 0x3c332f)
+  }
+  m.panel(0, 5.2, 8.5, 0.06, 1.7, 0x9a6a38, 49)
+  m.box(redTuff, 0, 4.72, 0.75, 4.7, 0.4, 1.5)
+  m.panel(0, 4.92, 5.72, 1.46, 4.7, redTuff, 45)
+  m.box(redDark, 0, 5.8, 1.4, 4.9, 0.16, 0.28)
+  m.box(redTuff, 0, h + 1, -0.1, 5.6, 2, 0.7)
+  m.panel(0, h + 0.85, h + 1.6, 0.27, 4.4, redTuff, 45)
+  m.box(redDark, 0, h + 1.95, 0, 6, 0.2, 1)
+  for (const j of [2, 8, 10]) vase(f, at(j) + step / 2, h)
+  balcony(f, at(8) + step / 2, 4.62, 6.4, 1.05)
+  f.sign(label('ԿԱՐԱՍ    •    KARAS', '#8c3122', '#ffe8c4', 7), at(1), 3.86, 0.3, 5, 0.6)
 }
 
 // Pavement café before the long wing of Government House No. 2. The wing itself
@@ -213,9 +276,7 @@ function finishBlock(b, block) {
     else if (id === 1299235229 && f.x < -48 && w > 8) storefront(f, w, 'pinkberry', 0x929940, '#577243')
     else if (id === 1523400940 && f.x > -81 && w > 43) restaurant(f, w)
     else if (id === 532580281 && street && f.x > -72 && w > 40) {
-      const d = w * 0.379
-      historicShops(f.shift((d - w) / 2, 0), d, false, true)
-      historicShops(f.shift(d / 2, 0), w - d, false, false)
+      redHouse(f, w, h)
     } else if (id === 532580281 && f.z > -148 && w > 25) historicShops(f, w, false, true)
     else if (id === 226353686 && (f.x > -74 || f.z < -209)) historicShops(f, w, true, false)
     else {

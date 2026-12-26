@@ -5,9 +5,10 @@ import { connectedDistricts } from './districts.js'
 import { onSteps } from './sites.js'
 import { loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
+import './missingHousesDraw.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, sharpen, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate } from './engine.js'
+import { load, sharpen, shelf, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate } from './engine.js'
 import { clearAir, sights } from './air.js'
 import { winter } from './season.js'
 import { city } from './city.js'
@@ -167,6 +168,7 @@ async function init() {
       firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en' })
       window.cityOpened?.()
+      shelf.open = true
       sharpen()
       welcomeLate()
     } else {

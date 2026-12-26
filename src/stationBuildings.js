@@ -140,7 +140,10 @@ function station(f, outline, q, t) {
 // Two opposing suspended slabs share a ridge, but have different spans.
 // Build the underside too, since players see the ribs from the pavement.
 function rossia(f, outline, q, t) {
-  const stripes = [0x433d40, 0x9a9c9d, 0xb62936, 0x42444a, 0x676569, 0xe8e1d7, 0x555961, 0x242931]
+  // Muted strips of glass and panels in three rows on the wings, dark slats with red ones
+  // only on the tower, after "Rossia Mall, Yerevan.jpg" (Armineaghayan, CC BY-SA 4.0, 2016).
+  const strips = [0x4c5459, 0x8f989a, 0x30373b, 0xadb1ae, 0x5d676b, 0x747c7e, 0x39434a, 0xa98a7e, 0x868e8d, 0x434c51, 0xb9bab4]
+  const slats = [0x26282b, 0x7f2b30, 0x34373a, 0x26282b, 0x77797a, 0x2d3033, 0x8d2f34]
   outline(7.46, 0xb0a18b, (e, w) => {
     if (w < 1.99) return
     const n = Math.max(1, Math.round(w / 5.2))
@@ -154,23 +157,33 @@ function rossia(f, outline, q, t) {
       const m = Math.ceil(w / 0.995)
       for (let i = 0; i < m; i++) {
         const x = middle(i, m, w)
-        e.box(stripes[(i * 5 + Math.floor(i / 7)) % 8], x, 14.126, 0.018, w / m - 0.025, 19.81, 0.231)
+        for (let j = 0; j < 3; j++) e.box(strips[(i * 5 + j * 4 + Math.floor(i / 7)) % 11], x + (j % 2) * 0.35, 7.05 + j * 5.72, 0.018, w / m - 0.025, 5.6, 0.231 + ((i + j) % 3) * 0.02)
         if (i % 8 === 3) glass(e, x, 5.02, w / m - 0.096, 17.556, 0.152, 8, 1)
       }
-      for (const y of [9.57, 14.63, 19.77, 24.18]) e.box(slate, 0, y, 0.142, w, 0.119, 0.16)
+      e.box(0xa9adab, 0, 22.75, 0.09, w, 2.75, 0.26)
+      for (const y of [9.91, 15.63]) e.box(slate, 0, y, 0.142, w, 0.119, 0.16)
       e.box(0xb5b9b8, 0, 24.316, 0.161, w, 0.728, 0.332)
     }
   })
   // Street elevation of the adjoining retail block, set back along Tigran Mets.
   const g = f.shift(-15.843, -93.25, PI / 2 - 0.007)
-  for (let k = -6; k <= 6; k++) g.box(stripes[(k + 8) % 8], k * 1.02, 15.621, 0.431, 1.027, 21.237, 0.945)
-  g.box(iron, 0, 14.113, 1.012, 13.518, 6.408, 0.617)
-  plate(g, 0, 14.116, 1.428, 12.676, 5.931, 'Ռ Ո Ս Ս Ի Ա', '#852025')
-  plate(g, 0, 23.46, 1.241, 13.411, 1.619, 'ROSSIA    MALL', '#af1e31', '#fffef6')
+  // The tower stands taller than the wings and in front of them.
+  g.box(0x2b2d30, 0, 17.2, -1.6, 11.6, 27.6, 5.2)
+  g.box(0x1f2123, 0, 31.15, -1.6, 12, 0.34, 5.6)
+  for (let k = -11; k <= 11; k++) g.box(slats[(k + 77) % 7], k * 0.51, 17.3, 1.06, k % 3 ? 0.2 : 0.3, 27.2, 0.22)
+  for (const s of sides) for (let k = -4; k <= 4; k++) g.box(slats[(k + 14) % 7], s * 5.86, 17.3, -1.6 + k * 0.55, 0.16, 27.2, 0.24)
+  plate(g, 0, 24.9, 1.4, 9.2, 2.1, 'ROSSIA    MALL', '#8f2730', '#f4efe6')
+  g.box(0x1d1f21, 0, 16.4, 1.22, 8.6, 4.6, 0.2)
+  plate(g, 0, 16.4, 1.42, 7.4, 1.75, 'ՌՈՍՍԻԱ', '#1d1f21', '#d9d4ca')
+  // The entrance to the right of it: a pale frame around dark glass
+  for (const x of [8.6, 22.1]) g.box(0xa9aaa5, x, 6.3, 3.4, 1.1, 12, 6.4)
+  g.box(0xa9aaa5, 15.35, 12.35, 3.4, 14.6, 1.5, 6.4)
+  glass(g, 15.35, 6.1, 12.4, 5.5, 5.2, 9, 6)
+  for (const x of [9.6, 10.2, 10.9]) g.box(x > 10 ? 0x7f2b30 : 0xc9c6be, x, 8.8, 5.6, 0.42, 5.6, 0.3)
   for (const s of sides) {
     const x = 15.31 * s
-    g.box(0xc7cbc8, x, 5.057, 2.17, 14.01, 0.718, 5.839)
-    g.box(0x992a32, x, 4.761, 4.977, 14.206, 0.411, 0.422)
+    g.box(0xb3b4ae, x, 5.057, 2.17, 14.01, 0.718, 5.839)
+    g.box(0x8a8c88, x, 4.761, 4.977, 14.206, 0.411, 0.422)
     for (let j = -7; j <= 7; j++) g.box(0xbfc0c2, x + j * 0.861, 5.622, 3.238, 0.351, 0.886, 6.432)
     glass(g, x, 0.18, 11.41, 4.361, 0.395, 15, 8)
   }

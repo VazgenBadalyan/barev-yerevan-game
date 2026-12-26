@@ -894,39 +894,103 @@ function assembly(f, outline, level) {
 
 // Each bay faces the centre of the concave screen. The side wings continue
 // along the two diagonals of the mapped auditorium.
+// Seen on "Abovyan street, Yerevan 49, 50, 55, 57" (23artashes, 2019, CC BY-SA 4.0): the
+// screen, the towers, the frames and the whole ground floor are grey basalt, the walls
+// between are pale yellow stone without a window, with one big diamond in every bay.
+const cinemaGrey = 0x84837f,
+  cinemaDark = 0x5f5e5d,
+  cinemaPale = 0xdacb9c
+function cinemaDiamond(e, x, y, size, z) {
+  e.box(cinemaDark, x, y, z, size, size, 0.17, PI / 4)
+  e.box(0x61443a, x, y, z + 0.06, size * 0.72, size * 0.72, 0.11, PI / 4)
+}
+function cinemaCrown(e, w, y, z = 0) {
+  e.box(cinemaGrey, 0, y - 0.63, z + 0.08, w + 0.06, 0.72, 0.3)
+  e.panel(0, y - 0.93, y - 0.4, z + 0.26, w + 0.06, cinemaDark, 44)
+  e.box(cinemaDark, 0, y - 0.13, z + 0.17, w + 0.2, 0.28, 0.62)
+  e.box(cinemaGrey, 0, y + 0.15, z + 0.22, w + 0.34, 0.28, 0.9)
+}
+// The ground floor: piers of hewn basalt, between them deep doors with a sign above.
+function cinemaShops(e, x0, n, step) {
+  for (let j = 0; j <= n; j++) {
+    e.box(cinemaDark, x0 + j * step, 2.62, 0.18, 0.96, 5.44, 0.42)
+    e.box(0x514f4e, x0 + j * step, 0.42, 0.2, 1.12, 1.24, 0.5)
+  }
+  for (let j = 0; j < n; j++) {
+    const x = x0 + (j + 0.5) * step
+    e.panel(x, 0.06, 3.98, 0.075, step - 0.98, 0x2b2c2e, 55)
+    e.panel(x, 4.04, 4.76, 0.16, step - 0.98, [0x1e2f57, 0x24272b, 0x1f4a40][j % 3], 21)
+  }
+}
 function cinema(f, outline) {
   outline(
     19.8,
     0xcfc5bc,
     (e, w) => {
+      const front = e.z > 0 && Math.cos(e.dir) > 0.4
       if (Math.cos(e.dir) > 0.45 && Math.abs(e.x) > 27 && w > 30) {
-        const n = Math.round(w / 3.73),
-          span = w - 2.04
-        e.panel(0, -0.27, 5.72, 0.019, w, 0x988d83)
-        e.panel(0, 5.72, 19.7, 0.026, w, 0xeae0c7)
-        e.box(0x857669, 0, 5.82, 0.19, w, 0.39, 0.47)
-        e.box(0xbba995, 0, 14.24, 0.224, w, 0.39, 0.519)
+        // At the end towards the square a plain block with three long reliefs.
+        const s = -Math.sign(e.x),
+          block = 9.3,
+          n = 8,
+          step = (w - block) / n,
+          x0 = s > 0 ? -w / 2 : block - w / 2,
+          m = s * (w - block) * 0.5
+        e.panel(0, -0.27, 5.72, 0.026, w, cinemaDark, 34)
+        e.panel(0, 5.72, 19.7, 0.026, w, cinemaPale, 34)
+        e.box(cinemaGrey, 0, 5.86, 0.2, w + 0.1, 0.46, 0.5)
+        cinemaShops(e, x0, n, step)
+        for (let j = 0; j <= n; j++) e.box(cinemaGrey, x0 + j * step, 12.45, 0.12, 0.66, 12.8, 0.36)
         for (let j = 0; j < n; j++) {
-          const x = centered(j, n, span)
-          e.window(x, 0.55, 4.83, 2.48, 0.12, j, false)
-          e.window(x, 6.49, 13.74, 2.495, 0.14, j)
-          e.box(0xebe1ce, x, 9.67, 0.25, 2.64, 0.22, 0.24)
-          for (const k of pair) e.box(0xded2b7, x + k * 1.482, 10.13, 0.18, 0.28, 7.89, 0.43)
-          e.box(0xc0af99, x, 16.87, 0.115, 1.39, 1.39, 0.232, PI / 4)
-          e.box(0x554b48, x, 16.87, 0.237, 1.14, 1.14, 0.111, PI / 4)
-          e.box(iron, x, 16.87, 0.312, 0.686, 0.686, 0.071, PI / 4)
+          const x = x0 + (j + 0.5) * step
+          e.panel(x, 6.1, 7.28, 0.075, step - 0.66, cinemaGrey, 45)
+          e.box(cinemaGrey, x, 7.37, 0.12, step - 0.6, 0.2, 0.26)
+          // The field lies a little deeper than its border.
+          e.panel(x, 7.86, 18.2, 0.055, step - 1.34, 0xdfd1a6, 34)
+          cinemaDiamond(e, x, 15.86, 1.83, 0.12)
         }
-        e.cornice(w, 19.84, 0.705, 0x97897a)
+        for (const y of [8.6, 12.1, 15.6]) {
+          e.box(cinemaDark, m, y, 0.09, 6.9, 2.24, 0.22)
+          e.panel(m, y - 0.86, y + 0.86, 0.225, 6.44, 0x4a4745, 33)
+        }
+        for (let j = -1; j <= 1; j++) {
+          e.panel(m + j * 2.62, 0.86, 3.86, 0.09, 2.2, 0x33343a, 50)
+          e.box(0x8f8a7c, m + j * 2.62, 4.72, 0.06, 0.96, 0.9, 0.1)
+        }
+        cinemaCrown(e, w, 19.72)
         return
       }
-      if (e.z > 0 && Math.cos(e.dir) > 0.4) return
-      for (let i = 0; i < Math.floor(w / 3.57); i++) {
-        const x = centered(i, Math.floor(w / 3.57), w)
-        e.window(x, 7.9, 14.4, 1.84, 0.06, i)
-        e.box(basalt, x, 16.9, 0.12, 0.89, 0.89, 0.18, PI / 4)
-        e.window(x, 0.52, 4.94, 2.34, 0.05, i, false)
+      if (front) {
+        // Beside the towers the wing shows its end: slim posts, a blank wall, small diamonds.
+        const out = Math.sign(e.x)
+        e.panel(0, -0.27, 5.72, 0.026, w, cinemaDark, 34)
+        e.panel(0, 5.72, 19.7, 0.026, w, cinemaPale, 34)
+        if (Math.abs(e.x) < 14) return
+        const x0 = out * (w / 2 - 0.85)
+        e.box(cinemaGrey, 0, 5.86, 0.2, w, 0.46, 0.5)
+        for (let j = 0; j < 4; j++) {
+          const x = x0 - out * j * 1.24
+          cinemaDiamond(e, x, 16.9, 0.62, 0.1)
+          e.panel(x - out * 0.62, 6.5, 9.5, 0.07, 0.72, 0x3a3b3d, 21)
+          e.box(0xc9c1a6, x, 8, 0.14, 0.4, 3, 0.3)
+        }
+        cinemaCrown(e, w, 19.72)
+        return
       }
-      e.cornice(w, 19.8, 0.44, 0xc6bdb1)
+      const street = e.x < -40
+      e.panel(0, -0.27, 5.72, 0.026, w, cinemaDark, 34)
+      e.panel(0, 5.72, 19.7, 0.026, w, street ? 0x8d8b85 : 0xb7b1a1, street ? 34 : 36)
+      const n = Math.max(1, Math.floor(w / 3.57))
+      if (street) {
+        // Tumanyan Street sees no window at all, only tall ribs of grey stone.
+        e.box(cinemaDark, 0, 5.86, 0.2, w + 0.1, 0.46, 0.5)
+        for (let i = 0; i < 11; i++) e.box(i % 2 ? 0x7a7874 : 0x9b9892, centered(i, 11, w - 0.4), 12.5, 0.15, 0.98, 12.9, 0.44)
+        for (let i = 0; i < n; i++) e.panel(centered(i, n, w), 0.5, 4.3, 0.08, 1.9, 0x2b2c2e, 55)
+        cinemaCrown(e, w, 19.72)
+        return
+      }
+      if (w > 6) for (let i = 0; i < n; i++) e.window(centered(i, n, w), 7.9, 10.4, 1.5, 0.06, i, false)
+      e.box(cinemaGrey, 0, 19.66, 0.12, w, 0.3, 0.44)
     },
     31623414,
   )
@@ -968,30 +1032,31 @@ function cinema(f, outline) {
   for (const { j, a, x, z } of cinemaBays) {
     const w = 4.59
     const e = f.shift(x, z, a)
-    e.box(0x968b80, 0, 11.21, -0.75, w + 0.08, 18.55, 1.5)
-    e.panel(0, 1.37, 20.26, 0.01, w + 0.03, 0xe5e0d6)
-    e.panel(0, 1.52, 7.11, 0.042, w - 0.1, 0x3f3f40, 21)
+    e.box(cinemaGrey, 0, 11.21, -0.75, w + 0.08, 18.55, 1.5)
+    e.panel(0, 1.37, 20.26, 0.021, w + 0.03, cinemaPale, 34)
+    e.panel(0, 1.52, 7.11, 0.045, w - 0.1, 0x3f3f40, 21)
     for (const k of pair) {
       e.window(k * 0.81, 8.22, 13.33, 1.36, 0.14, k + j)
-      e.box(0xccc6ba, k * 1.99, 12.67, 0.32, 0.44, 11.87, 0.81)
-      e.box(0xddd4bb, k * 0.81, 10.92, 0.346, 1.49, 0.23, 0.321)
-      e.box(0xcebda9, k * 1.91, 3.754, 3.06, 0.491, 5.87, 0.614)
+      e.box(cinemaGrey, k * 1.99, 12.67, 0.32, 0.5, 11.87, 0.81)
+      e.box(0xcfc7a9, k * 0.81, 10.75, 0.24, 0.3, 5.1, 0.2)
+      e.box(0xcfc7a9, k * 0.81, 10.92, 0.32, 1.49, 0.23, 0.321)
+      e.box(cinemaGrey, k * 1.91, 3.754, 3.06, 0.491, 5.87, 0.614)
       const edge = e.shift(k * 1.91, 3.06)
       const sill = 1.6 - (Math.min(9, Math.max(0, Math.floor((edge.z - 2.367) / 0.338))) * 1.63) / 9
       edge.box(basalt, 0, (sill + 1.96) / 2 - 0.11, 0, 0.598, 2.18 - sill, 0.717)
-      edge.box(0x9a8a7c, 0, 1.97, 0, 0.647, 0.18, 0.78)
-      edge.box(0x978576, 0, 6.49, 0, 0.735, 0.28, 0.812)
+      edge.box(cinemaDark, 0, 1.97, 0, 0.647, 0.18, 0.78)
+      edge.box(cinemaDark, 0, 6.49, 0, 0.735, 0.28, 0.812)
     }
-    e.box(0xbab19d, 0, 13.58, 0.28, w, 0.261, 0.55)
-    e.box(0x988773, 0, 17.98, 0.28, w, 0.218, 0.571)
-    for (let d = -3; d <= 3; d++) e.box(0xd0c2ae, d * 0.532, 13.24, 0.482, 0.241, 0.391, 0.354)
-    e.box(0x756e65, 0, 15.88, 0.13, 1.69, 1.69, 0.28, PI / 4)
-    e.box(iron, 0, 15.88, 0.291, 1.21, 1.21, 0.11, PI / 4)
-    e.cornice(w, 20.53, 0.98, basalt)
+    e.box(cinemaDark, 0, 13.58, 0.28, w, 0.261, 0.55)
+    e.box(cinemaDark, 0, 17.98, 0.28, w, 0.218, 0.571)
+    for (let d = -3; d <= 3; d++) e.box(cinemaGrey, d * 0.532, 13.24, 0.482, 0.241, 0.391, 0.354)
+    cinemaDiamond(e, 0, 15.88, 1.69, 0.13)
+    e.box(cinemaDark, 0, 20.36, 0.3, w + 0.2, 0.34, 1.1)
+    e.box(cinemaGrey, 0, 20.68, 0.36, w + 0.26, 0.3, 1.36)
     e.box(0x60605d, 0, 19.24, 0.33, w + 0.1, 1.79, 0.52)
     e.box(0x615f5b, 0, 7.34, 1.74, w + 0.13, 1.37, 3.98)
-    e.panel(0, 7.02, 7.81, 3.762, w - 1.08, 0xe0d6c5, 1)
-    e.box(0xd1c9bc, 0, 6.64, 1.83, w + 0.2, 0.2, 4.13)
+    e.panel(0, 7.02, 7.81, 3.762, w - 1.08, 0x3d3e40, 47)
+    e.box(cinemaGrey, 0, 6.64, 1.83, w + 0.2, 0.2, 4.13)
     if (Math.abs(j) > 1) e.sign(art[(j + 4) % 3], 0, 4.07, 3.45, 2.68, 4.37)
     else for (const k of pair) e.window(k * 0.82, 1.52, 5.64, 1.46, 0.16, j + k)
   }
@@ -1002,13 +1067,13 @@ function cinema(f, outline) {
     const e = f.shift(k * 7.84, 2.82, k * 0.257)
     e.sign(label(t, '#54524b', '#fff2be', 9), 0, 19.18, 0.51, 14.6, 1.44)
     const tower = f.shift(k * 17.9, 8, k * 0.681)
-    tower.box(0xbbb4a7, 0, 11.4, -2.16, 7.29, 23, 5.62)
-    tower.panel(0, 0, 22.85, 0.7, 7.33, 0xebe4d7)
+    tower.box(0x918f8a, 0, 11.4, -2.16, 7.29, 23, 5.62)
+    tower.panel(0, 0, 22.85, 0.7, 7.33, 0x9a9892, 34)
     tower.sign(art[k === 1 ? 2 : 1], 0, 15.53, 0.759, 5.01, 11.7)
-    tower.shift(0, 0.91).cornice(7.49, 22.72, 1.02, basalt)
+    cinemaCrown(tower, 7.49, 22.72, 0.6)
     tower.sign(art[0], 0, 4.27, 0.75, 3.3, 5.4)
     for (const s of pair) {
-      tower.box(0xcdbda8, s * 3.39, 11.24, 0.82, 0.32, 22.56, 0.32)
+      tower.box(cinemaGrey, s * 3.39, 11.24, 0.82, 0.32, 22.56, 0.32)
       for (let j = 0; j < 9; j++) tower.box(basalt, s * 3.02, 8.42 + j * 1.495, 0.77, 0.414, 0.49, 0.165)
     }
   }
@@ -1109,9 +1174,9 @@ function ibis(f, outline) {
 function grand(f, outline) {
   // Photos of 2015 to 2025: orange plaster, everything else on it dark basalt, the
   // ground floor of grey basalt blocks with glazed arches.
-  const plaster = 0xc9714a,
-    blocks = 0x77726c,
-    trim = 0x5c5650
+  const plaster = 0xad5230,
+    blocks = 0x5f5e5c,
+    trim = 0x4a4847
   outline(20.39, plaster, (e, w) => {
     if (e.z > -1.85) return
     for (const side of pair) e.box(trim, side * (w / 2 - 0.19), 11, 0.138, 0.42, 11.51, 0.39)

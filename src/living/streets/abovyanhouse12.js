@@ -26,13 +26,15 @@ export function build(at, place, kit) {
   else pavement(at, kit)
 }
 
-const upper = 0xcb946f // pink-peach plaster
-const lower = 0xd19c6b // a little yellower below
-const cream = 0xdcbd92 // surrounds of the arches
-const pale = 0xdab994 // surrounds upstairs
+// The lamps of the evening picture made the wall orange. By day it is pale pink: "Abovyan
+// street, Yerevan 28" and "41", 23artashes, 2019, CC BY-SA 4.0.
+const upper = 0xc6ab9e // pale pink plaster
+const lower = 0xc3a698 // a little darker below
+const cream = 0xd0bcae // surrounds of the arches
+const pale = 0xcfb9ac // surrounds upstairs
 const edge = 0x6b4334 // the brown top of the cornice
 const foot = 0x75695c // slabs of brownish grey stone
-const trim = 0xd3a27f // thin lines on the wall
+const trim = 0xcbb2a5 // thin lines on the wall
 const wood = 0x5b2f1e // joinery on the left
 const oak = 0x98572c // orange wood on the right
 const rust = 0xa8603c
@@ -229,8 +231,8 @@ function walls(w, { levels: { MIDDLE } }) {
 function balcony(w, levels) {
   const { MIDDLE, NEAR } = levels,
     [x, wide, y, deep] = [11.38, 3.08, 3.14, 0.95]
-  w.box({ x, y: y - 0.16, w: wide, h: 0.16, d: deep, tone: 0xc9a587, faces: 'flrtb' })
-  w.box({ x, y: y - 0.24, w: wide - 0.16, h: 0.08, d: deep - 0.09, tone: 0xbf9878, faces: 'flrb', level: MIDDLE })
+  w.box({ x, y: y - 0.16, w: wide, h: 0.16, d: deep, tone: 0xc5ac9f, faces: 'flrtb' })
+  w.box({ x, y: y - 0.24, w: wide - 0.16, h: 0.08, d: deep - 0.09, tone: 0xb89e92, faces: 'flrb', level: MIDDLE })
   const sides = [[w.spot(x, deep - 0.06), wide - 0.06], [w.spot(x - wide / 2 + 0.05, deep / 2, 90), deep - 0.1], [w.spot(x + wide / 2 - 0.05, deep / 2, 90), deep - 0.1]]
   for (const [s, l] of sides) {
     s.Y = w.Y + y

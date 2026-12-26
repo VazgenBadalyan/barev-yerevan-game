@@ -172,7 +172,7 @@ export function seal(pos, count) {
     normal[n + 10] = normal[n + 2]
   }
   const ball = count ? [(l + r) / 2, (lo + hi) / 2, (back + front) / 2, Math.hypot(r - l, hi - lo, front - back) / 2] : [0, 0, 0, -1]
-  return { position, normal, ball }
+  return { position, normal, ball, box: [[l, lo, back], [r, hi, front]] }
 }
 // Into a list of bytes: they cut off what stands behind the point.
 function unit(out, i, x, y, z) {

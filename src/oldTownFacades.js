@@ -150,7 +150,7 @@ function drawFront(face, f, box, sign, ground, height, tint, stores, avenue, cle
       panel(0xbdb2a5, u, 0.71, head - 0.25, z + 0.117, width * 0.36, 8)
       block(paint, u, head - 0.61, z + 0.135, width * 0.39, 0.065, 0.068)
       block(basalt, u, 0.4, z + 0.152, width * 0.355, 0.42, 0.044)
-      block(0xd3ac64, x + s * 0.122, 1.071, z + 0.201, 0.046, 0.349, 0.082)
+      block(0xd3ac64, x + s * 0.122, 1.071, z + 0.194, 0.046, 0.349, 0.082)
     }
     block(0x938578, x, base + 0.058, 0.294, width + 0.41, 0.125, 0.596)
   }
@@ -361,7 +361,7 @@ function drawFront(face, f, box, sign, ground, height, tint, stores, avenue, cle
   const plinth = dark ? 0x50433c : 0x8b6d5b
   panel(plinth, 0, -0.52, 0.63, 0.021, w, 1)
   if (type === 'artists' || type === 'artsWing') {
-    panel(0x655957, 0, -0.22, 3.46, 0.035, w, 1)
+    panel(0x55524f, 0, -0.22, 3.62, 0.035, w, 34)
     strip(basalt, 3.74, 0.23)
     strip(basalt, 16.73, 0.44, 0.82)
     strip(basalt, 20.27, 0.26, 0.68)
@@ -371,9 +371,9 @@ function drawFront(face, f, box, sign, ground, height, tint, stores, avenue, cle
       letters(10, 0, 5.29, 0.242, 8.77, 0.884)
       for (const s of sides) {
         letters(s === -1 ? 11 : 12, s * 3, 2.61, 0.157, 2.31, 1.23)
-        for (const t of [1.89, 3.15, 4.1]) pier(0xb77659, s * t, 6.13, 16.48, 0.446, false)
+        for (const t of [1.89, 3.15, 4.1]) pier(0xb2603f, s * t, 6.13, 16.48, 0.446, false)
       }
-      arch(0, 6.89, 11.51, 1.75, 2.04, 0xca8063, 9, 0.175)
+      arch(0, 6.89, 11.51, 1.75, 2.04, 0xb2603f, 9, 0.175)
       sash(0, 17.47, 19.71, 1.88, 0xc39177, 3)
     } else {
       for (let i = 0; i < count; i++) {

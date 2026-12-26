@@ -205,15 +205,20 @@ function clouds(renderer) {
     }),
   )
   quad.frustumCulled = false
-  const before = renderer.getRenderTarget(),
-    shadows = renderer.shadowMap.enabled
-  renderer.shadowMap.enabled = false
-  renderer.setRenderTarget(target)
-  renderer.render(quad, new T.Camera())
-  renderer.setRenderTarget(before)
-  renderer.shadowMap.enabled = shadows
-  quad.geometry.dispose()
-  quad.material.dispose()
+  const draw = () => {
+    const before = renderer.getRenderTarget(),
+      shadows = renderer.shadowMap.enabled
+    renderer.shadowMap.enabled = false
+    renderer.setRenderTarget(target)
+    renderer.render(quad, new T.Camera())
+    renderer.setRenderTarget(before)
+    renderer.shadowMap.enabled = shadows
+    quad.geometry.dispose()
+    quad.material.dispose()
+  }
+  draw()
+  // Once more when the graphics card has lost everything.
+  renderer.domElement.addEventListener('webglcontextrestored', draw)
   return target.texture
 }
 
@@ -363,6 +368,8 @@ export function wideShadows(renderer, scene, sun) {
     up = new T.Vector3(),
     clear = new T.Color()
   let stamp = 0
+  // An empty picture would put everything into shade.
+  renderer.domElement.addEventListener('webglcontextrestored', () => (last.x = Infinity))
   return {
     casters,
     depth,
@@ -412,7 +419,10 @@ export function openAir(renderer, scene) {
   const maker = new T.PMREMGenerator(renderer)
   let light,
     first,
-    key = ''
+    key = '',
+    lost = false
+  // The light from the sky was in a picture on the graphics card.
+  renderer.domElement.addEventListener('webglcontextrestored', () => (lost = true))
   const state = {}
   const put = (to, from) => ([to.x, to.y, to.z] = from)
   return {
@@ -422,6 +432,8 @@ export function openAir(renderer, scene) {
     },
     // Sets all colours. Gives back where the sun stands.
     set(hour) {
+      if (lost) key = ''
+      lost = false
       const look = skyAt(hour)
       Object.assign(state, lightAt(hour))
       put(zenith, look.zenith)

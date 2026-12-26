@@ -399,9 +399,10 @@ function bow(w8, kit) {
 }
 
 // ---- Teryan 69 ----
-const blocks = 0xe3d6ba // split cream stone
-const rose = 0xb59d92 // polished marble
-const roseDark = 0x9d877d
+const blocks = 0xdbd3bf // split cream stone
+// Polished grey-brown marble: "Teryan Street 69 building, Kentron, Yerevan, June 2023", Textfabrikant.
+const rose = 0x988a82
+const roseDark = 0x847770
 const oak = 0x8f6242
 const gold = '#d9b25c'
 
@@ -425,7 +426,7 @@ function pilaster(w, kit, x, wide, out, top) {
   const { ALWAYS, MIDDLE, NEAR } = kit.levels
   w.box({ x, y: 0, w: wide + 0.14, h: 0.62, d: out + 0.08, tone: roseDark, faces: 'flrt', level: ALWAYS })
   w.box({ x, y: 0.62, w: wide, h: top - 1.4, d: out, tone: rose, faces: 'flr' })
-  for (const s of [-1, 1]) w.sheet(x + s * wide * 0.27, 0.95, out + 0.015, 0.05, top - 2.1, 0x7d6863, NEAR)
+  for (const s of [-1, 1]) w.sheet(x + s * wide * 0.27, 0.95, out + 0.015, 0.05, top - 2.1, 0x5f5550, NEAR)
   w.box({ x, y: top - 0.78, w: wide + 0.1, h: 0.4, d: out + 0.05, tone: rose, faces: 'flrb' })
   w.box({ x, y: top - 0.38, w: wide + 0.24, h: 0.38, d: out + 0.13, tone: roseDark, faces: 'flrb' })
   for (const s of [-1, 0, 1]) w.disc({ x: x + (s * wide) / 3.1, y: top - 0.8, z: out + 0.02, r: wide / 6.4, tone: rose, sides: 10, upright: true, level: MIDDLE })

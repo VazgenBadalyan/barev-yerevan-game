@@ -286,6 +286,8 @@ export function photographer(renderer, count, phone) {
       renderer.shadowMap.autoUpdate = shadows
     }
   }
+  // The graphics card has lost everything, also these pictures.
+  renderer.domElement.addEventListener('webglcontextrestored', () => take(taken))
   return {
     texture: album.texture,
     lines,

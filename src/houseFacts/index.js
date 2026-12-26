@@ -17,10 +17,12 @@ import missing from './missing.js'
 import lefthouses from './lefthouses.js'
 import southcentre from './southcentre.js'
 import eastside from './eastside.js'
+import photocity from './photocity.js'
+import photocentre from './photocentre.js'
 
 export const files = {
   mashtots, abovyan, tumanyan, baghramyan, komitas, sayatnova, tigranmets, teryan, saryan, isakov, arabkir, hills,
-  sights, missing, lefthouses, southcentre, eastside,
+  sights, missing, lefthouses, southcentre, eastside, photocity, photocentre,
 }
 const facts = new Map()
 // The first file that names a house wins. The test says when there is a second.

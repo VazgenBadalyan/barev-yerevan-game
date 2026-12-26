@@ -11,7 +11,7 @@ import {
   doorSteps,
 } from './cathedralPlan.js'
 import { elevation } from './elevation.js'
-import { gallery, sideChapel, vessel } from './sightsouthDome.js'
+import { gallery, sideChapel, vessel, tuff, bright, shaded } from './sightsouthDome.js'
 const both = [-1, 1],
   cream = 0xdfbd93,
   light = 0xe8c9a2,
@@ -47,11 +47,11 @@ function facade(f, tools) {
   const { arch } = tools
   for (const s of both) {
     const x = s * 7.47
-    vault(f, x, 0.035, floor, 4.7, 8.21, 1.985, 9.61, 5.79)
-    vault(f, x, 0.035, 8.21, 14.1, 19.97, 2.126, 9.61, 5.79)
-    f.box(cream, x, 8.58, -3.74, 5.78, 0.79, 7.542)
-    f.box(0xb38f65, x, 8.92, -0.214, 5.79, 0.157, 0.56)
-    stone(f, x, 8.86, 18.4, -7.96, 5.46, 0.56, trim)
+    vault(f, x, 0.035, floor, 4.7, 8.21, 1.985, 9.61, 5.79, tuff)
+    vault(f, x, 0.035, 8.21, 14.1, 19.97, 2.126, 9.61, 5.79, tuff)
+    f.box(tuff, x, 8.58, -3.74, 5.78, 0.79, 7.542)
+    f.box(0x8c663f, x, 8.92, -0.214, 5.79, 0.157, 0.56)
+    stone(f, x, 8.86, 18.4, -7.96, 5.46, 0.56, shaded)
     arch(f, x, 9.11, 14.85, 1.367, -7.639, shadow)
     sideChapel(f, s, tools)
   }
@@ -67,25 +67,25 @@ function facade(f, tools) {
       4.124 - 0.497 * j,
       j === 3 ? 8.86 : 0.556,
       9.21,
-      j % 2 ? 0xeaca94 : light,
+      j % 2 ? 0xbc8a58 : bright,
     )
-  stone(f, 0, 18.96, 22.48, -3.8, 7.32, 7.69)
+  stone(f, 0, 18.96, 22.48, -3.8, 7.32, 7.69, tuff)
   for (const s of both) {
-    vault(f, s * 1.057, 0.112, 22.44, 25.42, 27.08, 0.717, 7.83, 2.109)
-    stone(f, s * 2.87, 22.45, 27.09, -3.77, 1.528, 7.754)
+    vault(f, s * 1.057, 0.112, 22.44, 25.42, 27.08, 0.717, 7.83, 2.109, tuff)
+    stone(f, s * 2.87, 22.45, 27.09, -3.77, 1.528, 7.754, tuff)
     cyl(0x4c463e, s * 1.057, 24.28, -0.53, 0.39, 0.913)
     cyl(0x504439, s * 1.057, 23.77, -0.53, 0.52, 0.15)
     cyl(dark, s * 1.057, 25.07, -0.53, 0.046, 0.983)
     for (let j = 0; j < 4; j++)
-      f.box(trim, s * (1.38 + 0.509 * j), 19.597 + j * 0.449, 0.91, 0.16, 2.45, 0.21)
+      f.box(shaded, s * (1.38 + 0.509 * j), 19.597 + j * 0.449, 0.91, 0.16, 2.45, 0.21)
   }
   // The stone cross stands on two carved wings.
-  f.box(trim, 0, 27.3, -1.6, 3.3, 0.42, 1.3)
-  f.box(light, 0, 29.75, -1.25, 0.86, 4.5, 0.84)
-  f.box(light, 0, 30.55, -1.25, 2.75, 0.86, 0.84)
+  f.box(shaded, 0, 27.3, -1.6, 3.3, 0.42, 1.3)
+  f.box(bright, 0, 29.75, -1.25, 0.86, 4.5, 0.84)
+  f.box(bright, 0, 30.55, -1.25, 2.75, 0.86, 0.84)
   for (const s of both) {
-    f.box(trim, s * 0.86, 28.05, -1.25, 0.86, 1.1, 0.7, -s * 0.35)
-    f.box(trim, s * 1.28, 28.5, -1.25, 0.24, 0.9, 0.7, -s * 0.12)
+    f.box(shaded, s * 0.86, 28.05, -1.25, 0.86, 1.1, 0.7, -s * 0.35)
+    f.box(shaded, s * 1.28, 28.5, -1.25, 0.24, 0.9, 0.7, -s * 0.12)
   }
 }
 // The central vessel and its lower side aisles share a clear central walk.

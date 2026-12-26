@@ -20,9 +20,10 @@ for (let i = -72; i < -9; i++)
   for (let j = -20; j < 42; j++) if ((i * 7 + j * 3) % 5 === 0 && net.features(i, j).some((f) => f.type === 'block')) tiles.push([i, j])
 const times = []
 const plans = tiles.map(([i, j]) => {
-  const t = performance.now(),
+  // Time the processor worked for us, so a busy computer does not count.
+  const t = process.cpuUsage(),
     plan = planYard(net, i, j)
-  times.push(performance.now() - t)
+  times.push(process.cpuUsage(t).user / 1000)
   return plan
 })
 const off = (e, x, z) => {

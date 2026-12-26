@@ -213,7 +213,8 @@ export function perfShadow({ renderer, scene, camera, sun, season, paint }) {
 
   return function (lights, world, view) {
     if (view !== camera || world !== scene || !lights.includes(sun) || !this.enabled || !this.autoUpdate || !shadow.autoUpdate) {
-      whole = true
+      // A mirror asks too, but with the shadows held back nothing is drawn.
+      if (this.autoUpdate || this.needsUpdate) whole = true
       return paint.call(this, lights, world, view)
     }
     const others = lights.filter((q) => q !== sun && (q.shadow.autoUpdate || q.shadow.needsUpdate))

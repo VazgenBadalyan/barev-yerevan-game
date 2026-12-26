@@ -9,7 +9,7 @@ const steel = 0x6c747a,
   stone = 0x99958d,
   red = 0xb3372b,
   orange = 0xd56a2a,
-  pale = 0x86a8a4,
+  pale = 0xa3b5aa,
   rust = 0xa24a36,
   yellow = 0xe6b13a
 let board
@@ -164,23 +164,30 @@ function terraces(f) {
   stands.name = 'Seats of Hrazdan'
   scene.add(stands)
   // The open west stand carries a second tier and the white HRAZDAN legend.
+  // It follows the bend for a third of the way round on either side, as in
+  // "Hrazdan Arena 20251010.jpg" (David Castor, CC0, 2025).
+  for (const [i, { point, angle }] of slices.entries()) {
+    const n = i < 39 ? i - 11 : i - 50
+    if (n < 0 || n > 8 || (i > 19 && i < 50)) continue
+    upperBay(f.shift(...point(75), angle), n < 7 ? 21 : 21 - (n - 6) * 6, n === 8 ? (i < 39 ? 1 : -1) : 0)
+  }
   const letters = 'HRAZDAN'
-  for (let i = -8; i <= 8; i++) {
-    const x = i * 8.38
-    const h = 21 - Math.max(0, Math.abs(i) - 5) * 4
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 8.6
+    const h = 21
     const end = 75 + 0.67 * h
     for (let j = 0; j < h; j++) {
       const y = 14.99 + 0.598 * j,
         z = 75 + 0.67 * j
-      f.box(pale, x, y, z, 8.379, 0.65, 0.764)
-      f.box(0x6d918e, x, y + 0.183, z + 0.269, 8.376, 0.418, 0.277, 0, false)
+      f.box(pale, x, y, z, 8.6, 0.65, 0.764)
+      f.box(0x8da59d, x, y + 0.183, z + 0.269, 8.598, 0.418, 0.277, 0, false)
       f.box(rust, x + 3.852, y + 0.251, z, 0.61, 0.307, 0.78, 0, false)
     }
-    f.box(0x65625d, x, i === 0 ? 9.97 : 7.6, end, 8.38, i === 0 ? 10.54 : 15.3, 0.63)
+    f.box(0x65625d, x, i === 0 ? 9.97 : 7.6, end, 8.6, i === 0 ? 10.54 : 15.3, 0.63)
     // The retaining wall opens into a ribbed concrete gallery over the gate.
     const bay = f.shift(x, 0)
     for (const y of [6.07, 10.11, 14.17]) {
-      bay.box(0x9b978f, 0, y, end + 0.696, 8.395, 0.511, 1.523)
+      bay.box(0x9b978f, 0, y, end + 0.696, 8.61, 0.511, 1.523)
       for (let n = -2; n <= 2; n++) {
         bay.panel(n * 1.544, y + 0.29, y + 3.711, end + 0.359, 1.5, 0x59666c, 51)
         bay.box(steel, n * 1.544 + 0.765, y + 2.01, end + 0.389, 0.065, 3.535, 0.189)
@@ -198,10 +205,10 @@ function terraces(f) {
       bay.box(0x7b7871, 0, 5.131, end + 1.29, 8.46, 0.327, 2.071)
     }
     // The back of the upper stand is bare concrete between the columns.
-    bay.panel(0, 15.1, 14.8 + 0.6 * h, end + 0.4, 8.4, 0x807d76, 37)
+    bay.panel(0, 15.1, 14.8 + 0.6 * h, end + 0.4, 8.61, 0x807d76, 37)
     for (let k = 0; k < 3; k++) bay.box(steel, 0, 5.695 + k * 0.753, end + 1.446, 8.421, 0.065, 0.053)
     f.box(0x88847c, x + 4.175, 7.63 + 0.296 * h, end + 0.39, 0.62, 15.26 + 0.598 * h, 1.1)
-    f.box(0x8c3f31, x, 14.92 + 0.601 * h, end, 8.573, 0.641, 1.032)
+    f.box(0x8c3f31, x, 14.92 + 0.601 * h, end, 8.62, 0.641, 1.032)
     if (Math.abs(i) <= 3) {
       const map = paint(144, 190, (c) => {
         c.fillStyle = '#e4e2c4'
@@ -236,6 +243,45 @@ function terraces(f) {
   }
   f.box(0x8f8b84, 0, 5.68, 90.46, 11.46, 2.236, 0.59)
   f.sign(labelBoard(), 0, 5.68, 90.81, 10.617, 1.942)
+}
+// One slice of the upper tier in the bend: rows of pale seats, a rust red stair line,
+// a red and white rim, bare concrete at the back on leaning ribs. The feet of the ribs
+// stand inside the wall that is there already, so nothing changes for people on foot.
+function upperBay(e, h, open) {
+  const wide = (z) => (75 + z) * Math.tan(PI / 56) + 0.02
+  for (let j = 0; j < h; j++) {
+    const y = 15.3 + 0.598 * j,
+      z = 0.67 * j,
+      w = wide(z)
+    const flat = (a, b, lift, c) => {
+      e.quad([[a, y - 0.598, z - lift], [b, y - 0.598, z - lift], [b, y, z - lift], [a, y, z - lift]], 21, c, null, 0.85)
+      e.quad([[a, y + lift, z], [b, y + lift, z], [b, y + lift, z + 0.67], [a, y + lift, z + 0.67]], 21, c, null, 0.95)
+    }
+    flat(-w, w, 0, j % 2 ? pale : 0x98ada2)
+    flat(w - 0.62, w, 0.05, rust)
+  }
+  const end = 0.67 * h,
+    top = 15.3 + 0.598 * h,
+    w = wide(end) * 2
+  for (const k of [-0.25, 0.25]) e.box(k < 0 ? 0x8c3f31 : 0xc9c3b6, k * w, top + 0.15, end, w / 2, 0.75, 0.9)
+  // The back and the underside
+  e.quad([[w / 2, 13.6, 4.9], [-w / 2, 13.6, 4.9], [-w / 2, top - 0.6, end + 0.3], [w / 2, top - 0.6, end + 0.3]], 37, 0x807d76, null, 0.7)
+  e.quad([[w / 2, top - 0.6, end + 0.3], [-w / 2, top - 0.6, end + 0.3], [-w / 2, top, end + 0.45], [w / 2, top, end + 0.45]], 37, stone, null, 0.9)
+  for (const u of [-2.17, 2.17]) {
+    const rib = [[4.4, 9], [6.2, 13], [end + 0.9, top - 0.2], [end - 0.6, top - 0.9]]
+    for (const [k, x] of [[1, u + 0.26], [-1, u - 0.26]]) {
+      const side = rib.map(([z, y]) => [x, y, z])
+      e.quad(k < 0 ? side : side.reverse(), 37, stone, null, 0.85)
+    }
+    e.quad([[u + 0.26, 13, 6.2], [u - 0.26, 13, 6.2], [u - 0.26, top - 0.2, end + 0.9], [u + 0.26, top - 0.2, end + 0.9]], 37, stone, null, 1)
+  }
+  // The slanting wall where the tier stops
+  if (open) {
+    const x = open * wide(0),
+      side = [[x, 13.6, 0], [x, 13.6, 4.9], [x, top + 0.2, end + 0.4], [x, 15.2, -0.2]]
+    e.quad(side, 37, stone, null, 0.9)
+    e.quad([...side].reverse(), 37, stone, null, 0.9)
+  }
 }
 function labelBoard() {
   return flat(0xffffff, {

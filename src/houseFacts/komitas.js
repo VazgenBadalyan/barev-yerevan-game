@@ -106,17 +106,17 @@ export default {
   57872903: low('hall', 0xac8a7a, { floors: 2, height: 7.9, source: 'Commons, Komitas Market, 2019: flat wings, the tall hall is built by hand' }),
 
   // ---- Azatutyan Avenue above Tolbukhin Street: orange red tuff ----
-  // Stronger tones than in the photos: these fronts lie in the shade, blue light takes the
-  // orange out of them. The red walls built by hand beside them come out as they are given.
-  167949751: soviet('stone', 0xb27250, few(29.4, { 1: 'ԴԵՂԱՏՈՒՆ', 4: 'ՀԱՑ' })), // 22
-  '119516094,10883,-25448': soviet('stone', 0xc56a3b, few(85.1, { 1: 'ԿՈՇԻԿ', 5: 'ԽԱՆՈՒԹ', 11: 'ՍՐՃԱՐԱՆ', 17: 'ՀԱՑ' }), { source: 'Commons, Azatutyan ave., Yerevan 02, 2019: orange tuff, a shoe shop up some steps' }), // 23
-  '119516094,10827,-25375': soviet('stone', 0xc56a3b, [], { source: 'Commons, Azatutyan ave., Yerevan 02, 2019' }), // 23
-  119516106: soviet('stone', 0xb45a38, few(81.6, { 0: 'ԴԵՂԱՏՈՒՆ', 6: 'ՎԱՐՍԱՎԻՐԱՆՈՑ', 13: 'ՄՐԳԵՐ', 18: 'ՀԱԳՈՒՍՏ' }), { source: 'Commons, Azatutyan ave., Yerevan 01, 2019: orange red tuff, iron balconies, a chemist at the end' }), // 25
-  '167949745,12127,-26110': soviet('stone', 0xa85f45, [], { floors: 4, height: 17.1, source: 'Commons, Azatutyan ave., Yerevan 05, 2019: the stair end of the red house' }), // 24
+  // The orange of this row is in every photo of it. The five tones below stand in the list
+  // of colours that stay as they are (src/wallTints.js), or they would come out pink.
+  167949751: soviet('stone', 0xa57352, few(29.4, { 1: 'ԴԵՂԱՏՈՒՆ', 4: 'ՀԱՑ' })), // 22
+  '119516094,10883,-25448': soviet('stone', 0xaf663f, few(85.1, { 1: 'ԿՈՇԻԿ', 5: 'ԽԱՆՈՒԹ', 11: 'ՍՐՃԱՐԱՆ', 17: 'ՀԱՑ' }), { source: 'Commons, Azatutyan ave., Yerevan 02, 2019: orange tuff, a shoe shop up some steps' }), // 23
+  '119516094,10827,-25375': soviet('stone', 0xaf663f, [], { source: 'Commons, Azatutyan ave., Yerevan 02, 2019' }), // 23
+  119516106: soviet('stone', 0xaa5839, few(81.6, { 0: 'ԴԵՂԱՏՈՒՆ', 6: 'ՎԱՐՍԱՎԻՐԱՆՈՑ', 13: 'ՄՐԳԵՐ', 18: 'ՀԱԳՈՒՍՏ' }), { source: 'Commons, Azatutyan ave., Yerevan 01, 2019: orange red tuff, iron balconies, a chemist at the end' }), // 25
+  '167949745,12127,-26110': soviet('stone', 0x9c5239, [], { floors: 4, height: 17.1, source: 'Commons, Azatutyan ave., Yerevan 05, 2019: the stair end of the red house' }), // 24
   '167949745,12256,-26287': soviet('stone', 0x9b6957, [], { floors: 4, height: 17.1, source: 'Commons, Azatutyan ave., Yerevan 04 and 05, 2019' }), // 24
-  167949762: soviet('stone', 0xad6547, [], { floors: 4, height: 14.9, source: 'Commons, Azatutyan ave., Yerevan 06 and 07, 2019: four tall floors, white windows in even rows' }), // 24, behind the grey hall
-  167949730: soviet('stone', 0xad6547, [], { floors: 4, height: 14.9, source: 'Commons, Azatutyan ave., Yerevan 07 and 08, 2019: four floors, a tower over the corner' }), // 24/9
+  167949762: soviet('stone', 0xa55b3d, [], { floors: 4, height: 14.9, source: 'Commons, Azatutyan ave., Yerevan 06 and 07, 2019: four tall floors, white windows in even rows' }), // 24, behind the grey hall
+  167949730: soviet('stone', 0xa55b3d, [], { floors: 4, height: 14.9, source: 'Commons, Azatutyan ave., Yerevan 07 and 08, 2019: four floors, a tower over the corner' }), // 24/9
   1285358713: low('hall', 0x83868a, { material: 'metal', floors: 1, height: 5.2, source: 'Commons, Azatutyan ave., Yerevan 06 and 07, 2019: a long hall of grey sheet metal' }),
-  464415822: soviet('stone', 0xa86349, [], { source: 'Commons, Azatutyan ave., Yerevan 04, 2019: the red stone goes on behind' }), // 24
+  464415822: soviet('stone', 0xa55b3d, [], { source: 'Commons, Azatutyan ave., Yerevan 04, 2019: the red stone goes on behind' }), // 24
   167949668: { type: 'tower', design: 'bands', wall: 0xc08a5f, base: 0x8c5f45, floors: 3, height: 10.6, source: 'Commons, Azatutyan ave., Yerevan 04, 2019: three floors, orange stone and blue glass' }, // 24/3
 }

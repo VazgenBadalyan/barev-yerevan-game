@@ -154,9 +154,9 @@ export function toned(material, pink, tone, ...rest) {
     part.onBeforeShadow = () => whole.setDrawRange(0, casting)
     part.onAfterShadow = () => whole.setDrawRange(0, Infinity)
     plainInWater(() => (part.onBeforeShadow(), part.onAfterShadow))
-    const normal = part.geometry.attributes.normal
+    const { index, attributes: { normal } } = part.geometry
     for (const [from, corners] of round)
-      triangles.forEach((k, i) => normal.setXYZ(from + i, ...corners[k]))
+      triangles.forEach((k, i) => normal.setXYZ(index ? index.getX(from + i) : from + i, ...corners[k]))
     round.length = 0
     // From far away nobody sees a moulding. Its place in the list is decided for
     // the next picture, when the wall is drawn.

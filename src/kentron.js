@@ -44,7 +44,7 @@ import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
-import { phone, smoothGraphics } from './engine.js'
+import { phone, renderer, smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
@@ -1946,6 +1946,14 @@ export async function centreWorld(pace) {
     surface.image.width = surface.image.height = 1
     slot.ground.material.dispose()
   }
+  // The walls of a block are only kept by the graphics card (stonework.js). When it
+  // has lost them, the blocks are built again, those close by before the next picture.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    for (const slot of tiles.values()) dispose(slot)
+    tiles.clear()
+    lastX = Infinity
+    firstSquare = true
+  })
   const base = farGround(),
     farHouses = farCity(sight)
   return (p, t) => {

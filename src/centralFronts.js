@@ -205,12 +205,13 @@ function parkKitchen(b, k, f, w, h, g, busy) {
 function shops(b, k, f, w, h, g, busy) {
   const no30 = b.id === 821217182,
     no11 = b.id === 217834430
-  const floors = no30 ? 3 : no11 || b.id === 821217190 ? 6 : 4
+  const no26 = b.id === 821217190 // a low glass shop, see living/streets/abovyansayatnova.js
+  const floors = no30 ? 3 : no11 ? 6 : no26 ? 2 : 4
   const n = Math.max(2, Math.round(w / (no11 ? 3.69 : 3.26))),
     span = w / n
   const level = 3.84,
     step = (h - level - 0.44) / (floors - 1)
-  wall(f, w, h, g, no30 ? 0xe1c9a7 : no11 ? 0xdccb9f : 0xb98870, 1)
+  wall(f, w, h, g, no30 ? 0xe1c9a7 : no11 ? 0xdccb9f : no26 ? 0x6b655f : 0xb98870, 1)
   row(n, w, (x, i) => {
     if (!busy(x, span * 0.34)) {
       if (i % 4 === 1)
@@ -244,7 +245,7 @@ function shops(b, k, f, w, h, g, busy) {
     ledge(f, 0, 3.991, 0.86, w, 0.156, 0.84, cream)
     topRail(f, 0, 4.055, 0.81, w - 0.113, iron)
   } else ledge(f, 0, level - 0.094, 0.332, w, 0.297, 0.311, no11 ? 0xc2b28b : grey)
-  crown(f, 0, h, w, no30 ? amber : no11 ? 0xcaba8f : 0x967669)
+  crown(f, 0, h, w, no30 ? amber : no11 ? 0xcaba8f : no26 ? 0x4a4644 : 0x967669)
 }
 
 // Moskovyan 3Ա. Use the mapped main door and split the raised ground

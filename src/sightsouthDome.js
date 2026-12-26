@@ -4,10 +4,14 @@ import { PI } from './engine.js'
 // sloping wedges that lean against an octagonal drum, bays with folded roofs
 // between them, and two chapels with small lanterns beside the bell tower.
 // Local frame of cathedralPlan.js, 0 is the court on the hill.
-export const tuff = 0xdfbd93,
-  bright = 0xe8c9a2,
-  shaded = 0xc9a67d,
-  slab = 0xb79c7d,
+// Every photo shows a warm sandy stone, never white: in full sun the game makes
+// a tone much lighter, so these are darker than they look on the wall. After
+// "Saint Gregory the Illuminator Cathedral, Yerevan (2026).jpg" (Petar Milosevic, CC BY-SA 4.0)
+// and "2014 Erywan, Katedra sw. Grzegorza Oswieciciela (05).jpg" (Marcin Konsek, CC BY-SA 4.0).
+export const tuff = 0xb27752,
+  bright = 0xbc8561,
+  shaded = 0xa06e4b,
+  slab = 0x8c674d,
   pane = 0x2b2a2c
 export const crossing = -64
 // Heights over the court, for the tests too.

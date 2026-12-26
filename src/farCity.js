@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { scene, std, phone, wide, smoothGraphics } from './engine.js'
+import { scene, std, phone, wide, shelf, smoothGraphics } from './engine.js'
 import { streets, east, south, size } from './streets.js'
 import { elevation } from './elevation.js'
 import { character } from './housefronts.js'
@@ -342,7 +342,7 @@ export function farCity(isSight) {
 // Streets, water and the shade of the houses in one picture from above, five
 // metres for each dot. Red, green and blue are painted on top of each other.
 const plot = { x: east - 4740, z: south - 1310 - 5580, w: 9480, d: 11160 }
-function cityPlan() {
+function drawPlan() {
   const k = phone ? 1 / 9.26 : 1 / 4.63,
     canvas = document.createElement('canvas')
   canvas.width = Math.round(plot.w * k)
@@ -356,10 +356,18 @@ function cityPlan() {
     for (const [i, p] of pts.entries()) i ? path.lineTo(p.x + dx, p.z + dz) : path.moveTo(p.x + dx, p.z + dz)
     path.closePath()
   }
-  const shade = new Path2D()
-  // In the afternoon the shadows point east, a little north.
-  for (const b of streets.blocks) if (b.h > 3) outline(shade, b.pts, b.h * 0.42, -b.h * 0.3)
+  // In the afternoon the shadows point east, a little north. A path gets slower with
+  // every shape that is in it already: all houses in one took two seconds.
   c.fillStyle = '#0000ff'
+  let shade = new Path2D(),
+    shapes = 0
+  for (const b of streets.blocks) {
+    if (!(b.h > 3)) continue
+    outline(shade, b.pts, b.h * 0.42, -b.h * 0.3)
+    if (++shapes % 60) continue
+    c.fill(shade)
+    shade = new Path2D()
+  }
   c.fill(shade)
   const wet = new Path2D()
   const waters = new Set()
@@ -383,11 +391,15 @@ function cityPlan() {
     c.lineWidth = w + 1.5
     c.stroke(path)
   }
-  const map = new T.CanvasTexture(canvas)
+  return canvas
+}
+function cityPlan() {
+  const canvas = drawPlan(),
+    map = new T.CanvasTexture(canvas)
   map.flipY = false
   map.colorSpace = T.NoColorSpace
   map.anisotropy = phone ? 2 : 8
-  return map
+  return shelf.add(map, canvas, drawPlan, Infinity)
 }
 export function farGround() {
   const plane = new T.PlaneGeometry(plot.w, plot.d, 288, 297).translate(0, south - plot.z - plot.d / 2, 0)

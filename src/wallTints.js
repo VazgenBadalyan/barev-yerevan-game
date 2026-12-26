@@ -29,8 +29,10 @@ function shift(tint, n) {
 
 // No quarry around Yerevan has wine red or fox red stone. Colours that were chosen
 // too strong come down to the brownish pink of Artik and Ani, the rest stays.
-// But a colour that a photo shows stays: the orange stone of Kievyan 16.
-const mild = new Map([[0xbb7e4b, 0xbb7e4b]])
+// But a colour that a photo shows stays: the orange stone of Kievyan 16 and the orange
+// plaster of the Grand Hotel, Abovyan 14, the red tuff of Abovyan 1/1,
+// the red fields of the district office at Teryan 44, the red row of Azatutyan Avenue.
+const mild = new Map([[0xbb7e4b, 0xbb7e4b], [0xb9603d, 0xb9603d], [0xad5230, 0xad5230], [0x9d6656, 0x9d6656], [0x99574d, 0x99574d], ...[0xa57352, 0xaf663f, 0xaa5839, 0xa55b3d, 0x9c5239].map((c) => [c, c])])
 export function quarry(tint) {
   if (tint == null) return tint
   let seen = mild.get(tint)
@@ -61,7 +63,7 @@ export function quarry(tint) {
 // Mouldings, frames and carved strips in front of those walls. They may be stronger
 // than the wall, but orange as from a paint pot they make a stone house a toy. Reds,
 // yellows and dark wood stay: awnings, signs, brass and doors have the same boxes.
-const frames = new Map([[0xbb7e4b, 0xbb7e4b]])
+const frames = new Map([[0xbb7e4b, 0xbb7e4b], [0x9d6656, 0x9d6656], [0x815144, 0x815144]])
 export function moulding(tint) {
   if (typeof tint !== 'number') return tint
   let seen = frames.get(tint)

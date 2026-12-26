@@ -1,5 +1,6 @@
 import { acquireWriter, linear, releaseWriter, seal } from './panelWriter.js'
 import { panelIndex } from './panelIndex.js'
+import { weld } from './weld.js'
 import { detail, sortOut } from './frontCells.js'
 import { masonry } from './facadeMaterial.js'
 import { isStone, isWindow, layout, roofSheet, wallCode, windowCode } from './wallCode.js'
@@ -20,6 +21,9 @@ export { masonry }
 const corners = [0, 1, 2, 3],
   triangles = [0, 1, 2, 0, 2, 3]
 const col = new T.Color()
+function letGo() {
+  this.array = null
+}
 export class Stone {
   constructor(material, pink = true, frameAngle = angle, toWorld = cityPoint, indexed = false) {
     this.indexed = indexed
@@ -47,18 +51,26 @@ export class Stone {
   get vertexCount() {
     return this.indexed ? (this.writer?.count ?? 0) : this.ids.length
   }
-  finish(name) {
+  // "again" is for walls that can be built once more: when the graphics card has them,
+  // nobody needs their numbers, and after a lost picture the block is built anew.
+  finish(name, again = false) {
     const geo = new T.BufferGeometry()
     const b = this.writer ?? this
     const count = this.vertexCount
     const sealed = this.writer && seal(b.pos, count)
-    for (const [key, data, n] of [
-      ['position', b.pos, 3],
-      ['uv', b.tex, 2],
-      ['patchID', b.ids, 1],
-      ['color', b.colors, 3],
-    ])
-      geo.setAttribute(key, !sealed ? new T.Float32BufferAttribute(data, n) : new T.BufferAttribute(n === 3 && data === b.pos ? sealed.position : data.slice(0, n * count), n))
+    const welded = this.indexed ? null : weld(b)
+    if (welded) {
+      for (const [key, n] of [['position', 3], ['uv', 2], ['patchID', 1], ['color', 3]]) geo.setAttribute(key, new T.BufferAttribute(welded[key], n))
+      geo.setAttribute('normal', new T.BufferAttribute(welded.normal, 4, true))
+      geo.setIndex(new T.BufferAttribute(welded.index, 1))
+    } else
+      for (const [key, data, n] of [
+        ['position', b.pos, 3],
+        ['uv', b.tex, 2],
+        ['patchID', b.ids, 1],
+        ['color', b.colors, 3],
+      ])
+        geo.setAttribute(key, !sealed ? new T.Float32BufferAttribute(data, n) : new T.BufferAttribute(n === 3 && data === b.pos ? sealed.position : data.slice(0, n * count), n))
     let cells = []
     if (this.writer) {
       let index
@@ -71,16 +83,26 @@ export class Stone {
       geo.setAttribute('normal', new T.BufferAttribute(sealed.normal, 4, true))
       const [x, y, z, r] = sealed.ball
       geo.boundingSphere = new T.Sphere(new T.Vector3(x, y, z), r)
+      if (again && count) {
+        const [low, high] = sealed.box
+        geo.boundingBox = new T.Box3(new T.Vector3(...low), new T.Vector3(...high))
+        for (const data of [...Object.values(geo.attributes), geo.index]) data.onUpload(letGo)
+      }
       releaseWriter(b)
       this.writer = null
     } else {
-      geo.computeVertexNormals()
+      if (!welded) geo.computeVertexNormals()
       geo.computeBoundingSphere()
+      // The lists are four times as large as what was made of them.
+      this.pos = []
+      this.tex = []
+      this.ids = []
+      this.colors = []
     }
     const part = mesh(geo, this.map, 0, 0, 0, true)
     part.name = name
     if (cells.length) {
-      const list = (part.userData.details = cells.map((cell) => this.detail(part, cell)))
+      const list = (part.userData.details = cells.map((cell) => this.detail(part, cell, again)))
       part.onBeforeRender = (renderer, scene, { matrixWorld: { elements } }) => {
         for (const d of list) d.userData.look(elements[12], elements[14])
       }
@@ -88,11 +110,13 @@ export class Stone {
     return part
   }
   // The rails and mouldings of some houses, in the buffers of their walls.
-  detail(part, cell) {
+  detail(part, cell, again) {
     const geo = new T.BufferGeometry(),
       { low, high } = cell
     for (const [key, data] of Object.entries(part.geometry.attributes)) geo.setAttribute(key, data)
     geo.setIndex(new T.BufferAttribute(cell.list, 1))
+    cell.list = null
+    if (again) geo.index.onUpload(letGo)
     geo.boundingBox = new T.Box3(new T.Vector3(...low), new T.Vector3(...high))
     geo.boundingSphere = geo.boundingBox.getBoundingSphere(new T.Sphere())
     const piece = mesh(geo, this.map, 0, 0, 0, true)

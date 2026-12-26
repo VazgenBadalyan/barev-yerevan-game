@@ -53,10 +53,8 @@ export async function sharperPictures(list, { read, show, wait = (ms) => new Pro
         continue
       }
       turn = turn.then(async () => {
-        for (const texture of job.textures) {
-          exchange(texture, next)
-          show(texture)
-        }
+        for (const texture of job.textures) exchange(texture, next)
+        for (const texture of job.textures) show(texture, job)
         done++
         await wait(apart)
       })

@@ -1519,7 +1519,7 @@ export function homes(group, trim) {
   }
   function finish() {
     if (b.vertexCount) {
-      const part = b.finish('Kentron · masonry and glazing')
+      const part = b.finish('Kentron · masonry and glazing', true)
       group.add(part, ...(part.userData.details ?? []))
       if (b.coarseCount < part.geometry.index.count)
         group.userData.panels = { geometry: part.geometry, count: b.coarseCount }

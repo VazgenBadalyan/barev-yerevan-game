@@ -314,17 +314,18 @@ export function highCourt(b, k, f, w, h, g, pattern) {
 // The museum has a second mapped mass set behind the two long wings.
 // Continue the warm limestone around the court without another shop row.
 function galleryCourt(b, k, f, w, h, g) {
-  wall(f, w, h, g, 0xf6dfc5)
-  for (const y of [4.6, 9.1, 13.41, 17.45, h - 0.39]) ledge(f, 0, y, 0.367, w + 0.036, 0.184, 0.34, 0xe2c398)
+  // Pale limestone like the whole museum: "Nalbandyan street, Yerevan 01", 23artashes, 2019, CC BY-SA 4.0.
+  wall(f, w, h, g, 0xdfd5b8, 34)
+  for (const y of [4.6, 9.1, 13.41, 17.45, h - 0.39]) ledge(f, 0, y, 0.367, w + 0.036, 0.184, 0.34, 0xd6ccae)
   row(9, w - 2.6, (x, i) => {
     for (let j = 0; j < 4; j++) {
       const y = 0.92 + j * 4.31
       if (!j && i === 4) doors(f, x, g(x), 3.81, 2.76, iron, 10)
       else casement(f, x, y, 1.783, 2.607, 0.139, i + j, 0x835737)
     }
-    ledge(f, x - 1.79, 10.59, 0.298, 0.395, 13.61, 0.261, 0xe6cfaf)
+    ledge(f, x - 1.79, 10.59, 0.298, 0.395, 13.61, 0.261, 0xdfd5b8)
   })
-  crown(f, 0, h, w, 0xedd9bc)
+  crown(f, 0, h, w, 0xdfd5b8)
 }
 const individual = new Map([
   [534599511, [yardHouse, 0, 1, 2, 3]],

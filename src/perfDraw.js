@@ -24,6 +24,7 @@ const sphere = new T.Sphere()
 const sky = skylines()
 let asked = false, // the frustum of the main camera is being asked
   reflected = false, // or that of a mirror
+  water = false, // which lies flat below the eye
   covered = false, // the skylines count
   stamp = 0,
   room = 0,
@@ -152,6 +153,27 @@ function measure(note, object) {
   note.box = [low[0], low[1], low[2], high[0], high[1], high[2]]
 }
 
+// Do the houses hide it completely?
+function behind(note) {
+  if (note.stamp !== stamp) {
+    const { x, y, z, r, box } = note
+    note.stamp = stamp
+    note.hidden = box ? sky.hides(box[0], box[1], box[2], box[3], box[4], box[5]) : r > 0 && sky.hides(x - r, y - r, z - r, x + r, y + r, z + r)
+  }
+  return note.hidden
+}
+// Still water shows the city as an eye sees it that is as far below the water as
+// ours is above. What the houses hide from us they hide from that eye all the more.
+function sunken(object) {
+  const note = object.perf,
+    e = object.matrixWorld.elements
+  // The picture around this mirror has just asked about everything that stands here.
+  if (!note || note.d !== e[12] || note.c !== e[13] || note.e !== e[14]) return false
+  const { box } = note
+  if (box ? Math.max(box[0] - eye.x, 0, eye.x - box[3]) + Math.max(box[2] - eye.z, 0, eye.z - box[5]) < rings[0] : Math.hypot(note.x - eye.x, note.z - eye.z) - note.r < rings[0]) return false
+  return behind(note)
+}
+
 function worth(frustum, object) {
   const own = object.boundingSphere
   let ball = own
@@ -218,11 +240,7 @@ function worth(frustum, object) {
     if (2 * r * dots < 1.6 || note.long * dots < 1.3 || note.area * dots * dots < 0.8) return front.ask(object.material, false, true)
   }
   if (covered && gap >= rings[0]) {
-    if (note.stamp !== stamp) {
-      note.stamp = stamp
-      note.hidden = box ? sky.hides(box[0], box[1], box[2], box[3], box[4], box[5]) : r > 0 && sky.hides(x - r, y - r, z - r, x + r, y + r, z + r)
-    }
-    if (note.hidden) return front.ask(object.material, false, true)
+    if (behind(note)) return front.ask(object.material, false, true)
   }
   if (note.met === object.material) return true
   // No blinking: cars change to their detailed parts up to this distance.
@@ -278,11 +296,12 @@ export function perfDraw(solid, tiles) {
     asked = view === camera
     reflected = !asked && !!target
     if (reflected) mirror.begin(open)
-    if (!asked) return
     const e = view.matrixWorld.elements,
       x = e[12],
       y = e[13],
       z = e[14]
+    water = reflected && covered && y < eye.y && Math.abs(x - eye.x) + Math.abs(z - eye.z) < 0.05
+    if (!asked) return
     // After a jump there is no smooth motion to protect, but a whole new view.
     open = (title && !title.hidden) || Math.hypot(x - was[12], y - was[13], z - was[14]) > 8 || e[8] * was[8] + e[9] * was[9] + e[10] * was[10] < 0.94
     was.set(e)
@@ -322,7 +341,7 @@ export function perfDraw(solid, tiles) {
     return shadows.apply(this, how)
   }
   T.Frustum.prototype.intersectsObject = function (object) {
-    if (!asked) return plain.call(this, object) && (!reflected || mirror.ask(object.material, false, false))
+    if (!asked) return plain.call(this, object) && (!reflected || mirror.ask(object.material, false, water && sunken(object)))
     if (!onlyCheck) return worth(this, object)
     if (!plain.call(this, object)) return false
     object.wouldSkip = !worth(this, object)

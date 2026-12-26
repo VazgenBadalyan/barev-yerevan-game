@@ -109,7 +109,3 @@ function crane(id, { x, z }, top, rings, blocks) {
   const lot = (id * 0.6180339) % 1
   return { x, z, ground, reach, level: Math.max(level, ground + 24), yaw: lot * Math.PI * 2, tilt: lot * 7 % 1 < 0.75 ? 0.3 + 0.18 * ((lot * 31) % 1) : 0.03 }
 }
-
-// Only a page with a renderer draws them, the tests read the plan alone. The
-// drawing waits by itself until the pictures for the walls have been loaded.
-if (typeof window !== 'undefined' && window.document?.body) import('./missingHousesDraw.js')

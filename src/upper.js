@@ -230,16 +230,22 @@ function medical(f, outline, h, { arch, tricolor }) {
   tricolor(f, 0, h + 12.789, z, 3.59, h + 7.84)
 }
 function seminary(f, outline, h, { arch, rail, tricolor }) {
-  const wall = 0x62544c,
-    trim = 0x89726a
+  // Black tuff, the frames as well: "Old building of Yerevan State University2" (Mosinyan, CC BY-SA).
+  const wall = 0x46423f,
+    trim = 0x625c58
   outline(h, wall, (e, w) => {
+    e.panel(0, -6, h - 0.3, 0.026, w, wall, 32)
     if (!front(e)) {
       wings(e, w, h, 3, 1.884, trim)
       if (e.z > 4 && w > 7) e.box(wall, 0, h + 0.47, 0, w, 1.07, 1.193)
       return
     }
     e.cornice(w, h - 0.431, 0.673, trim)
-    e.panel(0, -6, h - 0.76, 0.021, w, wall, 1)
+    // Both ends stand a little higher than the roof between them.
+    for (const s of sides) {
+      e.box(wall, s * (w / 2 - 4.4), h + 0.7, -0.4, 8.8, 1.9, 1.3)
+      e.box(trim, s * (w / 2 - 4.4), h + 1.75, -0.36, 9.2, 0.24, 1.7)
+    }
     for (const y of [1.025, 5.756, 10.628, 14.26]) e.box(trim, 0, y, 0.054, w, 0.223, 0.373)
     for (const side of sides)
       for (let i = 0; i < 4; i++) {
@@ -257,7 +263,7 @@ function seminary(f, outline, h, { arch, rail, tricolor }) {
       }
   })
   f.box(wall, 0, 8.169, 0.295, 12.229, 18.655, 1.453)
-  f.panel(0, -1.13, 17.519, 1.027, 12.211, wall, 1)
+  f.panel(0, -1.13, 17.519, 1.03, 12.211, wall, 32)
   for (let i = -1; i <= 1; i++) {
     const x = i * 3.424
     arch(f, x, 1.01, 8.75, 1.264, 1.074, trim)

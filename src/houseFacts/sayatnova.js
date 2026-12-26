@@ -22,7 +22,7 @@ export default {
   217834461: { type: 'stalin', design: 'hall', floors: 3, height: 12.4, wall: 0xa9553f, trim: 0xa8825f, base: 0x96704f, shops: [], source: 'Commons, Sayat Nova Avenue (Yerevan) 20, 21, 22, 2019: red fields between brown piers' }, // 2
   678756169: { type: 'stalin', design: 'late', floors: 4, height: 14.6, wall: 0xbca48d, trim: 0xa38c77, base: 0x77706a, source: 'Commons, Sayat Nova Avenue (Yerevan) 24, 2019: grey house with iron balconies' }, // 11
   678756168: { type: 'stalin', design: 'basalt', floors: 4, height: 13.8, wall: 0x8f857a, trim: 0xa89d8f, base: 0x6b635d, source: 'Commons, Sayat Nova Avenue (Yerevan) 24, 25, 2019: dark grey, ivy on the lower floors' }, // 13
-  678756167: { type: 'soviet', design: 'point', floors: 13, wall: 0xcba58c, trim: 0xb8a596, source: 'Commons, Sayat Nova Avenue (Yerevan) 25, 30, 2019' }, // 15
+  678756167: { type: 'soviet', design: 'point', floors: 13, wall: 0xae8b73, trim: 0x9a8a7d, source: 'Commons, Sayat Nova Avenue (Yerevan) 25, 30, 2019' }, // 15
   1015338587: { type: 'low', design: 'hall', floors: 2, wall: 0xa48873, trim: 0x8d725f, base: 0x57504b, source: 'Commons, Sayat Nova Avenue (Yerevan) 25, 31, 2019: brown stone and dark glass' }, // 15, shops
   32804183: { type: 'soviet', design: 'columns', floors: 12, wall: 0xa9a095, trim: 0xb9b0a4, source: 'Commons, Sayat Nova Avenue (Yerevan) 26, 27, 29, 2019: panels of grey pebbles, concrete balconies' }, // 4
   32804194: { type: 'soviet', design: 'columns', floors: 12, wall: 0xa39a90, trim: 0xb3a899, source: 'Commons, Sayat Nova Avenue (Yerevan) 26, 27, 29, 2019: panels of grey pebbles, concrete balconies' }, // 4

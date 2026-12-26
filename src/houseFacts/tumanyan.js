@@ -12,7 +12,7 @@ export default {
   31859029: { type: 'stalin', design: 'late', material: 'plaster', floors: 4, height: 14.2, wall: 0xd7c6ad, trim: 0xb69f87, base: 0x8d7a6c, source: guess + ': 2, 4 and 6 had one and the same front' }, // 4
   217810460: { type: 'stalin', design: 'terrace', material: 'plaster', floors: 4, height: 14, wall: 0xc0934c, trim: 0xd8bd92, base: 0xb98f63, source: 'Commons, Tumanyan Street, 5, 2023, right edge: ochre-yellow plaster, a big closed balcony, peach ground floor' }, // 6
   217783927: {
-    type: 'stalin', design: 'terrace', material: 'plaster', floors: 3, height: 11.6, wall: 0xd6d3cb, trim: 0xc7a45c, base: 0x4a4542,
+    type: 'stalin', design: 'terrace', material: 'plaster', floors: 3, height: 11.6, wall: 0xd6d3cb, trim: 0xbfb9ad, base: 0x4a4542,
     shops: [{ from: 0.02, to: 0.3, word: 'ՀԱԳՈՒՍՏ' }, { from: 0.36, to: 0.5, word: 'ՍՈՒՐՃ' }, { from: 0.56, to: 0.7, word: 'ՎԱՐՍԱՎԻՐԱՆՈՑ' }, { from: 0.8, to: 0.98, word: 'ՄՐԳԵՐ' }],
     source: 'Commons, Tumanyan Street, 5, 2023 and Hanrapetutyan Tumanyan intersection in Yerevan, 2021: white plaster, wide balconies, dark shops below',
   }, // between 1 and 5, up to the crossing
@@ -29,7 +29,7 @@ export default {
   1278603831: { type: 'stalin', design: 'late', floors: 4, height: 18.07, wall: 0xc4865f, trim: 0xb27a5c, base: 0x8c7871, shops: [], source: guess + ': the end of the university wing beside it, whose model has this stone. Its old front had a dark wall and blind windows' }, // 42
 
   // ---- Pushkin Street ----
-  473409345: { type: 'low', design: 'merchant', floors: 2, height: 10.24, wall: 0x7b685c, trim: 0x9a8678, source: guess + ': the old front to Pushkin Street was one black wall. A stone town house from before 1917' }, // Abovyan 3/1
+  473409345: { type: 'low', design: 'merchant', floors: 2, height: 10.24, wall: 0x544c47, trim: 0x6f645c, source: 'Commons, Abovyan street, Yerevan 22, 23artashes, 2019, CC BY-SA 4.0: nearly black stone in deep courses, light window frames' }, // Abovyan 3/1
   218703438: { type: 'stalin', design: 'arcade', floors: 4, height: 14.4, wall: 0xa58a82, trim: 0x8b726b, base: 0x6a5b55, source: guess + ', grey-mauve tuff as in Commons, Musa, Pushkin Street, Yerevan (1), 2019' }, // 44
   217848042: { type: 'stalin', design: 'attic', floors: 4, height: 14.2, wall: 0xcda481, trim: 0xe0c6a6, base: 0x8a7365, source: guess }, // 48
   82681426: { type: 'low', design: 'hall', material: 'plaster', floors: 2, height: 10.6, wall: 0xb8a37a, trim: 0x8a8178, source: 'Commons, three photos of the seat of the pharmacies, XenonX88, 2013: ochre plaster on the yard side' }, // 56

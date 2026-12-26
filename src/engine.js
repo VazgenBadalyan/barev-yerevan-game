@@ -10,6 +10,8 @@ import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
 import { pixelRatio } from './frameBudget.js'
 import { openingView } from './opening.js'
 import { modelPictures, sharperPictures } from './sharperPictures.js'
+import { Shelf } from './shelf.js'
+import { pictureInside, unpacked } from './unpacked.js'
 import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
@@ -92,19 +94,64 @@ export function resize(budget) {
   camera.updateProjectionMatrix()
 }
 resize()
+// Painted pictures, see shelf.js. It has to know when the renderer is asking.
+export const shelf = new Shelf()
+let pictures = 0
+for (const name of ['render', 'compile', 'initTexture']) {
+  const plain = renderer[name]
+  renderer[name] = function (...q) {
+    shelf.busy++
+    try {
+      return plain.apply(this, q)
+    } finally {
+      shelf.busy--
+      if (name === 'render' && ++pictures % 60 === 0) {
+        forget()
+        if (pictures % 600 === 0) shelf.tidy()
+      }
+    }
+  }
+}
+// The graphics card keeps each small program itself. The text it was made from, 40 to
+// 100 KB for each of some 600 programs, is only good for error messages.
+const plainPrograms = new WeakSet()
+function forget() {
+  if (renderer.debug.checkShaderErrors) return
+  const gl = renderer.getContext()
+  let room = 40
+  for (const q of renderer.info.programs) {
+    if (plainPrograms.has(q) || !q.isReady()) continue
+    plainPrograms.add(q)
+    for (const shader of [q.vertexShader, q.fragmentShader]) gl.shaderSource(shader, '')
+    if (!--room) return
+  }
+}
 export function paint(w, h, draw) {
-  const canvas = document.createElement('canvas')
   const [width, height] = paintSize(w, h, phone, recovery, renderer.capabilities.maxTextureSize)
-  canvas.width = width
-  canvas.height = height
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('City canvas unavailable')
-  context.scale(width / w, height / h)
-  draw(context, w, h)
+  const make = () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('City canvas unavailable')
+    context.scale(width / w, height / h)
+    // What it copies is only borrowed.
+    shelf.painting++
+    try {
+      draw(context, w, h)
+    } finally {
+      shelf.painting--
+    }
+    return canvas
+  }
+  const chance = seed,
+    start = performance.now(),
+    canvas = make()
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = phone ? 2 : 8
-  return tex
+  // The same strokes and spots as the first time.
+  return shelf.add(tex, canvas, () => withSeed(chance, make), performance.now() - start)
 }
 function stoneTexture() {
   return paint(1024, 1024, (c, w, h) => {
@@ -247,11 +294,38 @@ export function arrival(name, use) {
   if (expected.has(name)) expected.get(name).push(use)
   else use(models[name])
 }
+// What has been unpacked and sent to the graphics card, see unpacked.js.
+const photographs = unpacked({ show: (t) => renderer.initTexture(t) })
+renderer.domElement.addEventListener('webglcontextrestored', () => photographs.bringBack())
+// The pictures of a model that travel inside its file, except those the graphics card
+// reads as they are.
+function inFile({ parser }, address) {
+  const { images = [], textures = [] } = parser.json
+  for (const [texture, at] of parser.associations) {
+    if (!texture?.isTexture || texture.isCompressedTexture || at.textures === undefined) continue
+    const { extensions = {}, source } = textures[at.textures],
+      n = extensions.EXT_texture_webp?.source ?? source
+    if (images[n]?.bufferView === undefined) continue
+    photographs.known(texture, async () => {
+      const url = URL.createObjectURL(pictureInside(await (await fetch(address)).arrayBuffer(), n))
+      try {
+        const next = new T.Texture(await new T.ImageBitmapLoader().loadAsync(url))
+        next.flipY = false
+        return next
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    })
+  }
+}
 const figure = (name) => models[name].scene.getObjectByProperty('isMesh', true)
 function arrived(name, { scene, animations }) {
   const empty = soles[name] && figure(name)
   models[name] = { scene, animations }
-  if (empty) dress(empty, figure(name))
+  if (empty) {
+    dress(empty, figure(name))
+    for (const picture of Object.values(empty.material)) if (picture?.isTexture) photographs.adopt(picture)
+  }
   const waiting = expected.get(name)
   expected.delete(name)
   for (const use of waiting) use(models[name])
@@ -282,7 +356,13 @@ export async function sharpen() {
   try {
     return await sharperPictures(
       small.splice(0).sort((a, b) => rank(a) - rank(b)),
-      { read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)), show: (t) => renderer.initTexture(t) },
+      {
+        read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)),
+        show(t, q) {
+          if (!t.isCompressedTexture) photographs.known(t, () => q.read(q.url))
+          renderer.initTexture(t)
+        },
+      },
     )
   } finally {
     basis.dispose()
@@ -389,6 +469,7 @@ export async function load(progress) {
         const gltf = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
         const { scene, animations } = gltf
         models[name] = { scene, animations }
+        inFile(gltf, manager.resolveURL(path))
         const urls = later?.[path.slice(2)]
         if (urls) small.push(...modelPictures(gltf, urls).map((q) => ({ ...q, name, read: inside })))
         step()
@@ -409,6 +490,7 @@ export async function load(progress) {
             t = textures[name]
             t.needsUpdate = true
           } else textures[name] = settings(t, name)
+          photographs.known(textures[name], () => picture(name, path))
           const full = later?.[path.slice(2)]
           if (full) small.push({ url: full, name, read: (path) => picture(name, path, false), textures: [t] })
           step()
@@ -472,7 +554,11 @@ export async function load(progress) {
           if (!response.ok) throw missing(path, response.status)
           return response.arrayBuffer()
         },
-        show: async (bytes) => arrived(name, await loader.parseAsync(bytes, './models/')),
+        async show(bytes) {
+          const gltf = await loader.parseAsync(bytes, './models/')
+          inFile(gltf, manager.resolveURL(path))
+          arrived(name, gltf)
+        },
       }
     })
     // The line is free while the city is being built. After an interrupted
