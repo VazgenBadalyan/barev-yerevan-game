@@ -342,13 +342,14 @@ ${reflections}
     if(type>3.5&&type<4.5)room=vec3(.12,.125,.115)*(.7+.6*chance(vec2(cell,level)+seed*50.));
     if(type>5.5&&type<6.5&&chance(vec2(cell,level)+seed*70.)>.78)room=vec3(.33,.31,.28);
     // Most homes are photographs: curtains, a lamp, a plant, and the street in the glass.
-    float home=type<2.5||type>7.5?step(fract(seed*5.13+.07),.66):type>4.5&&type<6.5?step(chance(vec2(cell,level)+seed*23.),.5):0.;
+    // Without one a pane is only a grey sheet, so just closed curtains and blinds stay drawn.
+    float home=type<2.5||type>7.5?max(step(fract(seed*5.13+.07),.66),1.-step(.05,cloth)*step(style,.3)-step(.56,style)*step(style,.66)):type>4.5&&type<6.5?step(chance(vec2(cell,level)+seed*23.),.5):0.;
     vec3 shot=vec3(0.);
     if(home>.5){
       float luck=chance(vec2(cell+seed*91.,level+3.)), over=step(.5,fract(luck*7.));
       vec2 a=vec2(mix(mx/unit,1.-mx/unit,over),my/storey);
       shot=homeAt(floor(luck*5.999),a,vec2(pixel.x/unit,pixel.y/storey));
-      room=shot*(.8+.35*other);
+      room=shot*(.62+.55*other);
     }
     // Shadow of the reveal on the glass and on the curtain.
     room*=.34+.66*smoothstep(-.02,.24,size.y-m.y-fw)*smoothstep(-.02,.11,min(m.x,size.x-m.x)-fw*.5);

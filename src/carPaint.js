@@ -291,7 +291,9 @@ export function carSurface(table) {
               carGloss=1.7; carRough=.10; carFilm*=.35;
               float high=fract(carOwn.w)*10.;
               tone*=.8;
-              if(away<42.&&high<2.3&&carAt.y>high*.62)carGlow=carRoom(carAt,carRay,high,carNow.x)*mix(.46,.02,carNight)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
+              // A minibus has the hall of a bus, only smaller.
+              if(away<42.&&high>2.2&&high<2.3&&carAt.y>1.)carGlow=busRoom(carAt*vec3(1.2,1.12,1.),carRay*vec3(1.2,1.12,1.),own,step(.3,carUp.z))*mix(.42,.02,carNight)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
+              else if(away<42.&&high<2.2&&carAt.y>high*.62)carGlow=carRoom(carAt,carRay,high,carNow.x)*mix(.46,.02,carNight)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
               else if(away<42.&&high>2.4&&carAt.y>.9&&carAt.z>2.&&carUp.z>.3)carGlow=busRoom(carAt,carRay,own,1.)*mix(.40,.02,carNight)*(1.-smoothstep(30.,42.,away));
             }
             else if(kind==3){

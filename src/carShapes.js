@@ -471,13 +471,15 @@ export function buildBody(b, level = 0, { wheels = true } = {}) {
 // Four posts: [z, y] of the foot and of the head of the windscreen and of the rear
 // window, the roof line between them, and how much the sides lean in.
 function cabin({ s, b, skin, plan, fine, far, w, topAt, lift }) {
-  const { screen, back, roof, lean = 0.76, seat = 0.93, posts } = b.cabin
+  const { screen, back, roof, lean = 0.76, seat = 0.93, posts, upright } = b.cabin
+  // The walls of a van stand nearly upright and turn into the roof only at the very top.
+  const turnIn = (u) => (!upright ? u : u < 0.86 ? (u / 0.86) * 0.4 : 0.4 + ((u - 0.86) / 0.14) * 0.6)
   const [[za, ya], [zA, yA]] = screen,
     [[zc, yc], [zC, yC]] = back
   const line = [[zC, yC], ...roof, [zA, yA]]
   const wideAt = (z, y) => {
     const base = abs(skin(plan.side(z), b.belt)[0]) * seat
-    return mix(base, w * lean, max(0, min(1, (y - b.belt) / (yA - b.belt))))
+    return mix(base, w * lean, turnIn(max(0, min(1, (y - b.belt) / (yA - b.belt)))))
   }
   // A place on the side: s from the rear post to the front post, h from foot to head.
   const place = (f, h, side) => {

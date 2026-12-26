@@ -40,6 +40,7 @@ const common = `
   varying vec3 vFoliage, vTrait;
   varying vec4 vPlace;
   varying vec2 vShare;
+  flat varying float vApart;
   float share(float edge, float d) {
     return edge <= 0. ? 0. : 1. - smoothstep(edge * .9, edge * 1.05, d);
   }
@@ -106,6 +107,7 @@ function patch(material) {
         // The third value: 0 near, 1 middle, and a half more for a limed trunk.
         float version = floor(vTrait.z + .01);
         vTrait.z = (vTrait.z - version) * 2.;
+        vApart = isOrthographic ? 9. : length((viewMatrix * stand * vec4(transformed, 1.)).xyz);
         vPlace = vec4(lift, normalize((stand * vec4(normal, 0.)).xyz));
         vShare = isOrthographic ? vec2(0., 1.) : shares(root, version > .5 ? vec2(1., 2.) : vec2(0., 1.));
         if (vShare.x >= 1. || vShare.y <= 0.) transformed *= 0.;`,
@@ -126,8 +128,9 @@ function paintLeaves(s, keep) {
       float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
       #include <map_fragment>
       if (grain < vShare.x || grain >= vShare.y) discard;
-      // A twig right in front of the eye would hide the street.
-      if (!isOrthographic && grain > smoothstep(1., 2.8, length(vViewPosition))) discard;
+      // A twig right in front of the eye would hide the street. A leaf goes as a whole
+      // (one distance for all of it), a trunk dot by dot.
+      if (!isOrthographic && grain > (vFoliage.z > .5 ? smoothstep(2.5, 2.75, vApart) : smoothstep(1., 2.8, length(vViewPosition)))) discard;
       // Small versions of the picture lose their thin leaves. Give them back.
       vec2 texel = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))) * vec2(textureSize(map, 0));
       leafy = step(.5, vFoliage.z);
