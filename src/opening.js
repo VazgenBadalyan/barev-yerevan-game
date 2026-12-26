@@ -277,11 +277,35 @@ export function openingView(renderer, scene, now = () => performance.now()) {
     arrive.drive()
     // One new thing at a time.
     yield* pause(arrive.rest)
-    if (parallel && renderer.shadowMap.enabled) yield* shadows(camera)
-    arrive.shadows()
+    if (yield* turn(arrive, 'shadows')) {
+      if (parallel && renderer.shadowMap.enabled) yield* shadows(camera)
+      arrive.shadows()
+      arrive.done?.('shadows')
+    }
     yield* pause(arrive.rest)
-    if (parallel) yield* reflections(camera)
-    arrive.reflections()
+    if (yield* turn(arrive, 'reflections')) {
+      if (parallel) yield* reflections(camera)
+      arrive.reflections()
+      arrive.done?.('reflections')
+    }
+  }
+  // A phone gets one extra after another, and goes without some, see extras.js.
+  function* turn({ may }, name) {
+    let answer
+    while ((answer = may?.(name) ?? 'now') === 'later') yield
+    return answer === 'now'
+  }
+  // The same without the preparation, each in its turn.
+  function* unprepared(arrive) {
+    for (const name of ['drive', 'shadows', 'reflections'])
+      try {
+        if (name !== 'drive' && !(yield* turn(arrive, name))) continue
+        arrive[name]()
+        arrive.done?.(name)
+      } catch (problem) {
+        console.warn(problem)
+        arrive.done?.(name)
+      }
   }
   function* pause(time = 700) {
     for (const start = now(); now() - start < time; ) yield
@@ -322,14 +346,10 @@ export function openingView(renderer, scene, now = () => performance.now()) {
       try {
         if (!following.next().done) return
       } catch (error) {
-        // Without the preparation they come at once, which is better than never.
+        // Without the preparation they come all the same, which is better than never.
         console.warn('The rest of the city could not be prepared', error)
-        for (const bring of [arrive.drive, arrive.shadows, arrive.reflections])
-          try {
-            bring()
-          } catch (problem) {
-            console.warn(problem)
-          }
+        following = unprepared(arrive)
+        if (!following.next().done) return
       }
       following = { over: true }
     },

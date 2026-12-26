@@ -196,6 +196,7 @@ import * as T from 'three'
 import {
   camera,
   phone,
+  extras,
   smoothGraphics,
   vegetation,
   renderer,
@@ -215,6 +216,7 @@ import {
   finer,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
+import { keptSpot } from './sameSpot.js'
 import {
   coversPlayer,
   trimVehicleRigs,
@@ -3859,6 +3861,25 @@ export function game(world, home) {
     chime,
     open: (sheet) => showScene('postcard', sheet),
   })
+  const spot = {
+    here() {
+      // On Mount Aragats the player has the mountain's numbers, not the city's.
+      const { x, y, z } = aragats.home ?? p
+      return { x, z, yaw, pitch, y: Math.abs(y - ground(x, z)) > 0.5 ? y : undefined, place: english(el('place')) }
+    },
+    // Shared links can be old or edited. Step to the nearest street when a
+    // building now stands there, and refuse anything outside the city.
+    travel(q) {
+      if (!onMap(q.x, q.z)) return false
+      const road = streets.nearest(q.x, q.z)
+      if (!road || road.d > 400) return false
+      nav.select(null, '')
+      show.active = false
+      const open = !blocked(q.x, q.z, 0.3, ground(q.x, q.z, q.y))
+      centreTravel({ ...q, ...(open ? {} : { x: road.x, z: road.z, y: undefined }), visit: true })
+      return true
+    },
+  }
   const wishes = wishCard({
     hud: el('hud'),
     camera,
@@ -3887,25 +3908,12 @@ export function game(world, home) {
       if (!canTravelHome() || trip.active || line.active || diningCoords(p) || storePoint(p) || air > 0)
         return 'Finish here first, then open your card outside'
     },
-    here() {
-      const level = ground(p.x, p.z)
-      return { x: p.x, z: p.z, yaw, pitch, y: Math.abs(p.y - level) > 0.5 ? p.y : undefined, place: english(el('place')) }
-    },
-    // Shared links can be old or edited. Step to the nearest street when a
-    // building now stands there, and refuse anything outside the city.
-    travel(q) {
-      if (!onMap(q.x, q.z)) return false
-      const road = streets.nearest(q.x, q.z)
-      if (!road || road.d > 400) return false
-      nav.select(null, '')
-      show.active = false
-      const open = !blocked(q.x, q.z, 0.3, ground(q.x, q.z, q.y))
-      centreTravel({ ...q, ...(open ? {} : { x: road.x, z: road.z, y: undefined }), visit: true })
-      return true
-    },
+    ...spot,
   })
   let last = performance.now()
-  const arrival = new URLSearchParams(location.search).get('start')
+  // The page had to start anew, so the walk goes on at the same spot.
+  const back = keptSpot()
+  const arrival = back ? 'back' : new URLSearchParams(location.search).get('start')
   let prepareDrive = !arrival
   let fresh = !arrival && !location.hash
   let begun = null
@@ -3919,6 +3927,8 @@ export function game(world, home) {
     },
     shadows: () => bringUp(shaded),
     reflections: () => bringUp(mirrored),
+    may: extras.may,
+    done: extras.done,
   }
   // After every picture of the city, also from a train or a bike.
   function rounding(dt) {
@@ -3926,7 +3936,8 @@ export function game(world, home) {
     if (!hello.left) opening.follow(camera, firstDrive, arrivals)
   }
   el('changeTime').onclick = () => action('KeyZ')
-  if (arrival === 'homecoming') trip.start()
+  if (back && spot.travel(back)) pageTitle('')
+  else if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
   else if (arrival === 'story') beginStory()
   else if (arrival === 'parliament-walk') {
@@ -4712,5 +4723,7 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
+    spot: spot.here,
+    back: !!back,
   }
 }

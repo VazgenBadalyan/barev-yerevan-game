@@ -8,6 +8,8 @@ import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { letPicturesGo, picturesOf } from './letGo.js'
+import { atOnce, inTurn } from './extras.js'
 import { paintLater } from './paintLater.js'
 import { halved, lighten } from './lighter.js'
 import { tally } from './counting.js'
@@ -374,6 +376,8 @@ function arrived(name, { scene, animations }) {
 // Without graphics there is nothing to prepare, see lostPicture.js.
 export const warmUp = async (thing) => renderer.getContext().isContextLost() || renderer.compileAsync(thing, camera, scene)
 let bringLate = async () => 0
+// Whose turn it is among the things a phone gets after the opening.
+export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce
 // Called once people are in the city.
 export const welcomeLate = () => bringLate()
 export const std = (color, extra = {}) => new T.MeshStandardMaterial({ color, ...extra })
@@ -396,12 +400,19 @@ export async function sharpen() {
   try {
     return await sharperPictures(
       small.splice(0).sort((a, b) => rank(a) - rank(b)),
-      { read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)), show: (t) => renderer.initTexture(t) },
+      {
+        read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)),
+        show: (t) => renderer.initTexture(t),
+        // A phone unpacks one at a time and lets it go before the next.
+        ...(phone && { several: 1, apart: 300, before: (q) => shared.includes(q.name) || letPicturesGo(q.textures) }),
+      },
     )
   } finally {
     basis.dispose()
   }
 }
+// Somebody else still copies these, or makes something new from them.
+const shared = ['sky', 'concrete_pavement_02']
 // Resolves when the city can be built. On a phone some files are still on their
 // way then. The city may be drawn once "rest" is done.
 export async function load(progress) {
@@ -534,6 +545,7 @@ export async function load(progress) {
         const gltf = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
         const { scene, animations } = gltf
         if (recovery) await lighten(scene)
+        if (lean) letPicturesGo(picturesOf(scene))
         models[name] = { scene, animations }
         const urls = later?.[path.slice(2)]
         if (urls) small.push(...modelPictures(gltf, urls).map((q) => ({ ...q, name, read: inside })))
@@ -550,7 +562,11 @@ export async function load(progress) {
         const url = blob ? URL.createObjectURL(blob) : path
         try {
           let t = await (blob ? unpacked(name, url) : picture(name, url))
-          if (recovery && name !== 'sky') t.image = await halved(t.image)
+          // Every phone opens with pictures of half the size. The whole ones follow
+          // as the last extra, for phones that can hold them.
+          const whole = t.image
+          if ((recovery || lean) && name !== 'sky') t.image = await halved(whole)
+          const cut = t.image !== whole
           if (textures[name]) {
             textures[name].image = t.image
             // The second try of unpacked() gives a picture that is not turned yet.
@@ -558,6 +574,8 @@ export async function load(progress) {
             t = textures[name]
             t.needsUpdate = true
           } else textures[name] = settings(t, name)
+          if (lean && cut && !recovery) small.push({ url: path, name, read: (path) => picture(name, path, false), textures: [t] })
+          if (lean && !shared.includes(name)) letPicturesGo([t])
           const full = later?.[path.slice(2)]
           if (full) small.push({ url: full, name, read: (path) => picture(name, path, false), textures: [t] })
           step()
@@ -626,6 +644,7 @@ export async function load(progress) {
           const gltf = await loader.parseAsync(bytes, './models/')
           if (recovery) await lighten(gltf.scene)
           arrived(name, gltf)
+          letPicturesGo(picturesOf(gltf.scene))
         },
       }
     })

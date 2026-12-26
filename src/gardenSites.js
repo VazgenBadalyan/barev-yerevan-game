@@ -242,7 +242,7 @@ export function gardenSites(build) {
   ]
   return (p, t) => {
     for (const item of items) item.visible = distance(p, item.position) < 456
-    spinner.rotation.y = t * 0.36
+    if (spinner) spinner.rotation.y = t * 0.36
     memorialTime(t)
     hamalirTime(t)
   }

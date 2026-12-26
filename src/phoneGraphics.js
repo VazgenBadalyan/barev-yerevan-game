@@ -20,20 +20,47 @@ export function paintSize(w, h, phone, recovery, maxSide) {
 // up do so right after the opening, when the last people and pictures arrive, so
 // the first minute in the city still belongs to it.
 const key = 'yerevan.opening',
-  lighterKey = 'yerevan.lighter.v1',
+  // The first version of this opening was heavier. What it wrote down says nothing
+  // about this one, so every phone tries it once.
+  lighterKey = 'yerevan.lighter.v2',
+  extrasKey = 'yerevan.extras.v1',
   week = 7 * 24 * 3600e3
+// What a phone gets after the city has opened, one after another, see extras.js.
+export const extraNames = ['people', 'shadows', 'reflections', 'pictures']
+// How many extras the city may still get after it gave up during this one. With
+// all of them it is simply too much for this phone, so then only the people come.
+const stopBefore = (begun) => (begun > extraNames.length ? 1 : begun - 1)
 export function watchPhoneStart(browser, now = Date.now) {
   try {
     const storage = browser.sessionStorage
     const previous = storage.getItem(key)
+    const recent = (time) => now() - time >= 0 && now() - time < week
+    // The city gave up during this extra. The first time, the next visit stops
+    // before that one. Browsers show an error page after two of these in a row, so
+    // the second time the phone gets the lighter city at once.
+    const begun = Number(/^opened (\d+)$/.exec(previous ?? '')?.[1] ?? NaN)
+    let most = Infinity,
+      again = false
+    try {
+      const kept = JSON.parse(browser.localStorage.getItem(extrasKey) || '{}')
+      if (recent(kept.at)) {
+        most = kept.most
+        again = true
+      }
+      if (begun >= 1 && !again) {
+        most = stopBefore(begun)
+        browser.localStorage.setItem(extrasKey, JSON.stringify({ most, at: now() }))
+      }
+    } catch {
+      if (begun >= 1) most = stopBefore(begun)
+    }
     // The same phone would give up again tomorrow. It keeps the lighter city for
     // a week, and then gets another chance.
-    const fell = previous === 'opened'
+    const fell = begun === 0 || (begun >= 1 && again)
     const lately = () => {
       try {
         if (fell) browser.localStorage.setItem(lighterKey, String(now()))
-        const age = now() - Number(browser.localStorage.getItem(lighterKey) || NaN)
-        return age >= 0 && age < week
+        return recent(Number(browser.localStorage.getItem(lighterKey) || NaN))
       } catch {
         return false
       }
@@ -58,27 +85,73 @@ export function watchPhoneStart(browser, now = Date.now) {
     let settle = () => {}
     const keep = () => {
       settle()
+      stands = false
       mark('loading')
       browser.removeEventListener('pagehide', clear)
     }
     // A phone also closes pages that nobody looks at. That says nothing about the city.
-    const opened = () => {
-      const page = browser.document
-      const watch = () => (page.hidden ? clear() : mark(recovery ? 'opened lighter' : 'opened'))
-      watch()
-      page.addEventListener('visibilitychange', watch)
-      const minute = setTimeout(() => {
+    let extra = 0,
+      watch = null,
+      minute = 0,
+      stands = false
+    const page = browser.document
+    const note = () => (recovery ? 'opened lighter' : 'opened ' + extra)
+    const forMinute = () => {
+      clearTimeout(minute)
+      minute = setTimeout(() => {
         settle()
         clear()
       }, firstMinute)
+    }
+    const look = () => {
+      watch = () => (page.hidden ? clear() : mark(note()))
+      watch()
+      page.addEventListener('visibilitychange', watch)
+      forMinute()
       settle = () => {
         clearTimeout(minute)
         page.removeEventListener('visibilitychange', watch)
+        watch = null
       }
     }
+    const opened = () => {
+      stands = true
+      look()
+    }
+    // Written down before each extra. The minute begins anew, because the last one
+    // can come late when the connection is slow.
+    const begin = (number) => {
+      extra = number
+      if (!stands) return
+      if (!watch) return look()
+      watch()
+      forMinute()
+    }
+    // The graphics were taken away and came back, and the page opens anew. When that
+    // happened in front of somebody's eyes right after an extra, that extra was too
+    // much, just as if the phone had closed the page.
+    const dropped = (shown) => {
+      const blame = shown && watch
+      settle()
+      stands = false
+      if (!blame) return clear()
+      mark(note())
+      browser.removeEventListener('pagehide', clear)
+    }
     browser.document.getElementById('again')?.addEventListener('click', keep, { capture: true })
-    return { recovery, interrupted, clear, keep, opened }
+    return {
+      recovery,
+      interrupted,
+      clear,
+      keep,
+      opened,
+      begin,
+      dropped,
+      most: recovery ? Math.min(most, 1) : most,
+      // What it was busy with, for the count of crashes.
+      extra: () => (extra > extraNames.length ? 'all' : (extraNames[extra - 1] ?? 'none')),
+    }
   } catch {
-    return { recovery: false, interrupted: false, clear() {}, keep() {}, opened() {} }
+    return { recovery: false, interrupted: false, clear() {}, keep() {}, opened() {}, begin() {}, dropped() {}, extra: () => 'none', most: Infinity }
   }
 }

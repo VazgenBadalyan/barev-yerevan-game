@@ -3,7 +3,8 @@ import { panelIndex } from './panelIndex.js'
 import { oldMasonry } from './kondStone.js'
 import { evening } from './squareShow.js'
 import * as T from 'three'
-import { PI, box, cyl, decal, mesh, std, textures } from './engine.js'
+import { PI, box, cyl, decal, mesh, std, textures, phone } from './engine.js'
+import { smallNumbers, handOver } from './smallNumbers.js'
 import { angle, cityPoint } from './republicPlan.js'
 
 // Stone, limestone, four relief bands, and six panes of glazing. Keep each
@@ -252,6 +253,7 @@ export class Stone {
     }
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
+    if (phone) handOver(smallNumbers(geo))
     const part = mesh(geo, this.map, 0, 0, 0, true)
     part.name = name
     return part

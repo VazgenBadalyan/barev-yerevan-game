@@ -7,7 +7,9 @@ import { loadRoofs, loadStreets, streets, inCentre } from './streets.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, sharpen, flush, scene, opening, phoneStart, indexStreetFixtures, welcomeLate } from './engine.js'
+import { load, sharpen, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
+import { whenItsTurn } from './extras.js'
+import { keepSpot } from './sameSpot.js'
 import { city } from './city.js'
 import { eraz } from './eraz.js'
 import { game } from './game.js'
@@ -159,13 +161,24 @@ async function init() {
     if (opening.open) {
       document.querySelector('#loading').hidden = true
       phoneStart?.opened()
-      firstWalk(document.querySelector('#hud'), first)
+      if (!first.back) firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en' })
       window.cityOpened?.()
-      watchPicture(document.querySelector('#game'), { tell: (back, seconds) => tally('graphics lost', { back, seconds }) })
+      watchPicture(document.querySelector('#game'), {
+        tell: (back, seconds) => tally('graphics lost', { back, seconds }),
+        // A phone doesn't keep the walls and pictures that it sent to the card.
+        whole: !phone,
+        anew(shown) {
+          keepSpot(first.spot())
+          if (window.cityStopped) return window.cityStopped(true, shown)
+          // The offline copy has no loading page around it.
+          phoneStart?.dropped(shown)
+          location.reload()
+        },
+      })
       first.afterHello(() => {
-        sharpen()
-        welcomeLate()
+        whenItsTurn(extras, 'pictures', sharpen)
+        whenItsTurn(extras, 'people', welcomeLate)
       })
     } else {
       ready = Math.max(ready, opening.done)

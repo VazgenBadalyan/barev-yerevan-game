@@ -284,7 +284,7 @@ export function watchOpening(again) {
     counts.add(event, details)
     return counts.flush(true)
   }
-  if (before?.city >= 0) counts.add('city crashed', { seconds: before.city, lighter: !!before.lighter, ...came() })
+  if (before?.city >= 0) counts.add('city crashed', { seconds: before.city, lighter: !!before.lighter, ...(before.extra ? { extra: String(before.extra) } : {}), ...came() })
   else if (before?.step)
     counts.add('city did not open', {
       why: before.error ? 'error' : before.away ? 'closed while away' : 'crashed',
@@ -339,11 +339,11 @@ export function watchOpening(again) {
     },
     // Many phones that give up do it just after the city opened. For a minute the
     // page still writes down that it is alive.
-    opened(lighter) {
+    opened(lighter, extra) {
       if (over) return
       end()
       const begun = Date.now()
-      const stay = () => note(document.hidden ? null : { city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter })
+      const stay = () => note(document.hidden ? null : { city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter, extra: extra?.() })
       stay()
       const staying = setInterval(stay, 1000)
       const settled = () => {

@@ -55,7 +55,7 @@ import { pavement } from './pavement.js'
 import { sidewalks, localTraffic } from './streetLife.js'
 import { east, south, inCentre, streets } from './streets.js'
 import { drenched, splashed } from './splashed.js'
-import { resident } from './residents.js'
+import { resident, residentWhenSeen } from './residents.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
 import { paint, models, mat, scene, mesh, std, V, PI, closeAutos, damp, rnd, pick, phone, warmUp } from './engine.js'
@@ -105,7 +105,7 @@ export function population() {
   const crowd = []
   const { lines, splash, pursue } = splashed()
   function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit) {
-    const body = resident(i, blob, style, outfit, true)
+    const body = phone ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
     body.pos.copy(point(x, z))
     body.group.rotation.y = heading
     crowd.push({
@@ -192,8 +192,8 @@ export function population() {
     const person = crowd.at(-1)
     localRole(person, role, n)
     if (role === 'offer') atCounter(person, n)
-    if (person.body.canLift) {
-      const wrist = person.body.bones.LowerArm_R
+    if (person.body.canLift) person.body.whenMade(({ bones }) => {
+      const wrist = bones.LowerArm_R
       if (role === 'photo') {
         const phone = mesh(
           new T.BoxGeometry(0.084, 0.166, 0.014),
@@ -217,7 +217,7 @@ export function population() {
           wrist,
         )
       }
-    }
+    })
     person.extra = extra
   }
   marketWalks.forEach((a, n) => marketPerson(a, n, false))

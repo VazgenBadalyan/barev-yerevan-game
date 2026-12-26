@@ -109,22 +109,59 @@ function trousers(source, n) {
   return geo
 }
 
-export function resident(index, blob, custom, seated, outside = !seated) {
+const lookOf = (index, serial, custom) => custom ?? (index === 2 && serial === 2 ? 9 : choices[index][serial % 3])
+const closeLook = (n, index, seated) => !seated && (n === 5 || (n === 0 && index !== 0))
+
+// Hundreds of people live in the city and a phone sees a few dozen. Somebody far
+// away has a place and a turn in the line, and gets a body when they are first seen.
+export function residentWhenSeen(index, blob, custom, seated) {
   const serial = seated?.serial ?? counts[index]++,
-    n = custom ?? (index === 2 && serial === 2 ? 9 : choices[index][serial % 3])
+    n = lookOf(index, serial, custom)
+  const group = new T.Group()
+  scene.add(group)
+  let body = null,
+    waiting = []
+  function here() {
+    if (body) return body
+    body = resident(index, blob, custom, seated, true, { serial, group })
+    for (const use of waiting) use(body)
+    waiting = null
+    return body
+  }
+  const person = {
+    group,
+    pos: group.position,
+    canLift: canLift(n),
+    closeUp: closeLook(n, index, seated),
+    whenMade: (use) => (body ? use(body) : waiting.push(use)),
+    move(...how) {
+      if (body || group.visible) here().move(...how)
+    },
+    portrait(near, ...how) {
+      if (body || near) here().portrait?.(near, ...how)
+    },
+  }
+  for (const name of ['obj', 'bones', 'pockets', 'root', 'expression', 'eyes'])
+    Object.defineProperty(person, name, { enumerable: true, get: () => here()[name] })
+  return person
+}
+
+export function resident(index, blob, custom, seated, outside = !seated, known) {
+  const serial = known?.serial ?? seated?.serial ?? counts[index]++,
+    n = lookOf(index, serial, custom)
   const [, , height, pockets, tiles] = fit[n],
     id =
       seated?.tile ??
       (custom !== undefined ? tiles[0] : tiles[(Math.floor(serial / 3) + (serial % 3)) % tiles.length])
   const female = id < 8
-  const group = new T.Group(),
+  const group = known?.group ?? new T.Group(),
     obj = new T.Group(),
     root = new T.Group(),
     bones = {},
     list = [],
     rest = []
   const parent = seated?.parent ?? scene
-  parent.add(group)
+  if (!known) parent.add(group)
   group.add(obj)
   obj.add(root)
   function joint(name, parent, x, y, z) {
@@ -321,7 +358,7 @@ export function resident(index, blob, custom, seated, outside = !seated) {
     shadow.position.y = slope ? 0.11 : 0.026
   }
   move(0, 0)
-  const closeUp = !seated && (n === 5 || (n === 0 && index !== 0))
+  const closeUp = closeLook(n, index, seated)
   const face = seated
     ? null
     : closeUp
@@ -329,7 +366,7 @@ export function resident(index, blob, custom, seated, outside = !seated) {
       : portraitDetail(body, bones.Head, n, fit[n].slice(0, 2), shape[n])
   const portrait = face && ((...how) => isHere(geo) && face(...how))
   if (outside) body.style = n
-  return {
+  const person = {
     group,
     obj,
     bones,
@@ -342,7 +379,9 @@ export function resident(index, blob, custom, seated, outside = !seated) {
     move,
     pos: group.position,
     eyes: (fit[n][0] + 0.03 - geo.boundingBox.min.y) * group.scale.y,
+    whenMade: (use) => use(person),
   }
+  return person
 }
 
 // Bronze people. The statue is handed over once the figure is here, without

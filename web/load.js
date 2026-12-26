@@ -52,7 +52,7 @@ window.cityStep = (step) => {
   opening?.reached(step)
 }
 window.cityOpened = () => {
-  opening?.opened(window.phoneStart?.recovery)
+  opening?.opened(window.phoneStart?.recovery, window.phoneStart?.extra)
   try {
     sessionStorage.removeItem(startedOver)
   } catch {}
@@ -107,14 +107,17 @@ again.onclick = () => location.reload()
 // The graphics were taken away during the game and did not come back. The page
 // opens anew by itself, but not over and over.
 const stoppedAt = 'yerevan.stopped'
-window.cityStopped = () => {
+window.cityStopped = (healthy = false, shown = false) => {
   let last = Infinity
   try {
     last = Date.now() - Number(sessionStorage.getItem(stoppedAt) || 0)
-    sessionStorage.setItem(stoppedAt, String(Date.now()))
+    if (!healthy) sessionStorage.setItem(stoppedAt, String(Date.now()))
   } catch {}
-  window.phoneStart?.keep()
-  if (last > 120e3 && last < Infinity) return location.reload()
+  // The graphics came back. If this happens again and again right after the opening,
+  // each city is lighter than the one before, and after that the page stops.
+  if (healthy) window.phoneStart?.dropped(shown)
+  else window.phoneStart?.keep()
+  if (last < Infinity && (healthy || last > 120e3)) return location.reload()
   loader.hidden = false
   bar.hidden = true
   progress.textContent = 'Your browser stopped drawing the city.'

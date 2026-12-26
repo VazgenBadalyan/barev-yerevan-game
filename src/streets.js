@@ -1316,6 +1316,9 @@ export async function loadStreets() {
   window.cityMap = null
   streets = makeNetwork(data)
   streets.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
+  // The streets are made from the raw map, and nobody reads it again except for the
+  // shops and the street furniture. A phone needs that memory for the walls.
+  for (const part of ['blocks', 'profiles', 'roads', 'paths', 'parks', 'markings', 'roadClass']) delete data[part]
   loadBasin(streets.pool)
   // Somebody who arrives in another part of the city sees those roofs first.
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadRoofs()

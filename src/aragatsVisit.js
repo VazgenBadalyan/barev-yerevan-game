@@ -958,6 +958,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     get steers() {
       return state === 'here'
     },
+    // Where you stood in Yerevan.
+    get home() {
+      return state ? home.at : null
+    },
     get canAim() {
       return state === 'here' && $('.sheet').hidden && !frozen() && !inside()
     },
