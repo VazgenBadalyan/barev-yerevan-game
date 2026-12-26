@@ -394,7 +394,14 @@ function skyline() {
     uniforms: { panorama: { value: textures.ararat }, heightBlend: { value: 0 } },
     transparent: true,
     depthWrite: false,
-    vertexShader: `varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`,
+    // The panorama and sky share the far plane. Otherwise distant buildings
+    // mask the sky tint but let the mountain show through their silhouettes.
+    vertexShader: `varying vec2 p;
+    void main(){
+      p=uv;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      gl_Position.z=gl_Position.w;
+    }`,
     fragmentShader: `uniform sampler2D panorama;uniform float heightBlend;varying vec2 p;
    void main(){
     vec3 rgb=texture2D(panorama,p).rgb;
