@@ -63,6 +63,24 @@ test('A message approved during a game appears without a reload, and a removed o
   assert.ok(city.changes > before)
 })
 
+test('The words of a link count only when the city has the same ones', async () => {
+  const link = { id, wish: 'Peace', name: 'Ani', place: 'Opera' }
+  const { get, asked } = server({
+    'GET /wishes': [200, []],
+    [`POST /wishes/${id}/same`]: ({ body }) => [200, { same: JSON.parse(body).wish === 'Peace' }],
+  })
+  const city = cityWishes(get, [])
+  // A copy without a server has nobody to ask.
+  assert.equal(await city.same(link), true)
+  await city.open('/wishes')
+  assert.equal(await city.same(link), true)
+  assert.equal(await city.same({ ...link, wish: 'Insult' }), false)
+  assert.equal(asked.length, 3)
+  assert.equal(await city.same({ ...link, id: '' }), false)
+  assert.equal(asked.length, 3)
+  await assert.rejects(city.same({ ...link, id: 'w_bcdefghijk' }))
+})
+
 test('Without a server nothing is asked and the first wishes still open', async () => {
   const { get, asked } = server({ 'GET ./notes/first.json': [200, { 'first-1': { wish: 'Խաղաղություն', also: 'Peace', name: 'Ani, Gyumri', place: 'Opera' } }] })
   const city = cityWishes(get, [['first-1', ...at], ['first-2', ...at]])

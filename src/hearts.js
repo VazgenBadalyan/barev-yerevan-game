@@ -18,17 +18,27 @@ export function heartShelf(store) {
     if (/^[0-9a-z]{16,40}$/.test(saved?.me)) me = saved.me
     if (Array.isArray(saved?.ids)) ids = saved.ids.filter(wishId).slice(-500)
   } catch {}
+  function write() {
+    try {
+      store?.setItem(storageKey, JSON.stringify({ me, ids }))
+    } catch {}
+  }
+  function name() {
+    if (me) return me
+    me = Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => (n % 36).toString(36)).join('')
+    write()
+    return me
+  }
   return {
     get me() {
-      return (me ||= Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => (n % 36).toString(36)).join(''))
+      return name()
     },
     has: (id) => ids.includes(id),
     set(id, on) {
       ids = ids.filter((q) => q !== id)
       if (on) ids = [...ids, id].slice(-500)
-      try {
-        store?.setItem(storageKey, JSON.stringify({ me: this.me, ids }))
-      } catch {}
+      name()
+      write()
     },
   }
 }

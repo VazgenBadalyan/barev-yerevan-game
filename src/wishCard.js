@@ -168,6 +168,19 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     if (reason) return toast(reason, 3)
     hear(card)
   }
+  // A shared message waits over its spot and opens as soon as the player can see it. The
+  // link can say anything, so its words need the city to know them.
+  async function receive(link) {
+    const here = shelf.find(link)
+    if (here) return talk.hold(here)
+    try {
+      if (!(await city.same(link))) return toast('This message is not in the city any more.', 4)
+    } catch {
+      return toast('This message did not load. Check your connection and try again.', 4)
+    }
+    const kept = shelf.save(link, 'friend')
+    if (kept) talk.hold(kept.card)
+  }
   const metres = (q) => Math.max(10, Math.round(q.distance / 10) * 10)
   // Lead the player to the nearest card that is still hidden.
   function hunt() {
@@ -374,10 +387,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
         square()
         return toast('This spot has moved. Welcome to Republic Square.', 4)
       }
-      if (!link.wish) return
-      // It waits over the spot and opens as soon as the player can see it.
-      const kept = shelf.save(link, 'friend')
-      if (kept) talk.hold(kept.card)
+      if (link.wish) receive(link)
     },
     get closing() {
       return talk.closing
