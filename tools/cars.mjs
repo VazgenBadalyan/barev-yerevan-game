@@ -34,12 +34,12 @@ const stuff = {
   tire: [plain, 0x1f2022], rim_paint: [metal, 0x8d9298], rim_machined: [metal, 0xc4c9ce], brake_disc: [metal, 0x6b6e72],
 }
 // Parts nobody sees from the street.
-const hidden = /interior|headliner|pillar|belts|steering_wheel$|steering_wheel_mesh|card_|caliper|bays|washer/
+const hidden = /interior|belts|steering_wheel$|steering_wheel_mesh|card_|caliper|bays|washer/
 
 const cars = [
-  { name: 'saloon', file: 'family-sedan1', faces: [15000, 4200, 760], wheel: [1500, 260] },
-  { name: 'jeep', file: 'suv', faces: [13000, 4000, 760], wheel: [1500, 260] },
-  { name: 'coupe', file: 'electric-gt1', faces: [14000, 4200, 760], wheel: [1500, 260] },
+  { name: 'saloon', file: 'family-sedan1', faces: [15500, 4200, 760], wheel: [1500, 260] },
+  { name: 'jeep', file: 'suv', faces: [15000, 4000, 760], wheel: [1500, 260] },
+  { name: 'coupe', file: 'electric-gt1', faces: [15000, 4200, 760], wheel: [1500, 260] },
   { name: 'hatch', file: 'hatchback1', faces: [7000, 3000, 700], wheel: [764, 240] },
 ]
 
@@ -90,7 +90,9 @@ function gather(file) {
       for (const p of g.meshes[o.mesh].primitives) {
         const name = g.materials[p.material]?.name
         if (/headlamp_lens/.test(o.name)) continue
-        const what = stuff[name]
+        // Of the lining only its back is seen, dark in the joints beside the panes.
+        const lining = /headliner|pillar/.test(o.name ?? ''),
+          what = lining ? [plain, 0x0a0a0b] : stuff[name]
         if (!what) continue
         if (here && here !== 'FL') continue
         const pos = numbers(p.attributes.POSITION),
@@ -105,7 +107,7 @@ function gather(file) {
           P.push(v.set(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]).applyMatrix4(m).toArray())
           N.push(v.set(nor[k * wide], nor[k * wide + 1], nor[k * wide + 2]).applyMatrix3(turn).normalize().toArray())
         }
-        ;(here ? wheel : body).push({ name: o.name, stuff: name, what, P, N, index: Array.from(index) })
+        ;(here ? wheel : body).push({ name: o.name, lining, stuff: name, what, P, N, index: Array.from(index) })
       }
     for (const c of o.children ?? []) walk(c, m, here)
   }
@@ -113,6 +115,25 @@ function gather(file) {
   return { body, wheel, hubs: Object.fromEntries(hubs) }
 }
 
+// Where each point of a lens lies in its lamp. What hangs together is one lamp.
+function lamps(P, list) {
+  const at = P.map((p) => p.map((q) => Math.round(q * 500)).join()),
+    root = new Map(at.map((k) => [k, k])),
+    top = (k) => { while (root.get(k) !== k) root.set(k, root.get(root.get(k))), (k = root.get(k)); return k }
+  for (let k = 0; k < list.length; k += 3) for (const q of [1, 2]) root.set(top(at[list[k + q]]), top(at[list[k]]))
+  const boxes = new Map(),
+    around = (p) => Math.abs(p[0]) + (p[2] - -2.4)
+  P.forEach((p, i) => {
+    const b = boxes.get(top(at[i])) ?? boxes.set(top(at[i]), [9, -9, 9, -9]).get(top(at[i]))
+    b[0] = Math.min(b[0], around(p)); b[1] = Math.max(b[1], around(p)); b[2] = Math.min(b[2], p[1]); b[3] = Math.max(b[3], p[1])
+  })
+  if (process.env.SHOW) for (const b of boxes.values()) console.log('lamp', b.map((v) => v.toFixed(2)).join(' '))
+  return P.map((p, i) => {
+    const b = boxes.get(top(at[i]))
+    if (b[3] - b[2] < 0.06 || b[1] - b[0] < 0.1) return [0, 0]
+    return [(around(p) - b[0]) / (b[1] - b[0]), (p[1] - b[2]) / (b[3] - b[2])].map((v) => Math.max(0.01, v))
+  })
+}
 // One list of points without doubles.
 function weld(parts, rough = false) {
   const found = new Map(),
@@ -126,9 +147,13 @@ function weld(parts, rough = false) {
         y = P.map((p) => p[1])
       box = [Math.min(...x), Math.max(...x), y]
     }
+    // The glass of a tail lamp: u runs around the corner of the car, v upwards, for the
+    // strip of light src/carPaint.js draws behind it. Each lamp for itself.
+    const lens = what[0] === tail && what[1] === 0xa0141c && lamps(P, list)
     const ids = P.map((p, i) => {
       let u = 0,
         v = 0
+      if (lens) [u, v] = lens[i]
       if (flat) {
         // The two plates share a part: front and rear by the way they look.
         const front = p[2] > 0,
@@ -225,7 +250,9 @@ function add(name, { rows, index }, extras) {
 }
 
 for (const car of cars) {
-  const { body, wheel, hubs } = gather(car.file)
+  const { body: parts, wheel, hubs } = gather(car.file)
+  const body = parts.filter((p) => !p.lining),
+    lining = simpler(weld(parts.filter((p) => p.lining), true), 900, 0.02, true)
   const all = weld(body)
   const radius = Math.max(...wheel.flatMap((p) => p.P.map((q) => Math.hypot(q[1] - hubs.FL.y, q[2] - hubs.FL.z))))
   const shell = body.filter((p) => p.what[0] === paint && !/mirror/.test(p.name)).flatMap((p) => p.P)
@@ -237,7 +264,14 @@ for (const car of cars) {
   console.log('\n' + car.name, JSON.stringify(facts), 'faces in the model', all.index.length / 3)
   // From far away only the large pieces count, and what they are made of.
   const large = weld(body.filter((p) => !/slats|bars|wiper|handle|mirror|belt_|trim|fin|repeater|rail|spoiler|jets|internals/.test(p.name) && !/gap|gloss|projector|reflector|chrome/.test(p.stuff)), true)
-  car.faces.forEach((n, level) => add(`${car.name}-${level}`, simpler(level === 2 ? large : all, n, [0.004, 0.02, 0.2][level], level === 2), level ? undefined : facts))
+  // Panes and mirrors bend so little that a simpler one tears at its corners. They
+  // keep every face nearby, the rest shares what is left.
+  const panes = weld(body.filter((p) => /^glass_|^mirror_/.test(p.name))),
+    others = weld(body.filter((p) => !/^glass_|^mirror_/.test(p.name)))
+  const both = [simpler(others, car.faces[0] - (panes.index.length + lining.index.length) / 3, 0.004), panes, lining].reduce((sum, m) => ({
+    rows: [...sum.rows, ...m.rows], index: [...sum.index, ...m.index.map((i) => i + sum.rows.length)],
+  }))
+  car.faces.forEach((n, level) => add(`${car.name}-${level}`, level ? simpler(level === 2 ? large : all, n, [0, 0.02, 0.2][level], level === 2) : both, level ? undefined : facts))
   // The wheel stands about its own middle, its radius is 1, its face looks to +x.
   const roll = weld(wheel.map((p) => ({ ...p, P: p.P.map((q) => [(q[0] - hubs.FL.x) / radius, (q[1] - hubs.FL.y) / radius, (q[2] - hubs.FL.z) / radius]) })))
   car.wheel.forEach((n, level) => add(`${car.name}-wheel-${level}`, simpler(roll, n, [0.01, 0.06][level])))

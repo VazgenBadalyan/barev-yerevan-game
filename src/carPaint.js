@@ -269,15 +269,38 @@ export function carSurface(table) {
               carGloss=1.6; carRough=.10; carFilm*=.4;
               carGlow=vec3(3.1,2.95,2.5)*carNow.x*carNight*(.35+.65*(1.-smoothstep(.1,.45,r)))+vec3(.10)*bulb;
             }else if(kind==5){
-              // Red glass with prisms, darker towards its frame.
+              // Red glass with prisms, darker towards its frame. Behind it two bowls
+              // of chrome with a bulb each, so the light of the brake has a middle.
               float ribs=abs(fract(carAt.y*30.)-.5)*2., prism=abs(fract((carAt.x+carAt.z)*22.)-.5)*2.;
-              tone*=(.55+.35*ribs+.35*prism)*(.8+.5*clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.));
+              float facing=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.), heart=.35+.5*ribs*prism, rim=1.;
+              tone*=(.34+.24*ribs+.22*prism)*(.8+.5*facing);
+              if(carUV.x+carUV.y>.002&&carIs.y>155.){
+                // The modelled cars: a strip of light in dark glass, a thin one below it.
+                vec3 d=normalize(carRay);
+                float v=carUV.y+d.y*.12, ends=smoothstep(.05,.09,carUV.x)*(1.-smoothstep(.90,.95,carUV.x));
+                float strip=(1.-smoothstep(.055,.085,abs(v-.66)))*ends, thin=(1.-smoothstep(.02,.035,abs(v-.30)))*ends;
+                vec2 e=min(carUV,1.-carUV);
+                rim=smoothstep(0.,.06,min(e.x,e.y));
+                tone*=mix(.35,.85,rim)*(.75+.5*smoothstep(.2,.9,carUV.y));
+                tone=mix(tone,vec3(.62,.12,.10),strip*.8+thin*.35);
+                heart=.10+2.1*strip+.9*thin; rim=1.;
+              }else if(carUV.x+carUV.y>.002){
+                vec3 d=normalize(carRay);
+                vec2 deep=carUV+vec2(d.x-d.z*carUp.x,d.y)*vec2(.16,.22), bowl=vec2(fract(deep.y*2.)-.5,deep.x*1.15-.55);
+                float r=length(bowl), ring=abs(fract(r*6.5)-.5)*2.;
+                vec2 e=min(carUV,1.-carUV);
+                rim=smoothstep(0.,.07,min(e.x,e.y));
+                tone*=(1.35-.75*smoothstep(.22,.5,r))*(.72+.5*ring)*mix(.30,1.,rim)*(1.-.6*(1.-smoothstep(.02,.05,abs(deep.y-.5))));
+                tone+=vec3(.20,.020,.018)*(1.-smoothstep(.05,.11,r));
+                heart=.16+1.5*exp(-r*r*17.)+.22*ring*(1.-smoothstep(.3,.5,r));
+              }
               carGloss=1.4; carRough=.12; carFilm*=.55;
-              carGlow=vec3(1.,.025,.012)*(carNow.x*carNight*.62+carNow.y*(.6+1.*carNight));
+              carGlow=vec3(1.,.035+.10*max(0.,heart-1.),.016)*(carNow.x*carNight*.62+carNow.y*(.6+1.*carNight))*heart*rim;
             }else if(kind==6){
+              tone*=.42+.40*abs(fract(carAt.y*34.)-.5)*2.+.34*abs(fract((carAt.x+carAt.z)*26.)-.5)*2.;
               carGloss=1.; carRough=.25; carFilm*=.7;
               carGlow=vec3(1.7,.55,.03)*(carAt.x>0.?carNow.z:carNow.w)*(1.+.5*carNight);
-            }else if(kind==7){ carGloss=1.; carRough=.25; }
+            }else if(kind==7){ tone*=.40+.34*abs(fract(carAt.y*34.)-.5)*2.+.24*abs(fract((carAt.x+carAt.z)*26.)-.5)*2.; carGloss=1.; carRough=.25; }
             else if(kind==8){ tone=ink; carRough=.45; carFilm*=.55; }
             else if(kind==9){
               vec2 p=(carUV-.5)*2.;

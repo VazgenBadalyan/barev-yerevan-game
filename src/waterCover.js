@@ -86,11 +86,11 @@ export const waterGLSL = `
    vec3 r=reflect(-look,waterLooks);
    float h=max(r.y,0.);
    vec3 sky=mix(mix(airHaze,skyMiddle,1.-exp(-h*7.5)),skyZenith,1.-exp(-h*h*2.7));
-   vec3 bank=vec3(.165,.175,.115)*pow(dot(airHaze,vec3(.33)),2.2);
-   float open=mix((.36+.44*smoothstep(.10,.62,h)),smoothstep(.0,.07,h),smoothstep(.1,1.,waterDeep)*waterCalm);
-   float mirror=.03+.97*pow(1.-clamp(dot(look,waterLooks),0.,1.),4.2);
+   vec3 bank=vec3(.060,.078,.044)*pow(dot(airHaze,vec3(.33)),2.2);
+   float open=mix(smoothstep(.02,.34,h),smoothstep(.0,.07,h),smoothstep(.1,1.,waterDeep)*waterCalm);
+   float mirror=.03+.97*pow(1.-clamp(dot(look,waterLooks),0.,1.),3.6);
    // Green algae take some of the blue.
-   return mix(bank,pow(sky,vec3(2.2))*mix(vec3(.98,.86,.66),vec3(.86,.98,.76),waterCalm),open)*min(mirror,mix(.42,.55,waterCalm))*(1.-waterFoam);
+   return mix(bank,pow(sky,vec3(2.2))*mix(vec3(.84,.92,.90),vec3(.86,.98,.86),waterCalm),open)*min(mirror,.72)*(1.-waterFoam);
  }
 `
 export function bindWater(s) {

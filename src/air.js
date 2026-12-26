@@ -97,9 +97,9 @@ export const skyGLSL = `
     float streaks=texture2D(skyClouds,at).r, ragged=texture2D(skyClouds,at*7.3).r-.5;
     float where=.83+turn+skyDrift*2., high=asin(min(h,1.))*.63661977;
     vec4 photo=textureLod(skyPhoto,vec2(where,high),0.);
-    // In the photograph the sun burns a white hole into that bank. It is torn open there.
-    vec2 burnt=vec2(fract(where)-.5,high-.42)*vec2(5.,2.6);
-    photo.r-=.30*exp(-dot(burnt,burnt));
+    // The bank is thinner in its middle, or it would fill half of the sky.
+    vec2 heart=vec2(fract(where)-.5,high-.42)*vec2(4.,2.4);
+    photo.r-=.26*exp(-dot(heart,heart));
     float thick=clamp(photo.r+ragged*.30*(1.-abs(photo.r*2.-1.)),0.,1.);
     float cover=smoothstep(.62-skyMood.z,1.30-skyMood.z,thick);
     cover=max(cover,.55*smoothstep(1.-skyMood.z*.8,1.34-skyMood.z*.5,streaks))*smoothstep(.012,.13,h);

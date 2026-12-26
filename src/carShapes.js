@@ -573,8 +573,8 @@ function plates(kit) {
   const [f, r] = b.plate
   for (const [end, y] of [[1, f], [-1, r]]) {
     if (y == null) continue
-    if (fine) across(end, 0.275, y - 0.066, y + 0.066, { kind: plain, rgb: 0x1b1c1e }, { d: 0.034 })
-    across(end, 0.26, y - 0.056, y + 0.056, { kind: plate }, { d: fine ? 0.04 : 0.045, uv: true })
+    if (fine) across(end, 0.275, y - 0.066, y + 0.066, { kind: plain, rgb: 0x1b1c1e }, { d: b.bumper ? 0.05 : 0.034 })
+    across(end, 0.26, y - 0.056, y + 0.056, { kind: plate }, { d: fine ? (b.bumper ? 0.056 : 0.04) : 0.045, uv: true })
   }
 }
 function carParts(kit) {
@@ -587,11 +587,23 @@ function carParts(kit) {
   if (b.bumper) {
     const [y0, y1, rgb = 0x2b2c2f, wrap = 0.42] = b.bumper
     for (const [a, c] of [[0, S(zn - wrap)], [S(-zn + wrap), plan.total]])
-      patch([[a, y0], [c, y0], [c, y1], [a, y1]], { kind: rgb === chrome ? metal : plain, rgb }, { d: fine ? 0.035 : 0.03, m: 1 })
+      patch([[a, y0], [c, y0], [c, y1], [a, y1]], { kind: rgb === chrome ? metal : plain, rgb }, { d: fine ? 0.038 : 0.03, m: fine ? 3 : 1 })
   } else if (!far) {
     const y = b.sill + 0.06
-    patch([[0, y], [F(w * 0.8), y], [F(w * 0.78), b.mouth?.[1] ?? y + 0.13], [0, b.mouth?.[1] ?? y + 0.13]], { kind: plain, rgb: 0x141517 }, { m: fine ? 5 : 1, d: lift + 0.003 })
-    patch([[B(w * 0.72), b.sill + 0.09], [plan.total, b.sill + 0.09], [plan.total, b.sill + 0.2], [B(w * 0.7), b.sill + 0.2]], { kind: plain, rgb: 0x1d1e20 }, { m: fine ? 5 : 1, d: lift + 0.004 })
+    if (fine && !b.bus) {
+      // One dark lip from wheel to wheel, lowest at the wheels.
+      const top = b.mouth?.[1] ?? y + 0.13,
+        reach = b.wheel + 0.075,
+        from = S(b.axles[0] + reach),
+        to = S(b.axles[1] - reach),
+        bend = F(w * 0.8),
+        turn = B(w * 0.72)
+      for (const [a, c, h0, h1, rgb, foot] of [[0, bend, top, top - 0.01, 0x141517, y], [bend, from, top - 0.01, y + 0.045, 0x141517, y], [to, turn, y + 0.05, b.sill + 0.19, 0x1d1e20, y], [turn, plan.total, b.sill + 0.19, b.sill + 0.2, 0x1d1e20, y]])
+        patch([[a, foot], [c, foot], [c, h1], [a, h0]], { kind: plain, rgb }, { m: 4, d: lift + 0.011 })
+    } else {
+      patch([[0, y], [F(w * 0.8), y], [F(w * 0.78), b.mouth?.[1] ?? y + 0.13], [0, b.mouth?.[1] ?? y + 0.13]], { kind: plain, rgb: 0x141517 }, { m: fine ? 5 : 1, d: lift + 0.003 })
+      patch([[B(w * 0.72), b.sill + 0.09], [plan.total, b.sill + 0.09], [plan.total, b.sill + 0.2], [B(w * 0.7), b.sill + 0.2]], { kind: plain, rgb: 0x1d1e20 }, { m: fine ? 5 : 1, d: lift + 0.004 })
+    }
   }
   // Headlamps: [x inside, wrap around the corner to z, y0, y1 inside, y0, y1 outside]
   const [hx, hz, h0, h1, h2, h3] = b.lamp
@@ -613,7 +625,7 @@ function carParts(kit) {
       }
     }
   } else {
-    if (fine) patch([[F(hx - 0.012), h0 - 0.012], [lampEnd + 0.012, h2 - 0.01], [lampEnd + 0.012, h3 + 0.012], [F(hx - 0.012), h1 + 0.012]], dark, { d: 0.004 })
+    if (fine) patch([[F(hx - 0.006), h0 - 0.006], [lampEnd + 0.006, h2 - 0.005], [lampEnd + 0.006, h3 + 0.006], [F(hx - 0.006), h1 + 0.006]], dark, { d: 0.004 })
     patch([[F(hx), h0], [lampEnd, h2], [lampEnd, h3], [F(hx), h1]], { kind: head, rgb: 0xdfe5ea }, { d: lift + 0.006, uv: (i, j) => [i, j] })
   }
   if (b.amber && !far) {
@@ -644,7 +656,7 @@ function carParts(kit) {
   // Tail lamps: like the headlamps, red outside, white and orange inside.
   const [tx, tz, t0, t1, t2, t3] = b.rearLamp
   const te = S(-zn + tz)
-  if (fine) patch([[B(tx) + 0.012, t0 - 0.012], [te - 0.012, t2 - 0.012], [te - 0.012, t3 + 0.012], [B(tx) + 0.012, t1 + 0.012]], dark, { d: 0.004 })
+  if (fine) patch([[B(tx) + 0.006, t0 - 0.006], [te - 0.006, t2 - 0.006], [te - 0.006, t3 + 0.006], [B(tx) + 0.006, t1 + 0.006]], dark, { d: 0.004 })
   patch([[B(tx), t0], [te, t2], [te, t3], [B(tx), t1]], { kind: tail, rgb: 0x96121a }, { d: lift + 0.006, uv: (i, j) => [i, j] })
   if (!far) {
     const u0 = B(tx),
@@ -699,6 +711,7 @@ function carParts(kit) {
     across(-1, w * x, y0 - 0.006, y0 + 0.006, dark, { d: 0.005 })
     patch([[B(w * x) - gap, y0], [B(w * x) + gap, y0], [B(w * x) + gap, b.tail.at(-1)[0] - 0.02], [B(w * x) - gap, b.tail.at(-1)[0] - 0.02]], dark, { n: 1, m: 3, d: 0.005 })
   }
+  if (!b.bus) smallParts(kit, { dark, lampEnd, te, S, B, F })
   // The line between bonnet and wing.
   const [za] = b.cabin.screen[0]
   for (const side of [1, -1]) {
@@ -713,6 +726,65 @@ function carParts(kit) {
     mirror(kit, side)
     // Wipers.
     void side
+  }
+}
+// What makes a car look made of many parts when one stands beside it: the joints of
+// the bumpers, reflectors, an exhaust, a badge, an aerial and the wipers.
+function smallParts({ s, b, plan, patch, above, w, zn, lift }, { dark, lampEnd, te, S, B, F }) {
+  const [zf, zr] = b.axles,
+    arch = b.wheel + 0.07,
+    [, , , , h2] = b.lamp,
+    [, , t0, , t2] = b.rearLamp
+  if (!b.bumper) {
+    // From the lamp to the wheel arch, and behind once around the tail.
+    const y = max(b.sill + 0.24, h2 - 0.02),
+      yr = max(b.sill + 0.26, min(t0, t2) - 0.03),
+      zy = (yy) => Math.sqrt(max(0, arch ** 2 - (yy - b.wheel) ** 2))
+    if (zf + zy(y) + 0.05 < zn - 0.2) patch([[min(lampEnd, S(zf + zy(y)) - 0.05), y], [S(zf + zy(y)), y - 0.02], [S(zf + zy(y)), y - 0.013], [min(lampEnd, S(zf + zy(y)) - 0.05), y + 0.007]], dark, { m: 1, d: 0.005 })
+    patch([[S(zr - zy(yr)), yr], [te, yr], [te, yr + 0.007], [S(zr - zy(yr)), yr + 0.007]], dark, { m: 1, d: 0.005 })
+    patch([[te, yr], [plan.total, yr], [plan.total, yr + 0.007], [te, yr + 0.007]], dark, { m: 1, d: 0.005 })
+    // Red reflectors low in the bumper.
+    const low = b.sill + 0.235
+    if (yr - low > 0.09) patch([[B(w * 0.6), low], [B(w * 0.86), low], [B(w * 0.86), low + 0.032], [B(w * 0.6), low + 0.032]], { kind: tail, rgb: 0x7c1016 }, { m: 1, d: lift + 0.006 })
+  }
+  // Two rings of steel under the bumper: the exhaust.
+  const X = -w * 0.55,
+    Y = b.sill + (b.bumper ? 0.02 : 0.045),
+    Z = -zn + 0.1
+  for (let i = 0; i < 10; i++) {
+    const at = (k, r, z) => [X + cos((k / 10) * 2 * PI) * r, Y + sin((k / 10) * 2 * PI) * r, z]
+    s.face([at(i, 0.034, Z + 0.2), at(i + 1, 0.034, Z + 0.2), at(i + 1, 0.034, Z - 0.06), at(i, 0.034, Z - 0.06)], { group: 'pipe', kind: metal, rgb: 0x8d9094 }, [X, Y, Z + 0.1])
+    s.face([at(i, 0.034, Z - 0.06), at(i + 1, 0.034, Z - 0.06), at(i + 1, 0.026, Z - 0.058), at(i, 0.026, Z - 0.058)], { group: 'pipe1', kind: metal, rgb: chrome }, [X, Y, Z + 0.1])
+    s.face([at(i, 0.026, Z - 0.03), at(i + 1, 0.026, Z - 0.03), [X, Y, Z - 0.028]], { group: 'pipe2', kind: plain, rgb: 0x08080a }, [X, Y, Z + 0.1])
+  }
+  // A plain round badge before and behind. No maker's sign.
+  for (const [end, y] of [[1, (b.grille?.[2] ?? b.lamp[3] - 0.04) + 0.055], [-1, (b.plate[1] + 0.056 + b.tail.at(-1)[0]) / 2]]) {
+    const r = 0.034,
+      at = (i, k, d = 0.012) => {
+        const x = cos((i / 12) * 2 * PI) * r * 1.25 * k
+        return above((end > 0 ? F : B)(max(0.001, abs(x))), y + sin((i / 12) * 2 * PI) * r * k, x < 0 ? -1 : 1, lift + d)
+      }
+    const mid = [0, y, end * (zn - 0.6)]
+    for (let i = 0; i < 12; i++) {
+      s.face([at(i, 1, 0), at(i + 1, 1, 0), at(i + 1, 0.86), at(i, 0.86)], { group: 'badge' + end, kind: metal, rgb: chrome }, mid)
+      s.face([at(i, 0.86), at(i + 1, 0.86), at(i + 1, 0.7, 0.006), at(i, 0.7, 0.006)], { group: 'badge' + end, kind: metal, rgb: chrome }, mid)
+      s.face([at(i, 0.7, 0.006), at(i + 1, 0.7, 0.006), at(0, 0, 0.006)], { group: 'field' + end, kind: metal, rgb: 0x33373c }, mid)
+    }
+  }
+  // Two wipers at the foot of the windscreen.
+  const [[z0, y0], [z1, y1]] = b.cabin.screen,
+    slope = hypot(z1 - z0, y1 - y0),
+    on = (x, t, d) => {
+      const q = 1 - (x / (w * 0.8)) ** 2
+      return [x, mix(y0, y1, t) + q * 0.03 * t + ((z0 - z1) / slope) * d, mix(z0, z1, t) + q * 0.11 * mix(1, 0.6, t) + ((y1 - y0) / slope) * d]
+    }
+  for (const [x0, x1] of [[0.62, 0.02], [0.02, -0.52]])
+    for (const [h, d, look] of [[0.018, 0.016, 0x101113], [0.007, 0.022, 0x2c2e31]])
+      s.grid((i, j) => on(mix(x0, x1, i / 4) * w, mix(0.055, 0.1, i / 4) + (j - 0.5) * (h / slope), d), 4, 1, { group: 'wiper' + x0 + h, kind: plain, rgb: look }, [0, y0 - 1, z1 - 0.4])
+  // The fin of the aerial.
+  if (!b.old && !b.cabin.shut) {
+    const [z, y] = b.cabin.roof[0]
+    s.box(0, y + (b.crown ?? 0.05) * 0.5 + 0.03, z - 0.05, 0.022, 0.045, 0.1, { kind: paint }, { pitch: 0.16 })
   }
 }
 function mirror({ s, b, fine, w }, side) {
