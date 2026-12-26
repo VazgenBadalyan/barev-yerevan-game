@@ -28,7 +28,7 @@ export function streetConditions(streets, preview) {
   }
 }
 
-function nearCrossing(streets, x, z, radius) {
+export function nearCrossing(streets, x, z, radius) {
   for (let i = Math.floor((x - crossingSearch) / size); i <= Math.floor((x + crossingSearch) / size); i++)
     for (let j = Math.floor((z - crossingSearch) / size); j <= Math.floor((z + crossingSearch) / size); j++)
       for (const q of streets.fixtures(i, j))
@@ -90,7 +90,7 @@ function sides(points) {
 const inset = (p, { a, nx, ny }) => (p.x - a.x) * nx + (p.y - a.y) * ny
 
 // The clipped vertices keep the height of the original terrain triangle.
-function clip(points, side, sign = 1) {
+export function clip(points, side, sign = 1) {
   const result = []
   let previous = points.at(-1)
   let before = previous ? sign * inset(previous, side) : 0

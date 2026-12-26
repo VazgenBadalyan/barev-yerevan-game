@@ -86,6 +86,7 @@ import { gallery } from './tashir.js'
 import { paintLanes } from './roadMarkings.js'
 import { wornMarking } from './roadCondition.js'
 import { streetConditions, paintAsphaltRepairs, shapeAsphaltRepairs } from './asphaltRepairs.js'
+import { coverGeometry, manholeSites, paintCover } from './manholes.js'
 import { gardenPaving } from './gardens.js'
 import { clearGarden } from './gardenPlan.js'
 import { curbDetails } from './curbSites.js'
@@ -1984,6 +1985,18 @@ export async function centreWorld(pace) {
   const halos = streetHalos(scene)
   const params = new URLSearchParams(location.search)
   const condition = streetConditions(streets, params.get('roadWear'))
+  const covers = manholeSites(streets)
+  const iron = std(0xffffff, {
+    map: paint(256, 256, paintCover), vertexColors: true, alphaTest: 0.45,
+    roughness: 0.78, metalness: 0.28, polygonOffset: true, polygonOffsetUnits: -1,
+  })
+  function addCovers(i, j, ground, group) {
+    const sites = covers(i, j)
+    if (!sites.length) return
+    const lids = new T.Mesh(coverGeometry(ground, sites, condition), iron)
+    lids.receiveShadow = true
+    group.add(lids)
+  }
   const tiles = new Map(),
     pool = treePool()
   let firstSquare = !params.get('start')
@@ -2006,6 +2019,7 @@ export async function centreWorld(pace) {
       remote,
     )
     group.add(ground)
+    if (!remote) addCovers(i, j, ground, group)
     const buildings = items.filter(
       (b) =>
         b.type === 'block' &&
@@ -2126,6 +2140,7 @@ export async function centreWorld(pace) {
       const previous = ground.material.map
       const items = streets.features(i, j).filter((f) => !raisedRoad(f))
       ground.material.map = pavement(i, j, items, condition, false, true)
+      addCovers(i, j, ground, upgrade.group)
       upgrade.remote = false
       previous.dispose()
     }
