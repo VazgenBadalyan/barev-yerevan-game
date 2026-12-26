@@ -2,6 +2,7 @@
 // Omit production routes from this example. Set secrets with Wrangler.
 {
   "name": "yerevan-community-game",
+  "triggers": { "crons": ["*/5 * * * *"] },
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   "build": { "command": "YEREVAN_WISHES=/wishes npm run release" },

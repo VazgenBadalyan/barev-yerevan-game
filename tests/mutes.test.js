@@ -150,13 +150,14 @@ async function openPage(ask, id, hash) {
   const { body: html } = await ask('GET', 'm/' + id)
   const { runInNewContext } = await import('node:vm')
   const parts = {}
-  const el = (name) => (parts[name] ??= { textContent: '', hidden: true, style: {}, classList: { toggle() {}, remove() {} }, setAttribute() {}, elements: { words: {}, name: {} }, querySelector: () => ({}), append() {} })
+  const el = (name) => (parts[name] ??= { textContent: '', hidden: true, style: {}, classList: { toggle() {}, remove() {} }, setAttribute() {}, elements: { words: { value: '' }, name: {} }, querySelector: () => ({}), querySelectorAll: () => [], append() {} })
   el('h1').textContent = html.match(/<h1>([^<]*)/)[1]
   el('#spot').hidden = /id="spot"[^>]* hidden/.test(html)
   const asked = []
   const script = html.match(/<script nonce="[^"]+">([^]*?)<\/script>/)[1]
   runInNewContext(script, {
-    document: { getElementById: () => ({ textContent: html.match(/id="message">([^]*?)<\/script>/)[1] }), querySelector: el, createElement: () => el('new') },
+    document: { getElementById: () => ({ textContent: html.match(/id="message">([^]*?)<\/script>/)[1] }), querySelector: el, querySelectorAll: () => [], createElement: () => el('new') },
+    addEventListener() {}, sessionStorage: { getItem: () => null, removeItem() {} },
     localStorage: { getItem: () => null, setItem() {} }, location: { hash }, URLSearchParams, atob, crypto, AbortSignal, CustomEvent, dispatchEvent() {}, JSON,
     fetch: async (path, { body }) => (asked.push(path), { json: async () => (await ask('POST', path.replace('/wishes/', ''), { body: JSON.parse(body) })).body }),
   })

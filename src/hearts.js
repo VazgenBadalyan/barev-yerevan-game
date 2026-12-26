@@ -1,5 +1,5 @@
 // One tap says "me too". A heart has no words, so it shows at once.
-import { wishId } from './wishLink.js'
+import { commentId, wishId } from './wishLink.js'
 import { city } from './cityWishes.js'
 import { tally } from './counting.js'
 
@@ -7,7 +7,7 @@ const storageKey = 'yerevan.hearts.v1'
 export const heartIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C5.500 16 2.800 12.600 2.800 8.900 2.800 6.100 5 4 7.600 4 9.400 4 11 4.900 12 6.500 13 4.900 14.600 4 16.400 4 19 4 21.200 6.100 21.200 8.900 21.200 12.600 18.500 16 12 20.500Z"/></svg>'
 
-// Which messages got a heart from this browser, and a random name for it that
+// Which messages and comments got a heart from this browser, and a random name for it that
 // says nothing about the player.
 export function heartShelf(store) {
   let me = '',
@@ -16,7 +16,7 @@ export function heartShelf(store) {
     store ??= globalThis.localStorage
     const saved = JSON.parse(store?.getItem(storageKey) || '{}')
     if (/^[0-9a-z]{16,40}$/.test(saved?.me)) me = saved.me
-    if (Array.isArray(saved?.ids)) ids = saved.ids.filter(wishId).slice(-500)
+    if (Array.isArray(saved?.ids)) ids = saved.ids.filter((id) => wishId(id) || commentId(id)).slice(-500)
   } catch {}
   function write() {
     try {
@@ -70,8 +70,9 @@ function fly(button) {
   }
 }
 
-// The heart in the corner of a bubble. Under your own message it only counts.
-export function heartButton(card, { own, toast, chime }) {
+// The heart in the corner of a bubble, and beside a comment. On your own words it only
+// counts. `under` is the message a comment belongs to.
+export function heartButton(card, { own, toast, chime, under }) {
   const button = document.createElement(own ? 'span' : 'button')
   button.className = 'heart'
   button.innerHTML = heartIcon + '<b></b>'
@@ -88,7 +89,7 @@ export function heartButton(card, { own, toast, chime }) {
     } else {
       button.setAttribute('aria-pressed', on)
       button.setAttribute('aria-label', 'Give a heart' + (count ? ', ' + many : ''))
-      button.title = on ? 'Take your heart back' : 'Give a heart · F'
+      button.title = on ? 'Take your heart back' : under ? 'Give a heart' : 'Give a heart · F'
     }
   }
   async function press() {
@@ -101,12 +102,13 @@ export function heartButton(card, { own, toast, chime }) {
     count = Math.max(0, count + (on ? 1 : -1))
     draw()
     if (on) {
-      fly(button)
+      // The list of comments would cut the flying ones off.
+      if (!under) fly(button)
       chime()
     }
     try {
-      count = (await city.heart(card.id, liked.me, on)).hearts
-      if (on) tally('heart given')
+      count = (await city.heart(card.id, liked.me, on, under)).hearts
+      if (on) tally('heart given', { on: under ? 'comment' : 'message' })
     } catch (error) {
       liked.set(card.id, !on)
       count = before

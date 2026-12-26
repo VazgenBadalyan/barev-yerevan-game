@@ -35,7 +35,7 @@
   margin: 0 -8px 10px 0;
   padding: 10px 8px 0 0;
   border-top: 1.5px solid #17202b1c;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   list-style: none;
@@ -46,9 +46,54 @@
   display: none;
 }
 #sayBubble .thread li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: start;
   font-size: 15px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+/* Somebody who signed in has a face. */
+#sayBubble .thread li.known {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+#sayBubble .thread li > * {
+  grid-column: 1;
+}
+#sayBubble .thread li.known > * {
+  grid-column: 2;
+}
+#sayBubble .thread li > .face {
+  grid-area: 1 / 1 / span 2;
+  margin-top: 2px;
+}
+#sayBubble .thread li > .heart {
+  grid-area: 1 / -2 / span 2;
+  min-width: 36px;
+  margin: 0 -7px 0 0;
+  padding: 0 7px;
+  font-size: 13px;
+  color: #505c69;
+}
+#sayBubble[data-kind='mine'] .thread li > .heart {
+  color: #5f4b11;
+}
+#sayBubble .thread .heart > svg {
+  width: 18px;
+  height: 18px;
+}
+#sayBubble .thread .face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  color: #fff;
+  background: #7443d6;
+  font: 750 15px/1 'Inter Variable', 'Noto Sans Armenian', sans-serif;
 }
 #sayBubble .thread li b {
   display: block;
@@ -74,7 +119,7 @@
 #sayBubble[data-kind='mine'] .thread li small {
   color: #5f4b11;
 }
-#sayBubble .thread li button {
+#sayBubble .thread li small button {
   padding: 3px 0;
   border: 0;
   color: inherit;
@@ -96,7 +141,7 @@
 #sayBubble .thread form:focus-within {
   box-shadow: inset 0 0 0 2px #7443d6;
 }
-#sayBubble .thread form div {
+#sayBubble .thread form > div:first-child {
   display: flex;
   align-items: flex-end;
   gap: 6px;
@@ -114,8 +159,130 @@
   border-top: 1.5px solid #17202b1c;
   font: 600 16px/1.3 'Inter Variable', 'Noto Sans Armenian', sans-serif;
 }
-#sayBubble .thread form.ready input {
+#sayBubble .thread form.ready input:not([hidden]) {
   display: block;
+}
+#sayBubble .thread form .me {
+  display: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  margin-right: 10px;
+  border-top: 1.5px solid #17202b1c;
+}
+#sayBubble .thread form.ready .me:not([hidden]) {
+  display: flex;
+}
+#sayBubble .thread .me .face {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+#sayBubble .thread .me b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+#sayBubble .thread :is(.me button, .nameless) {
+  margin-left: auto;
+  padding: 10px 2px;
+  flex: none;
+  border: 0;
+  color: #505c69;
+  background: none;
+  font: 600 13.5px/1.3 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#sayBubble .thread .signin {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+  gap: 7px 8px;
+  margin-top: 11px;
+}
+#sayBubble .thread .signin span {
+  grid-column: 1 / -1;
+  margin-left: 15px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #505c69;
+}
+#sayBubble .thread .signin button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 13px;
+  border: 1.5px solid #17202b26;
+  border-radius: 21px;
+  color: var(--ink);
+  background: #fff;
+  font: 700 14px/1 'Inter Variable', sans-serif;
+  cursor: pointer;
+}
+#sayBubble .thread .signin svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+#sayBubble .thread :is(.signin, .nameless, .ask)[hidden] {
+  display: none;
+}
+/* Sent without a name: the city asks who it is from, once. */
+#sayBubble .thread .ask {
+  margin-bottom: 9px;
+  padding-top: 12px;
+  border-top: 1.5px solid #17202b1c;
+}
+#sayBubble .thread .ask b {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+#sayBubble .thread .ask button {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: #505c69;
+  background: none;
+  font: 550 15px/1.35 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#sayBubble .thread.asking :is(ol, textarea) {
+  display: none;
+}
+#sayBubble .thread.asking form {
+  display: flex;
+  align-items: center;
+}
+#sayBubble .thread.asking form > div:first-child {
+  order: 1;
+}
+#sayBubble .thread.asking input {
+  flex: 1;
+  height: 42px;
+  border-top: 0;
+}
+#sayBubble .thread .nameless {
+  display: block;
+  margin: 2px auto -6px;
+  font-size: 14.5px;
+}
+#sayBubble[data-kind='mine'] .thread :is(.ask button, .me button, .nameless, .signin span) {
+  color: #5f4b11;
 }
 #sayBubble .thread :is(textarea, input)::placeholder {
   color: #5b6672;
@@ -148,8 +315,7 @@
 #sayBubble .thread form.sending {
   opacity: 0.6;
 }
-#sayBubble .thread .send:focus-visible,
-#sayBubble .thread li button:focus-visible {
+#sayBubble .thread :is(.send, li small button, .signin button, .me button, .ask button, .nameless):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
 }

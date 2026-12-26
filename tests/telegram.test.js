@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { wishServer } from '../server/wishes.js'
 import { sqlite } from '../server/local.mjs'
+import { keyRequest, localIssuer } from '../server/pretend.mjs'
+import { signDesk } from '../server/signIn.js'
 import { telegramLimits } from '../server/telegram.js'
 
 const key = 'a-key-only-for-this-test',
@@ -13,6 +15,7 @@ const key = 'a-key-only-for-this-test',
 const jpeg = (wide = 40, tall = 30) =>
   Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, tall >> 8, tall & 255, wide >> 8, wide & 255, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 1, 2, 3, 0xff, 0xd9]).toString('base64')
 
+const signIn = { google: { id: 'g', secret: 's' } }
 async function city({ bot = token } = {}) {
   const clock = { now: 1798000000000 },
     db = await sqlite(':memory:'),
@@ -25,13 +28,15 @@ async function city({ bot = token } = {}) {
     const sent = body instanceof FormData ? { ...Object.fromEntries(body), form: true } : JSON.parse(body)
     assert.equal(url, `https://api.telegram.org/bot${token}/${method}`)
     if (pretend.down) throw new Error('no answer from ' + url)
+    if (pretend.delay && method === 'sendMessage') await new Promise((resolve) => setTimeout(resolve, pretend.delay))
     const error = pretend.refuse?.(method, sent)
     if (error) return Response.json({ ok: false, error_code: error, description: 'Bad' })
     calls.push([method, sent])
     if (method === 'getMe') return Response.json({ ok: true, result: { username: 'city_bot' } })
     return Response.json({ ok: true, result: /^send/.test(method) ? { message_id: ++note } : true })
   }
-  const handle = wishServer({ db, key, salt: 'salt', now: () => clock.now, telegram: bot, ask, first: (id) => (id === 'first-1' ? { wish: 'A first message', name: 'Ani', place: 'Opera' } : null) })
+  const fresh = () => wishServer({ db, key, salt: 'salt', now: () => clock.now, telegram: bot, signIn, ask, first: (id) => (id === 'first-1' ? { wish: 'A first message', name: 'Ani', place: 'Opera' } : null) })
+  const handle = fresh()
   const http = async (method, path = '', { body, ip = '10.0.0.1', headers = {} } = {}) => {
     const r = await handle(new Request(home + '/wishes/' + path, { method, body: body && JSON.stringify(body), headers }), path.split('?')[0], ip, (q) => work.push(q))
     const answer = { status: r.status, body: await r.json() }
@@ -51,7 +56,7 @@ async function city({ bot = token } = {}) {
     return link
   }
   const of = (method) => calls.filter(([name]) => name === method).map(([, sent]) => sent)
-  return { clock, db, calls, pretend, http, admin, add, hear, write, press, connect, of, hook }
+  return { clock, db, calls, pretend, fresh, http, admin, add, hear, write, press, connect, of, hook }
 }
 const buttons = (sent) => (typeof sent.reply_markup === 'string' ? JSON.parse(sent.reply_markup) : sent.reply_markup).inline_keyboard.flat()
 
@@ -264,6 +269,64 @@ test('One press mutes a writer, and their next messages stay out of the chat', a
   assert.equal(of('sendMessage').length, before + 1)
 })
 
+async function signedPhoto(clock) {
+  const claims = { sub: '1', iss: 'https://accounts.google.com', aud: 'g', exp: clock.now / 1000 + 60, name: 'Ani Petrosyan', picture: 'https://lh3.googleusercontent.com/a' }
+  const issuer = await localIssuer()
+  const desk = signDesk({ keys: signIn, salt: 'salt', now: () => clock.now, ask: async (url) => {
+    if (keyRequest(url)) return issuer.keys()
+    return /token$/.test(url) ? Response.json({ id_token: await issuer.sign(claims) }) : new Response(Buffer.from(jpeg(), 'base64'))
+  } })
+  const state = new URL(await desk.start('google', 'k'.repeat(30), home)).searchParams.get('state')
+  return desk.finish('google', { code: 'c', state }, home)
+}
+
+test('A comment from somebody who signed in arrives with their photo', async () => {
+  const { clock, http, connect, press, of } = await city()
+  await connect()
+  const { card, face } = await signedPhoto(clock)
+  const { id } = (await http('POST', 'first-1/comments', { body: { words: 'Mine too', card, face } })).body
+  const [note] = of('sendPhoto')
+  assert.equal(note.caption, 'Comment on: A first message\n\nMine too\nAni Petrosyan · signed in with Google')
+  assert.equal(Buffer.from(await note.photo.arrayBuffer()).toString('base64'), face)
+  assert.deepEqual(buttons(note).map((q) => q.text).slice(0, 2), ['No', 'Yes'])
+  await press('shown:' + id, 101, me, {})
+  assert.equal((await http('GET', 'first-1/comments')).body.comments[0].name, 'Ani Petrosyan')
+})
+
+test('An email for updates goes to the chat, once, and the city keeps no copy', async () => {
+  const { clock, db, http, connect, of, pretend } = await city()
+  const join = (email, more = {}, ip) => http('POST', 'updates', { body: { email, from: 'front', lang: 'hy', ...more }, ip })
+  assert.equal((await join('ani@example.com')).status, 503, 'nobody would see it')
+  await connect()
+  const before = of('sendMessage').length
+  const notes = () => of('sendMessage').slice(before)
+  assert.equal((await join(' ani@example.com ')).status, 201)
+  assert.equal(notes()[0].text, '✉️ New sign-up for updates\nani@example.com\nFrom the front page, in Armenian')
+  assert.equal(notes()[0].text.slice(notes()[0].entities[0].offset).slice(0, notes()[0].entities[0].length), 'New sign-up for updates')
+  assert.equal(notes()[0].chat_id, String(me))
+  // The same person again, also from another page, brings no second note.
+  assert.equal((await join('Ani@Example.com', { from: 'message' })).status, 201)
+  assert.equal(notes().length, 1)
+  assert.ok(!JSON.stringify(await db.all('SELECT * FROM signups')).includes('ani'))
+  for (const wrong of ['', 'ani', 'ani@', '@example.com', 'ani@example', 'a b@example.com', 'ani@example..com', 'x'.repeat(70) + '@example.com', { a: 1 }, null, 'ani@example.com, bob@example.com']) assert.equal((await join(wrong)).status, 400, String(wrong))
+  // A script fills in every field it finds.
+  assert.equal((await join('script@example.com', { blank: 'Yerevan' })).status, 200)
+  assert.equal(notes().length, 1)
+  // While Telegram is down the person hears it, because no other copy exists.
+  pretend.down = true
+  assert.equal((await join('bob@example.com')).status, 503)
+  pretend.down = false
+  assert.equal((await join('bob@example.com', { from: 'constructor', lang: 'toString' })).status, 201)
+  assert.equal(notes()[1].text, '✉️ New sign-up for updates\nbob@example.com\nFrom the site')
+  // A school shares one connection. A browser may fill in a city by itself, and that is still a person.
+  for (let i = 0; i < 38; i++) assert.equal((await join(i + '@example.com', { city: 'Yerevan' })).status, 201)
+  assert.equal((await join('late@example.com')).status, 429)
+  assert.equal((await join('late@example.com', {}, '10.0.0.2')).status, 201)
+  clock.now += 3 * 86400000
+  assert.equal((await join('ani@example.com')).status, 201, 'the code is gone after two days')
+  assert.equal((await db.all('SELECT * FROM signups')).length, 1)
+})
+
 test('A free host allows 50 questions to the database in one request, and that is enough', async () => {
   const { clock, db, http, add, connect } = await city()
   await connect()
@@ -272,7 +335,7 @@ test('A free host allows 50 questions to the database in one request, and that i
     let n = 0
     const counting = { all: (...q) => (n++, db.all(...q)), run: (...q) => (n++, db.run(...q)) }
     const later = [],
-      fresh = wishServer({ db: counting, key, salt: 'salt', now: () => clock.now, telegram: token, counts: { host: 'https://count.example', key: 'k' }, ask: async () => Response.json({ ok: true, result: { message_id: 900 } }) })
+      fresh = wishServer({ db: counting, key, salt: 'salt', now: () => clock.now, telegram: token, signIn, counts: { host: 'https://count.example', key: 'k' }, first: (id) => (id === 'first-1' ? { wish: 'A first message' } : null), ask: async () => Response.json({ ok: true, result: { message_id: 900 } }) })
     const r = await work((path, body, headers = {}) => fresh(new Request(home + '/wishes/' + path, { method: 'POST', body: JSON.stringify(body), headers }), path, '10.0.0.1', (q) => later.push(q)))
     await Promise.all(later)
     return { n, status: r.status, body: await r.json() }
@@ -285,7 +348,67 @@ test('A free host allows 50 questions to the database in one request, and that i
   const sent = await asked((send) => send('', { wish: 'With a photo', at, me: 'g'.repeat(24), photo: jpeg() }))
   assert.equal(sent.status, 201)
   assert.ok(sent.n <= 45, sent.n + ' for a message')
+  const said = await asked((send) => send('first-1/comments', { words: 'Hello', me: 'g'.repeat(24) }))
+  assert.equal(said.status, 201)
+  assert.ok(said.n <= 45, said.n + ' for a comment')
   const muted = await asked((send) => send('approve/' + first, { mute: true }, { authorization: 'Bearer ' + key }))
-  assert.equal(muted.body.refused.length, 83)
+  assert.equal(muted.body.refused.length, 84)
   assert.ok(muted.n <= 45, muted.n + ' for a mute')
+})
+
+test('After an outage the bot retries all 22 deleted notes, including 21 photos', async () => {
+  const { clock, db, http, add, connect, pretend, of, fresh } = await city()
+  await connect()
+  const { id, lock } = (await add('Memory')).body
+  const { card, face } = await signedPhoto(clock)
+  for (let i = 0; i < 21; i++) {
+    const response = await http('POST', id + '/comments', { body: { words: 'My memory ' + i, card, face } })
+    assert.equal(response.status, 201)
+  }
+  assert.equal(of('sendPhoto').length, 21)
+  pretend.down = true
+  assert.equal((await http('DELETE', id, { headers: { 'x-wish-lock': lock } })).status, 200)
+  const queued = () => db.all('SELECT note, photo FROM telegram_removals')
+  assert.equal((await queued()).length, 22)
+  assert.equal((await queued()).filter((q) => q.photo).length, 21)
+  pretend.down = false
+  await add('Another message must not discard the queue')
+  clock.now += 300000
+  pretend.refuse = (method, sent) => method === 'deleteMessage' && sent.message_id === 105 && 429
+  await fresh().retryRemovals()
+  assert.equal((await queued()).length, 3)
+  assert.equal(of('editMessageCaption').length, 0)
+  pretend.refuse = null
+  clock.now += 300000
+  await Promise.all([fresh().retryRemovals(), fresh().retryRemovals()])
+  assert.deepEqual(await queued(), [])
+  assert.deepEqual(of('deleteMessage').map((q) => q.message_id).sort(), Array.from({ length: 22 }, (_, i) => i + 102))
+  // An interrupted background job never got as far as copying a deleted note to the queue.
+  await db.run("INSERT INTO told VALUES ('missing', 777, 1, '')")
+  await fresh().retryRemovals()
+  assert.equal(of('deleteMessage').at(-1).message_id, 777)
+})
+
+test('Separate Workers reserve an email once and can recover abandoned or failed reservations', async () => {
+  const { db, connect, pretend, of, fresh } = await city()
+  await connect()
+  const send = async (email) => {
+    const request = new Request(home + '/wishes/updates', { method: 'POST', body: JSON.stringify({ email }) })
+    const result = await fresh()(request, 'updates', '10.0.0.1')
+    return [result.status, await result.json()]
+  }
+  pretend.delay = 80
+  const both = await Promise.all([send('test@example.com'), send('TEST@example.com')])
+  assert.deepEqual(both, [[201, { sent: true }], [201, { sent: true }]])
+  assert.equal(of('sendMessage').filter((q) => q.text.includes('@')).length, 1)
+  const [{ code }] = await db.all('SELECT code FROM signups')
+  await db.run('DELETE FROM signups')
+  await db.run("INSERT INTO signup_claims VALUES (?, 'crashed', 1)", code)
+  pretend.down = true
+  assert.equal((await send('test@example.com'))[0], 503)
+  assert.deepEqual(await db.all('SELECT * FROM signup_claims'), [])
+  pretend.down = false
+  assert.deepEqual(await send('test@example.com'), both[0])
+  assert.deepEqual(await send('test@example.com'), both[0])
+  assert.equal(of('sendMessage').filter((q) => q.text.includes('@')).length, 2)
 })
