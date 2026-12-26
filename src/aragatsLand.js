@@ -182,7 +182,8 @@ export function tiles(ground, parent, material, phone = false) {
     g.setAttribute('normal', new T.BufferAttribute(normal, 4, true))
     g.setAttribute('land', new T.Float16BufferAttribute(land, 4))
     g.setAttribute('edge', new T.Float16BufferAttribute(edge, 2))
-    // The graphics card has its own copy, so ours can go.
+    // The graphics card has its own copy, so ours can go. When the browser takes the
+    // graphics away, both are lost: again() below makes the land anew.
     for (const q of Object.values(g.attributes)) q.onUpload(() => (q.array = null))
     g.setIndex(indices)
     g.boundingSphere = new T.Sphere(new T.Vector3(size / 2, (low + high) / 2, size / 2), hypot(size * 0.71, (high - low) / 2 + step * 2))
@@ -265,6 +266,18 @@ export function tiles(ground, parent, material, phone = false) {
         }
       }
       if (built) choose()
+    },
+    // The next update starts from nothing.
+    again() {
+      for (const { mesh } of nodes.values()) {
+        mesh?.geometry.dispose()
+        mesh?.removeFromParent()
+      }
+      nodes.clear()
+      shown = new Set()
+      queue = []
+      work = null
+      eye = { x: Infinity, z: Infinity }
     },
   }
 }

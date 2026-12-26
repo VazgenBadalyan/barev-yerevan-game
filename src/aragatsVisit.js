@@ -47,7 +47,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   const $ = (s) => ui.querySelector(s)
   const hud = document.getElementById('hud')
   const camera = new T.PerspectiveCamera(56, 1, 0.12, 17000)
-  let jobs = [], result = false, mapOpen = false, wish = null, panelKeys = null, panelGone = null
+  let jobs = [], result = false, mapOpen = false, renewing = false, wish = null, panelKeys = null, panelGone = null
   // The rooms of the station are a second scene. stage is where you are now.
   let rooms, stage, portal = 0
   const inside = () => stage !== world, folk = () => (inside() ? rooms.crew : people)
@@ -333,9 +333,28 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     motion.set(0, 0, 0)
     carSpeed = air = 0
   }
+  // A phone may take the graphics away for a moment. They come back empty, and the
+  // land keeps no copy of itself, so it is made again behind the curtain.
+  function pictureBack() {
+    if (!world) return
+    world.land.again()
+    if (state !== 'here' && state !== 'arriving') return
+    renewing = true
+    ui.classList.add('waiting')
+  }
+  renderer.domElement.addEventListener('webglcontextrestored', pictureBack)
+  // Everything waits meanwhile: a mission's clock, a jump, the car.
+  function renew() {
+    world.update(outside(), t, 24)
+    if (world.land.left) return
+    renewing = false
+    ui.classList.remove('waiting')
+    if (inside()) paintWindows()
+  }
   function close() {
     if (!state) return
     state = ''
+    renewing = false
     closeMap()
     for (const job of jobs) job.stop()
     if (world) {
@@ -363,6 +382,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   }
   // Everything that was made for this visit goes, on the graphics card as well.
   async function dispose() {
+    renderer.domElement.removeEventListener('webglcontextrestored', pictureBack)
     ui.remove()
     for (const v of [car, cab]) v?.group.removeFromParent()
     // Programs that are still being made cannot be thrown away yet.
@@ -823,6 +843,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       else if (ride) riding(dt)
       return
     }
+    if (renewing) return renew()
     t += dt
     leaving -= dt
     if (noteTime > 0 && (noteTime -= dt) <= 0) $('.note').textContent = ''

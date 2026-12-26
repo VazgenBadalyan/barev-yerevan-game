@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import * as T from 'three'
 import { free } from '../src/aragatsFree.js'
+import { aragatsGround } from '../src/aragatsGround.js'
+import { tiles } from '../src/aragatsLand.js'
 
 test('Leaving Aragats frees what was made there and keeps what Yerevan uses', () => {
   const gone = []
@@ -26,4 +28,24 @@ test('The city never carries the mountain: its code loads on the way there', () 
     if (!mountain.test(name) || ['aragats.js', 'aragatsTaxi.js', 'aragatsRoad.js', 'aragatsFree.js'].includes(name))
       assert.doesNotMatch(readFileSync('src/' + name, 'utf8'), heavy, name)
   assert.match(readFileSync('tools/site.mjs', 'utf8'), /map:.*aragats/, 'a released site has its map')
+})
+test('The land is made again when the browser gives the graphics back', () => {
+  const ground = aragatsGround(JSON.parse(readFileSync('public/map/aragats.json', 'utf8')))
+  const scene = new T.Group(), land = tiles(ground, scene, new T.MeshBasicMaterial(), true), here = { x: 0, z: 0 }
+  const finish = () => {
+    do land.update(here, 50)
+    while (land.left)
+  }
+  const seen = () => scene.children.filter((q) => q.visible)
+  const whole = (q) => Object.values(q.geometry.attributes).every((a) => a.array)
+  finish()
+  const before = seen().length
+  // What three.js does when it draws a tile for the first time.
+  for (const q of seen()) for (const a of Object.values(q.geometry.attributes)) a.onUploadCallback()
+  assert.ok(before && !seen().some(whole), 'the copies are gone')
+  land.again()
+  assert.equal(scene.children.length, 0)
+  finish()
+  assert.equal(seen().length, before)
+  assert.ok(seen().every(whole), 'there is something to send to the graphics card')
 })
