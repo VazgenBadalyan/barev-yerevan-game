@@ -226,3 +226,13 @@ test('Every species has a light version for the distance with the same crown', (
   }
   assert.ok(tuft().triangles <= 8)
 })
+
+test('the flat pictures of far trees get every value that the leaves are cut out with', () => {
+  // One value left out hid all trees beyond a hundred metres, without any error.
+  const text = readFileSync(new URL('../src/foliage.js', import.meta.url), 'utf8')
+  const common = text.slice(text.indexOf('const common'), text.indexOf('float share('))
+  const names = [...common.matchAll(/varying \w+ ([^;]+);/g)].flatMap((q) => q[1].split(',').map((n) => n.trim()))
+  assert.ok(names.length >= 5)
+  const card = text.slice(text.indexOf('export function cardMaterial'))
+  for (const name of names) assert.match(card, new RegExp(`${name} = `), name)
+})

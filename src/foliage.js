@@ -346,7 +346,9 @@ export function cardMaterial(map, lines, smoothEdges) {
         if (vShare.x >= 1.) transformed = root;
         vFoliage = vec3(1., .5, 2.);
         vTrait = vec3(instanceMatrix[1].xy, 0.);
-        vPlace = vec4(position.y * tall, 0., 0., 0.);`,
+        vPlace = vec4(position.y * tall, 0., 0., 0.);
+        // Never right in front of the eye, see paintLeaves.
+        vApart = 9.;`,
       )
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.);\n gl_Position = projectionMatrix * mvPosition;')
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed, 1.);')
