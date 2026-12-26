@@ -4,6 +4,7 @@ const skyDay = new Color(0xb9d4f0)
 const skyGolden = new Color(0xa9c8fa)
 const skyNight = new Color(0xaebee3)
 const groundDay = new Color(0xecc6ae)
+const groundSunlit = new Color(0xf7d4af)
 const groundGolden = new Color(0xffbc84)
 const groundNight = new Color(0xb1a4ad)
 const snowDay = new Color(0xd2e0ec)
@@ -21,14 +22,15 @@ export class CityBounceLight {
   #tint = { value: neutral }
   #passes = 0
 
-  update(hemisphere, golden, night, snow) {
+  update(hemisphere, golden, night, snow, clearDay = 0) {
     hemisphere.color.copy(skyDay).lerp(skyGolden, golden).lerp(skyNight, night)
     hemisphere.groundColor.copy(groundDay).lerp(groundGolden, golden).lerp(groundNight, night)
     if (snow > 0) {
       this.#snow.copy(snowDay).lerp(snowGolden, golden).lerp(snowNight, night)
       hemisphere.groundColor.lerp(this.#snow, snow)
     }
-    hemisphere.intensity = 1.42 - 0.18 * golden - 0.05 * night + 0.19 * snow
+    hemisphere.groundColor.lerp(groundSunlit, clearDay * (1 - snow))
+    hemisphere.intensity = 1.42 - 0.18 * golden - 0.05 * night + 0.19 * snow + 0.13 * clearDay
 
     // Keep the reflection texture and tint the existing specular light.
     this.#winterTint.copy(neutral).lerp(winterReflection, snow)

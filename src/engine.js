@@ -227,12 +227,14 @@ skyDome.material.uniforms.cityExposure = { value: 1.18 }
 skyDome.material.uniforms.citySkyAlpha = { value: 0.42 }
 skyDome.material.uniforms.citySunGlow = { value: 0 }
 skyDome.material.uniforms.cityTwilight = { value: 0 }
+skyDome.material.uniforms.cityClearDay = { value: 0 }
 skyDome.material.fragmentShader = skyDome.material.fragmentShader
   .replace('uniform float mieDirectionalG;', `uniform float mieDirectionalG;
     uniform float cityExposure;
     uniform float citySkyAlpha;
     uniform float citySunGlow;
-    uniform float cityTwilight;`)
+    uniform float cityTwilight;
+    uniform float cityClearDay;`)
   .replace('gl_FragColor = vec4( retColor, 1.0 );', `
     float glow = citySunGlow * smoothstep( 0.88, 0.998, cosTheta );
     float horizon = 1.0 - smoothstep( 0.025, 0.62, direction.y );
@@ -241,7 +243,10 @@ skyDome.material.fragmentShader = skyDome.material.fragmentShader
     float sunward = smoothstep( -0.55, 0.9, azimuth );
     float twilight = cityTwilight * horizon * mix( 0.56, 1.0, sunward );
     vec3 twilightColor = mix( vec3( 0.64, 0.30, 0.29 ), vec3( 0.96, 0.28, 0.08 ), sunward );
-    vec3 skyColor = mix( retColor, twilightColor, twilight * ( 1.0 - sundisk ) );
+    float skyHeight = smoothstep( 0.0, 0.64, direction.y );
+    vec3 clearSky = mix( vec3( 0.52, 0.66, 0.83 ), vec3( 0.17, 0.38, 0.72 ), skyHeight );
+    vec3 dayColor = mix( retColor, clearSky, cityClearDay * 0.67 * ( 1.0 - sundisk ) );
+    vec3 skyColor = mix( dayColor, twilightColor, twilight * ( 1.0 - sundisk ) );
     float skyAlpha = min( 0.98, citySkyAlpha + 0.10 * twilight );
     gl_FragColor = vec4( skyColor * cityExposure + glow * vec3( 0.36, 0.15, 0.046 ), skyAlpha );`)
 Object.assign(skyDome.material, { transparent: true, depthWrite: false })
@@ -304,12 +309,14 @@ export function sunlight(x, y, z) {
   const dawn = ramp(5.1, 7.2, hour) * (1 - ramp(8.1, 10.2, hour))
   const dusk = ramp(15.9, 18.1, hour) * (1 - ramp(19.3, 20.8, hour))
   const golden = Math.max(dawn, dusk)
+  const clearDay = (0.52 + 0.48 * noon) * (1 - golden) * (1 - blend) * (1 - 0.78 * winter.value)
+  skyDome.material.uniforms.cityClearDay.value = clearDay
   skyDome.material.uniforms.cityTwilight.value = twilightWeight(solarAltitude, blend)
   skyDome.material.uniforms.citySunGlow.value = (0.12 * noon + 0.88 * golden) * (1 - blend)
   skyDome.material.uniforms.turbidity.value = 3.4 + 1.4 * golden + 0.7 * winter.value
-  sun.intensity = 4.05 - 0.72 * golden - 3.42 * blend - winter.value * (1 - blend) * 0.86
-  sun.color.setHex(0xfff7ed).lerp(morningSun, morning * 0.45).lerp(noonSun, noon * 0.18).lerp(goldenSun, golden).lerp(nightSun, blend)
-  bounce.update(hemi, golden, blend, winter.value)
+  sun.intensity = 4.05 - 0.72 * golden - 3.42 * blend - winter.value * (1 - blend) * 0.86 + 0.16 * clearDay
+  sun.color.setHex(0xfff7ed).lerp(morningSun, morning * 0.45).lerp(noonSun, clearDay * 0.62).lerp(goldenSun, golden).lerp(nightSun, blend)
+  bounce.update(hemi, golden, blend, winter.value, clearDay)
   scene.environmentIntensity = 0.4 - 0.1 * blend - 0.055 * golden
   if (blend > 0 && y >= -0.15) {
     const glow = blend * terraceGlow(x, z)
@@ -334,8 +341,8 @@ export function sunlight(x, y, z) {
     ? 0.84 * (1 - blend) ** 2 + 0.067 - 0.12 * golden
     : 1.18 * (1 - blend) + 0.054 * blend - 0.16 * golden
   skyDome.material.uniforms.cityExposure.value = scene.backgroundIntensity
-  skyDome.material.uniforms.citySkyAlpha.value = Math.min(0.98, 0.15 + 0.45 * golden + 0.55 * blend)
-  scene.fog.color.setHex(winter.value ? 0xd7e2f2 : 0xdccfca).lerp(goldenFog, golden).lerp(winter.value ? snowyFog : nightFog, blend)
+  skyDome.material.uniforms.citySkyAlpha.value = Math.min(0.98, 0.15 + 0.22 * clearDay + 0.45 * golden + 0.55 * blend)
+  scene.fog.color.setHex(winter.value ? 0xd7e2f2 : 0xdccfca).lerp(clearDayFog, clearDay * 0.68).lerp(goldenFog, golden).lerp(winter.value ? snowyFog : nightFog, blend)
   if (y < -0.66 && z > 3093 && z < 3523 && x > -6060 && x < -5996) {
     const k = Math.min(1, (-y - 0.66) * 0.53)
     hemi.intensity += k * (2.09 - hemi.intensity)
@@ -356,7 +363,8 @@ export function sunlight(x, y, z) {
 const sunDirection = new T.Vector3()
 const snowyFog = new T.Color(0x445574),
   morningSun = new T.Color(0xffd7a1),
-  noonSun = new T.Color(0xfff7ed),
+  noonSun = new T.Color(0xffecd2),
+  clearDayFog = new T.Color(0xc5d5e3),
   goldenSun = new T.Color(0xffa45e),
   goldenFog = new T.Color(0xc98d72)
 const indoorWhite = new T.Color(0xfff2e8)
