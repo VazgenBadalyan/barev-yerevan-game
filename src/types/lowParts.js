@@ -190,15 +190,16 @@ export function gutter(f, x, lo, hi) {
   f.panel(x, lo, hi, 0.15, 0.09, 0x9fa19f, paint)
   for (const s of [-1, 1]) cheek(f, x + s * 0.045, 0.06, 0.15, lo, hi, 0x7f8280)
 }
-// Satellite dishes look south, to 30 degrees above the horizon.
+// Satellite dishes look south. Their mouth is below the plate, so the plate itself
+// stands nearly upright, with an arm that holds the receiver before it.
 export function dish(f, x, y, z, arm) {
   const south = f.cos
   if (south < 0.25) return
   const r = 0.42
   // Axes of the plate: across, and up along the plate.
-  const nx = -f.sin * 0.87,
-    nz = south * 0.87,
-    ny = 0.5
+  const nx = -f.sin * 0.95,
+    nz = south * 0.95,
+    ny = 0.31
   const l = Math.hypot(nx, nz)
   const across = [nz / l, 0, -nx / l],
     up = [(-nx * ny) / l, l, (-nz * ny) / l]
@@ -208,9 +209,12 @@ export function dish(f, x, y, z, arm) {
     return [x + across[0] * c + up[0] * s + nx * d, y + up[1] * s + ny * d, z + across[2] * c + up[2] * s + nz * d]
   }
   const ring = (i) => at((i * Math.PI) / 4 + 0.39)
-  f.quad([ring(0), ring(1), ring(2), ring(3)], paint, 0xd6d5cf)
-  f.quad([ring(0), ring(3), ring(4), ring(7)], paint, 0xcac9c3)
-  f.quad([ring(4), ring(5), ring(6), ring(7)], paint, 0xd6d5cf)
+  // The upper half of the bowl lies in its own shade.
+  f.quad([ring(0), ring(1), ring(2), ring(3)], paint, 0xb4b3ae)
+  f.quad([ring(0), ring(3), ring(4), ring(7)], paint, 0xc6c5bf)
+  f.quad([ring(4), ring(5), ring(6), ring(7)], paint, 0xd2d1ca)
+  const low = -Math.PI / 2
+  f.quad([at(low - 0.05, 0.02), at(low + 0.05, 0.02), at(low * 0.98 + 0.05, 0.5), at(low * 0.98 - 0.05, 0.5)], paint, 0x5f6160)
   if (arm) cheek(f, x, 0, z, y - 0.09, y - 0.04, 0x7b7d7b)
 }
 // Washing over a rail or on a line below it.

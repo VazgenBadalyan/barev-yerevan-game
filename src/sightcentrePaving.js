@@ -115,7 +115,7 @@ const finish = `
  if(winter>0.){
    float snow=smoothstep(.10,.36,tint.r)*(kind>7.5?.12:.44)*clamp(.66+.45*fine.b,.43,1.);
    if(abs(kind-10.)<.5)snow=.86;
-   tint=mix(tint*vec3(.91,1.,1.11),vec3(.72,.83,.96)*clamp(.67+.38*fine.g,.56,1.18),snow);
+   tint=mix(tint*vec3(.96,.995,1.05),vec3(.72,.83,.96)*clamp(.67+.38*fine.g,.56,1.18),snow);
    if(treeActive>0.){
      float radius=length(local);
      tint*=.47+.53*smoothstep(8.,11.,radius);

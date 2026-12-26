@@ -89,6 +89,23 @@ const helpers = `
     float w=max(width,pixel*.75);
     return (1.-smoothstep(w*.45,w*1.25,edge))*min(1.,width/(pixel*.75));
   }
+  // A flat roof (21.3): felt in strips of a metre, sealed with tar, mended here and
+  // there, with rings where the rain stood. m: metres on the roof.
+  float roofFelt(vec2 m,vec2 pixel){
+    float strip=floor(m.x), roll=m.y+7.*chance(vec2(strip,3.)), piece=floor(roll/9.);
+    float blur=max(pixel.x,pixel.y), near=1.-smoothstep(.12,.7,blur);
+    vec4 cloud=texture2D(grainMap,m*.061), small=texture2D(grainMap,m*.43);
+    float value=.98+(chance(vec2(strip,piece))-.5)*.13*near+(cloud.r-.5)*.34+(small.g-.5)*.12;
+    // Newer pieces, darker than the rest.
+    vec2 field=vec2(3.,4.4), cell=floor(m/field), at=fract(m/field)*field;
+    float luck=chance(cell+17.);
+    vec2 half_=vec2(.5+luck,.6+1.2*chance(cell+31.)), gap=half_-abs(at-field*.5);
+    value*=1.-.17*step(.8,luck)*smoothstep(-blur,blur,min(gap.x,gap.y));
+    float pool=smoothstep(.60,.66,cloud.g)-.45*smoothstep(.66,.74,cloud.g);
+    value*=1.-.12*pool;
+    float side=.5-abs(fract(m.x)-.5), end=(.5-abs(fract(roll/9.)-.5))*9.;
+    return value*(1.-.34*max(seam(side,.022,pixel.x),seam(end,.022,pixel.y)));
+  }
   // Stone, plaster, concrete, metal, wood. Gives the value of the surface and
   // changes "paint" where the colour is not that of the panel.
   float wallSurface(float kind,float extra,vec2 uv,vec2 uvPixel,inout vec3 paint){
@@ -116,26 +133,26 @@ const helpers = `
       kind=38.;
     }
     if(edged&&kind>21.5&&kind<22.5){
-      // A whole wall of field stone: 15 to 30 cm, no two alike, brown, grey and cream.
-      vec2 grid=p/vec2(.29,.21), cell=floor(grid), own=vec2(0.), away=vec2(0.);
-      float first=9., second=9.;
-      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-        vec2 c=cell+vec2(float(i),float(j)), o=grid-c-.5-.8*(vec2(chance(c),chance(c+17.3))-.5);
-        float d=dot(o,o);
-        if(d<first){ second=first; first=d; own=c; away=o; }else if(d<second)second=d;
-      }
-      float shown=1.-smoothstep(.22,.7,blur/.21), hue=chance(own+41.7);
-      float light=mix(.5,chance(own+3.1),shown), grey=dot(paint,vec3(.3,.5,.2));
-      vec3 stone=hue<.3?mix(paint,grey*vec3(.93,.93,.92),.75):hue<.55?paint*vec3(1.05,.97,.87):hue>.88?mix(paint,grey*vec3(1.3,1.24,1.12),.8):paint;
-      paint=mix(paint,stone,shown);
-      value=1.+(light-.5)*.34+(cloud.r-.5)*.2+(fine.r-.5)*.1;
+      // A whole wall of field stone as in the old lanes: rough blocks in rows of uneven
+      // height, brown and grey, with pale mortar squeezed out between them.
+      vec4 dent=texture2D(grainMap,p*.43);
+      vec2 bent=p+(dent.rg-.5)*vec2(.07,.055);
+      float pair=floor(bent.y/.46), cut=.38+.24*chance(vec2(pair,5.)), t=bent.y/.46-pair;
+      float row=pair*2.+step(cut,t), y=t<cut?t:t-cut, tall=t<cut?cut:1.-cut;
+      float u=bent.x/.74+chance(vec2(row,7.)), two=floor(u), part=.3+.4*chance(vec2(two,row)), v=u-two;
+      vec2 own=vec2(two*2.+step(part,v),row), wide=vec2(v<part?part:1.-part,tall)*vec2(.74,.46);
+      vec2 at=vec2(v<part?v:v-part,y)*vec2(.74,.46), edge=min(at,wide-at);
+      float inset=.05-length(max(.05-edge,0.)), gap=.006+.012*chance(own+9.);
+      float shown=1.-smoothstep(.22,.7,blur/.2), light=mix(.5,chance(own+3.1),shown), hue=mix(.5,chance(own+41.7),shown);
+      float grey=dot(paint,vec3(.3,.5,.2)), w=max(.012,pixel.y*.9);
+      vec3 stone=grey*mix(vec3(1.13,.98,.8),vec3(1.,.97,.92),hue);
+      paint=mix(paint,stone,.72);
+      value=1.+(light-.5)*.5+(cloud.r-.5)*.2+(fine.r-.5)*.1;
       value*=1.+close*((fine.g-.5)*.4-(1.-fine.b)*.4);
-      float rim=(sqrt(second)-sqrt(first))*.12, w=max(.013,pixel.y*.75);
-      // Pale mortar, squeezed out between the stones.
-      float line=(1.-smoothstep(w*.35,w*1.6,rim))*min(1.,.013/(pixel.y*.75))*shown;
-      paint=mix(paint,grey*vec3(1.02,.97,.89),line*.8);
-      value=mix(value,.86+(fine.r-.5)*.2,line);
-      wallTilt=near*(away*(1.-line)*.55+(vec2(fine.r,fine.g)-.5)*.6);
+      float line=(1.-smoothstep(gap,gap+w,inset))*shown*(1.-.55*smoothstep(.02,.09,blur));
+      paint=mix(paint,grey*vec3(1.08,1.02,.92),line*.9);
+      value=mix(value*(.84+.3*dent.b*dent.r),1.02+(fine.r-.5)*.24,line);
+      wallTilt=near*(1.-line)*((dent.rg-.5)*.8+(1.-smoothstep(vec2(.0),vec2(.05),edge))*sign(at-wide*.5)*.34);
       wallGloss=.95;
     }else if(kind<30.||kind<34.5||kind>37.5&&kind<41.5||kind>46.5){
       if(kind>23.5&&kind<24.5)kind=34.;
@@ -406,7 +423,15 @@ export function masonry(calm = 0) {
       sampled=kind<5.5?textureGrad(map,texel,dFdx(uv)*span,dFdy(uv)*span).rgb:vec3(1.);
       // The bands were carved in yellow stone. On the houses they take the colour asked for.
       if(kind<5.5)sampled=mix(sampled,vec3(min(1.35,dot(sampled,vec3(.86)))),calm);
+      if(kind<5.5&&calm<.5){
+        // On single houses the red of the picture comes on top of an orange tint.
+        vec3 shown=sampled*vColor.rgb;
+        float high=max(shown.r,max(shown.g,shown.b)), span=(high-min(shown.r,min(shown.g,shown.b)))/max(high,.004);
+        shown=mix(shown,dot(shown,vec3(.3,.59,.11))*vec3(1.22,.98,.80),.72*smoothstep(.5,.85,span));
+        sampled=shown/max(vColor.rgb,vec3(.004));
+      }
       if(kind>20.5)sampled=vec3(1.);
+      if(kind>20.5&&kind<21.5&&extra>.29&&extra<.31)sampled=vec3(roofFelt(uv*vec2(5.8,4.22),uvPixel*vec2(5.8,4.22)));
       if(kind>=22. && kind<26.){
         vec2 tile=vec2(mod(kind-22.,2.),floor((kind-22.)*.5));
         sampled=textureGrad(kondStone,.5*(tile+mix(vec2(.003),vec2(.997),fract(uv))),dFdx(uv)*.5,dFdy(uv)*.5).rgb;

@@ -186,6 +186,7 @@ import { districtCars } from './eraz.js'
 import { chassis } from './dynamics.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { postAt } from './posts.js'
+import { freeSpot, touches } from './roomForCar.js'
 import { activities, stops, vendors } from './avenue.js'
 import { hero } from './hero.js'
 import * as T from 'three'
@@ -1532,37 +1533,35 @@ export function game(world, home) {
   // Another car may have been left in a fast travel or recovery spot.
   // Search along the road or landing, keeping both bumpers clear.
   function parkingSpot(v, x, z, angle, level) {
-    const dx = Math.sin(angle),
-      dz = -Math.cos(angle)
-    for (const offset of [0, -5.6, 5.6, -11.2, 11.2, -16.8, 16.8, -22.4, 22.4]) {
-      const q = point(x + dx * offset, z + dz * offset, level)
-      if (Math.abs(q.y - ground(x, z, level)) > 0.1) continue
-      if (
-        contacts.cars.some(
-          (other) => other !== v && Math.abs(other.pos.y - q.y) < 2.8 && dist(other.pos, q) < 4.9,
-        )
-      )
-        continue
-      if (
-        [-1.35, 0, 1.35].some((s) => {
-          const X = q.x + dx * s,
-            Z = q.z + dz * s
-          return !onMap(X, Z, 0.94) || blocked(X, Z, 0.94, q.y)
-        })
-      )
-        continue
-      return q
-    }
-    return point(x, z, level)
+    const q = freeSpot(
+      { x, z, yaw: angle },
+      {
+        height: (x, z) => point(x, z, level).y,
+        closed: (q) =>
+          [-1.35, 0, 1.35].some((s) => {
+            const X = q.x + Math.sin(q.yaw) * s,
+              Z = q.z - Math.cos(q.yaw) * s
+            return !onMap(X, Z, 0.94) || blocked(X, Z, 0.94, q.y)
+          }),
+        taken: (q, roomy) => touches(q, contacts.cars, v, roomy),
+        road: (x, z) => {
+          if (!inCentre(x) || onSteps(x, z)) return null
+          const r = streets.nearest(x, z, false, point(x, z, level).y)
+          return r && { x: r.x, z: r.z, d: r.d, yaw: r.yaw, w: r.edge.street.w }
+        },
+      },
+    )
+    return Object.assign(point(q.x, q.z, level), { yaw: q.yaw })
   }
   function placeVehicle(v, x, z, angle, street) {
     endPerformance()
     line.reset()
     mall.reset()
     if (car !== v) park()
-    v.pos.copy(parkingSpot(v, x, z, angle, street ? roadLevel(street) : undefined))
+    const spot = parkingSpot(v, x, z, angle, street ? roadLevel(street) : undefined)
+    v.pos.copy(spot)
     v.pos.y += 0.008
-    v.group.rotation.set(0, PI - angle, 0, 'YXZ')
+    v.group.rotation.set(0, PI - spot.yaw, 0, 'YXZ')
     if (inCentre(x) && !onSteps(x, z)) alignToRoad(v)
     v.hit = null
     v.body = chassis()
@@ -1592,13 +1591,14 @@ export function game(world, home) {
     park()
     car = garage[0]
     car.body = chassis()
-    car.pos.copy(parkingSpot(car, gtAtGarden.x, gtAtGarden.z, gtAtGarden.yaw))
+    const spot = parkingSpot(car, gtAtGarden.x, gtAtGarden.z, gtAtGarden.yaw)
+    car.pos.copy(spot)
     car.pos.y += 0.008
     car.hit = null
-    car.group.rotation.set(0, PI - gtAtGarden.yaw, 0, 'YXZ')
+    car.group.rotation.set(0, PI - spot.yaw, 0, 'YXZ')
     carSpeed = steer = 0
     hSpeed.set(0, 0, 0)
-    rideYaw = gtAtGarden.yaw
+    rideYaw = spot.yaw
     boost = 1
   }
   function reset() {
@@ -2553,6 +2553,11 @@ export function game(world, home) {
     }
     return false
   }
+  // Where the guide of a walk may lead: also not into somebody who stands there.
+  const roomFor = (x, z) =>
+    !overlaps(x, z) &&
+    !postAt(x, z, 0.24, p.y) &&
+    !people.crowd.some(({ body, inactive }) => !inactive && Math.abs(body.pos.y - p.y) < 2 && Math.hypot(body.pos.x - x, body.pos.z - z) < 0.66)
   function move(dt, u, v, shift) {
     // Round the bend on a straight walk in from No. 32. Manual
     // steering takes priority, and the reverse route stays free.
@@ -2600,7 +2605,7 @@ export function game(world, home) {
       air > 0
     const crossing =
       !manual && v > 0.5 && (bridgeSteer(p, yaw, speed / l) || monumentSteer(p, yaw, speed / l))
-    const steering = crossing || alley.update(dt, p, nav.destination, v > 0.5, manual, speed / l)
+    const steering = crossing || alley.update(dt, p, nav.destination, v > 0.5, manual, speed / l, roomFor)
     if (steering) {
       yaw += delta(yaw, steering.angle) * (1 - Math.exp(-dt * (steering.settled ? 6.31 : 9.1)))
       pitch = damp(pitch, steering.pitch, 5.44, dt)
@@ -2767,7 +2772,11 @@ export function game(world, home) {
     }
     showFocus(focus, sight, driving ? Math.abs(carSpeed) * 0.14 : footSpeed, enabled, driving)
   }
+  // Between a bus and a parked car there is sometimes no way out. After a while with
+  // the foot down the game says which key helps, on a phone it is a button.
+  let wedged = 0
   function drive(dt, u, v, shift) {
+    wedged = Math.abs(v) > 0.3 && hSpeed.length() < 1.4 ? Math.min(3, wedged + dt) : Math.max(0, hSpeed.length() < 1.4 ? wedged - dt * 0.5 : wedged - dt * 3)
     const drift = held('Space'),
       turbo = shift && boost > 0.004 && v > 0.1
     if (car.body.load > 0.05) boost = clamp(boost + dt * (turbo ? -0.31 : shift ? 0 : 0.135), 0, 1)
@@ -2977,6 +2986,7 @@ export function game(world, home) {
     nearby = null
     if (driving) {
       if (Math.abs(carSpeed) < 2 && stage === 4) prompt = 'Get out'
+      if (wedged > 2.5) prompt = 'Return to the nearest street'
     } else {
       nearby = nearestCar()
       let d = nearby ? 1.66 : 3.85
@@ -3133,7 +3143,7 @@ export function game(world, home) {
     el('hints').hidden = !!arcade.type
     if (el('prompt').dataset.text !== prompt) {
       el('prompt').dataset.text = prompt
-      const letter = viewing ? 'Q' : khorovats.phase === 'flare' && atGrill(p) ? 'K' : 'E'
+      const letter = viewing ? 'Q' : prompt === 'Return to the nearest street' ? 'R' : khorovats.phase === 'flare' && atGrill(p) ? 'K' : 'E'
       el('prompt').innerHTML = prompt ? key(letter, prompt) : ''
       el('prompt').dataset.code = 'Key' + letter
     }

@@ -123,6 +123,8 @@ export function frontLook(house, f, wall, base, pen) {
         const back = o.z - o.d / 2,
           face = o.z + o.d / 2
         if (back > 0.07 || back < -0.6 || face < 0.012) continue
+        // The slab of a wide balcony has ends and stones under it, see balconies() in frontIron.js.
+        if (o.w < 0.5 * W && o.h > 0.05 && o.h < 0.32 && o.d > 0.55 && o.d < 2.2 && face > 0.5) continue
         if (o.w > 2.2 && o.h < 0.75) {
           o.gone = true
           courses.push({ l: o.x - o.w / 2, r: o.x + o.w / 2, lo: o.y - o.h / 2, hi: o.y + o.h / 2, z: face, c: fit(o.color), kind: stony(o.color) && o.h > 0.1 ? 32 : 21 })

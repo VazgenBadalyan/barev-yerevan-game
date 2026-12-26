@@ -1,6 +1,7 @@
 import { onKievyan, riverRoad } from './kievyanPlan.js'
 import { frame } from './sites.js'
 import grade from './gorgeGrade.json' with { type: 'json' }
+import { reachFloor } from './hrazdanReach.js'
 
 // Coordinates along the two mapped carriageways. Underneath, Tairov passes
 // through the west opening and the river lane through the eastern span.
@@ -34,6 +35,9 @@ export function gorgeHeight(x, z, wheel) {
   }
   return 0.1 * (start + (end - start) * v)
 }
+
+// The ravine and the banks of the Hrazdan above it: nothing that needs level ground.
+export const inRavine = (x, z) => inGorge(x, z) || reachFloor(x, z) < 0.4
 
 export const walkZ = 12.73
 export const halfDeck = 14.44
@@ -101,7 +105,7 @@ for (let j = 1; j < river.length; j++) {
   for (let k = 0; k < n; k++) {
     const x = a.x + (dx * k) / n,
       z = a.z + (dz * k) / n
-    shore.push({ x, z, y: gorgeHeight(x, z) })
+    shore.push({ x, z, y: Math.min(gorgeHeight(x, z), reachFloor(x, z)) })
   }
 }
 for (let i = 0; i < shore.length; i++) {

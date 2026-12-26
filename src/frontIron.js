@@ -249,11 +249,14 @@ function slab(pen, look, boxes, o) {
     z = o.z + o.d / 2
   const c = look.fit(o.color, 0.5)
   o.gone = true
+  const old = boxes.filter((q) => !q.gone && !q.roll && q.w < 0.3 && q.h > 0.12 && q.h < 0.7 && q.d > 0.25 && q.y < lo && q.y > lo - 0.7 && q.x > l - 0.05 && q.x < r + 0.05 && q.z < z)
   pen.face(l, r, lo, hi, z, 21, c)
   pen.shelf(l, r, hi, 0, z, 21, c)
   for (const x of [l, r]) pen.cheek(x, lo, hi, 0, z, 21, c, 0.85)
   if (!o.rail || !look.natural) {
     pen.shelf(l, r, lo, 0, z, 21, c, 0.55)
+    // Black blocks under a slab look like holes in the wall. They are cast with it.
+    for (const q of old) if (q.w > 0.1 && q.h < 0.4 && dim(q.color)) q.color = o.color
     return
   }
   const step = 0.11
@@ -261,7 +264,6 @@ function slab(pen, look, boxes, o) {
   pen.face(l + 0.07, r - 0.07, lo - step, lo, z - 0.1, 21, c, 0.82)
   pen.shelf(l + 0.07, r - 0.07, lo - step, 0, z - 0.1, 21, c, 0.5)
   for (const x of [l + 0.07, r - 0.07]) pen.cheek(x, lo - step, lo, 0, z - 0.1, 21, c, 0.7)
-  const old = boxes.filter((q) => !q.gone && !q.roll && q.w < 0.3 && q.h > 0.12 && q.h < 0.7 && q.d > 0.25 && q.y < lo && q.y > lo - 0.7 && q.x > l - 0.05 && q.x < r + 0.05 && q.z < z)
   for (const q of old) q.gone = true
   const at = old.length ? [...new Set(old.map((q) => q.x))] : [l + o.w * 0.17, r - o.w * 0.17]
   for (const x of at) bracket(pen, x, 0.085, lo - step - 0.42, lo - step, Math.max(0.24, z - 0.24), c)

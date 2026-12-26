@@ -222,6 +222,8 @@ export const shopGlass = `
       size.x=1e3;
       unit=metres.x*(fract(seed*7.7)<.45?1.:2.);
       n=shopList[int(clamp(kind-12.,0.,8.)+.5)*4+int(fract(seed*23.7)*3.99)];
+      // A pane twice as wide may end in its middle at the edge of the wall, and would cut the word.
+      if(unit>metres.x*1.5)shopSilent=1.;
     }
     float f=fract(seed*29.3);
     if(!sized||dot(tint,vec3(1.))<.12)frame=f<.4?vec3(.03,.03,.032):f<.58?vec3(.42,.43,.43):f<.76?vec3(.1,.048,.026):f<.9?vec3(.62,.61,.58):vec3(.035,.075,.06);

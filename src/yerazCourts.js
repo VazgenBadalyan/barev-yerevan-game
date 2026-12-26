@@ -8,13 +8,13 @@ import blocks from './yerazBlocks.json' with { type: 'json' }
 // indexed masonry mesh. The middle building keeps its bespoke upper floors.
 const slab = 4.25,
   roof = 30.01
-function horizontal(b, perimeter, hole, y, color) {
+function horizontal(b, perimeter, hole, y, color, kind = 21) {
   const points = hole ? perimeter.concat(hole) : perimeter
   const vectors = (ring) => ring.map(([x, z]) => new Vector2(x, z))
   const f = b.frame(0, 0)
   for (const triangle of ShapeUtils.triangulateShape(vectors(perimeter), hole ? [vectors(hole)] : [])) {
     const [a, c, d] = triangle.map((i) => [points[i][0], y, points[i][1]])
-    f.quad([a, d, c, c], 21, color)
+    f.quad([a, d, c, c], kind, color)
   }
 }
 function edges(b, ring, draw) {
@@ -196,7 +196,7 @@ export function linkedCourts() {
         for (const wing of plan.wings) edges(b, wing, (f) => groundFloor(f, plan.portals))
         edges(b, plan.outer, (f) => upper(f, tint, false))
         edges(b, plan.garden, (f) => upper(f, id === 16234424 ? 0xffc5b7 : 0xffddbd, true))
-        horizontal(b, plan.outer, plan.garden, roof, 0x826d68)
+        horizontal(b, plan.outer, plan.garden, roof, 0x77736d, 37)
         for (const ring of plan.ceilings) horizontal(b, ring, null, slab, 0xa99785)
       }
       const badge = label('ԱԴՈՆՑ  ' + number, '#244665', '#ffefd4', 3)

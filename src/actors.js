@@ -44,6 +44,7 @@ import { alignToRoad } from './elevation.js'
 import { aniAtGarden } from './cascadeRoute.js'
 import { hill, yard, onSteps } from './sites.js'
 import { registration, trafficCar, tintedGlass, bodyFinish } from './vehicles.js'
+import { tuckFins } from './coachwork.js'
 import { axleLayout, axlesOf, wheelMount, detailedCar } from './trafficGeometry.js'
 import { cityCar } from './carRig.js'
 import { bodyFor, taxiPaint, chance, draw, everyday, paintOf } from './carTypes.js'
@@ -820,6 +821,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       if (/^steer_/.test(o.name)) steer.push(o)
       if (!o.isMesh) return
       const m = o.material
+      if (/^trim_matte/.test(m.name)) tuckFins(o)
       if (/^(interior|leather|screen|fabric|belt|plate$)/.test(m.name) || o.name === 'taillamp_internals') {
         o.visible = false
         return

@@ -350,6 +350,26 @@ export function contactWires(street, net = streets) {
     }
     return best && { dir: [best.nx, best.nz], w: best.street.w }
   }
+  // Where one way roads fork, the wires of the side arm end at those of the pair
+  // that goes on most straight. Otherwise they would end in the open air.
+  function meeting(v, lane, own, sign) {
+    const wired = v.links.map((l) => l.edge).filter((e) => e.street.one && about(e.street, net).wired && !raisedRoad(e.street)),
+      into = wired.filter((e) => e.b === v),
+      from = wired.filter((e) => e.a === v),
+      fit = (a, b) => a.nx * b.nx + a.nz * b.nz,
+      best = (e, list) => list.reduce((q, o) => (fit(e, o) > (q ? fit(e, q) : 0.6) ? o : q), undefined)
+    const mine = (sign > 0 ? into : from).find((e) => e.street === own)
+    if (!mine) return
+    const partner = best(mine, sign > 0 ? from : into)
+    if (!partner) return
+    const back = best(partner, sign > 0 ? into : from)
+    if (!back || back === mine) return
+    const nx = -(back.nz + partner.nz),
+      nz = back.nx + partner.nx,
+      l = hypot(nx, nz),
+      off = ((back.street.w + partner.street.w) / 4 + lane) * min(1.25, 2 / l)
+    return { x: v.x + (nx / l) * off, z: v.z + (nz / l) * off }
+  }
   for (const side of street.one ? [1] : [1, -1])
     for (const lane of [lampReach - hanger.near, lampReach - hanger.far]) {
       const row = pts.map((p, k) => {
@@ -368,12 +388,28 @@ export function contactWires(street, net = streets) {
           nz = a[0] + b[0]
         const l = hypot(nx, nz) || 1
         off *= min(1.25, 2 / l) * side
-        return { x: p.x + (nx / l) * off, z: p.z + (nz / l) * off }
+        const at = { x: p.x + (nx / l) * off, z: p.z + (nz / l) * off },
+          joint = street.one && (!k || k === pts.length - 1) && p.links && meeting(p, lane, street, k ? 1 : -1)
+        return joint && hypot(joint.x - at.x, joint.z - at.z) < 4.5 ? joint : at
       })
+      // A wire hangs straight from mast to mast and knows no small bends of the map.
+      for (let changed = true; changed; ) {
+        changed = false
+        let best = 1.7,
+          at = 0
+        for (let k = 1; k < row.length - 1; k++) {
+          const a = row[k - 1],
+            b = row[k + 1],
+            l = hypot(b.x - a.x, b.z - a.z) || 1,
+            d = Math.abs((row[k].x - a.x) * (b.z - a.z) - (row[k].z - a.z) * (b.x - a.x)) / l
+          if (d < best && min(hypot(row[k].x - a.x, row[k].z - a.z), hypot(b.x - row[k].x, b.z - row[k].z)) < 22) [best, at] = [d, k]
+        }
+        if (at) changed = !!row.splice(at, 1)
+      }
       for (let k = 1; k < row.length; k++) {
         const a = row[k - 1],
           b = row[k],
-          n = Math.ceil(dirs[k - 1][2] / 13)
+          n = Math.max(1, Math.ceil(hypot(b.x - a.x, b.z - a.z) / 13))
         let p = [a.x, elevation(a.x, a.z) + hanger.y, a.z]
         for (let j = 1; j <= n; j++) {
           const x = a.x + ((b.x - a.x) * j) / n,
@@ -716,7 +752,7 @@ export function streetThings(site, net = streets) {
           const at = (off, along = 0) => ({ x: kx + ox * off + dx * along, z: kz + oz * off + dz * along })
           if (room > 19) {
             // Open country beside a big road: a board now and then.
-            if (big && roll < 0.05 && !list.some((o) => o.kind.startsWith('board') && hypot(o.x - kx, o.z - kz) < 95)) put({ kind: 'board' + (roll < 0.025 ? 0 : 1), ...at(3.4), angle: oncoming + side * travel * 0.3 })
+            if (big && roll < 0.05 && !list.some((o) => o.kind.startsWith('board') && hypot(o.x - kx, o.z - kz) < 95)) put({ kind: 'board' + Math.floor(roll * 80), ...at(3.4), angle: oncoming + side * travel * 0.3 })
             else if (roll > 0.05 && roll < 0.075 && side === travel) put({ kind: 'speedSign', ...at(0.5), angle: oncoming }, { sign: true })
             else if (roll > 0.9 && roll < 0.93 && centreOf(kx, kz)) put({ kind: 'bench', ...at(0.62), angle: road + PI })
             continue

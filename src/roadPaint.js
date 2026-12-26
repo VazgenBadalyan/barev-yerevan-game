@@ -218,7 +218,8 @@ export function paintPlan({ streets, joint, zebras: mapped = [], arms: signals =
   // Zebras that somebody mapped.
   for (const q of mapped) zebra(q)
   // Stretches of an edge where a second carriageway runs right beside it (1) or
-  // covers it (2). The line there is the middle of the street.
+  // covers it (2). The line there is the middle of the street. The mouth of a
+  // side street is a stretch without a line (3).
   const walls = segments(streets)
   function middle(f, way, from, to, side) {
     const near = walls.filter((e) => e.f !== f && f.pts.some((p) => p.x > e.west - 40 && p.x < e.east + 40 && p.z > e.north - 40 && p.z < e.south + 40))
@@ -236,7 +237,16 @@ export function paintPlan({ streets, joint, zebras: mapped = [], arms: signals =
           return t > -0.5 && t < e.l + 0.5 && Math.abs((z - e.a.z) * e.nx - (x - e.a.x) * e.nz) < e.f.w / 2
         })
       }
-      const touch = !on() ? 0 : on(-0.17) ? 2 : 1
+      // Where a side street comes in, the line at the edge is left out (3).
+      const mouth = () => {
+        const [x, z] = way.place(s, side * (f.w / 2 + 1.2))
+        return near.some((e) => {
+          if (Math.abs(ax * e.nx + az * e.nz) > 0.85) return false
+          const t = (x - e.a.x) * e.nx + (z - e.a.z) * e.nz
+          return t > -0.5 && t < e.l + 0.5 && Math.abs((z - e.a.z) * e.nx - (x - e.a.x) * e.nz) < e.f.w / 2 + 1
+        })
+      }
+      const touch = !on() ? (mouth() ? 3 : 0) : on(-0.17) ? 2 : 1
       const last = out.at(-1),
         end = from + ((i + 1) * (to - from)) / n
       if (last?.[2] === touch) last[1] = end
@@ -406,6 +416,7 @@ export function paintPlan({ streets, joint, zebras: mapped = [], arms: signals =
         const highway = /Highway|Riverbank|Isakov|Tunnel/.test(f.en) || (!inner && f.w >= 12),
           yellow = f.en === 'Sarmen Street' || (f.w < 12 && luck < 0.3)
         for (const [lo, hi, centre] of middle(f, way, from, to, side)) {
+          if (centre === 3) continue
           if (centre) {
             draw(kinds.white, lo, hi, d - side * 0.12, line, wear)
             // The line of the other carriageway is covered, so this one has two.

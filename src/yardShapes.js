@@ -272,6 +272,15 @@ const shape = (name, build) => {
   return made.get(name)
 }
 export const carShape = (n, far = false) => shape('car' + n + far, (s) => buildCar(s, n, CARS, far))
+// A carpet on a bar: a long half before it, a short one behind.
+function carpet(s, weave, stripes) {
+  for (const [z, y0, y1, side] of [[0.05, 0.72, 1.9, 1], [-0.05, 1.02, 1.9, -1]]) {
+    s.box(-0.1, (y0 + y1) / 2, z, stripes ? 1.2 : 1.5, y1 - y0, 0.02, 0xffffff, { layer: CLOTH, slot: 1 })
+    if (!stripes) s.box(-0.1, (y0 + y1) / 2, z + side * 0.014, 1.24, (y1 - y0) * 0.78, 0.012, 0xa08a66, { layer: CLOTH })
+    weave(y0, y1, z, side)
+  }
+  return s
+}
 const parts = {
   garage: (s) => {
     const o = { layer: RIBS, slot: 1 }
@@ -388,18 +397,18 @@ const parts = {
     for (const y of [1.86, 1.2]) s.box(0, y, 0, 2.2, 0.06, 0.06, IRON)
     return s
   },
-  // Somebody's carpet over the bar.
-  rug: (s) => {
-    const rug = (z, y0, y1, side) => {
-      s.box(-0.1, (y0 + y1) / 2, z, 1.5, y1 - y0, 0.02, 0xffffff, { layer: CLOTH, slot: 1 })
-      s.box(-0.1, (y0 + y1) / 2, z + side * 0.014, 1.24, (y1 - y0) * 0.78, 0.012, 0xb08a4e, { layer: CLOTH })
-      s.box(-0.1, (y0 + y1) / 2, z + side * 0.028, 1.08, (y1 - y0) * 0.64, 0.012, 0xffffff, { layer: CLOTH, slot: 2 })
-      for (const x of [-0.45, -0.1, 0.25]) s.box(x, (y0 + y1) / 2, z + side * 0.042, 0.2, 0.2, 0.012, 0xc56a3c, { layer: CLOTH, roll: 0.785, cls: TINY })
-    }
-    rug(0.05, 0.72, 1.9, 1)
-    rug(-0.05, 1.02, 1.9, -1)
-    return s
-  },
+  // Somebody's carpet over the bar: with diamonds, in stripes like a kilim, or with one field.
+  rug: (s) => carpet(s, (y0, y1, z, side) => {
+    s.box(-0.1, (y0 + y1) / 2, z + side * 0.028, 1.08, (y1 - y0) * 0.64, 0.012, 0xffffff, { layer: CLOTH, slot: 2 })
+    for (const [x, w] of [[-0.46, 0.12], [-0.1, 0.27], [0.26, 0.12]]) s.box(x, (y0 + y1) / 2, z + side * 0.042, w, w, 0.012, 0x8f5a45, { layer: CLOTH, roll: 0.785, cls: TINY })
+  }),
+  kilim: (s) => carpet(s, (y0, y1, z, side) => {
+    // It lies over the bar with its long side, so the bands run level.
+    for (const [k, f] of [0.1, 0.28, 0.46, 0.68, 0.88].entries()) s.box(-0.1, y0 + (y1 - y0) * f, z + side * 0.022, 1.19, k % 2 ? 0.045 : 0.12, 0.012, k % 2 ? 0xa08a66 : 0xffffff, { layer: CLOTH, slot: k % 2 ? 0 : 2 })
+  }, true),
+  runner: (s) => carpet(s, (y0, y1, z, side) => {
+    s.box(-0.1, (y0 + y1) / 2, z + side * 0.028, 0.86, (y1 - y0) * 0.5, 0.012, 0xffffff, { layer: CLOTH, slot: 2 })
+  }),
   bins: (s) => {
     for (const [x, z, w, d] of [[0, -0.86, 4.0, 0.14], [-1.94, 0, 0.14, 1.7], [1.94, 0, 0.14, 1.7]]) s.box(x, 0.5, z, w, 1.35, d, 0xffffff, { layer: BLOCKS, slot: 2 })
     for (const [k, x] of [-1.18, 0, 1.18].entries()) {
@@ -439,13 +448,13 @@ const parts = {
     return s
   },
   bed: (s) => {
-    s.box(0, 0.0, 0, 2, 0.2, 2, 0x6d543c, { layer: SOIL })
+    s.box(0, 0.0, 0, 2, 0.2, 2, 0x6e6053, { layer: SOIL })
     for (let k = 0; k < 4; k++) {
       const z = -0.78 + k * 0.52
-      s.box(0, 0.12, z, 1.9, 0.12, 0.26, 0x5e4732, { layer: SOIL, cls: NEAR })
+      s.box(0, 0.12, z, 1.9, 0.12, 0.26, 0x5f5247, { layer: SOIL, cls: NEAR })
       const o = { layer: LEAVES, mode: CUT, cls: THIN, rgb: [0xd9f0b8, 0xb9d494, 0xeef7c8, 0xc8dba0][k] }
       const high = [0.34, 0.62, 0.26, 0.5][k]
-      for (const t of [-0.13, 0.13]) s.face([[-0.95, 0.12 + high, z + t], [-0.95, 0.12, z - t * 0.4], [0.95, 0.12, z - t * 0.4], [0.95, 0.12 + high, z + t]], [[0, 0], [0, high], [1.9, high], [1.9, 0]], o)
+      for (const t of [-0.13, 0.13]) s.face([[-0.95, 0.12 + high, z + t], [-0.95, 0.12, z - t * 0.4], [0.95, 0.12, z - t * 0.4], [0.95, 0.12 + high, z + t]], [[k * 0.3, 0], [k * 0.3, high * 2.1], [k * 0.3 + 8, high * 2.1], [k * 0.3 + 8, 0]], o) // the bed is stretched to 5 m, a leaf is as long as a hand
     }
     return s
   },
@@ -644,7 +653,10 @@ function put(heap, t) {
       return washing(heap, t)
     case 'beater':
       at('beater', slope().y, { cls: NEAR })
-      if (look % 5 < 3) at('rug', slope().y, { cls: THIN, a: of([0x7c2222, 0x5e2a1c, 0x2d3550, 0x8a5a2e], look), b: of([0x2b2f4a, 0x7a2a22, 0x3d2a22, 0x40523c], look >> 2) })
+      if (look % 5 < 2) {
+        const [a, b] = of([[0x6b3733, 0x3a3d4a], [0x5c4034, 0x9a8566], [0x4a3a3c, 0x7a4238], [0x7d6247, 0x4f332c], [0x59332f, 0xa08a66]], look >> 1)
+        at(['rug', 'kilim', 'runner', 'kilim'][look % 4], slope().y, { cls: THIN, a, b })
+      }
       return
     case 'bins':
       return at('bins', t.low + 0.02, { a: of([0x3d6b45, 0x35603f, 0x4a5c66, 0x2f5a78], look), b: of([0xffffff, 0xe0d5c6, 0xc9c5bd], look >> 2) })
@@ -813,11 +825,13 @@ function fence(heap, f) {
   const { ax, az, bx, bz, ox, oz, look, kind } = f
   const y0 = elevation(ax, az), y1 = elevation(bx, bz), l = Math.hypot(bx - ax, bz - az)
   const dx = (bx - ax) / l, dz = (bz - az) / l
+  // The cut at both ends, turned halfway to the next piece where the lane bends.
+  const [ex, ez] = f.from ?? [ox, oz], [gx, gz] = f.to ?? [ox, oz]
   // A slab that follows the ground: two faces, a top, and its ends at a gate.
   const slab = (h, t, rgb, layer, o = {}) => {
     const low = o.low ?? -0.25, r = t / 2
     const u0 = (o.shift ?? 0) + ((ax * dx + az * dz) / 2) % 1, u1 = u0 + l / 2
-    const A = (s, y) => [ax + ox * r * s, y0 + y, az + oz * r * s], B = (s, y) => [bx + ox * r * s, y1 + y, bz + oz * r * s]
+    const A = (s, y) => [ax + ex * r * s, y0 + y, az + ez * r * s], B = (s, y) => [bx + gx * r * s, y1 + y, bz + gz * r * s]
     const v = o.whole ? 1 : (h - low) / 2, uv = o.whole ? [[0, 0], [0, 1], [1, 1], [1, 0]] : [[u0, 1 - v], [u0, 1], [u1, 1], [u1, 1 - v]]
     heap.quad([A(-1, h), A(-1, low), B(-1, low), B(-1, h)], uv, rgb, layer)
     heap.quad([B(1, h), B(1, low), A(1, low), A(1, h)], uv, rgb, layer)
@@ -845,16 +859,25 @@ function fence(heap, f) {
     const h = 1.75 + (look % 5) * 0.06
     slab(h, 0.24, tone, wallSheets[kind], { open: look % 3 })
     // Coping stones.
-    if (look % 3) heap.quad([[ax - ox * 0.19, y0 + h + 0.05, az - oz * 0.19], [bx - ox * 0.19, y1 + h + 0.05, bz - oz * 0.19], [bx + ox * 0.19, y1 + h + 0.05, bz + oz * 0.19], [ax + ox * 0.19, y0 + h + 0.05, az + oz * 0.19]], [[0, 0], [1, 0], [1, 0.2], [0, 0.2]], 0xb9b3a8, PLASTER)
+    if (look % 3) heap.quad([[ax - ex * 0.19, y0 + h + 0.05, az - ez * 0.19], [bx - gx * 0.19, y1 + h + 0.05, bz - gz * 0.19], [bx + gx * 0.19, y1 + h + 0.05, bz + gz * 0.19], [ax + ex * 0.19, y0 + h + 0.05, az + ez * 0.19]], [[0, 0], [1, 0], [1, 0.2], [0, 0.2]], 0xb9b3a8, PLASTER)
   }
-  // Green that grows over the wall from the garden behind it.
+  // Green that grows over the wall from the garden behind it. How far it hangs down
+  // follows the place, so that one panel goes on where the last one ended.
   const g = dice(look, Math.round(ax * 3 + az))
   if (f.home && look % 7 < 3 && g() < 0.75) {
-    const h = kind === 'mesh' ? 1.6 : 1.9, a = 0.25 + g() * 0.5, b = 0.25 + g() * 0.5, up = 0.25 + g() * 0.4, u = g()
+    const h = kind === 'mesh' ? 1.6 : 1.9, from = ax * dx + az * dz, n = 4, whole = Math.floor(from * 0.9)
     const rgb = of([0xffffff, 0xe6f0cf, 0xf6f2c4], look >> 3)
-    const p = (x, z, y, o, t) => [x + ox * o, y + t, z + oz * o]
-    heap.quad([p(ax, az, y0, 0.12, h + up), p(ax, az, y0, -0.24, h - a), p(bx, bz, y1, -0.24, h - b), p(bx, bz, y1, 0.12, h + up * 0.8)], [[u, 0], [u, a + up], [u + l * 0.9, b + up], [u + l * 0.9, 0]], rgb, LEAVES, CUT, NEAR)
-    heap.quad([p(bx, bz, y1, 0.5, h - 0.3), p(bx, bz, y1, -0.05, h + up + 0.06), p(ax, az, y0, -0.05, h + up), p(ax, az, y0, 0.5, h - 0.3)], [[u, 1], [u, 0.1], [u + l * 0.9, 0.1], [u + l * 0.9, 1]], rgb, LEAVES, CUT, NEAR)
+    const rows = Array.from({ length: n + 1 }, (_, k) => {
+      const t = k / n, s = from + l * t, wave = Math.sin(s * 1.9 + look) + 0.8 * Math.sin(s * 4.3 + look * 2) + 0.5 * Math.sin(s * 0.7)
+      const down = 0.4 + 0.12 * wave, up = 0.3 + 0.07 * Math.sin(s * 2.7 + look), y = y0 + (y1 - y0) * t
+      const p = (o, v) => [ax + (bx - ax) * t + ox * o, y + v, az + (bz - az) * t + oz * o]
+      return { u: s * 0.9 - whole, down, up, top: p(0.12, h + up), tip: p(-0.24, h - down), crest: p(-0.05, h + up), back: p(0.5, h - 0.3) }
+    })
+    for (let k = 0; k < n; k++) {
+      const a = rows[k], b = rows[k + 1]
+      heap.quad([a.top, a.tip, b.tip, b.top], [[a.u, 0], [a.u, a.down + a.up], [b.u, b.down + b.up], [b.u, 0]], rgb, LEAVES, CUT, NEAR)
+      heap.quad([b.back, b.crest, a.crest, a.back], [[b.u, 1], [b.u, 0.1], [a.u, 0.1], [a.u, 1]], rgb, LEAVES, CUT, NEAR)
+    }
   }
 }
 // Gas for the houses: a pipe on thin posts that climbs over every gate.

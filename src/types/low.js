@@ -10,6 +10,7 @@ import { roofEdge } from './lowRoof.js'
 import { basalt, blocks, boards, concrete, dice, lowPlan, plaster, rough, rubble, sheet, slabs } from './lowPlan.js'
 import { takeBack } from './lowSkin.js'
 import { stairs, stairsOf } from './lowStairs.js'
+import { roadAhead } from './stalinPlan.js'
 import partly from './partly.json' with { type: 'json' }
 
 const paint = 21
@@ -352,17 +353,27 @@ function frame({ f, half, bottom, ground, step, floors, top, w }) {
   for (const s of [-1, 1]) f.panel(s * (half - 0.17), bottom, top, 0.02, 0.34, grey, concrete)
   for (let j = 1; j < floors; j++) f.panel(0, ground + j * step - 0.3, ground + j * step + 0.02, 0.035, w, grey, concrete)
 }
+const isRound = ({ pts }) => pts.length >= 8 && pts.every((p, i) => Math.hypot(p.x - pts[(i + 1) % pts.length].x, p.z - pts[(i + 1) % pts.length].z) < 3.4)
 // Walls to the yard and to the neighbours: few windows, little care.
 function rear(q) {
   const { f, ground, step, floors, plan, w, k } = q
   if (plan.design === 'raw' || plan.backKind === blocks) frame(q)
-  if (w < 3.4) return
+  if (w < 3.4) {
+    // A round house is many short walls on the map, each with room for one window.
+    if (w > 1.9 && isRound(q.building))
+      for (let j = 0; j < floors; j++)
+        windows(q, ground + j * step, [], { w: Math.min(1.1, w - 1), h: 1.45, most: 1,
+          draw: (x, lo, hi, ww) => pane(f, x, lo, hi, ww, plan.glass, plan.frame, plan.trim) })
+    return
+  }
   const up = stairsOf(q),
     taken = up ? [[(up.l + up.r) / 2, (up.r - up.l) / 2 + 0.1, (up.r - up.l) / 2 + 0.1]] : []
   if (up) stairs(q, up)
   for (let j = 0; j < floors; j++) {
     q.j = j
-    if (dice(plan.id + k, 40 + j) < (j ? 0.1 : 0.25)) continue
+    // Bare walls are for the yard. Towards a street each floor has its windows,
+    // on the narrow ends of the houses too. A long wall is never bare.
+    if (w < 14 && !q.open && dice(plan.id + k, 40 + j) < (j ? 0.1 : 0.25) && !(q.open = !!roadAhead(f.X, f.Z, f.sin, f.cos))) continue
     windows(q, ground + j * step, taken, { w: 1.25, h: 1.35, span: 5.2, most: 3,
       draw: (x, lo, hi, ww) => pane(f, x, lo, hi, ww, plan.glass, plan.frame) })
   }
@@ -418,7 +429,7 @@ export function low(wall) {
   const bare = plan.design === 'raw' || plan.design === 'old' || dice(plan.id, 13) < (own === plaster ? 0.5 : 0.25)
   const foot = own < 41 && own !== basalt && !bare ? 0.08 + 0.17 * dice(plan.id, 12) : 0
   const q = {
-    ...wall, f, half, plan, front: primary, side: primary, kind: own,
+    ...wall, f, half, plan, front: primary, side: primary, open: wall.side, kind: own,
     bottom: Math.min(grade(-half), grade(half)) - 0.71,
     airX: half * (dice(plan.id + wall.k, 34) * 1.3 - 0.65),
   }

@@ -28,9 +28,24 @@ export function fixed(b) {
 export const nameOf = (b) => plotId(b, east, south)
 const tileOf = (x, z) => Math.floor(x / size) * 2000 + Math.floor(z / size)
 
+// The houses by number: going through all 40,000 of them for every wall took
+// about a second of the time in which the city opens.
+const numbered = new WeakMap()
+function housesOf(net, id) {
+  let all = numbered.get(net)
+  if (all?.size !== net.blocks.length) {
+    all = { size: net.blocks.length, by: new Map() }
+    for (const b of net.blocks) {
+      const list = all.by.get(String(b.id))
+      list ? list.push(b) : all.by.set(String(b.id), [b])
+    }
+    numbered.set(net, all)
+  }
+  return all.by.get(id) ?? []
+}
 export function findBlock(net, id) {
   const exact = typeof id === 'string'
-  const found = net.blocks.filter((b) => (exact ? nameOf(b) === id : b.id === id))
+  const found = housesOf(net, exact ? id.split(',')[0] : String(id)).filter((b) => (exact ? nameOf(b) === id : b.id === id))
   if (!found.length) throw new Error('No building ' + id + ' on the map')
   if (found.length > 1) throw new Error('Several buildings are called ' + id + '. Use one of ' + found.map((b) => "'" + nameOf(b) + "'").join(', '))
   return found[0]

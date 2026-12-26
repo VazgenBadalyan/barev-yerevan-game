@@ -412,24 +412,20 @@ export function metroPaving(c) {
   c.lineTo(-42, 46)
   c.closePath()
   c.clip()
-  c.fillStyle = '#927964'
+  c.fillStyle = '#9d948d'
   c.fillRect(-46, -39, 117, 101)
   for (let j = 0; j < 16; j++) {
     c.rotate(PI / 8)
-    c.fillStyle = j % 2 ? '#735f54' : '#bba088'
+    c.fillStyle = j % 2 ? '#978d87' : '#aba199'
     c.beginPath()
     c.moveTo(0, 0)
     c.lineTo(42, -8.35)
     c.lineTo(42, 8.35)
     c.fill()
-    c.fillStyle = '#d1bba8'
+    c.fillStyle = '#c0b9b0'
     c.fillRect(41, -8.3, 0.48, 16.6)
   }
-  c.fillStyle = '#49362e38'
-  for (let j = -42; j < 68; j += 1.5) {
-    c.fillRect(j, -42, 0.066, 108)
-    c.fillRect(-48, j, 118, 0.057)
-  }
+  // The joints between the slabs come from the ground itself, see groundCover.js.
   c.fillStyle = '#efd9b8'
   for (const z of [18.51, 24.89]) c.fillRect(-45, z, 26, 0.31)
   c.restore()

@@ -1,5 +1,5 @@
-import * as T from 'three'
 import { box, cyl, mat } from './engine.js'
+import { deckRoad } from './deckRoad.js'
 import { elevation } from './elevation.js'
 import { davtashen, span, halfWidth, datum, slope } from './davtashenPlan.js'
 
@@ -17,8 +17,7 @@ function viaduct() {
     beam(girder, 0, -1.75, z, span, 2.2, 0.28)
     beam(girder, 0, -2.84, z, span, 0.14, 0.9)
   }
-  // Brighter than the texture alone, like the streets at both ends.
-  beam(mat.road, 0, -0.11, 0, span, 0.22, 24.1, new T.Color(2.3, 2.3, 2.35))
+  beam(deckRoad(), 0, -0.11, 0, span, 0.22, 24.1)
   beam(guard, 0, 0.62, 0, span - 6, 0.3, 0.16)
   for (let x = -244; x <= 244; x += 8) box(guard, x, slope * x + 0.32, 0, 0.14, 0.64, 0.14, null, 0, 0, 0, false)
   for (const s of [-1, 1]) {

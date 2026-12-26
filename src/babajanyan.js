@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { arrival, paint, std, shade } from './engine.js'
 import { pianoFloor, pianoPost, pianoSite } from './babajanyanPlan.js'
+import { winter } from './season.js'
 
 // The pianist, his broken granite piano and the slab come from tools/arno.py,
 // each once in full and once light. The vertex colours of the bronze are how
@@ -139,6 +140,14 @@ function floor() {
   g.attributes.normal.array.fill(0)
   for (let i = 0; i < g.attributes.normal.count; i++) g.attributes.normal.setY(i, 1)
   const m = std(0xffffff, { map, roughness: 0.93, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+  // In winter it is swept like the walk round the lake: thin snow, the pattern stays visible.
+  m.onBeforeCompile = (q) => {
+    q.uniforms.winter = winter
+    q.fragmentShader = 'uniform float winter;\n' + q.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6,.69,.8)*(.72+.5*diffuseColor.g),winter*.5);',
+    )
+  }
   const mesh = new T.Mesh(g, m)
   mesh.position.y = 0.007
   mesh.receiveShadow = true

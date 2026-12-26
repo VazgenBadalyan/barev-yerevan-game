@@ -39,6 +39,7 @@ import { pushkinGarden } from './pushkinGarden.js'
 import { pushkinModels } from './pushkinSites.js'
 import { pushkin } from './pushkinPlan.js'
 import { zoravorChurch } from './zoravor.js'
+import { eastChurches } from './eastsideChurches.js'
 import { teryanModels } from './teryanSites.js'
 import { teryan, national } from './teryanPlan.js'
 import { courtyard, courtyardSite } from './teryan.js'
@@ -259,6 +260,7 @@ const models = [
   [48276938, -1106.2, 882.5, 1.45, sarkis],
   [48360256, -974, -39, 1.875, hovhannes],
   [235841246, -803.5, 785.4, PI, mosque],
+  ...eastChurches.map(({ id, site, draw }) => [id, site.origin.x - east, site.origin.z - south, site.angle, (f, outline, level) => draw(f, outline, level, { cross })]),
 ]
 
 // Bitumen and sheet metal on the big flat roofs in the south: station, market,
@@ -287,6 +289,7 @@ export async function civicBuildings(build, pace) {
       (id === ai9ID && ai9Stop.hy) ||
       [schoolView, youthView].find((q) => q.id === id)?.hy ||
       civic.find((q) => q.id === id)?.hy ||
+      eastChurches.find((q) => q.id === id)?.hy ||
       diningStops.find((q) => q.id === id)?.hy ||
       (id === postId && oldPost.hy) ||
       pushkin.find((q) => q.id === id)?.hy ||
@@ -551,13 +554,20 @@ function pediment(f, w, y, rise, tint = limestone) {
 }
 function arch(f, x, lo, spring, r, depth = 0.15, tint = limestone, glass = 0x26313a) {
   const n = 16
-  f.panel(x, lo, spring, depth, 2 * r, glass, 21)
   const point = (a, d) => [x + Math.cos(a) * d, spring + Math.sin(a) * d, depth]
+  // 'pane' is the glass of a lived-in house with its curtains and reflections.
+  const pane = glass === 'pane'
+  const fill = (...pts) =>
+    pane
+      ? f.quad(pts, 8, 0x9eacb6, pts.map(([u, y]) => [0.06 + (0.44 * (u - x + r)) / r, 0.06 + (0.88 * (y - lo)) / (spring + r - lo)]), 0.81)
+      : f.quad(pts, 21, glass)
+  if (pane) fill([x - r, lo, depth], [x + r, lo, depth], [x + r, spring, depth], [x - r, spring, depth])
+  else f.panel(x, lo, spring, depth, 2 * r, glass, 21)
   const thickness = Math.min(0.29, r * 0.23)
   for (let i = 0; i < n; i++) {
     const a = (PI * i) / n,
       b = (PI * (i + 1)) / n
-    f.quad([point(a, r), point(b, r), point(b, 0), point(a, 0)], 21, glass)
+    fill(point(a, r), point(b, r), point(b, 0), point(a, 0))
     f.quad(
       [point(a, r - 0.007), point(a, r + thickness), point(b, r + thickness), point(b, r - 0.007)],
       1,

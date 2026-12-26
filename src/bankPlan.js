@@ -7,8 +7,9 @@ const chance = (n) => {
 const area = (pts) => Math.abs(pts.reduce((s, a, i) => s + a.x * pts[(i + 1) % pts.length].z - pts[(i + 1) % pts.length].x * a.z, 0)) / 2
 
 // Where they stand: [x, z, size, turn, luck]. "dry" says that a place is free of roads and
-// houses. Basins in parks have a kerb and are left out.
-export function bankPlan(pts, i, j, dry) {
+// houses. Basins in parks have a kerb and are left out. "gap" is the way from one place
+// to the next along the bank.
+export function bankPlan(pts, i, j, dry, gap = 0.85) {
   const stones = [],
     reeds = []
   if (area(pts) < 2500) return { stones, reeds }
@@ -22,7 +23,7 @@ export function bankPlan(pts, i, j, dry) {
     if (l < 0.5) continue
     const dx = (b.x - a.x) / l,
       dz = (b.z - a.z) / l
-    for (let d = 0.4; d < l; d += 0.85) {
+    for (let d = 0.4; d < l; d += gap) {
       const x = a.x + dx * d,
         z = a.z + dz * d
       if (Math.abs(x - (i + 0.5) * size) > size / 2 + 8 || Math.abs(z - (j + 0.5) * size) > size / 2 + 8) continue

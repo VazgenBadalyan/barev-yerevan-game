@@ -201,22 +201,33 @@ function drawFront(face, f, box, sign, ground, height, tint, stores, avenue, cle
         block(rail, x + s * (l / 2 - 0.03), base + 0.55, (d * i) / 6, 0.048, 0.838, 0.044)
     }
   }
+  // Tapered tufts that lean out of the pot, some hang over its edge, with small flowers.
   function boxOfFlowers(x, base, l) {
     block(0xbb784f, x, base, 0.395, l, 0.265, 0.284)
-    for (let j = 0; j < 9; j++) {
-      const u = x + (l * (j - 4)) / 9
-      block(
-        j % 3 === 2 ? 0x506835 : 0x48612a,
-        u,
-        base + 0.173,
-        0.435,
-        l * 0.148,
-        0.21 + (j % 3) * 0.067,
-        0.27,
-        Math.sin(j) * 0.24,
-      )
-      if (j % 2 === 0)
-        block(j % 4 ? 0xd73137 : 0xeeb1a2, u, base + 0.269, 0.58, 0.106, 0.087, 0.075, 0.579 * j)
+    const n = Math.min(34, Math.round(l / 0.075)),
+      greens = [0x506835, 0x48612a, 0x5f7a3c, 0x3f5530]
+    const stir = (k) => {
+      const v = Math.sin((k + x * 3.1 + base) * 91.7) * 43758.5453
+      return v - Math.floor(v)
+    }
+    for (let j = 0; j < n; j++) {
+      const u = x + l * ((j + 0.5) / n - 0.5),
+        r = stir(j),
+        hangs = j % 4 === 3,
+        w = 0.045 + 0.045 * stir(j + 40),
+        side = (stir(j + 80) - 0.5) * 0.24,
+        y0 = base + (hangs ? 0.15 : 0.1),
+        y1 = hangs ? base - 0.06 - 0.22 * r : base + 0.24 + 0.2 * r,
+        z0 = hangs ? 0.52 : 0.34 + 0.1 * r,
+        z1 = z0 + (hangs ? 0.06 : 0.1)
+      const low = [dot(u - w, y0, z0), dot(u + w, y0, z0)],
+        high = [dot(u + side + w * 0.35, y1, z1), dot(u + side - w * 0.35, y1, z1)]
+      f.quad(hangs ? [high[1], high[0], low[1], low[0]] : [...low, ...high], 21, greens[Math.floor(r * 4)], null, 0.86 + 0.2 * stir(j + 9))
+      if (j % 5 < 2) {
+        const y = Math.max(y0, y1) - 0.02,
+          z = z1 + 0.02
+        f.quad([dot(u - 0.035, y, z), dot(u + 0.035, y, z), dot(u + 0.035, y + 0.07, z), dot(u - 0.035, y + 0.07, z)], 21, j % 2 ? 0xd73137 : 0xeeb1a2)
+      }
     }
   }
   function pediment(x, h, l, color) {

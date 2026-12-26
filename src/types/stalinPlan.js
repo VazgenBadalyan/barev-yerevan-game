@@ -216,8 +216,9 @@ function chooseDesign({ id, pts, profile: p }, style, whole) {
 export function roadAhead(x, z, nx, nz) {
   let found = null,
     best = 31
+  // Without a city, as in the tests of a single wall, there is no street either.
   const net = map()
-  for (const e of net.near(x, z)) {
+  for (const e of net?.near(x, z) ?? []) {
     const { street } = e
     if (!street.en && street.w < 7) continue
     const t = Math.max(0, Math.min(1, ((x - e.a.x) * e.nx + (z - e.a.z) * e.nz) / e.length))

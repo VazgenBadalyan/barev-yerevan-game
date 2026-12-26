@@ -100,7 +100,7 @@ export const openGroundGLSL = `
    float rut=1.-smoothstep(.16,.42+px*.5,abs(away-.78)+(fine.g-.5)*.22);
    float path=1.-smoothstep(.30,.95,away+(fine.g-.5)*.3);
    float trail=mix(path,rut,smoothstep(.44,.50,calm.g))*smoothstep(.34,.46,calm.a)*(1.-.9*max(yard,works));
-   ground=mix(ground,dust*(1.06+.3*(clump.g-.5))*mix(1.,.72+.3*sand.b+.2*fine.b,close),trail*.80);
+   ground=mix(ground,dust*(1.06+.3*(clump.g-.5))*mix(1.,.72+.3*sand.b+.2*fine.b,close),trail*.55);
 
    // Asphalt that was laid fifty years ago and crumbles from its edges.
    float lie=calm.a+(wide.g-.46)*.36+(clump.g-.46)*.10+(fine.g-.5)*.035*close+(patch_.g-.46)*.22;

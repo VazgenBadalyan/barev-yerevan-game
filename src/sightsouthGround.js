@@ -7,7 +7,8 @@ import { centralPool } from './stationPlan.js'
 
 const TAU = 2 * Math.PI,
   // Tuff, basalt and a lighter basalt for lines between them.
-  pink = keys.tuff,
+  // The bands of tuff are redder here than the pavements of the city.
+  pink = '#ae8f84',
   dark = '#8b8781',
   pale = '#aaa59d'
 // Squares where nobody keeps sand, garages or washing: [x, z, radius].
@@ -62,7 +63,7 @@ function station(c, items) {
   c.fillRect(-62.2, -64, 0.8, 125)
   c.restore()
   // The lawns again, the paving went over them.
-  c.fillStyle = '#6a987b'
+  c.fillStyle = keys.lawn
   for (const f of items) {
     if (f.type !== 'park' || f.w === 2 || !f.pts.some((p) => Math.hypot(p.x - centralPool.x - 14, p.z - centralPool.z) < 40)) continue
     c.beginPath()

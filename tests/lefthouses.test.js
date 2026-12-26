@@ -61,7 +61,9 @@ const shops = signs.map(([id, X, Z, nx, nz, w, d, kind, name, role, node]) => {
 
 test('Nothing slim stands before the name of a shop, and no wall before its glass', () => {
   const cut = [],
-    blind = []
+    blind = [],
+    panes = [],
+    bands = []
   let seen = 0
   for (const q of shops) {
     const top = topOf(q.role),
@@ -94,6 +96,9 @@ test('Nothing slim stands before the name of a shop, and no wall before its glas
           if (flat.some((o) => o.l < x && o.r > x && o.lo < base + y && o.hi > base + y)) hidden++
         }
         if (hidden > 12) blind.push(name)
+        // Windows of the house over the glass, and bands of stone that run across it.
+        if (near.some((o) => o.kind > 5 && o.kind < 55 && o.r - o.l > 0.4 && o.z - o.back < 0.003 && o.back > off + glassOf(q.role) && o.z - off < 0.21 && o.lo < base + top - 1 && Math.min(o.r, at + half) - Math.max(o.l, at - half) > 0.5)) panes.push(name)
+        if (near.some((o) => (o.kind < 2 || o.kind === 21) && o.hi - o.lo < 0.3 && o.hi - o.lo > 0.05 && o.l < at - half && o.r > at + half && o.z > off + glassOf(q.role) && o.z - off < 0.3 && o.lo > base + 0.3 && o.hi < base + top - 0.6)) bands.push(name)
       }
     }
   }
@@ -103,6 +108,8 @@ test('Nothing slim stands before the name of a shop, and no wall before its glas
   const others = (list) => list.filter((s) => !/^(218664808|1336645095):/.test(s))
   assert.deepEqual(others(cut), [])
   assert.deepEqual(others(blind), [])
+  assert.deepEqual(others(panes), [])
+  assert.deepEqual(others(bands), [])
 })
 
 const frame = (writer) => ({ X: 0, Z: 0, x: 0, z: 0, cos: 1, sin: 0, b: { writer } })

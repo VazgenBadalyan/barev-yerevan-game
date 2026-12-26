@@ -154,6 +154,12 @@ function letterbox(f) {
   }
   f.box(iron, 0, 12.16, 1.29, 16.07, 0.051, 0.045, 0, false)
   f.panel(0, 4.419, 4.457, 1.31, 14.54, 0xffcf7c, 31)
+  // The back looks at the yard: bare concrete between its pillars, and a door for the staff.
+  const rear = f.shift(0, 0, Math.PI)
+  rear.panel(0, 0, 11.62, 1.17, 16.62, concrete, 27.23)
+  for (let i = -3; i <= 3; i++) rear.box(sand, i * 2.62, 5.81, 1.19, 0.38, 11.6, 0.32)
+  for (const y of [3.86, 7.72]) rear.box(sand, 0, y, 1.18, 16.5, 0.27, 0.2)
+  rear.box(0x6b5a4e, -6.55, 1.08, 1.17, 1.06, 2.16, 0.12)
 }
 
 function entrance(f) {

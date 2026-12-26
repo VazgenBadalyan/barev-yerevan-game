@@ -4,7 +4,7 @@
 // its grid of free ground, so nothing here can stand on a road, a path, at a door or
 // in a place built by hand. No browser code, except the pencil of paintLand().
 import { elevation } from './elevation.js'
-import { inGorge } from './gorgePlan.js'
+import { inRavine as inGorge } from './gorgePlan.js'
 import { landUse } from './openLandMap.js'
 import { insidePolygon, size } from './streets.js'
 import { kinds as K } from './treeShapes.js'
@@ -58,7 +58,7 @@ export function onPlot(x, z) {
   return false
 }
 
-export function planLand(plan, { net, items, bits, dice, kindOf, designed, g, near, yards, put, car, stand, seed }) {
+export function planLand(plan, { net, items, bits, dice, kindOf, designed, g, near, yards, put, car, stand, asphalt = () => false, seed }) {
   const { house, road, path, keep, mine, walk, front, lot, tree, door } = bits
   const solidGround = house | road | path | keep | mine | walk | front | lot | door
   const ground = (plan.ground = []),
@@ -92,9 +92,17 @@ export function planLand(plan, { net, items, bits, dice, kindOf, designed, g, ne
       row = []
     let built = 0
     const end = () => {
-      if (row.length > 1 || (row.length && n < 3)) {
+      // Two panels alone in the grass guard nothing, unless they are the whole side of a plot.
+      if (row.length > 2 || row.length === n) {
         row[0].ends = 1
         row.at(-1).ends |= 2
+        // Each panel was tried a little short. Now they meet, or one looks through the slits.
+        for (let k = 1; k < row.length; k++) {
+          const p = row[k - 1],
+            q = row[k]
+          p.bx = q.ax = (p.bx + q.ax) / 2
+          p.bz = q.az = (p.bz + q.az) / 2
+        }
         for (const q of row) {
           g.take((q.ax + q.bx) / 2, (q.az + q.bz) / 2, Math.hypot(q.bx - q.ax, q.bz - q.az) / 2, 0.3, -q.oz, q.ox)
           panels.push(q)
@@ -223,6 +231,7 @@ export function planLand(plan, { net, items, bits, dice, kindOf, designed, g, ne
       }
       return false
     }
+    if ([[0.5, 0.5], [0.2, 0.25], [0.8, 0.25], [0.2, 0.75], [0.8, 0.75]].filter(([a, b]) => asphalt(...spot(f, u0 + wide * a, v0 + deep * b))).length > 1) return false
     const turned = deep > wide * 1.15,
       grown = r()
     ground.push({ pts: corners(f, u0, v0, u1, v1), kind: 'soil', rows: grown < 0.12 ? 0 : 1, turned, gap: 0.62 + 0.3 * r(), leaf: 0.35 + 0.6 * grown })
@@ -259,12 +268,14 @@ export function planLand(plan, { net, items, bits, dice, kindOf, designed, g, ne
       kind = pick(wallKinds, r()),
       look = Math.floor(r() * 500) * 2
     // How far one can go from each wall before a way or the neighbour's land begins.
+    const street = [0, 0, 0, 0]
     const far = (side) => {
       const deep = [0.2, 0.5, 0.8].map((t) => {
         for (let d = 1.2; d < 14; d += 0.8) {
           const [x, z] = side < 2 ? spot(f, side ? f.u1 + d : f.u0 - d, f.v0 + (f.v1 - f.v0) * t) : spot(f, f.u0 + (f.u1 - f.u0) * t, side > 2 ? f.v1 + d : f.v0 - d)
           if (!g.owns(x, z)) return d
           const bit = g.at(x, z)
+          if (bit & (road | walk)) street[side]++
           if (bit & (road | path | walk | keep | mine | lot | front) || (bit & house && d > 1.3)) return d - 0.4
           if (d > 2 && near(x, z).b !== b) return d
         }
@@ -276,11 +287,13 @@ export function planLand(plan, { net, items, bits, dice, kindOf, designed, g, ne
     const U0 = f.u0 - l, U1 = f.u1 + q, V0 = f.v0 - t, V1 = f.v1 + d
     if (r() < 0.86) {
       // Not every side has a fence, and one of them stays open.
-      const way = Math.floor(r() * 4)
-      if (l > 1.8 && way !== 0) fence(f, U0, V0, U0, V1, kind, look, b, r)
-      if (q > 1.8 && way !== 1) fence(f, U1, V0, U1, V1, kind, look, b, r)
-      if (t > 1.8 && way !== 2) fence(f, U0, V0, U1, V0, kind, look, b, r)
-      if (d > 1.8 && way !== 3) fence(f, U0, V1, U1, V1, kind, look, b, r)
+      // Towards a street there has to be a front garden: a house at the pavement needs no fence.
+      const way = Math.floor(r() * 4),
+        room = (side) => (street[side] > 1 ? 3.6 : 1.8)
+      if (l > room(0) && way !== 0) fence(f, U0, V0, U0, V1, kind, look, b, r)
+      if (q > room(1) && way !== 1) fence(f, U1, V0, U1, V1, kind, look, b, r)
+      if (t > room(2) && way !== 2) fence(f, U0, V0, U1, V0, kind, look, b, r)
+      if (d > room(3) && way !== 3) fence(f, U0, V1, U1, V1, kind, look, b, r)
     }
     if (r() < 0.24) continue
     const sides = [[l, U0 + 0.8, f.v0, f.u0 - 1.6, f.v1], [q, f.u1 + 1.6, f.v0, U1 - 0.8, f.v1], [t, U0 + 0.8, V0 + 0.8, U1 - 0.8, f.v0 - 1.6], [d, U0 + 0.8, f.v1 + 1.6, U1 - 0.8, V1 - 0.8]].sort((a, c) => c[0] - a[0])

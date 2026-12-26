@@ -109,48 +109,74 @@ const drawings = [
     }
     c.globalAlpha = 1
   },
-  // Field stones in mortar, two metres square. The walls of the old lanes.
+  // Field stones in pale mortar, two metres square. The walls of the old lanes.
   function rubble(c, ink, r) {
-    c.fillStyle = ink('#8d857a')
+    c.fillStyle = ink('#9d9486')
     c.fillRect(0, 0, side, side)
-    const tones = ['#7d6a58', '#8c7867', '#6f655c', '#94836d', '#786055', '#a08d78', '#655b55', '#87715f', '#9a7f6b']
+    speckle(c, ink, r, 1500, ['#7b7265', '#b9b0a0'], 0.4)
+    const tones = [[125, 106, 88], [140, 121, 102], [106, 98, 90], [146, 128, 106], [116, 90, 79], [154, 138, 118], [96, 87, 80], [131, 113, 95], [148, 122, 101]]
     let y = 0
     while (y < side - 8) {
-      const h = Math.min(side - y, 34 + r() * 34)
+      let h = 36 + r() * 32
+      if (side - y - h < 30) h = side - y
       let x = -r() * 40
       const first = x
       while (x < side + first) {
-        const w = Math.min(side + first - x, 36 + r() * 70)
-        const paint = tones[Math.floor(r() * tones.length)]
-        const corners = [
-          [4 + r() * 9, 3 + r() * 8],
-          [w - 4 - r() * 9, 3 + r() * 9],
-          [w - 3 - r() * 6, h * 0.5],
-          [w - 5 - r() * 10, h - 3 - r() * 8],
-          [4 + r() * 10, h - 3 - r() * 7],
-          [3 + r() * 5, h * 0.5],
-        ]
-        for (const dx of [0, side]) {
+        let w = 40 + r() * 72
+        if (side + first - x - w < 34) w = side + first - x
+        const tone = tones[Math.floor(r() * tones.length)],
+          soft = 6 + r() * 8,
+          l = 1.5 + r() * 4,
+          t = 1.5 + r() * 4,
+          e = w - 1.5 - r() * 4,
+          f = h - 1.5 - r() * 4,
+          lean = (r() - 0.5) * 6,
+          sag = (r() - 0.5) * 5
+        const rgb = (v) => `rgb(${tone.map((q) => Math.max(0, Math.min(255, Math.round(q * v)))).join()})`
+        const stone = (dx, by) => {
           c.beginPath()
-          for (const [u, v] of corners) c.lineTo(x + dx + u, y + v)
+          c.moveTo(dx + l + soft, by + t)
+          c.quadraticCurveTo(dx + (l + e) / 2, by + t + sag, dx + e - soft, by + t)
+          c.quadraticCurveTo(dx + e, by + t, dx + e, by + t + soft)
+          c.quadraticCurveTo(dx + e + lean * 0.4, by + (t + f) / 2, dx + e, by + f - soft)
+          c.quadraticCurveTo(dx + e, by + f, dx + e - soft, by + f)
+          c.quadraticCurveTo(dx + (l + e) / 2, by + f + sag * 0.6, dx + l + soft, by + f)
+          c.quadraticCurveTo(dx + l, by + f, dx + l, by + f - soft)
+          c.quadraticCurveTo(dx + l + lean * 0.4, by + (t + f) / 2, dx + l, by + t + soft)
+          c.quadraticCurveTo(dx + l, by + t, dx + l + soft, by + t)
           c.closePath()
-          c.fillStyle = ink('#4e463f')
+        }
+        const dents = Array.from({ length: 16 }, () => [r(), r(), 3 + r() * 13, 2 + r() * 7, r() * 3, r()])
+        for (const dx of [x, x + side]) {
+          stone(dx, y + 2)
+          c.fillStyle = ink('#5d544a')
+          c.fill()
+          stone(dx, y)
+          // The upper edge catches the light, the lower one lies in the shade.
+          const g = c.createLinearGradient(0, y + t, 0, y + f)
+          g.addColorStop(0, ink(rgb(1.24)))
+          g.addColorStop(0.22, ink(rgb(1.03)))
+          g.addColorStop(0.75, ink(rgb(0.95)))
+          g.addColorStop(1, ink(rgb(0.68)))
+          c.fillStyle = g
+          c.fill()
           c.save()
-          c.translate(1.5, 3)
-          c.fill()
-          c.restore()
-          c.fillStyle = ink(paint)
-          c.fill()
-          c.globalAlpha = 0.25
-          c.fillStyle = ink('#cbbba4')
-          c.fillRect(x + dx + 8, y + 6, w * 0.5, 3)
+          c.clip()
+          for (const [u, v, a, b, q, k] of dents) {
+            c.globalAlpha = 0.2
+            c.fillStyle = ink(rgb(k < 0.5 ? 0.72 : 1.25))
+            c.beginPath()
+            c.ellipse(dx + u * w, y + v * h, a, b, q, 0, 7)
+            c.fill()
+          }
           c.globalAlpha = 1
+          c.restore()
         }
         x += w
       }
       y += h
     }
-    speckle(c, ink, r, 2600, ['#3d352f', '#b9ab98', '#6d6257'], 0.35)
+    speckle(c, ink, r, 3200, ['#51483f', '#b9ab98', '#6d6257'], 0.3)
   },
   // Grey hollow blocks of 40 by 20 cm, two metres square.
   function blocks(c, ink, r) {
@@ -187,37 +213,48 @@ const drawings = [
       c.fillRect(k * w, 0, 3, side)
     }
   },
-  // Vine leaves, one metre square. The mask cuts them out.
+  // Vine leaves, one metre square. The mask cuts them out. Deep in the shade first,
+  // the young ones in the sun on top.
   function leaves(c, ink, r) {
-    c.fillStyle = ink('#4c6a2b', true)
+    c.fillStyle = ink('#46602b', true)
     c.fillRect(0, 0, side, side)
-    const greens = ['#3f5e24', '#55772f', '#6b8c3a', '#7d9a45', '#48692a', '#8ba552']
-    for (let k = 0; k < 215; k++) {
+    const greens = [[52, 76, 34], [66, 92, 42], [84, 112, 52], [104, 130, 66]]
+    const all = 330
+    for (let k = 0; k < all; k++) {
       const x = r() * side,
         y = r() * side,
-        s = 17 + r() * 20,
-        a = r() * 6.3
-      const tone = greens[Math.floor(r() * 6)]
+        s = 13 + r() * 15,
+        a = r() * 6.3,
+        tone = greens[Math.min(3, Math.floor((k / all) * 3.4 + r() * 1.1))],
+        glow = 0.86 + r() * 0.3
+      const rgb = (v) => `rgb(${tone.map((q) => Math.min(255, Math.round(q * v * glow))).join()})`
       for (const dx of [-side, 0, side])
         for (const dy of [-side, 0, side]) {
-          if (x + dx < -50 || x + dx > side + 50 || y + dy < -50 || y + dy > side + 50) continue
+          if (x + dx < -40 || x + dx > side + 40 || y + dy < -40 || y + dy > side + 40) continue
           c.save()
           c.translate(x + dx, y + dy)
           c.rotate(a)
           c.beginPath()
           for (let q = 0; q <= 10; q++) {
             const t = (q / 10) * 2 * Math.PI,
-              d = s * (q % 2 ? 0.66 : 1) * (0.86 + 0.14 * Math.cos(t))
+              d = s * (q % 2 ? 0.7 : 1) * (0.84 + 0.16 * Math.cos(t))
             c.lineTo(Math.cos(t) * d, Math.sin(t) * d)
           }
           c.closePath()
-          c.fillStyle = ink(tone)
+          const g = c.createLinearGradient(0, -s, 0, s)
+          g.addColorStop(0, ink(rgb(1.22)))
+          g.addColorStop(0.5, ink(rgb(1.02)))
+          g.addColorStop(0.52, ink(rgb(0.9)))
+          g.addColorStop(1, ink(rgb(0.7)))
+          c.fillStyle = g
           c.fill()
-          c.strokeStyle = ink('#a7b86c')
-          c.lineWidth = 1.2
+          c.strokeStyle = ink(rgb(1.3))
+          c.lineWidth = 0.8
           c.beginPath()
-          c.moveTo(-s * 0.7, 0)
-          c.lineTo(s * 0.8, 0)
+          for (const q of [-0.9, 0, 0.9]) {
+            c.moveTo(-s * 0.55, 0)
+            c.lineTo(-s * 0.55 + Math.cos(q) * s * 1.15, Math.sin(q) * s * 0.62)
+          }
           c.stroke()
           c.restore()
         }

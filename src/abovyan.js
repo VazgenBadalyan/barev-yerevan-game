@@ -7,7 +7,7 @@ import { lamp } from './squareGround.js'
 import { streets } from './streets.js'
 
 const ivory = 0xe2ceb1,
-  stone = 0xbc8a66,
+  stone = 0xb0917c,
   basalt = 0x6d6560,
   brass = 0xb88453
 function balcony(f, x, y, w, d) {
@@ -70,7 +70,7 @@ function concertHall(f, w) {
     [13.8, 0.31, 0.84, stone],
   ])
     f.box(col, 0, y, 0.03, w + 0.21, h, d)
-  f.panel(0, 5.72, 6.51, 0.18, w, 0xea986a, 3)
+  f.panel(0, 5.72, 6.51, 0.18, w, 0xc8a189, 3)
   for (let j = -3; j <= 3; j++) {
     const u = j * step
     for (const [y, H, W] of [
@@ -91,7 +91,7 @@ function concertHall(f, w) {
     f.panel(x, 1.1, 13.04, 0.18, 0.85, basalt)
     for (const y of [5.26, 6.75, 10.66, 12.66]) {
       f.box(0x9c6343, x, y, 0.25, 1.22, 0.28, 0.42)
-      f.panel(x, y - 0.51, y - 0.026, 0.48, 0.89, 0xc98864, 5)
+      f.panel(x, y - 0.51, y - 0.026, 0.48, 0.89, 0xb49884, 5)
     }
   }
   for (let i = -22; i <= 22; i++) f.box(0xa76949, i * 0.58, 13.16, 0.24, 0.22, 0.33, 0.44, 0, false)

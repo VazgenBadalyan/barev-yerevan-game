@@ -702,7 +702,8 @@ function dressed(f, house, base, boxes, { flats, bent }) {
         break
       }
       if (o.w < 0.34 && o.h > 0.6 * tall && o.h < tall + 1 && (Math.abs(r - h.l) < 0.22 || Math.abs(l - h.r) < 0.22 || (l < h.l && r > h.l - 0.02) || (l < h.r && r > h.r - 0.02)) && lo < h.lo + 0.3 && hi > h.hi - 0.3) (h.sides ??= []).push(o)
-      else if (o.h < 0.32 && l < h.l + 0.12 && r > h.r - 0.12 && o.w < wide + 1.1) {
+      // The floor of a balcony is no window sill: taken for one, only the rail was left.
+      else if (o.h < 0.32 && l < h.l + 0.12 && r > h.r - 0.12 && o.w < wide + 1.1 && !(o.d > 0.55 && o.z + o.d / 2 > 0.5)) {
         if (hi < h.lo + 0.09 && hi > h.lo - 0.3) h.old = o
         else if (lo > h.hi - 0.09 && lo < h.hi + 0.42) (h.sides ??= []).push(o)
       }

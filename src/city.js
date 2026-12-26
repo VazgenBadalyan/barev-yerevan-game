@@ -293,7 +293,8 @@ export function garden(mapped = false) {
       box(mat.wall, 6.44 * k, 0.046, z, 0.15, 0.13, d)
       for (let a of [-1, 1])
         flowers(4.37 * k, 0.07, z + a * (d * 0.5 - 4.72), 2.66, 7.23, a === 1 ? 0xe6323c : 0xd9232d)
-      box(mat.brick, k * 16.36, -0.007, z, 3.91, 0.018, d + 4)
+      // On the map of the city the ground has lawns here, see alley in sightcentreReserve.js.
+      if (!mapped) box(mat.brick, k * 16.36, -0.007, z, 3.91, 0.018, d + 4)
       for (let a = -1; a <= 1; a++) {
         if (z === 32 && a < 0) continue
         const b = z + a * (d * 0.5 - 3)
@@ -307,7 +308,7 @@ export function garden(mapped = false) {
         lamp((z === 32 && a === -1 ? 17.5 : 13.41) * k, 0, z + a * (d * 0.5 - 1.35), -k)
         if (!mapped) cafe(20.72 * k, z + a * (d * 0.5 - 4.7))
       }
-      for (let b of [7.15, 12.45]) box(mat.wall, b * k, -0.004, z, 0.26, 0.016, d + 3, 0xbdab99)
+      for (let b of mapped ? [] : [7.15, 12.45]) box(mat.wall, b * k, -0.004, z, 0.26, 0.016, d + 3, 0xbdab99)
     }
   }
   // Low clipped boxwood edging in the Tamanyan parterre. Leave the

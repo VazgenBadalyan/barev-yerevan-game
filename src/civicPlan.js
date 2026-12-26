@@ -32,6 +32,7 @@ import { terminal, terminalId, alexId } from './kilikiaPlan.js'
 import { cinemaSteps } from './aznavourPlan.js'
 import { kocharSites, kocharClear } from './kocharPlan.js'
 import { church, churchId, reservedChurch } from './cathedralPlan.js'
+import { eastChurches } from './eastsideChurches.js'
 import { riverSites, riverWings, diningHeights, diningClear } from './argishtiPlan.js'
 import { gorgeClear } from './gorgePlan.js'
 import { museumSites, museumClear } from './museumPlan.js'
@@ -272,6 +273,7 @@ export const civicIds = new Set([
   33045820,
   260281399,
   32804173,
+  ...eastChurches.map((q) => q.id),
 ])
 
 export function civicPins(east, south) {

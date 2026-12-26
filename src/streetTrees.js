@@ -67,6 +67,10 @@ function plan(t) {
     warm: blue ? -2 : 0.22 + 0.56 * chance(z * 1.3 + x * 0.21),
     lime: low ? 0 : extra,
     stretch: t.stretch ?? 1,
+    // Every two metres stands a piece of a cut hedge: long enough to touch the next one.
+    long: kind === plants.hedge ? 1.02 : h / species[name].h,
+    // A cut hedge follows the ground, or its pieces stand like a stair on a slope.
+    lean: kind === plants.hedge ? (elevation(x + Math.cos(extra), z - Math.sin(extra)) - elevation(x - Math.cos(extra), z + Math.sin(extra))) / 2 : 0,
   })
 }
 
@@ -152,8 +156,9 @@ export function forest() {
         l = plan(q)
       t.position.set(l.x, l.y, l.z)
       t.rotation.y = l.turn
-      t.scale.set(l.scale, l.scale * l.stretch, l.scale)
+      t.scale.set(l.long, l.scale * l.stretch, l.scale)
       t.updateMatrix()
+      if (l.lean) t.matrix.elements[1] = l.lean * l.long
       batch.setGeometryIdAt(id, geometry(l.i, middle))
       batch.setMatrixAt(id, t.matrix)
       batch.setColorAt(id, tint.setRGB(l.light, l.warm, (middle ? 1 : 0) + l.lime * 0.5))

@@ -14,6 +14,7 @@ import { makeKievyan } from './kievyanBridge.js'
 import { squareArt as aznavourArt } from './aznavourArt.js'
 import { zodiacGarden } from './zodiac.js'
 import { victoryBridge } from './victoryBridge.js'
+import { footbridges } from './reachBridges.js'
 import { operaSculptures } from './operaSculptures.js'
 import { shahumyan } from './shahumyan.js'
 import { fountainCourt } from './metroFountain.js'
@@ -163,6 +164,7 @@ export async function places(pace) {
   approach()
   await pace(0.04)
   const ravine = victoryBridge(build)
+  const crossings = footbridges(build)
   const greatBridge = makeKievyan(build)
   await pace(0.08)
   const northBridge = makeDavtashen(build)
@@ -254,6 +256,7 @@ export async function places(pace) {
     updateHillside(p, t)
     updateGardens(p, t)
     ravine(p, t)
+    crossings(p)
     greatBridge(p, t)
     northBridge(p)
     squareArt(p)

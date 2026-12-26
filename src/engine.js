@@ -13,6 +13,7 @@ import { modelPictures, sharperPictures } from './sharperPictures.js'
 import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
 import { centre } from './republicPlan.js'
+import { lampsAround } from './streetLighting.js'
 import * as T from 'three'
 import { air, openAir, wideShadows } from './air.js'
 import './quickGeometry.js'
@@ -132,7 +133,7 @@ function stoneTexture() {
 export const textures = {},
   models = {},
   mat = {}
-export const sun = new T.DirectionalLight(0xffffff, 4.3)
+export const sun = new T.DirectionalLight(0xffffff, 4.05)
 const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1)
 sun.castShadow = true
 sun.shadow.mapSize.set(shadowSize, shadowSize)
@@ -151,16 +152,16 @@ scene.fog = new T.FogExp2(0xb4c8da, 0.0006)
 // and what comes back from the ground is the colour of dust and tuff.
 const linear = (r, g, b) => new T.Color().setRGB(r, g, b)
 const lights = {
-  afternoon: linear(1, 0.85, 0.63),
+  afternoon: linear(1, 0.86, 0.66),
   morning: linear(1, 0.85, 0.65),
   noon: linear(1, 0.94, 0.82),
   low: linear(1, 0.56, 0.25),
   moon: linear(0.42, 0.58, 1),
-  sky: linear(0.66, 0.77, 0.94),
+  sky: linear(0.84, 0.855, 0.9),
   duskSky: linear(0.56, 0.58, 0.82),
-  nightSky: linear(0.36, 0.46, 0.8),
-  ground: linear(0.66, 0.54, 0.42),
-  nightGround: linear(0.4, 0.38, 0.42),
+  nightSky: linear(0.44, 0.47, 0.62),
+  ground: linear(0.82, 0.68, 0.53),
+  nightGround: linear(0.44, 0.4, 0.4),
 }
 export function sunlight(x, y, z) {
   const a = Math.round(x / 5) * 5,
@@ -184,18 +185,26 @@ export function sunlight(x, y, z) {
     { morning, noon } = daylight
   const day = weather.set({ morning, noon, evening: blend, winter: winter.value })
   sun.position.set(a + air.sun.x * 126 * k, y + air.sun.y * 126 * k, b + air.sun.z * 126 * k)
-  sun.intensity = 4.3 * day.sun * (1 - 0.2 * winter.value) + 0.55 * day.moon
+  sun.intensity = (4.05 - 0.35 * noon) * day.sun * (1 - 0.2 * winter.value) + 0.55 * day.moon
   sun.color.copy(lights.afternoon).lerp(lights.morning, morning).lerp(lights.noon, noon).lerp(lights.low, day.low)
   if (day.moon) sun.color.copy(lights.moon)
-  hemi.intensity = 1.05 - 0.1 * blend + winter.value * 0.26
+  hemi.intensity = 1.47 - 0.45 * day.low - 0.07 * blend + winter.value * 0.18
   hemi.color.copy(lights.sky).lerp(lights.duskSky, day.low).lerp(lights.nightSky, day.moon)
   hemi.groundColor.copy(lights.ground).lerp(lights.nightGround, blend)
-  scene.environmentIntensity = 0.4
+  scene.environmentIntensity = 0.45
   if (blend > 0 && y >= -0.15) {
     const glow = blend * terraceGlow(x, z)
     hemi.color.lerp(indoorWhite, 0.83 * glow)
     hemi.intensity += 0.88 * glow
     scene.environmentIntensity += 0.16 * glow
+  }
+  // Lamps only light the ground. What it throws back reaches people, cars, crowns
+  // and walls. Slowly, or the street would blink when a tile arrives.
+  lamplight += ((blend > 0 ? lampsAround(x, z) : 0) - lamplight) * 0.03
+  if (blend > 0) {
+    hemi.color.lerp(lampWhite, 0.55 * blend * lamplight)
+    hemi.groundColor.lerp(lampWhite, 0.55 * blend * lamplight)
+    hemi.intensity += 0.42 * blend * lamplight
   }
   // Soft reflected light beneath the market awnings and court floodlights.
   // The falloff avoids a shader switch or a new light per stall.
@@ -219,7 +228,9 @@ export function sunlight(x, y, z) {
   weather.tick(performance.now() / 1000)
   wide?.update(sun.target.position)
 }
-const indoorWhite = new T.Color(0xfff2e8)
+const indoorWhite = new T.Color(0xfff2e8),
+  lampWhite = linear(1, 0.76, 0.5)
+let lamplight = 0
 export const faces = [23, 40, 30, 12, 15, 43, 41, 20, 21, 34].map((n) => 'local-' + n)
 // The red car of the story, close by and from further away. carFleet.js draws
 // all other cars, foliage.js draws the trees.
@@ -542,9 +553,11 @@ export async function load(progress) {
   }
   const shade = paint(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
-    g.addColorStop(0, '#210f05c0')
-    g.addColorStop(0.48, '#21121974')
-    g.addColorStop(1, '#1c120f00')
+    // Dark and close under the feet, so that nobody floats in the shade of a house.
+    g.addColorStop(0, '#1b1512e0')
+    g.addColorStop(0.3, '#1c1613a8')
+    g.addColorStop(0.62, '#1c161340')
+    g.addColorStop(1, '#1c161300')
     c.fillStyle = g
     c.fillRect(0, 0, 128, 128)
   })

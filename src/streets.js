@@ -139,6 +139,7 @@ import { cathedralStops, kocharHeights } from './kocharPlan.js'
 import { church, churchId, cathedralWalls, statueBase, forecourt } from './cathedralPlan.js'
 import { gorgeStops, riverHeights, diningHeights } from './argishtiPlan.js'
 import { barriers, banks, victory, riverFrame, onVictory, roadLevel } from './gorgePlan.js'
+import { reachWater, reachBridges, bridgeRails } from './hrazdanReach.js'
 import { monuments, museumHeights, museumStops } from './museumPlan.js'
 import { khanjyan, projects, westWing } from './kentronWorksPlan.js'
 import { squarePatio, patioWalls } from './squarePatioPlan.js'
@@ -439,6 +440,8 @@ export function makeNetwork(data) {
       addTo(features, size, pts, 8, { type, w, pts })
     }
   }
+  // Fewer stones and reeds than along the wide river: here are banks on both sides at once.
+  for (const pts of reachWater) addTo(features, size, pts, 8, { type: 'park', w: 2, pts, gap: 2 })
   // Put the missing historic frontage in the same collision, address,
   // landmark and streaming indexes as its neighbours. Preserve the input map.
   const footways = pedestrianRoutes(east, south)
@@ -1028,6 +1031,7 @@ export function makeNetwork(data) {
   registerSite(forecourt, statueBase)
   registerSite(victory, barriers)
   registerSite(riverFrame, banks)
+  for (const q of reachBridges) registerSite(q.site, bridgeRails(q))
   registerSite(courtSite, undergroundWalls)
   for (const [site, walls] of siteWalls) registerSite(site, walls)
   registerSite(stadiumSite, stadiumWalls)

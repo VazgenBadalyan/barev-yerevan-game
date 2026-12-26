@@ -33,8 +33,8 @@ export function build(at, place, kit) {
   place.part(at, kit, place)
 }
 
-const orange = 0xc28d68 // sawn tuff in the sun
-const deep = 0xa67456 // bands, rings, balcony stones
+const orange = 0xc09a80 // sawn tuff in the sun
+const deep = 0xa3826d // bands, rings, balcony stones
 const grey = 0x6f6c69 // rough blocks of the foot
 const smooth = 0x8b8783 // grey stone round the shop arches
 const pink = 0xc99c8e // rails and columns of the open floors

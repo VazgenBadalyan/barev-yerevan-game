@@ -1,6 +1,7 @@
 import { keys } from './groundCover.js'
 import { vegetation } from './vegetation.js'
 import { east, south } from './streets.js'
+import { elevation } from './elevation.js'
 
 // What a street looks like and where its kerb runs. No browser code here, so
 // that tests can walk along every kerb of the city.
@@ -20,6 +21,11 @@ const alley = /lane|deadlock|lines|bridge|sari tagh?|hovsep emin|նրբանցք/
 export const isStreet = (f) =>
   f.type === 'road' && f.en !== 'Republic Square' && !oldLane(f) && (f.w >= 6 || (!!f.en && (f.w >= 5.5 || (f.w >= 4.4 && !alley.test(f.en)))))
 export const central = (x, z) => Math.hypot(x + 6150, z - 3300) < 1280
+// The same paving goes on in the south, down to Agatangeghos and Kochar Street.
+const paved = (x, z) => central(x, z) || Math.hypot(x + 5900, z - 4050) < 950
+
+// An avenue can be on the map as two or three one-way roads of two lanes each.
+const large = (f) => f.w >= 9 || (!!f.one && !!f.en && f.w >= 7)
 
 // Seen in photos: grey wave pavers on Mashtots and Nalbandyan, red tuff slabs
 // on Tumanyan. The other streets are dealt out by their name.
@@ -27,7 +33,10 @@ const seen = { 'Mesrop Mashtots Avenue': 'wave', 'Nalbandyan Street': 'wave', 'T
 const looks = new Map()
 export function look(f) {
   const { x, z } = f.pts[0]
-  const inner = central(x, z)
+  // The middle of the street decides, its first point can lie across the river.
+  const mid = f.pts[f.pts.length >> 1]
+  // Upper Abovyan begins in the centre and leaves it: its slabs go on to the end.
+  const inner = paved(mid.x, mid.z) || (central(x, z) && x > -6900)
   const key = f.en + f.w + inner
   let found = looks.get(key)
   if (found) return found
@@ -357,7 +366,7 @@ export function forecourts(blocks, streets, paths = []) {
       continue
     }
     // Special houses have a ground of their own, only a last gap is closed.
-    const deep = path ? reach + b.w / 2 + 1.2 : b.custom ? reach + 1.9 : inner ? (hit.f.w >= 9 ? 17 : 11) : room > 0 ? furthest : 7
+    const deep = path ? reach + b.w / 2 + 1.2 : b.custom ? reach + 1.9 : inner ? (large(hit.f) ? 17 : 11) : room > 0 ? furthest : 7
     if (best > deep || (path && Math.max(away(p), away(q)) > deep)) continue
     out.push({ key: walk, pts: [p, q, foot(q), foot(p)] })
   }
@@ -374,20 +383,24 @@ export function aprons(streets) {
     if (!inner) continue
     const n = Math.max(1, Math.round(e.l / bed)),
       h = e.f.w / 2,
-      large = e.f.w >= 9
+      wide = large(e.f)
     for (const side of [1, -1]) {
       const place = (s, d) => ({ x: e.a.x + e.nx * s - e.nz * d * side, z: e.a.z + e.nz * s + e.nx * d * side })
       const green = Array.from({ length: n }, (_, k) => {
-        const p = place(((k + 0.5) * e.l) / n, h + reach + (large ? 5 : 2.5))
+        const p = place(((k + 0.5) * e.l) / n, h + reach + (wide ? 5 : 2.5))
         return vegetation(p.x - east, p.z - south)
       })
       for (let k = 0; k < n; k++) {
         const mean = (green[Math.max(0, k - 1)] + 2 * green[k] + green[Math.min(n - 1, k + 1)]) / 4,
           grass = mean > 0.3
+        // No paving down the bank of the gorge.
+        const top = place(((k + 0.5) * e.l) / n, h),
+          far = place(((k + 0.5) * e.l) / n, h + (wide ? 11 : 6))
+        if (Math.abs(elevation(top.x, top.z) - elevation(far.x, far.z)) > 1.6) continue
         // The ends overlap, so that no crack stays open between two pieces.
         const s0 = (k * e.l) / n - (k ? 0.05 : 2),
           s1 = ((k + 1) * e.l) / n + (k < n - 1 ? 0.05 : 2),
-          d = h + (large ? 13 : 6.5)
+          d = h + (wide ? 13 : 6.5)
         out.push({ key: grass ? keys.lawn : walk, w: e.f.w, pts: [place(s0, 0), place(s1, 0), place(s1, d), place(s0, d)] })
       }
     }

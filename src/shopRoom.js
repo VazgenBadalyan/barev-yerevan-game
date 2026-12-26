@@ -107,13 +107,50 @@ export function shopRoom(f, from, boxes, first, shops, byType) {
       o.lo = top
     }
     // Windows of the house in the middle of the shop go, with their bars and sills.
-    const panes = []
+    const short = [],
+      tall = []
     for (let i = from * 3; i < count * 3; i += 12) {
       const kind = Math.floor(writer.ids[i / 3])
       if (!isWindow(kind) || kind > 55) continue
       const o = measure(pos, i, f)
-      if (o.z < glass - 0.012 || o.z > 0.215 || o.r - o.l < 0.4 || o.hi > top + 0.4) continue
-      if (Math.min(o.r, at + half) - Math.max(o.l, at - half) > Math.min(0.4, (o.r - o.l) / 2)) panes.push(o)
+      if (o.z < glass - 0.012 || o.z > 0.215 || o.r - o.l < 0.4) continue
+      o.covers = Math.min(o.r, at + half) - Math.max(o.l, at - half) > Math.min(0.4, (o.r - o.l) / 2)
+      if (o.hi > top + 0.4) o.lo < top - 0.15 && tall.push(o)
+      else short.push(o)
+    }
+    // Panes side by side are one window.
+    const together = (list, gap, wide, same) => {
+      const groups = []
+      for (const o of list.sort((a, b) => a.l - b.l)) {
+        const g = groups.findLast((g) => o.l - g.r < gap && o.r - g.l < wide && (!same || Math.abs(o.lo - g.lo) + Math.abs(o.hi - g.hi) < 0.2))
+        if (g) {
+          g.r = Math.max(g.r, o.r)
+          g.lo = Math.min(g.lo, o.lo)
+          g.hi = Math.max(g.hi, o.hi)
+          g.z = Math.max(g.z, o.z)
+          g.covers ||= o.covers
+        } else groups.push(o)
+      }
+      return groups.filter((g) => g.covers)
+    }
+    // Where the ground falls, tall windows begin before the glass and end far above the
+    // name. They now begin above the board, with frame and sill.
+    const high = together(tall, 0.35, 5),
+      panes = together(short, 0.2, 3.6, true)
+    if (high.length) {
+      const low = top + 0.03,
+        lift = (o) => o.z > 0.02 && o.lo < low && high.some((v) => o.z < v.z + 0.3 && o.lo > v.lo - 0.3 && o.l > v.l - 0.3 && o.r < v.r + 0.3)
+      for (let i = from * 3; i < count * 3; i += 12) if (lift(measure(pos, i, f))) for (let j = i + 1; j < i + 12; j += 3) if (pos[j] < low) pos[j] = low
+      for (let i = boxes.length - 1; i >= first; i--) {
+        const o = sizeOf(boxes[i], f)
+        if (!lift(o)) continue
+        if (o.hi < low + 0.05) boxes.splice(i, 1)
+        else {
+          boxes[i][1] = (o.hi + low) / 2
+          boxes[i][4] = o.hi - low
+        }
+      }
+      cut += high.length
     }
     if (panes.length) {
       const gone = (o) => panes.some((v) => o.l > v.l - 0.25 && o.r < v.r + 0.25 && o.lo > v.lo - 0.3 && o.hi < v.hi + 0.3 && o.z > 0.02 && o.z < v.z + 0.3)
@@ -126,6 +163,19 @@ export function shopRoom(f, from, boxes, first, shops, byType) {
       pos = writer.pos
       const kind = Math.floor(writer.ids[i / 3])
       if (!isStone(kind) && !(kind > 20 && kind < 30)) continue
+      // A band of stone that runs along the wall is cut on both sides of the shop, with its
+      // upper and lower face.
+      const o = measure(pos, i, f)
+      if (o.hi - o.lo < 0.3 && o.r - o.l > 1.5 && o.hi < top - 0.5 && o.z > glass - 0.012 && o.z < face + 0.12) {
+        const [p, q0, q1, t] = [0, 3, 6, 9].map((j) => (pos[i + j] - X) * cos - (pos[i + j + 2] - zero) * sin),
+          back = p > q0 ? -1 : 1
+        if (Math.abs(p - t) + Math.abs(q0 - q1) > 0.004) continue
+        const [l, r] = [at - q.w / 2, at + q.w / 2].map((u) => u * back).sort((a, b) => a - b)
+        if (Math.min(r, q0 * back) - Math.max(l, p * back) < 0.1) continue
+        open(writer, i / 3, [p * back, q0 * back, 0, 1], l, r, 1)
+        cut++
+        continue
+      }
       const u = [0, 3, 6, 9].map((j) => (pos[i + j] - X) * cos - (pos[i + j + 2] - zero) * sin),
         z = [0, 3, 6, 9].map((j) => (pos[i + j] - X) * sin + (pos[i + j + 2] - zero) * cos)
       const near = Math.min(...z)

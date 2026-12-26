@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { kievyan, deckY, halfLength, piers } from './kievyanPlan.js'
 import { box, cyl, decal, mat, orb, paint, PI, std } from './engine.js'
+import { deckRoad } from './deckRoad.js'
 import { Stone, masonry } from './stonework.js'
 
 const concrete = 0x9a978f,
@@ -50,8 +51,7 @@ function viaduct() {
   }
   b.finish('Կիևյան կամուրջ')
   box(concrete, 0, -0.674, 0, length, 1.144, 26.12)
-  // Brighter than the texture alone: the streets at both ends are paler too.
-  box(mat.road, 0, -0.111, 0, length, 0.222, 20.61, new T.Color(2.3, 2.3, 2.35))
+  box(deckRoad(), 0, -0.111, 0, length, 0.222, 20.61)
   for (let s of sides) {
     const z = 12.824 * s
     box(mat.floor, 0, -0.083, 11.669 * s, length, 0.351, 2.729, 0xcfccc6)

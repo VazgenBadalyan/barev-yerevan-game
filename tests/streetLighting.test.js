@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { evening } from '../src/squareShow.js'
-import { lampHeads, streetHalos, updateLights, lightsChanged } from '../src/streetLighting.js'
+import { bindLamps, lampAt, lampHeads, lampsAround, squareLamps, streetHalos, updateLights, lightsChanged } from '../src/streetLighting.js'
 import { lanterns } from '../src/oldStreet.js'
 import { sarmenKerb } from '../src/sarmenKerb.js'
 
@@ -62,5 +62,33 @@ test('Street glow reuses one geometry, fades in at night and clears stale tiles'
   } finally {
     evening.value = 0
     lightsChanged()
+  }
+})
+test('A lantern put down by hand gets a halo and light on the ground, but only once', () => {
+  const scene = new Scene(),
+    halos = streetHalos(scene),
+    dots = scene.children[0]
+  try {
+    evening.value = 1
+    const p = { x: 900, z: 900 }
+    lampAt(p.x, p.z)
+    lampAt(p.x + 1, p.z)
+    lampAt(squareLamps[0].x, squareLamps[0].z)
+    updateLights(p, new Map(), halos)
+    assert.equal(dots.geometry.drawRange.count, 1)
+    assert.equal(dots.geometry.attributes.position.getX(0), 900)
+    // The ground reads its light from this picture, 2 m for each dot.
+    const shader = { uniforms: {} }
+    bindLamps(shader)
+    const { data } = shader.uniforms.lightField.value.image,
+      at = shader.uniforms.fieldOrigin.value
+    const slot = (x, z) => data[Math.floor((z - at.y) / 2 + 128) * 256 + Math.floor((x - at.x) / 2 + 128)]
+    assert.ok(slot(900, 900) > 200 && slot(930, 900) === 0)
+    // People and cars near lamps get some of that light, and it does not jump
+    // from one step to the next.
+    assert.ok(lampsAround(900, 900) > 0.3 && lampsAround(960, 900) === 0 && lampsAround(5000, 0) === 0)
+    for (let x = 860; x < 940; x += 2) assert.ok(Math.abs(lampsAround(x, 900) - lampsAround(x + 2, 900)) < 0.16)
+  } finally {
+    evening.value = 0
   }
 })

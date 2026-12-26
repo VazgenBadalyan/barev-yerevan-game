@@ -8,7 +8,7 @@
 // number of the tile, the street or the house, so a yard is the same on each visit.
 import kept from './yardKeep.json' with { type: 'json' }
 import { elevation } from './elevation.js'
-import { inGorge } from './gorgePlan.js'
+import { inRavine as inGorge } from './gorgePlan.js'
 import { lanes } from './junctions.js'
 import { isStreet } from './roadPlan.js'
 import { insidePolygon, size } from './streets.js'
@@ -18,6 +18,7 @@ import { kerbPlan } from './carKerb.js'
 import { bodies } from './carBodies.js'
 import { planLand } from './openLand.js'
 import { openSurface } from './openLandMap.js'
+import { onAsphalt } from './openLandGround.js'
 
 const step = 0.8,
   margin = 12,
@@ -495,6 +496,12 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
       return Math.hypot(x - e.a.x - q * e.nx, z - e.a.z - q * e.nz) < e.street.w / 2 + 3
     })
 
+  // How far a place is from the middle of a road.
+  const crossing = (o, x, z) => {
+    const t = Math.max(0, Math.min(o.length, (x - o.a.x) * o.nx + (z - o.a.z) * o.nz))
+    return Math.hypot(x - o.a.x - t * o.nx, z - o.a.z - t * o.nz)
+  }
+
   // How far from the middle the last lane on this side runs. It stays free.
   const laneBeside = (f, side) => Math.max(0, ...lanes(f, 1).map((q) => q * side), ...(f.one ? [] : lanes(f, -1).map((q) => -q * side)))
 
@@ -589,6 +596,8 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
     const r = dice(b.id | 0, i * 31 + j)
     const free = list.length * 2.56
     const facing = (x, z) => wallTurn(b, x, z)
+    // Carpets are beaten in the yard, never on the pavement of a street.
+    const behind = (x, z) => net.near(x, z).every((o) => o.street.w < 6 || !o.street.en || crossing(o, x, z) > o.street.w / 2 + 9)
     if (free > 420 && r() < 0.62) for (let row = 0; row < (free > 1500 ? 2 : 1); row++) garages(list, r, facing, 7)
     // A cage for football, where the yard is large.
     if (free > 1300 && r() < 0.5)
@@ -622,7 +631,7 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
         })
       })
     if (r() < 0.35)
-      search(list, 6, r, (x, z, d) => d > 4 && d < 18 && put('beater', x, z, facing(x, z) + (r() - 0.5) * 0.4, 1.15, 0.1, {
+      search(list, 6, r, (x, z, d) => d > 4 && d < 18 && behind(x, z) && put('beater', x, z, facing(x, z) + (r() - 0.5) * 0.4, 1.15, 0.1, {
         room: 0.8, look: Math.floor(r() * 100), solids: [[-1.1, 0, 0.06, 0.06, 1.9], [1.1, 0, 0.06, 0.06, 1.9]],
       }))
     for (let k = 0; k < 1 + free / 500 && k < 4; k++)
@@ -727,9 +736,17 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
       l = Math.hypot(dx, dz),
       x = (f.ax + f.bx) / 2,
       z = (f.az + f.bz) / 2
+    // Nobody builds a wall along the face of a cliff.
+    if (Math.abs(elevation(x + f.ox, z + f.oz) - elevation(x - f.ox, z - f.oz)) > 1.5) return
     plan.fences.push(f)
     solid(x, z, l / 2 + 0.05, 0.09, Math.atan2(-dz, dx), wallHeight(f.kind, f.gate))
     g.take(x, z, l / 2, 0.3, dx / l, -dz / l)
+  }
+  function mitre(p, q) {
+    const x = p.ox + q.ox,
+      z = p.oz + q.oz,
+      k = 2 / (x * x + z * z)
+    return k < 1.2 ? [x * k, z * k] : null
   }
   // The wall between two plots: from the lane back to the house.
   function border(x, z, f, nx, nz) {
@@ -758,10 +775,6 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
     }
     return true
   }
-  const crossing = (o, x, z) => {
-    const t = Math.max(0, Math.min(o.length, (x - o.a.x) * o.nx + (z - o.a.z) * o.nz))
-    return Math.hypot(x - o.a.x - t * o.nx, z - o.a.z - t * o.nz)
-  }
   for (const f of streets) {
     if (f.w > 7.3 || (isMain(f) && f.w > 6.9)) continue
     const seed = at(f.pts[0].x, f.pts[0].z, 11)
@@ -775,7 +788,16 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
         if (run && run.at.length > 7) plan.pipes.push(run)
         run = null
         // One piece of wall alone in a field guards nothing.
-        while (row.length && row.at(-1).gap) row.pop()
+        // Nor does a single panel on the far side of the way to the door.
+        const trim = () => {
+          while (row.length && row.at(-1).gap) row.pop()
+          if (row.length > 3 && row.at(-2).gap) for (row.pop(); row.length && row.at(-1).gap; ) row.pop()
+          if (row.length > 3 && row[1].gap) for (row.shift(); row[0]?.gap; ) row.shift()
+        }
+        trim()
+        // A plot without a gap for the way to its door keeps its gate open.
+        for (const q of row) if (q.gate && !row.some((o) => o.gap && o.home === q.home)) (q.gap = true), (q.gate = false)
+        trim()
         if (row.filter((q) => !q.gap).length > 2) {
           let since = 9
           for (const [k, q] of row.entries()) {
@@ -783,10 +805,13 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
               next = row[k + 1]
             if (q.gap) {
               // The way to the door: posts on both sides, one leaf stands open.
-              if (!before.gap) plan.fences.push({ kind: 'post', x: q.ax, z: q.az, yaw: Math.atan2(q.bx - q.ax, q.bz - q.az), ox: q.ox, oz: q.oz, home: q.home, look: q.look })
+              if (!before?.gap) plan.fences.push({ kind: 'post', x: q.ax, z: q.az, yaw: Math.atan2(q.bx - q.ax, q.bz - q.az), ox: q.ox, oz: q.oz, home: q.home, look: q.look })
               continue
             }
             q.ends = (before ? 0 : 1) | (next ? 0 : 2)
+            // Where the lane bends the two pieces share one cut, or a slit stands open between them.
+            if (before && !before.gap) q.from = mitre(before, q)
+            if (next && !next.gap) q.to = mitre(q, next)
             stand(q)
             const l = Math.hypot(q.bx - q.ax, q.bz - q.az),
               nx = (q.bx - q.ax) / l,
@@ -828,7 +853,8 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
           const way = cells & (door | path)
           let open = home && !(cells & (house | road | keep | mine | tree))
           // No wall right in front of somebody's windows.
-          if (open && [p, e].some((q) => g.at((q.x + mx) / 2 + ox * 1.9, (q.z + mz) / 2 + oz * 1.9) & house)) open = false
+          // A house that stands so close to the lane is its own fence.
+          if (open && [p, e].some((q) => [1.9, 3.4].some((d) => g.at((q.x + mx) / 2 + ox * d, (q.z + mz) / 2 + oz * d) & house))) open = false
           if (open) open = net.near(mx, mz).every((o) => crossing(o, mx, mz) > o.street.w / 2 + 2.68)
           const slope = open ? Math.abs(elevation(p.x, p.z) - elevation(e.x, e.z)) / Math.hypot(e.x - p.x, e.z - p.z) : 0
           if (!open || slope > 0.42) {
@@ -903,7 +929,9 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
   }
 
   // Plots, beds, car rows and allotments on the ground that is left, see openLand.js.
-  planLand(plan, { net, items, bits, dice, kindOf, designed, g, near, yards, put, car, stand, seed: i * 7919 + j * 31 })
+  // Nobody digs a bed into the old asphalt of a yard.
+  const asphalt = (x, z) => onAsphalt(net, x, z, east, south)
+  planLand(plan, { net, items, bits, dice, kindOf, designed, g, near, yards, put, car, stand, asphalt, seed: i * 7919 + j * 31 })
 
   // 7. Behind the fences: vines, beds, sheds, wood for the winter, water tanks.
   for (const [b, list] of yards) {
@@ -912,16 +940,17 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
     const free = list.length * 2.56
     if (free < 14) continue
     const facing = (x, z) => wallTurn(b, x, z)
+    // What belongs to a house stands near it, not alone in the field behind.
     const some = [
       ['vine', 0.42, 6, (x, z, d) => d < 4.4 && put('vine', x, z, facing(x, z), 1.9, 1.35, {
         room: 0.15, mask: firm, steep: 0.2, look: Math.floor(r() * 100),
         solids: [[-1.85, -1.3, 0.05, 0.05, 2.2], [1.85, -1.3, 0.05, 0.05, 2.2], [-1.85, 1.3, 0.05, 0.05, 2.2], [1.85, 1.3, 0.05, 0.05, 2.2]],
       })],
-      ['bed', 0.46, 6, (x, z, d) => d > 1.8 && put('bed', x, z, facing(x, z) + (r() < 0.5 ? 0 : Math.PI / 2), 1.2 + r() * 1.3, 0.9 + r() * 1.2, { room: 0.2, steep: 0.3, look: Math.floor(r() * 100) })],
-      ['shed', 0.24, 5, (x, z, d) => d > 1.9 && put('shed', x, z, facing(x, z) + Math.PI, 1.15, 1.0, { room: 0.35, height: 2.2, look: Math.floor(r() * 1000) })],
+      ['bed', 0.46, 6, (x, z, d) => d > 1.8 && d < 11 && !asphalt(x, z) && put('bed', x, z, facing(x, z) + (r() < 0.5 ? 0 : Math.PI / 2), 1.2 + r() * 1.3, 0.9 + r() * 1.2, { room: 0.2, steep: 0.3, look: Math.floor(r() * 100) })],
+      ['shed', 0.24, 5, (x, z, d) => d > 1.9 && d < 14 && put('shed', x, z, facing(x, z) + Math.PI, 1.15, 1.0, { room: 0.35, height: 2.2, look: Math.floor(r() * 1000) })],
       ['wood', 0.26, 5, (x, z, d) => d < 5 && put('wood', x, z, facing(x, z), 1.1, 0.32, { room: 0.12, height: 1.2, look: Math.floor(r() * 100) })],
       ['tank', 0.2, 5, (x, z, d) => d < 6 && put('tank', x, z, facing(x, z), 0.62, 0.62, { room: 0.2, height: 2.6, look: Math.floor(r() * 100) })],
-      ['line', 0.24, 5, (x, z, d) => d > 1.6 && put('line', x, z, facing(x, z), 1.9, 0.5, { room: 0.15, steep: 0.25, look: Math.floor(r() * 1000), solids: [[-1.9, 0, 0.06, 0.06, 2.1], [1.9, 0, 0.06, 0.06, 2.1]] })],
+      ['line', 0.24, 5, (x, z, d) => d > 1.6 && d < 14 && put('line', x, z, facing(x, z), 1.9, 0.5, { room: 0.15, steep: 0.25, look: Math.floor(r() * 1000), solids: [[-1.9, 0, 0.06, 0.06, 2.1], [1.9, 0, 0.06, 0.06, 2.1]] })],
       ['blocks', 0.12, 4, (x, z) => put('blocks', x, z, facing(x, z), 0.7, 0.55, { room: 0.2, height: 0.8, look: Math.floor(r() * 100) })],
       ['sand', 0.08, 4, (x, z) => put('sand', x, z, r() * 6.3, 1.3, 1.1, { room: 0.2, height: 0.5, look: Math.floor(r() * 100) })],
       ['table', 0.14, 4, (x, z) => put('table', x, z, facing(x, z), 1.05, 1.0, { room: 0.3, solids: [[0, 0, 0.85, 0.36, 0.76], [0, -0.8, 0.95, 0.17, 0.45], [0, 0.8, 0.95, 0.17, 0.45]] })],

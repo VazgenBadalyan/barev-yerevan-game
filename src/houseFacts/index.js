@@ -15,10 +15,12 @@ import hills from './hills.js'
 import sights from './sights.js'
 import missing from './missing.js'
 import lefthouses from './lefthouses.js'
+import southcentre from './southcentre.js'
+import eastside from './eastside.js'
 
 export const files = {
   mashtots, abovyan, tumanyan, baghramyan, komitas, sayatnova, tigranmets, teryan, saryan, isakov, arabkir, hills,
-  sights, missing, lefthouses,
+  sights, missing, lefthouses, southcentre, eastside,
 }
 const facts = new Map()
 // The first file that names a house wins. The test says when there is a second.

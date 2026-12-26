@@ -93,7 +93,7 @@ function dressGround(s, uniforms, metro, kerb) {
         // Parks collect the most snow. Keep road paint and the oval's mosaic legible.
         float snow=max((turfShare+yardShare*.86)*.91,pavedShare*smoothstep(.14,.36,base.r)*.46)*clamp(.66+.45*detail.r,.43,1.);
         vec3 ice=vec3(.72,.83,.96)*clamp(.67+.38*detail.g,.56,1.18);
-        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.91,1.,1.11),ice,snow);
+        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.96,.995,1.05),ice,snow);
         if(treeActive>0.){
           float radius=length(local);
           diffuseColor.rgb*=.47+.53*smoothstep(8.,11.,radius);
@@ -249,7 +249,7 @@ export function paintMaterial(metro) {
         share=smoothstep(-px,0.,edge);
       }
       diffuseColor=vec4(tint,share);
-      if(winter>0.)diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.91,1.,1.11),vec3(.62,.72,.84),kind>7.5&&kind<8.5?.7:0.);
+      if(winter>0.)diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.96,.995,1.05),vec3(.62,.72,.84),kind>7.5&&kind<8.5?.7:0.);
       ${oval}
       float asphalt=.19;
       ${glow}

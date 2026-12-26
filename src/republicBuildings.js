@@ -364,7 +364,11 @@ function shell(b, id) {
     for (const indices of T.ShapeUtils.triangulateShape(outline, [])) {
       const tile = indices.map((v) => [pts[v][0], h - 0.15, pts[v][1]])
       if (id === 2983284) cap.quad([...tile, tile[2]], 21, 0xab9e91)
-      else cap.quad([...tile, tile[2]], 1, id === 482593803 ? 0xaf5343 : 0x847978)
+      else {
+        // Sheets laid flat: the picture needs the plan, by itself it takes the height and smears.
+        const plan = [...tile, tile[2]]
+        cap.quad(plan, 25, id === 482593803 ? 0xb98676 : 0xa79f97, plan.map(([x, , z]) => [x / 4.8, z / 4.8]))
+      }
     }
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i],

@@ -80,7 +80,7 @@ test('Terraced, hipped, gabled and lean-to roofs cover each building once, inclu
         if (!uv) return
         if (q.row) assert.ok(q.row.tones.includes(color))
         else assert.equal(color, q.roof)
-        assert.equal(kind, q.row ? 25 : roofKind(color))
+        assert.equal(kind, roofKind(color))
         assert.ok(uv.flat().every(Number.isFinite))
         assert.ok(points.every(([, y]) => y > b.h && y < b.h + 2.62))
         area += Math.abs(ShapeUtils.area(points.map(([x, , z]) => new Vector2(x, z))))

@@ -48,13 +48,14 @@ export const keys = {
   basalt: '#96928a',
   wave: '#93918d',
   concrete: '#a8a093',
-  tuff: '#ae8f84',
+  tuff: '#a59890',
   // Grass that is watered, also where the satellite sees only a street.
   lawn: '#5a9c84',
 }
 
 // Functions that kerbs, road paint and the ground use together.
-export const pavingGLSL = hillGLSL + waterGLSL + openGroundGLSL + `
+// The asphalt alone is also laid on the decks of the bridges, see deckRoad.js.
+export const asphaltGLSL = `
  const vec3 asphaltTint=vec3(.985,1.,1.005);
  // Stones of a centimetre and sand, the same for the road and its patches.
  // The small picture repeats, the clouds of three sizes hide that.
@@ -68,7 +69,14 @@ export const pavingGLSL = hillGLSL + waterGLSL + openGroundGLSL + `
  // How dark the cracks are here, 0 to 1. "old" says how many there are, px is
  // the size of a pixel in metres. Few places show the net of small ones.
  float crackShare(vec2 p, float old, float px, vec4 wide, vec4 calm){
-   vec4 way=texture2D(groundCracks,vec2(.93*p.x-.37*p.y,.37*p.x+.93*p.y)/14.);
+   // The picture is 14 m wide. Laid side by side, the same bundle of cracks came back in
+   // every yard. Pieces of ten metres are turned and moved by chance, some have none.
+   vec2 piece=floor(p/9.7), q=p-piece*9.7;
+   vec4 luck=fract(sin(dot(piece,vec2(12.9898,78.233))+vec4(0.,1.7,3.1,4.9))*43758.5453);
+   vec2 rim=min(q,9.7-q);
+   float open=smoothstep(.05,.9,min(rim.x,rim.y));
+   vec2 turn=vec2(cos(luck.z*6.2832),sin(luck.z*6.2832));
+   vec4 way=textureLod(groundCracks,vec2(turn.x*q.x-turn.y*q.y,turn.y*q.x+turn.x*q.y)/14.+luck.xy,max(0.,log2(px*36.6)));
    // Halfway between two cracks the way turns round. There its length says no.
    vec2 far=vec2(max(length(way.rg-.502)*.4,way.b*.2-.018),way.a*.2);
    // A crack begins and ends softly: it closes where the road is still good.
@@ -76,8 +84,10 @@ export const pavingGLSL = hillGLSL + waterGLSL + openGroundGLSL + `
    float net=smoothstep(.86-.20*old,1.-.20*old,.35*calm.g+.65*wide.g)*.5;
    vec2 thin=vec2(.006,.005);
    vec2 line=(1.-smoothstep(thin*.5,thin*1.4+px,far))*min(vec2(1.),thin*1.5/px);
-   return max(line.x*some,line.y*net);
+   return open*max(line.x*some*step(.3,luck.w),line.y*net);
  }
+`
+export const pavingGLSL = hillGLSL + waterGLSL + openGroundGLSL + asphaltGLSL + `
  // Slabs: x is the joint, y and z are chance numbers of one slab.
  vec3 slabs(vec2 q, vec2 dq, vec2 cell, float shift){
    float row=floor(q.y/cell.y);
@@ -134,7 +144,16 @@ export const surfaceGLSL = `
  float pavedShare=(1.-yardShare)*(1.-turfShare)*(1.-roadShare)*(1.-waterShare);
  // Halfway from the green of open land to the mauve of a yard the colour is grey, but
  // no stone lies there. All paving is lighter than that or more brown.
- float between=pavedShare*smoothstep(.80,.75,whole)*smoothstep(.405,.395,base.r/whole);
+ // Neither does it between paving and asphalt, but that grey has more blue and green to
+ // its red: without this a line of weeds ran along every border without a kerb stone.
+ float weedy=max(smoothstep(1.81,1.77,(base.g+base.b)/max(base.r,.001)),step(base.r,base.g));
+ float between=pavedShare*smoothstep(.80,.75,whole)*smoothstep(.392,.382,base.r/whole)*weedy;
+ // The shade along the walls makes paving as dark, but there the next kind of ground is
+ // farther away. Without this the slabs ended a metre before every house.
+ #ifdef NEAR_SLOPES
+ float dot1=max(length(gx),length(gy));
+ between*=smoothstep(.36+2.*dot1,.16+dot1,rim);
+ #endif
  yardShare+=between; pavedShare-=between;
 
  // Direction of the nearest street, so that slabs run along its kerb.
@@ -218,7 +237,7 @@ export const surfaceGLSL = `
    if(hard>0.){
      float px=max(length(gx),length(gy));
      vec3 worn=asphaltColor(.192+.03*calm.g,gp,fine,wide,calm);
-     if(px<.05)worn*=1.-.42*crackShare(gp,.9,px,wide,calm);
+     if(px<.05)worn*=1.-.36*crackShare(gp,.8,px,wide,calm);
      ground=mix(ground,worn,hard);
    }
    // Only parks are watered. Everywhere else the summer leaves olive and gold.
@@ -240,7 +259,7 @@ export const surfaceGLSL = `
    vec3 meadow=mix(vec3(.205,.212,.082),vec3(.108,.162,.056),smoothstep(.34,.62,ndvi));
    float grown=ndvi+(wide.g-.46)*.30+(calm.g-.46)*.24;
    meadow=mix(meadow,mix(vec3(.232,.208,.096),vec3(.122,.134,.052),smoothstep(.34,.70,grown)),.86*thirsty);
-   vec3 turf=meadow*mix(clamp(blades*vec3(2.95,4.02,7.83),.42,1.75),vec3(.72+.58*uneven),afar);
+   vec3 turf=meadow*mix(clamp(blades*vec3(2.95,4.02,7.83),.42,1.75),vec3(.44+1.18*uneven+.34*(fine.g-.46)),afar);
    vec3 cover=shadeOf*mix(mix(ground,straw,dry),turf,lush);
    // Land that nobody planted or paved for the city, see openLandGround.js.
    float open_=(yardShare+thirsty)/(turfShare+yardShare);
@@ -249,10 +268,12 @@ export const surfaceGLSL = `
      vec3 land=openGround(gp,ndvi,landAt(streetUV),fine,wide,calm,sand,vec2(blades.g*4.02,dust.g*7.2),px,hill,paved,tone);
      if(paved>0.){
        vec3 worn=asphaltColor(tone,gp,fine,wide,calm);
-       if(px<.05)worn*=1.-.42*crackShare(gp,.9,px,wide,calm);
+       if(px<.05)worn*=1.-.36*crackShare(gp,.8,px,wide,calm);
        land=mix(land,worn,paved);
      }
-     float dug=smoothstep(.080,.110,(base.r-base.b)/whole)*yardShare;
+     // Halfway from the yard of a house to open land the colour is as brown as soil, but not
+     // as mauve: without this a thin brown bed wound round every house.
+     float dug=smoothstep(.080,.110,(base.r-base.b)/whole)*smoothstep(.030,.060,mauve)*yardShare;
      if(dug>0.)land=mix(land,dugGround(smoothstep(.70,.48,whole),ndvi,fine,wide,sand,vec2(blades.g*4.02,dust.g*7.2),px),dug);
      cover=mix(cover,shadeOf*land,open_);
    }

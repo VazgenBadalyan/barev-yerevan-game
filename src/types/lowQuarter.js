@@ -287,6 +287,11 @@ export function gasBox(q) {
     x = -plan.flip * (half - 0.55)
   if (half < 2.4 || dice(plan.id + k, 87) > 0.42 || reserved(x, 0.4)) return
   const y = grade(x) + 1.55
-  slab(f, x, y, y + 0.36, 0, 0.23, 0.3, dice(plan.id, 111) < 0.75 ? 0xc79a2e : 0x9a9c98, 'fts')
+  const [paintwork, rim] = dice(plan.id, 111) < 0.75 ? [[0xb98d33, 0x86662a], [0xc79a2e, 0x937026], [0xb5924a, 0x826a38]][plan.id % 3] : [0x9a9c98, 0x6f716e]
+  slab(f, x, y, y + 0.4, 0, 0.23, 0.34, rim, 'fts')
+  // A door with a dark joint round it, vents and a lock.
+  f.panel(x, y + 0.03, y + 0.37, 0.252, 0.28, paintwork, paint, 1.04)
+  for (const v of [0.285, 0.315]) f.panel(x, y + v, y + v + 0.012, 0.273, 0.16, 0x3f3a33, paint, 0.7)
+  f.panel(x - plan.flip * 0.11, y + 0.17, y + 0.23, 0.273, 0.028, 0x4a4640, paint)
   f.panel(x + 0.06, y - 1.5, y, 0.07, 0.04, plan.pipe, paint)
 }

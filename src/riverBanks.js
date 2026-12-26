@@ -126,7 +126,7 @@ export function riverBanks(group, items, i, j, net) {
   const stones = [],
     reeds = []
   for (const f of waters) {
-    const plan = bankPlan(f.pts, i, j, dry)
+    const plan = bankPlan(f.pts, i, j, dry, f.gap)
     stones.push(...plan.stones)
     reeds.push(...plan.reeds)
   }
@@ -145,6 +145,8 @@ export function riverBanks(group, items, i, j, net) {
     mesh.computeBoundingSphere()
     mesh.raycast = () => {}
     mesh.name = 'River bank'
+    // Along a narrow stream the banks hide them from further away.
+    mesh.userData.far = waters.every((f) => f.gap) ? 140 : reach
     // The tile takes its geometry down with it. This one is shared.
     mesh.addEventListener('dispose', () => standing.delete(mesh))
     group.add(mesh)
@@ -168,6 +170,6 @@ export function riverBanks(group, items, i, j, net) {
 export function updateBanks(p) {
   for (const mesh of standing) {
     const { center, radius } = mesh.boundingSphere
-    mesh.visible = Math.hypot(center.x - p.x, center.z - p.z) < radius + reach - 90
+    mesh.visible = Math.hypot(center.x - p.x, center.z - p.z) < radius + mesh.userData.far - 90
   }
 }

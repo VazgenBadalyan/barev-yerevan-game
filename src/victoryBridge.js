@@ -2,6 +2,7 @@ import { frame } from './sites.js'
 import * as T from 'three'
 import { victory, arches, halfDeck, shore, slope, stepDepth, stepCount, stepRise } from './gorgePlan.js'
 import { box, cyl, mesh, mat, orb, std, PI, tree, vegetation } from './engine.js'
+import { deckRoad } from './deckRoad.js'
 import { Stone, masonry } from './stonework.js'
 import { elevation } from './elevation.js'
 import { streamMaterial } from './riverBanks.js'
@@ -78,8 +79,7 @@ function bridge() {
   }
   b.finish('Հաղթանակի կամուրջ · seven spans')
   box(ash, 0, -0.798, 0, 190, 1.18, 2 * halfDeck)
-  // Brighter than the texture alone, like the streets at both ends.
-  box(mat.road, 0, -0.11, 0, 190, 0.221, 21.69, new T.Color(2.3, 2.3, 2.35))
+  box(deckRoad(), 0, -0.11, 0, 190, 0.221, 21.69)
   for (const s of sides) {
     box(mat.floor, 0, -0.083, s * 12.655, 190, 0.344, 3.617, 0xcfccc6)
     box(rim, 0, -0.424, s * halfDeck, 190, 0.474, 0.695)

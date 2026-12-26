@@ -5,6 +5,7 @@ import { leafPicture } from './foliage.js'
 import { cells, columns, rows } from './leafPaint.js'
 import { cityPoint, plazaPoint, angle } from './republicPlan.js'
 import { streets } from './streets.js'
+import { lampAt } from './streetLighting.js'
 import { winter } from './season.js'
 import { kinds as plants, species } from './treeShapes.js'
 import { bowl, lawns, squareFloor } from './sightcentrePlan.js'
@@ -126,6 +127,7 @@ export function lamp(x, z, turn = 0) {
     all.boundingSphere = null
   }
   shade(p.x, 0.008, p.z, 1.35, 1.35)
+  lampAt(p.x, p.z)
 }
 
 // Petunias in rows. Two leaning ribbons a row carry a painted picture of the

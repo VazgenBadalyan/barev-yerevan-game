@@ -301,25 +301,29 @@ function posters(w, kit, { from }) {
   string(w, kit, [[slot - 1.68, sill - 0.08], [slot - 1.68, sill + 8.33], [slot + 1.68, sill + 8.33]])
   string(w, kit, [[slot + 1.68, sill + 8.33], [slot + 1.68, sill - 0.08], [slot - 1.68, sill - 0.08]])
   string(w, kit, [[L - 0.04, low + 1.1], [L - 0.04, top - 0.3]])
+  // In the photos they reach down to the street. Since then a low shop has been built
+  // before this wall, so they hang higher and are smaller: whole, not cut off by its roof.
+  const m = 0.66
   for (const [i, s] of sheets.entries()) {
     const x = slot - 8.4 - (5 - i) * 9.1,
-      [y, wide, high] = [low + 5.6, 3.5, 6.3],
+      [y, wide, high] = [6.95, 3.5 * m, 6.3 * m],
       z = 0.2
     w.box({ x, y: y - 0.1, z: 0, w: wide + 0.2, h: high + 0.2, d: 0.17, tone: 0x8b8e8f, kind: 'metal' })
     w.sheet(x, y, z, wide, high, s.bg)
     const o = { level: MIDDLE }
     const fg = parseInt(s.fg.slice(1), 16)
+    const at = (u, v, out) => [x + u * m, y + v * m, z + out]
     if (s.art === 0) {
-      w.disc({ x: x + 0.3, y: y + 3.9, z: z + 0.02, r: 1.15, tone: fg, sides: 14, upright: true, level: MIDDLE })
-      w.disc({ x: x + 0.3, y: y + 3.9, z: z + 0.03, r: 0.55, tone: s.bg, sides: 12, upright: true, level: MIDDLE })
-      w.sheet(x, y + 2.1, z + 0.02, wide - 0.5, 0.12, fg, MIDDLE)
+      w.disc({ x: x + 0.3 * m, y: y + 3.9 * m, z: z + 0.02, r: 1.15 * m, tone: fg, sides: 14, upright: true, level: MIDDLE })
+      w.disc({ x: x + 0.3 * m, y: y + 3.9 * m, z: z + 0.03, r: 0.55 * m, tone: s.bg, sides: 12, upright: true, level: MIDDLE })
+      w.sheet(x, y + 2.1 * m, z + 0.02, wide - 0.4, 0.1, fg, MIDDLE)
     } else if (s.art === 1) {
-      for (let k = 0; k < 5; k++) w.sheet(x - 1.1 + k * 0.55, y + 2.2, z + 0.02, 0.38, 1.1 + noise(i * 5 + k) * 2.4, k % 2 ? fg : 0xd9a24c, MIDDLE)
+      for (let k = 0; k < 5; k++) w.sheet(x + (k * 0.55 - 1.1) * m, y + 2.2 * m, z + 0.02, 0.38 * m, (1.1 + noise(i * 5 + k) * 2.4) * m, k % 2 ? fg : 0xd9a24c, MIDDLE)
     } else {
-      w.quad([[x - 1.2, y + 2.3, z + 0.02], [x + 0.5, y + 2.3, z + 0.02], [x + 0.9, y + 4.9, z + 0.02], [x - 0.5, y + 5.4, z + 0.02]], fg, o)
-      w.quad([[x + 0.3, y + 2.3, z + 0.03], [x + 1.4, y + 2.3, z + 0.03], [x + 1.1, y + 4.1, z + 0.03], [x + 0.5, y + 4.1, z + 0.03]], 0xe6dcc6, o)
+      w.quad([at(-1.2, 2.3, 0.02), at(0.5, 2.3, 0.02), at(0.9, 4.9, 0.02), at(-0.5, 5.4, 0.02)], fg, o)
+      w.quad([at(0.3, 2.3, 0.03), at(1.4, 2.3, 0.03), at(1.1, 4.1, 0.03), at(0.5, 4.1, 0.03)], 0xe6dcc6, o)
     }
-    w.words([[x - 1.6, y + 0.55, z + 0.02], [x + 1.6, y + 0.55, z + 0.02], [x + 1.6, y + 1.55, z + 0.02], [x - 1.6, y + 1.55, z + 0.02]], { text: s.text, fg: s.fg, w: 3.2, h: 1, level: MIDDLE })
+    w.words([at(-1.6, 0.55, 0.02), at(1.6, 0.55, 0.02), at(1.6, 1.55, 0.02), at(-1.6, 1.55, 0.02)], { text: s.text, fg: s.fg, w: 3.2, h: 1, level: MIDDLE })
   }
   for (const x of [L - 1.2, 150, 128]) {
     w.box({ x, y: low + 3.1, z: 0, w: 0.08, h: 0.08, d: 0.45, tone: 0xd9d7d0, level: NEAR })

@@ -15,7 +15,7 @@ import { designed } from './yardPlan.js'
 import { onAsphalt } from './openLandGround.js'
 import { onPlot } from './openLand.js'
 import { openSurface } from './openLandMap.js'
-import { onBank, onLakeStone } from './sightcentreReserve.js'
+import { onAlley, onApproach, onBank, onLakeStone } from './sightcentreReserve.js'
 
 const K = kinds
 export const chance = (n) => {
@@ -98,7 +98,10 @@ export function assign(trees, net, items) {
     if (kind === 1) {
       const water = !street && wet(x, z)
       const ground = t.ground ?? (parks.some((p) => insidePolygon(p.pts, x, z)) ? 'park' : 'yard')
-      t[3] = species(x, z, { street, water, ground })
+      // The second row on the pavement of a large street is a street tree too. Apricots
+      // full of fruit stand in the yards behind the houses.
+      const second = !street && ground === 'yard' && beside < 9 && q.edge.street.w >= 7 && q.edge.street.en ? q.edge.street : null
+      t[3] = species(x, z, { street: street ?? second, water, ground })
       t[2] = capped(t[3], t[2])
       // A young plane is a thin thing with a stake, not a small old one.
       if (street && t[2] < 5.2 && t[3] !== K.fruit) t[3] = K.young
@@ -329,7 +332,8 @@ export function lowPlants(net, i, j, items, { entries = [], taken = () => false,
   // A low hedge between the pavement and the lawn, and shrubs in groups along the
   // long roads, where the land behind the pavement is dry.
   for (const item of items) {
-    if (item.type !== 'road' || item.w < 6.6 || !item.en) continue
+    // Under a bridge there is no pavement.
+    if (item.type !== 'road' || item.w < 6.6 || !item.en || /bridge/i.test(item.en)) continue
     const long = alley(item)
     for (let k = 1; k < item.pts.length; k++) {
       const a = item.pts[k - 1],
@@ -420,6 +424,8 @@ export function wildPlants(net, i, j, items, { trees = [], entries = [] } = {}) 
       hard ??= paving(net, i, j, items)
       const q = net.nearest(x, z)
       if (q.d < q.edge.street.w / 2 + 4.2 || net.solid(x, z) || net.contact(x, z, 7.5) || hard(x, z, 1.4) || designed(x, z)) continue
+      // Where cars drove and stood for years nothing stands higher than the grass of the cracks.
+      if (wild < 0.5 && onAsphalt(net, x, z, east, south)) continue
       if (entries.some((e) => Math.hypot(e.x - x, e.z - z) < 7) || trees.some((t) => Math.abs(t[0] - x) < 1.2 && Math.abs(t[1] - z) < 1.2)) continue
       const own = spot(x, z, 64)
       if (luck < thicket && own < 0.86) result.push([x, z, (1.1 + 1.9 * own) * (0.8 + 0.5 * index), K.scrub, own * 40])
@@ -459,14 +465,14 @@ export function lawns(net, open = () => true) {
   const inPark = (x, z) => at(x, z).parks.some((p) => insidePolygon(p.pts, x, z))
   const green = (x, z, patchy = 0) => {
     const tile = at(x, z)
-    const index = Math.max(vegetation(x - east, z - south), onBank(x, z, net.lake) ? 0.4 : 0, isWatered(x, z, false) || (isWatered(x, z) && inPark(x, z)) ? 0.46 : 0) + patchy
-    if (index < 0.24 || onLakeStone(x, z, net.lake)) return 0
+    const index = Math.max(vegetation(x - east, z - south), onBank(x, z, net.lake) ? 0.4 : 0, onAlley(x, z) === 'lawn' || isWatered(x, z, false) || (isWatered(x, z) && inPark(x, z)) ? 0.46 : 0) + patchy
+    if (index < 0.24 || onLakeStone(x, z, net.lake) || onAlley(x, z) === 'stone' || onApproach(x, z)) return 0
     const value = index + (tile.parks.some((p) => insidePolygon(p.pts, x, z)) ? 0.075 : 0)
     if (value < 0.315 || tile.hard(x, z, 0.12) || net.solid(x, z) || net.contact(x, z, 1.2) || !open(x, z) || onPlot(x, z) || onAsphalt(net, x, z, east, south)) return 0
     return Math.min(1, (value - 0.3) / 0.13)
   }
   green.dry = (x, z, patchy = 0) => {
-    if (isWatered(x, z, false) || (isWatered(x, z) && inPark(x, z))) return 0
+    if (onAlley(x, z) || onApproach(x, z) || isWatered(x, z, false) || (isWatered(x, z) && inPark(x, z))) return 0
     // Nobody treads on the slopes, there the dry grass is thicker.
     const index = vegetation(x - east, z - south) + patchy + Math.min(0.14, steepness(x, z))
     if (index < 0.07 || onLakeStone(x, z, net.lake) || at(x, z).hard(x, z, 0.5) || net.solid(x, z) || net.contact(x, z, 2) || !open(x, z) || onPlot(x, z) || onAsphalt(net, x, z, east, south)) return 0
@@ -481,6 +487,6 @@ export function lawns(net, open = () => true) {
       return Math.hypot(px + dx * t - x, pz + dz * t - z) < 2.4
     })
   green.yard = (x, z) => close(x, z, at(x, z)) || [[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].some(([a, b]) => at(x + a, z + b) !== at(x, z) && close(x, z, at(x + a, z + b)))
-  green.watered = (x, z) => onBank(x, z, net.lake) || isWatered(x, z, false) || at(x, z).parks.some((p) => insidePolygon(p.pts, x, z)) && steepness(x, z) < 0.12
+  green.watered = (x, z) => onAlley(x, z) === 'lawn' || onBank(x, z, net.lake) || isWatered(x, z, false) || at(x, z).parks.some((p) => insidePolygon(p.pts, x, z)) && steepness(x, z) < 0.12
   return green
 }

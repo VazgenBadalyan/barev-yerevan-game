@@ -9,11 +9,11 @@ const bridge = { type: 'stalin', base: 0x6f6a65 }
 
 export default {
   // ---- From the bridge to Lusavorich Street: orange tuff on a rough grey foot ----
-  1009503965: { ...bridge, design: 'arcade', floors: 4, height: 17, wall: 0xd38a4e, trim: 0xa8764f, source: 'Commons, Mashtots Avenue (Yerevan) 23, 24, 34, 36, 37, 2019' }, // Paronyan 1
-  218664812: { ...bridge, design: 'arcade', floors: 5, height: 17, wall: 0xd38a4e, trim: 0xa8764f, source: 'Commons, Mashtots Avenue (Yerevan) 36, 38, 2019' }, // 4
-  133142437: { ...bridge, design: 'arcade', floors: 5, wall: 0xd48c52, trim: 0xa97852, source: 'Commons, Mashtots Avenue (Yerevan) 38, left edge, 2019' }, // Lusavorich 17
-  1009503964: { ...bridge, design: 'attic', floors: 5, height: 17.4, wall: 0xc68a60, trim: 0xa9724b, source: 'the same group as Paronyan 1, Commons, Mashtots Avenue (Yerevan) 23, colour only' }, // 1
-  218664810: { ...bridge, design: 'terrace', floors: 5, height: 17.4, wall: 0xcb9164, trim: 0xb37c55, source: 'the same group as number 4, look of the street' }, // 2
+  1009503965: { ...bridge, design: 'arcade', floors: 4, height: 17, wall: 0xcb9c78, trim: 0xa5826a, source: 'Commons, Mashtots Avenue (Yerevan) 23, 24, 34, 36, 37, 2019' }, // Paronyan 1
+  218664812: { ...bridge, design: 'arcade', floors: 5, height: 17, wall: 0xcb9c78, trim: 0xa5826a, source: 'Commons, Mashtots Avenue (Yerevan) 36, 38, 2019' }, // 4
+  133142437: { ...bridge, design: 'arcade', floors: 5, wall: 0xcc9d79, trim: 0xa6836b, source: 'Commons, Mashtots Avenue (Yerevan) 38, left edge, 2019' }, // Lusavorich 17
+  1009503964: { ...bridge, design: 'attic', floors: 5, height: 17.4, wall: 0xc4967a, trim: 0xa57f69, source: 'the same group as Paronyan 1, Commons, Mashtots Avenue (Yerevan) 23, colour only' }, // 1
+  218664810: { ...bridge, design: 'terrace', floors: 5, height: 17.4, wall: 0xc99d7e, trim: 0xad866d, source: 'the same group as number 4, look of the street' }, // 2
   218664820: { ...bridge, design: 'grooves', floors: 6, wall: 0xcfa27c, trim: 0xb58a68, source: 'look of the street' }, // 2A
   218635811: { type: 'stalin', design: 'grooves', floors: 4, height: 15.6, wall: 0xbb9c8b, trim: 0x9f8374, base: 0x82726a, source: 'Commons, Mashtots Avenue (Yerevan) 29, 33, 2019, the hollow corner; the long front follows the look of the street' }, // 3
   474450621: { type: 'stalin', design: 'late', floors: 5, wall: 0xa27f72, trim: 0x8a6a5f, base: 0x6e5a52, source: 'Commons, Mashtots Avenue (Yerevan) 03, 35, 39, 2019' }, // Lusavorich 12

@@ -683,9 +683,11 @@ function gasLine(c, list) {
 // End walls are closed, with one column of windows or none.
 function end(c) {
   const { f, plan, w, floors, ground } = c
-  // One house in five has a blank gable, but not where the street sees it.
+  // One house in five has a blank gable, but not where the street sees it. A wide
+  // one lights the corner rooms: bare, it would stand as an empty box in the view.
   const n = plan.own % 5
-  const list = n === 0 && !c.side && !roadAhead(f.X, f.Z, f.sin, f.cos) ? [] : n === 0 && w > 12 ? [-w * 0.24, w * 0.2] : n < 4 || w < 10 ? [plan.own & 64 ? w * 0.22 : 0] : [-w * 0.26, w * 0.26]
+  const shown = n || c.side || roadAhead(f.X, f.Z, f.sin, f.cos)
+  const list = !shown ? (w < 12.5 ? [] : [w * 0.2]) : n === 0 && w > 12 ? [-w * 0.24, w * 0.2] : n < 4 || w < 10 ? [plan.own & 64 ? w * 0.22 : 0] : [-w * 0.26, w * 0.26]
   for (const [i, at] of list.entries()) {
     const x = plan.kind ? at : snap(w, at)
     windows(c, x, 3, i, { w: plan.name === 'gallery' ? 1.1 : 1.35 })

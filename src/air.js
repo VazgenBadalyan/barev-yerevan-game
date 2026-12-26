@@ -23,14 +23,14 @@ const zenith = triple(),
 // Colours measured in photos of Yerevan, see ideas/run/notes/air.md.
 const rgb = (hex) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]
 const hours = {
-  morning: { zenith: 0x3a6db4, middle: 0x72a4d6, haze: 0xc6cdd4, glow: [0.2, 0.11, 0.0], disc: [0.5, 0.4, 0.26], mood: [0, 1, 0.42] },
-  noon: { zenith: 0x215bab, middle: 0x4b8bd0, haze: 0xadc8e0, glow: [0.1, 0.07, 0.03], disc: [0.4, 0.38, 0.33], mood: [0, 1, 0.34] },
-  afternoon: { zenith: 0x2b66b2, middle: 0x5c97d4, haze: 0xb4c8da, glow: [0.17, 0.11, 0.03], disc: [0.46, 0.4, 0.28], mood: [0, 1, 0.4] },
-  low: { zenith: 0x2a5597, middle: 0x7396bd, haze: 0xc3b7ab, glow: [0.36, 0.16, -0.1], disc: [0.5, 0.33, 0.13], mood: [0, 0.98, 0.5] },
+  morning: { zenith: 0x3f79be, middle: 0x8fb8dc, haze: 0xd6d6d2, glow: [0.2, 0.11, 0.0], disc: [0.5, 0.4, 0.26], mood: [0, 1, 0.42] },
+  noon: { zenith: 0x2a69bd, middle: 0x7badde, haze: 0xccd5da, glow: [0.1, 0.07, 0.03], disc: [0.4, 0.38, 0.33], mood: [0, 1, 0.34] },
+  afternoon: { zenith: 0x3270be, middle: 0x86b4dd, haze: 0xd2d6d5, glow: [0.17, 0.11, 0.03], disc: [0.46, 0.4, 0.28], mood: [0, 1, 0.4] },
+  low: { zenith: 0x35639f, middle: 0x8ba6c2, haze: 0xd0c0ac, glow: [0.36, 0.16, -0.1], disc: [0.5, 0.33, 0.13], mood: [0, 0.98, 0.5] },
   sunset: { zenith: 0x263f73, middle: 0x716f8f, haze: 0x98808b, glow: [0.72, 0.24, -0.22], disc: [0.42, 0.2, 0.05], mood: [0, 0.72, 0.52] },
   dusk: { zenith: 0x111d40, middle: 0x2e3a60, haze: 0x494a63, glow: [0.7, 0.22, -0.08], disc: [0.1, 0.04, 0.02], mood: [0.45, 0.24, 0.45] },
   night: { zenith: 0x060b1a, middle: 0x101a33, haze: 0x26304a, glow: [0.12, 0.1, 0.06], disc: [0.12, 0.13, 0.15], mood: [1, 0.12, 0.34] },
-  winter: { zenith: 0x5c83b0, middle: 0x93b0cd, haze: 0xcfdbe8, glow: [0.1, 0.07, 0.02], disc: [0.34, 0.31, 0.26], mood: [0, 0.98, 0.62] },
+  winter: { zenith: 0x5f86b2, middle: 0x9fb8d0, haze: 0xd6dde4, glow: [0.1, 0.07, 0.02], disc: [0.34, 0.31, 0.26], mood: [0, 0.98, 0.62] },
   winterNight: { zenith: 0x111a30, middle: 0x22304d, haze: 0x45557a, glow: [0.08, 0.06, 0.04], disc: [0.1, 0.11, 0.13], mood: [0.7, 0.2, 0.55] },
 }
 for (const h of Object.values(hours)) for (const key of ['zenith', 'middle', 'haze']) h[key] = rgb(h[key])
@@ -84,7 +84,9 @@ export const skyGLSL = `
     float h=max(d.y,0.), s=max(dot(d,airSun),0.);
     float below=pow(max(dot(normalize(d.xz+vec2(1e-5)),normalize(airSun.xz+vec2(1e-5))),0.),5.)*(1.-.6*airSun.y);
     vec3 haze=airHaze*(1.+airGlow*below);
-    vec3 color=mix(mix(haze,skyMiddle,1.-exp(-h*7.5)),skyZenith,1.-exp(-h*h*2.7));
+    // Pale far up, deep blue only overhead. Dust makes it paler below the sun.
+    vec3 color=mix(mix(haze,skyMiddle,1.-exp(-h*4.8)),skyZenith,1.-exp(-h*h*1.9));
+    color=mix(color,skyMiddle,.24*s*s*s*s);
     float round=s*s*s; round*=round;
     // Thin high clouds in long streaks. They end before the horizon.
     vec2 p=d.xz/(h+.34);
@@ -140,8 +142,8 @@ function dome(ground) {
             ? `// What the lower half of the sky light comes from: streets and walls in the sun.
         color=pow(max(color,0.),vec3(2.2))*1.12;
         // The eye gets used to the blue of the sky. A lens sees shade far bluer.
-        color=mix(color,vec3(dot(color,vec3(.25,.6,.15))),.52);
-        vec3 street=vec3(.30,.255,.205)*(.10+.9*max(airSun.y,.12)*step(.001,1.-skyMood.x))*(1.-.86*skyMood.x);
+        color=mix(color,vec3(dot(color,vec3(.25,.6,.15))),.66);
+        vec3 street=vec3(.36,.31,.25)*(.10+.9*max(airSun.y,.12)*step(.001,1.-skyMood.x))*(1.-.86*skyMood.x);
         color=mix(color,street,smoothstep(.02,-.12,d.y));
         gl_FragColor=vec4(color,1.);`
             : `float s=dot(d,airSun);

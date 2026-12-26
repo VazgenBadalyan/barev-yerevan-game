@@ -58,6 +58,33 @@ export function quarry(tint) {
   return seen
 }
 
+// Mouldings, frames and carved strips in front of those walls. They may be stronger
+// than the wall, but orange as from a paint pot they make a stone house a toy. Reds,
+// yellows and dark wood stay: awnings, signs, brass and doors have the same boxes.
+const frames = new Map([[0xbb7e4b, 0xbb7e4b]])
+export function moulding(tint) {
+  if (typeof tint !== 'number') return tint
+  let seen = frames.get(tint)
+  if (seen !== undefined) return seen
+  const r = tint >> 16,
+    g = (tint >> 8) & 255,
+    b = tint & 255,
+    span = r - b,
+    turn = (g - b) / span
+  seen = tint
+  if (r >= g && g > b && turn > 0.12 && turn < 0.62 && r > 128 && span > 0.3 * r) {
+    // Between dark wood and stone in the sun the rule comes in little by little.
+    const part = Math.min(1, (r - 128) / 26),
+      strength = span / r - (span / r - 0.3) * 0.78 * part,
+      base = r * (1 - strength),
+      hue = turn + 0.06 * part
+    seen = (r << 16) | (Math.round(base + hue * (r - base)) << 8) | Math.round(base)
+  }
+  frames.set(tint, seen)
+  frames.set(seen, seen)
+  return seen
+}
+
 export function cityTint(building, style, type) {
   const { id, pts, profile: p } = building
   // Private houses and blocks of flats have a plan of their own. Near walls and

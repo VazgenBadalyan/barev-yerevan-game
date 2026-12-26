@@ -9,6 +9,8 @@ export const watered = [
   [-6508, 3297, 32, true], [-6546, 3270, 30, true], [-6590, 3228, 34, true],
   // The slope between Mother Armenia and the road below her.
   [-5236, 1938, 46, false], [-5276, 1962, 34, false], [-5196, 1948, 26, false],
+  // The lawns round David of Sassoun, before the railway station.
+  [-6454, 6302, 62, true],
   // The field in front of the round hall of the memorial museum.
   [-8222, 3000, 42, false], [-8262, 3004, 34, false], [-8186, 2990, 30, false],
 ]

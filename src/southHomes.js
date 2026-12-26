@@ -51,7 +51,7 @@ export function southFace(plan, primary, w) {
 // The lower lanes have stone plinths, small windows, corrugated or paneled
 // yard gates, exposed pipes and planted trellises instead of rows of shops.
 export function yardFront(q, w, h, stores, t) {
-  const { panel, block, strip, sash, door, bar, boxOfFlowers, canopy } = t
+  const { panel, block, strip, sash, door, bar, boxOfFlowers, canopy, quad } = t
   const { bays: n, primary, id, doorBay, wall } = q
   const industrial = q.style === 'workshop'
   const step = h / Math.max(1, Math.min(q.floors, Math.floor(h / 2.74)))
@@ -118,20 +118,25 @@ export function yardFront(q, w, h, stores, t) {
   const a = (doorBay < n * 0.5 ? 1 : -1) * (w / 2 - 1.778)
   const height = Math.min(3.184, step - 0.125)
   block(iron, a, height, 0.781, 3.351, 0.104, 0.077)
-  for (let k = -4; k <= 4; k++) {
-    block(iron, a + k * 0.387, height + 0.021, 0.388, 0.054, 0.085, 0.924)
-    for (let v = 0; v < 3; v++) {
-      const seed = id + v * 3 + k * 5
-      block(
-        [0x556328, 0x35491a, 0x636d29][seed % 3],
-        a + k * 0.355 + 0.14 * Math.sin(seed),
-        height + 0.113 * Math.sin(seed * 0.191),
-        0.36 + v * 0.266,
-        0.483,
-        0.145 + (seed % 4) * 0.043,
-        0.358,
-        0.36 * Math.sin(k + v),
-      )
-    }
+  for (let k = -4; k <= 4; k += 2) block(iron, a + k * 0.387, height + 0.021, 0.388, 0.045, 0.06, 0.924)
+  // A vine on the iron: leaves of a hand's breadth lie on the bars and hang over the front edge.
+  const greens = [0x556328, 0x45591f, 0x636d29, 0x718337, 0x3d4f1e]
+  const stir = (k) => {
+    const v = Math.sin((k + (id % 97)) * 91.7) * 43758.5453
+    return v - Math.floor(v)
+  }
+  for (let k = 0; k < 132; k++) {
+    const hangs = k % 3 > 0,
+      u = a + (stir(k) - 0.5) * 3.5,
+      r = 0.065 + 0.055 * stir(k + 200),
+      out = hangs ? 0.8 + 0.12 * stir(k + 400) : 0.05 + 0.8 * stir(k + 400),
+      // The hanging part ends in tongues.
+      top = height + (hangs ? 0.1 - (0.18 + 0.5 * (0.5 + 0.5 * Math.sin(u * 3.1 + id)) ** 2) * stir(k + 600) : 0.08 + 0.06 * stir(k + 600)),
+      turn = (stir(k + 800) - 0.5) * 1.1,
+      c = Math.cos(turn) * r,
+      s = Math.sin(turn) * r,
+      back = hangs ? 0.35 : k % 2 ? 0.95 : -0.95 // a leaf on the bars lies nearly flat, half of them show to the street below
+    const at = (x, y) => [u + x, top + y * (hangs ? 1 : 0.4), out - y * back]
+    quad([at(-s, -c * 1.5), at(c, 0.3 * c - s), at(s * 0.6, c * 0.8), at(-c, 0.3 * c + s)], 21, greens[Math.floor(stir(k + 900) * 5)], null, 0.8 + 0.35 * stir(k + 950))
   }
 }

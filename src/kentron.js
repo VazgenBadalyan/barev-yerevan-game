@@ -71,6 +71,7 @@ import { paintWatered } from './watered.js'
 import { assign, gardenTrees as fruitTrees, lowPlants, paving as hardGround, wildPlants, streetRows } from './treePlan.js'
 import { davtashen } from './davtashenPlan.js'
 import { inGorge, raisedRoad, landing, slope as factorySlope } from './gorgePlan.js'
+import { touchesReach, dryPieces } from './hrazdanReach.js'
 import { gardenStone } from './shahumyan.js'
 import { metroPaving } from './metroFountain.js'
 import { libraryId } from './metroCourt.js'
@@ -89,7 +90,7 @@ import { curbDetails } from './curbSites.js'
 import { yardLife } from './yardLife.js'
 import { openTrees } from './openLandTrees.js'
 import { paintLand } from './openLand.js'
-import { openSurface } from './openLandMap.js'
+import { landUse, openSurface } from './openLandMap.js'
 import { designed as builtByHand } from './yardPlan.js'
 import { kerbside, lampPost, lampRow, lightHeads, poolOf, streetThings, tilePoles, tileWires, visited } from './streetFurniture.js'
 import { streetFurniture } from './streetFurnitureDraw.js'
@@ -112,7 +113,7 @@ import { furnish, isTaken, livingDoors, livingTrees, pavedByHand, paveLiving, sh
 import { yard, inCourt, neighbourCourt, hill, arcadeBlock, onSteps } from './sites.js'
 import { streetArt } from './streetArt.js'
 import { swanLake } from './swanLake.js'
-import { lakeLawn, wingWalks } from './sightcentreReserve.js'
+import { alley, approaches, forumLamps, lakeLawn, offAlley, parades, wingWalks } from './sightcentreReserve.js'
 import { avenueCoords, northBuildings } from './northPlan.js'
 import { northernFacades } from './northBuildings.js'
 import { paveNorth, northCrossings, promenadeStreet } from './northStreet.js'
@@ -160,6 +161,13 @@ function trace(c, pts, closed = false) {
 }
 // Same seams across neighbouring tiles. Follow each stretch of the
 // mapped road, including its bends. Keep the repairs off the footway.
+// The wide footways between family houses are lanes of old asphalt, not squares with slabs.
+function villageLane(f) {
+  if (f.type !== 'path' || f.w < 6.5) return false
+  const sum = [0, 0]
+  for (const p of f.pts) landUse(streets, p.x, p.z).forEach((v, k) => k < 2 && (sum[k] += v / f.pts.length))
+  return sum[0] > 0.6 && sum[1] < 0.75
+}
 function laneRepairs(c, pts) {
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1],
@@ -276,11 +284,30 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       }
     // Beside the large streets of the centre the ground is paved or planted.
     const stones = aprons(network)
-    for (const { key, pts } of stones) {
+    const lay = (list) => {
+      for (const { key, pts } of list) {
+        trace(c, pts, true)
+        c.fillStyle = key
+        c.fill()
+      }
+    }
+    lay(stones.filter((q) => q.key === keys.lawn))
+    const blocks = items.filter((b) => b.type === 'block')
+    c.fillStyle = keys.lawn
+    for (const pts of lawns(blocks, network)) {
       trace(c, pts, true)
-      c.fillStyle = key
       c.fill()
     }
+    // A strip of concrete keeps the rain away from the foot of a house. The paving of a
+    // street comes later and reaches the wall: a grey rim beside the slabs looked torn.
+    c.fillStyle = c.strokeStyle = keys.footway
+    c.lineWidth = 2.1
+    for (const b of blocks) {
+      trace(c, b.pts, true)
+      c.fill()
+      c.stroke()
+    }
+    lay(stones.filter((q) => q.key !== keys.lawn))
     const shore = () => {
       if (!streets.lake?.length) return
       trace(c, streets.lake, true)
@@ -289,12 +316,6 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.stroke()
     }
     shore()
-    const blocks = items.filter((b) => b.type === 'block')
-    c.fillStyle = keys.lawn
-    for (const pts of lawns(blocks, network)) {
-      trace(c, pts, true)
-      c.fill()
-    }
     // Footways reach from the kerb to the houses that stand at the street.
     // The special squares and gardens are painted over them further below.
     for (const f of network) {
@@ -307,23 +328,11 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     }
     const fronts = forecourts(blocks, network, items.filter((f) => f.type === 'path'))
     stones.push(...fronts)
-    for (const { key, pts } of fronts) {
-      trace(c, pts, true)
-      c.fillStyle = key
-      c.fill()
-    }
+    lay(fronts)
     c.fillStyle = keys.basalt
     for (const pts of wingWalks) {
       trace(c, pts, true)
       c.fill()
-    }
-    // A strip of concrete keeps the rain away from the foot of a house.
-    c.fillStyle = c.strokeStyle = keys.footway
-    c.lineWidth = 2.1
-    for (const b of blocks) {
-      trace(c, b.pts, true)
-      c.fill()
-      c.stroke()
     }
     c.fillStyle = c.strokeStyle = '#beb7ad'
     c.save()
@@ -378,22 +387,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.restore()
     }
     // Approaches, garden walks and the paving of Charles Aznavour Square.
-    for (const [u, v, angle, width, depth] of [
-      [-486, -598, -2.984, 16, 120],
-      [-592.6, 374.55, -0.83, 5.43, 20.1],
-      [-205.5, -38.85, -0.82, 11.39, 16.5],
-      [-804.5, 625.35, -0.76, 7.5, 9.3],
-      [-541.85, -789.9, 0.169, 32.3, 36.2],
-      [-263.55, -694.75, 0.649, 22, 28],
-      [-174.25, -601.2, 0.975, 19, 23],
-      [-361, -676.3, -2.711, 9, 19],
-      [-164.08, -484.5, -2.17, 7.8, 15],
-      [-764.9, -749, -3.003, 28, 28],
-      [-896.2, -893.8, 0.087, 29, 24],
-      [356, 65, 1.57, 30, 54],
-      [501.75, -781.6, 0.768, 52, 53],
-      [-803, 785.4, Math.PI, 10, 66],
-    ]) {
+    for (const [u, v, angle, width, depth] of approaches) {
       c.save()
       c.translate(east + u, south + v)
       c.rotate(angle)
@@ -450,10 +444,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.restore()
     }
     // Forecourt of the Victory Park gateway and museum parade ground.
-    for (const [x, z, a, w, d] of [
-      [187, -1210, 2.2, 59, 53],
-      [824, -1128, 0.792, 66, 98],
-    ]) {
+    for (const [x, z, a, w, d] of parades) {
       c.save()
       c.translate(east + x, south + z)
       c.rotate(a)
@@ -465,9 +456,12 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     c.translate(hill.origin.x, hill.origin.z)
     c.rotate(hill.angle)
     c.fillStyle = '#b8afa3'
-    c.fillRect(-29, -5, 58, 201)
+    c.fillRect(-alley.half, alley.from, 2 * alley.half, alley.to - alley.from)
     c.fillStyle = '#aca298'
     for (let j = 0; j < 198; j += 4) c.fillRect(-28, j, 56, 0.12)
+    c.fillStyle = keys.lawn
+    for (const [a, b] of alley.beds)
+      for (const s of [-alley.lawn[1], alley.lawn[0]]) c.fillRect(s, a, alley.lawn[1] - alley.lawn[0], b - a)
     c.restore()
     if (yardTrees(x, z) === buzandTrees) buzandCourt(c, east, south)
     // The planting beds sit below the mapped paving and driveways.
@@ -484,11 +478,17 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     }
     for (const f of items)
       if (f.type === 'path' || f.type === 'driveway') {
-        trace(c, f.pts)
+        // The slabs of the alley below the Cascade are drawn already, its walks have no colour of their own.
+        // Nor does a path go down the bank and through the river: there is a footbridge.
+        const runs = f.type === 'path' ? offAlley(f.pts).flatMap((run) => dryPieces(run) ?? [run]) : [f.pts]
+        if (!runs.length) continue
         // Across the paved squares a path keeps the colour of their stone.
-        c.strokeStyle = f.type === 'driveway' ? keys.lane : station || decorative || Math.hypot(x + size / 2 + 6360, z + size / 2 - 3920) < size * 0.71 + 154 ? keys.basalt : north || special ? keys.concrete : designed ? '#c0b5a6' : f.w >= 5 ? keys.concrete : keys.footway
+        c.strokeStyle = f.type === 'driveway' ? keys.lane : station || decorative || Math.hypot(x + size / 2 + 6360, z + size / 2 - 3920) < size * 0.71 + 154 ? keys.basalt : north || special ? keys.concrete : designed ? '#c0b5a6' : villageLane(f) ? keys.lane : f.w >= 5 ? keys.concrete : keys.footway
         c.lineWidth = f.w
-        c.stroke()
+        for (const run of runs) {
+          trace(c, run)
+          c.stroke()
+        }
       }
     // Where a path crosses a pavement it has the same stones.
     for (const key of designed ? [] : new Set(stones.map((q) => q.key))) {
@@ -506,9 +506,11 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.strokeStyle = key
       for (const f of items) {
         if (f.type !== 'path') continue
-        trace(c, f.pts)
         c.lineWidth = f.w + 0.1
-        c.stroke()
+        for (const run of offAlley(f.pts)) {
+          trace(c, run)
+          c.stroke()
+        }
       }
       c.restore()
     }
@@ -646,13 +648,14 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.fillStyle = '#a5a19b'
       for (const u of [-9.68, 0, 9.68]) {
         c.fillRect(u - 2.39, 12, 4.78, 329)
-        c.fillStyle = '#96857c'
+        // Bands of darker stone. A red tone runs out into a smear on the canvas.
+        c.fillStyle = '#978d87'
         for (const k of [-1, 1]) c.fillRect(u + k * 2.25, 11, 0.18, 330)
         c.fillStyle = '#a5a19b'
       }
       for (const z of [39, 80.5, 119, 153, 191, 218.5, 248.5, 267.5, 297.5, 325]) {
         c.fillRect(-28, z - 1.64, 52, 3.28)
-        c.fillStyle = '#a58578'
+        c.fillStyle = '#978d87'
         for (const side of [-1, 1]) c.fillRect(-18.67, z + side * 1.716, 37.34, 0.292)
         c.fillStyle = '#a5a19b'
       }
@@ -918,6 +921,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       : byCourt
         ? 144
         : z < 2820 ||
+            touchesReach(x + size / 2, z + size / 2, size / 2) ||
             nearHill(x + size / 2, z + size / 2, size / 2) ||
             touchesNork(x + size / 2, z + size / 2, size / 2) ||
             touchesNoragyugh(x + size / 2, z + size / 2, size / 2) ||
@@ -1341,6 +1345,11 @@ function treesAndLights(i, j, group, poles) {
     if (!openSite(p.x, p.z) || poles.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 12)) continue
     const post = { kind: 'double', street: '', along: 0, ...p }
     poles.push({ x: p.x, z: p.z, post })
+    positions.push(post)
+  }
+  for (const post of forumLamps) {
+    if (!owns(post.x, post.z)) continue
+    poles.push({ x: post.x, z: post.z, post })
     positions.push(post)
   }
   function place(x, z, h, kind, source = 'street') {

@@ -183,7 +183,8 @@ test('Halls and small houses are not taken for blocks of flats', () => {
   for (const [b, s, t] of houses) {
     if (t !== 'soviet') continue
     assert.ok(s.floors > 2, String(b.id))
-    if (s.floors <= 8) assert.ok(!isHall(b.profile.use), String(b.id))
+    // A fact may give a hall the ribbon windows of an office, never flats with balconies.
+    if (s.floors <= 8 && b.fact?.design !== 'ribbon') assert.ok(!isHall(b.profile.use), String(b.id))
   }
 })
 

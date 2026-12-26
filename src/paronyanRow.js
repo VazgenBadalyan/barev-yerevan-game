@@ -248,19 +248,20 @@ function works(b, k, f, w, h, g) {
     tier = h / 12
   const concrete = 0xd6cabc
   row(n, w, (x, i) => {
-    band(f, x, h * 0.5, 0.064, dx - 0.186, h - 0.19, i % 3 ? 0x393733 : 0x51483f)
+    // One looks into raw rooms: grey blocks at the back, the pale underside of the slab
+    // above, here and there a column. One dark sheet from top to bottom read as black holes.
+    for (let j = 0; j < 12; j++) {
+      const lo = j * tier,
+        deep = (i * 7 + j * 5) % 11
+      f.panel(x, lo, lo + tier - 0.62, 0.064, dx - 0.186, deep < 4 ? 0x7c746a : deep < 8 ? 0x6a635b : 0x5b554f, 21, 0.72)
+      f.panel(x, lo + tier - 0.62, lo + tier - 0.1, 0.07, dx - 0.186, 0xa39a8e, 21, 0.8)
+      if (deep % 3 === 1) band(f, x + dx * (0.24 - deep * 0.045), lo + tier * 0.4, 0.09, 0.34, tier * 0.8, 0x968d82)
+    }
     const pier = i % 7 === 0 || i % 7 === 3
-    ledge(
-      f,
-      x - dx * 0.5 + 0.16,
-      h * 0.5,
-      pier ? 0.823 : 0.413,
-      pier ? 0.762 : 0.338,
-      h,
-      pier ? 0.795 : 0.395,
-      concrete,
-      27.2,
-    )
+    // The piers stand behind the boards along the pavement.
+    const px = x - dx * 0.5 + 0.16,
+      foot = g(px) + 2.3
+    ledge(f, px, (h + foot) * 0.5, pier ? 0.823 : 0.413, pier ? 0.762 : 0.338, h - foot, pier ? 0.795 : 0.395, concrete, 27.2)
     if (pier || i % 8 === 4) f.panel(x, 3.123, h, 0.116, dx * 0.82, 0x9c9488, 1)
     if ((i * 5 + 3) % 13 < 5) {
       const lo = tier * ((i % 4) + 1.24)

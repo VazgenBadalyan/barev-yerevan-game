@@ -12,7 +12,7 @@ const lamps = new Set(['avenue', 'double', 'trolley', 'single', 'classic', 'crow
 export const plainFrom = 82
 const reach = {
   avenue: 330, double: 330, trolley: 330, crown: 330, single: 280, classic: 230, wood: 260, concrete: 260, globe: 170, disc: 190,
-  shelter: 170, board0: 300, board1: 300, press: 170, flowerKiosk: 170, coffee: 120, parasol: 120, container: 100, bed: 95,
+  shelter: 170, board0: 300, board1: 300, board2: 300, board3: 300, press: 170, flowerKiosk: 170, coffee: 120, parasol: 120, container: 100, bed: 95,
   poster0: 115, poster1: 115, poster2: 115, poster3: 115, posterOld0: 115, posterOld1: 115,
   crossingSign: 95, mainSign: 95, nostopSign: 90, parkingSign: 90, speedSign: 100, stopPole: 100, signal: 130, barrier: 210,
 }
@@ -288,6 +288,57 @@ const pictures = {
     c.fillStyle = '#4b2a28'
     c.fillRect(0, h * 0.36, w, h * 0.3)
     text(c, 'ՎԱՐԴԱԳՈՒՅՆ ՔԱՂԱՔ', w / 2, h * 0.515, 34, '#fbe9d8', w * 0.9)
+  },
+  // A carpet: borders, stepped medallions, small stars between them.
+  board2(c, w, h) {
+    c.fillStyle = '#7c1f26'
+    c.fillRect(0, 0, w, h)
+    for (const [d, tone] of [[8, '#20304f'], [18, '#d9b782'], [22, '#7c1f26']]) {
+      c.fillStyle = tone
+      c.fillRect(d, d, w - 2 * d, h - 2 * d)
+    }
+    for (let k = 0; k < 24; k++) {
+      c.fillStyle = k % 2 ? '#d9b782' : '#a8433a'
+      for (const y of [10, h - 16]) c.fillRect(12 + (k * (w - 24)) / 24, y, 8, 6)
+    }
+    for (const [k, x] of [0.19, 0.5, 0.81].entries())
+      for (const [r, tone] of [[50, '#d9b782'], [44, k === 1 ? '#20304f' : '#38533f'], [30, '#d9b782'], [25, '#a8433a'], [11, '#f0dfba']]) {
+        c.fillStyle = tone
+        for (let j = 0; j < 6; j++) {
+          const half = r * (1 - j / 6)
+          c.fillRect(x * w - half, h * 0.42 - (r * (j + 1)) / 6, half * 2, (r * (j + 1)) / 3)
+        }
+      }
+    for (const x of [0.345, 0.655])
+      for (const y of [0.24, 0.6]) {
+        c.fillStyle = '#e8cf9d'
+        c.fillRect(x * w - 7, y * h - 2, 14, 4)
+        c.fillRect(x * w - 2, y * h - 7, 4, 14)
+      }
+    c.fillStyle = '#20304f'
+    c.fillRect(24, h * 0.72, w - 48, h * 0.16)
+    text(c, 'ԵՐԵՎԱՆ', w / 2, h * 0.805, 25, '#f0dfba', w * 0.76)
+  },
+  board3(c, w, h) {
+    const g = c.createLinearGradient(0, 0, w, h)
+    g.addColorStop(0, '#f6e7c3')
+    g.addColorStop(1, '#eec987')
+    c.fillStyle = g
+    c.fillRect(0, 0, w, h)
+    c.strokeStyle = '#6b4a2e'
+    c.lineWidth = 5
+    c.beginPath()
+    c.moveTo(w, h * 0.1)
+    c.quadraticCurveTo(w * 0.78, h * 0.12, w * 0.5, h * 0.3)
+    c.stroke()
+    for (const [x, y, a] of [[0.56, 0.2, 0.5], [0.66, 0.12, -0.4], [0.79, 0.27, 0.7], [0.9, 0.2, 0.2], [0.97, 0.34, 0.9]]) {
+      c.fillStyle = a > 0.4 ? '#5d7f3a' : '#7b9a45'
+      c.beginPath()
+      c.ellipse(x * w, y * h, 21, 11, a, 0, 7)
+      c.fill()
+    }
+    for (const [x, y, r] of [[0.61, 0.47, 0.085], [0.77, 0.55, 0.095], [0.92, 0.5, 0.08]]) fruit(c, x * w, y * h, r * w, '#dc7a22', '#ffc45e')
+    text(c, 'ԾԻՐԱՆ', w * 0.27, h * 0.52, 50, '#a8481c', w * 0.44)
   },
   coffee(c, w, h) {
     c.fillStyle = '#a92a28'

@@ -28,9 +28,17 @@ export function arch(f, x, spring, r, rise, z, depth, band, tint, cap = 0) {
       f.quad([d, [d[0], cap, z], [c[0], cap, z], c], 22, tint)
       f.quad([e, g, [g[0], cap, z - depth], [e[0], cap, z - depth]], 22, 0x946f59)
     } else {
-      f.quad([[a[0], spring - 0.009, z], a, b, [b[0], spring - 0.009, z]], 21, 0x3c4244)
+      // The light of a window, not a black half round: from the street it was a hole.
+      const at = ([px, py]) => [0.06 + (0.88 * (px - x + r)) / (2 * r), 0.6 + (0.34 * (py - spring)) / rise],
+        low = [a[0], spring - 0.009, z],
+        next = [b[0], spring - 0.009, z]
+      f.quad([low, a, b, next], 8, 0x9eacb6, [low, a, b, next].map(at), 0.81)
     }
   }
+  if (cap || rise < 0.7) return
+  // Glazing bars: one upright and one across at the springing.
+  f.panel(x, spring, spring + rise - 0.02, z + 0.014, 0.055, cream, 21)
+  f.panel(x, spring - 0.03, spring + 0.035, z + 0.016, 2 * r - 0.03, cream, 21)
 }
 export function sash(f, x, y, width, height, z, frame, glazing, kind = 7) {
   f.panel(x, y - 0.066, y + height + 0.08, z, width + 0.164, shadow, 21)

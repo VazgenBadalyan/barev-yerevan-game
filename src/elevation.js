@@ -6,6 +6,7 @@ import nork from './norkGrade.json' with { type: 'json' }
 import ridge from './noragyughGrade.json' with { type: 'json' }
 import { courtBounds, cathedralGrade } from './cathedralPlan.js'
 import { inGorge, gorgeHeight, onVictory } from './gorgePlan.js'
+import { nearReach, cutReach, onReachBridge, deckRise } from './hrazdanReach.js'
 import { terraceRelief } from './paronyanPlan.js'
 import baseKond from './kondHeight.json' with { type: 'json' }
 const kond = terraceRelief(baseKond)
@@ -106,7 +107,7 @@ for (let j = 100; j <= 149; j++) {
 
 // Smoothed Skadi elevation samples on a 12 m grid. Return the downhill
 // components, in metres per metre, for the four independent suspension probes.
-export function elevation(x, z, wheel) {
+function land(x, z, wheel) {
   if (courtBounds(x, z)) return cathedralGrade(x, z, wheel)
   if (inGorge(x, z)) return gorgeHeight(x, z, wheel)
   if (touchesKond(x, z)) return gridFloor(x, z, wheel, kond, west, north)
@@ -170,6 +171,18 @@ export function elevation(x, z, wheel) {
     wheel,
   )
 }
+// The piece of the Hrazdan that the map leaves out is cut into all of that.
+export function elevation(x, z, wheel) {
+  const y = land(x, z, wheel)
+  if (!nearReach(x, z)) return y
+  const cut = cutReach(y, x, z)
+  if (wheel && cut !== y) {
+    const at = (u, v) => cutReach(land(u, v), u, v)
+    wheel.gradeX = at(x - 0.5, z) - at(x + 0.5, z)
+    wheel.grade = at(x, z - 0.5) - at(x, z + 0.5)
+  }
+  return cut
+}
 export function alignToRoad(car) {
   const { x, z } = car.pos,
     yaw = car.group.rotation.y
@@ -203,6 +216,10 @@ export function streetFloor(x, z, wheel, y = Infinity) {
   if (y > -3.55 && onVictory(x, z)) {
     if (wheel) wheel.grade = wheel.gradeX = 0
     return 0
+  }
+  if (y > -1.2 && onReachBridge(x, z)) {
+    if (wheel) wheel.grade = wheel.gradeX = 0
+    return deckRise
   }
   const top = elevation(x, z, wheel)
   if (Math.abs(x - lambada.x) > 80 || Math.abs(z - lambada.z) > 99) return top

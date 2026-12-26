@@ -243,17 +243,24 @@ const draw = {
   apricot: (c, r) => spray(c, r, { shape: 'mulberry', size: 14, count: 260, hue: 92, sat: 26, light: 32, side: 10 }),
   fruit: (c, r) => {
     spray(c, r, { shape: 'mulberry', size: 14, count: 250, hue: 92, sat: 26, light: 32, side: 10 })
-    for (let i = 0; i < 9; i++) {
+    // Fruit of 4 cm in pairs and single, partly behind a leaf. As large discs they
+    // looked like coins hung into the tree.
+    for (let i = 0; i < 11; i++) {
       const x = r(48, S - 48),
         y = r(50, S - 60)
-      c.fillStyle = colour(34, 82, 55)
-      c.beginPath()
-      c.arc(x, y, 7.4, 0, TAU)
-      c.fill()
-      c.fillStyle = colour(20, 78, 54)
-      c.beginPath()
-      c.arc(x + 2, y + 2, 4.6, 0, TAU)
-      c.fill()
+      for (let k = 0; k < (i % 3 ? 1 : 2); k++) {
+        const u = x + k * 8,
+          v = y + k * 3
+        c.fillStyle = colour(33, 70, 50)
+        c.beginPath()
+        c.arc(u, v, 4.3, 0, TAU)
+        c.fill()
+        c.fillStyle = colour(39, 74, 60)
+        c.beginPath()
+        c.arc(u - 1.2, v - 1.3, 2.3, 0, TAU)
+        c.fill()
+      }
+      leaf(c, 'mulberry', x + r(-7, 7), y - 6, 13, r(0, TAU), 92, 26, 33)
     }
   },
   box: (c, r) => {

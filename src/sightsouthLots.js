@@ -203,6 +203,16 @@ function layout(net, { pts, rings = [pts], mapped }) {
         if (gap > 6.4) strips.push([b.v - b.h - (gap - 5.2) / 2, gap - 5.4, lo, hi])
       } else if (gap > 1.2) strips.push([(a.v + a.h + b.v - b.h) / 2, gap - 0.3, lo, hi])
     }
+    // Often the map knows one lane of a wide field. The field goes on beyond the
+    // outer lanes: a row back to back with the first, an aisle, two rows more.
+    const outer = [list[0], list.at(-1)]
+    for (const [s, edge, v] of [[-1, v0, outer[0].v - outer[0].h - 2.6], [1, v1, outer[1].v + outer[1].h + 2.6]])
+      for (let r = v + s * 5.1, n = 1; (edge - r) * s > (n % 2 ? 8 : 2.3); n++) {
+        rows.push([r, u0, u1])
+        r += s * (n % 2 ? 11.2 : 5.1)
+      }
+    // More places, hardly more cars.
+    if (rows.some((q) => q[1] === u0 && q[2] === u1)) lot.share *= 0.68
   } else if (wide < 5) rows.push([(v0 + v1) / 2, u0, u1, true])
   else if (wide < 16) {
     // One row, away from the street, and a second one where there is room.

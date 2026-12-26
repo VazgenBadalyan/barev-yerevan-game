@@ -4,7 +4,7 @@ import { detail, sortOut } from './frontCells.js'
 import { masonry } from './facadeMaterial.js'
 import { isStone, isWindow, layout, roofSheet, wallCode, windowCode } from './wallCode.js'
 import { FrontNotes } from './frontNotes.js'
-import { quarry } from './wallTints.js'
+import { moulding, quarry } from './wallTints.js'
 import { elevation } from './elevation.js'
 import * as T from 'three'
 import { PI, box, cyl, decal, mesh, smoothGraphics } from './engine.js'
@@ -138,10 +138,11 @@ class Front {
   }
   box(m, x, y, z, w, h, d, roll = 0, shadow = true) {
     const [X, Z] = this.point(x, z)
-    box(m, X, y, Z, w, h, d, null, 0, this.yaw, roll, shadow)
+    box(moulding(m), X, y, Z, w, h, d, null, 0, this.yaw, roll, shadow)
   }
   pillar(x, z, start, end, r, tint = 0xd7af91) {
     const [X, Z] = this.point(x, z)
+    tint = moulding(tint)
     cyl(tint, X, (start + end) / 2, Z, r, end - start)
     for (const [y, h, s] of [
       [start + 0.19, 0.38, 1.46],
@@ -176,7 +177,9 @@ class Front {
   }
   face(points, kind, tint, uv, shade = 1) {
     const b = this.b
-    linear(col, tint)
+    // 2 to 5 are carved strips, 41 is brick and keeps its red.
+    const base = Math.floor(kind)
+    linear(col, base < 6 || (isStone(base) && base !== 41) ? moulding(tint) : tint)
     if (b.indexed) {
       b.writer ??= acquireWriter()
       for (const i of corners) {
@@ -211,6 +214,8 @@ class Front {
         kind = Math.floor(kind) + 0.02 + 0.95 * this.chance(x, lo)
       }
     }
+    // Field stone is for the lanes: nobody built three floors and more of it.
+    if (kind >= 22 && kind < 23 && hi - lo > 8.6) kind += 10
     const base = Math.floor(kind)
     if (isStone(base) || isWindow(base)) return this.surface(l, r, lo, hi, z, tint, kind, shade)
     if (notes && kind === 21) notes.plain(this, l, r, lo, hi, z, tint, this.b.writer?.count ?? 0)
@@ -219,7 +224,7 @@ class Front {
     const repeat = kind >= 21 || (kind >= 6 && kind < 12) ? 1 : Math.max(1, Math.round(kind >= 12 ? wide / 1.25 : wide / 4))
     if (this.b.indexed) {
       this.b.writer ??= acquireWriter()
-      linear(col, tint)
+      linear(col, kind < 6 || kind === 21 ? moulding(tint) : tint)
       return this.b.writer.rectangle(this, l, r, lo, hi, z, kind, col, shade, repeat)
     }
     const uv =
