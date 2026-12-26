@@ -14,6 +14,7 @@ import { waterFX, blaster } from './waterKit.js'
 import { actionSound, impact, splashSound } from './sound.js'
 import { parks } from './city.js'
 import { postAt } from './posts.js'
+import { knockPerson, react, shoved, sparks } from './knocked.js'
 
 const lawn = (x, z) =>
   Math.abs(x) < 6.5 && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
@@ -85,11 +86,8 @@ function closest(v, point) {
 
 export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash) {
   const cars = garage.concat(fleet.map((v) => v.car))
-  const props = new Set(),
-    fx = []
-  const gold = flat(0xffb638),
-    white = flat(0xfff8d6)
-  const shard = new T.BoxGeometry(0.041, 0.041, 0.17)
+  const props = new Set()
+  const { effect, spark, tick: tickSparks } = sparks(scene)
   const water = waterFX(scene)
   // One removable sprayer for the current car. Its swivel and nozzle
   // follow the roof when the suspension pitches or the car takes a jump.
@@ -114,20 +112,6 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     cooldown = 0,
     impacts = 0,
     hitTime = 0
-  function effect(g, m, at, life, velocity) {
-    const item = mesh(g, m, at.x, at.y, at.z, false)
-    fx.push({ item, life, time: life, velocity })
-    return item
-  }
-  function spark(at, force = 1) {
-    for (let i = 0; i < Math.ceil(8 * force); i++) {
-      const v = V(Math.random() - 0.5, Math.random() * 0.72, Math.random() - 0.5).multiplyScalar(
-        4 + force * 2,
-      )
-      const item = effect(shard, i % 3 === 0 ? white : gold, at, 0.19 + Math.random() * 0.28, v)
-      item.quaternion.setFromUnitVectors(V(0, 0, 1), v.clone().normalize())
-    }
-  }
   function crash(at, speed) {
     if (speed < 1.25 || cooldown > 0) return
     const amount = clamp(speed / 16, 0.24, 1.2)
@@ -178,65 +162,15 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     }
   }
 
-  function knockPerson(actor, dir, force) {
-    if (actor.hit && actor.hit.time < (force > 6 ? 0.22 : 0.32)) return
-    const { body } = actor
-    const home = actor.hit?.home || body.pos.clone()
-    const velocity = dir
-      .clone()
-      .setY(0)
-      .normalize()
-      .multiplyScalar(clamp(force, 3.7, 14))
-    actor.hit = { time: 0, home, angle: actor.hit?.angle ?? body.group.rotation.y, velocity, force }
-    body.group.rotation.y = Math.atan2(-velocity.x, -velocity.z)
-  }
-  function react(actor, dt) {
-    const { hit: h, body } = actor
-    const t = (h.time += dt),
-      p = body.pos,
-      v = h.velocity
-    const heavy = h.force > 6
-    const rest = heavy ? 1.72 : 0.71
-    const fall = ease(t / (heavy ? 0.36 : 0.21)) * (1 - ease((t - rest) / 0.67))
-    if (t < rest + 0.67) {
-      const x = p.x + v.x * dt,
-        z = p.z + v.z * dt,
-        y = ground(x, z, p.y)
-      if (
-        onMap(x, z, 0.18) &&
-        (!inCentre(x) || !streets.contact(x, z, 0.2, y)) &&
-        Math.abs(y - ground(p.x, p.z, p.y)) < 0.55 &&
-        !obstacles.some((o) => !o.down && near(x, z, o, 0.19) && overlapsHeight(o, y))
-      ) {
-        p.set(x, y, z)
-      } else v.set(0, 0, 0)
-      v.multiplyScalar(Math.exp(-dt * 3.8))
-      body.obj.rotation.x = -fall * (heavy ? 1.49 : 0.59)
-      body.obj.rotation.z = fall * 0.15
-      body.obj.position.y =
-        fall * (heavy ? 0.24 : 0.02) + Math.sin(Math.min(1, t / 0.56) * PI) * (heavy ? 0.69 : 0.13)
-      body.move(dt, 0)
-      for (const side of ['L', 'R']) {
-        body.bones['UpperArm_' + side]?.rotateX(-fall * 0.94)
-        body.bones['LowerArm_' + side]?.rotateX(-fall * 0.61)
-        body.bones['LowerLeg_' + side]?.rotateX(fall * 0.41)
-      }
-    } else {
-      body.obj.rotation.x = body.obj.rotation.z = body.obj.position.y = 0
-      const d = dist(p, h.home)
-      if (d < 0.07) {
-        p.copy(h.home)
-        body.group.rotation.y = h.angle
-        actor.hit = null
-        body.move(dt, 0)
-      } else {
-        const yaw = Math.atan2(h.home.x - p.x, h.home.z - p.z)
-        body.group.rotation.y += delta(body.group.rotation.y, yaw) * Math.min(1, dt * 10)
-        p.lerp(h.home, Math.min(1, (dt * 2.25) / d))
-        p.y = ground(p.x, p.z, p.y)
-        body.move(dt, 2.25)
-      }
-    }
+  function slide(x, z, p) {
+    const y = ground(x, z, p.y)
+    if (
+      onMap(x, z, 0.18) &&
+      (!inCentre(x) || !streets.contact(x, z, 0.2, y)) &&
+      Math.abs(y - ground(p.x, p.z, p.y)) < 0.55 &&
+      !obstacles.some((o) => !o.down && near(x, z, o, 0.19) && overlapsHeight(o, y))
+    )
+      return y
   }
   function shove(car, dir, strength) {
     const line = fleet.find((entry) => entry.car === car)
@@ -548,10 +482,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
             dist(at, q) > 1.25
           )
             continue
-          const side = (q.x - X) * motion.z - (q.z - Z) * motion.x > 0 ? 1 : -1
-          const push = motion.clone().add(V(side * motion.z * 0.77, 0, -side * motion.x * 0.77))
           impacts++
-          knockPerson(actor, push, Math.max(7.9, force * 0.8))
+          knockPerson(actor, shoved(X, Z, q, motion), Math.max(7.9, force * 0.8))
           impact()
           shake = Math.max(shake, 0.045)
           velocity.multiplyScalar(0.94)
@@ -599,24 +531,12 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     if (hitTime > 0 && (hitTime -= dt) <= 0) flash.hidden = true
     water.tick(dt)
     for (const actor of people) {
-      if (actor.hit) react(actor, dt)
+      if (actor.hit) react(actor, dt, slide, ground)
       if (actor.wet) actor.wet = Math.max(0, actor.wet - dt)
     }
     for (const v of cars) if (v.hit) coast(v, dt)
     topple(dt, p)
-    for (let i = fx.length - 1; i >= 0; i--) {
-      const f = fx[i],
-        m = f.item
-      const k = (f.time -= dt) / f.life
-      if (k <= 0) {
-        scene.remove(m)
-        fx.splice(i, 1)
-      } else {
-        f.velocity.y -= dt * 15
-        m.position.addScaledVector(f.velocity, dt)
-        m.scale.setScalar(k)
-      }
-    }
+    tickSparks(dt)
   }
   function jolt() {
     if (shake > 0.002) {

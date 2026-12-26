@@ -1,9 +1,15 @@
 // Assemble a standalone edition that uses the same game code and assets as Vite.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { build } from 'vite'
 import { languages } from './languages.mjs'
 const read = (p) => readFileSync('dist/' + p, 'utf8')
 let html = read('index.html')
-const js = read(html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1])
+// The site loads Mount Aragats when somebody goes there. One file has to hold it all.
+const { output } = await build({
+  build: { write: false, copyPublicDir: false, rollupOptions: { output: { inlineDynamicImports: true } } },
+  logLevel: 'error',
+})
+const js = output.find((part) => part.isEntry).code
 // The offline file has to carry every alphabet itself.
 const css = read(html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(/url\((?:\.\/)?([\w-]+\.woff2)\)/g, (_, name) =>
   'url(data:font/woff2;base64,' + readFileSync('dist/assets/' + name).toString('base64') + ')')

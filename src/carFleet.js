@@ -18,6 +18,9 @@ const reach = { near: 20, mid: 55, far: 185, shade: 95 }
 const [corners, faces] = phone ? room.phone : room.computer
 
 let batch, table, shade, beam, conductor
+// The scene that shows the cars, and the only camera that counts there.
+let stage = scene,
+  lens = null
 const shapes = new Map() // name + level -> id in the batch
 const waiting = [] // shapes still to be made in quiet moments
 const shown = new Set(),
@@ -119,6 +122,18 @@ function ready(name, level) {
   return made < 4 ? shapeOf(name, 2) : null
 }
 
+// All cars are drawn as one object, and that can only be in one scene. A trip with a
+// scene of its own takes it along: until it calls fleetGoes() again without a scene,
+// only the cars that stand in the other scene are drawn, as seen by that camera.
+export function fleetGoes(to = scene, through = null) {
+  if (!batch) begin()
+  stage = to
+  lens = through
+  stage.add(conductor, batch, shade, beam)
+}
+// Cars of a trip that is over have no scene at all.
+const elsewhere = (s) => (stage === scene ? !!s.follow && !s.follow.parent : s.follow?.parent !== stage)
+
 export class CarStand {
   // look: { color, taxi, seed (0..1), dust (0..1) }. "follow" is a three.js object.
   constructor(body, { color: tone = 0xffffff, taxi = false, seed = 0.5, dust = 0.4 } = {}, follow = null) {
@@ -200,18 +215,21 @@ function within(s) {
   return Math.abs(seen.x) < s.size.wide / 2 + more && Math.abs(seen.z) < s.size.long / 2 + more && seen.y > -0.5 && seen.y < s.size.roof + more
 }
 function sync(camera) {
+  // A mirror or a window in the other scene draws what the player's camera chose.
+  if (lens && camera !== lens) return
   made = Math.max(0, made - 2)
   eye.setFromMatrixPosition(camera.matrixWorld)
   const zoom = camera.isPerspectiveCamera ? Math.max(0.6, Math.min(3.2, camera.projectionMatrix.elements[5] / 1.6)) : 1
   const near = reach.near * zoom * (phone ? 0.6 : 1),
     mid = reach.mid * zoom * (phone ? 0.7 : 1),
     far = reach.far * Math.max(1, zoom * 0.8) * (phone ? 0.7 : 1)
-  const dark = evening.value > 0.05
+  // The evening of the city does not reach other places.
+  const dark = stage === scene && evening.value > 0.05
   let count = 0,
     lit = 0,
     touched = false
   for (const s of all) {
-    if (s.follow && (!s.follow.visible || s.hidden)) {
+    if (elsewhere(s) || (s.follow && (!s.follow.visible || s.hidden))) {
       hide(s)
       continue
     }

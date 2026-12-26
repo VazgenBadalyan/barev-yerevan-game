@@ -548,6 +548,43 @@ export function nardiSound(action, steps = 1) {
   if (action === 'win') chime(true)
 }
 
+// Thunder: a crack when it is close, then a long roll that sinks away.
+export function thunder(near = 0.5) {
+  if (!ctx || !enabled) return
+  const t = ctx.currentTime, length = 2.4 + (1 - near) * 2
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  s.buffer = noiseBuf
+  s.loop = true
+  f.type = 'lowpass'
+  f.frequency.setValueAtTime(180 + near * near * 3400, t)
+  f.frequency.exponentialRampToValueAtTime(70, t + length)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(0.75 * near + 0.2, t + 0.04 + (1 - near) * 0.35)
+  for (let i = 1; i < 5; i++) g.gain.linearRampToValueAtTime((0.5 * near + 0.15) / (i * 0.8) * (i % 2 ? 0.45 : 1), t + (length * i) / 5.5)
+  g.gain.exponentialRampToValueAtTime(0.001, t + length)
+  s.connect(f).connect(g).connect(master)
+  s.start(t, Math.random() * 1.5)
+  s.stop(t + length)
+}
+// A diesel on its starter. It catches, or it does not.
+export function dieselSound(runs) {
+  for (let i = 0; i < 7; i++) tone(92 + (i % 2) * 14, 0.11, 0.2, 'sawtooth', i * 0.13, 60)
+  if (runs) for (let i = 0; i < 26; i++) tone(74 + i * 0.7, 0.09, 0.2, 'triangle', 0.95 + i * (0.12 - i * 0.0018), 44)
+}
+
+// Phenolic balls: a dry, high click that grows with the hit. A pocket is a low knock.
+export function ballSound(strength, pocket = false) {
+  if (!ctx || !enabled) return
+  const g = Math.min(1, strength / 3) ** 0.7
+  if (pocket) {
+    tone(168, 0.13, 0.2, 'triangle', 0, 82)
+    tone(410, 0.05, 0.07, 'triangle', 0.05, 240)
+    return
+  }
+  tone(2350, 0.028, 0.16 * g, 'triangle', 0, 1500)
+  tone(3900, 0.016, 0.07 * g, 'sine', 0, 3100)
+}
+
 // Layer short resonant pops over filtered breath for the bite and the broth.
 export function mealSound(kind) {
   if (!ctx || !enabled) return

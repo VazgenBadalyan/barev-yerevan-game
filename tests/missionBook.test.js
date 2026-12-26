@@ -8,9 +8,11 @@ import { makeNetwork } from '../src/streets.js'
 import { invitations } from '../src/invitations.js'
 test('Mission posters, local stars and replay safeguards cover the entire menu', () => {
   assert.deepEqual(missions.map(([id]) => id).sort(), [
+    'aragats',
     'cake',
     'khinkali',
     'nardi',
+    'storm',
     'vardavar',
     'water',
     'wedding',

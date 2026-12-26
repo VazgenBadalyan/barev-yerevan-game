@@ -48,6 +48,20 @@ export const encounters = [
     'Find three different drinking fountains. Each sip gives you a sprint boost to chase the next one.',
     'Skip fast travel after the first stop.',
   ],
+  [
+    'aragats',
+    'While the khash is hot',
+    'Mount Aragats',
+    'Order khash by Lake Kari. Drive or run up to the crater, let Mushegh take your photo, and be back before the bowl goes cold.',
+    'Bring the photo, sit down while it steams, and don’t dent the car.',
+  ],
+  [
+    'storm',
+    'Thunderstorm accelerator',
+    'Cosmic ray station',
+    'Join the night shift on Aragats. Find where a shower of particles hit, repair a detector and keep the station alive in a storm.',
+    'Read the map at once, bring the power back fast, and save the burst just before lightning ends it.',
+  ],
 ]
 export const missions = [...challenges, ...encounters]
 const storageKey = 'yerevan.missionStars.v1'

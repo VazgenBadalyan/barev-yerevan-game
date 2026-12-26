@@ -60,8 +60,7 @@ import { localTraffic, horizon } from './carTraffic.js'
 import { busFleet } from './carBuses.js'
 import { parkedAlongKerbs } from './carPark.js'
 import { east, south, inCentre, streets } from './streets.js'
-import { splashPose, replyPose } from './sleeves.js'
-import { splashReplies, beginChase, chaseStep } from './splashReplies.js'
+import { drenched, splashed } from './splashed.js'
 import { resident } from './residents.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
@@ -110,48 +109,7 @@ export const kentronTalks = [
 ]
 export function population() {
   const crowd = []
-  const lines = splashReplies()
-  let runner
-  function splash(person, p, carShot) {
-    const line = lines.next()
-    person.wet = 1.8
-    person.hello = 0
-    person.mood = line.mood
-    const { body } = person
-    const mobile = !carShot && person.speed > 0 && !person.stair &&
-      (!person.role || person.role === 'walk' || person.role === 'browse') &&
-      !body.group.userData.talking && Math.abs(p.y - body.pos.y) < 1.75
-    if (line.mood === 'mad' && mobile && !runner && dist(body.pos, p) < 13) {
-      runner = person
-      person.chase = beginChase(body.pos, body.group.rotation.y)
-    }
-    person.released = false
-    person.flick = mobile && !person.chase && (line.mood === 'flick' || line.mood === 'mad')
-    return line
-  }
-
-  function pursue(person, dt, p, floorAt, toss, interrupt) {
-    const s = person.chase, body = person.body
-    const x = body.pos.x, z = body.pos.z
-    const release = chaseStep(s, body.pos, p, dt, floorAt, interrupt || !body.group.visible)
-    const returning = s.phase === 'return'
-    if (s.phase === 'done') {
-      if (s.time < 0.5) body.group.rotation.y = s.angle
-      person.chase = runner = null
-      person.wet = person.pace = person.elapsed = 0
-      person.flick = false
-      return false
-    }
-    const angle = returning ? Math.atan2(body.pos.x - x, body.pos.z - z) : Math.atan2(p.x - x, p.z - z)
-    if (s.speed > 0 || !returning)
-      body.group.rotation.y += delta(body.group.rotation.y, angle) * (1 - Math.exp(-dt * 11))
-    body.move(dt, s.speed)
-    if (s.phase === 'start') splashPose(body, 1.8 - s.time)
-    if (!returning) replyPose(body, 'mad', s.time, s.phase === 'throw' ? s.wind : 0)
-    if (release) toss(body, p)
-    return true
-  }
-
+  const { lines, splash, pursue } = splashed()
   function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit) {
     const body = resident(i, blob, style, outfit, true)
     body.pos.copy(point(x, z))
@@ -737,13 +695,7 @@ export function population() {
             }
           }
           if (splashed && person.role !== 'nardi' && person.role !== 'chess') {
-            const age = 1.8 - person.wet
-            splashPose(body, person.wet)
-            replyPose(body, person.mood, age, person.flick ? Math.max(0, age - 0.41) : 0)
-            if (person.flick && !person.released && age >= 0.8) {
-              person.released = true
-              if (!interrupt) toss(body, p)
-            }
+            drenched(person, p, toss, interrupt)
           }
           if (person === welcome.host) {
             // Keep the water level while the other arm waves.
