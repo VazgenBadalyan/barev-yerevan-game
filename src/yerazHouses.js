@@ -431,5 +431,5 @@ export function buildHouse(q) {
   if (q.stage === 'shell') topped(b, q)
   else if (q.stage === 'frame') frame(b, q)
   else finished(b, q)
-  b.finish('Yeraz · Adonts ' + q.number)
+  return b.finish('Yeraz · Adonts ' + q.number)
 }

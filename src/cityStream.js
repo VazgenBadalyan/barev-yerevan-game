@@ -109,6 +109,7 @@ function install(region) {
   net.registerSite=(site,walls)=>{
     if(walls.length) scenery.set(walls,site)
     add(site,walls)
+    return ()=>scenery.delete(walls)
   }
   if(previous) {
     net.signals.time=streets.signals.time
