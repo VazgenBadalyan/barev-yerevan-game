@@ -351,7 +351,10 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
       crossDoor(true)
       faceTo(rooms.crew.physicist.body, O)
     }
-    speak(wish === 'storm' ? rooms.crew.physicist : people.cook, guides[wish][0], 5)
+    const giver = wish === 'storm' ? rooms.crew.physicist : people.cook
+    // This is the greeting. The usual one for whoever comes near would talk over it.
+    giver.said = t
+    speak(giver, guides[wish][0], 5)
   }
   function faceTo({ pos, group }, z = 0) {
     const turn = group.rotation.y

@@ -91,7 +91,8 @@
 #aragats.waiting {
   background: linear-gradient(#27405c, #8ea7ba 70%, #6d6350);
 }
-#aragats.waiting > footer {
+/* Behind the curtain: also what the last mission left, when you choose another one up here. */
+#aragats.waiting > :is(footer, .task, .crowdReply) {
   visibility: hidden;
 }
 #aragats > .back {

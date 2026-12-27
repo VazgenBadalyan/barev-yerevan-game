@@ -55,3 +55,7 @@ test('The mountain draws no copy of the city’s controls', () => {
   // Their buttons are wired with all the others, and wait in the city.
   for (const [id, code] of [['toTrack', 'KeyR'], ['hideAll', 'KeyP']]) assert.match(html, new RegExp(`id="${id}"[^>]*data-code="${code}"[^>]* hidden>`))
 })
+test('While the mountain loads, nothing of the last mission stands in front of it', () => {
+  const [, hidden] = readFileSync('src/aragats.css', 'utf8').match(/#aragats\.waiting > :is\(([^)]*)\) \{\s*visibility: hidden;/)
+  assert.deepEqual(hidden.split(', '), ['footer', '.task', '.crowdReply'])
+})
