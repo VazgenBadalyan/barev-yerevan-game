@@ -3,20 +3,28 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source] [path/to/armenia.osm.pbf]
+--city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
+When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
 """
 from pathlib import Path
 from collections import Counter
-import json,sys,osmium,shapely as sh,networkx as nx,hashlib,re
+import argparse,json,osmium,shapely as sh,networkx as nx,re
+from city_source import check_source, prepare, pilot_point, green_kind
 root=Path(__file__).resolve().parents[1]
 work=root/'work'/'kentron'
 work.mkdir(parents=True,exist_ok=True)
-source=Path(sys.argv[1]) if len(sys.argv)>1 else work/'armenia.osm.pbf'
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--city-source', action='store_true')
+parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
+args=parser.parse_args()
+source=args.source
 if not source.exists():
     raise SystemExit('Pass the pinned Armenia extract from 16 December 2026. No automatic map updates.')
-with source.open('rb') as extract_file:
-    if hashlib.file_digest(extract_file, 'sha256').hexdigest() != 'e325de476948c39fcce8fd33e1fb1322626698c2977e6e125f852d5f372019c1':
-        raise SystemExit('Wrong OpenStreetMap snapshot. Use the original 16 December 2026 extract.')
+check_source(source)
+if args.city_source:
+    prepare(source,work/'city')
+    raise SystemExit(0)
 def local(lon,lat):
     return (round((lon-44.515)*85160,1),round((40.185-lat)*111040,1))
 def dump(p,stuff):
@@ -30,25 +38,24 @@ def extract():
             kind=tags.get('highway')
             if not kind or not obj.nodes:continue
             n=obj.nodes[0]
-            if not n.location.valid() or not (44.45<n.lon<44.59 and 40.13<n.lat<40.255):continue
+            if not n.location.valid() or not pilot_point(n):continue
             line=[local(n.lon,n.lat) for n in obj.nodes if n.location.valid()]
             if len(line)>1:roads.append([dict(tags),line])
             continue
         osm_id=obj.orig_id()
         admin=not obj.from_way() and osm_id in (13404218,13404297)
         b=tags.get('building')
-        grass=tags.get('leisure') in ['park','garden','pitch'] or tags.get('natural') in ['wood','grassland'] or tags.get('landuse') in ['grass','forest','recreation_ground','village_green']
-        water=tags.get('natural')=='water' or tags.get('amenity')=='fountain'
-        if not (admin or b or grass or water or osm_id==19203229):continue
+        green_type=green_kind(tags)
+        if not (admin or b or green_type or osm_id==19203229):continue
         for ring in obj.outer_rings():
             pt=next(iter(ring),None)
-            if not pt or not (44.45<pt.lon<44.59 and 40.13<pt.lat<40.255):continue
+            if not pt or not pilot_point(pt):continue
             line=[local(n.lon,n.lat) for n in ring]
             if len(line)<4:continue
             if admin and osm_id==13404297:arabkir_boundary=line
             elif admin:boundary=line
             elif b or osm_id==19203229:buildings.append([osm_id,dict(tags),line])
-            else:green.append([2 if water else 1,line])
+            else:green.append([green_type,line])
     assert boundary and arabkir_boundary
     return [proc.header.get('osmosis_replication_timestamp'),boundary,roads,buildings,green,arabkir_boundary]
 cache=work/'raw-districts.json'
@@ -57,9 +64,6 @@ if not cache.exists() or cache.stat().st_mtime<source.stat().st_mtime:
 stamp,boundary,roads,buildings,green,arabkir_boundary=json.loads(cache.read_text())
 if stamp != '2026-12-16T21:21:18Z':
     raise SystemExit('Wrong district cache. Rebuild from the pinned extract.')
-(root/'tools/kentron-boundary.json').write_text(json.dumps(dict(
-    source='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/relation/13404218',
-    timestamp=stamp,ring=boundary),ensure_ascii=False,separators=(',',':'))+'\n')
 # Extend the centre north to cover the roads around the two approaches
 # to the Yeraz residential blocks and both carriageways of Adonts Street.
 yeraz=sh.Polygon([(-1100,-550),(-1100,-2230),(-620,-3650),(1590,-3650),(2050,-2600),(1950,-550)])
@@ -300,12 +304,9 @@ for kind,ps in green:
     if not sh.intersects(scenery,poly) or poly.area<22:continue
     for piece in polygons(poly.buffer(0).intersection(scenery)):
         parks.append([kind,flatten(points(piece.simplify(.65).exterior)[:-1])])
-out=root/'tools'/'map-source'
-out.mkdir(parents=True,exist_ok=True)
 data=dict(credit='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright',timestamp=stamp,origin=[44.515,40.185],projection=[85160,-111040],units='decimetres east and south from origin; widths and heights in metres',km=round(road_length/1000,1),streetCount=len(usednames),boundary=flatten(points(world.exterior)[:-1]),names=names,roads=roads_out,paths=paths,blocks=structures,parks=parks)
 data['markings']=markings
 data['roadClass']=''.join(classes)
-dump(root/'src'/'arabkirBoundary.json',flatten(arabkir_boundary[:-1]))
 from shops import outlets
 data['shops']=outlets(source,structures,roads_out)
 print('street businesses',len(data['shops']))
@@ -315,6 +316,23 @@ from streetscape import streetscape
 data['fixtures']=streetscape(source,data)
 from parks import named_parks
 data['gardens']=named_parks(source,data)
+# Rebuilding the pilot with neighbourhood estimates changes thousands of
+# legacy heights. Keep a candidate separate from the data read by npm run map.
+out=root/'tools'/'map-source'
+frozen=out/'kentron.json'
+if frozen.exists() and frozen.read_text() != json.dumps(data,ensure_ascii=False,separators=(',',':')):
+    out=work/'candidate'
+    print('Pilot differs. Writing proposed map and boundaries to',out)
+    kentron=out/'kentron-boundary.json'
+    northern=out/'arabkirBoundary.json'
+else:
+    kentron=root/'tools'/'kentron-boundary.json'
+    northern=root/'src'/'arabkirBoundary.json'
+out.mkdir(parents=True,exist_ok=True)
+dump(northern,flatten(arabkir_boundary[:-1]))
+kentron.write_text(json.dumps(dict(
+    source='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/relation/13404218',
+    timestamp=stamp,ring=boundary),ensure_ascii=False,separators=(',',':'))+'\n')
 dump(out/'kentron.json',data)
 print('buildings',len(structures),'parks',len(parks),'paths',len(paths))
 

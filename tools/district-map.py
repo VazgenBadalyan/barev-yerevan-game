@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1"]
 # ///
 """Extract only municipal outlines and major road lines for the city overview."""
-import hashlib
+from city_source import NAMES, check_source, point
 import json
 from pathlib import Path
 import osmium
@@ -11,15 +11,6 @@ import shapely as sh
 
 ROOT = Path(__file__).resolve().parents[1]
 PBF = ROOT / 'work/kentron/armenia.osm.pbf'
-NAMES = {
-    13404214: 'Nubarashen', 13404215: 'Shengavit', 13404216: 'Erebuni',
-    13404217: 'Nork-Marash', 13404218: 'Kentron', 13404219: 'Malatia-Sebastia',
-    13404220: 'Nor Nork', 13404250: 'Avan', 13404296: 'Kanaker-Zeytun',
-    13404297: 'Arabkir', 13404298: 'Davtashen', 13404299: 'Ajapnyak',
-}
-
-def point(n):
-    return ((n.lon - 44.515) * 85160 - 6000, (40.185 - n.lat) * 111040 + 3000)
 
 def line(g):
     return [round(a) for p in g.coords for a in p]
@@ -33,9 +24,7 @@ def parts(g, kind):
             yield from parts(item, kind)
 
 def extract():
-    with PBF.open('rb') as f:
-        if hashlib.file_digest(f,'sha256').hexdigest() != 'e325de476948c39fcce8fd33e1fb1322626698c2977e6e125f852d5f372019c1':
-            raise ValueError('Use the pinned Armenia extract of 16 December 2026')
+    check_source(PBF)
     reader = osmium.FileProcessor(PBF).with_areas().with_filter(
         osmium.filter.EntityFilter(osmium.osm.WAY | osmium.osm.AREA))
     districts, lines = {}, []
