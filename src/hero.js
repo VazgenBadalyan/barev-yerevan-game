@@ -395,6 +395,8 @@ export function hero() {
     pos: group.position,
     move,
     tip: rig.tip,
+    // After somebody else has moved the arms.
+    fitSleeves: updateArms,
     shoot: (weight, lift) => {
       rig.shoot(weight, lift)
       updateArms()

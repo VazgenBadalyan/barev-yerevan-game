@@ -117,6 +117,17 @@ export function wings(birds, distance) {
     s.stop(t + 0.07)
   }
 }
+// Two fingers in the mouth: stop, right there.
+export function whistle() {
+  tone(2350, 0.09, 0.11, 'sine', 0, 2900)
+  tone(2900, 0.16, 0.12, 'sine', 0.1, 2500)
+}
+export function sensor(close) {
+  tone(close ? 1480 : 1180, 0.045, 0.045, 'square')
+}
+export function honk(times = 1) {
+  for (let i = 0; i < times; i++) for (const hz of [392, 494]) tone(hz, 0.17, 0.09, 'square', i * 0.26)
+}
 export function chime(big = false) {
   ;(big ? [440, 554, 659, 880, 1108] : [659, 880]).forEach((hz, i) =>
     tone(hz, 0.51, 0.18, 'triangle', 0.086 * i),

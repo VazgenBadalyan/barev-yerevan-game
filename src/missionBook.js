@@ -25,6 +25,14 @@ export const challenges = [
     'Beat the courtyard champion for three stars.',
     '2',
   ],
+  [
+    'parking',
+    'The parking guy',
+    'Near Republic Square',
+    'Put on the orange vest and wave five drivers into one tight row. They keep rolling until you say stop, and every crooked car makes the next space smaller.',
+    'Fill the row straight, without a scratch.',
+    '3',
+  ],
 ]
 export const encounters = [
   [

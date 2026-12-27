@@ -167,6 +167,8 @@ import { winter, updateSeason } from './season.js'
 import { seasonControls } from './seasonControls.js'
 import { snowfall } from './snowfall.js'
 import { stir } from './stir.js'
+import { parkingGuy } from './parkingGuy.js'
+import { lot as parkingLot, toWorld as onLot } from './parkingGuyPlan.js'
 import { crossingTicks } from './crossingLife.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
@@ -195,8 +197,8 @@ import { walkCamera } from './walkCamera.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { activities, stops, vendors } from './avenue.js'
 import { hero } from './hero.js'
-import * as T from 'three'
 import { pull, push } from './jumpPose.js'
+import * as T from 'three'
 import {
   camera,
   phone,
@@ -347,6 +349,7 @@ function keyRow(d, k) {
 }
 export function game(world, home) {
   const penalties = penaltyGame()
+  let valet
   const player = hero(),
     people = population(),
     cars = traffic(people.crossers),
@@ -537,6 +540,23 @@ export function game(world, home) {
   function money(amount) {
     cash += amount
     el('money').textContent = '֏ ' + cash.toLocaleString('en-US')
+  }
+  valet = parkingGuy({
+    vehicle, player, money,
+    began: () => tally('mission started', { mission: 'parking' }),
+    score: (stars) => records.record('parking', stars),
+  })
+  function toTheLot() {
+    if (arcade.type) arcade.finish()
+    coffeeShot = roomShot = sip = null
+    nav.select(null, '')
+    centreTravel({ ...onLot(0, -1.6), yaw: Math.PI + parkingLot.angle, pitch: -0.05, visit: true })
+  }
+  function workTheLot() {
+    toTheLot()
+    keys.clear()
+    input.reset()
+    valet.start()
   }
   let snap = 0,
     stop = -1
@@ -1886,6 +1906,11 @@ export function game(world, home) {
   function interact() {
     if (speaker?.terrace || speaker?.counter) return conversation(null)
     if (!driving && !speaker && taxi.ready(p)) return softly(rideToAragats)
+    if (!driving && !speaker && !air && !arcade.type && valet.ready(p)) {
+      keys.clear()
+      input.reset()
+      return valet.start()
+    }
     if (!driving && wishes.prompt && el('prompt').dataset.text === wishes.prompt) return wishes.read()
     if (coffeeShot) {
       coffeeShot = null
@@ -2280,7 +2305,7 @@ export function game(world, home) {
   }
   function canAim() {
     if (aragats.active) return aragats.canAim && !paused
-    if (cake.active) return false
+    if (cake.active || valet.active) return false
     if (ensemble.active || festival.active) return false
     if (
       line.active ||
@@ -2299,6 +2324,7 @@ export function game(world, home) {
     if (metro.active && k !== 'KeyV') return metro.press(k)
     if (aragats.active && k !== 'KeyV') return aragats.press(k)
     if (roofView) return roofView.action(k)
+    if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
     if (cake.active && k !== 'KeyV') return cake.press(k)
     if (ensemble.active && ['Escape', 'KeyM'].includes(k)) {
@@ -2351,6 +2377,7 @@ export function game(world, home) {
       return showScene('building', guide.nearest())
     if (line.active && k !== 'KeyE' && k !== 'KeyP') return
     if (k === 'Digit2' && !photo) return takeInvitation('nardi')
+    if (k === 'Digit3' && !photo) return workTheLot()
     if (k === 'Digit5' && !photo) return cake.start()
     if (k === 'Digit1' && !photo) return festival.start()
     if (!going && ((k === 'KeyC' && !focus.aiming) || (k === 'KeyL' && !arcade.type) || /^Key[HUIBGT]$/.test(k)))
@@ -3238,6 +3265,8 @@ export function game(world, home) {
     if(streetCrews.label && !driving) prompt = streetCrews.label
     if (invite) prompt = invite.prompt
     if (!driving && taxi.ready(p)) prompt = 'Ride to Mount Aragats'
+    if (!driving && !arcade.type && valet.ready(p)) prompt = 'Be the parking guy'
+    if (valet.active) prompt = ''
     // Not on the very first picture, before anybody took a step.
     begun ??= p.clone()
     fresh &&= !driving && dist(p, begun) < 2.5
@@ -3290,6 +3319,12 @@ export function game(world, home) {
   }
   let breakfastTray
   function cam(dt) {
+    if (valet.active) {
+      valet.view(camera, dt)
+      player.obj.visible = true
+      sunlight(p.x, p.y, p.z)
+      return
+    }
     if (breakfastTray) breakfastTray.root.visible = false
     hideVapour()
     if (coffeeShot?.combo) {
@@ -4197,6 +4232,9 @@ export function game(world, home) {
     centreTravel({ x: -6922.01, z: 2341.7, yaw: Math.atan2(-31.5, -165.1) })
     pageTitle('Proshyan Street')
     toast('Proshyan 21 · Grill on the left', 3.1)
+  } else if (arrival === 'parking') {
+    toTheLot()
+    pageTitle('The parking guy')
   } else if (arrival === 'khorovats' || arrival === 'demirchyan') {
     const q = kozern.find((q) => q.name === (arrival === 'khorovats' ? 'Khorovats' : 'Parliament west gate'))
     centreTravel(q)
@@ -4425,7 +4463,8 @@ export function game(world, home) {
       v = walk.v
       if (!v) velocity.set(0, 0, 0)
     }
-    if (penalties.swing || festival.frozen) {
+    if (valet.active) velocity.set(0, 0, 0)
+    if (penalties.swing || festival.frozen || valet.active) {
       u = v = 0
       if (festival.frozen) velocity.set(0, 0, 0)
     }
@@ -4460,6 +4499,8 @@ export function game(world, home) {
     taxi.update(dt, p)
     contacts.update(dt, p)
     stir(dt, p, driving ? car : null, cars.fleet, people.crowd)
+    valet.tick(dt, p)
+    if (valet.active) valet.stand(dt)
     crossingTicks(p, driving)
     tickShow(p, dt, driving)
     if (ensemble.active)
@@ -4528,6 +4569,8 @@ export function game(world, home) {
     cam(dt)
     if (cake.update(dt, p, carSpeed, car.body)) player.obj.visible = false
     updateAim(dt, u, v)
+    // After the walk has moved his arms.
+    if (valet.active) valet.pose(dt)
     if (!driving && !focus.aiming) gameOfThree.pose(t, player)
     festival.update(dt, p, heading)
     contacts.jolt()
@@ -4620,6 +4663,7 @@ export function game(world, home) {
   }
   if (import.meta.env.DEV)
     window.test = {
+      valet,
       prep,
       metro,
       aragats,
