@@ -129,7 +129,12 @@ function show(){
     a.rel='noopener'
     a.href='__GAME__?start=plot&plot='+encodeURIComponent(key)
     a.textContent=spots.length===1?'Visit in game ↗':'View '+(i+1)+' ↗'
-    visits.append(a)
+    const roof=a.cloneNode(false)
+    roof.removeAttribute('id')
+    roof.className=''
+    roof.href=a.href+'&roof=1'
+    roof.textContent=spots.length===1?'From above ↗':'Roof '+(i+1)+' ↗'
+    visits.append(a,roof)
   }
 }
 for(const id of ['query','filter','street'])el(id).addEventListener('input',search)
