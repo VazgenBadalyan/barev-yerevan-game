@@ -1573,3 +1573,11 @@ article p {
   color:#edf8f7;
   pointer-events:none;
 }
+
+@media (max-width: 949px) and (orientation: landscape) {
+  .atlas .mapSurface {
+    max-width: 172dvh;
+    margin-inline: auto;
+  }
+  .atlas #districtNote { max-width: 31%; font-size: 11px; }
+}

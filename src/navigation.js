@@ -137,7 +137,9 @@ function eastMap(c) {
 import { inMarket, marketLeg } from './vernissagePlan.js'
 import { museumName } from './matenadaranPlan.js'
 import shopWalks from './shopWalks.json' with { type: 'json' }
-import { addressIndex, key as addressKey } from './address.js'
+import { key as addressKey } from './address.js'
+import { searchAddresses } from './mapData.js'
+import { overview, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
 import { hill, onSteps, siteName, localShops } from './sites.js'
 import { tashirStop, avenueNames, placeName, avenuePoint, avenueCoords } from './northPlan.js'
@@ -380,7 +382,7 @@ export function navigation() {
     ...railTour,
     ...westTour,
   ]
-  let addresses, nearYards
+  let nearYards
   let destination = null,
     route = [],
     guidance = null,
@@ -550,7 +552,7 @@ export function navigation() {
    <input list="roads" id="street" placeholder="Street, address or place…" aria-label="Find a street or place"><datalist id="roads"></datalist>
    <button id="less" aria-label="Zoom out">−</button><button id="more" aria-label="Zoom in">+</button></div>
    <div class="mapSurface"><canvas id="atlas" width="1680" height="822" aria-label="Select a road for a route"></canvas><span id="districtNote" hidden></span></div>
-   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
+   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="districts">Districts</button><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
    <div class="actions"><button class="primary" id="go">Set route</button><button id="visit" hidden>Visit on foot</button><button id="jump">Drive here</button><button id="clear">Clear route</button><button id="story">Story &amp; activities</button><button id="back">Resume</button></div>
    <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a id="data" download="kentron.json">Map data</a> · <a id="riverData" href="#" download="gorgeGrade.json">River</a> · <a id="squareData" href="#" download="aznavourSurvey.json">Square</a> · <a id="yardData" href="#" download="noragyughEdges.json">Yards</a> · <a id="ridgeData" href="#" download="norkWalls.json">Nork</a> · <a id="pressData" href="#" download="southernWalls.json">South</a> · ODbL 1.0</footer></article>`
     const get = (id) => panel.querySelector('#' + id)
@@ -578,8 +580,8 @@ export function navigation() {
       z = p.z,
       scale = 0.35
     let path = routeTo(p, q, driving)
-    const streetsByName = new Map()
-    for (const e of streets.edges) {
+    const streetsByName = streets.graph?.streetsByName(p) ?? new Map()
+    if (!streets.graph) for (const e of streets.edges) {
       for (const key of [e.street.en, e.street.hy]) {
         if (!key) continue
         const older = streetsByName.get(key)
@@ -644,7 +646,35 @@ export function navigation() {
     }
     for (const value of [...localNames.keys(), ...streetsByName.keys()].sort())
       get('roads').append(new Option(value, value))
-    addresses ??= addressIndex(streets)
+    let atlas
+    const input = get('street')
+    const searchIndex = searchAddresses()
+    const isCurrent = () => input.isConnected && get('street') === input
+    const loadAddresses = async key => {
+      try {
+        return await searchIndex.lookup(key)
+      } catch {
+        if (isCurrent()) get('detail').textContent = 'Address search is offline. Try again when connected.'
+        return new Map()
+      }
+    }
+    function showOverview() {
+      if (!atlas) return
+      const view = fitDistricts(atlas, w, h)
+      x = view.x
+      z = view.z
+      scale = view.scale
+      paint()
+      canvas.scrollIntoView({ block: 'center', inline: 'nearest' })
+    }
+    get('districts').onclick = async () => {
+      try {
+        atlas = await overview()
+        if (isCurrent()) showOverview()
+      } catch {
+        if (isCurrent()) get('detail').textContent = 'District map unavailable. Try again when connected.'
+      }
+    }
     const homes = new Map(
       [
         ...addressViews(east, south),
@@ -691,15 +721,17 @@ export function navigation() {
         .filter((pin) => pin.id)
         .map((pin) => [pin.id, pin]),
     )
-    get('street').oninput = () => {
+    input.oninput = async () => {
       get('roads')
         .querySelectorAll('[data-house]')
         .forEach((o) => o.remove())
       const raw = get('street').value.trim(),
         v = addressKey(raw)
-      if (v.length < 2) return
+      if (v.length < 2) return searchIndex.close()
+      const matches = await loadAddresses(v)
+      if (!isCurrent() || input.value.trim() !== raw) return
       const seen = new Set()
-      for (const [key, entry] of addresses.matches) {
+      for (const [key, entry] of matches) {
         if (!key.startsWith(v) || seen.has(entry)) continue
         const text = (/[ա-ֆԱ-Ֆ]/.test(raw) && entry.hy) || entry.name
         const option = new Option(text, text)
@@ -718,20 +750,31 @@ export function navigation() {
         if (seen.size >= 18) break
       }
     }
-    get('districtNote').textContent = arabkirNote
     function paint() {
-      get('districtNote').hidden = !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
+      const wide = atlas && scale < .134
+      const note = get('districtNote')
+      note.textContent = wide ? 'Teal marks playable streets. Zoom in to choose a destination.' : arabkirNote
+      get('districts').setAttribute('aria-pressed', String(!!wide))
+      for (const [key, list] of Object.entries(tabLists))
+        get(key).setAttribute('aria-pressed', !wide && (list === choices || (key==='landmarks' && choices[0]===pins[0])))
+      note.hidden = !wide && !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
       c.save()
       c.fillStyle = '#101923'
       c.fillRect(0, 0, w, h)
       c.translate(w / 2, h / 2)
       c.scale(scale, scale)
       c.translate(-x, -z)
-      line(c, streets.outline, '#23323e', 0, true)
+      if (atlas) drawDistricts(c, atlas, scale)
+      line(c, streets.outline, wide ? 'rgba(20,107,91,.58)' : '#23323e', 0, true)
       const items = new Set()
-      for (let i = Math.floor((x - w / 2 / scale) / size); i <= (x + w / 2 / scale) / size; i++)
-        for (let j = Math.floor((z - h / 2 / scale) / size); j <= (z + h / 2 / scale) / size; j++)
-          for (const f of streets.features(i, j)) items.add(f)
+      const dx = w/2/scale, dz = h/2/scale
+      if (streets.graph && !wide)
+        for (const road of streets.graph.roads(x-dx-18,z-dz-18,x+dx+18,z+dz+18)) items.add(road)
+      // Never request squares to fill the map. Detailed overlays come from
+      // the active tiles only. Distant roads use the permanent route graph.
+      if (!wide) for (let i=Math.floor((x-dx)/size); i<=(x+dx)/size; i++)
+        for (let j=Math.floor((z-dz)/size); j<=(z+dz)/size; j++)
+          for (const f of streets.features(i,j)) if (!streets.graph || f.type!=='road') items.add(f)
       for (const f of items)
         if (f.type === 'park' || (scale > 0.58 && f.type === 'block'))
           line(c, f.pts, f.type === 'block' ? '#364753' : f.w === 2 ? '#347595' : '#35594d', 0, true)
@@ -760,7 +803,8 @@ export function navigation() {
       c.strokeStyle = '#101923'
       c.fillStyle = '#fff'
       const taken = []
-      for (const pin of choices) {
+      if (wide) districtNames(c, atlas, scale, streets.outline, p)
+      for (const pin of wide ? [] : choices) {
         const px = (pin.x - x) * scale,
           py = (pin.z - z) * scale
         if (Math.abs(px) > w / 2 + 150 || Math.abs(py) > h / 2 + 24) continue
@@ -1035,6 +1079,11 @@ export function navigation() {
       )
     }
     function destinationsTab(list) {
+      if (atlas && scale < .134 && list.length) {
+        x = list[0].x
+        z = list[0].z
+        scale = .35
+      }
       choices =
         list === pins ? [pins[0], arnoStop, tashirStop, ...pins.slice(1).filter((p) => p !== arnoStop)] : list
       panel
@@ -1173,14 +1222,16 @@ export function navigation() {
       destinationsTab(tabLists.wishes)
     }
     destinationsTab(sectionFor([...localNames.values()].find((q) => q.name === name)))
-    function search() {
+    async function search() {
       const v = get('street').value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan')
       if (!v) return
-      const entry = addresses.matches.get(addressKey(v))
+      const matches = /\d/.test(v) ? await loadAddresses(addressKey(v)) : new Map()
+      if (!isCurrent() || input.value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan') !== v) return
+      const entry = matches.get(addressKey(v))
       if (entry) {
         const pin = homes.get(entry.id)
         if (pin) destinationsTab(sectionFor(pin))
-        return choose(pin || addresses.locate(entry), entry.name, true)
+        return choose(pin || entry.destination, entry.name, true)
       }
       const cleanName = (t) => t.toLowerCase().replace(/[’']/g, '').trim()
       const place =
@@ -1232,13 +1283,24 @@ export function navigation() {
           pin = choices
             .filter((a) => distance(a, pos) * scale < 29)
             .sort((a, b) => distance(a, pos) - distance(b, pos))[0]
-        choose(pin || pos, pin?.name)
+        if (atlas && scale < .134) {
+          x = pos.x
+          z = pos.z
+          scale = .135
+          paint()
+        } else if (pin || streets.contains(pos.x,pos.z) || streets.nearest(pos.x,pos.z).d < 55)
+          choose(pin || pos, pin?.name)
+        else get('detail').textContent = 'Outside the playable streets. Choose a road inside the highlighted area.'
       }
       down = null
     }
     canvas.onpointercancel = () => (down = null)
     function zoom(f) {
-      scale = Math.max(0.112, Math.min(16, scale * f))
+      if (scale*f < .134 && !atlas) {
+        get('districts').click()
+        return
+      }
+      scale = Math.max(.026, Math.min(16, scale * f))
       paint()
     }
     canvas.onwheel = (e) => {

@@ -65,7 +65,8 @@ function followUp(name, full, small) {
 }
 let saved = 0
 for (const [folder, accepts] of Object.entries({
-  nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^(kentron|roofs|aragats)\.json$/,
+  nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^(kentron|roofs|aragats|districts|routes)\.json$/,
+  'map/search':/^(index|[0-9a-f]+)\.json$/,
   cards:/\.json$/, notes:/\.json$/, photos:/\.jpg$/, basis:/^basis_transcoder\.(wasm|js)$/, models:/^(?!woman-|man-|older-man-).*\.glb$/,
   textures:/\.(png|jpg)$/
 })) {

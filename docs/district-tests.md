@@ -44,3 +44,11 @@ Use `node tools/split-city.mjs work/city 576` or choose 288 for comparison. The 
 The checked-in car collision file stays the survey source. For a local rescan pass `{ i, j }` to the default export of `tools/car-walls.js` in the development browser. Only boxes and posts centred in that square are replaced. The scan uses an extra 80 m around the edges. Inspect the merged file before replacing the original, then rebuild the squares.
 
 Run `node --test tests/citySquares.test.js tests/cityRecords.test.js` for a round trip through both formats and a check of shared geometry, parcel links and collision order. Numeric labels, sign placements, shopping bays and walking endpoints are derived from the full city when building. Detailed building lookups and the guide follow the active region. The full-map path remains available for comparison.
+
+## Atlas and routes
+
+`uv run --offline tools/district-map.py` reads the pinned Armenia extract. The overview contains the twelve administrative areas and main roads. The teal playable area follows the actual game outline, including approaches that cross administrative boundaries. `npm run atlas` rebuilds the direction and bridge data and the English and Armenian search files. Search only reads the current initial. No building data is needed to find the correct door. The standalone edition embeds the files and defers decoding.
+
+Run `node tools/road-memory.mjs` with Node 24. Five fresh runs on the two-district graph measured 1.306 MiB median, including 1.186 MiB in typed arrays for 22,993 vertices and 24,910 edges. This excludes temporary decode buffers, which also count towards peak browser memory. Reserve at most **6 MiB of the 40 MiB street-data budget** for the permanent network as it grows. The current road length estimate for twelve districts is about 4.2 times today's. Remeasure and optimize at each addition. No unused allowance is added to the total.
+
+`node tools/test-city-map.mjs http://127.0.0.1:57462/ output/map` exercises the district view, pan, zoom and address search on desktop and touch devices. Check the network log and compare object counts while paused.

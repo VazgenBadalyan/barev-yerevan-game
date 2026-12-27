@@ -1,0 +1,179 @@
+import { davtashenDeck } from './davtashenPlan.js'
+import { onKievyan, belowDeck } from './kievyanPlan.js'
+import { onVictory } from './gorgePlan.js'
+
+// City-wide connectivity, including alleys and separate bridge levels. No
+// meshes, building profiles, street markings or links into a resident square.
+// Node numbers come from the original projection so route ties stay stable.
+export function routeGraph({ names, points, ways, count }) {
+  const nodes = points.length / 2
+  const xy = new Float64Array(points.length)
+  for (let i=0; i<points.length; ++i) xy[i] = (i%2 ? 3000 : -6000) + points[i] * .1
+  const first = new Int32Array(nodes).fill(-1)
+  const ends = new Uint32Array(2*count), next = new Int32Array(2*count)
+  const way = new Uint32Array(count)
+  const start = new Uint32Array(ways.length+1), titles = new Uint16Array(ways.length)
+  const flags = new Uint8Array(ways.length), weights = new Float64Array(ways.length)
+  const widths = new Float64Array(ways.length), bounds = new Float32Array(ways.length*4)
+  let edgeCount = 0
+  for (let i=0;i<ways.length;++i) {
+    const [name, width, bits, cost, ids] = ways[i]
+    start[i] = edgeCount
+    titles[i] = name
+    flags[i] = bits
+    widths[i] = width
+    weights[i] = cost
+    let left=Infinity, right=-Infinity, top=Infinity, bottom=-Infinity
+    for (let k=0;k<ids.length;k++) {
+      const id = ids[k], x = xy[2*id], z = xy[2*id+1]
+      left = Math.min(left,x)
+      top = Math.min(top,z)
+      right = Math.max(right,x)
+      bottom = Math.max(bottom,z)
+      if (k && id!==ids[k-1]) {
+        ends[edgeCount*2] = ids[k-1]
+        ends[edgeCount*2+1] = id
+        way[edgeCount++] = i
+      }
+    }
+    bounds.set([Math.floor(left),Math.floor(top),Math.ceil(right),Math.ceil(bottom)],i*4)
+  }
+  start[ways.length] = edgeCount
+  if (edgeCount!==count) throw Error('Incorrect road count')
+  for (let k=ends.length-1;k>=0;--k) {
+    const i = ends[k]
+    next[k] = first[i]
+    first[i] = k
+  }
+  const point = id => ({id, x:xy[id*2], z:xy[id*2+1]})
+  function road(i) {
+    const [en,hy] = names[titles[i]]
+    const pts = [point(ends[start[i]*2])]
+    for(let j=start[i];j<start[i+1];j++) pts.push(point(ends[j*2+1]))
+    return { type:'road', en, hy, pts, one:flags[i]&1, w:widths[i], cost:weights[i] }
+  }
+  function segment(n) {
+    const a=point(ends[2*n]), b=point(ends[2*n+1])
+    const dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz)
+    return { id:n, street:road(way[n]), a,b,dx,dz,length,nx:dx/length,nz:dz/length }
+  }
+  function* roads(left, top, right, bottom) {
+    for (let i=0;i<titles.length;++i) {
+      const j = 4*i
+      if (bounds[j]>right || bounds[j+1]>bottom || bounds[j+2]<left || bounds[j+3]<top) continue
+      yield road(i)
+    }
+  }
+  function streetsByName(p) {
+    const byName = new Map()
+    for (let n=0;n<count;++n) {
+      const id=ends[2*n], dx=p.x-xy[2*id], dz=p.z-xy[2*id+1], d=dx*dx+dz*dz
+      for (const title of names[titles[way[n]]]) {
+        if (!title || byName.get(title)?.d<=d) continue
+        byName.set(title,{n,d})
+      }
+    }
+    const matches = new Map()
+    for (const [name,{n}] of byName) {
+      const a=point(ends[2*n]), b=point(ends[2*n+1])
+      matches.set(name,{a, dx:b.x-a.x,dz:b.z-a.z,street:{en:names[titles[way[n]]][0]}})
+    }
+    return matches
+  }
+  function nearest(x,z,named=false,y) {
+    const northern=Number.isFinite(y) && onKievyan(x,z,4)
+    const deck=Number.isFinite(y) ? davtashenDeck(x,z,4) : undefined
+    const crossing=deck!==undefined || northern || (Number.isFinite(y) && onVictory(x,z,4))
+    const below=deck!==undefined ? y<deck-4 : northern ? belowDeck(y) : y < -3.55
+    let best=Infinity, hit=-1, f, d, X, Z
+    // Match the local road index's 64 m cell plus its 23 m snap margin.
+    const cellX=Math.floor(x/64)*64, cellZ=Math.floor(z/64)*64
+    function search(local) {
+      for (let i=0;i<titles.length;++i) {
+        const j=4*i, margin=local?87:best
+        if (bounds[j]>x+margin || bounds[j+1]>z+margin || bounds[j+2]<x-margin || bounds[j+3]<z-margin) continue
+        const penalty=(named&&!names[titles[i]][0]?48:0)+(crossing && below!==!!(flags[i]&2)?112:0)
+        for (let n=start[i];n<start[i+1];++n) {
+          const a=2*ends[2*n], b=2*ends[2*n+1]
+          const x1=xy[a], z1=xy[a+1], x2=xy[b], z2=xy[b+1]
+          if (local && (Math.max(x1,x2)<cellX-23 || Math.max(z1,z2)<cellZ-23 ||
+              Math.min(x1,x2)>=cellX+87 || Math.min(z1,z2)>=cellZ+87)) continue
+          const dx=x2-x1, dz=z2-z1, length=Math.hypot(dx,dz)
+          const t=Math.min(1,Math.max(0,((x-x1)*(dx/length)+(z-z1)*(dz/length))/length))
+          const u=x1+t*dx,v=z1+t*dz,gap=Math.hypot(x-u,z-v)
+          if (gap+penalty>=best) continue
+          hit=n
+          best=gap+penalty
+          X=u
+          Z=v
+          f=t
+          d=gap
+        }
+      }
+    }
+    search(true)
+    if (hit<0 || (!named && best>23)) search(false)
+    if (hit<0) return
+    const edge=segment(hit)
+    return { x:X,z:Z,d,f,edge,yaw:Math.atan2(edge.dx,-edge.dz) }
+  }
+  function route(from,to,walking=false) {
+    const a=nearest(from.x,from.z,false,from.y), b=nearest(to.x,to.z,false,to.y)
+    if (!a || !b) return []
+    const one = n => !walking && (flags[way[n]]&1)
+    if (a.edge.id===b.edge.id && (!one(a.edge.id) || a.f<=b.f)) return [a,b]
+    const cost = new Float64Array(nodes).fill(Infinity), previous = new Int32Array(nodes).fill(-1)
+    const heap=[]
+    const gap=(n,p)=>Math.hypot(xy[2*n]-p.x,xy[2*n+1]-p.z)
+    function visit(n,g,prev=-1) {
+      if (g>=cost[n]) return
+      cost[n]=g
+      previous[n]=prev
+      const q={n,g,f:g+gap(n,b)}
+      let i=heap.length
+      while(i>0 && heap[(i-1)>>1].f>q.f) {
+        heap[i]=heap[(i-1)>>1]
+        i=(i-1)>>1
+      }
+      heap[i]=q
+    }
+    if(!one(a.edge.id) || a.f<1e-6) visit(a.edge.a.id,gap(a.edge.a.id,a)*a.edge.street.cost)
+    visit(a.edge.b.id,gap(a.edge.b.id,a)*a.edge.street.cost)
+    let win=Infinity, last=-1
+    while(heap.length) {
+      const {n,f,g}=heap[0], q=heap.pop()
+      if(heap.length) {
+        let i=0
+        while(2*i+1<heap.length) {
+          let j=2*i+1
+          if(j+1<heap.length && heap[j+1].f<heap[j].f) j++
+          if(heap[j].f>=q.f) break
+          heap[i]=heap[j]
+          i=j
+        }
+        heap[i]=q
+      }
+      if(f>=win) break
+      if(g>cost[n]) continue
+      if(n===b.edge.a.id || (n===b.edge.b.id && (!one(b.edge.id) || b.f>1-1e-6))) {
+        const end=g+gap(n,b)*b.edge.street.cost
+        if(end<win) { last=n; win=end }
+        continue
+      }
+      for(let k=first[n];k>=0;k=next[k]) {
+        const e=k>>1
+        if((k&1) && one(e)) continue
+        const dest=ends[k^1]
+        const length=Math.hypot(xy[2*dest]-xy[2*n],xy[2*dest+1]-xy[2*n+1])
+        visit(dest,g+length*weights[way[e]],n)
+      }
+    }
+    if(last<0) return []
+    const path=[b]
+    while(last>=0) { path.push(point(last)); last=previous[last] }
+    path.push(a)
+    return path.reverse()
+  }
+  const bytes = [xy,first,ends,next,way,start,titles,flags,weights,widths,bounds].reduce((s,v)=>s+v.byteLength,0)
+  return {nearest,route,roads,streetsByName,bytes,nodes,count}
+}

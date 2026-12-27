@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { graphData } from '../tools/atlas.mjs'
+import { sourceCity } from '../tools/split-city.mjs'
+import { routeGraph } from '../src/routeGraph.js'
+import { makeNetwork } from '../src/streets.js'
+import { districtCourse } from '../tools/district-route.mjs'
+
+const original = makeNetwork(sourceCity().data)
+const graph = routeGraph(JSON.parse(JSON.stringify(graphData(original))))
+const line = path => path.map(({x,z})=>[x,z])
+
+test('The independent map preserves every drivable edge, direction and name', () => {
+  assert.equal(graph.count,original.edges.length)
+  assert.equal(graph.nodes,original.vertices.size)
+  assert.ok(graph.bytes<=2*1048576)
+  let i=0
+  for(const street of graph.roads(-Infinity,-Infinity,Infinity,Infinity)) {
+    const expected=original.edges[i].street
+    for(const key of ['en','hy','w','cost']) assert.equal(street[key],expected[key])
+    assert.equal(!!street.one,!!expected.one)
+    assert.deepEqual(line(street.pts),line(expected.pts))
+    while(original.edges[i]?.street===expected) i++
+  }
+  assert.equal(i,graph.count)
+})
+
+test('The recorded drives and a sample of cross-city walking and driving routes match', () => {
+  const pairs=[]
+  for (const {points} of districtCourse()) {
+    for(let i=0;i<points.length-1;i+=5) {
+      const [x,z]=points[i], [X,Z]=points[Math.min(i+5,points.length-1)]
+      pairs.push([{x,z},{x:X,z:Z}])
+    }
+  }
+  for(let i=0;i<33;i++) pairs.push([original.edges[i*619].a,original.edges[(i*3347+786)%graph.count].b])
+  for(const [start,end] of pairs) for(const walking of [true,false]) {
+    const expected=line(original.route(start,end,walking))
+    const actual=line(graph.route(start,end,walking))
+    assert.deepEqual(actual,expected)
+  }
+})
+
+test('Upper and lower roads snap to the same lane around all three bridges',()=>{
+  for (const e of original.edges) {
+    if (!/Kievyan bridge|Davtashen bridge|Victory Bridge/.test(e.street.en)) continue
+    const x=(e.a.x+e.b.x)/2, z=(e.a.z+e.b.z)/2
+    for(const y of [-70,0,100]) {
+      const a=original.nearest(x,z,false,y), b=graph.nearest(x,z,false,y)
+      assert.deepEqual([b.x,b.z,b.edge.street.en],[a.x,a.z,a.edge.street.en])
+    }
+  }
+})
