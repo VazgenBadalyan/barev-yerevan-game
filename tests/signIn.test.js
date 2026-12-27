@@ -105,6 +105,73 @@ test('An answer that is old, for another site or not from there signs nobody in'
   assert.ok((await (await city({ refuse: true })).enter()).error)
 })
 
+test('A new message carries the name and photo of who signed in, after the yes', async () => {
+  const { enter, admin, http, db } = await city()
+  assert.deepEqual((await http('GET', 'sign')).body, { sign: ['google', 'telegram'] })
+  const me = await enter()
+  const leave = (more) => http('POST', '', { wish: 'We met here in 1998', name: 'Somebody famous', at, card: me.card, face: me.face, ...more })
+  const { status, body } = await leave()
+  assert.equal(status, 201)
+  const [waiting] = (await admin('GET', 'list?state=waiting')).body.wishes
+  assert.deepEqual([waiting.name, waiting.via, waiting.photo, waiting.face], ['Ani Petrosyan', 'google', 0, 1])
+  // Nobody else sees the face before the yes, and the person who decides does.
+  assert.equal((await http('GET', body.id + '/face')).status, 404)
+  assert.equal((await http('GET', 'approve/' + body.id + '/face')).status, 401)
+  assert.equal((await admin('GET', body.id + '/face')).body.toString('base64'), me.face)
+  assert.equal((await admin('GET', body.id + '/photo')).status, 404)
+  await admin('POST', body.id, { state: 'shown' })
+  const { body: read } = await http('GET', body.id)
+  assert.deepEqual([read.name, read.signed, read.face, read.photo], ['Ani Petrosyan', true, true, undefined])
+  const photo = await http('GET', body.id + '/face')
+  assert.equal(photo.headers.get('content-type'), 'image/jpeg')
+  assert.equal(photo.body.toString('base64'), me.face)
+  const page = (await http('GET', 'm/' + body.id)).body
+  assert.match(page, new RegExp(`<header><img class="face" src="/wishes/${body.id}/face"`))
+  // Its own photo and the one of its writer stay apart.
+  const both = (await leave({ photo: jpeg(200).toString('base64') })).body
+  await admin('POST', both.id, { state: 'shown' })
+  assert.deepEqual((await http('GET', both.id)).body.photo, [200, 96])
+  assert.notEqual((await http('GET', both.id + '/photo')).body.toString('base64'), me.face)
+  assert.equal((await http('GET', both.id + '/face')).body.toString('base64'), me.face)
+  // The photo of a refused message goes after a day, and everything goes with the message.
+  await admin('POST', both.id, { state: 'refused' })
+  assert.equal((await http('GET', both.id + '/face')).status, 404)
+  assert.equal((await http('DELETE', body.id, undefined, { 'x-wish-lock': body.lock })).status, 200)
+  assert.deepEqual((await db.all('SELECT comment FROM signed')).map((q) => q.comment), [both.id])
+  // Without a card nothing changes.
+  const plain = (await http('POST', '', { wish: 'Just me', name: 'Aram, Gyumri', at })).body
+  await admin('POST', plain.id, { state: 'shown' })
+  assert.deepEqual(Object.keys((await http('GET', plain.id)).body).sort(), ['at', 'id', 'name', 'place', 'wish'])
+  assert.ok((await http('GET', 'm/' + plain.id)).body.includes('<header><i>A</i>'))
+})
+
+test('A face of a message goes with time, and stays with the messages in the city', async () => {
+  const { clock, enter, admin, http, db } = await city()
+  const me = await enter()
+  const leave = async () => (await http('POST', '', { wish: 'We met here', at, card: me.card, face: me.face })).body.id
+  const kept = await leave(),
+    refused = await leave()
+  await admin('POST', kept, { state: 'shown' })
+  await admin('POST', refused, { state: 'refused' })
+  clock.now += 2 * 86400000
+  await http('POST', '', { wish: 'Another day', name: 'Aram', at })
+  const faces = async () => Object.fromEntries((await db.all('SELECT comment, face FROM signed')).map((q) => [q.comment, !!q.face]))
+  assert.deepEqual(await faces(), { [kept]: true, [refused]: false })
+  clock.now += 31 * 86400000
+  await http('POST', '', { wish: 'Another month', name: 'Aram', at })
+  assert.deepEqual(await faces(), { [kept]: true })
+})
+
+test('A message with an old or changed card is not sent under another name', async () => {
+  const { clock, enter, http, db } = await city()
+  const me = await enter()
+  const leave = (card) => http('POST', '', { wish: 'We met here', name: 'Me', at, card, face: me.face })
+  assert.equal((await leave(me.card.replace(/.$/, (c) => (c === '0' ? '1' : '0')))).status, 401)
+  clock.now += signLimits.card + 1000
+  assert.equal((await leave(me.card)).status, 401)
+  assert.equal((await db.all("SELECT id FROM wishes WHERE wish = 'We met here'")).length, 0)
+})
+
 test('A comment carries the name and photo of who signed in, after the yes', async () => {
   const subject = 'test-provider-subject', code = 'test-authorization-code'
   const { enter, comment, talk, admin, http, db } = await city({ who: { sub: subject } })
@@ -365,6 +432,36 @@ test('The game sends the card with a comment, and the heart of a comment by its 
   assert.deepEqual(asked.at(-1)[1], { words: 'hi', name: '', me: 'a'.repeat(20) })
   await game.comment('first-2', { words: 'hi', name: 'Guest' })
   assert.deepEqual(asked.at(-1)[1], { words: 'hi', name: 'Guest' })
+})
+
+test('Somebody who writes a message first can sign in too, only on the site itself', async () => {
+  const asked = [], before = globalThis.location
+  globalThis.location = new URL(home + '/play')
+  try {
+    const card = 'card', me = { name: 'Ani', card, face: 'AAAA' }
+    const game = cityWishes(async (path, { body, redirect } = {}) => {
+      asked.push([path, body && JSON.parse(body), redirect])
+      return Response.json(path.endsWith('/sign') ? { sign: ['google', 'telegram', 'other'] } : path.endsWith('/wishes') ? [] : { id: 'w_abcdefghij', wish: 'Hi', name: 'Ani', at, signed: true, face: true })
+    }, [])
+    await game.open('/wishes')
+    assert.deepEqual(game.ways, [])
+    assert.deepEqual(await game.findWays(), ['google', 'telegram'])
+    await game.findWays()
+    assert.equal(asked.filter(([path]) => path === '/wishes/sign').length, 1)
+    await game.send({ wish: 'Hi', name: 'Ani' }, at, 'photo', 'm', me)
+    assert.deepEqual(asked.at(-1).slice(1), [{ wish: 'Hi', name: 'Ani', place: '', at, me: 'm', photo: 'photo', card, face: 'AAAA' }, 'error'])
+    const read = await game.read('w_abcdefghij')
+    assert.deepEqual([read.signed, read.face, game.face(read.id), game.face('c_abcdefghij')], [true, true, '/wishes/w_abcdefghij/face', '/wishes/c_abcdefghij/photo'])
+    // The card goes to no other address, and neither does the name that came with it.
+    await game.open('https://another.example/wishes')
+    const count = asked.length
+    assert.deepEqual(await game.findWays(), [])
+    assert.equal(asked.length, count)
+    await game.send({ wish: 'Hi', name: 'Ani' }, at, null, 'm', me)
+    assert.deepEqual(asked.at(-1).slice(1), [{ wish: 'Hi', name: '', place: '', at, me: 'm' }, undefined])
+  } finally {
+    globalThis.location = before
+  }
 })
 
 test('The hearts you gave to comments are remembered with the others', () => {

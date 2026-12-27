@@ -114,6 +114,22 @@ test('While people move, the street follows every step and the distance only now
   assert.equal(shadows.blends[1], 1)
 })
 
+test('A slow walk counts as moving, so nobody walks through their own old shadow', () => {
+  const view = new PerspectiveCamera(54, 1.6, 0.065, 1700)
+  const shadows = new CitySunShadows(view, new Scene())
+  const { shadow } = shadows.lights[0]
+  const step = (frame, along) => {
+    view.position.z -= along
+    view.updateMatrixWorld()
+    shadows.prepare(view, frame * 16.7, 1)
+    shadow.map ??= new WebGLRenderTarget(4, 4)
+    return shadow.needsUpdate
+  }
+  // 1.5 metres a second at 60 pictures a second.
+  for (let frame = 0; frame < 30; frame++) assert.ok(step(frame, 0.025), `picture ${frame}`)
+  assert.equal(step(30, 0), false)
+})
+
 test('Wider views get a wider lens and do not flicker back at its edge', () => {
   const shadows = new CitySunShadows(new PerspectiveCamera(54, 1.6, 0.065, 1700), new Scene())
   const lens = (fov) => (shadows.fits({ aspect: 1.6, fov }), shadows.camera.fov)

@@ -5,7 +5,7 @@ import { city } from './cityWishes.js'
 import { draftShelf, said, together } from './commentShelf.js'
 import { heartButton, liked } from './hearts.js'
 import { signed } from './signIn.js'
-import { insideApp, signIcons, signNames } from './signWays.js'
+import { badgeHtml, face, identity, keepKeys, myFace, showBadge, showWays, signInHtml, ways } from './signHere.js'
 import { sendIcon } from './sayBubble.js'
 import { tally } from './counting.js'
 import './commentThread.css'
@@ -19,25 +19,6 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
   let box = null,
     fit = () => {},
     whoAmI = () => {}
-  // Where this player can sign in.
-  const identity = () => city.canSignIn ? signed.me : null
-  const ways = () => (insideApp(navigator.userAgent) ? [] : city.ways)
-  // A photo, or the first letter of the name in a circle.
-  function face(name, address) {
-    const letter = document.createElement('i')
-    letter.className = 'face'
-    letter.dataset.own = ''
-    letter.ariaHidden = 'true'
-    letter.textContent = Array.from(name)[0]
-    if (!address) return letter
-    const photo = new Image(32, 32)
-    photo.className = 'face'
-    photo.alt = ''
-    photo.onerror = () => photo.replaceWith(letter)
-    photo.src = address
-    return photo
-  }
-  const myFace = (me) => face(me.name, me.face && 'data:image/jpeg;base64,' + me.face)
   const typing = () => !!box?.isConnected && box.contains(document.activeElement) && document.activeElement.matches('textarea, input')
 
   function open(card, { answers = false, sent, heard } = {}) {
@@ -50,9 +31,9 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
         <div><textarea rows="1" maxlength="${commentLimit}" enterkeyhint="send" aria-label="Your comment" placeholder="${answers ? 'Answer them' : 'Add a comment'}"></textarea>
         <button class="send" aria-label="Send the comment" title="Send">${sendIcon}</button></div>
         <input maxlength="${nameLimit}" autocomplete="off" enterkeyhint="send" aria-label="First name and city, optional" placeholder="Your name, city">
-        <div class="me" hidden><b data-own></b><button type="button">Sign out</button></div>
+        ${badgeHtml}
       </form>
-      <div class="signin" hidden><span>or sign in with</span></div>
+      ${signInHtml}
       <button type="button" class="nameless" hidden>Send without a name</button>
       <p class="state" role="status"></p>`
     const list = own.querySelector('ol'),
@@ -131,31 +112,9 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
       ask.hidden = nameless.hidden = !asking
       ask.querySelector('button').textContent = words.value.trim()
       name.hidden = !!me
-      badge.hidden = !me
-      if (me) {
-        badge.querySelector('.face')?.remove()
-        badge.prepend(myFace(me))
-        badge.querySelector('b').textContent = me.name
-      }
-      const open = ways()
+      showBadge(badge, me)
+      const open = showWays(signIn, status, () => drafts.hold(card.id))
       signIn.hidden = !!me || !ready || !open.length
-      if (signIn.dataset.ways !== open.join()) {
-        signIn.dataset.ways = open.join()
-        signIn.querySelectorAll('button').forEach((q) => q.remove())
-        for (const way of open) {
-          const button = document.createElement('button')
-          button.type = 'button'
-          button.translate = false
-          button.innerHTML = signIcons[way]
-          button.append(signNames[way])
-          button.onclick = () => {
-            drafts.hold(card.id)
-            const failed = () => { status.textContent = 'Signing in did not work. Try again, or write your name.' }
-            status.textContent = signed.start(city.address, way, failed) ? '' : 'Your browser did not open the window. Write your name instead.'
-          }
-          signIn.append(button)
-        }
-      }
     }
     function mine(q) {
       const note = document.createElement('small'),
@@ -260,7 +219,7 @@ export function commentThread({ root, hud, halt, chime, myName, tie }) {
       name.focus({ preventScroll: true })
     }
     // A press here must not close the keyboard, or everything moves away under the finger.
-    for (const part of [signIn, nameless, badge, form.querySelector('.send')]) part.onpointerdown = part.onmousedown = (e) => e.preventDefault()
+    keepKeys(signIn, nameless, badge, form.querySelector('.send'))
     // The same for the hearts and Delete. A button that goes away with its row must not have the keys.
     list.onpointerdown = list.onmousedown = (e) => e.target.closest('button') && e.preventDefault()
     words.oninput = type

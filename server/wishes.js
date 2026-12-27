@@ -58,7 +58,8 @@ const tables = [
   'CREATE INDEX IF NOT EXISTS hearts_who ON hearts (who)',
   'CREATE TABLE IF NOT EXISTS photos (wish TEXT PRIMARY KEY, data TEXT NOT NULL, wide INTEGER NOT NULL, tall INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reports (wish TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY (wish, who))',
-  // Which comments came from somebody who had signed in, with a copy of their photo.
+  // Which messages and comments came from somebody who had signed in, with a copy of their
+  // photo. The first column has the id of either one.
   'CREATE TABLE IF NOT EXISTS signed (comment TEXT PRIMARY KEY, via TEXT NOT NULL, face TEXT NOT NULL)',
   // A code made from each email that asked for updates, so that one is not sent twice.
   // The email itself goes to the chat and is not kept here.
@@ -170,11 +171,12 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     await db.run("UPDATE hearts SET who = '' WHERE who <> '' AND made < ?", now() - 2 * day)
     // Nobody will look at a refused photo again, so it goes after a day.
     await db.run("DELETE FROM photos WHERE wish IN (SELECT id FROM wishes WHERE state = 'refused' AND decided < ?)", now() - day)
-    await db.run("UPDATE signed SET face = '' WHERE face <> '' AND comment IN (SELECT id FROM comments WHERE state = 'refused' AND decided < ?)", now() - day)
+    for (const table of ['wishes', 'comments'])
+      await db.run(`UPDATE signed SET face = '' WHERE face <> '' AND comment IN (SELECT id FROM ${table} WHERE state = 'refused' AND decided < ?)`, now() - day)
     for (const table of ['comments', 'hearts', 'photos'])
       await db.run(`DELETE FROM ${table} WHERE wish LIKE 'w%' AND wish NOT IN (SELECT id FROM wishes)`)
     await db.run("DELETE FROM hearts WHERE wish LIKE 'c%' AND wish NOT IN (SELECT id FROM comments)")
-    await db.run('DELETE FROM signed WHERE comment NOT IN (SELECT id FROM comments)')
+    await db.run('DELETE FROM signed WHERE comment NOT IN (SELECT id FROM wishes UNION ALL SELECT id FROM comments)')
     await db.run('DELETE FROM signups WHERE made < ?', now() - 2 * day)
     await mutes.forget()
     if (catchUp) await db.run('DELETE FROM counted WHERE id NOT IN (SELECT id FROM wishes UNION ALL SELECT id FROM comments)')
@@ -189,10 +191,26 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     await mutes.keep(id, writer, stopped)
     return stopped ? { state: 'refused', decided: now() } : { state: 'waiting', decided: 0 }
   }
+  // Who signed in, null without a card, and false when the card is no good any more.
+  const signer = async (sent) => (sent.card ? (await desk.open(sent.card, sent.face)) || false : null)
+  const signedOut = 'You were signed out. Sign in again, or write your name.'
+  // A message or a comment and who wrote it belong together. Without one there is no other.
+  async function sign(id, by, table) {
+    if (!by) return
+    try {
+      await db.run('INSERT INTO signed (comment, via, face) VALUES (?, ?, ?)', id, by.via, by.face)
+    } catch (error) {
+      await db.run(`DELETE FROM ${table} WHERE id = ?`, id)
+      throw error
+    }
+  }
   async function add(request, who, ip) {
-    const sent = await body(request, limits.photoBytes * 1.4 + 4000)
-    const { photo: picture, me, ...rest } = Object(sent)
-    const q = tidyWish(rest),
+    const sent = await body(request, (limits.photoBytes + signLimits.photoBytes) * 1.4 + 4000)
+    const { photo: picture, me, card, face, ...rest } = Object(sent)
+    const by = await signer({ card, face })
+    if (by === false) return sorry(401, signedOut)
+    // Somebody who signed in has the name from there, and not one they typed.
+    const q = tidyWish(by ? { ...rest, name: by.name } : rest),
       spot = readSpot(rest.at)
     if (!q.wish || !spot || JSON.stringify(rest).length > 4000) return sorry(400, 'Write something first.')
     const photo = picture && cleanJpeg(fromText(String(picture)))
@@ -220,17 +238,23 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
         await db.run('DELETE FROM wishes WHERE id = ?', id)
         throw error
       }
+    try {
+      await sign(id, by, 'wishes')
+    } catch (error) {
+      await db.run('DELETE FROM photos WHERE wish = ?', id)
+      throw error
+    }
     // Only this answer carries the lock. It lets the writer remove the wish.
     return json({ id, lock }, 201)
   }
   async function read(id) {
     const [q] = await db.all(
-      "SELECT id, wishes.wish, name, place, at, wide, tall FROM wishes LEFT JOIN photos ON photos.wish = wishes.id WHERE id = ? AND state = 'shown'",
+      "SELECT id, wishes.wish, name, place, at, wide, tall, via, face <> '' AS face FROM wishes LEFT JOIN photos ON photos.wish = wishes.id LEFT JOIN signed ON signed.comment = wishes.id WHERE id = ? AND state = 'shown'",
       id,
     )
     if (!q) return sorry(404, 'This message is not in the city.')
-    const { wide, tall, ...words } = q
-    return json({ ...words, at: q.at.split(',').map(Number), ...(wide ? { photo: [wide, tall] } : {}) })
+    const { wide, tall, via, face, ...words } = q
+    return json({ ...words, at: q.at.split(',').map(Number), ...(wide ? { photo: [wide, tall] } : {}), ...known({ via, face }) })
   }
   // A photo is for everybody once its message has a yes. Before that only the
   // writer and the person who decides can see it.
@@ -242,10 +266,14 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': q.state === 'shown' && !always ? 'public, max-age=300' : 'no-store' },
     })
   }
-  // The face beside a comment, for everybody once the comment has its yes.
+  // What everybody may know about a writer who had signed in.
+  const known = ({ via, face }) => ({ ...(via ? { signed: true } : {}), ...(Number(face) ? { face: true } : {}) })
+  // The face beside a message or a comment, for everybody once that has its yes.
   async function face(id, always) {
-    const [q] = await db.all("SELECT face, state, comments.wish AS parent FROM signed JOIN comments ON comments.id = signed.comment WHERE comment = ? AND face <> ''", id)
-    if (!q || (!always && (q.state !== 'shown' || !(await isShown(q.parent))))) return sorry(404, 'This photo is not in the city.')
+    const [q] = commentId(id)
+      ? await db.all("SELECT face, state, comments.wish AS parent FROM signed JOIN comments ON comments.id = signed.comment WHERE comment = ? AND face <> ''", id)
+      : await db.all("SELECT face, state, '' AS parent FROM signed JOIN wishes ON wishes.id = signed.comment WHERE comment = ? AND face <> ''", id)
+    if (!q || (!always && (q.state !== 'shown' || (q.parent && !(await isShown(q.parent)))))) return sorry(404, 'This photo is not in the city.')
     return new Response(fromText(q.face), { headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } })
   }
   const isShown = async (id) => !!builtIn(id) || !!(await count("wishes WHERE id = ? AND state = 'shown'", id))
@@ -265,14 +293,14 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
        FROM comments LEFT JOIN signed ON signed.comment = comments.id WHERE wish = ? AND state = 'shown' ORDER BY made DESC, id LIMIT ?`,
       ...[id, limits.comments],
     )
-    const comments = rows.reverse().map(({ hearts, via, face, ...q }) => ({ ...q, ...(Number(hearts) ? { hearts: Number(hearts) } : {}), ...(via ? { signed: true } : {}), ...(Number(face) ? { face: true } : {}) }))
+    const comments = rows.reverse().map(({ hearts, via, face, ...q }) => ({ ...q, ...(Number(hearts) ? { hearts: Number(hearts) } : {}), ...known({ via, face }) }))
     return { hearts: Number(await count('hearts WHERE wish = ?', id)), comments }
   }
   // What a shared link opens. A message without its yes shows no words from here. The
   // link itself may carry them, and then the page asks whether they are the real ones.
   async function card(id, request, home) {
     const [found] = await db.all(
-      'SELECT id, wishes.wish, name, place, at, state, wide, tall FROM wishes LEFT JOIN photos ON photos.wish = wishes.id WHERE id = ?',
+      "SELECT id, wishes.wish, name, place, at, state, wide, tall, via, face <> '' AS face FROM wishes LEFT JOIN photos ON photos.wish = wishes.id LEFT JOIN signed ON signed.comment = wishes.id WHERE id = ?",
       id,
     )
     const shown = found?.state === 'shown',
@@ -280,7 +308,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     // The page of a muted writer says for good that the message is on its way.
     const waits = found?.state === 'waiting' || (found?.state === 'refused' && (await mutes.caught(id)))
     const message = shown
-      ? { id, wish: found.wish, name: found.name, place: found.place, ...(found.wide ? { photo: [found.wide, found.tall] } : {}) }
+      ? { id, wish: found.wish, name: found.name, place: found.place, ...(found.wide ? { photo: [found.wide, found.tall] } : {}), ...known(found) }
       : given
         ? { id, ...tidyWish(given) }
         : waits
@@ -306,15 +334,15 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
   }
   // Which ways to sign in this city has. People can also comment while the message itself
   // waits for its yes, so that answer says it too.
-  const sign = desk.on.length ? { sign: desk.on } : {}
+  const doors = desk.on.length ? { sign: desk.on } : {}
   async function comments(id) {
-    return (await isShown(id)) ? json({ ...(await talk(id)), ...sign }) : json({ error: 'This message is not in the city.', ...sign }, 404)
+    return (await isShown(id)) ? json({ ...(await talk(id)), ...doors }) : json({ error: 'This message is not in the city.', ...doors }, 404)
   }
   // The same for all of one player's own messages, in one question.
   async function news(url) {
     const ids = [...new Set((url.searchParams.get('of') || '').split(',').filter(wishId))].slice(0, limits.news)
     const found = []
-    for (const id of ids) if (await isShown(id)) found.push([id, { ...(await talk(id)), ...sign }])
+    for (const id of ids) if (await isShown(id)) found.push([id, { ...(await talk(id)), ...doors }])
     return json(found)
   }
   // One heart from each browser, for a message or a comment. Only a code made for this
@@ -336,9 +364,8 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
   }
   async function comment(wish, request, who, ip) {
     const sent = Object(await body(request, signLimits.photoBytes * 1.4 + 4000))
-    const by = sent.card ? await desk.open(sent.card, sent.face) : null
-    if (sent.card && !by) return sorry(401, 'You were signed out. Sign in again, or write your name.')
-    // Somebody who signed in has the name from there, and not one they typed.
+    const by = await signer(sent)
+    if (by === false) return sorry(401, signedOut)
     const q = tidyComment({ words: sent.words, name: by ? by.name : sent.name })
     if (!q.words || JSON.stringify([sent.words, sent.name]).length > 4000) return sorry(400, 'Write something first.')
     if (!(await isHere(wish))) return sorry(404, 'This message is not in the city any more.')
@@ -353,13 +380,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       'INSERT INTO comments (id, wish, words, name, state, made, decided, lock, who) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       ...[id, wish, q.words, q.name, state, now(), decided, await digest(lock), who],
     )
-    if (by)
-      try {
-        await db.run('INSERT INTO signed (comment, via, face) VALUES (?, ?, ?)', id, by.via, by.face)
-      } catch (error) {
-        await db.run('DELETE FROM comments WHERE id = ?', id)
-        throw error
-      }
+    await sign(id, by, 'comments')
     return json({ id, lock }, 201)
   }
   // An email for news about the city. It goes to the chat of the person who decides, and
@@ -406,7 +427,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     }
     if (!(await db.run('DELETE FROM wishes WHERE id = ? AND lock = ?', id, lock))) return sorry(404, 'This message is not in the city.')
     await db.run('DELETE FROM hearts WHERE wish IN (SELECT id FROM comments WHERE wish = ?)', id)
-    await db.run('DELETE FROM signed WHERE comment IN (SELECT id FROM comments WHERE wish = ?)', id)
+    await db.run('DELETE FROM signed WHERE comment = ? OR comment IN (SELECT id FROM comments WHERE wish = ?)', id, id)
     for (const table of ['reports', 'comments', 'hearts', 'photos']) await db.run(`DELETE FROM ${table} WHERE wish = ?`, id)
     pins = greetings = null
     return json({ removed: true })
@@ -434,10 +455,11 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       any = `IN (${values.map(() => '?').join(',')})`
     const rows = await db.all(
       `SELECT id, wish, name, place, at, state, made, (SELECT COUNT(*) FROM reports WHERE wish = wishes.id) AS reports, '' AS under, '' AS about,
-         EXISTS (SELECT 1 FROM photos WHERE wish = wishes.id) AS photo, '' AS via
+         EXISTS (SELECT 1 FROM photos WHERE wish = wishes.id) AS photo,
+         COALESCE((SELECT face FROM signed WHERE comment = wishes.id), '') <> '' AS face, COALESCE((SELECT via FROM signed WHERE comment = wishes.id), '') AS via
        FROM wishes WHERE ${field} ${any}
        UNION ALL
-       SELECT c.id, c.words, c.name, COALESCE(w.place, ''), '', c.state, c.made, 0, c.wish, COALESCE(w.wish, ''), COALESCE(s.face, '') <> '', COALESCE(s.via, '')
+       SELECT c.id, c.words, c.name, COALESCE(w.place, ''), '', c.state, c.made, 0, c.wish, COALESCE(w.wish, ''), COALESCE(s.face, '') <> '', 0, COALESCE(s.via, '')
        FROM comments c LEFT JOIN wishes w ON w.id = c.wish LEFT JOIN signed s ON s.comment = c.id WHERE c.${field} ${any}
        ORDER BY reports DESC, made ${order} LIMIT ?`,
       ...[...values, ...values, limit],
@@ -483,7 +505,11 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     if (!states.includes(state)) return sorry(400, 'Unknown choice')
     return (await settle(id, state)) ? json({ state }) : sorry(404, gone)
   }
-  const picture = async (id) => fromText((await db.all(commentId(id) ? 'SELECT face AS data FROM signed WHERE comment = ?' : 'SELECT data FROM photos WHERE wish = ?', id))[0].data)
+  // The photo in a message comes before the one of its writer. A comment has only that one.
+  const picture = async (id) => {
+    const [{ data }] = await db.all('SELECT COALESCE((SELECT data FROM photos WHERE wish = ?), (SELECT face FROM signed WHERE comment = ?)) AS data', id, id)
+    return fromText(data)
+  }
   const bot = telegram ? telegramBot({ token: telegram, db, salt, now, cards, settle, mute, unmute: mutes.lift, picture, ask }) : null
   async function chat(request, home) {
     if (!bot) return sorry(404, 'This site has no Telegram bot yet.')
@@ -512,8 +538,10 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       if (catchUp && response.ok) later(catchUp().catch((error) => console.error('Counts', error.message)))
       return response
     }
-    if (extra !== undefined && !(first === 'approve' && extra === 'photo')) return sorry(404, 'Nothing here')
+    if (extra !== undefined && !(first === 'approve' && /^(photo|face)$/.test(extra))) return sorry(404, 'Nothing here')
     if (first === 'approve' && !second && method === 'GET') return approvePage(code(24))
+    // Somebody who writes the first message here has not opened another one yet.
+    if (first === 'sign' && !second && method === 'GET') return json(doors)
     if (first === 'sign' && method === 'GET') {
       const to = await desk.start(second, new URL(request.url).searchParams.get('state'), home)
       return to ? new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store' } }) : sorry(404, 'Nothing here')
@@ -526,7 +554,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     await setup()
     if (first === 'approve') {
       if (!(await allowed(request))) return sorry(401, 'That key is not right.')
-      if (extra && method === 'GET' && commentId(second)) return face(second, true)
+      if (extra && method === 'GET' && (commentId(second) || (wishId(second) && extra === 'face'))) return face(second, true)
       if (extra) return wishId(second) && method === 'GET' ? photo(second, request, true) : sorry(404, 'Nothing here')
       if (second === 'list' && method === 'GET') return counted(await review(new URL(request.url)))
       if (second === 'telegram' && method === 'POST') return chat(request, home)
@@ -553,6 +581,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     if (first === 'news' && !second && method === 'GET') return news(new URL(request.url))
     if (first === 'welcome' && !second && method === 'GET') return welcome()
     if (wishId(first) && second === 'photo' && method === 'GET') return photo(first, request)
+    if (wishId(first) && second === 'face' && method === 'GET') return face(first)
     if (commentId(first) && second === 'photo' && method === 'GET') return face(first)
     if (bot && first === 'updates' && !second && method === 'POST') return updates(request, await who())
     if ((wishId(first) || commentId(first)) && second === 'heart' && method === 'POST') return heart(first, request, await who())

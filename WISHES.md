@@ -5,7 +5,7 @@ Players can leave one line on the spot where they stand: why they remember the p
 Messages are speech bubbles. Walk up to one and it opens, with the comments other people left under it and a field to add your own. A comment waits for your approval too.
 
 - **Hearts.** One tap on the heart in a bubble, or F on a keyboard. Every comment has a heart too. A heart has no words, so it counts at once. One browser gives one heart to a message or a comment and can take it back.
-- **Names.** A comment can have a typed name, no name, or the name and photo of somebody who signed in with Google or Telegram. Nobody has to sign in. Who sends the first comment without a name is asked once who it is from.
+- **Names.** A message or a comment can have a typed name, no name, or the name and photo of somebody who signed in with Google or Telegram. Nobody has to sign in. Who sends the first comment without a name is asked once who it is from.
 - **Photos.** The writer can add one photo from their phone or computer. It waits for your approval with the message.
 - **Sharing.** The words stay on the spot after sending. **Share** sends them with a picture of the place, without the player in it. The picture is made in the browser and never sent to the server.
 - **Answers.** When somebody comments on your message or likes it, the game tells you on your next visit, or within five minutes while you play, and draws the way there.
@@ -72,7 +72,7 @@ While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes
 
 - The message, the optional first name and city, the place, the time and your decision.
 - The same for a comment, with the message it belongs to instead of a place. When a message is removed, its comments go too.
-- For a comment by somebody who signed in, whether that was with Google or Telegram, and a small copy of their profile photo. Their name is kept like a typed one. The number of their account is not kept. The browser holds a sealed card with the name for 180 days, or until they press Sign out.
+- For a message or a comment by somebody who signed in, whether that was with Google or Telegram, and a small copy of their profile photo. The copy goes when the message or comment goes. Their name is kept like a typed one. The number of their account is not kept. The browser holds a sealed card with the name for 180 days, or until they press Sign out.
 - For an email left for updates, only a code made from it, for two days, so the same one does not reach you twice.
 - For a photo, the picture itself. The browser draws it again in a smaller size before sending, and the server cuts out everything that is not picture, such as where and when it was taken and with which phone.
 - For a heart, the message or comment it belongs to and a code made for that one. Two hearts from the same person look unrelated.
@@ -80,7 +80,7 @@ While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes
 - Two more codes made the same way, one from the internet address and one from a random name the browser gave itself. They are how a mute knows a writer. They do not change every day, and are erased after two days too. If you mute a writer, their two codes stay for the 30 days of the mute.
 - Refused messages and comments are deleted after 30 days in the same way, and their photos after one day.
 
-If you connect Telegram, a copy of each new message, its first name, city and photo goes to your chat there. When the writer removes the message, the bot queues the copy and all its comments for deletion. Keep the five-minute timer in `wrangler.game.jsonc` enabled to finish long threads and retry temporary failures. Telegram lets a bot delete only what is younger than two days, so after that it takes out the words and an older photo stays until you delete it.
+If you connect Telegram, a copy of each new message, its first name, city and photo goes to your chat there. When a message has no photo of its own, the chat shows the profile photo of its writer instead. When it has both, the profile photo is on the approval page. When the writer removes the message, the bot queues the copy and all its comments for deletion. Keep the five-minute timer in `wrangler.game.jsonc` enabled to finish long threads and retry temporary failures. Telegram lets a bot delete only what is younger than two days, so after that it takes out the words and an older photo stays until you delete it.
 
 A refused message keeps its note, so you can still change your mind. When the message is deleted after 30 days, the bot takes the words out of the note too and leaves one line that says there was a No. Its photo stays in the chat until you delete it, so say that wherever you tell people what you keep.
 

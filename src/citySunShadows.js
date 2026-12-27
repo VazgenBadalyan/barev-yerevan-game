@@ -122,7 +122,9 @@ export class CitySunShadows extends CSM {
     this.forward.setFromMatrixColumn(view.matrixWorld, 2)
     const lasting = fitting && this.lastView === view && now - this.lastFrame < 200 &&
       this.lastSun.dot(this.lightDirection) > 0.9997
-    const still = this.lastEye.distanceToSquared(this.eye) < 0.0144 && this.lastForward.dot(this.forward) > 0.99985
+    // A walking step moves the eye only a few centimetres per picture. That already counts
+    // as moving, or people walk through their own old shadow and their clothes flicker.
+    const still = this.lastEye.distanceToSquared(this.eye) < 1e-6 && this.lastForward.dot(this.forward) > 0.99985
     this.lastFrame = now
     this.lastView = view
     this.lastEye.copy(this.eye)

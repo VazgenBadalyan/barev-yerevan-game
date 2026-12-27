@@ -183,7 +183,7 @@ if (cascades) {
     light.shadow.normalBias = 0.033
   }
 }
-const skyDome = new Sky()
+export const skyDome = new Sky()
 skyDome.scale.setScalar(100000)
 skyDome.material.uniforms.turbidity.value = 3.4
 skyDome.material.uniforms.rayleigh.value = 2.1

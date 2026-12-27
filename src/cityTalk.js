@@ -9,6 +9,9 @@ import { city } from './cityWishes.js'
 import { canComment, commentThread, soon } from './commentThread.js'
 import { heartButton, liked } from './hearts.js'
 import { answers } from './answers.js'
+import { draftShelf, fresh as unsent } from './commentShelf.js'
+import { signed } from './signIn.js'
+import { badgeHtml, face, identity, keepKeys, myFace, showBadge, showWays, signInHtml } from './signHere.js'
 import { bigPhoto } from './bigPhoto.js'
 import { tally } from './counting.js'
 import { openOverPlayer, reach, tail } from './earshot.js'
@@ -51,7 +54,13 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
   help.innerHTML = '<div translate="no"></div><p></p>'
   root.after(help)
 
-  const myName = () => shelf.all().findLast((q) => q.from === 'mine')?.name || ''
+  // A name that came from Google or Telegram is not one to type again.
+  const myName = () => {
+    const last = shelf.all().findLast((q) => q.from === 'mine')
+    return last?.signed ? '' : last?.name || ''
+  }
+  // A phone may close the game while the window that signs in is in front. The words wait.
+  const kept = draftShelf()
   const thread = commentThread({ root, hud, halt, chime, tie, myName })
 
   // What the player has typed survives closing the bubble.
@@ -63,7 +72,8 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
     aloft = null,
     heart = null,
     // The message that was sent a moment ago.
-    fresh = null
+    fresh = null,
+    whoAmI = () => {}
   const hushed = new Set(),
     counted = new Set(),
     // Photos sent from here need no download.
@@ -94,32 +104,37 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
     }
     finish(true)
     halt()
-    draft ??= { wish: '', name: myName() }
+    draft ??= { wish: kept.get(unsent), name: myName() }
     draft.reply = !!reply
     tally('message started', { answer: !!reply })
     mode = 'writing'
     hud.classList.add('saying')
     bubble.open(
       'mine',
-      `<form aria-label="Drop a message here">
+      `<form class="leave" aria-label="Drop a message here">
         <figure class="added" hidden><img alt="Your photo"><button type="button" aria-label="Remove the photo">×</button></figure>
         <textarea id="wishText" rows="1" maxlength="${wishLimit}" enterkeyhint="send" aria-label="Your message" placeholder="What do you remember here?"></textarea>
         <footer>
           <button type="button" class="addPhoto" aria-label="Add a photo" title="Add a photo">${photoIcon}</button><input type="file" accept="image/*" tabindex="-1" aria-hidden="true">
           <input id="wishName" maxlength="${nameLimit}" autocomplete="off" enterkeyhint="send" aria-label="First name and city, optional" placeholder="Your name, city">
+          ${badgeHtml}
           <output></output>
           <button class="send" aria-label="Leave it here" title="Leave it here">${sendIcon}</button>
         </footer>
+        ${signInHtml}
         <p class="state" role="status"></p>
       </form>`,
       'writing',
     )
     const words = find('textarea'),
       name = find('#wishName'),
-      picker = find('[type=file]')
+      picker = find('[type=file]'),
+      badge = find('.me'),
+      signIn = find('.signin')
     const type = () => {
       draft.wish = words.value
       draft.name = name.value
+      kept.set(unsent, words.value)
       const left = wishLimit - Array.from(words.value).length
       find('output').textContent = left < 40 ? left : ''
       root.classList.toggle('ready', !!words.value.trim())
@@ -158,6 +173,24 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
       showPhoto()
       words.focus({ preventScroll: true })
     }
+    // A name to type, or who has signed in.
+    whoAmI = (back) => {
+      if (mode !== 'writing' || !words.isConnected) return
+      const me = identity()
+      name.hidden = !!me
+      showBadge(badge, me)
+      const open = showWays(signIn, find('[role=status]'), () => kept.hold(unsent))
+      signIn.hidden = !!me || !open.length
+      if (back && me) setTimeout(() => words.focus({ preventScroll: true }))
+    }
+    badge.querySelector('button').onclick = () => {
+      signed.out()
+      whoAmI()
+      name.focus({ preventScroll: true })
+    }
+    keepKeys(signIn, badge)
+    whoAmI()
+    if (!identity()) city.findWays().then(() => whoAmI(), () => {})
     showPhoto()
     words.value = draft.wish
     name.value = draft.name
@@ -205,16 +238,20 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
       return words.focus()
     }
     const mine = draft,
+      me = identity(),
       { place, ...spot } = here()
     mine.place = place
+    // Somebody who signed in has the name from there.
+    const said = { ...mine, name: me ? me.name : mine.name }
     words.disabled = name.disabled = true
     root.classList.add('sending')
     status.textContent = ''
     try {
-      const { id, lock } = await city.send(mine, packSpot(spot), mine.photo?.data, liked.me)
-      tally('message written', { photo: !!mine.photo, answer: !!mine.reply })
-      const saved = shelf.save({ ...tidyWish(mine), spot, id, lock, ...(mine.photo ? { photo: [mine.photo.wide, mine.photo.tall] } : {}) })
+      const { id, lock } = await city.send(said, packSpot(spot), mine.photo?.data, liked.me, me)
+      tally('message written', { photo: !!mine.photo, answer: !!mine.reply, signed: !!me })
+      const saved = shelf.save({ ...tidyWish(said), spot, id, lock, ...(me ? { signed: true } : {}), ...(mine.photo ? { photo: [mine.photo.wide, mine.photo.tall] } : {}) })
       draft = null
+      kept.delete(unsent)
       if (mode !== 'writing') return toast('Your message is on its spot. Look for the yellow bubble.', 4)
       if (mine.photo) pictures.set(id, mine.photo.url)
       // Your words stay in the air where you left them, ready to share. The bubble
@@ -228,7 +265,10 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
       chime()
       if (!saved.stored) toast('This browser can’t remember your message, so copy its link.', 5)
     } catch (error) {
+      // The card is too old. Type a name, or sign in again.
+      if (me && error.status === 401) signed.out()
       if (mode !== 'writing') return
+      whoAmI()
       words.disabled = name.disabled = false
       root.classList.remove('sending')
       status.textContent = error.told ? error.message : 'The city did not answer. Your words are still here, so try again.'
@@ -347,6 +387,13 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
     return img
   }
 
+  // Somebody who signed in has a face beside the name.
+  function putFace(card, address) {
+    if (!card.signed || !card.name) return
+    const me = card.from === 'mine' ? identity() : null
+    find('header i, header .face').replaceWith(me?.name === card.name ? myFace(me) : face(card.name, address))
+  }
+
   function mineSays(card) {
     const spoken = now,
       just = fresh?.id === card.id && fresh
@@ -365,6 +412,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
     find('header b').textContent = card.name || 'You'
     find('p').textContent = tie(card.wish)
     asWritten(card)
+    putFace(card, isOut(card) && city.on && city.face(card.id))
     const status = find('[role=status]')
     if (just) status.textContent = soon
     else if (card.lock && city.on)
@@ -419,6 +467,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
     find('header b').textContent = card.name || 'Somebody'
     find('p').textContent = tie(card.wish)
     asWritten(card)
+    putFace(card, card.face && city.face(card.id))
     heart = open ? heartButton(card, { toast, chime }) : null
     if (heart) find('header').append(heart.button)
     if (card.photo) putPhoto(card, card.photo, city.photo(card.id))
@@ -426,7 +475,11 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
     else if (friend && open) {
       const own = now
       city.read(card.id).then(
-        (q) => q.photo && own === now && putPhoto(card, q.photo, city.photo(card.id)),
+        (q) => {
+          if (own !== now) return
+          if (q.photo) putPhoto(card, q.photo, city.photo(card.id))
+          putFace({ ...q, from: 'friend' }, q.face && city.face(card.id))
+        },
         () => {},
       )
     }
@@ -525,6 +578,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
       if (['Escape', 'Enter', ' ', 'Tab'].includes(e.key)) e.stopPropagation()
     })
 
+  signed.watch(() => whoAmI(true))
   return {
     write,
     finish,

@@ -16,6 +16,7 @@ blockquote{margin:0;font-size:20px;font-weight:700;line-height:1.35;overflow-wra
 article p{margin:8px 0 16px;font-size:14px;color:#c3cfd9;overflow-wrap:anywhere}
 article [data-reports]{margin:0 0 10px;color:#ffb4a4;font-weight:700}
 article [data-under]{margin:0 0 10px;padding-left:12px;border-left:3px solid #ffcf50}
+article img.face{width:64px;height:64px;margin:12px 0 -4px;border-radius:50%;object-fit:cover}
 article img{display:block;max-width:100%;max-height:60vh;margin:0 0 14px;border-radius:10px;background:#101c2a}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .choices :only-child,.choices :has(+ .writer):first-child,.choices .writer{grid-column:1/-1}
@@ -104,12 +105,13 @@ function draw(q){
     on.textContent='Comment on: '+(q.about||'a message')
     card.append(on)
   }
-  if(q.photo){
+  const picture=(which,alt)=>{
     const img=document.createElement('img')
-    img.alt='The photo in this message'
-    fetch(base+'/'+q.id+'/photo',{headers:{authorization:'Bearer '+key}}).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{img.src=URL.createObjectURL(b)}).catch(()=>{img.alt='The photo did not load. Open this page again before you decide.'})
-    card.append(img)
+    img.alt=alt
+    fetch(base+'/'+q.id+'/'+which,{headers:{authorization:'Bearer '+key}}).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{img.src=URL.createObjectURL(b)}).catch(()=>{img.alt='The photo did not load. Open this page again before you decide.'})
+    return img
   }
+  if(q.photo)card.append(picture('photo','The photo in this message'))
   if(q.why&&view==='refused'){
     const why=document.createElement('p')
     why.dataset.muted=''
@@ -136,7 +138,10 @@ function draw(q){
     b.onclick=()=>{for(const o of row.children)o.disabled=true;q.muted?unmute(q):mute(q)}
     row.append(b)
   }
-  card.append(words,about,row)
+  card.append(words)
+  // Everybody sees the profile photo of somebody who signed in, beside the message.
+  if(q.face){const img=picture('face','The profile photo of '+q.name);img.className='face';card.append(img)}
+  card.append(about,row)
   return card
 }
 // Off until the site has a bot. Then one button connects a chat.
