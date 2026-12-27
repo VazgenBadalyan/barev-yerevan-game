@@ -399,7 +399,8 @@ function skyline() {
     const aerial = inCentre(camera.position.x) && camera.far > 900
     const k = camera.far < 900 ? 0.43 : aerial ? 0.768 : 1
     m.uniforms.heightBlend.value = aerial ? 1 : 0
-    m.uniforms.fade.value = T.MathUtils.smoothstep(evening.value, 0.2, 0.38)
+    // Whole through the sunset, and gone softly in the last minutes before the night.
+    m.uniforms.fade.value = T.MathUtils.smoothstep(evening.value, 0.33, 0.38)
     mountain.visible = evening.value < 0.38
     mountain.scale.setScalar(k)
     mountain.position.set(
