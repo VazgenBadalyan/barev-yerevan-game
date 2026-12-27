@@ -103,7 +103,12 @@ import { administration, hallHeight, upperAdministration } from './medicalPlan.j
 import { metronomeId, abovyanStops } from './upperPlan.js'
 import { court, courtWalls } from './matenadaranPlan.js'
 import { mashtotsStops } from './mashtotsPlan.js'
-import { plots, gardenFence, housePins, avenueIds } from './baghramyanPlan.js'
+import {
+  plots,
+  gardenFence,
+  housePins,
+  avenueIds,
+} from './baghramyanPlan.js'
 import { layout } from './roadMarkings.js'
 import { historicStops } from './oldTownPlan.js'
 import { gardenWalk, pond, aragast, bridges } from './gardenPlan.js'
