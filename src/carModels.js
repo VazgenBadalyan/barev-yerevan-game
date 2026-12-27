@@ -1,127 +1,177 @@
-// The modelled cars in public/models/fleet.glb (tools/cars.mjs) as bodies of the
-// fleet: stretched to the numbers of carBodies.js, on wheels with real spokes. The
-// code-made bodies of carShapes.js roll on the same wheels. Without the file, or
-// far away, everything is made by code.
+// The cars drawn in tools/fleet as bodies of the fleet. The files hold the left half of
+// each car, the parts it has only once, and one wheel; here they become whole cars.
+//   public/models/fleet.glb       the middle and the far shapes, there from the start
+//   public/models/fleet-near.glb  the careful ones, fetched once the city stands
+// The Niva comes from niva.js. Without the files a simpler body made by code stands in.
 import * as T from 'three'
-import { buildBody, buildWheels, kinds } from './carShapes.js'
+import { buildBody, kinds } from './carShapes.js'
 import { nivaCar } from './carNiva.js'
 
-const width = { position: 3, normal: 4, tint: 4, part: 4 }
-// Reads one mesh of the file as plain lists of numbers.
-function parts(models, name) {
-  const node = models?.scene.getObjectByName(name),
-    g = node?.geometry
-  if (!g) return null
-  const n = g.attributes.position.count,
-    whole = (a, k, scale) => {
-      const out = new Array(n * k)
-      for (let i = 0; i < n; i++) for (let q = 0; q < k; q++) out[i * k + q] = Math.round(a.getComponent(i, q) * scale)
-      return out
-    }
-  const position = new Float32Array(n * 3)
-  // Whole numbers in the file, 4096 to the metre.
-  for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) position[i * 3 + q] = g.attributes.position.getComponent(i, q) / 4096
-  return { n, position, normal: whole(g.attributes.normal, 3, 127), tint: whole(g.attributes._tint, 4, 255), part: whole(g.attributes._part, 4, 255), index: g.index.array, facts: node.userData }
+const unit = 4096 // steps of a metre in the files
+
+// One list of numbers of a mesh, and how to walk through it.
+function list(a) {
+  const inside = a.isInterleavedBufferAttribute
+  return { data: inside ? a.data.array : a.array, step: inside ? a.data.stride : a.itemSize, from: inside ? a.offset : 0 }
 }
-const kept = new Map()
-const read = (models, name) => {
-  if (!kept.has(name)) kept.set(name, parts(models, name))
-  return kept.get(name)
+function mesh(models, name) {
+  const g = models?.scene.getObjectByName(name)?.geometry
+  if (!g) return null
+  const { position, normal, _tint, _part } = g.attributes
+  return { n: position.count, position: list(position), normal: list(normal), tint: list(_tint), part: list(_part), index: g.index.array }
 }
 
-class Heap {
-  constructor() {
-    this.position = []
-    this.normal = []
-    this.tint = []
-    this.part = []
-    this.index = []
+// Room for a whole car, filled piece by piece.
+class Frame {
+  constructor(corners, entries) {
+    this.position = new Float32Array(corners * 3)
+    this.normal = new Int8Array(corners * 4)
+    this.tint = new Uint8Array(corners * 4)
+    this.part = new Uint8Array(corners * 4)
+    this.index = corners < 65536 ? new Uint16Array(entries) : new Uint32Array(entries)
+    this.corners = this.entries = 0
   }
-  add(mesh, place, turn, { wheel = 0, dress } = {}) {
-    const from = this.position.length / 3,
-      p = [0, 0, 0]
-    for (let i = 0; i < mesh.n; i++) {
-      for (let q = 0; q < 3; q++) p[q] = mesh.position[i * 3 + q]
-      place(p)
-      this.position.push(p[0], p[1], p[2])
-      for (let q = 0; q < 3; q++) p[q] = mesh.normal[i * 3 + q]
-      turn(p)
-      const l = 127 / (Math.hypot(...p) || 1)
-      this.normal.push(Math.round(p[0] * l), Math.round(p[1] * l), Math.round(p[2] * l), 0)
-      const t = i * 4
-      let rgb = [mesh.tint[t], mesh.tint[t + 1], mesh.tint[t + 2]]
-      if (dress && mesh.tint[t + 3] === kinds.metal) rgb = dress(rgb)
-      this.tint.push(...rgb, mesh.tint[t + 3])
-      this.part.push(mesh.part[t], mesh.part[t + 1], wheel, 0)
+  // flip: mirrored to the other side. wheel: 1 to 4, on its axle at x, y, z with radius r.
+  add(q, { flip = false, wheel = 0, x = 0, y = 0, z = 0, r = 1, turn = false } = {}) {
+    const from = this.corners,
+      side = flip || turn ? -1 : 1,
+      along = turn ? -1 : 1
+    for (let i = 0; i < q.n; i++) {
+      const p = q.position.from + i * q.position.step,
+        n = q.normal.from + i * q.normal.step,
+        t = q.tint.from + i * q.tint.step,
+        a = q.part.from + i * q.part.step,
+        to = from + i
+      this.position[to * 3] = x + (side * r * q.position.data[p]) / unit
+      this.position[to * 3 + 1] = y + (r * q.position.data[p + 1]) / unit
+      this.position[to * 3 + 2] = z + (along * r * q.position.data[p + 2]) / unit
+      this.normal[to * 4] = side * q.normal.data[n]
+      this.normal[to * 4 + 1] = q.normal.data[n + 1]
+      this.normal[to * 4 + 2] = along * q.normal.data[n + 2]
+      for (let k = 0; k < 4; k++) {
+        this.tint[to * 4 + k] = q.tint.data[t + k]
+        this.part[to * 4 + k] = q.part.data[a + k]
+      }
+      this.part[to * 4 + 2] = wheel
     }
-    for (const i of mesh.index) this.index.push(from + i)
-  }
-  // Takes over what buildBody or buildWheels made.
-  join(g) {
-    const from = this.position.length / 3
-    for (const name of Object.keys(width)) for (const v of g.attributes[name].array) this[name].push(v)
-    for (const i of g.index.array) this.index.push(from + i)
-    g.dispose()
+    // Seen in a mirror, a face goes round the other way.
+    for (let i = 0; i < q.index.length; i += 3) {
+      this.index[this.entries + i] = from + q.index[i]
+      this.index[this.entries + i + 1] = from + q.index[i + (flip ? 2 : 1)]
+      this.index[this.entries + i + 2] = from + q.index[i + (flip ? 1 : 2)]
+    }
+    this.corners += q.n
+    this.entries += q.index.length
   }
   done() {
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.position), 3))
-    g.setAttribute('normal', new T.BufferAttribute(new Int8Array(this.normal), 4, true))
-    g.setAttribute('tint', new T.BufferAttribute(new Uint8Array(this.tint), 4, true))
-    g.setAttribute('part', new T.BufferAttribute(new Uint8Array(this.part), 4, true))
-    g.setIndex(new T.BufferAttribute(new Uint16Array(this.index), 1))
+    g.setAttribute('position', new T.BufferAttribute(this.position, 3))
+    g.setAttribute('normal', new T.BufferAttribute(this.normal, 4, true))
+    g.setAttribute('tint', new T.BufferAttribute(this.tint, 4, true))
+    g.setAttribute('part', new T.BufferAttribute(this.part, 4, true))
+    g.setIndex(new T.BufferAttribute(this.index, 1))
     g.computeBoundingBox()
     g.computeBoundingSphere()
     return g
   }
 }
 
-// Bright trim becomes black on some cars, and dull on the working ones.
-const dresses = {
-  dark: ([r, g, b]) => (r > 200 ? [26, 27, 29] : [r, g, b]),
-}
-const same = () => {}
-
 // The room for the shapes of all cars together: corners, and entries in the list of
 // faces. Computers keep three levels of each car, phones only the two lighter ones.
-export const room = { computer: [420000, 1300000], phone: [130000, 420000] }
+export const room = { computer: [1250000, 3000000], phone: [380000, 860000] }
 
-export function carGeometry(b, level, models) {
+// Is the careful shape of this car here, or does the middle one have to do?
+export const careful = (b, near) => (b.tuned ? !!near : !b.model || !!near?.scene.getObjectByName(`${b.model}-0`))
+
+const places = (b, out) => b.axles.flatMap((z, k) => [1, -1].map((side) => ({ x: side * (b.wide / 2 - b.inset - out), z, wheel: 1 + k * 2 + (side > 0 ? 0 : 1), side })))
+
+export function carGeometry(b, level, models, near) {
+  if (b.tuned) return tunedNiva(b, level, level ? models : near ?? models)
   // Panel by panel up to where nobody can see that any more.
   if (b.panels && level < 2) return nivaCar(level)
-  const body = b.model && read(models, `${b.model}-${level}`)
-  const rims = level < 2 && (b.rims ?? b.model)
-  const wheel = rims && read(models, `${rims}-wheel-${level}`)
-  if (!body && !wheel) return buildBody(b, level)
-  const heap = new Heap()
-  if (body) {
-    const { wide, rear, nose, high } = read(models, b.model + '-0').facts
-    const x = b.wide / wide,
-      y = b.high / high,
-      z = b.long / (nose - rear),
-      mid = (nose + rear) / 2
-    heap.add(
-      body,
-      (p) => ((p[0] *= x), (p[1] *= y), (p[2] = (p[2] - mid) * z)),
-      (n) => ((n[0] /= x), (n[1] /= y), (n[2] /= z)),
-      { dress: dresses[b.dress] },
-    )
-  } else heap.join(buildBody(b, level, { wheels: false }))
-  if (wheel) {
-    let out = 0
-    for (let i = 0; i < wheel.n; i++) out = Math.max(out, wheel.position[i * 3])
-    const r = b.wheel
-    for (const [k, z] of b.axles.entries())
-      for (const side of [1, -1]) {
-        // The wheels on the right are the same ones, turned round.
-        const x = side * (b.wide / 2 - (b.inset ?? 0.035) - out * r)
-        heap.add(
-          wheel,
-          (p) => ((p[0] = x + side * p[0] * r), (p[1] = r + p[1] * r), (p[2] = z + side * p[2] * r)),
-          side > 0 ? same : (n) => ((n[0] = -n[0]), (n[2] = -n[2])),
-          { wheel: 1 + k * 2 + (side > 0 ? 0 : 1) },
-        )
+  const file = level ? models : near,
+    half = b.model && mesh(file, `${b.model}-${level}`)
+  if (!half) return byCode(b, level)
+  const one = mesh(file, `${b.model}-one-${level}`),
+    wheel = mesh(file, `${b.model}-wheel-${level}`)
+  const frame = new Frame(half.n * 2 + (one?.n ?? 0) + wheel.n * 4, half.index.length * 2 + (one?.index.length ?? 0) + wheel.index.length * 4)
+  frame.add(half)
+  frame.add(half, { flip: true })
+  if (one) frame.add(one)
+  // The wheels on the right are the same ones, turned round.
+  for (const q of places(b, b.rim)) frame.add(wheel, { ...q, y: b.wheel, r: b.wheel, turn: q.side < 0 })
+  return frame.done()
+}
+
+// The body made by code, stretched to the measures of the car it stands in for.
+function byCode(b, level) {
+  const like = b.like ?? b,
+    g = buildBody(like, level),
+    p = g.attributes.position.array
+  if (like === b) return g
+  const x = b.wide / like.wide,
+    y = b.high / like.high,
+    z = b.long / like.long
+  for (let i = 0; i < p.length; i += 3) (p[i] *= x), (p[i + 1] *= y), (p[i + 2] *= z)
+  g.computeBoundingBox()
+  g.computeBoundingSphere()
+  return g
+}
+
+// The Niva of the young: its body a hand higher, big alloys that stand out a little, and
+// round lamps with a ring of light diodes. 65 marks them for carPaint.js.
+function tunedNiva(b, level, models) {
+  const g = level < 2 ? nivaCar(level) : buildBody(b.facts, 2),
+    { lift, wide } = b.tuned,
+    plain = b.facts
+  const p = g.attributes.position.array,
+    t = g.attributes.tint.array,
+    a = g.attributes.part.array,
+    alloy = mesh(models, `gclass-wheel-${level}`)
+  const grown = b.wheel / plain.wheel
+  for (let i = 0; i < p.length / 3; i++) {
+    const wheel = a[i * 4 + 2]
+    if (!wheel) {
+      p[i * 3 + 1] += lift
+      if (t[i * 4 + 3] === kinds.lamp || (level === 2 && t[i * 4 + 3] === kinds.head)) {
+        const [cx, cy, r] = plain.round[0]
+        a[i * 4] = Math.max(1, Math.min(254, Math.round(128 + ((p[i * 3] - Math.sign(p[i * 3]) * cx) / r) * 122)))
+        a[i * 4 + 1] = Math.max(1, Math.min(254, Math.round(128 + ((p[i * 3 + 1] - lift - cy) / r) * 122)))
+        t[i * 4] = 65
+        t[i * 4 + 3] = kinds.head
       }
-  } else heap.join(buildWheels(b, level))
-  return heap.done()
+    } else {
+      // The wheels made by code grow about their hub.
+      const z = b.axles[wheel < 3 ? 0 : 1]
+      p[i * 3] += Math.sign(p[i * 3]) * wide
+      p[i * 3 + 1] = b.wheel + (p[i * 3 + 1] - plain.wheel) * grown
+      p[i * 3 + 2] = z + (p[i * 3 + 2] - z) * grown
+    }
+  }
+  if (!alloy) return finish(g)
+  // Real alloys instead of the steel wheels.
+  const kept = [],
+    index = g.index.array
+  for (let i = 0; i < index.length; i += 3) if (!a[index[i] * 4 + 2]) kept.push(index[i], index[i + 1], index[i + 2])
+  const used = new Map()
+  for (const i of kept) if (!used.has(i)) used.set(i, used.size)
+  const frame = new Frame(used.size + alloy.n * 4, kept.length + alloy.index.length * 4)
+  for (const [i, to] of used) {
+    for (let k = 0; k < 3; k++) frame.position[to * 3 + k] = p[i * 3 + k]
+    for (let k = 0; k < 4; k++) {
+      frame.normal[to * 4 + k] = g.attributes.normal.array[i * 4 + k]
+      frame.tint[to * 4 + k] = t[i * 4 + k]
+      frame.part[to * 4 + k] = a[i * 4 + k]
+    }
+  }
+  kept.forEach((i, k) => (frame.index[k] = used.get(i)))
+  frame.corners = used.size
+  frame.entries = kept.length
+  for (const q of places({ ...b, inset: 0 }, 0.13)) frame.add(alloy, { ...q, y: b.wheel, r: b.wheel, turn: q.side < 0 })
+  return frame.done()
+}
+function finish(g) {
+  g.computeBoundingBox()
+  g.computeBoundingSphere()
+  return g
 }

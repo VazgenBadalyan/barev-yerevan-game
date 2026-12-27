@@ -8,7 +8,8 @@ import { centreWorld } from './kentron.js'
 import './missingHousesDraw.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, sharpen, shelf, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
+import { closer } from './carFleet.js'
+import { load, sharpen, closeCars, shelf, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
@@ -189,6 +190,9 @@ async function init() {
       })
       first.afterHello(() => {
         whenItsTurn(extras, 'pictures', sharpen)
+          .then(closeCars)
+          .then((cars) => cars && closer(cars))
+          .catch((e) => console.warn('The cars stay simple', e))
         whenItsTurn(extras, 'people', welcomeLate)
       })
     } else {

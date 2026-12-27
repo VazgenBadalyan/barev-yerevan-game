@@ -2,24 +2,23 @@
 // game's own collision knows only cars, so unseen cars drive along inside a bus.
 import { CarStand } from './carFleet.js'
 import { hiddenCar } from './carRig.js'
-import { chance, liveries, measures, nameOf } from './carTypes.js'
+import { busLook, chance, measures, nameOf } from './carTypes.js'
 
 const { max, min } = Math
 
 // Which ones, in the order in which they come out.
-export const lines = ['bus12', 'trolley', 'bus8', 'minibus', 'bus12', 'trolley', 'minibus']
+export const lines = ['bus12', 'trolley', 'bus8', 'minibus', 'bus12', 'trolley', 'minibus', 'bus8']
 const drop = 3.2,
   depth = 40
 
 export function busFleet() {
   const out = []
   for (const [k, body] of lines.entries()) {
-    const size = measures(body),
-      tones = liveries[body]
+    const size = measures(body)
     // The middle of the bus drives like any car of the traffic, the picture follows it.
     const mid = hiddenCar(size.roof)
     const seed = chance(k, 71)
-    const stand = new CarStand(body, { color: tones[k % tones.length], seed, dust: 0.3 + 0.3 * seed })
+    const stand = new CarStand(body, busLook(body, k))
     if (body === 'trolley') stand.travel[2] = 9
     const half = size.long / 2 - 2.28
     const parts = (size.long > 7 ? [half, 0, -half] : [half, -half]).map((d) => ({ d, car: hiddenCar(size.roof) }))

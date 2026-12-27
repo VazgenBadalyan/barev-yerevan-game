@@ -16,6 +16,8 @@ import { about as furnished } from './streetFurniture.js'
 import { rnd, V } from './engine.js'
 import { kerbPlan } from './carKerb.js'
 import { boxOf, crossingPlan } from './carCrossings.js'
+import { zoneAt } from './carMix.js'
+import { allowed, due } from './cyberWatch.js'
 
 const { min, max, abs, hypot, sin, cos, atan2, sqrt } = Math
 // Class of a street and whether it has trolley wires, asked for all the time.
@@ -98,7 +100,18 @@ function neighbourhoodRoads() {
   }
 }
 
+// How much further the bumper of a long car or a bus is from its middle than usual.
+const over = (v) => max(0, (v.long ?? 4.6) / 2 - 2.3)
 const wide = (edge) => edge.street.w >= 6.9 && 'ABC'.includes(about(edge.street).cls)
+const middle = (edge) => [(edge.a.x + edge.b.x) / 2, (edge.a.z + edge.b.z) / 2]
+// Which streets are theirs: the big buses keep to the avenues, the trolleybuses to their
+// wires, the minibuses to the districts around the centre.
+export function busStreet(bus, edge) {
+  if (!wide(edge)) return false
+  if (bus === 'trolley') return about(edge.street).wired
+  if (bus === 'minibus') return zoneAt(...middle(edge)) === 'outer'
+  return 'AB'.includes(about(edge.street).cls)
+}
 // Where to go at the end of this street. Known in advance, so that the car can
 // take the right lane, slow down and show it.
 function decide(v, plan, here) {
@@ -125,7 +138,8 @@ function decide(v, plan, here) {
       rnd(0, 1.3) +
       (straight > 0.92 && next.street.en === e.street.en && e.street.en ? 1 : 0)
     // Buses keep to wide streets, trolleybuses to the wires.
-    if (v.bus) value += (wide(next) ? 2 : -3) + (straight > 0.7 ? 1.5 : 0) + (v.bus === 'trolley' && about(next.street).wired ? 6 : 0)
+    if (v.bus) value += (wide(next) ? 2 : -3) + (straight > 0.7 ? 1.5 : 0) + (busStreet(v.bus, next) ? (v.bus === 'trolley' ? 6 : 3) : 0)
+    if (v.cyber != null && !allowed(...middle(next))) value -= 6
     if (straight < -0.6) value -= 4
     if (value > score) {
       score = value
@@ -313,12 +327,13 @@ export function localTraffic(fleet, crossers = []) {
   function join(v, p) {
     const car = v.car
     for (let i = 0; i < (v.recycled ? 7 : 28); i++) {
-      let seed = v.bus ? null : queue.shift()
+      let seed = v.bus || v.cyber != null ? null : queue.shift()
       if (!seed) {
         const edge = roads.pick(p)
         if (!edge) return
         if (edge.street.w < 5.2 && !(edge.street.en === 'Aram Street' && edge.street.one === 1 && nearFair(edge.a))) continue
-        if (v.bus && (!wide(edge) || (v.bus === 'trolley' && !about(edge.street).wired))) continue
+        if (v.bus && !busStreet(v.bus, edge)) continue
+        if (v.cyber != null && (!wide(edge) || !allowed(...middle(edge)))) continue
         const dir = edge.street.one || rnd() > 0.5 ? 1 : -1
         seed = { edge, dir, along: rnd(0, edge.length), slot: Math.floor(rnd() * plan.count(edge, dir)), queued: false }
         if (v.bus) seed.slot = plan.count(edge, dir) - 1
@@ -338,13 +353,13 @@ export function localTraffic(fleet, crossers = []) {
       if (alongLanding(pos) != null || !clearOfGate(pos) || !clearOfSpringWalk(edge.street.en, pos)) continue
       const [u, z] = avenueCoords(pos)
       if (abs(u) < 13 && crossings.some(({ v, a }) => abs(z - v - u * Math.tan(a)) < 10)) continue
-      const own = v.long > 7 ? v.long / 2 - 2.3 : 0
+      const own = over(v)
       if (
         near.some((c) => distance(c.pos, pos) < 8 + own) ||
         movers.some((o) => {
           if (o === v || !o.edge) return false
           const q = o.car.pos,
-            extra = own + (o.long > 7 ? o.long / 2 - 2.3 : 0)
+            extra = own + over(o)
           if (distance(q, pos) > (seed.queued ? 5.99 : 8) + extra) return false
           return edge !== o.edge || abs((q.x - pos.x) * edge.nz - (q.z - pos.z) * edge.nx) < 2.55
         })
@@ -354,6 +369,7 @@ export function localTraffic(fleet, crossers = []) {
       Object.assign(v, seed, { lat, others: null, past: null, turn: null, wait: 0, ringMetres: 0, next: undefined, arc: null, dodge: null, halt: null, served: null, still: 0, patience: 0, dwell: 0, rest: undefined, stopped: false })
       v.hx = edge.nx * v.dir
       v.hz = edge.nz * v.dir
+      v.renew?.(pos.x, pos.z, 'AB'.includes(about(edge.street).cls))
       car.hit = null
       car.pos.copy(pos)
       car.group.rotation.set(0, atan2(v.hx, v.hz), 0)
@@ -527,6 +543,7 @@ export function localTraffic(fleet, crossers = []) {
     if (!v.edge && v.recycled && flow < 0.55) return
     if (!v.edge) {
       v.pause = (v.pause ?? 0) - dt
+      if (v.cyber != null && !due(v.cyber, streets.signals.time, p)) return
       if (v.pause > 0 || !(v.bus ? daylight.index < 3 || v.order % 4 === 0 : onShift(v.order, daylight.index, car.service))) return
       join(v, p)
       // Where there is no room now, there will be none in the next frame either.
@@ -545,7 +562,7 @@ export function localTraffic(fleet, crossers = []) {
     v.step = dt
     const dx = v.hx,
       dz = v.hz,
-      mine = v.long > 7 ? v.long / 2 - 2.3 : 0
+      mine = over(v)
     const light = v.arc ? Infinity : stopDistance(arms, streets.signals.time, mine ? beside(v.edge, v.dir, v.along + mine, v.lat, place) : car.pos, dx, dz, v.rolling)
     let room = light,
       cause = light < 26 ? 'light' : ''
@@ -613,7 +630,7 @@ export function localTraffic(fleet, crossers = []) {
         else continue
       }
       if (other.stopped) {
-        follow(q, 5.78 + (other.long > 7 ? other.long / 2 - 2.3 : 0), 'parked')
+        follow(q, 5.78 + over(other), 'parked')
         continue
       }
       const along = dx * (other.hx ?? 0) + dz * (other.hz ?? 0)
@@ -633,14 +650,14 @@ export function localTraffic(fleet, crossers = []) {
       if (box < Infinity && along > 0.8 && other.rolling < 1) {
         const x = q.x - car.pos.x,
           z = q.z - car.pos.z,
-          ahead = dx * x + dz * z - (other.long > 7 ? other.long / 2 - 2.3 : 0)
+          ahead = dx * x + dz * z - over(other)
         if (ahead > (node ? box : line + mine) && ahead < box + span + 7 && abs(dx * z - dz * x) < 2.2 && max(0, line) < room) {
           room = max(0, line)
           cause = 'box'
         }
       }
       if (box < Infinity && !calm && max(0, line) < room) {
-        const far = other.long > 7 ? other.long / 2 - 2.3 : 0,
+        const far = over(other),
           x = q.x - car.pos.x,
           z = q.z - car.pos.z,
           ahead = dx * x + dz * z

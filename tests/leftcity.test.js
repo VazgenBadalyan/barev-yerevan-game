@@ -6,7 +6,7 @@ import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork, size } from '../src/streets.js'
 import { middleOf, oldLane, openMiddle } from '../src/roadPlan.js'
 import { barrier, lampPost, lampRow, roadGap, streetThings, tilePoles } from '../src/streetFurniture.js'
-import { cars, kerbCars, planYard } from '../src/yardPlan.js'
+import { kerbCars, planYard } from '../src/yardPlan.js'
 import { bodies } from '../src/carBodies.js'
 import { limed, lowPlants, paving, streetRows, streetTree, wildPlants } from '../src/treePlan.js'
 import { accept, livingDoors, newKit, reset, survey, sweptStrips } from '../src/living/plan.js'
@@ -168,7 +168,7 @@ test('a yard never puts a car where one stands at the kerb already', () => {
     kerb += stand.length
     for (const c of planYard(net, i, j).cars) {
       yard++
-      assert.ok(!stand.some((q) => inside(q, box(c, cars[c.type][2], cars[c.type][1]))), `two cars at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`)
+      assert.ok(!stand.some((q) => inside(q, box(c, bodies[c.look.body].long, bodies[c.look.body].wide))), `two cars at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`)
     }
   }
   assert.ok(yard > 20 && kerb > 40, `${yard} in yards, ${kerb} at kerbs`)

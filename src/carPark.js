@@ -18,7 +18,7 @@ const depth = 3.05
 export function parkedAlongKerbs(fleet) {
   const spares = []
   for (let k = 0; k < pool; k++) {
-    const car = cityCar('astra', { model: 1, serial: 5000 + k, color: 0x8b9094, preset: k % 5 })
+    const car = cityCar('astra', { model: 1, serial: 5000 + k, preset: k % 5 })
     car.pos.set(-9100 - k * 8, 0, 7100)
     car.group.visible = false
     const entry = { car, kerb: true, speed: 0, rolling: 0, spot: null, low: false }

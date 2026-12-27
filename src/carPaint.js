@@ -3,83 +3,41 @@
 // how it dips, which lamps burn. Dust, lamps, rims and number plates are drawn here.
 import * as T from 'three'
 import { paint } from './engine.js'
+import { inkSheet, skinSheet } from './carSkins.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
 
-export const rowLength = 5
-// The table: one line of five cells for each car.
+export const rowLength = 6
+// The table: one line of six cells for each car.
 //  0 turn of the wheels, steering, pitch, roll
 //  1 lights, brake, left and right indicator
 //  2 front axle, rear axle, wheel radius, half of the track
 //  3 travel of the four springs, or for a trolleybus where its poles end (and a 9)
-//  4 blur of quick wheels, dust, a number of its own, height/10 (and +1: a taxi)
+//  4 blur of quick wheels, dust, a number of its own, height
+//  5 number plate, foil on the glass, wear of the paint, and what markOf() packs
+// Finish and foil of the body (carSkins.js), one panel in another colour, a dent, and
+// which half of the beacon is lit.
+export const markOf = ({ skin = 0, odd = 0, tone = 0, dent = 0 } = {}, beacon = 0) => skin + 16 * odd + 256 * tone + 1024 * (dent ? 1 : 0) + 2048 * beacon
 export function carTable(most) {
   const table = new T.DataTexture(new Float32Array(rowLength * most * 4), rowLength, most, T.RGBAFormat, T.FloatType)
   table.needsUpdate = true
   return table
 }
 
-const armenian = '"Noto Sans Armenian", "Inter Variable", sans-serif'
-// Plates begin with 00: no real car of the country has such a number.
-function sheet() {
-  const map = paint(512, 256, (c, w, h) => {
-    c.fillStyle = '#000'
-    c.fillRect(0, 0, w, h)
-    const letters = ['AB', 'LO', 'SU', 'OV', 'TA', 'UL', 'DV', 'NO', 'PL', 'ZA', 'VO', 'LU', 'SA', 'BO', 'OL', 'AT']
-    for (let k = 0; k < 16; k++) {
-      const x = (k % 4) * 128,
-        y = (k >> 2) * 28
-      c.fillStyle = '#f1f1ec'
-      c.fillRect(x, y, 128, 28)
-      ;['#c4282b', '#23479b', '#dc9a38'].forEach((tone, j) => {
-        c.fillStyle = tone
-        c.fillRect(x + 4, y + 6 + j * 4, 13, 4)
-      })
-      c.fillStyle = '#1b1c1e'
-      c.font = '700 25px "Barlow Condensed", "Inter Variable", sans-serif'
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      c.fillText('00 ' + letters[k] + ' ' + String((k * 373 + 127) % 1000).padStart(3, '0'), x + 72, y + 15.5, 102)
-    }
-    // The boards of the buses, white on black: the shader makes them amber.
-    c.textBaseline = 'middle'
-    ;[5, 9, 13, 14, 26, 38, 46, 62].forEach((n, k) => {
-      const x = (k % 2) * 256,
-        y = 116 + (k >> 1) * 26
-      c.fillStyle = '#000'
-      c.fillRect(x, y, 256, 26)
-      c.fillStyle = '#fff'
-      c.font = `700 23px "Barlow Condensed", ${armenian}`
-      c.textAlign = 'left'
-      c.fillText(String(n), x + 10, y + 14)
-      c.font = `600 17px ${armenian}`
-      c.textAlign = 'center'
-      c.fillText(k % 3 === 2 ? 'ԵՐԵՎԱՆ' : 'ԿԵՆՏՐՈՆ', x + 146, y + 14, 180)
-    })
-    // The roof sign of a taxi, and beside it the plain yellow of its sides.
-    c.fillStyle = '#ffc620'
-    c.fillRect(0, 222, 160, 34)
-    c.fillStyle = '#15161a'
-    c.font = '800 28px "Inter Variable", sans-serif'
-    c.textAlign = 'center'
-    c.fillText('TAXI', 56, 241, 92)
-  })
-  map.anisotropy = 4
-  return map
-}
-
 export function carSurface(table) {
   const material = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0 })
   material.name = 'cars'
-  const ink = { value: null }
+  const ink = { value: null },
+    skin = { value: null }
   material.onBeforeCompile = (s) => {
-    ink.value ??= sheet()
-    Object.assign(s.uniforms, { carTable: { value: table }, carInk: ink, carNight: evening, carWinter: winter })
+    ink.value ??= inkSheet()
+    skin.value ??= skinSheet()
+    Object.assign(s.uniforms, { carTable: { value: table }, carInk: ink, carSkin: skin, carNight: evening, carWinter: winter })
     s.vertexShader =
       `attribute vec4 tint, part;
        uniform highp sampler2D carTable;
-       varying vec2 carUV; varying vec3 carAt, carUp, carTone, carRay;
-       flat varying vec4 carNow, carOwn; flat varying vec3 carIs;\n` +
+       varying vec2 carUV, carWrap; varying vec3 carAt, carUp, carTone, carRay;
+       flat varying vec4 carNow, carOwn, carMark, carIs;\n` +
       s.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
@@ -89,6 +47,9 @@ export function carSurface(table) {
                 car3=texelFetch(carTable,ivec2(3,carLine),0);
            carNow=texelFetch(carTable,ivec2(1,carLine),0);
            carOwn=texelFetch(carTable,ivec2(4,carLine),0);
+           carMark=texelFetch(carTable,ivec2(5,carLine),0);
+           // Where the foils lie: 1 at the front axle, 0 at the rear one, and the height.
+           carWrap=vec2((position.z-car2.y)/(car2.x-car2.y),position.y*1.47/max(1.,carOwn.w));
            vec3 carPos=position;
            int carWheel=int(part.z*255.+.5);
            if(carWheel>0&&carWheel<5){
@@ -117,7 +78,7 @@ export function carSurface(table) {
            }
            carAt=position; carUp=normal; carUV=part.xy;
            carTone=pow(tint.rgb,vec3(2.2));
-           carIs=vec3(floor(tint.a*255.+.5),floor(tint.r*255.+.5),float(carWheel));`,
+           carIs=vec4(floor(tint.a*255.+.5),floor(tint.r*255.+.5),float(carWheel),floor(part.w*255.+.5));`,
         )
         .replace(
           '#include <begin_vertex>',
@@ -126,10 +87,11 @@ export function carSurface(table) {
            carRay=transpose(mat3(carPlace))*((carPlace*vec4(carPos,1.)).xyz-cameraPosition);`,
         )
     s.fragmentShader =
-      `uniform sampler2D carInk; uniform float carNight, carWinter;
-       varying vec2 carUV; varying vec3 carAt, carUp, carTone, carRay;
-       flat varying vec4 carNow, carOwn; flat varying vec3 carIs;
+      `uniform sampler2D carInk, carSkin; uniform float carNight, carWinter;
+       varying vec2 carUV, carWrap; varying vec3 carAt, carUp, carTone, carRay;
+       flat varying vec4 carNow, carOwn, carMark, carIs;
        float carRough, carMetal, carGloss, carFilm; vec3 carGlow;
+       int carBits(int from,int size){ return (int(carMark.w+.5)/from)%size; }
        float carDot(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
        float carCloud(vec3 p){
          vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -145,7 +107,8 @@ export function carSurface(table) {
          float lit=.30+.95*smoothstep(-.35,.6,-dot(normalize(r.xz+vec2(1e-4)),normalize(toSun.xz+vec2(1e-4))));
          vec3 wall=mix(vec3(.36,.235,.175),vec3(.40,.345,.27),h2);
          wall=mix(wall,vec3(.085,.115,.045),step(.78,h2)*step(.2,h));
-         float clear=1.-smoothstep(.03,.10,soft);
+         // Glass and chrome show the windows of the houses, paint only a trace of them.
+         float clear=(1.-smoothstep(.03,.10,soft))*(carGloss>1.3?1.:.3);
          vec2 pane=vec2(side*5.,r.y*26.);
          wall*=1.-.62*clear*step(h2,.78)*step(.32,fract(pane.x))*step(.38,fract(pane.y))*step(.05,r.y);
          wall*=lit;
@@ -260,14 +223,15 @@ export function carSurface(table) {
             float away=length(vViewPosition);
             vec3 tone=carTone;
             carRough=.62; carMetal=0.; carGloss=0.; carGlow=vec3(0.);
-            float own=carOwn.z, up=carUp.y;
+            float own=carOwn.z, up=carUp.y, lean=abs(carUp.x), fold=max(.004,fwidth(carUp.x));
             // Plates, boards and signs lie side by side in one picture.
             vec2 cell=vec2(0.);
             float pick=floor(own*63.);
-            if(kind==8)cell=(vec2(mod(pick,4.),mod(floor(pick/4.),4.))*vec2(128.,28.)+carUV*vec2(128.,28.)*vec2(1.,-1.)+vec2(0.,28.))/vec2(512.,256.);
-            else if(kind==12)cell=(vec2(mod(pick,2.)*256.,116.+mod(floor(pick/2.),4.)*26.+26.)+carUV*vec2(256.,-26.))/vec2(512.,256.);
-            else if(kind==10)cell=(vec2(2.,254.)+carUV*vec2(108.,-30.))/vec2(512.,256.);
+            if(kind==8)cell=(vec2(mod(carMark.x,4.),floor(carMark.x/4.))*vec2(256.,56.)+vec2(carUV.x*256.,56.-carUV.y*56.))/1024.;
+            else if(kind==12)cell=(vec2(mod(pick,2.)*512.,672.+mod(floor(pick/2.),4.)*52.+52.)+carUV*vec2(512.,-52.))/1024.;
+            else if(kind==10)cell=(vec2(4.,956.)+carUV*vec2(216.,-64.))/1024.;
             vec3 ink=texture2D(carInk,vec2(cell.x,1.-cell.y)).rgb;
+            int skin=carBits(1,16);
             // Dust lies low, behind the wheels and on what looks up.
             float cloud=.5, grain=.5;
             if(away<46.){ cloud=carCloud(carAt*vec3(2.1,2.9,1.6)+own*37.); grain=carCloud(carAt*13.+own*11.); }
@@ -282,19 +246,61 @@ export function carSurface(table) {
               float facing=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);
               tone*=mix(1.,.62+.62*facing,metal);
               if(away<5.)tone*=1.+metal*.14*(1.-away/5.)*(carDot(floor(carAt*420.))-.5);
-              if(carOwn.w>1.&&abs(up)<.5&&abs(carUp.x)>.6&&carAt.y>.715&&carAt.y<.835&&abs(carAt.z)<1.35){
-                // Two rows of checks along the doors of a taxi.
-                vec2 q=floor(vec2(carAt.z,carAt.y-.715)/.06);
-                tone=mix(vec3(.012),vec3(.86,.50,.02),mod(q.x+q.y,2.));
+              int panel=int(carIs.w+.5), odd=carBits(16,16);
+              if(odd>0&&panel==odd&&(panel!=7||carAt.x*(own-.5)>0.)){
+                // A panel from another car, or one that waits for its colour.
+                int other=carBits(256,4);
+                tone=other==0?vec3(.17,.172,.175):other==1?vec3(.011):other==2?vec3(.62,.62,.60):tone*vec3(1.42,1.36,1.30)+.022;
+                if(other==0){ carGloss=.12; carRough=.72; }
+              }
+              if(carMark.z>0.){
+                // The sun of many summers: chalky above, dull at the sides, rust below.
+                float sunny=smoothstep(.2,.85,up), old=carMark.z;
+                float worn=old*(.30+.70*sunny)*smoothstep(.18,.62,cloud+.22*(grain-.5)+.24*sunny);
+                float grey=dot(tone,vec3(.3,.6,.1));
+                // Dark paint goes pale, white goes yellow and grey.
+                tone=mix(tone,mix(mix(vec3(grey),tone,.5)*1.12+.055,tone*vec3(.70,.655,.565),smoothstep(.35,.6,grey)),worn);
+                float rust=old*smoothstep(.72,.24,carAt.y)*smoothstep(.52,.70,cloud*.62+grain*.42);
+                tone=mix(tone,vec3(.115,.040,.016)*(.7+.6*grain),rust);
+                carGloss*=1.-.8*worn-.2*rust; carRough=mix(carRough,.7,max(worn,rust));
+              }
+              if(skin>0){
+                float side=smoothstep(.5-fold,.5+fold,lean);
+                if(skin<6&&side>0.){
+                  // The foils along both sides.
+                  float at=carAt.x>0.?815.-606.*carWrap.x:209.+606.*carWrap.x, rowOf=float(skin==1||skin==2?0:skin==3?1:skin==4?2:3);
+                  float down=clamp((1.15-carWrap.y)*200.,1.,199.)+(rowOf*2.+(carAt.x>0.?0.:1.))*200.;
+                  vec4 foil=texture2D(carSkin,vec2(at/1024.,1.-down/2048.));
+                  if(at<2.||at>1022.)foil=vec4(0.);
+                  tone=tone*(1.-foil.a*side)+foil.rgb*side;
+                }
+                if(skin==1&&panel==1)tone=mix(vec3(.90,.555,.012),tone,side);
+                if(skin==5&&panel==1&&up>.5){
+                  vec2 q=vec2(.5+carAt.x/1.25,(carWrap.x-.86)/.19);
+                  if(q.x>.01&&q.x<.99&&q.y>.01&&q.y<.99){ vec4 foil=texture2D(carSkin,vec2(q.x*.5,1.-(1600.+q.y*200.)/2048.)); tone=tone*(1.-foil.a)+foil.rgb; }
+                }
+                if(skin==6){ carGloss=.16; carRough=.66; }
+                if(skin==7){
+                  // Bare steel, brushed along the car.
+                  float brushed=away<14.?carDot(vec3(floor(carAt.y*900.),floor(carAt.z*7.),floor(carAt.x*900.))):.5;
+                  tone=vec3(.40,.405,.41)*(.93+.14*brushed)*(.72+.5*facing);
+                  carGloss=1.9; carRough=.42; carMetal=.35;
+                }
               }
             }else if(kind==2){
               carGloss=1.7; carRough=.10; carFilm*=.35;
-              float high=fract(carOwn.w)*10.;
-              tone*=.8;
-              // A minibus has the hall of a bus, only smaller.
-              if(away<42.&&high>2.2&&high<2.3&&carAt.y>1.)carGlow=busRoom(carAt*vec3(1.2,1.12,1.),carRay*vec3(1.2,1.12,1.),own,step(.3,carUp.z))*mix(.42,.02,carNight)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
-              else if(away<42.&&high<2.2&&carAt.y>high*.62)carGlow=carRoom(carAt,carRay,high,carNow.x)*mix(.46,.02,carNight)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
-              else if(away<42.&&high>2.4&&carAt.y>.9&&carAt.z>2.&&carUp.z>.3)carGlow=busRoom(carAt,carRay,own,1.)*mix(.40,.02,carNight)*(1.-smoothstep(30.,42.,away));
+              float high=carOwn.w, foil=carMark.y;
+              // The windscreen stays clearer than the others, except on the darkest cars.
+              if(carUp.z>.3&&carAt.z>0.)foil*=smoothstep(.55,1.,foil);
+              tone*=mix(.8,.12,foil);
+              float through=(1.-foil*.985)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
+              if(away<42.&&through>.02){
+                // A minibus has the hall of a bus, only smaller. In a van one sees the cab.
+                if(high>2.15&&high<2.3){ if(carAt.y>1.)carGlow=busRoom(carAt*vec3(1.2,1.12,1.),carRay*vec3(1.2,1.12,1.),own,step(.3,carUp.z))*mix(.42,.02,carNight)*through; }
+                else if(high>2.3&&high<2.7)carGlow=carRoom(carAt-vec3(0.,.42,.85),carRay,1.78,carNow.x)*mix(.46,.02,carNight)*through;
+                else if(high<2.2){ if(carAt.y>high*.6)carGlow=carRoom(carAt,carRay,high,carNow.x)*mix(.46,.02,carNight)*through; }
+                else if(carAt.y>.9&&carAt.z>2.&&carUp.z>.3)carGlow=busRoom(carAt,carRay,own,1.)*mix(.40,.02,carNight)*through;
+              }
             }
             else if(kind==3){
               // Chrome shows more of the street than of itself.
@@ -302,7 +308,46 @@ export function carSurface(table) {
               carGloss=mix(1.,3.2,bright); carRough=mix(.30,.22,bright); carMetal=.55*bright;
               if(carIs.z>.5){ carGloss=1.1; carRough=.34; carMetal=.22; carFilm=carOwn.y*(.14+.28*cloud); tone*=.98; }
             }
-            else if(kind==14){
+            else if(kind==15){
+              // The dark house of a lamp behind its clear cover.
+              tone*=.55+.9*smoothstep(-.2,.9,carUp.y)+.25*abs(fract((carAt.x+carAt.z)*9.)-.5);
+              // Older lamps are pale inside, with ribs in the glass.
+              if(carTone.g>.05)tone*=mix(.8,.55+.75*abs(fract((abs(carAt.x)-carAt.z)*30.)-.5)*2.,1.-smoothstep(6.,16.,away));
+              carGloss=1.7; carRough=.08; carFilm*=.4;
+              carGlow=vec3(.30,.29,.27)*carNow.x*carNight;
+            }else if(kind==19){
+              // Lacquer in a colour that does not follow the car: stripes, second colours.
+              carGloss=1.; carRough=.32;
+            }else if(kind==16){
+              // Lights for the day, a white line as soon as somebody drives.
+              tone*=.80; carGloss=1.; carRough=.15; carFilm*=.4;
+              carGlow=vec3(1.15,1.2,1.3)*carNow.x*(.55+1.1*carNight);
+            }else if(kind==17){
+              // A red line across the tail.
+              carGloss=1.4; carRough=.12; carFilm*=.45;
+              tone*=.62;
+              carGlow=vec3(1.,.040,.018)*(carNow.x*(.18+.85*carNight)+carNow.y*(.7+.8*carNight));
+            }else if(kind==18){
+              // Grilles: slats, honeycomb, upright bars or a net of points.
+              int net=int(carIs.y+.5);
+              float x=abs(carAt.x), y=carAt.y, bar=0., shine=carTone.g, k=clamp(1.-away/22.,0.,1.);
+              if(net==0)bar=smoothstep(.20,.32,abs(fract(y*26.)-.5));
+              else if(net==1){ vec2 q=vec2(x*32.,y*37.); vec2 a=fract(q)-.5, b=fract(q+.5)-.5; bar=1.-smoothstep(.27,.36,min(length(a),length(b))); bar=1.-bar; }
+              else if(net==2)bar=smoothstep(.22,.32,abs(fract(x*24.)-.5));
+              else if(net==3){ vec2 q=vec2(x*26.+floor(y*30.)*.5,y*30.); bar=1.-smoothstep(.16,.24,length(fract(q)-.5)); }
+              else { vec2 q=vec2(x+y,x-y)*22.; bar=max(smoothstep(.34,.42,abs(fract(q.x)-.5)),smoothstep(.34,.42,abs(fract(q.y)-.5))); }
+              tone=mix(vec3(.006),vec3(shine)+vec3(.012),mix(.42,bar,k));
+              carGloss=.9*mix(.42,bar,k)*smoothstep(.05,.3,shine); carRough=.4; carFilm*=.5;
+            }
+            else if(kind==20){
+              // The light bar of those on duty: one half, then the other.
+              int lit=carBits(2048,4);
+              float on=lit==3||(lit==1&&carAt.x>0.)||(lit==2&&carAt.x<=0.)?1.:0.;
+              float ribs=abs(fract((carAt.x+carAt.z)*24.)-.5)*2.;
+              carGloss=1.4; carRough=.12; carFilm*=.4;
+              carGlow=(carTone*5.+vec3(.05))*on*(.6+.8*ribs);
+              tone*=.55+.5*ribs;
+            }else if(kind==14){
               carGloss=1.5; carRough=.08; carFilm*=.4;
               carGlow=vec3(3.1,2.95,2.5)*carNow.x*carNight+tone*.12;
             }
@@ -311,16 +356,26 @@ export function carSurface(table) {
               // Clear glass, and a hand's breadth behind it two bowls of chrome with a bulb.
               vec3 d=normalize(carRay);
               vec2 in_=carUV+vec2(d.x*(carUp.z>.3?1.:0.)-d.z*carUp.x,d.y)*vec2(.18,.34)*(carUV.x==0.&&carUV.y==.5?0.:1.);
-              vec2 bowl=vec2(fract(in_.x*2.),in_.y)-.5;
+              // A round lamp is one bowl; 64 marks it.
+              vec2 bowl=(abs(carIs.y-64.)<.5?in_:vec2(fract(in_.x*2.),in_.y))-.5;
               float r=length(bowl*vec2(1.05,.95)), turn=atan(bowl.y,bowl.x);
               if(carUV.y==.5&&carUV.x<=.5){ r=(.5-carUV.x)*.92; turn=atan(carAt.y*40.,carAt.x*40.); }
               float ring=abs(fract(r*7.)-.5)*2., ray=abs(fract(turn*2.86)-.5)*2.;
               tone=mix(vec3(.70,.73,.77),vec3(.30,.32,.35),ring*.6+.3*ray)*(1.-.55*smoothstep(.30,.50,r));
               tone=mix(tone,vec3(.05,.052,.056),smoothstep(.44,.50,r));
               float bulb=1.-smoothstep(.07,.12,r);
+              if(abs(carIs.y-65.)<.5){
+                // A ring of diodes and a bar across, in a dark bowl.
+                vec2 q=in_-.5;
+                float round_=length(q), halo=1.-smoothstep(.02,.05,abs(round_-.40)), bar=(1.-smoothstep(.03,.06,abs(q.y)))*step(round_,.36);
+                tone=mix(vec3(.02),vec3(.75,.8,.85),max(halo,bar*.8)); bulb=max(halo,bar);
+                carGloss=1.6; carRough=.1; carFilm*=.4;
+                carGlow=vec3(2.6,2.9,3.4)*carNow.x*(halo+.7*bar)*(.45+.9*carNight);
+              }else{
               tone=mix(tone,vec3(.95,.97,1.),bulb);
               carGloss=1.6; carRough=.10; carFilm*=.4;
               carGlow=vec3(3.1,2.95,2.5)*carNow.x*carNight*(.35+.65*(1.-smoothstep(.1,.45,r)))+vec3(.10)*bulb;
+              }
             }else if(kind==5){
               // Red glass with prisms, darker towards its frame. Behind it two bowls
               // of chrome with a bulb each, so the light of the brake has a middle.
@@ -395,6 +450,19 @@ export function carSurface(table) {
         )
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=carRough;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=carMetal;')
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          if(int(carIs.x+.5)==1&&carBits(1024,2)==1&&length(vViewPosition)<30.){
+            // Two dents from a car park, bent out by hand.
+            float s=carOwn.z>.5?1.:-1.;
+            vec3 a=(carAt-vec3(.86*s,.58,mix(-1.3,1.25,fract(carOwn.z*7.7))))*vec3(1.6,5.2,3.4), b=(carAt-vec3(-.80*s,.70,-1.75))*vec3(1.4,4.6,4.);
+            float h=-.030*exp(-dot(a,a))-.022*exp(-dot(b,b));
+            vec3 X=dFdx(-vViewPosition), Y=dFdy(-vViewPosition), R1=cross(Y,normal), R2=cross(normal,X);
+            float D=dot(X,R1);
+            normal=normalize(abs(D)*normal-sign(D)*(dFdx(h)*R1+dFdy(h)*R2));
+          }`,
+        )
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=carGlow;')
         .replace(
           '#include <opaque_fragment>',

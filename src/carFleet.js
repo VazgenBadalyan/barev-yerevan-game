@@ -6,13 +6,14 @@ import * as T from 'three'
 import { scene, phone, models } from './engine.js'
 import { bodies } from './carBodies.js'
 import { taxiSign } from './carShapes.js'
-import { carGeometry, room } from './carModels.js'
+import { careful, carGeometry, room } from './carModels.js'
 import { nivaStep } from './niva.js'
-import { carTable, carSurface, carShade, carBeam, rowLength } from './carPaint.js'
+import { carTable, carSurface, carShade, carBeam, markOf, rowLength } from './carPaint.js'
+import { plateFor } from './carMix.js'
 import { evening } from './squareShow.js'
 import { measures } from './carTypes.js'
 
-export const most = phone ? 160 : 300
+export const most = phone ? 180 : 420
 // Up to where the full body and the middle one are drawn, for the usual view.
 const reach = { near: 20, mid: 55, far: 185, shade: 95 }
 const [corners, faces] = phone ? room.phone : room.computer
@@ -71,7 +72,7 @@ function begin() {
   conductor.isLOD = conductor.autoUpdate = true
   conductor.update = sync
   scene.add(conductor, batch, shade, beam)
-  for (const level of [2, 1, 0]) for (const name of Object.keys(bodies)) waiting.push([name, level])
+  for (const level of [2, 1, 0]) for (const [name, b] of Object.entries(bodies)) if (level || careful(b, nearby)) waiting.push([name, level])
   quiet()
 }
 // The first cars are made when they are needed, the others while nothing happens.
@@ -82,13 +83,23 @@ function quiet() {
       const next = waiting[0]
       if (!next) return
       // The careful Niva takes a dozen steps of its own.
-      if (next[0] === 'niva' && next[1] < 2 && nivaStep(next[1] ? 'far' : 'near')) continue
+      if (bodies[next[0]].panels && next[1] < 2 && nivaStep(next[1] ? 'far' : 'near')) continue
       waiting.shift()
       shapeOf(...next)
     } while (time.timeRemaining() > 12)
     idle(step)
   }
   idle(step)
+}
+// The careful shapes come in a file of their own, long after the city has opened, and
+// only to computers. Until then the middle ones stand in for them.
+let nearby = null
+export function closer(model) {
+  nearby = model
+  if (!batch) return
+  const idle = !waiting.length
+  for (const [name, b] of Object.entries(bodies)) if (careful(b, nearby) && !shapes.has(name + 0) && !waiting.some(([n, l]) => n === name && !l)) waiting.push([name, 0])
+  if (idle) quiet()
 }
 let made = 0
 function shapeOf(name, level) {
@@ -101,13 +112,14 @@ function shapeOf(name, level) {
     shapes.set(key, id)
     return id
   }
-  made++
   const cab = name.endsWith(' sign')
+  if (!level && !cab && !careful(bodies[name], nearby)) return shapeOf(name, 1)
+  made++
   let g
   if (cab) {
     const b = bodies[name.slice(0, -5)]
-    g = taxiSign(level).translate(0, b.high + (b.crown ?? 0.05) * 0.5, -0.12)
-  } else g = carGeometry(bodies[name], level, models.fleet)
+    g = taxiSign(level).translate(0, (b.top?.length ? b.high + (b.crown ?? 0.05) * 0.5 : b.top) - 0.012, -0.12)
+  } else g = carGeometry(bodies[name], level, models.fleet, nearby)
   id = batch.addGeometry(g)
   g.dispose()
   shapes.set(key, id)
@@ -135,12 +147,10 @@ export function fleetGoes(to = scene, through = null) {
 const elsewhere = (s) => (stage === scene ? !!s.follow && !s.follow.parent : s.follow?.parent !== stage)
 
 export class CarStand {
-  // look: { color, taxi, seed (0..1), dust (0..1) }. "follow" is a three.js object.
-  constructor(body, { color: tone = 0xffffff, taxi = false, seed = 0.5, dust = 0.4 } = {}, follow = null) {
+  // look: what carMix.js says about a car: color, seed (0..1), dust (0..1), plate, foil,
+  // wear, skin, odd, tone, dent, sign. "follow" is a three.js object.
+  constructor(body, look = {}, follow = null) {
     if (!batch) begin()
-    this.body = body
-    this.tone = tone
-    this.taxi = taxi
     this.follow = follow
     this.position = follow?.position ?? new T.Vector3()
     this.quaternion = follow?.quaternion ?? new T.Quaternion()
@@ -151,29 +161,46 @@ export class CarStand {
     this.travel = [0, 0, 0, 0]
     this.grounded = true
     this.changed = true
-    this.size = measures(body)
-    this.traits = [seed, dust, (taxi ? 1 : 0) + bodies[body].high / 10]
+    this.beacon = 0
     this.wanted = false
+    this.wear(body, look)
   }
   show(on) {
     this.wanted = on
     on ? all.add(this) : leave(this)
   }
   // Another car stands here from now on.
-  become(body, { color: tone = this.tone, taxi = false, seed = this.traits[0], dust = this.traits[1] } = {}) {
-    if (this.taxi && !taxi && this.sign) release(this.sign)
-    if (this.taxi && !taxi) this.sign = null
-    this.body = body
-    this.tone = tone
-    this.taxi = taxi
-    this.size = measures(body)
-    this.traits = [seed, dust, (taxi ? 1 : 0) + bodies[body].high / 10]
+  become(body, look = {}) {
+    if (this.sign) release(this.sign)
+    this.sign = null
+    this.wear(body, { color: this.tone, seed: this.traits[0], dust: this.traits[1], ...look })
     this.level = -1
     this.changed = true
-    if (this.id >= 0) batch.setColorAt(this.id, color.setHex(tone))
+    if (this.id < 0) return
+    batch.setColorAt(this.id, color.setHex(this.tone))
+    if (this.taxi) this.sign = { id: take(this, 0xffffff) }
+  }
+  wear(body, { color: tone = 0xffffff, seed = 0.5, dust = 0.4, plate = plateFor('civil', seed), foil = 0, wear = 0, sign = false, music = 0, ...marks }) {
+    this.body = body
+    this.tone = tone
+    this.taxi = sign
+    this.music = music
+    this.size = measures(body)
+    this.traits = [seed, dust, bodies[body].high]
+    this.marks = [plate, foil, wear, markOf(marks)]
   }
 }
 const all = new Set()
+// The nearest car that plays its music for the street, in traffic, at a kerb or in a yard.
+export function loudest(p, reach, own = null) {
+  let best = null
+  for (const s of all) {
+    if (!s.music || (own && s.follow === own) || elsewhere(s) || (s.follow && (!s.follow.visible || s.hidden))) continue
+    const away = s.position.distanceTo(p)
+    if (away < reach) (reach = away), (best = { number: s.music, away, x: s.position.x, z: s.position.z })
+  }
+  return best
+}
 
 function take(stand, tone) {
   let id = spare.pop()
@@ -330,7 +357,11 @@ function write(id, s) {
   a[k++] = s.blur
   a[k++] = s.traits[1]
   a[k++] = s.traits[0]
-  a[k] = s.traits[2]
+  a[k++] = s.traits[2]
+  a[k++] = s.marks[0]
+  a[k++] = s.marks[1]
+  a[k++] = s.marks[2]
+  a[k] = s.marks[3] + 2048 * s.beacon
 }
 // For tests and for the measuring of costs.
 export const fleetState = () => ({ corners: batch?._nextVertexStart, faces: batch?._nextIndexStart, stands: all.size, shown: shown.size, shapes: shapes.size, waiting: waiting.length, syncs: marks, spare: spare.length, all })

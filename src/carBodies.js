@@ -6,10 +6,12 @@
 //   cabin: foot and head of the windscreen and of the rear window, the roof line,
 //   and the posts along the side from the rear, as parts of the whole length.
 //   lamp, rearLamp: [x inside, how far around the corner, y0, y1, y0, y1 outside].
+import { facts } from './carFacts.js'
+
 const chrome = 0xc9ccd0
 const gen = (from, to, n, gap) => Array.from({ length: n }, (_, k) => [from - (k * (from - to)) / n - gap / 2, from - ((k + 1) * (from - to)) / n + gap / 2])
 
-export const bodies = {
+const plain = {
   // The older E class with four round lamps, silver or black, every third car.
   benzE: {
     long: 4.8, wide: 1.8, high: 1.44, wheel: 0.322, axles: [1.55, -1.28], sill: 0.22, belt: 0.94, rim: 1, chrome: true, rims: 'saloon',
@@ -54,27 +56,6 @@ export const bodies = {
     lamp: [0.45, 0.62, 0.62, 0.71, 0.71, 0.83], rearLamp: [0.5, 0.42, 0.76, 0.98, 0.84, 1.0], grille: [0.5, 0.36, 0.56, 5, 0x55585c, 0.44], clear: true, plate: [0.46, 0.83],
     doors: [[1.12, 1.12], [-0.02, -0.02], [-0.94, -1.14, 0.62]], handles: [[0.13, 0.86], [-0.92, 0.88]], lid: [0.7, 0.7], strip: [0.42, 0.95, 0.014, chrome], fog: [0.6, 0.36, 0.16], mouth: [0, 0.32],
   },
-  corolla: {
-    long: 4.56, wide: 1.74, high: 1.47, wheel: 0.316, axles: [1.38, -1.24], sill: 0.21, belt: 0.955, rim: 0, rims: 'jeep',
-    top: [[-2.28, 0.96], [-2.18, 1.03], [-1.7, 1.05], [-1.0, 0.985], [0, 0.955], [1.0, 0.975], [1.45, 0.935], [1.9, 0.85], [2.16, 0.75], [2.28, 0.62]],
-    nose: [[0.2, 0.08], [0.35, 0.0], [0.5, 0.0], [0.64, 0.05], [0.78, 0.16], [0.95, 0.26]],
-    tail: [[0.2, 0.12], [0.42, 0.0], [0.62, 0.03], [0.85, 0.05], [1.02, 0.1]],
-    front: [0.68, 2.25], rear: [0.52, 2.5],
-    cabin: { screen: [[1.22, 0.97], [0.24, 1.4]], back: [[-1.72, 1.045], [-1.0, 1.4]], roof: [[-0.6, 1.455], [-0.15, 1.47]], lean: 0.735, posts: [[0, 0.17, 'paint'], [0.17, 0.27, 'glass'], [0.27, 0.285, 'black'], [0.285, 0.555, 'glass'], [0.555, 0.6, 'black'], [0.6, 0.93, 'glass'], [0.93, 1, 'paint']] },
-    lamp: [0.44, 0.46, 0.6, 0.72, 0.68, 0.82], rearLamp: [0.45, 0.32, 0.68, 0.96, 0.72, 0.96], grille: [0.36, 0.6, 0.7, 3, 1, 0.33], plate: [0.45, 0.8],
-    doors: [[1.05, 1.05], [-0.04, -0.04], [-0.9, -1.06, 0.6]], handles: [[0.12, 0.85], [-0.86, 0.865]], trim: [0.5, 0.022, 0x3a3c40], lid: [0.66, 0.7], fog: [0.5, 0.35, 0.18], mouth: [0, 0.33],
-  },
-  // The hybrid with one long roof line, white and pearl.
-  prius: {
-    long: 4.46, wide: 1.745, high: 1.49, wheel: 0.312, axles: [1.4, -1.3], sill: 0.2, belt: 0.97, rim: 3, rims: 'coupe',
-    top: [[-2.23, 0.96], [-2.12, 1.06], [-1.6, 1.08], [-0.8, 1.01], [0, 0.97], [1.1, 0.985], [1.5, 0.92], [1.85, 0.82], [2.1, 0.7], [2.23, 0.58]],
-    nose: [[0.2, 0.07], [0.33, 0.0], [0.48, 0.0], [0.6, 0.06], [0.75, 0.2], [0.95, 0.36]],
-    tail: [[0.2, 0.12], [0.42, 0.0], [0.7, 0.02], [0.95, 0.04], [1.08, 0.08]],
-    front: [0.82, 2.1], rear: [0.42, 2.7],
-    cabin: { screen: [[1.42, 0.965], [0.24, 1.42]], back: [[-2.06, 1.09], [-1.15, 1.39]], roof: [[-0.6, 1.465], [-0.1, 1.49]], lean: 0.725, posts: [[0, 0.16, 'paint'], [0.16, 0.27, 'glass'], [0.27, 0.3, 'black'], [0.3, 0.555, 'glass'], [0.555, 0.59, 'black'], [0.59, 0.82, 'glass'], [0.82, 0.85, 'paint'], [0.85, 0.94, 'glass'], [0.94, 1, 'paint']] },
-    lamp: [0.46, 0.66, 0.6, 0.68, 0.73, 0.84], rearLamp: [0.56, 0.24, 0.72, 1.02, 0.74, 1.02], grille: [0.42, 0.33, 0.45, 2, 0, 0.4], clear: true, plate: [0.42, 0.7],
-    doors: [[1.1, 1.1], [-0.02, -0.02], [-0.92, -1.08, 0.6]], handles: [[0.12, 0.86], [-0.88, 0.88]], lid: [0.58, 0.76], fog: [0.6, 0.37, 0.14], mouth: [0, 0.31], mirror: [0.36, 0.1],
-  },
   // Tall Japanese hatchback.
   tiida: {
     long: 4.25, wide: 1.695, high: 1.535, wheel: 0.308, axles: [1.3, -1.3], sill: 0.22, belt: 0.98, rim: 2, rims: 'hatch',
@@ -109,17 +90,6 @@ export const bodies = {
     bumper: [0.4, 0.53, 0x9fa2a5, 0.5], lamp: [0.42, 0.02, 0.6, 0.8, 0.6, 0.8], amber: [0.725, 0.12, 0.6, 0.8], rearLamp: [0.42, 0.12, 0.62, 0.82, 0.62, 0.82], grille: [0.36, 0.585, 0.865, 9, 1, 0.36], plate: [0.32, 0.7],
     doors: [[0.8, 0.8], [-0.12, -0.12], [-0.86, -0.92, 0.5]], handles: [[0.0, 0.81], [-0.74, 0.81]], trim: [0.6, 0.016, 0x232427], lid: [0.6, 0.9], mirror: [0.24, 0.08, [0.15, 0.1]],
   },
-  // The smooth saloon of the nineties.
-  lada10: {
-    long: 4.26, wide: 1.68, high: 1.42, wheel: 0.29, axles: [1.38, -1.11], sill: 0.21, belt: 0.945, rim: 2, old: 2, tyre: 0.18,
-    top: [[-2.13, 0.98], [-2.04, 1.045], [-1.6, 1.06], [-0.9, 0.99], [0, 0.95], [1.05, 0.955], [1.45, 0.905], [1.85, 0.81], [2.04, 0.73], [2.13, 0.64]],
-    nose: [[0.2, 0.08], [0.36, 0.0], [0.52, 0.0], [0.64, 0.06], [0.78, 0.15], [0.9, 0.24]],
-    tail: [[0.2, 0.12], [0.42, 0.0], [0.6, 0.03], [0.85, 0.05], [1.04, 0.1]],
-    front: [0.55, 2.4], rear: [0.42, 2.6],
-    cabin: { screen: [[1.18, 0.955], [0.24, 1.37]], back: [[-1.62, 1.055], [-0.98, 1.355]], roof: [[-0.55, 1.41], [-0.1, 1.42]], lean: 0.73, posts: [[0, 0.16, 'paint'], [0.16, 0.26, 'glass'], [0.26, 0.275, 'black'], [0.275, 0.56, 'glass'], [0.56, 0.6, 'black'], [0.6, 0.93, 'glass'], [0.93, 1, 'paint']] },
-    lamp: [0.38, 0.34, 0.6, 0.7, 0.6, 0.74], amber: [0.7, 0.42, 0.6, 0.735], rearLamp: [0.5, 0.2, 0.68, 0.94, 0.68, 0.94], plate: [0.42, 0.74], strip: [0.5, 0.88, 0.05, 0x7a1218, 0],
-    doors: [[1.0, 1.0], [-0.04, -0.04], [-0.78, -0.92, 0.58]], handles: [[0.1, 0.84], [-0.74, 0.855]], trim: [0.52, 0.045], lid: [0.62, 0.74], mouth: [0, 0.35],
-  },
   // The little jeep that climbs everything. Close by it is drawn by niva.js.
   niva: {
     panels: true, long: 3.74, wide: 1.68, high: 1.64, wheel: 0.345, axles: [1.115, -1.085], sill: 0.36, belt: 1.05, rim: 4, old: 2, tyre: 0.18, gap: 0.07, crown: 0.025,
@@ -153,17 +123,6 @@ export const bodies = {
     cabin: { screen: [[1.18, 1.205], [0.5, 1.78]], back: [[-2.28, 1.24], [-2.04, 1.76]], roof: [[-0.9, 1.86], [-0.2, 1.87]], lean: 0.785, posts: [[0, 0.06, 'paint'], [0.06, 0.27, 'glass'], [0.27, 0.32, 'black'], [0.32, 0.575, 'glass'], [0.575, 0.615, 'black'], [0.615, 0.925, 'glass'], [0.925, 1, 'paint']] },
     lamp: [0.47, 0.42, 0.84, 1.02, 0.86, 1.05], rearLamp: [0.72, 0.2, 0.82, 1.18, 0.82, 1.18], grille: [0.42, 0.8, 1.02, 5, 1, 0.4], clear: true, plate: [0.64, 0.98],
     doors: [[1.0, 1.0], [-0.06, -0.06], [-0.98, -1.12, 0.84]], handles: [[0.1, 1.06], [-0.9, 1.07]], trim: [0.74, 0.05, 0x55585c], lid: [0.66, 0.84], fog: [0.6, 0.6, 0.18], mouth: [0, 0.56], rails: [0.3, -1.8], mirror: [0.16, 0.12, [0.2, 0.17]],
-  },
-  // Small van of craftsmen, high behind.
-  caddy: {
-    long: 4.44, wide: 1.76, high: 1.76, wheel: 0.318, axles: [1.36, -1.42], sill: 0.24, belt: 1.06, rim: 2, bumper: [0.3, 0.52, 0x2f3134, 0.5], rims: 'hatch',
-    top: [[-2.22, 1.02], [-2.14, 1.1], [-1.5, 1.11], [0, 1.07], [0.95, 1.075], [1.45, 1.0], [1.85, 0.89], [2.08, 0.79], [2.22, 0.68]],
-    nose: [[0.2, 0.08], [0.36, 0.0], [0.52, 0.0], [0.66, 0.05], [0.85, 0.16], [1.0, 0.28]],
-    tail: [[0.2, 0.08], [0.4, 0.0], [0.6, 0.03], [1.1, 0.05]],
-    front: [0.6, 2.3], rear: [0.2, 3],
-    cabin: { screen: [[1.26, 1.07], [0.5, 1.68]], back: [[-2.12, 1.11], [-2.0, 1.7]], roof: [[-1.0, 1.75], [-0.2, 1.76]], lean: 0.84, seat: 0.965, upright: true, posts: [[0, 0.62, 'paint'], [0.62, 0.92, 'glass'], [0.92, 1, 'paint']] },
-    lamp: [0.45, 0.42, 0.62, 0.76, 0.66, 0.86], rearLamp: [0.76, 0.12, 0.62, 1.04, 0.62, 1.04], grille: [0.38, 0.62, 0.74, 3, 0, 0.35], plate: [0.42, 0.62],
-    doors: [[1.05, 1.05], [0.02, 0.02], [-1.0, -1.0]], handles: [[0.16, 0.9], [-0.12, 0.92]], trim: [0.56, 0.035], lid: [0.55, 0.86],
   },
   // The Russian van: as a delivery van with closed sides ...
   gazelle: {
@@ -241,7 +200,7 @@ function windows(from, to, doors) {
   }
   return list
 }
-Object.assign(bodies, {
+Object.assign(plain, {
   // The new low bus of twelve metres.
   bus12: bus(12, 2.55, 3.02, [3.32, -2.66], [[5.36, 4.16], [0.9, -0.4], [-3.72, -4.96]]),
   // The shorter one on the narrow lines, as on Baghramyan Avenue.
@@ -252,11 +211,35 @@ Object.assign(bodies, {
     bus: { dark: false, post: true, band: [1.14, 2.34], pods: [[1.9, 2.6, 0.24, 0.66, 0xc9cac6], [-3.6, 1.7, 0.2, 0.6, 0xc9cac6]], poles: { z: -0.5, y: 5.98, reach: 5.3, x: 0.3 } },
   }),
 })
-// The saloon of the police: a little higher, its signs are made for that size.
-bodies.patrol = {
-  ...bodies.camry, model: null, rims: 'saloon', wide: 1.86, high: 1.5, long: 4.86,
-  cabin: { ...bodies.camry.cabin, screen: [[1.3, 0.98], [0.26, 1.435]], back: [[-1.84, 1.075], [-1.0, 1.43]], roof: [[-0.6, 1.485], [-0.15, 1.5]] },
+
+// ---------------------------------------------------------------- the fleet
+
+// The cars of the city as they are drawn in tools/fleet/models, with their measures
+// from carFacts.js. "like" is the body made by code that stands in for a car as long
+// as its file is not there.
+const stands = {
+  camry: 'camry', elantra: 'elantra', forte: 'elantra', k5: 'camry', fusion: 'camry', malibu: 'camry',
+  song: 'cross', qin: 'elantra', id4: 'cross', model3: 'elantra', modely: 'cross', zeekr: 'camry', l9: 'prado', hongqi: 'camry',
+  rav4: 'cross', rx: 'cross', cx5: 'cross', gclass: 'prado',
+  astra: 'astra', zafira: 'tiida', w211: 'benzE', w203: 'benzC', tiida: 'tiida', lada07: 'lada07', priora: 'elantra',
+  octavia: 'camry', transit: 'transit', gazelle: 'minibus', bus12: 'bus12', bus8: 'bus8', cyber: 'prado',
 }
+const modelled = (name, more) => ({ model: name, like: plain[stands[name]], ...facts[name], ...more })
+export const bodies = {}
+for (const name of Object.keys(stands)) if (!['octavia', 'transit', 'gazelle', 'bus12', 'bus8'].includes(name)) bodies[name] = modelled(name)
+Object.assign(bodies, {
+  // The Niva of niva.js, and the same one as young drivers like it: lifted, on big
+  // alloys, with lamps of light diodes.
+  niva: { ...plain.niva, facts: plain.niva },
+  nivaUp: { ...plain.niva, facts: plain.niva, tuned: { lift: 0.09, wheel: 0.39, wide: 0.02 }, wheel: 0.39, high: 1.755, wide: 1.74 },
+  // Those who work: police, ambulance, the minibus with a number, the buses.
+  patrol: modelled('octavia', { cap: 0.17 }),
+  ambulance: modelled('transit', { cap: 0.2 }),
+  minibus: modelled('gazelle', { number: true }),
+  bus12: modelled('bus12', { bus: plain.bus12.bus }),
+  bus8: modelled('bus8', { bus: plain.bus8.bus }),
+  trolley: plain.trolley,
+})
 for (const [name, b] of Object.entries(bodies)) b.name = name
 // A car is as long as it looks, for whoever has to keep a distance.
 export const halfOf = (name) => bodies[name].long / 2

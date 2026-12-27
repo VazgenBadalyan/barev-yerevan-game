@@ -20,7 +20,7 @@ test('On a trip only the cars that came along are drawn, and at home the city ha
     const city = batch.parent
     assert.notEqual(city, mountain)
 
-    const parked = new fleet.CarStand('prius'),
+    const parked = new fleet.CarStand('tiida'),
       group = new T.Group(),
       niva = new fleet.CarStand('niva', {}, group)
     city.add(group)
@@ -46,4 +46,36 @@ test('On a trip only the cars that came along are drawn, and at home the city ha
   } finally {
     globalThis.requestIdleCallback = later
   }
+})
+
+test('Of several Nivas with music one hears the nearest, and never the one in which one sits', async () => {
+  const { fleet, T } = await roads()
+  const own = new T.Group(),
+    far = new T.Group(),
+    here = new T.Vector3(0, 0, 0),
+    look = (music) => ({ music, foil: 1 })
+  far.position.set(0, 0, 30)
+  const mine = new fleet.CarStand('nivaUp', look(1), own),
+    parked = new fleet.CarStand('nivaUp', look(2)),
+    driving = new fleet.CarStand('nivaUp', look(3), far),
+    quiet = new fleet.CarStand('niva')
+  parked.position.set(12, 0, 0)
+  const all = [mine, parked, driving, quiet],
+    scene = new T.Scene()
+  scene.add(own, far)
+  fleet.fleetGoes(scene)
+  fleet.fleetGoes()
+  for (const s of all) s.show(true)
+  assert.equal(fleet.loudest(here, 46, own).number, 2)
+  assert.equal(fleet.loudest(here, 46).number, 1)
+  parked.show(false)
+  assert.equal(fleet.loudest(here, 46, own).number, 3)
+  assert.equal(fleet.loudest(here, 20, own), null)
+  far.visible = false
+  assert.equal(fleet.loudest(here, 46, own), null)
+  // Another car takes the place of the one that was only a picture.
+  driving.become('niva', { color: 0xffffff })
+  far.visible = true
+  assert.equal(fleet.loudest(here, 46, own), null)
+  for (const s of all) s.show(false)
 })

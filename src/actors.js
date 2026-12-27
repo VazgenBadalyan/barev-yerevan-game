@@ -1,5 +1,6 @@
 import { trafficModels, serviceBody, serviceAxles } from './serviceFleet.js'
-import { carPreset } from './sound.js'
+import { carPreset, streetMusic, streetReach } from './sound.js'
+import { loudest } from './carFleet.js'
 import { deckHeight } from './monumentWalk.js'
 import { ringWalkers } from './ringPlan.js'
 import { charentsWalkers } from './charentsPlan.js'
@@ -48,7 +49,9 @@ import { shineOf } from './carFinish.js'
 import { tuckFins } from './coachwork.js'
 import { axleLayout, axlesOf, wheelMount, detailedCar } from './trafficGeometry.js'
 import { cityCar } from './carRig.js'
-import { bodyFor, taxiPaint, chance, draw, everyday, paintOf } from './carTypes.js'
+import { chance, dutyLook, placed } from './carTypes.js'
+import { pickCab, pickCar, zoneAt } from './carMix.js'
+import { roundLook } from './cyberWatch.js'
 import { avenuePoint, avenueAngle } from './northPlan.js'
 import { cityPoint, angle as squareAngle } from './republicPlan.js'
 import { lilit, fountainWelcome } from './fountainWelcome.js'
@@ -64,7 +67,7 @@ import { drenched, splashed } from './splashed.js'
 import { resident, residentWhenSeen } from './residents.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
-import { paint, models, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
+import { paint, models, camera, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 export const point = (x, z, level) => V(x, ground(x, z, level), z)
@@ -728,14 +731,12 @@ let plateSerial = 0
 // Lists of cars ask for a brighter white than any lacquer has in the sun.
 const lacquer = (hex) => (Math.min(hex >> 16, (hex >> 8) & 255, hex & 255) > 0xdc ? 0xdcddda : hex)
 // Nearly every car is drawn by carFleet.js. A model of its own have only the red
-// car of the story, the ambulance and the fire engine.
+// car of the story and the fire engine.
 export function vehicle(i, x, z, angle, paintColor, cab = false, service = null) {
-  const own = service && service.kind !== 'niva' && service.kind !== 'patrol'
-  const body = own ? null : service ? service.kind : bodyFor(i, plateSerial, { cab, color: paintColor })
-  if (body) {
+  const look = service ? (service.kind === 'fire' ? null : dutyLook(service.kind, plateSerial)) : placed(i, plateSerial, x, z, { cab, color: paintColor && lacquer(paintColor) })
+  if (look) {
     const serial = plateSerial++
-    const color = service ? 0xdcdddb : cab ? taxiPaint(serial) : lacquer(paintColor ?? paintOf(body, chance(serial, 7)))
-    const car = cityCar(body, { model: i, serial, color, cab, service, preset: carPreset(i, cab, serial) })
+    const car = cityCar(service?.kind ?? look.body, { model: i, serial, look, service, preset: carPreset(i, cab, serial) })
     car.pos.set(x, inCentre(x) ? ground(x, z) + 0.008 : 0.005, z)
     car.group.rotation.set(0, angle, 0, 'YXZ')
     if (inCentre(x)) alignToRoad(car)
@@ -906,10 +907,17 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     },
   }
 }
-// One of the usual cars, in one of the usual colours.
-function someCar(i) {
-  const body = draw(everyday, chance(i, 83))
-  return cityCar(body, { model: 1, serial: plateSerial++, color: paintOf(body, chance(i, 97)), preset: carPreset(1, false, i) })
+// One of the usual cars, or a taxi.
+function someCar(i, cab) {
+  const look = cab ? pickCab(i) : pickCar(i, 'centre')
+  return cityCar(look.body, { model: 1, serial: plateSerial++, look, preset: carPreset(1, !!look.cab, i) })
+}
+// Whoever comes back onto the road is somebody else: one of those who drive there.
+let comers = 7000
+function renew(x, z, avenue) {
+  const look = pickCar(comers++, zoneAt(x, z), { avenue })
+  this.car.become(look.body, look)
+  this.long = this.car.long
 }
 export function traffic(crossers) {
   const fleet = []
@@ -937,11 +945,19 @@ export function traffic(crossers) {
     const service = trafficModels[i],
       cab = i % 5 === 4
     if (i < 32 && !service && !cab) rnd()
-    const car = service || cab ? vehicle(service?.model ?? 1, 0, 0, 0, 0xf2f0ea, cab, service) : someCar(i)
+    const car = service ? vehicle(service.model, 0, 0, 0, 0xf2f0ea, false, service) : someCar(i, cab)
     car.pos.set(-9100 - i * 10, 0.005, 6900)
     car.local = true
     const speed = i < 32 ? rnd(5.6, 9) : 5.6 + 3.4 * chance(i, 67)
-    fleet.push({ car, central: true, speed, long: car.long ?? { ambulance: 5.6, fire: 7 }[car.service] ?? 4.6 })
+    fleet.push({ car, central: true, speed, long: car.long ?? 7, renew: service ? null : renew })
+  }
+  // Two of the four steel pickups drive around the centre, see cyberWatch.js.
+  for (let k = 0; k < 2; k++) {
+    const look = roundLook(k),
+      car = cityCar(look.body, { model: 5, serial: plateSerial++, look, preset: carPreset(3, false, k) })
+    car.pos.set(-9100 - k * 10, 0.005, 6880)
+    car.local = true
+    fleet.push({ car, central: true, speed: 6.4, long: car.long, cyber: k })
   }
   for (const [k, entry] of busFleet().entries()) {
     entry.car.pos.set(-9100 - k * 16, 0.005, 7000)
@@ -1008,6 +1024,12 @@ export function traffic(crossers) {
       }
       for (const v of buses) v.settle(!!v.edge && centre, p, active)
       parked.update(dt, p, active, garage, velocity)
+      // A Niva with music somewhere near.
+      const loud = loudest(p, streetReach, active?.group)
+      if (loud) {
+        const e = camera.matrixWorld.elements
+        streetMusic(loud.number, loud.away, ((loud.x - p.x) * e[0] + (loud.z - p.z) * e[2]) / Math.max(4, loud.away))
+      } else streetMusic(0)
     },
   }
 }

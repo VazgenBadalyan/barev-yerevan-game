@@ -2,11 +2,11 @@
 // car of the story in actors.js, but the body is drawn by carFleet.js: no model,
 // no materials and no draw call of its own.
 import * as T from 'three'
-import { scene, paint } from './engine.js'
+import { scene } from './engine.js'
 import { CarStand } from './carFleet.js'
-import { measures, nameOf, massOf, chance, dustOf } from './carTypes.js'
+import { measures, nameOf, massOf, lookFor } from './carTypes.js'
 import { chassis } from './dynamics.js'
-import { serviceBody, serviceAxles } from './serviceFleet.js'
+import { beaconGlow } from './serviceFleet.js'
 
 const clamp = (x, m) => Math.max(-m, Math.min(m, x))
 const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -14,15 +14,16 @@ const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 // streetLighting.js.
 const unlit = [0, -60, 0, 0, -60, 0]
 
-export function cityCar(body, { model, serial, color, cab = false, service = null, preset = 0 }) {
+// look: from carMix.js. Without one it follows from the number of the car.
+export function cityCar(body, { model, serial, color, service = null, preset = 0, look = lookFor(body, serial, color) }) {
   const group = new T.Group(),
     obj = new T.Group()
   scene.add(group)
   group.add(obj)
   group.visible = false
   group.rotation.order = 'YXZ'
-  const size = measures(body)
-  const stand = new CarStand(body, { color, taxi: cab, seed: chance(serial, 3), dust: service ? 0.16 : cab ? 0.26 : dustOf(chance(serial, 9)) }, group)
+  let size = measures(look.body ?? body)
+  const stand = new CarStand(look.body ?? body, look, group)
   stand.show(true)
   // Mounts are only numbers here: the springs of dynamics.js write them, the shader reads them.
   const mounts = (list) => list.map((a) => ({ ...a, mount: { position: { y: a.rest } } }))
@@ -40,7 +41,8 @@ export function cityCar(body, { model, serial, color, cab = false, service = nul
     get lamps() {
       return stand.lights ? lamps : unlit
     },
-    name: service ? service.name : cab ? 'taxi' : nameOf(body) === 'van' ? 'SUV' : nameOf(body),
+    music: look.music ?? 0,
+    name: service ? service.name : look.cab ? 'taxi' : nameOf(body),
     preset,
     roof: service?.roof ?? size.roof,
     long: size.long,
@@ -53,18 +55,21 @@ export function cityCar(body, { model, serial, color, cab = false, service = nul
     // Becomes another car, when it takes the place of one that was only scenery.
     become(next, look) {
       stand.become(next, look)
-      const m = measures(next)
+      const m = (size = measures(next))
       lamps = m.lamps
-      Object.assign(this, { name: nameOf(next) === 'van' ? 'SUV' : nameOf(next), roof: m.roof, long: m.long, wide: m.wide, axles: mounts(m.axles), mass: massOf(next) })
+      Object.assign(this, { music: look?.music ?? 0, name: look?.cab ? 'taxi' : nameOf(next), roof: m.roof, long: m.long, wide: m.wide, axles: mounts(m.axles), mass: massOf(next) })
     },
     detail() {
-      // The signs of the police stand on a body of the fleet.
-      if (service?.kind !== 'patrol' || marked) return
-      marked = serviceBody(service, paint, serviceAxles(service), [], [], [])
+      // The light of the beacons around the bar on the roof.
+      if (!service?.bar || marked) return
+      marked = beaconGlow(service)
       obj.add(marked)
     },
     beacon(on, time) {
-      marked?.userData.beacon?.(on, time)
+      marked?.userData.beacon(on, time)
+      // Twice left, twice right, as it flashes.
+      const beat = (time * 2) % 1
+      stand.beacon = !on ? 0 : beat % 0.25 > 0.16 ? 0 : beat < 0.5 ? 1 : 2
     },
     lights(active, stopping = false) {
       stand.lights = active ? 1 : 0
@@ -110,4 +115,4 @@ export function hiddenCar(roof = 3) {
     lamps: unlit, axles: mountsOf(), body: { ...chassis(), clearance: 1 }, mass: 9800, detail() {}, beacon() {}, lights() {}, update() {},
   }
 }
-const mountsOf = () => measures('benzE').axles.map((a) => ({ ...a, mount: { position: { y: a.rest } } }))
+const mountsOf = () => measures('camry').axles.map((a) => ({ ...a, mount: { position: { y: a.rest } } }))

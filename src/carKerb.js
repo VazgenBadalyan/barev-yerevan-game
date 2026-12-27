@@ -7,8 +7,9 @@ import { about } from './streetFurniture.js'
 import { settle } from './roadPaint.js'
 import { central } from './roadPlan.js'
 import { raisedRoad } from './gorgePlan.js'
-import { chance, draw, everyday, paintOf, dustOf } from './carTypes.js'
+import { chance, lookOf, pickCar, zoneAt } from './carMix.js'
 import { bodies } from './carBodies.js'
+import { bayLook } from './cyberWatch.js'
 
 export const pitch = 6 // metres of kerb for one car, like the red frames
 const { min, max, abs, hypot, floor, round } = Math
@@ -194,16 +195,20 @@ export function kerbPlan(net, garage = []) {
         }
         if (shut) continue
         if ([-1.7, 0, 1.7].some((q) => net.contact(x + edge.nx * q, z + edge.nz * q, 0.95) || net.solid(x + edge.nx * q, z + edge.nz * q))) continue
-        const car = draw(everyday, chance(seed, 2))
-        // Vans are too long for the frame of a car.
-        const kind = bodies[car].long > pitch - 0.35 || (bodies[car].long > 5 && f.w < 7) ? 'astra' : car
+        let look = pickCar(seed, zoneAt(x, z), { parked: true })
+        // A big one does not get into a small gap, nor into a narrow street.
+        if (bodies[look.body].long > pitch - 0.35 || (bodies[look.body].long > 5 && f.w < 7)) look = lookOf('tiida', seed)
+        // The two steel pickups stand exactly in their place, with room before and behind.
+        const bay = bayLook(x, z)
+        look = bay ?? look
         const way = f.one ? 1 : dir
-        const turn = chance(seed, 6) < 0.04 ? -1 : 1
+        const turn = chance(seed, 6) < 0.04 ? -1 : 1,
+          loose = bay ? 0 : (chance(seed, 3) - 0.5) * 0.7
         list.push({
-          x: x + edge.nx * (chance(seed, 3) - 0.5) * 0.7 - edge.nz * dir * (chance(seed, 4) - 0.75) * 0.16,
-          z: z + edge.nz * (chance(seed, 3) - 0.5) * 0.7 + edge.nx * dir * (chance(seed, 4) - 0.75) * 0.16,
+          x: x + edge.nx * loose - edge.nz * dir * (chance(seed, 4) - 0.75) * 0.16,
+          z: z + edge.nz * loose + edge.nx * dir * (chance(seed, 4) - 0.75) * 0.16,
           yaw: Math.atan2(edge.nx * way * turn, edge.nz * way * turn) + (chance(seed, 5) - 0.5) * 0.045,
-          body: kind, color: paintOf(kind, chance(seed, 7)), seed: chance(seed, 8), dust: min(1, dustOf(chance(seed, 9)) * 1.15),
+          ...look, dust: min(1, look.dust * 1.15),
           s, dir, edge, key: seed,
         })
       }

@@ -8,8 +8,10 @@ import { khanjyan } from '../src/kentronWorksPlan.js'
 import { lakeCentre } from '../src/northPlan.js'
 import { centre } from '../src/republicPlan.js'
 import { east, insidePolygon, makeNetwork, size, south } from '../src/streets.js'
-import { bodies } from '../src/yardCars.js'
-import { cars, designed, planYard } from '../src/yardPlan.js'
+import { bodies, simpleOf } from '../src/yardCars.js'
+import { bodies as real } from '../src/carBodies.js'
+import { factor, members, zoneAt } from '../src/carMix.js'
+import { designed, planYard } from '../src/yardPlan.js'
 import { build, carShape, Heap, order, thing, things } from '../src/yardShapes.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
@@ -235,21 +237,26 @@ test('a tile is planned and built in a few milliseconds', () => {
   for (const { n, list } of heap.index) for (let k = 0; k < n; k++) assert.ok(list[k] < heap.n)
 })
 
-test('cars far from the camera are drawn plainly, near ones well', () => {
+test('cars far from the camera are part of the mesh, near ones belong to the fleet', () => {
   const p = plans.toSorted((a, b) => b.cars.length - a.cars.length)[0],
     heap = build(p, new Heap((p.i + 0.5) * size, (p.j + 0.5) * size)),
     parts = order(heap),
     count = (list) => list.reduce((s, l) => s + l.n, 0),
-    [far, near, thin, tiny, plain, good] = heap.index
-  assert.equal(parts.far, far.n + plain.n)
+    [far, near, thin, tiny, cars] = heap.index
+  assert.equal(parts.far, far.n + cars.n)
   // From far away only the far things, and no shadow.
-  parts.dress(1e6, 1e6, 70, 60)
-  assert.equal(parts.close[1], far.n + plain.n)
+  parts.dress(1e6, 1e6, 70, 60, 62)
+  assert.equal(parts.close[1], far.n + cars.n)
   assert.equal(parts.shadow[1], 0)
-  // In between the cars the closest ones are good.
-  parts.dress(p.cars[0].x, p.cars[0].z, 1e5, 1e5)
-  assert.equal(parts.shadow[1], count([plain, far, near]))
-  assert.ok(parts.close[1] > count([far, near, thin, plain]) && parts.close[1] < count([far, near, thin, tiny, good]))
+  // In between the cars the closest ones are left out, in the shadow too.
+  const at = p.cars[0],
+    left = p.cars.filter((c) => Math.hypot(c.x - at.x, c.z - at.z) >= 20).reduce((s, c) => s + carShape(c.type).triangles * 3, 0)
+  assert.ok(left < cars.n)
+  parts.dress(at.x, at.z, 1e5, 1e5, 20)
+  assert.equal(parts.shadow[1], count([far, near]) + left)
+  parts.dress(at.x, at.z, 1e5, 1e5, 0)
+  assert.equal(parts.shadow[1], count([cars, far, near]))
+  assert.ok(parts.close[1] >= count([far, near, thin, cars]) && parts.close[1] <= count([far, near, thin, tiny, cars]))
   assert.ok(parts.shadow[0] + parts.shadow[1] <= parts.list.length && parts.close[0] + parts.close[1] <= parts.shadow[0])
   assert.ok(parts.list.every((k) => k < heap.n))
 })
@@ -288,26 +295,22 @@ test('no grass grows through a court, and its floor stops nobody', () => {
 test('a parked car has no twin beside it, and lamps, grille and plate face forward', () => {
   for (const p of plans)
     for (const [k, c] of p.cars.entries())
-      assert.ok(!p.cars.some((q, n) => n < k && q.type === c.type && q.tone === c.tone && Math.hypot(q.x - c.x, q.z - c.z) < 6), `twins at ${c.x}, ${c.z}`)
+      assert.ok(c.look.cab || !p.cars.some((q, n) => n < k && q.look.body === c.look.body && q.tone === c.tone && Math.hypot(q.x - c.x, q.z - c.z) < 6), `twins at ${c.x}, ${c.z}`)
   // yardPaint.js draws the nose at the foot of the sheet, on the left.
-  for (let n = 0; n < cars.length; n++)
-    for (const far of [false, true]) {
-      const s = carShape(n, far),
-        nose = []
-      for (let k = 0; k < s.n; k++) if (s.lay[k] === 12 + n && s.uv[k * 2 + 1] > 0.712 && s.uv[k * 2] <= 0.5 && s.pos[k * 3 + 2] > cars[n][2] * 0.32) nose.push(k)
-      const [low, high] = bodies[n].lamp.slice(1)
-      const seen = nose.map((k) => s.pos[k * 3 + 1])
-      assert.ok(Math.min(...seen) < low && Math.max(...seen) > (low + high) / 2, `${cars[n][0]} has no lamps`)
-    }
+  for (const [n, { name, long, lamp }] of bodies.entries()) {
+    const s = carShape(n),
+      nose = []
+    for (let k = 0; k < s.n; k++) if (s.lay[k] === 12 + n && s.uv[k * 2 + 1] > 0.712 && s.uv[k * 2] <= 0.5 && s.pos[k * 3 + 2] > long * 0.32) nose.push(k)
+    const [low, high] = lamp.slice(1)
+    const seen = nose.map((k) => s.pos[k * 3 + 1])
+    assert.ok(Math.min(...seen) < low && Math.max(...seen) > (low + high) / 2, `${name} has no lamps`)
+  }
 })
 
-test('the parked cars are cheap and have the size the plan expects', () => {
-  assert.equal(bodies.length, cars.length)
-  for (const [n, [name, wide, long]] of cars.entries()) {
+test('the cars of the distance are cheap and stand in for the real ones', () => {
+  for (const [n, { name, wide, long }] of bodies.entries()) {
     const s = carShape(n)
-    assert.equal(bodies[n].name, name)
-    // Only the cars within 27 m are drawn like this, see the plain ones below.
-    assert.ok(s.triangles <= 820, `${name}: ${s.triangles}`)
+    assert.ok(s.triangles <= 110, `${name}: ${s.triangles}`)
     let low = Infinity,
       z = 0,
       x = 0
@@ -318,6 +321,25 @@ test('the parked cars are cheap and have the size the plan expects', () => {
     }
     assert.ok(Math.abs(low) < 0.03 && z * 2 < long + 0.06 && x * 2 < wide + 0.45, `${name} ${low} ${x} ${z}`)
   }
-  for (let n = 0; n < cars.length; n++) assert.ok(carShape(n, true).triangles <= 110)
+  // No car becomes much longer or shorter when one walks up to it.
+  for (const group of ['A', 'B', 'C', 'E'])
+    for (const [name] of members[group]) assert.ok(Math.abs(bodies[simpleOf(name)].long - real[name].long) < 0.62, `${name} is another car from afar`)
   for (const name of things) assert.ok(thing(name).triangles < 300, name)
+})
+
+test('the yards have the cars of their district, and no pickup of steel', () => {
+  const groupOf = new Map(['A', 'B', 'C', 'E'].flatMap((g) => members[g].map(([name]) => [name, g])))
+  let seen = 0
+  for (const p of plans)
+    for (const c of p.cars) {
+      const { body, cab } = c.look,
+        name = body === 'nivaUp' ? 'niva' : body
+      seen++
+      assert.ok(name !== 'cyber' && !real[name].bus, name)
+      assert.ok(cab || factor(zoneAt(c.x, c.z), groupOf.get(name), name) > 0, `${name} at ${c.x}, ${c.z}`)
+      // The wall that one bumps into has the size of the car that one sees.
+      const o = p.solids.find((q) => q.x === c.x && q.z === c.z)
+      assert.ok(Math.abs(o.d * 2 - real[body].long) < 0.2 && Math.abs(o.w * 2 - real[body].wide) < 0.2, body)
+    }
+  assert.ok(seen > 100, String(seen))
 })

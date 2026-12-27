@@ -45,6 +45,7 @@ export * as rig from './src/carRig.js'
 export * as buses from './src/carBuses.js'
 export * as park from './src/carPark.js'
 export * as types from './src/carTypes.js'
+export * as mix from './src/carMix.js'
 export * as shapes from './src/carShapes.js'
 export * as fleet from './src/carFleet.js'
 export { crossingPlan } from './src/carCrossings.js'
@@ -101,10 +102,16 @@ export function crossing(m, { x, z, cars = 58, garage = [], start = 4289 }) {
   m.streets.signals.time = 0
   const fleet = []
   for (let i = 0; i < cars; i++) {
-    const body = m.types.draw(m.types.everyday, m.types.chance(i, 83))
-    const car = m.rig.cityCar(body, { model: 1, serial: i, color: 0xffffff })
+    const look = m.mix.pickCar(i, 'centre'),
+      car = m.rig.cityCar(look.body, { model: 1, serial: i, look })
     car.pos.set(-9100 - i * 10, 0, 6900)
     fleet.push({ car, central: true, speed: 5.6 + 3.4 * m.types.chance(i, 67), long: car.long })
+  }
+  for (let k = 0; k < 2; k++) {
+    const look = m.mix.cyberLook(2 + k),
+      car = m.rig.cityCar(look.body, { model: 5, serial: 900 + k, look })
+    car.pos.set(-9100 - k * 10, 0, 6880)
+    fleet.push({ car, central: true, speed: 6.4, long: car.long, cyber: k })
   }
   for (const [k, entry] of m.buses.busFleet().entries()) {
     entry.car.pos.set(-9100 - k * 16, 0, 7000)

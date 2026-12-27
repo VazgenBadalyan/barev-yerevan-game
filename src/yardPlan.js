@@ -16,6 +16,8 @@ import { calm } from './sightsouthGround.js'
 import { lotsOf } from './sightsouthLots.js'
 import { kerbPlan } from './carKerb.js'
 import { bodies } from './carBodies.js'
+import { lookOf, paintOf, pickCar, zoneAt } from './carMix.js'
+import { simpleOf } from './yardCars.js'
 import { planLand } from './openLand.js'
 import { openSurface } from './openLandMap.js'
 import { onAsphalt } from './openLandGround.js'
@@ -384,42 +386,6 @@ export function survey(net, i, j, wood, stuff, east, south, strips = []) {
   return { g, items, blocks, streets, near: neighbours(g, blocks) }
 }
 
-// Bodies of the cars in yardCars.js: name, width, length, how often one sees it.
-export const cars = [
-  ['lada', 1.62, 4.12, 13],
-  ['niva', 1.68, 3.74, 7],
-  ['astra', 1.71, 4.11, 17],
-  ['benz', 1.79, 4.68, 15],
-  ['camry', 1.8, 4.72, 15],
-  ['jeep', 1.86, 4.7, 11],
-  ['van', 1.88, 4.86, 5],
-]
-const carMix = cars.map((c, n) => [n, c[3]])
-// Lacquers: white, silver, black and grey lead, as everywhere in Yerevan.
-const lacquer = [
-  [0xeceae4, 30],
-  [0xb4b8ba, 22],
-  [0x1b1c1f, 19],
-  [0x5b6063, 12],
-  [0x26344f, 5],
-  [0x5e1b1d, 4],
-  [0x8c8a7d, 3],
-  [0x2c4a3a, 2],
-  [0x7d9cae, 2],
-  [0xb8a88a, 1],
-]
-const ladaColours = [
-  [0xe6e2d6, 30],
-  [0x9a2b22, 12],
-  [0x2f4b6e, 12],
-  [0xb79f6d, 12],
-  [0x3f5f49, 9],
-  [0x6d2430, 8],
-  [0x7e96a5, 8],
-  [0xa9abaa, 6],
-  [0xc9a640, 3],
-]
-
 const turn = (yaw) => [Math.cos(yaw), Math.sin(yaw)]
 const rise = (x, z, hw, hd, c, s) => {
   const h = [
@@ -470,21 +436,23 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
   function car(x, z, yaw, mask, need = 0, pad = 0.18) {
     if (inGorge(x, z)) return false
     const [c, s] = turn(yaw)
-    const r = at(x, z, 3)
-    const type = chance(carMix, r),
-      [, w, l] = cars[type]
-    if (!g.fits(x, z, w / 2 + pad, l / 2 + pad, c, s, mask, need)) return false
+    // The same rules as at the kerbs. A big car that does not fit gives way to a small one.
+    const n = (Math.round(x * 20) * 7919 + Math.round(z * 20) * 104729) | 0,
+      place = zoneAt(x, z)
+    const room = (q) => g.fits(x, z, bodies[q.body].wide / 2 + pad, bodies[q.body].long / 2 + pad, c, s, mask, need)
+    let look = pickCar(n, place, { parked: true })
+    if (!room(look) && !room((look = lookOf(place === 'centre' || at(x, z, 3) < 0.5 ? 'tiida' : 'astra', n)))) return false
+    const { wide: w, long: l, high } = bodies[look.body]
     const ground = rise(x, z, w / 2, l / 2, c, s)
     if (ground.high - ground.low > 0.95) return false
     // Nobody parks to the centimetre.
     const a = yaw + (at(x, z, 5) - 0.5) * 0.07 + (at(x, z, 6) < 0.28 ? Math.PI : 0)
     // Twins side by side look like a mistake.
-    const colours = type < 2 ? ladaColours : lacquer
-    let tone = chance(colours, at(x, z, 4))
-    for (let k = 0; k < 30 && plan.cars.some((c) => c.type === type && c.tone === tone && Math.hypot(c.x - x, c.z - z) < 14); k++) tone = chance(colours, at(x, z, 40 + k))
-    plan.cars.push({ x, z, yaw: a, type, tone })
+    const twin = () => plan.cars.some((c) => c.look.body === look.body && c.look.color === look.color && Math.hypot(c.x - x, c.z - z) < 14)
+    for (let k = 0; k < 30 && twin() && !look.cab && !look.music; k++) look.color = paintOf(look.body, at(x, z, 40 + k), at(x, z, 80 + k))
+    plan.cars.push({ x, z, yaw: a, type: simpleOf(look.body), tone: look.color, look })
     g.take(x, z, w / 2 + 0.3, l / 2 + 0.3, c, s)
-    solid(x, z, w / 2 - 0.06, l / 2 - 0.08, yaw, type > 4 || type === 1 ? 1.62 : 1.38)
+    solid(x, z, w / 2 - 0.06, l / 2 - 0.08, yaw, high - 0.05)
     return true
   }
 

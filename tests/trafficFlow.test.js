@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork } from '../src/streets.js'
 import { followGap, lanes } from '../src/junctions.js'
-import { services, trafficModels, serviceAxles, serviceBody } from '../src/serviceFleet.js'
+import { beaconGlow, services, trafficModels, serviceAxles, serviceBody } from '../src/serviceFleet.js'
 import { Vector3 } from 'three'
 import { lanePlan, leaveRoad, bumperGap, trafficRoom, responding, onShift } from '../src/trafficFlow.js'
 
@@ -84,12 +84,13 @@ test('Emergency lights have separate shifts and ordinary cars have none', () => 
   }
   assert.equal(active.size, 3)
   for (const spec of Object.values(services)) {
-    const g = serviceBody(spec, () => null, spec.plate ? serviceAxles(spec) : [], [], [], [])
+    // Police and ambulance are cars of the fleet, only their light is a part of its own.
+    const g = spec.bar ? beaconGlow(spec) : serviceBody(spec, () => null, serviceAxles(spec), [], [], [])
     const bar = g.getObjectByName('Roof beacons')
     assert.equal(bar.visible, false)
     g.userData.beacon(true, 1.25)
     assert.equal(bar.visible, true)
-    assert.ok(bar.geometry.attributes.position.getY(0) > 1.6)
+    assert.ok(bar.geometry.attributes.position.getY(0) > 1.5)
     g.userData.beacon(false, 0)
     assert.equal(bar.visible, false)
   }

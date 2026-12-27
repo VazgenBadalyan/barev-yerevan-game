@@ -127,6 +127,7 @@ export function impact() {
 export function quiet(flag, riding = inCar) {
   inCar = riding
   menuOpen = flag
+  if (flag) streetMusic(0)
   actor?.pause(flag)
   pauseVenue(flag)
   syncRadio()
@@ -134,6 +135,8 @@ export function quiet(flag, riding = inCar) {
 }
 export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
   if (!ctx) return
+  // Other places than the city do not ask for the music of the street any more.
+  if (street?.number && performance.now() - heard > 500) streetMusic(0)
   if (inCar !== driving) {
     inCar = driving
     syncRadio()
@@ -270,7 +273,7 @@ export function carRadio(car) {
   radios.set(active, { track, offset: radioPosition() })
   active = next
   const saved = radios.get(active)
-  track = saved?.track ?? active.preset ?? 0
+  track = saved?.track ?? (active.music ? songs.findIndex((s) => s.id === streetSongs[active.music - 1]) : active.preset) ?? 0
   offset = saved?.offset ?? 0
   inCar = !!car
   syncRadio(true)
@@ -529,6 +532,65 @@ export function showMusic(volume) {
   dance.analyser.getByteFrequencyData(dance.bands)
   const [a, b, c, d] = dance.bands
   return Math.min(1, Math.max(0, ((a + b + c + d) / 4 - 65) / 127))
+}
+
+// A Niva that plays for the whole street (see tuned() in carMix.js): the nearest one, with
+// one of three songs of the radio. Outside one hears it through closed windows, from afar
+// only the bass, the voices close by. Who gets in finds the same song on the radio.
+export const streetSongs = ['eli-eli', 'yard-dance', 'papuri']
+export const streetReach = 46 // metres
+let street,
+  heard = 0
+// number: 1 to 3, or 0 for silence. away: metres. side: -1 left to 1 right.
+export function streetMusic(number, away = 0, side = 0) {
+  if (!ctx) return
+  const now = performance.now(),
+    t = ctx.currentTime
+  heard = now
+  if (!number || !enabled || menuOpen || atHome || inRestaurant || away > streetReach) {
+    if (!street?.number) return
+    street.number = 0
+    street.gain.gain.setTargetAtTime(0, t, 0.15)
+    street.rest = setTimeout(() => street.player.pause(), 800)
+    return
+  }
+  if (!street) {
+    const player = new Audio(),
+      bass = ctx.createBiquadFilter(),
+      dull = ctx.createBiquadFilter(),
+      pan = ctx.createStereoPanner(),
+      gain = ctx.createGain()
+    player.preload = 'none'
+    player.loop = true
+    // It has been playing for a while when one comes by.
+    player.onloadedmetadata = () => {
+      if (player.duration > 1 && player.duration < 1e5) player.currentTime = (performance.now() / 1000 + 17) % player.duration
+    }
+    bass.type = 'lowshelf'
+    bass.frequency.value = 110
+    bass.gain.value = 9
+    dull.type = 'lowpass'
+    gain.gain.value = 0
+    ctx.createMediaElementSource(player).connect(bass).connect(dull).connect(pan).connect(gain).connect(master)
+    street = { player, dull, pan, gain, number: 0, wait: 0 }
+  }
+  if (street.number !== number) {
+    if (now < street.wait) return
+    clearTimeout(street.rest)
+    const path = 'music/' + streetSongs[number - 1] + '.mp3',
+      src = window.bundleFiles?.[path] || './' + path
+    if (street.player.getAttribute('src') !== src) street.player.src = src
+    street.number = number
+    street.player.play().catch(() => {
+      // Not allowed yet, or no network: ask again later.
+      street.number = 0
+      street.wait = performance.now() + 4000
+    })
+  }
+  const near = 1 - away / streetReach
+  street.gain.gain.setTargetAtTime(0.72 * near ** 1.6 * (inCar ? 0.4 : 1), t, 0.12)
+  street.dull.frequency.setTargetAtTime((240 + 3400 * near ** 3) * (inCar ? 0.5 : 1), t, 0.12)
+  street.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, side)) * 0.7, t, 0.12)
 }
 
 // Small, dry hardwood taps. A throw rattles, a move clicks at each landing.

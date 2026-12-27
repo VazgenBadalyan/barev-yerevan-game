@@ -185,7 +185,7 @@ export function bumperGap(a, b) {
 }
 
 // Buses are longer than the car the numbers here were made for.
-const longer = (v) => Math.max(0, ((v.long ?? 4.6) - 5) / 2)
+const longer = (v) => Math.max(0, ((v.long ?? 4.6) - 4.6) / 2)
 
 export function trafficRoom(v, other, dx, dz, merge, room) {
   if (v === other || !other.edge) return room

@@ -18,12 +18,7 @@ const seconds = (world, n, each) => {
   }
 }
 
-test('the fleet is that of Yerevan: many white, silver and black cars, no sports cars', () => {
-  const total = types.everyday.reduce((n, [, k]) => n + k, 0),
-    share = (...names) => types.everyday.filter(([n]) => names.includes(n)).reduce((n, [, k]) => n + k, 0) / total
-  assert.ok(share('benzE', 'benzC') > 0.12)
-  assert.ok(share('lada07', 'lada10', 'niva') > 0.08 && share('lada07', 'lada10', 'niva') < 0.25)
-  assert.ok(share('cross', 'prado') > 0.1)
+test('the cars at the kerbs are those of Yerevan: mostly without a colour, and every kind is there', () => {
   // Every kind of car the game asks for by its old number, except the red one of the story.
   for (let i = 0; i < 7; i++)
     for (let k = 0; k < 60; k++) {
@@ -31,17 +26,23 @@ test('the fleet is that of Yerevan: many white, silver and black cars, no sports
       assert.ok(bodies[body], 'number ' + i)
     }
   for (const red of types.storyReds) assert.equal(types.bodyFor(0, 1, { color: red }), null)
-  const quiet = parked.filter(({ color }) => {
-    const c = [color >> 16, (color >> 8) & 255, color & 255]
-    return max(...c) - min(...c) < 24
-  })
-  assert.ok(quiet.length / parked.length > 0.65, 'white, silver, grey and black')
-  assert.ok(new Set(parked.map((s) => s.body)).size > 12)
+  const private_ = parked.filter((s) => !s.cab),
+    quiet = private_.filter(({ color }) => {
+      const c = [color >> 16, (color >> 8) & 255, color & 255]
+      return max(...c) - min(...c) < 24
+    })
+  assert.ok(quiet.length / private_.length > 0.72, 'white, black, silver and grey: ' + quiet.length / private_.length)
+  assert.ok(new Set(parked.map((s) => s.body)).size >= 26, 'nearly all kinds')
+  // Taxis earn, they rarely stand. Nivas that play music are a find.
+  assert.ok(parked.filter((s) => s.cab).length / parked.length < 0.12)
+  const loud = parked.filter((s) => s.music)
+  assert.ok(loud.length > 0 && loud.length / parked.length < 0.01, String(loud.length))
 })
 
-test('bodies are solid shapes of the right size, and simple from afar', () => {
-  for (const [name, b] of Object.entries(bodies)) {
-    const count = []
+test('the bodies that stand in until the drawn cars are loaded are solid and simple from afar', () => {
+  for (const [name, body] of Object.entries(bodies)) {
+    const b = body.like ?? body.facts ?? body,
+      count = []
     for (const level of [0, 1, 2]) {
       const g = shapes.buildBody(b, level),
         p = g.attributes.position
@@ -53,16 +54,19 @@ test('bodies are solid shapes of the right size, and simple from afar', () => {
       if (name !== 'trolley') assert.ok(hi.y < b.high + 0.45, name)
       count.push(g.index.count / 3)
     }
-    // Only the few cars within 20 metres are drawn in the first shape.
     assert.ok(count[0] < 10500 && count[1] < 1700 && count[2] < 480, name + ' ' + count)
   }
 })
 
-test('number plates begin with 00, and no maker or taxi firm is named', () => {
-  const files = ['carPaint', 'carShapes', 'carBuses', 'carRig', 'vehicles'].map((n) => readFileSync(new URL('../src/' + n + '.js', import.meta.url), 'utf8'))
-  assert.match(files[0], /'00 ' \+ letters/)
-  for (const text of files)
-    for (const [, words] of text.matchAll(/fillText\('([^']+)'/g)) assert.ok(['TAXI', '00 ', 'AM'].includes(words), words)
+test('number plates begin with 00, and only the services, the lines and one taxi firm are named', () => {
+  for (let k = 0; k < 48; k++) assert.match(m.mix.plateText(k), /^00 [A-Z]{2} \d{3}$/)
+  const text = (n) => readFileSync(new URL('../src/' + n + '.js', import.meta.url), 'utf8'),
+    skins = text('carSkins')
+  // The firm is one line, so that it can be renamed or left out.
+  assert.equal(skins.match(/^const firm = /gm).length, 1)
+  const known = ['TAXI', '00 ', 'AM', 'էլեկտրո', '086', 'POLICE', 'ՊԱՐԵԿԱՅԻՆ ԾԱՌԱՅՈՒԹՅՈՒՆ', 'ՊԱՐԵԿ']
+  for (const file of [skins, ...['carPaint', 'carShapes', 'carBuses', 'carRig', 'vehicles'].map(text)])
+    for (const [, words] of file.matchAll(/fillText\('([^']+)'/g)) assert.ok(known.includes(words), words)
 })
 
 test('parked cars leave crossings, zebras, bus stops and corners free', () => {
@@ -197,7 +201,7 @@ test('red lights hold, and buses halt at their posts', () => {
 })
 
 test('a walker meets real cars at the kerb: he can bump into them and drive them away', () => {
-  const spot = parked.find((s) => s.edge.street.en === 'Abovyan Street' && s.body !== 'transit')
+  const spot = parked.find((s) => s.edge.street.en === 'Abovyan Street' && s.body !== 'cyber')
   const side = s2(spot, 1.6)
   const w = crossing(m, { x: side.x, z: side.z, cars: 4 })
   seconds(w, 0.3)

@@ -1,7 +1,8 @@
 // Life between the houses, drawn: the plan of yardPlan.js as one mesh per city tile.
 // The plan and its walls are made with the tile. The mesh follows when the camera
 // comes closer than 175 m and goes again behind it. Small things end at about
-// 70 m, and the shadow pass only sees what throws a real shadow.
+// 70 m, and the shadow pass only sees what throws a real shadow. The cars around the
+// camera are the ones of the streets (carFleet.js), the mesh has their shapes for afar.
 import * as T from 'three'
 import { phone, smoothGraphics, std } from './engine.js'
 import { frame } from './sites.js'
@@ -11,7 +12,8 @@ import { size, streets } from './streets.js'
 import { yardSheets } from './yardPaint.js'
 import { furnished, planYard } from './yardPlan.js'
 import { sweptStrips } from './living/plan.js'
-import { build, Heap, order } from './yardShapes.js'
+import { build, groundOf, Heap, order } from './yardShapes.js'
+import { CarStand } from './carFleet.js'
 
 const wind = { value: 0 }
 let material
@@ -80,6 +82,9 @@ function yardMaterial() {
 
 let last = 0,
   dressed = 0
+// So far from the camera the real cars stand, in metres.
+const real = phone ? 28 : smoothGraphics ? 48 : 62
+const pose = new T.Euler(0, 0, 0, 'YXZ')
 // Behaves like a level-of-detail node: the renderer calls update() each frame while
 // the tile is part of the scene.
 class YardTile extends T.Object3D {
@@ -92,6 +97,7 @@ class YardTile extends T.Object3D {
     this.plan = plan
     this.middle = { x: (plan.i + 0.5) * size, z: (plan.j + 0.5) * size }
     this.mesh = null
+    this.stands = new Map() // number of the car -> CarStand
     // kentron.js lets go of a tile by its geometry.
     this.geometry = {
       dispose: () => {
@@ -100,7 +106,30 @@ class YardTile extends T.Object3D {
       },
     }
   }
+  // The real cars around a place, or none at all.
+  park(x, z) {
+    this.plan.cars.forEach((c, k) => {
+      const near = Math.hypot(c.x - x, c.z - z) < real
+      let stand = this.stands.get(k)
+      if (!near) {
+        stand?.show(false)
+        this.stands.delete(k)
+      } else if (!stand) {
+        this.stands.set(k, (stand = new CarStand(c.look.body, c.look)))
+        const { y, pitch, roll } = groundOf(c)
+        stand.position.set(c.x, y + 0.012, c.z)
+        stand.quaternion.setFromEuler(pose.set(pitch, c.yaw, roll))
+        stand.show(true)
+      }
+    })
+  }
+  leave() {
+    for (const stand of this.stands.values()) stand.show(false)
+    this.stands.clear()
+    this.x = this.z = 1e9
+  }
   clear() {
+    this.leave()
     if (!this.mesh) return
     this.mesh.geometry.dispose()
     this.remove(this.mesh)
@@ -123,21 +152,25 @@ class YardTile extends T.Object3D {
     } else if (d > far + 90) return this.clear()
     if (!this.mesh) return
     this.mesh.visible = d < far
-    if (!this.mesh.visible) return
+    if (!this.mesh.visible) return this.stands.size ? this.leave() : undefined
     wind.value = (now / 1000) % 6283
     material.userData.reach.set(near, near * 0.42)
     const { parts, mesh } = this,
       g = mesh.geometry
     mesh.castShadow = !phone && d < 56
-    if (d > near) return g.setDrawRange(0, parts.far)
-    // Close by the list follows the camera: good bodies for the cars around it, no
-    // benches that are too far to see. One tile in a frame is enough.
+    if (d > near) {
+      if (this.stands.size) this.leave()
+      return g.setDrawRange(0, parts.far)
+    }
+    // Close by the list follows the camera: real cars around it, no benches that are too
+    // far to see. One tile in a frame is enough.
     const moved = Math.hypot(e[12] - this.x, e[14] - this.z)
     if (moved > 40 || (moved > (d > 20 ? 7 : 3) && now - dressed > 12)) {
       dressed = now
       this.x = e[12]
       this.z = e[14]
-      parts.dress(this.x, this.z, near + 7, 60)
+      parts.dress(this.x, this.z, near + 7, 60, real)
+      this.park(this.x, this.z)
       g.index.clearUpdateRanges()
       g.index.addUpdateRange(...parts.close)
       g.index.addUpdateRange(...parts.shadow)

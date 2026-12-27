@@ -433,6 +433,12 @@ export async function sharpen() {
     basis.dispose()
   }
 }
+// The careful shapes of the cars, 3 MB that nobody waits for. Phones never show them.
+export async function closeCars() {
+  const path = 'models/fleet-near.glb'
+  if (phone) return null
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(window.bundleFiles?.[path] || './' + path)
+}
 // Resolves when the city can be built. On a phone some files are still on their
 // way then. The city may be drawn once "rest" is done.
 export async function load(progress) {

@@ -1,7 +1,7 @@
 // The things in the yards as triangles. A Shape is built once and stamped into the
 // mesh of a tile as often as the plan asks for it. No browser code here.
 import { elevation } from './elevation.js'
-import { bodies, buildCar } from './yardCars.js'
+import { buildCar } from './yardCars.js'
 import { dice } from './yardPlan.js'
 
 // Numbers of the sheets in yardPaint.js.
@@ -11,10 +11,9 @@ const LACQUER = 1, CUT = 2, WIND = 3
 // Who draws when: everything far, things near that throw a shadow, near ones that
 // do not, and small parts for the last metres.
 export const FAR = 0, NEAR = 1, THIN = 2, TINY = 3
-// Parked cars come twice: a plain one for the distance and for the shadow, a good one
-// for the tile one stands in and those beside it.
-const PLAINCAR = 4, GOODCAR = 5
-const classes = [FAR, NEAR, THIN, TINY, PLAINCAR, GOODCAR]
+// The parked cars, plain ones for the distance. Close by the fleet draws them.
+const CAR = 4
+const classes = [FAR, NEAR, THIN, TINY, CAR]
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -221,11 +220,11 @@ export class Heap {
       uv[v * 2 + 1] = s.uv[k * 2 + 1]
       sheet[v * 4] = s.lay[k]
       sheet[v * 4 + 1] = s.mode[k]
-      sheet[v * 4 + 2] = cls < PLAINCAR ? cls : 0
+      sheet[v * 4 + 2] = cls < CAR ? cls : 0
     }
     for (const c of classes) {
       const l = s.index[c]
-      for (let k = 0; k < l.length; k += 3) this.push(cls >= PLAINCAR ? cls : c || cls, this.n + l[k], this.n + l[k + 1], this.n + l[k + 2])
+      for (let k = 0; k < l.length; k += 3) this.push(cls === CAR ? cls : c || cls, this.n + l[k], this.n + l[k + 1], this.n + l[k + 2])
     }
     this.n += s.n
     return this
@@ -271,7 +270,7 @@ const shape = (name, build) => {
   if (!made.has(name)) made.set(name, build(new Shape()).freeze())
   return made.get(name)
 }
-export const carShape = (n, far = false) => shape('car' + n + far, (s) => buildCar(s, n, CARS, far))
+export const carShape = (n) => shape('car' + n, (s) => buildCar(s, n, CARS))
 // A carpet on a bar: a long half before it, a short one behind.
 function carpet(s, weave, stripes) {
   for (const [z, y0, y1, side] of [[0.05, 0.72, 1.9, 1], [-0.05, 1.02, 1.9, -1]]) {
@@ -543,13 +542,13 @@ const of = (list, k) => list[Math.abs(k) % list.length]
 // is room for two lists that dress() fills when the camera has moved: what to draw
 // close by, thing by thing, and what throws a shadow.
 export function order(heap) {
-  const [far, near, thin, tiny, plain, good] = heap.index
-  const start = plain.n + far.n,
-    most = far.n + near.n + thin.n + tiny.n + Math.max(plain.n, good.n),
-    size = start + most + plain.n + far.n + near.n
+  const [far, near, thin, tiny, cars] = heap.index
+  const start = cars.n + far.n,
+    most = far.n + near.n + thin.n + tiny.n + cars.n,
+    size = start + most + cars.n + far.n + near.n
   const list = heap.n > 65535 ? new Uint32Array(size) : new Uint16Array(size)
-  list.set(plain.list.subarray(0, plain.n))
-  list.set(far.list.subarray(0, far.n), plain.n)
+  list.set(cars.list.subarray(0, cars.n))
+  list.set(far.list.subarray(0, far.n), cars.n)
   const lists = heap.index.map((l) => l.list.slice(0, l.n))
   const out = { list, far: start, close: [start, 0], shadow: [start + most, 0] }
   let end = 0
@@ -560,14 +559,15 @@ export function order(heap) {
     list.set(lists[cls].subarray(a, b), end)
     end += b - a
   }
-  // small: how far small things are drawn, shade: how far things throw a shadow.
-  out.dress = (x, z, small, shade) => {
+  // small: how far small things are drawn, shade: how far things throw a shadow, real: how
+  // far the fleet draws the cars.
+  out.dress = (x, z, small, shade, real = 0) => {
     end = start
     const away = heap.items.map((q) => Math.hypot(q.x - x, q.z - z))
     heap.items.forEach((q, k) => {
       const d = away[k]
       add(q, FAR)
-      add(q, d < 27 ? GOODCAR : PLAINCAR)
+      if (d >= real) add(q, CAR)
       if (d < small) {
         add(q, NEAR)
         add(q, THIN)
@@ -578,7 +578,7 @@ export function order(heap) {
     end = out.shadow[0]
     heap.items.forEach((q, k) => {
       if (away[k] > shade) return
-      add(q, PLAINCAR)
+      if (away[k] >= real) add(q, CAR)
       add(q, FAR)
       add(q, NEAR)
     })
@@ -587,17 +587,20 @@ export function order(heap) {
   return out
 }
 
+// How a parked car lies on the ground: the height of its middle and how it leans.
+export function groundOf(c) {
+  const l = 1.3, w = 0.75, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw)
+  const nose = elevation(c.x + sin * l, c.z + cos * l), tail = elevation(c.x - sin * l, c.z - cos * l)
+  const right = elevation(c.x + cos * w, c.z - sin * w), left = elevation(c.x - cos * w, c.z + sin * w)
+  return { y: (nose + tail + right + left) / 4, pitch: Math.atan2(tail - nose, 2 * l), roll: Math.atan2(right - left, 2 * w) }
+}
+
 // Puts the whole plan of a tile into one mesh.
 export function build(plan, heap) {
   for (const c of plan.cars) {
     heap.item(c.x, c.z)
-    const l = 1.3, w = 0.75, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw)
-    const nose = elevation(c.x + sin * l, c.z + cos * l), tail = elevation(c.x - sin * l, c.z - cos * l)
-    const right = elevation(c.x + cos * w, c.z - sin * w), left = elevation(c.x - cos * w, c.z + sin * w)
-    const o = { a: c.tone, pitch: Math.atan2(tail - nose, 2 * l), roll: Math.atan2(right - left, 2 * w) }
-    const y = (nose + tail + right + left) / 4 + 0.012
-    heap.stamp(carShape(c.type), c.x, y, c.z, c.yaw, { ...o, cls: GOODCAR })
-    heap.stamp(carShape(c.type, true), c.x, y, c.z, c.yaw, { ...o, cls: PLAINCAR })
+    const { y, pitch, roll } = groundOf(c)
+    heap.stamp(carShape(c.type), c.x, y + 0.012, c.z, c.yaw, { a: c.tone, pitch, roll, cls: CAR })
   }
   for (const t of plan.things) {
     heap.item(t.x, t.z)
@@ -912,4 +915,3 @@ function pipe(heap, p) {
   for (let k = 0; k < joint.length - 1; k++) if (!k || Math.hypot(joint[k][0] - joint[k - 1][0], joint[k][2] - joint[k - 1][2]) > 0.02) foot(k)
   foot(joint.length - 1)
 }
-export const carTriangles = () => bodies.map((_, n) => carShape(n).triangles)
