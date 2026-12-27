@@ -92,6 +92,18 @@ test('Hikers on Aragats change what they say, and stand elsewhere after every ju
   for (let t = 60; t < 1860; t += 10) crowd.update(0.1, t, p, false, (person, words) => person === chatting && heard.add(greetings.indexOf(words)), () => {}, () => 0)
   assert.ok(heard.size >= 3 && !heard.has(-1), [...heard].join())
 
+  // Hasmik welcomes you to her mission. She does not wish you a good way right after it.
+  const { cook } = crowd, beside = cook.body.pos.clone().add(new T.Vector3(-1.5, 0, -1.5)), over = []
+  const stand = (from, to) => {
+    for (let t = from; t < to; t += 1) crowd.update(0.1, t, beside, false, (person) => person === cook && over.push(t), () => {}, () => 0)
+  }
+  cook.said = 1900
+  stand(1900, 1940)
+  assert.deepEqual(over, [], 'her welcome stays')
+  stand(1951, 1960)
+  assert.equal(over.length, 1, 'after a while she says something again')
+  assert.match(readFileSync('src/aragatsVisit.js', 'utf8'), /giver\.said = t\s+speak\(giver, guides/)
+
   const { line } = ground.track, places = []
   for (const share of [0.3, 0.6]) {
     const [x, z] = line[Math.round(line.length * share)]

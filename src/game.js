@@ -16,7 +16,7 @@ import { openKeepsake } from './keepsake.js'
 import { leaveWish, wishCard } from './wishCard.js'
 import { softly } from './softly.js'
 import { missionBoard } from './missionBoard.js'
-import { challenges, scoreBook } from './missionBook.js'
+import { challenges, scoreBook, mountainMissions } from './missionBook.js'
 import { beat, doing, tally } from './counting.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
@@ -495,6 +495,10 @@ export function game(world, home) {
     centreTravel({ x: q.x + dx, z: q.z + dz, visit: true, pitch: -0.22, yaw: Math.atan2(-dx, dz) })
   }
   function takeInvitation(id, actionName) {
+    if (mountainMissions.includes(id)) {
+      coffeeShot = roomShot = sip = null
+      return visitAragats(false, id)
+    }
     const q = invitations.find((q) => q.id === id)
     if (!q) return
     if (arcade.type) arcade.finish()
@@ -508,7 +512,6 @@ export function game(world, home) {
       return
     }
     nav.select(null, '')
-    if (id === 'aragats' || id === 'storm') return visitAragats(true, id)
     if (id === 'khinkali') {
       action('KeyL')
       return
@@ -1463,7 +1466,7 @@ export function game(world, home) {
         choose(id, actionName) {
           lastJob = id
           showScene('')
-          if (yerevan && (id === 'aragats' || id === 'storm')) return aragats.again(id)
+          if (aragats.active && mountainMissions.includes(id)) return aragats.again(id)
           // From the mountain you go home first. A phone goes on there when the city is open.
           if (aragats.active && !aragats.leave({ id, actionName })) return
           startJob(id, actionName)

@@ -183,6 +183,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     park(5, 4, 2.7)
     putDown(-4, 9, -0.12)
     if (spot) stepTo(spot)
+    if (wish) toGiver()
     if (ride) {
       // Along the last asphalt, over the lip of the plateau, to the edge of the car park.
       const { line } = world.ground.road, end = line.findIndex(([x, z]) => hypot(x, z) < 21)
@@ -278,7 +279,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     putDown(cab.pos.x + cos(cabYaw) * 1.9, cab.pos.z + sin(cabYaw) * 1.9, cabYaw)
     player.group.visible = true
     chime()
-    say(wish ? guides[wish][0] : 'Lake Kari. Your taxi waits here to take you home.', 6)
+    say('Lake Kari. Your taxi waits here to take you home.', 6)
   }
   const byCab = () => !driving && !inside() && cab.group.visible && hypot(p.x - cab.pos.x, p.z - cab.pos.z) < 3.2
   function putDown(x, z, turn) {
@@ -337,8 +338,28 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
   }
   // Who gives the mission you came for, and where to find them.
   const guides = {
-    aragats: ['Hasmik cooks the khash. She stands by the red canopy at the restaurant.', 'While the khash is hot', 'Order khash from Hasmik by the red canopy', () => people.cook.body.pos],
-    storm: ['The physicist on duty waits in the cosmic ray station, across the lake.', 'Thunderstorm accelerator', 'Find Ashot in the cosmic ray station', () => ({ x: -5.6, z: -5.2, room: true })],
+    aragats: [['Բարև, ջան։ Խաշը պատրաստ է։', 'Welcome! The khash is ready.'], 'While the khash is hot', 'Order khash from Hasmik by the red canopy', () => people.cook.body.pos],
+    storm: [['Բարև։ Հերթափոխը սկսվում է։', 'Hello! The night shift is starting.'], 'Thunderstorm accelerator', 'Find Ashot in the cosmic ray station', () => ({ x: -5.6, z: -5.2, room: true })],
+  }
+  // A mission starts next to whoever gives it, as in Yerevan. The rooms open once the
+  // land is there, for the view from their windows.
+  function toGiver() {
+    if (wish === 'storm') return putDown(world.buildings.entrance.x, world.buildings.entrance.z, 0)
+    faceTo(people.cook.body)
+  }
+  function meet() {
+    if (wish === 'storm') {
+      crossDoor(true)
+      faceTo(rooms.crew.physicist.body, O)
+    }
+    const giver = wish === 'storm' ? rooms.crew.physicist : people.cook
+    // This is the greeting. The usual one for whoever comes near would talk over it.
+    giver.said = t
+    speak(giver, guides[wish][0], 5)
+  }
+  function faceTo({ pos, group }, z = 0) {
+    const turn = group.rotation.y
+    putDown(pos.x + sin(turn) * 2.1, pos.z + z + cos(turn) * 2.1, -turn)
   }
   function openRooms() {
     if (!rooms) {
@@ -520,8 +541,8 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
   // The next step of a mission here, or the start of one.
   function offer() {
     const now = busy(), at = outside()
-    // A game of billiards fits into any mission.
-    for (const job of now ? [now, ...jobs.filter((job) => job.always && job !== now && !now.always)] : jobs) {
+    // A game of billiards fits into any mission. The one you came for is offered first.
+    for (const job of now ? [now, ...jobs.filter((job) => job.always && job !== now && !now.always)] : [...jobs].sort((a, b) => (b.id === wish) - (a.id === wish))) {
       const text = job.always && !inside() ? null : job.prompt(job.indoors || job.always ? p : at, driving, inside())
       if (text) return { job, text }
     }
@@ -924,6 +945,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
       $('.road').hidden = true
       if (!ride) {
         p.y = world.ground.height(p.x, p.z)
+        if (wish) meet()
         chime()
       }
     }

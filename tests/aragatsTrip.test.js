@@ -87,7 +87,7 @@ test('A phone that let go of Yerevan opens it anew, and the mountain makes room 
     letGo = true
     // Another mission up here needs no Yerevan.
     trip.again('storm')
-    assert.deepEqual(seen.splice(0), [true, ['begin', true, null, null], 'close', ['begin', true, 'storm']])
+    assert.deepEqual(seen.splice(0), [true, ['begin', true, null, null], 'close', ['begin', false, 'storm']])
     assert.equal(trip.leave(next), false)
     // Pressing it twice changes nothing, and nobody may draw the city meanwhile.
     assert.equal(trip.leave(), false)
