@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4478)
+  assert.equal(assumptions.size,4473)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -154,4 +154,35 @@ test('six independently corroborated corrections retain their source counts in t
     assert.equal(b.profile.estimate, 0)
     assert.equal(b.h, +(3.24 * to + 0.85).toFixed(2))
   }
+})
+
+test('Charagayt handover applies to houses 1–4 and preserves the three later tower heights', () => {
+  const towers = [
+    [952750302, 14], [952750304, 14], [952750301, 14], [952750303, 14],
+    [1534972810, 18], [1247598845, 16], [1247598846, 14]
+  ]
+  for (const [index, [id, floors]] of towers.entries()) {
+    const blocks = net.blocks.filter(b => b.id === id)
+    assert.equal(blocks.length, 1)
+    const [{ profile, h }] = blocks
+    assert.equal(profile.number, '19/8-' + (index + 1))
+    assert.equal(profile.floors, floors)
+    assert.equal(profile.estimate, 0)
+    assert.ok(!pilot.estimates[id])
+    assert.equal(pilot.checked[id], index < 4 ? 14 : undefined)
+    if (index < 4) assert.equal(h, 46.21)
+  }
+})
+
+test('Griboyedov 1/1 uses the building count on the address point, leaving Park Avenue open', () => {
+  const hotel = net.blocks.find(b => b.id === 558534706)
+  assert.equal(hotel.profile.number, '1/1')
+  assert.equal(hotel.profile.floors, 5)
+  assert.equal(hotel.profile.estimate, 0)
+  assert.equal(hotel.h, 17.05)
+  assert.ok(!pilot.estimates[hotel.id])
+  const park = net.blocks.find(b => b.id === 1492612857)
+  assert.equal(park.profile.number, '48/6')
+  assert.equal(park.profile.floors, 0)
+  assert.ok(pilot.estimates[park.id])
 })

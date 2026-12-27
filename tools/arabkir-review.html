@@ -37,7 +37,7 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <main>
 <header><div><small>BAREV, YEREVAN! &nbsp; / &nbsp; LOCAL REVIEW</small><h1>Arabkir buildings</h1></div><div id="totals"></div></header>
 <div class="tools">
-<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
+<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="checked">Checked buildings</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
 <label>Street or nearby road<select id="street"></select></label>
 <label>Search<input type="search" id="query" placeholder="Street, number or source ID"></label>
 </div>
@@ -79,7 +79,7 @@ function search(){
   list=records.filter(r=>(!street||street===r.street)&&
     [r.street,r.number,r.id].join(' ').toLowerCase().includes(term)&&
     (mode==='all'||(mode==='conflict'&&r.floor_conflict)||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis.endsWith('wings'))||
-      (mode==='clip'&&r.notes.includes('clipped'))||(mode==='changed'&&r.notes)))
+      (mode==='checked'&&r.floor_basis.startsWith('checked '))||(mode==='clip'&&r.notes.includes('clipped'))||(mode==='changed'&&r.notes)))
   index=0
   show()
 }
