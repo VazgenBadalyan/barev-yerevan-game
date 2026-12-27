@@ -1,0 +1,351 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["osmium>=4", "shapely>=2.1"]
+# ///
+"""Audit the first district against original, unrounded OSM geometry.
+Use --prepare to rebuild the input to finish-buildings, then npm run map.
+The report command never changes the source files or downloads data.
+"""
+import argparse, csv, hashlib, json, math, re, statistics, subprocess
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import osmium
+import shapely as sh
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT/'work/kentron'
+PBF = WORK/'armenia.osm.pbf'
+DIGEST = 'e325de476948c39fcce8fd33e1fb1322626698c2977e6e125f852d5f372019c1'
+STAMP = '2026-12-16T21:21:18Z'
+PLAN = ROOT/'tools/map-source/arabkir.json'
+SKIP = {'roof', 'carport', 'shed', 'construction', 'ruins', 'greenhouse'}
+HOUSE = {'house','detached','semidetached_house','terrace','residential'}
+TAGS = {'building','building:part','height','building:levels','addr:street','addr:street:en',
+        'addr:housenumber','roof:shape','roof:levels','building:material','entrance'}
+# The ten Yeraz ring buildings share a ground floor and eight upper storeys.
+# The surveyed type is defined by yerazPlan and yerazHouses. Adjacent rings
+# 10790277, 151533341 and the five eastern blocks all have nine tagged levels.
+YERAZ = {16234424,16234425,1201358637}
+# Duplicate exterior ways of two tagged 9-storey relations, see yerazPlan.
+ALIAS = {1451403212:19850174,1451403214:19850175}
+# Three other Yeraz houses have a common model, but their mapped wings
+# have different levels. Keep them on the review list.
+CHECKED = {k:9 for k in ALIAS}
+
+def xy(n):
+    return [(n.lon-44.515)*85160, (40.185-n.lat)*111040]
+
+def extent(n):
+    return 44.45<n.lon<44.57 and 40.18<n.lat<40.26
+
+def extract():
+    with PBF.open('rb') as f:
+        if hashlib.file_digest(f,'sha256').hexdigest()!=DIGEST:
+            raise ValueError('Expected the pinned Armenia file from 16 December 2026')
+    cache=WORK/('arabkir-v1-'+DIGEST[:12]+'.json')
+    if cache.exists():return json.loads(cache.read_text())
+    reader=osmium.FileProcessor(PBF).with_areas().with_filter(
+        osmium.filter.EntityFilter(osmium.osm.AREA|osmium.osm.NODE))
+    buildings,entrances,parts=[],set(),[]
+    outline=None
+    for obj in reader:
+        if obj.is_node():
+            if obj.tags.get('entrance') and obj.tags.get('entrance')!='no' and extent(obj):
+                entrances.add(obj.id)
+            continue
+        key=obj.orig_id()
+        admin=not obj.from_way() and key==13404297
+        if not admin and not obj.tags.get('building') and not obj.tags.get('building:part'):continue
+        for outer in obj.outer_rings():
+            n=next(iter(outer),None)
+            if not n or not extent(n):continue
+            ring=[xy(p) for p in outer]
+            if admin:
+                outline=ring
+                continue
+            tags={k:v for k,v in obj.tags if k in TAGS}
+            holes=[[xy(p) for p in inner] for inner in obj.inner_rings(outer)]
+            nodes=[n.ref for n in outer]
+            row=[key,'way' if obj.from_way() else 'relation',tags,ring,holes,nodes]
+            if tags.get('building'):buildings.append(row)
+            if tags.get('building:part'):parts.append(row)
+    if not outline or reader.header.get('osmosis_replication_timestamp')!=STAMP:
+        raise ValueError('Unexpected source or missing municipal boundary')
+    result=[outline,buildings,list(entrances),parts]
+    cache.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':')))
+    return result
+
+def positive(s):
+    if not s:return None
+    m=re.fullmatch(r'([0-9]+(?:[.][0-9]+)?)\s*(?:m)?',s.strip())
+    if m and 0<float(m[1])<=300:return float(m[1])
+
+def select(data):
+    outline,buildings,entrances,parts=data
+    district=sh.Polygon(outline)
+    sh.prepare(district)
+    eligible,excluded={},[]
+    for key,kind,tags,ring,holes,nodes in buildings:
+        poly=sh.Polygon(ring)
+        if not district.covers(poly.representative_point()):continue
+        reason='exception' if key==19203229 else tags['building'] if tags['building'] in SKIP else 'under 18 m2' if poly.area<18 else ''
+        if reason:
+            excluded.append([kind,key,round(poly.area,3),reason])
+            continue
+        if key in eligible:
+            raise ValueError(f'Additional outer polygon for {key}, inspect before counting')
+        mid=poly.centroid
+        eligible[key]=dict(source=kind,area=poly.area,kind=tags['building'],tags=tags,ring=ring,
+                           x=mid.x,z=mid.y,holes=holes,nodes=nodes,levels=positive(tags.get('building:levels')),
+                           height=positive(tags.get('height')))
+    if len(eligible)!=6401:raise ValueError(f'Check source coverage. Got {len(eligible)} IDs')
+    return eligible,excluded
+
+def nearby(rows):
+    # A single detached house should not inherit the height of an apartment
+    # block on the opposite kerb. Choose the nearest tagged peers by use and
+    # size. This is a display estimate only, never evidence for an audit.
+    examples=defaultdict(list)
+    for k,r in rows.items():
+        if not r['levels']:continue
+        if r['kind'] in HOUSE and r['area']<290:
+            examples['house'].append(r)
+        examples['small' if r['area']<290 else 'large'].append(r)
+    trees={k:sh.STRtree([sh.Point(r['x'],r['z']) for r in values]) for k,values in examples.items()}
+    for k,r in rows.items():
+        if r['levels'] or r['height'] or k in CHECKED:continue
+        small=r['area']<290
+        kind=r['kind']
+        group='house' if kind in HOUSE or (small and kind=='yes') else 'small' if small else 'large'
+        candidates=[]
+        point=sh.Point(r['x'],r['z'])
+        for radius in (180,350,700,1500,9000):
+            candidates=[]
+            for i in trees[group].query(point,predicate='dwithin',distance=radius):
+                other=examples[group][i]
+                d=math.hypot(r['x']-other['x'],r['z']-other['z'])
+                factor=abs(math.log(other['area']/r['area']))
+                score=d+60*factor+(90 if group!='house' and other['kind']!=kind else 0)
+                candidates.append((score,other['levels']))
+            if len(candidates)>=5:break
+        levels=[n for _,n in sorted(candidates)[:9]]
+        if not levels:raise ValueError(f'No local examples for {k}')
+        r['estimate']=max(1,round(statistics.median(levels)))
+        if kind in {'garage','garages','kiosk','service','guardhouse','gazebo'}:r['estimate']=1
+        if k in YERAZ:r['estimate']=9
+        r['samples']=len(levels)
+        r['radius']=radius
+
+def inputs(rows):
+    # The butcher shop misses the threshold if rounded to decimetres before
+    # measuring (17.99 vs 18.064 m²). Fit the back to the existing neighbour.
+    shop=rows[1320818609]
+    assert 18<shop['area']<18.1 and shop['levels']==1 and shop['kind']=='retail'
+    ring=[round(n*10) for p in shop['ring'][:-1] for n in p]
+    assert ring==[-15300,-15535,-15283,-15503,-15239,-15526,-15256,-15558]
+    ring[5]-=1
+    for alias,owner in ALIAS.items():
+        a=sh.Polygon(rows[alias]['ring'])
+        b=sh.Polygon(rows[owner]['ring'])
+        assert rows[owner]['levels']==9 and a.intersection(b).area/a.area>.95
+    return dict(timestamp=STAMP,sha256=DIGEST,shop=[1320818609,ring],checked=CHECKED,
+                estimates={k:r['estimate'] for k,r in sorted(rows.items()) if r.get('estimate')})
+
+def coordinates(ring):
+    return [(x/10,z/10) for x,z in zip(ring[::2],ring[1::2])]
+
+def save_csv(file,rows,columns):
+    with file.open('w',newline='',encoding='utf-8-sig') as f:
+        table=csv.DictWriter(f,fieldnames=columns,extrasaction='ignore')
+        table.writeheader()
+        for row in rows:
+            # A tag is text, even if a spreadsheet could interpret it as a formula.
+            table.writerow({k:"'"+v if isinstance(v,str) and v.lstrip().startswith(('=','@','+','-')) else v
+                            for k,v in row.items()})
+
+def check_overlaps(rows):
+    shapes=[sh.Polygon(r['ring']).buffer(0) for r in rows.values()]
+    keys=list(rows)
+    index=sh.STRtree(shapes)
+    for i,p in enumerate(shapes):
+        for j in index.query(p,predicate='intersects'):
+            if j>=i:continue
+            q=shapes[j]
+            if p.intersection(q).area>.9*max(p.area,q.area):
+                if ALIAS.get(keys[i])!=keys[j] and ALIAS.get(keys[j])!=keys[i]:
+                    raise ValueError(f'Unreviewed overlap between {keys[i]} and {keys[j]}')
+    return index,shapes,keys
+
+def part_counts(rows,parts):
+    tree,shapes,keys=check_overlaps(rows)
+    evidence=defaultdict(list)
+    for key,kind,tags,ring,holes,nodes in parts:
+        levels=positive(tags.get('building:levels'))
+        if not levels:continue
+        p=sh.Polygon(ring,holes).buffer(0)
+        for j in tree.query(p,predicate='intersects'):
+            q=shapes[j]
+            if keys[j]!=key and p.intersection(q).area>.9*p.area:
+                evidence[keys[j]].append(f'{kind}/{key}={levels:g}')
+    return evidence
+
+def audit(folder,rows,excluded,data):
+    folder.mkdir(parents=True,exist_ok=True)
+    city=json.loads((ROOT/'public/map/kentron.json').read_text())
+    if city['timestamp']!=STAMP:raise ValueError('The built map uses a different snapshot')
+    roads=[(city['names'][n][0],sh.LineString(coordinates(r))) for n,_,_,r in city['roads'] if city['names'][n][0]]
+    index=sh.STRtree([line for _,line in roads])
+    recorded=defaultdict(list)
+    game=json.loads(subprocess.check_output(['node','tools/arabkir-runtime.mjs'],cwd=ROOT,input=json.dumps(list(rows)).encode()))
+    for b in game:recorded[b['id']].append(b)
+    entrances=set(data[2])
+    wings=part_counts(rows,data[3])
+    records=[]
+    problems=[]
+    for key,r in rows.items():
+        parts=recorded[key]
+        largest=max(parts,key=lambda b:sh.Polygon(b['points']).area,default={})
+        tags=r['tags']
+        model=largest.get('model','absent')
+        point=sh.Point(r['x'],r['z'])
+        label,line=roads[index.nearest(point)]
+        street=largest.get('street') or tags.get('addr:street:en') or tags.get('addr:street')
+        number=largest.get('number') or tags.get('addr:housenumber','')
+        group=street or label
+        floors=r['levels'] or CHECKED.get(key)
+        large=r['area']>=290
+        status='source floors' if r['levels'] else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
+        if status=='estimate' and large and wings[key]:status='mixed wings'
+        if r['levels'] and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
+        if key in CHECKED and largest.get('floors')!=CHECKED[key]:problems.append(f'Stale alias {key}')
+        if model=='absent':problems.append(f'Missing {key}')
+        shapes=[sh.Polygon(p['points']).buffer(0) for p in parts]
+        for i,p in enumerate(shapes):
+            for q in shapes[:i]:
+                if p.intersection(q).area>.5:problems.append(f'Duplicated part {key}')
+        origin=sh.Polygon(r['ring']).buffer(0)
+        visible=sh.union_all(shapes)
+        coverage=origin.intersection(visible).area/origin.area
+        notes=[]
+        if model=='alias':
+            owner=ALIAS.get(key,1201358637 if key==1357691302 else None)
+            if owner not in recorded:problems.append(f'No owner for {key}')
+            notes.append(f'suppressed in favour of {owner}')
+        if model=='kerb site':notes.append('hand-built beside the road')
+        if model=='Yeraz':notes.append('hand-built wings and passages')
+        if len(parts)>1:notes.append('separate pieces after road clearance')
+        if key==1320818609:notes.append('restored before rounding, rear vertex adjusted 0.1 m')
+        if coverage<.85:notes.append('review clipped footprint')
+        if r['holes'] and not any(p['courts'] for p in parts):notes.append('check inner ring')
+        if tags.get('building:levels') and not r['levels']:notes.append('invalid floor tag')
+        marked=bool(entrances.intersection(r['nodes']))
+        door=any(p['entrance'] for p in parts)
+        roof=next((p['roof'] for p in parts if p['roof']),tags.get('roof:shape',''))
+        facade='custom' if model in ('Yeraz','kerb site') else 'owner' if model=='alias' else 'unverified'
+        estimate=largest.get('study') or largest.get('estimate') or r.get('estimate')
+        records.append(dict(street=group,grouping='address' if street else 'nearest road',number=number,
+            id=key,source=f"https://www.openstreetmap.org/{r['source']}/{key}",kind=r['kind'],
+            area_m2=round(r['area'],2),large=int(large),model=model,pieces=len(parts),
+            retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
+            floors=floors,part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
+            provisional_floors=estimate if not floors and not r['height'] else '',
+            rendered_m=' / '.join(str(round(p['height'],2)) for p in parts),
+            address='complete' if street and number else 'incomplete',
+            entrance='mapped' if marked else 'model' if door else 'unknown',
+            entrance_in_game=int(door),roof=roof or 'unknown',facade=facade,
+            material=tags.get('building:material',''),needs_floor_check=int(large and not floors),
+            plots=' | '.join(p['plot'] for p in parts)))
+    records.sort(key=lambda r:(r['street'],r['number'],r['id']))
+    pending=[r for r in records if r['needs_floor_check']]
+    save_csv(folder/'buildings.csv',records,records[0].keys())
+    save_csv(folder/'pending.csv',pending,records[0].keys())
+    save_csv(folder/'exceptions.csv',[r for r in records if r['notes']],records[0].keys())
+    fields=['source','id','area_m2','reason']
+    save_csv(folder/'excluded.csv',[dict(zip(fields,row)) for row in excluded],fields)
+    groups=defaultdict(list)
+    for r in records:groups[r['street']].append(r)
+    summary=[]
+    for street,group in groups.items():
+        summary.append(dict(street=street,buildings=len(group),nearest_only=sum(r['grouping']=='nearest road' for r in group),
+            large=sum(r['large'] for r in group),pending=sum(r['needs_floor_check'] for r in group),
+            address_missing=sum(r['address']!='complete' for r in group),entrance_unknown=sum(r['entrance']=='unknown' for r in group),
+            roof_unknown=sum(r['roof']=='unknown' for r in group),facade_unverified=sum(r['facade']=='unverified' for r in group),
+            missing_floors=sum(not r['floors'] for r in group)))
+    summary.sort(key=lambda r:(-r['pending'],r['street']))
+    save_csv(folder/'streets.csv',summary,summary[0].keys())
+    report(folder,summary,records,pending,excluded,problems)
+    if problems:raise ValueError(problems[:8])
+
+def report(folder,summary,records,pending,excluded,problems):
+    n=len(records)
+    basis=Counter(r['floor_basis'] for r in records)
+    models=Counter(r['model'] for r in records)
+    count=lambda name:sum(r[name] for r in summary)
+    split=sum(r['pieces']>1 for r in records)
+    pct=lambda x:f'{x:,} ({100*x/n:.1f}%)'
+    large=count('large')
+    table='\n'.join(f"| {r['street']} | {r['buildings']} | {r['nearest_only']} | {r['pending']} | {r['large']} |" for r in summary[:12])
+    views='\n\n'.join(f'![{label}]({slug}.png)' for slug,label in [('adonts','Adonts Street'),('yeraz','Yeraz'),('komitas','Komitas Avenue'),('square','Republic Square')] if (folder/(slug+'.png')).exists())
+    text=f"""# Arabkir building review
+
+**Local review only.** {len(pending):,} of {large:,} large source footprints still need a checked floor count. {len(problems)} unexplained map or tag mismatches. Keep this district in review.
+
+## Coverage
+
+The [pinned OpenStreetMap snapshot](https://www.openstreetmap.org/copyright) has {n:,} eligible IDs. The runtime contains {n-models['absent']:,} of them, including {models['kerb site']} hand-built roadside buildings and {models['Yeraz']} Yeraz houses. {split} source outlines have multiple pieces. Road clearance can split a wall. Each ID counts once. {models['alias']} extra source outlines are suppressed in favour of their owners. Two cover the same area as their relations and the third is a wing at Yeraz 4/3.
+
+The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint had missed the 18 m² threshold. The back now clears the adjacent wall. The front faces the lane.
+
+[All buildings](buildings.csv) · [Street totals](streets.csv) · [Floor checks](pending.csv) · [Splits, clipping and corrections](exceptions.csv) · [{len(excluded)} exclusions](excluded.csv)
+
+## Height evidence
+
+| Evidence | Eligible IDs | Interpretation |
+| --- | ---: | --- |
+| Tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
+| Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
+| Measured height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
+| Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
+
+{basis['mixed wings']} large buildings have floor tags on separate wings. Their individual observations are in the part_tags column. A single average would hide those differences. Keep each open until the visible parts are reconciled. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
+
+{count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
+
+## Streets with the most floor checks
+
+| Street or nearest named road | Buildings | Assigned by distance | Need floors | Large |
+| --- | ---: | ---: | ---: | ---: |
+{table}
+
+The nearest named road groups fieldwork only. It never supplies a missing address in the game. Each row links to the source object and lists all in-game plot keys. Use `npm run building -- ID` for local inspection. Retain a permitted reference and the count for each checked building. Keep estimates separate.
+
+## Method
+
+Use the original exterior before rounding, with an interior point inside [Arabkir](https://www.openstreetmap.org/relation/13404297). Exclude sheds, roofs, carports, greenhouses, ruins, buildings under construction and outlines under 18 m². Test for repeated outlines at over 90% overlap of the larger footprint. Report surviving outline area separately from ID coverage. A retained share below 85% flags a closer look. It does not certify the other shapes.
+
+© OpenStreetMap contributors, ODbL 1.0. Snapshot {STAMP}. SHA-256 `{DIGEST}`.
+
+{views}
+"""
+    (folder/'REPORT.md').write_text(text)
+    print(n,'eligible,',large,'large,',len(pending),'pending,',split,'split,',len(problems),'problems',models,basis)
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--prepare',action='store_true')
+    parser.add_argument('--output',type=Path,default=WORK/'arabkir-report')
+    args=parser.parse_args()
+    data=extract()
+    rows,excluded=select(data)
+    nearby(rows)
+    plan=inputs(rows)
+    if args.prepare:
+        PLAN.write_text(json.dumps(plan,separators=(',',':'))+'\n')
+        print('Prepared',len(plan['estimates']),'fallbacks. Run npm run map before the audit.')
+        return
+    if PLAN.read_text()!=json.dumps(plan,separators=(',',':'))+'\n':
+        raise ValueError('Rebuild Arabkir inputs with --prepare and run npm run map')
+    audit(args.output,rows,excluded,data)
+
+if __name__=='__main__':main()

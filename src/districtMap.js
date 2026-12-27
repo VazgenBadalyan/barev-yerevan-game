@@ -1,5 +1,20 @@
 import { mapData } from './mapData.js'
 
+// The first-minute marker needs only a municipal name. No search, asset
+// requests, player coordinates or user-provided labels go to analytics.
+export function districtAt(regions,{x,z}) {
+  for (const [name,rings] of regions ?? []) {
+    let inside=false
+    for (const ring of rings) {
+      for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2) {
+        const a=ring[i+1], b=ring[j+1]
+        if ((a>z)!==(b>z) && x < ring[i]+(ring[j]-ring[i])*(z-a)/(b-a)) inside=!inside
+      }
+    }
+    if(inside)return name
+  }
+}
+
 let loading
 export function overview() {
   loading ??= mapData('districts').catch(error => {

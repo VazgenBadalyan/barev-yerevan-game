@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import map from '../public/map/kentron.json' with {type:'json'}
+import atlas from '../public/map/districts.json' with {type:'json'}
+import pilot from '../tools/map-source/arabkir.json' with {type:'json'}
+import { makeNetwork } from '../src/streets.js'
+import { doubled, houseAt } from '../src/yerazPlan.js'
+import { arrivalSite } from '../src/arrival.js'
+import { storyHome } from '../src/storyHome.js'
+import { districtAt } from '../src/districtMap.js'
+import { inCentre } from '../src/sites.js'
+import { elevation } from '../src/elevation.js'
+
+const net = makeNetwork(map)
+test('The 18.064 m² shop has one floor, an accessible front and a clear approach for cars',()=>{
+  const blocks=net.blocks.filter(b=>b.id===pilot.shop[0])
+  assert.equal(blocks.length,1)
+  const {profile:p}=blocks[0]
+  assert.equal(p.floors,1)
+  assert.equal(p.use,'retail')
+  assert.equal(p.estimate,0)
+  const {x,z,nx,nz}=p.door
+  const y=elevation(x,z)
+  assert.ok(net.solid(x-nx,z-nz,y))
+  assert.ok(net.contact(x+nx*.2,z+nz*.2,.57,y))
+  assert.ok(net.contact(x+nx*.6,z+nz*.6,.93,y))
+  assert.ok(!net.contact(x+nx,z+nz,.57,y))
+  const q=net.nearest(x,z)
+  assert.ok(q.d>q.edge.street.w/2+.9 && q.d<5)
+  assert.ok(!net.solid(q.x,q.z,y) && !net.contact(q.x,q.z,1.4,y))
+})
+
+test('A same-street tower must not give a house sixteen floors',()=>{
+  for (const id of [648386422,647827988,647827991,647827992,647827995]) {
+    const b=net.blocks.find(b=>b.id===id)
+    assert.equal(b.profile.floors,0)
+    assert.equal(b.profile.estimate,2)
+    assert.equal(b.h,7.33)
+  }
+})
+
+test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
+  const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
+  assert.equal(assumptions.size,4486)
+  for (const {id,profile:p,curb} of net.blocks) {
+    if (!pilot.estimates[id]) continue
+    assumptions.delete(id)
+    assert.ok(!p.floors && !p.measured, String(id))
+    assert.ok(p.estimate || curb || p.court, String(id))
+  }
+  assert.equal(assumptions.size,0)
+  for (const [alias,owner] of [[1451403212,19850174],[1451403214,19850175]]) {
+    assert.ok(doubled.has(alias) && houseAt.has(owner))
+    assert.equal(net.blocks.find(b=>b.id===alias).profile.floors,net.blocks.find(b=>b.id===owner).profile.floors)
+  }
+})
+
+test('District names follow the municipal outline and leave the story world unlabelled',()=>{
+  const regions=atlas.districts.map(([,name,,,,rings])=>[name,rings])
+  for(const [,name,,x,z] of atlas.districts) assert.equal(districtAt(regions,{x,z}),name)
+  const place=start=>districtAt(regions,arrivalSite({search:'?start='+start},{}))
+  assert.equal(place('square'),'Kentron')
+  for (const site of ['adonts','komitas','yeraz']) assert.equal(place(site),'Arabkir')
+  assert.equal(districtAt(regions,{x:20000,z:-10000}),undefined)
+})
+
+test('Cold play and photo checks do not build the separate apartment before a visit',()=>{
+  let made=0,visits=0
+  const home=storyHome(()=>{
+    made++
+    return {use(){visits++;return true},arrive(){visits++},resetVisit(){},update(){}}
+  },inCentre)
+  home.capture({})
+  home.resetVisit()
+  assert.ok(!home.busy)
+  for (const x of [-6100,-5290]) {
+    home.update(.016,{x})
+    assert.equal(home.use({x}),false)
+  }
+  assert.equal(made,0)
+  assert.ok(home.use({x:208}))
+  home.update(.016,{x:208})
+  home.resetVisit()
+  home.arrive()
+  assert.equal(made,1)
+  assert.equal(visits,2)
+})

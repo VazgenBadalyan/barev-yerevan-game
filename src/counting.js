@@ -251,6 +251,13 @@ const came = () => globalThis.window?.cityCame ?? { arrived: arrival(location.se
 // came. "again" says why the page started over by itself.
 const loadingKey = 'yerevan.loading.v1',
   cameKey = 'yerevan.came.v1'
+// Treat the session marker as untrusted even when restoring a previous
+// version. Only the twelve municipal names are valid event dimensions.
+const districts = new Set(['Arabkir', 'Kentron', 'Kanaker-Zeytun', 'Davtashen',
+  'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia',
+  'Erebuni', 'Shengavit', 'Nubarashen'])
+const districtField = name => districts.has(name) ? { district:name } : {}
+
 export function watchOpening(again) {
   const counts = connect()
   if (!counts) return null
@@ -284,7 +291,7 @@ export function watchOpening(again) {
     counts.add(event, details)
     return counts.flush(true)
   }
-  if (before?.city >= 0) counts.add('city crashed', { seconds: before.city, lighter: !!before.lighter, ...(before.extra ? { extra: String(before.extra) } : {}), ...came() })
+  if (before?.city >= 0) counts.add('city crashed', { seconds: before.city, ...districtField(before.district), lighter: !!before.lighter, ...(before.extra ? { extra: String(before.extra) } : {}), ...came() })
   else if (before?.step)
     counts.add('city did not open', {
       why: before.error ? 'error' : before.away ? 'closed while away' : 'crashed',
@@ -339,11 +346,11 @@ export function watchOpening(again) {
     },
     // Many phones that give up do it just after the city opened. For a minute the
     // page still writes down that it is alive.
-    opened(lighter, extra) {
+    opened(lighter, extra, district) {
       if (over) return
       end()
       const begun = Date.now()
-      const stay = () => note(document.hidden ? null : { city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter, extra: extra?.() })
+      const stay = () => note(document.hidden ? null : { city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter, extra: extra?.(), ...districtField(district?.()) })
       stay()
       const staying = setInterval(stay, 1000)
       const settled = () => {

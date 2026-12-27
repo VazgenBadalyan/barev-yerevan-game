@@ -1,0 +1,25 @@
+// The apartment and its original story courtyard use their own coordinates.
+// A mapped street or the lobby entrance alone doesn't need that second set
+// of walls, fittings, trees or the player's photo. Build them once at entry.
+export function storyHome(build, inCity) {
+  let room
+  const ready = () => room ??= build()
+  return {
+    get busy() { return !!room?.busy },
+    resetVisit() { room?.resetVisit() },
+    capture(canvas) { room?.capture(canvas) },
+    update(dt,p) {
+      if (!room && !inCity(p.x)) ready()
+      room?.update(dt,p)
+    },
+    use(p,actions) {
+      // The mapped lift supplies the equivalent position in the story lobby.
+      if (!room && inCity(p.x)) return false
+      return ready().use(p,actions)
+    },
+    arrive() { ready().arrive() },
+    guide(...args) { return ready().guide(...args) },
+    room(p) { return ready().room(p) },
+    interaction(p) { return ready().interaction(p) },
+  }
+}

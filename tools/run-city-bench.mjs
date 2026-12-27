@@ -13,7 +13,7 @@ const course = ['drive','quick'].includes(variant) ? (await import('./district-r
 const starts = variant === 'pilot' ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
-  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps:variant==='jumps'?10:0,
+  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps:variant==='repeat'?20:variant==='jumps'?10:0,
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'
   writeFileSync(file,'async page => ('+measureCity.toString()+')(page,'+JSON.stringify(options)+')')

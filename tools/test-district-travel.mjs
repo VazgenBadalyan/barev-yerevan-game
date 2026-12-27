@@ -43,9 +43,12 @@ async function inspect(page,{url, folder, phone}) {
     await pageToTest.locator('#districtTravel button').last().click()
     await reach(false)
     await snapshot('return')
-    await key('h')
-    await pageToTest.waitForSelector('#districtTravel nav:not([hidden])',{timeout:5700})
     fail=false
+    await context.setOffline(true)
+    await key('h')
+    await pageToTest.waitForSelector('#districtTravel nav:not([hidden])',{timeout:19500})
+    await snapshot('offline')
+    await context.setOffline(false)
     hold=true
     await pageToTest.locator('#districtTravel button').first().click()
     await pageToTest.waitForTimeout(130)
@@ -59,6 +62,10 @@ async function inspect(page,{url, folder, phone}) {
     await pageToTest.waitForTimeout(1600)
     await reach(true)
     await snapshot('rapid')
+    await pageToTest.evaluate(()=>window.test.home.arrive())
+    await pageToTest.waitForTimeout(100)
+    await pageToTest.evaluate(()=>window.test.home.resetVisit())
+    await snapshot('apartment-ready')
     hold=false
     await key('g')
     await reach(false)
@@ -101,7 +108,7 @@ for (const phone of [false,true]) {
   console.log(phone?'touch':'desktop',report.problem,report.errors,report.results.map(r=>[r.step,r.p[2]]))
   const r=Object.fromEntries(report.results.map(q=>[q.step,q]))
   if(report.problem || report.errors.length || report.results.some(row=>row.lost)
-    || !r.failure.busy || !r.loading.busy || r.loading.p[2]!==r.square.p[2]
+    || !r.failure.busy || !r.offline.busy || r.offline.p[2]!==r.square.p[2] || !r.loading.busy || r.loading.p[2]!==r.square.p[2]
     || r['return'].p[2]!==r.square.p[2] || r.rapid.p[2]!==r.adonts.p[2]
     || r.komitas.p[2]!==807 || Math.abs(r['saved-return'].p[2]+20.46)>.1
     || r['mountain-return'].p[2]<3500)process.exitCode=1

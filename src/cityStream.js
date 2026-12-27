@@ -167,11 +167,12 @@ export async function loadLocalRoofs(region = current, patience = 8000) {
 
 export async function startCity(phone=false) {
   cache=byteCache((phone?1.5:2)*1048576)
-  let spawn=arrivalSite(location,window)
+  let spawn
   const controller=new AbortController()
   const manifest=window.cityMap ? window.cityMap.then(res=>res.json()) : mapData('city/index')
   window.cityMap=null
   const request=manifest.then(index=>{
+    spawn=arrivalSite(location,window,index.starts)
     // A broken old link can point beyond every file. Always start on
     // drawable ground while the normal link validation runs in game().
     if (!index.squares[squareAt(spawn.x,spawn.z,index.side)]) spawn=overlook

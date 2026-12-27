@@ -21,3 +21,15 @@ test('a phone return from Aragats uses the saved district once and keeps the gam
   assert.deepEqual(keptSpot(page),value)
   assert.equal(keptSpot(page),null)
 })
+
+test('Named street tours open their own region without an intermediate square visit',async()=>{
+  const {startPlaces}=await import('../tools/start-places.mjs')
+  const starts=startPlaces()
+  assert.ok(Object.keys(starts).length>=79)
+  for (const [place,[x,z]] of Object.entries(starts)) {
+    const q=arrivalSite({search:'?start='+place},{},starts)
+    assert.deepEqual(q,{x,z},place)
+    assert.ok(x<-1250 && Number.isFinite(z),place)
+  }
+  assert.deepEqual(arrivalSite({search:'?start=toString'},{},starts),overlook)
+})

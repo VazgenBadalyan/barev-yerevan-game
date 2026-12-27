@@ -151,7 +151,12 @@ export async function measureCity(page, options) {
     for(let i=0;i<jumps;i++){
       for(const key of ['h','g']){
         await game.keyboard.press(key)
-        await game.waitForFunction(()=>!window.test?.streamStats?.().loading)
+        await game.waitForFunction(k=>{
+          const t=window.test
+          if(!t)return true
+          const z=t.state().position[2]
+          return !t.travel?.busy && !t.streamStats?.().loading && (k==='h'?z<50:z>3500)
+        },key,{timeout:25000})
         await wait(phone ? 75 : 150)
         travel.push({key,...await record()})
       }

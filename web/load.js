@@ -55,8 +55,8 @@ window.cityStep = (step) => {
   here = true
   opening?.reached(step)
 }
-window.cityOpened = () => {
-  opening?.opened(window.phoneStart?.recovery, window.phoneStart?.extra)
+window.cityOpened = (district) => {
+  opening?.opened(window.phoneStart?.recovery, window.phoneStart?.extra, district)
   try {
     sessionStorage.removeItem(startedOver)
   } catch {}

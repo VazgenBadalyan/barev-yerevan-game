@@ -3,16 +3,18 @@ import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
 import { connectedDistricts } from './districts.js'
 import { onSteps } from './sites.js'
+import { districtAt } from './districtMap.js'
 import { streets, inCentre } from './streets.js'
 import { startCity, loadLocalRoofs } from './cityStream.js'
 import { centreWorld } from './kentron.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
-import { load, sharpen, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
+import { load, sharpen, flush, withSeed, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { city } from './city.js'
 import { eraz } from './eraz.js'
+import { storyHome } from './storyHome.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
@@ -64,7 +66,11 @@ async function init() {
     return build()
   }
   const world = await step(0, city)
-  const home = await step(0.08, eraz)
+  const home = storyHome(() => {
+    const apartment = withSeed(6037, eraz)
+    flush()
+    return apartment
+  }, inCentre)
   const districts = await step(0.16, connectedDistricts)
   const centre = await step(0.28, () => centreWorld((part) => pace(0.28 + part * 0.52)))
   const updateFixtures = await step(0.8, () => {
@@ -164,7 +170,10 @@ async function init() {
       phoneStart?.opened()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
-      window.cityOpened?.()
+      window.cityOpened?.(() => {
+        const point = first.spot()
+        if (inCentre(point.x)) return districtAt(streets.cues?.regions, point)
+      })
       watchPicture(document.querySelector('#game'), {
         tell: (back, seconds) => tally('graphics lost', { back, seconds }),
         // A phone doesn't keep the walls and pictures that it sent to the card.

@@ -1,3 +1,4 @@
+import { startPlaces } from './start-places.mjs'
 import { transitSegments } from './transit.mjs'
 import { historicOutlines, farOutlines } from './city-outlines.mjs'
 import { terrainPages } from './terrain-pages.mjs'
@@ -15,6 +16,7 @@ const temp = resolve('work','prepare-squares-'+process.pid)
 const source=sourceCity()
 const net=makeNetwork(source.data)
 const city=splitCity(source,side)
+city.index.starts=startPlaces()
 const {posts,rails,lines,assembly,approaches,...cues}=cityCues(net)
 // Keep the downtown landmarks out of the Arabkir startup. Store the original
 // outlines of the pools together with the code that uses them.
@@ -26,7 +28,9 @@ mkdirSync(temp,{recursive:true})
 terrainPages(city, save)
 save('centre',prepare)
 save('skyline',farOutlines(net.blocks))
-save('shared',{...cues,transit:transitSegments(net),parks:net.gardens.map(({ring,...park})=>park)})
+const atlas = JSON.parse(readFileSync('public/map/districts.json'))
+const regions = atlas.districts.map(([,name,,,,rings])=>[name,rings])
+save('shared',{...cues,regions,transit:transitSegments(net),parks:net.gardens.map(({ring,...park})=>park)})
 writeCity(temp,city)
 // A previous build can have a different grid size. Never leave stale pages
 // behind in a release or overwrite a directory that isn't generated here.

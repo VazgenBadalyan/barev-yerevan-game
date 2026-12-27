@@ -1,4 +1,5 @@
 import { chalet } from '../src/yerazPlan.js'
+import arabkir from './map-source/arabkir.json' with { type: 'json' }
 import innerCourtPlans from '../src/innerCourtPlans.json' with { type: 'json' }
 import earlierRoofs from '../src/earlierRoofs.json' with { type: 'json' }
 import { roofObservation } from './surveys/roofSurvey.js'
@@ -88,6 +89,14 @@ const cascadeHeights = new Map([[49773089, 14.91]])
 // Keep the source ring for plot links, survey keys, and split wings. Record
 // the drawn outline separately when a corrected passage changes its corners.
 export function finishBuildings(data) {
+  // Measure before rounding. The small Gyulbenkyan shop was lost in the
+  // original extract. Append it without changing any existing row numbers.
+  const [shop, ring] = arabkir.shop
+  if (!data.blocks.some(([id]) => id === shop)) {
+    const profile = [data.buildingUses.indexOf('retail'), 1, data.roofShapes.indexOf(''),
+      data.wallTypes.indexOf(''), -1, '', 3, 0, 1, 0]
+    data = { ...data, blocks: [...data.blocks, [shop, 4.1, ring]], profiles: [...data.profiles, profile] }
+  }
   const blocks = [], supplements = [], details = [], layouts = []
   const schema = new Map()
   const withHeritage = data.blocks.concat(
@@ -165,7 +174,18 @@ export function finishBuildings(data) {
       fitDowntown(profile, id, c, pts) ??
       fitSouthwest(profile, id, c, pts)
     const fractionalHeight = fitReviewedStoreys(profile, id, c) ?? fitRecordedLevels(profile, id, c)
+    const checked = !profile?.floors && !profile?.measured && arabkir.checked[id]
+    if (checked) {
+      profile.floors = checked
+      profile.estimate = 0
+    }
     const small = profile && !profile.floors && !profile.measured
+    // A street may contain both towers and detached houses. Never use the
+    // towers to estimate houses, or overwrite a more specific court study.
+    const local = small && !profile.court && arabkir.estimates[id]
+    const low = local && ['house', 'detached', 'semidetached_house', 'terrace',
+      'garage', 'garages', 'kiosk', 'guardhouse', 'gazebo', 'service'].includes(profile.use)
+    if (local && (low || !profile.estimate)) profile.estimate = local
     // Five upper tiers are visible above the shops on the two new Leo frontages.
     if (small && (id === 1010865547 || id === 1010866047)) profile.estimate = 6
     if (small && (id === 563571177 || id === 424279797)) profile.estimate = 1
@@ -181,6 +201,8 @@ export function finishBuildings(data) {
     const inferred =
       small && ['garage', 'garages', 'kiosk', 'service'].includes(profile.use)
         ? 3.25
+        : checked || local
+          ? Math.min(80, +((checked || profile.estimate) * 3.24 + 0.85).toFixed(2))
         : small && ['house', 'detached', 'semidetached_house', 'terrace'].includes(profile.use)
           ? Math.min(7.1, height)
           : small && profile.estimate

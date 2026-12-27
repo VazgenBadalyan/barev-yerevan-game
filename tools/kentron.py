@@ -251,6 +251,23 @@ facade_rings = {
     984650656: [8734, 33226, 8761, 33165, 8614, 33120, 8608, 33122, 8590, 33186],
     984650661: [8645, 32653, 8703, 32676, 8676, 32755, 8755, 32788, 8797, 32646, 8664, 32603],
 }
+# Use nearby homes for a missing height, irrespective of feature numbering.
+# The map compiler keeps these provisional until there is a source count.
+from statistics import median
+peers=[]
+for _,tags,ring in buildings:
+    levels=tags.get('building:levels','')
+    if tags.get('building') in {'house','detached','semidetached_house','terrace','residential'} and levels.isdigit() and 0<int(levels)<=60:
+        house=sh.Polygon(ring)
+        if 18<=house.area<290:peers.append((house.centroid,int(levels)))
+homes=sh.STRtree([p for p,_ in peers])
+def neighbourhood(poly):
+    mid=poly.centroid
+    for distance in (200,450,1000,3000,20000):
+        found=homes.query(mid,predicate='dwithin',distance=distance)
+        if len(found)>=5:break
+    nearby=sorted((mid.distance(peers[i][0]),peers[i][1]) for i in found)[:9]
+    return round(median(n for _,n in nearby))*3.24+.85
 structures=[]
 for oid,t,points0 in buildings:
     if oid==19203229 or t.get('building') in ['roof','carport','shed','construction','ruins','greenhouse']:continue
@@ -261,9 +278,8 @@ for oid,t,points0 in buildings:
     levels=t.get('building:levels','').split(';')[0]
     if re.fullmatch(r'\d+(\.\d+)?',h):height=float(h)
     elif levels.isdigit():height=float(levels)*3.24+.85
-    elif poly.area<120:height=3.7+(oid%2)*3
-    elif poly.area<290:height=6.8+(oid%2)*3
-    else:height=12.8+(oid%4)*3.15
+    elif t.get('building') in {'garage','garages','kiosk','service'}:height=3.25
+    else:height=neighbourhood(poly)
     # Clip footprints at through-passages to keep vehicles clear on flat terrain.
     near=index.query(poly,predicate='intersects')
     if len(near):poly=poly.difference(sh.union_all([clearance[j] for j in near]))
