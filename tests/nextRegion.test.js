@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byteCache, nextRegion, hasRoad, buildInFrames } from '../src/nextRegion.js'
+import { byteCache, nextRegion, canReuse, hasRoad, buildInFrames } from '../src/nextRegion.js'
 import { regionSteps, prepareRegion } from '../src/cityStream.js'
 import { routeGraph } from '../src/routeGraph.js'
 import { splitCity,sourceCity } from '../tools/split-city.mjs'
@@ -67,4 +67,22 @@ test('staged and synchronous street indices agree, with no mutation of active da
   assert.equal(current.net.edges.length,0)
   assert.equal(edge.a.links.length,0)
   assert.equal(part.value.net.edges.length,before)
+})
+
+test('A distant parcel does not force a rebuild until it approaches a predicted view',()=>{
+  const index={side:576,squares:{'0_0':{local:true,shared:['east']}},
+    parcels:{east:[780,0,860,100]}}
+  const still={x:0,z:0}
+  const original=nextRegion(index,{x:0,z:50},still)
+  assert.ok(!original.files.includes('east'))
+  const covered=(x,z,r)=>780-x>r
+  const near=nextRegion(index,{x:100,z:50},still)
+  assert.ok(near.files.includes('east'))
+  assert.ok(canReuse(original.key,covered,near))
+  assert.ok(!canReuse(original.key,covered,nextRegion(index,{x:100,z:50},{x:34,z:0})))
+  assert.ok(!canReuse(original.key,covered,nextRegion(index,{x:165,z:50},still)))
+  assert.ok(canReuse(near.key,()=>true,original))
+  assert.ok(!canReuse(undefined,undefined,original))
+  index.squares['1_0']={local:true,shared:[]}
+  assert.ok(!canReuse(near.key,()=>true,nextRegion(index,{x:100,z:50},still)))
 })

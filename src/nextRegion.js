@@ -48,8 +48,18 @@ export function nextRegion(index,p,motion,route,latency=900) {
     if (!box || points.some(q=>nearBounds(box,q.x,q.z,parcelRadius))) files.push(name)
     else omitted.push(name)
   }
-  return {active:ordered, files, centre,
-    key:[...active].sort().join('/')+(centre?'/centre':'')+'|'+omitted.sort().join('/')}
+  const scope=[...active].sort().join('/')+(centre?'/centre':'')+'|'
+  return {active:ordered, files, centre, points, scope, key:scope+omitted.sort().join('/')}
+}
+
+// A distant building leaving the prefetch band need not rebuild every road.
+// Keep the current window until a square changes or a previously skipped
+// page approaches a predicted view. 620 m covers a tile centre at 484 m,
+// its 102 m half diagonal and another 34 m of movement.
+export function canReuse(key,covered,plan) {
+  if(key===plan.key) return true
+  if(!key?.startsWith(plan.scope)) return false
+  return plan.points.every(q=>covered(q.x,q.z,620))
 }
 
 export function hasRoad(index,squares,p,pad=30) {

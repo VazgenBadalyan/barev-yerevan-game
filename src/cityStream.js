@@ -2,7 +2,7 @@ import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
 import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
-import { nextRegion, parcelRadius, hasRoad, byteCache, nextFrame, buildInFrames } from './nextRegion.js'
+import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, nextFrame, buildInFrames } from './nextRegion.js'
 import { nearCentre } from './region.js'
 import { inCentre } from './sites.js'
 import { joinSquares, squareAt, squareFiles, wallColumns, nearBounds } from './citySquares.js'
@@ -258,7 +258,7 @@ export function followRoad(p,motion=still,route) {
   if(last && Math.hypot(p.x-last.x,p.z-last.z)<18 && Math.hypot(motion.x-last.dx,motion.z-last.dz)<13)return
   last={x:p.x,z:p.z,dx:motion.x,dz:motion.z}
   const plan=nextRegion(current.index,p,motion,route,latency)
-  if(plan.key===current.key) {
+  if(canReuse(current.key,streets.covered,plan)) {
     if(pending)cancelRegion()
     failure=undefined
     return

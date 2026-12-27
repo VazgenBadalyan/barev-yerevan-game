@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
 import { squareFiles, nearBounds } from '../src/citySquares.js'
 import { prepareRegion } from '../src/cityStream.js'
-import { nextRegion, byteCache } from '../src/nextRegion.js'
+import { nextRegion, canReuse, byteCache } from '../src/nextRegion.js'
 import { routeGraph } from '../src/routeGraph.js'
 
 if (!global.gc || !process.execArgv.includes('--conditions=regional')) throw Error('Use --conditions=regional --expose-gc')
@@ -44,9 +44,9 @@ function fileData(file){
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
 const used=new Set(),asked=new Set(),results=[]
 let previous,live,central,bytes=0
-function build(row,active,files=squareFiles(index,active)) {
+function build(row,active,files=squareFiles(index,active),centre=nearCentre(row.x,row.z)) {
   const batch=new Map(files.map(f=>[f,fileData(f)]))
-  const cues=nearCentre(row.x,row.z)?{...shared,...(central??=parse('centre'))}:shared
+  const cues=centre?{...shared,...(central??=parse('centre'))}:shared
   const region=prepareRegion(index,batch,active,graph,cues,row)
   region.net.addRoofs(Object.assign({},...region.roofs.map(fileData)))
   for(const file of files.concat(region.roofs)) asked.add(file)
@@ -64,11 +64,11 @@ for(const [i,row] of samples.entries()) {
     used.add(file+'-roofs')
   }
   const id=plan?.key??(active.join('/')+nearCentre(x,z))
-  if(id===previous)continue
+  if(plan ? canReuse(previous,live?.net.covered,plan) : id===previous)continue
   previous=id
   const then=performance.now()
   const old=live?.net
-  live=build(row,active,plan?.files)
+  live=build(row,active,plan?.files,plan?.centre)
   old?.forget()
   const ms=performance.now()-then
   const mib=measure()-base
