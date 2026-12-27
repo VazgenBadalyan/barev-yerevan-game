@@ -1,4 +1,4 @@
-import { circulating, lanePlan, leaveRoad, trafficRoom, onShift, responding } from './trafficFlow.js'
+import { carsAround, circulating, lanePlan, leaveRoad, trafficRoom, onShift, responding, ownSide } from './trafficFlow.js'
 import { clearOfSpringWalk, springWalkRoom } from './springCrossings.js'
 import { clearOfGate, gateRoom } from './marketCrossing.js'
 import { nearFair } from './marketQuarter.js'
@@ -203,7 +203,7 @@ function place(v, plan, right) {
   // Keep the lane across map shape points. Only taper into a real turn
   // where there is no legal continuation in this direction.
   const b = dir === 1 ? e.b : e.a
-  const lane = plan.shift(v, laneOffset(v)) + right
+  const lane = Math.max(plan.shift(v, laneOffset(v)) + right, ownSide(streets, e, along))
   function bend(n, d, s) {
     if (d >= 6 || alongLanding(n) != null) return 1
     return !e.street.one ||
@@ -241,7 +241,8 @@ export function localTraffic(fleet, crossers = []) {
   let plan,
     origin = null,
     arms = [],
-    queue = []
+    queue = [],
+    most = 32
   // Populate the block once on arrival, with staggered queues already at
   // red lights. During a drive replacements enter beyond the near field.
   function neighbourhood(p) {
@@ -251,6 +252,7 @@ export function localTraffic(fleet, crossers = []) {
     // Finds the stripes too, and with them where the cars have to wait.
     crossingsNear(p)
     arms = streets.signals.arms.filter((a) => distance(a, p) < 172)
+    most = nearFair(p) ? 32 : carsAround(around(p), p, plan.count)
     queue = []
     if (!jump) return
     if (nearFair(p)) {
@@ -285,6 +287,8 @@ export function localTraffic(fleet, crossers = []) {
     if (v.edge && distance(p, car.pos) > 124) leaveRoad(v)
     if (!v.edge) {
       if (!onShift(v.order, daylight.index, car.service)) return
+      // A street between houses does not carry the traffic of an avenue.
+      if (fleet.reduce((n, o) => n + (o.central && o.edge ? 1 : 0), 0) >= most) return
       const list = around(p)
       if (!list.length) return
       for (let i = 0; i < 28; i++) {

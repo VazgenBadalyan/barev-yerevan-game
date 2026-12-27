@@ -5,7 +5,7 @@ import { makeNetwork } from '../src/streets.js'
 import { followGap, lanes } from '../src/junctions.js'
 import { services, trafficModels, serviceAxles, serviceBody } from '../src/serviceFleet.js'
 import { Vector3 } from 'three'
-import { lanePlan, leaveRoad, bumperGap, trafficRoom, responding, onShift } from '../src/trafficFlow.js'
+import { carsAround, ownSide, lanePlan, leaveRoad, bumperGap, trafficRoom, responding, onShift } from '../src/trafficFlow.js'
 
 const network = makeNetwork(data)
 const road = (x, z) => network.nearest(x, z).edge
@@ -186,4 +186,38 @@ test('Through traffic does not attempt the hairpin into the blind driveway on Hi
   assert.equal(plan.through(edge.b.links.find(q => q.edge.street.one).edge, 1), true)
   // The player can still reach the driveway on the original road network.
   assert.equal(network.nearest(-5949, 3334).edge, driveway.edge)
+})
+
+test('An avenue carries far more cars than a street between houses, and nobody drives on a lane', () => {
+  const street = (w, one = 0, en = 'Street') => [{ a: { x: -200, z: 0 }, nx: 1, nz: 0, length: 400, street: { w, one, en } }]
+  const here = { x: 0, z: 0 }, lanes = (e) => (e.street.w >= 10 ? 2 : 1)
+  const avenue = carsAround(street(14), here, lanes), quiet = carsAround(street(7), here, lanes)
+  assert.ok(avenue > 25 && avenue <= 32 && quiet >= 3 && quiet <= 6, avenue + ' and ' + quiet)
+  assert.equal(carsAround(street(4), here, lanes), 3)
+  // Both halves of a divided one: Mashtots and Adonts are equally wide.
+  const divided = (name) => carsAround([...street(7.2, 1, name), ...street(7.2, 1, name)], here, () => 2)
+  assert.ok(divided('Mesrop Mashtots Avenue') > 25 && divided('Nikoghayos Adonts Street') < 13)
+})
+
+test('The two halves of a divided street never use the same strip of road', () => {
+  const network = makeNetwork(data)
+  for (const name of ['Nikoghayos Adonts Street', 'Mamikonyants Street', 'Yervand Kochar Street', 'Khanjyan Street']) {
+    let close = 0
+    for (const edge of network.edges) {
+      if (edge.street.en !== name || !edge.street.one) continue
+      for (let s = 2; s < edge.length; s += 6) {
+        const x = edge.a.x + edge.nx * s, z = edge.a.z + edge.nz * s
+        for (const other of network.near(x, z)) {
+          if (other.street.en !== name || !other.street.one || edge.nx * other.nx + edge.nz * other.nz > -0.98) continue
+          const t = (x - other.a.x) * other.nx + (z - other.a.z) * other.nz
+          const apart = (x - other.a.x) * other.nz - (z - other.a.z) * other.nx
+          if (t < 4 || t > other.length - 4 || apart < 0 || apart > 6) continue
+          close++
+          const nearest = (e, along) => Math.max(Math.min(...lanes(e.street, 1)), ownSide(network, e, along))
+          assert.ok(apart + nearest(edge, s) + nearest(other, t) > 1.9, `${name} at ${x | 0}, ${z | 0}: ${apart + nearest(edge, s) + nearest(other, t)}`)
+        }
+      }
+    }
+    assert.ok(close > 10, name)
+  }
 })
