@@ -29,7 +29,7 @@ export const curb = -0.35
 export const drivers = [
   { car: 'sedan', color: 0xe5e4df, who: 'Karen', slow: 0.18, pace: 1.35, wait: 34, pay: 200, off: 0.5,
     hello: 'Ախպե՛րս, is there room for me?', thanks: 'Ապրե՛ս։ Like a glove.' },
-  { car: 'old-saloon', color: 0xd9d2bd, who: 'Hamlet dayi', slow: 0.42, pace: 1, wait: 40, pay: 100, off: -0.9,
+  { car: 'old-saloon', color: 0xd9d2bd, who: 'Hamlet papik', slow: 0.42, pace: 1, wait: 40, pay: 100, off: -0.9,
     hello: 'I parked here before you were born, son.', thanks: 'In my day we did it without a guy.' },
   { car: 'electric-suv', color: 0xf2f0ea, who: 'Taxi', slow: 0.28, pace: 1.5, wait: 28, pay: 200, off: 1.1, cab: true,
     hello: 'Two minutes only! I’m on the phone.', thanks: 'Yes, yes… no, not you. Մերսի՛։' },
