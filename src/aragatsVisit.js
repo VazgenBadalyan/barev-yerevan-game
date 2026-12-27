@@ -434,7 +434,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
         if (!person.shown || person.hit?.time < 0.88 || Math.abs(q.y - Y) > 1.5 || hypot(q.x - X, q.z - Z) > 1.25) continue
         if (speaker === person) speaking = 0
         person.talk = person.wave = 0
-        knockPerson(person, shoved(X, Z, q, way), max(7.9, force * 0.8))
+        knockPerson(person, shoved(X, Z, q, way), force)
         impact()
         shake = max(shake, 0.045)
         motion.multiplyScalar(0.94)

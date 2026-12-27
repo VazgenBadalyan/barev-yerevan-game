@@ -1,73 +1,87 @@
-// Someone hit by a car: thrown, down for a moment, then up and back to where they
-// stood. Yerevan and Aragats share it, so people react the same in both.
+// Someone hit by a car: thrown, down until the body settles, then up and back to
+// where they stood. Yerevan and Aragats share it, so people react the same in both.
 import * as T from 'three'
 import { PI, V, clamp, flat, mesh } from './engine.js'
 import { dist, delta } from './actors.js'
+import { canFall, ragdoll } from './ragdoll.js'
 
-const ease = (a) => {
-  const u = clamp(a, 0, 1)
-  return u * u * (3 - 2 * u)
-}
 // A car at (X, Y, Z) moving along motion meets somebody at q.
 export function shoved(X, Z, q, motion) {
   const side = (q.x - X) * motion.z - (q.z - Z) * motion.x > 0 ? 1 : -1
   return motion.clone().set(motion.x + side * motion.z * 0.77, 0, motion.z - side * motion.x * 0.77)
 }
 
-export function knockPerson(actor, dir, force) {
-  if (actor.hit && actor.hit.time < (force > 6 ? 0.22 : 0.32)) return
+// How fast somebody leaves the bumper of a car going at this speed, both in metres
+// per second. A slow car pushes people over. A faster one throws them
+// further, but less and less so: a true throw at speed is not nice to watch.
+export const thrown = (speed) => 2.6 + 8 * (1 - Math.exp(-speed / 11))
+
+export function knockPerson(actor, dir, speed) {
+  if (actor.hit?.time < 0.22) return
   const { body } = actor
   const home = actor.hit?.home || body.pos.clone()
   const velocity = dir
     .clone()
     .setY(0)
     .normalize()
-    .multiplyScalar(clamp(force, 3.7, 14))
-  actor.hit = { time: 0, home, angle: actor.hit?.angle ?? body.group.rotation.y, velocity, force }
-  body.group.rotation.y = Math.atan2(-velocity.x, -velocity.z)
+    .multiplyScalar(thrown(speed))
+  actor.hit = { time: 0, home, angle: actor.hit?.angle ?? body.group.rotation.y, velocity, force: Math.max(7.9, speed) }
 }
+const push = V()
 // step: the height of a free place to slide to, or nothing. floor: the way back.
 export function react(actor, dt, step, floor) {
-  const { hit: h, body } = actor
-  const t = (h.time += dt),
-    p = body.pos,
-    v = h.velocity
-  const heavy = h.force > 6
-  const rest = heavy ? 1.72 : 0.71
-  const fall = ease(t / (heavy ? 0.36 : 0.21)) * (1 - ease((t - rest) / 0.67))
-  if (t < rest + 0.67) {
-    const x = p.x + v.x * dt,
-      z = p.z + v.z * dt,
-      y = step(x, z, p)
-    if (y != null) {
-      p.set(x, y, z)
-    } else v.set(0, 0, 0)
-    v.multiplyScalar(Math.exp(-dt * 3.8))
-    body.obj.rotation.x = -fall * (heavy ? 1.49 : 0.59)
-    body.obj.rotation.z = fall * 0.15
-    body.obj.position.y =
-      fall * (heavy ? 0.24 : 0.02) + Math.sin(Math.min(1, t / 0.56) * PI) * (heavy ? 0.69 : 0.13)
-    body.move(dt, 0)
-    for (const side of ['L', 'R']) {
-      body.bones['UpperArm_' + side]?.rotateX(-fall * 0.94)
-      body.bones['LowerArm_' + side]?.rotateX(-fall * 0.61)
-      body.bones['LowerLeg_' + side]?.rotateX(fall * 0.41)
-    }
-  } else {
-    body.obj.rotation.x = body.obj.rotation.z = body.obj.position.y = 0
-    const d = dist(p, h.home)
-    if (d < 0.07) {
-      p.copy(h.home)
-      body.group.rotation.y = h.angle
-      actor.hit = null
+  const { hit: h, body } = actor,
+    p = body.pos
+  h.time += dt
+  if (!h.standing) {
+    // Joints as they are now, so a second car can catch somebody getting up.
+    if (!h.doll && canFall(body)) h.doll = ragdoll(body, h.velocity)
+    if (!h.doll) return stumble(actor, dt)
+    const under = (q) => floor(q.x, q.z, p.y)
+    // The face and the standing pose. The fall then takes over the bones.
+    if (!h.down) {
+      const from = p.clone()
       body.move(dt, 0)
+      h.down = h.doll.fall(dt, under, (q) => {
+        const y = step(q.x, q.z, from)
+        if (y == null) return push.set(from.x - q.x, 0, from.z - q.z)
+        from.set(q.x, y, q.z)
+        return null
+      })
     } else {
-      const yaw = Math.atan2(h.home.x - p.x, h.home.z - p.z)
-      body.group.rotation.y += delta(body.group.rotation.y, yaw) * Math.min(1, dt * 10)
-      p.lerp(h.home, Math.min(1, (dt * 2.25) / d))
-      p.y = floor(p.x, p.z, p.y)
-      body.move(dt, 2.25)
+      body.move(dt, 0)
+      h.standing = h.doll.rise(dt, under)
     }
+    return
+  }
+  const d = dist(p, h.home)
+  if (d > 0.07) {
+    // Shaken, he walks back at an ordinary pace.
+    const yaw = Math.atan2(h.home.x - p.x, h.home.z - p.z)
+    h.pace = Math.min(d > 5 ? 2.2 : 1.5, (h.pace ?? 0) + dt * 1.8)
+    body.group.rotation.y += clamp(delta(body.group.rotation.y, yaw) * dt * 6, -dt * 3.4, dt * 3.4)
+    p.lerp(h.home, Math.min(1, (dt * h.pace) / d))
+    p.y = floor(p.x, p.z, p.y)
+    return body.move(dt, h.pace)
+  }
+  p.copy(h.home)
+  body.move(dt, 0)
+  const turn = delta(body.group.rotation.y, h.angle)
+  body.group.rotation.y += clamp(turn * dt * 6, -dt * 3.4, dt * 3.4)
+  if (Math.abs(turn) < 0.04) {
+    body.group.rotation.y = h.angle
+    actor.hit = null
+  }
+}
+// A figure without these joints only staggers.
+function stumble(actor, dt) {
+  const { hit: h, body } = actor
+  const lean = Math.sin(PI * Math.min(1, h.time / 0.9)) * 0.35
+  body.move(dt, 0)
+  body.obj.rotation.x = -lean
+  if (h.time > 0.9) {
+    body.obj.rotation.x = 0
+    h.standing = true
   }
 }
 // Sparks of a crash, and whatever else flies for a moment.

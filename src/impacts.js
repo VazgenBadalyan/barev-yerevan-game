@@ -476,7 +476,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           )
             continue
           impacts++
-          knockPerson(actor, shoved(X, Z, q, motion), Math.max(7.9, force * 0.8))
+          knockPerson(actor, shoved(X, Z, q, motion), force)
           impact()
           shake = Math.max(shake, 0.045)
           velocity.multiplyScalar(0.94)
