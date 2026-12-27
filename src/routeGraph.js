@@ -2,6 +2,11 @@ import { davtashenDeck } from './davtashenPlan.js'
 import { onKievyan, belowDeck } from './kievyanPlan.js'
 import { onVictory } from './gorgePlan.js'
 
+// Size each index by the largest value it must hold. Junction lists need
+// two entries per edge even when all vertex IDs still fit in 16 bits.
+const indices = (length, maximum) =>
+  maximum <= 0xffff ? new Uint16Array(length) : new Uint32Array(length)
+
 // City-wide connectivity, including alleys and separate bridge levels. No
 // meshes, building profiles, street markings or links into a resident square.
 // Node numbers come from the original projection so route ties stay stable.
@@ -14,10 +19,10 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     xy[i]=adjusted[k+1]
     xy[i+1]=adjusted[k+2]
   }
-  const first = new Int32Array(nodes).fill(-1)
-  const ends = new Uint32Array(2*count), next = new Int32Array(2*count)
-  const way = new Uint32Array(count)
-  const start = new Uint32Array(ways.length+1), titles = new Uint16Array(ways.length)
+  const noLink = 2*count // One past the last link doubles as the empty list.
+  const first = indices(nodes,noLink).fill(noLink), next = indices(noLink,noLink)
+  const ends = indices(noLink,nodes-1), way = indices(count,ways.length-1)
+  const start = indices(ways.length+1,count), titles = indices(ways.length,names.length-1)
   const flags = new Uint8Array(ways.length), weights = new Float64Array(ways.length)
   const widths = new Float64Array(ways.length), bounds = new Float32Array(ways.length*4)
   let edgeCount = 0
@@ -127,7 +132,8 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     if (!a || !b) return []
     const one = n => !walking && (flags[way[n]]&1)
     if (a.edge.id===b.edge.id && (!one(a.edge.id) || a.f<=b.f)) return [a,b]
-    const cost = new Float64Array(nodes).fill(Infinity), previous = new Int32Array(nodes).fill(-1)
+    const cost = new Float64Array(nodes).fill(Infinity)
+    const previous = (nodes<=0x8000 ? new Int16Array(nodes) : new Int32Array(nodes)).fill(-1)
     const heap=[]
     const gap=(n,p)=>Math.hypot(xy[2*n]-p.x,xy[2*n+1]-p.z)
     function visit(n,g,prev=-1) {
@@ -165,7 +171,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
         if(end<win) { last=n; win=end }
         continue
       }
-      for(let k=first[n];k>=0;k=next[k]) {
+      for(let k=first[n];k!==noLink;k=next[k]) {
         const e=k>>1
         if((k&1) && one(e)) continue
         const dest=ends[k^1]

@@ -61,3 +61,28 @@ test('A pavement shift smaller than half a decimetre survives atlas packing exac
   const [lane]=local.roads(-Infinity,-Infinity,Infinity,Infinity)
   assert.deepEqual(lane.pts,[a,b])
 })
+
+test('Junction links widen before vertex IDs and every index can grow past 65535', () => {
+  // A short directed street after a disconnected group of roads. Its high
+  // IDs must survive both adjacency lookup and route reconstruction.
+  for (const count of [32767, 32768, 65537]) {
+    const nodes = count + 1, last = nodes - 1
+    const points = new Array(nodes * 2).fill(0)
+    points[2] = 20
+    const names = new Array(nodes).fill(['', ''])
+    names[last] = ['Last road', '']
+    const ways = new Array(count - 3).fill([0, 4, 0, 1, [0, 1]])
+    for (let n = last - 3; n <= last; n++) {
+      points[2*n] = 50000 + (n - last + 3) * 100
+      if (n < last) ways.push([last, 5, 1, 1, [n, n+1]])
+    }
+    const city = routeGraph({ names, points, ways, count })
+    const a = { x: -999, z: 3000 }, b = { x: -971, z: 3000 }
+    const path = city.route(a, b)
+    assert.equal(path.at(-1).edge.id, count - 1)
+    assert.equal(path.at(-1).edge.street.en, 'Last road')
+    assert.deepEqual(path.slice(1,-1).map(p => p.id), [last - 2, last - 1])
+    assert.deepEqual(city.route(b, a), [])
+    assert.deepEqual(line(city.route(b, a, true)), line(path).reverse())
+  }
+})
