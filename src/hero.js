@@ -4,7 +4,7 @@ import { gaitHeight, gaitMix, gaitPose } from './runMotion.js'
 import { complexionMaterial } from './complexion.js'
 import { nivaSeat } from './nivaSeat.js'
 import { playerHair } from './playerHair.js'
-import { varsity } from './varsity.js'
+import { underJacket, varsity } from './varsity.js'
 import { hands, jacketSleeves } from './playerArms.js'
 import { greetingRig } from './greeting.js'
 import { aimRig } from './pose.js'
@@ -73,6 +73,9 @@ function skin(g) {
         p.setX(j, u * squeeze)
         p.setZ(j, z * squeeze - 0.034)
       } else if (h < 0.004) {
+        const under = underJacket(a, h)
+        p.setX(j, u * under)
+        p.setZ(j, (p.getZ(j) + 0.027) * under - 0.027)
         if (h > -0.24) {
           idx = 0
           idx2 = leg

@@ -64,6 +64,10 @@ function shell(t, u) {
   return [x, y, z, shade * ao * (1 + fold * 13), u * 30, y * 27]
 }
 
+// The trousers go in under the waistband, also at the hips, where they are as wide as the
+// jacket. How much of their width is left at this distance from the middle and this height.
+export const underJacket = (x, h) => (x < 0.215 ? 1 - 0.075 * fade(h, -0.062, -0.036) : 1)
+
 export function varsity(root, body, badge) {
   const m = new T.MeshStandardMaterial({
     map: woven(),
