@@ -1,7 +1,7 @@
 import { plazaPoint } from './republicPlan.js'
 
 // Eight steps of basalt before the History Museum: one list for the eye and the foot.
-export const steps = { x: 7.5, z: -142, way: -0.044, first: 2.155, run: 0.33, rise: 0.148, count: 8, wide: 73.7 }
+export const steps = { x: 7.5, z: -142, way: -0.044, first: 2.155, run: 0.33, rise: 0.148, count: 8, wide: 74 }
 const c = Math.cos(steps.way), s = Math.sin(steps.way)
 // Height of the tread, of the walk behind it, or undefined anywhere else.
 export function museumTread(x, z) {

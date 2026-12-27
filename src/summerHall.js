@@ -344,6 +344,7 @@ export function buildSummerHall(build, stone) {
   return (p) => {
     const d = (p.x - hall.origin.x) ** 2 + (p.z - hall.origin.z) ** 2
     group.visible = d < 190 ** 2
+    if (!group.visible) return
     detail.batch.visible = d < 80 ** 2
     detail.labels.visible = d < 45 ** 2
   }

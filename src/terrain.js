@@ -5,6 +5,7 @@ import { bridgeFloor, schoolFloor } from './khanjyanBridge.js'
 import { onCourtStep } from './vineCourtPlan.js'
 import { bankFloor } from './evocaPlan.js'
 import { summitWalk, rise } from './monumentWalk.js'
+import { galleryFloor } from './gallerySteps.js'
 import { basinFloor } from './basin.js'
 import { hayatFloor } from './hayatPlan.js'
 import { instituteFloor, foyerFloor } from './kingPapPlan.js'
@@ -50,6 +51,7 @@ export function ground(x, z, y) {
       summerFloor(x, z, y) ??
       bridgeFloor(x, z, y) ??
       schoolFloor(x, z) ??
+      galleryFloor(x, z) ??
       basinFloor(x, z) ??
       summitWalk(x, z, y) ??
       hayatFloor(x, z) ??

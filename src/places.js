@@ -1,5 +1,6 @@
 import { venuePrep } from './venuePrep.js'
-import { renderer, camera } from './engine.js'
+import { renderer, camera, phone } from './engine.js'
+import { whenNear } from './whenNear.js'
 import { nalbandyanDetails } from './nalbandyanDetails.js'
 import { makeMyHotel } from './myHotel.js'
 import { island } from './sakharovPlan.js'
@@ -55,23 +56,35 @@ import {
 } from './engine.js'
 import { Stone, masonry } from './stonework.js'
 
+// Republic Square, where everybody arrives. Further than this from it, a phone
+// waits with a place until the player comes near.
+const arrivalPoint = { x: east - 207, z: south + 815 },
+  atHand = 450
+
 function build(site, name, draw, datum) {
-  flush()
-  const start = scene.children.length,
-    n = obstacles.length
   const { x, z } = site.origin,
     h = datum ?? elevation(x, z)
   const o = new T.Group()
   o.name = name
-  withSeed(625, draw)
-  flush()
-  o.add(...scene.children.slice(start))
   o.position.set(x, h, z)
   o.rotation.y = -site.angle
+  const fill = () => {
+    flush()
+    const start = scene.children.length,
+      n = obstacles.length
+    withSeed(625, draw)
+    flush()
+    const parts = scene.children.slice(start)
+    if (parts.length) o.add(...parts)
+    const walls = obstacles.splice(n)
+    for (const w of walls) w.top += h
+    streets.registerSite(site, walls)
+  }
+  // Part of another place, which puts it where it belongs afterwards.
+  const loose = !x && !z
+  if (phone && !loose && Math.hypot(x - arrivalPoint.x, z - arrivalPoint.z) > atHand) whenNear(o, fill)
+  else fill()
   scene.add(o)
-  const walls = obstacles.splice(n)
-  for (const w of walls) w.top += h
-  streets.registerSite(site, walls)
   return o
 }
 
@@ -243,11 +256,15 @@ export async function places(pace) {
     build(frame(east + 342, south - 1320, 0.817), 'Radisson Blu', hotel),
     build(bridgeSite, 'Լամբադա', bridge),
   ]
-  roomLight(sights[0])
+  const dining = sights[0]
+  if (dining.userData.arrive) dining.userData.finish = () => roomLight(dining)
+  else roomLight(dining)
   let prepareLavash
   return (p, t, lakeSurface) => {
     prepareLavash ??= venuePrep(renderer, camera, scene, sights[0], 195, lakeSurface)
-    prepareLavash(Math.hypot(p.x - lavash.origin.x, p.z - lavash.origin.z))
+    const toLavash = Math.hypot(p.x - lavash.origin.x, p.z - lavash.origin.z)
+    if (toLavash < 400) sights[0].userData.arrive?.()
+    prepareLavash(toLavash)
     courtyard.visible = Math.hypot(p.x - courtyard.position.x, p.z - courtyard.position.z) < 176
     updateUniversity(p)
     updateHotel(p)

@@ -254,3 +254,29 @@ test('When the preparation breaks, the drive, the shadows and the reflections co
   }
   assert.deepEqual(did, ['drive', 'shadows', 'reflections'], 'each of them once')
 })
+
+test('When the preparation breaks, a phone still waits for the turn of each extra', () => {
+  const { renderer, opening, camera, first } = stage(), did = []
+  let turn = 'people'
+  first()
+  renderer.compile = () => { throw Error('lost') }
+  const arrive = {
+    rest: 0, drive() {}, shadows: () => did.push('shadows'), reflections: () => did.push('reflections'),
+    may: (name) => (name === turn ? 'now' : 'later'), done: (name) => name === 'drive' || did.push(name + ' done'),
+  }
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    const walk = () => { for (let i = 0; i < 5; i++) opening.follow(camera, () => null, arrive) }
+    walk()
+    assert.deepEqual(did, [])
+    turn = 'shadows'
+    walk()
+    assert.deepEqual(did, ['shadows', 'shadows done'])
+    turn = 'reflections'
+    walk()
+    assert.deepEqual(did, ['shadows', 'shadows done', 'reflections', 'reflections done'])
+  } finally {
+    console.warn = warn
+  }
+})

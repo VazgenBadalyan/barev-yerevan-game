@@ -106,7 +106,7 @@ import { east, south, streets } from './streets.js'
 import { civic, civicIds } from './civicPlan.js'
 import { elevation } from './elevation.js'
 import { Stone, masonry } from './stonework.js'
-import { box, cyl, orb, solid, label, paintNow, std, PI, TAU } from './engine.js'
+import { box, cyl, orb, solid, label, paintNow, std, PI, TAU, phone, camera } from './engine.js'
 
 const pair = [-1, 1],
   limestone = 0xe7cda9,
@@ -513,8 +513,10 @@ export async function civicBuildings(build, pace) {
     updateShop(p, t)
     summerHall(p)
     aramYards(p)
+    // A phone builds these as they come near, so it doesn't reach further than it can see.
+    const reach = phone ? Math.min(830, camera.far + 110) : 830
     for (const group of sights)
-      group.visible = Math.hypot(p.x - group.position.x, p.z - group.position.z) < 830
+      group.visible = Math.hypot(p.x - group.position.x, p.z - group.position.z) < reach
   }
 }
 

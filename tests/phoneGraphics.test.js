@@ -128,6 +128,106 @@ test('Leaving, or a page that was put aside, is not a phone that gave up', (t) =
   }
 })
 
+test('The next visit stops before the extra that was too much, and the city stays whole', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  // People, shadows, reflections, pictures, and then all of them together.
+  for (const [begun, name, most] of [[1, 'people', 0], [2, 'shadows', 1], [3, 'reflections', 2], [4, 'pictures', 3], [5, 'all', 1]]) {
+    const clock = { now: 1e12 }, start = session(clock), first = start()
+    assert.equal(first.most, Infinity)
+    first.opened()
+    assert.equal(first.extra(), 'none')
+    for (let i = 1; i <= begun; i++) first.begin(i)
+    assert.equal(first.extra(), name)
+    const next = start()
+    assert.deepEqual([next.recovery, next.interrupted, next.most], [false, false, most], name)
+    next.opened()
+    t.mock.timers.tick(firstMinute)
+    // Tomorrow as well, and after a week it gets another chance.
+    const later = start()
+    assert.deepEqual([later.recovery, later.most], [false, most], name)
+    later.win.dispatchEvent(new Event('pagehide'))
+    clock.now += 8 * 24 * 3600e3
+    assert.equal(start().most, Infinity)
+  }
+})
+
+test('A phone that gives up twice gets the lighter city, and never more than it had', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const [begun, most] of [[1, 0], [3, 1]]) {
+    const start = session(), first = start()
+    first.opened()
+    first.begin(begun)
+    const second = start()
+    second.opened()
+    second.begin(5)
+    const third = start()
+    assert.deepEqual([third.recovery, third.interrupted, third.most], [true, false, most])
+    third.opened()
+    third.begin(1)
+    assert.equal(start().interrupted, true)
+  }
+})
+
+test('An extra that comes late is watched for a whole minute too', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session(), first = start()
+  first.opened()
+  t.mock.timers.tick(firstMinute - 1000)
+  first.begin(4)
+  t.mock.timers.tick(firstMinute - 1000)
+  assert.equal(start().most, 3)
+  const calm = session(), one = calm()
+  one.opened()
+  one.begin(4)
+  t.mock.timers.tick(firstMinute)
+  assert.equal(calm().most, Infinity)
+  // In a private tab nothing can be remembered, and nothing breaks.
+  const blocked = watchPhoneStart({ get sessionStorage() { throw Error('Blocked') } })
+  blocked.begin(2)
+  assert.equal(blocked.most, Infinity)
+})
+
+test('An extra that comes after the minute is over is watched as well', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session(), one = start()
+  one.opened()
+  t.mock.timers.tick(firstMinute * 2)
+  one.begin(2)
+  assert.equal(start().most, 1)
+  // A page that is on its way out does not start watching again.
+  const other = session(), two = other()
+  two.opened()
+  two.dropped(false)
+  two.begin(2)
+  const next = other()
+  assert.deepEqual([next.most, next.recovery], [Infinity, false])
+})
+
+test('Graphics that go in front of somebody blame the extra, and those that go in the background nobody', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const reopen = (shown, wait = 0) => {
+    const start = session(), one = start()
+    one.opened()
+    one.begin(2)
+    t.mock.timers.tick(wait)
+    one.dropped(shown)
+    one.win.dispatchEvent(new Event('pagehide'))
+    return start()
+  }
+  assert.deepEqual([reopen(true).most, reopen(true).recovery], [1, false])
+  assert.deepEqual([reopen(false).most, reopen(false).recovery], [Infinity, false])
+  assert.equal(reopen(true, firstMinute).most, Infinity, 'it stood for a minute')
+})
+
+test('What the heavier first version wrote down does not count for this one', () => {
+  const win = new EventTarget(), kept = new Map([['yerevan.lighter.v1', String(1e12 - 1000)]]), data = new Map([['yerevan.opening', 'opened']])
+  win.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => null })
+  win.sessionStorage = { setItem: (k, v) => data.set(k, v), getItem: (k) => data.get(k) ?? null, removeItem: (k) => data.delete(k) }
+  win.localStorage = { setItem: (k, v) => kept.set(k, v), getItem: (k) => kept.get(k) ?? null }
+  const { recovery, interrupted, most } = watchPhoneStart(win, () => 1e12)
+  assert.deepEqual([recovery, interrupted, most], [false, false, Infinity])
+})
+
 // As tools/site.mjs packs it, without a key for the counts and with one.
 const pack = (COUNTING) => buildSync({
   entryPoints: [fileURLToPath(new URL('../web/load.js', import.meta.url))],
@@ -217,6 +317,19 @@ test('Two interrupted launches stop an automatic crash loop and offer a manual r
   assert.equal(retry.win.phoneStart.recovery, true)
   retry.win.phoneStart.clear()
   assert.equal(open().win.phoneStart.recovery, false)
+})
+
+test('Graphics that come back open the city anew every time, those that stay away only once in two minutes', () => {
+  const data = new Map(), { win, page, bar, progress } = loader({ phone: true, data })
+  win.cityStopped(true)
+  win.cityStopped(true)
+  assert.equal(page.reloads, 2)
+  win.cityStopped()
+  assert.equal(page.reloads, 3)
+  win.cityStopped()
+  assert.equal(page.reloads, 3)
+  assert.equal(bar.hidden, true)
+  assert.match(progress.textContent, /stopped drawing/)
 })
 
 test('Startup distinguishes a failed drawing surface, lost WebGL context and a download error', () => {

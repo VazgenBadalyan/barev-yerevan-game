@@ -81,6 +81,9 @@ export function aragatsTrip(options) {
     get canAim() {
       return !!visit?.canAim
     },
+    get home() {
+      return visit?.home ?? null
+    },
     get bare() {
       return !!visit?.bare
     },

@@ -8,7 +8,8 @@ import { FrontNotes } from './frontNotes.js'
 import { moulding, quarry } from './wallTints.js'
 import { elevation } from './elevation.js'
 import * as T from 'three'
-import { PI, box, cyl, decal, mesh, smoothGraphics } from './engine.js'
+import { PI, box, cyl, decal, mesh, smoothGraphics, phone } from './engine.js'
+import { smallNumbers, handOver } from './smallNumbers.js'
 import { angle, cityPoint } from './republicPlan.js'
 
 // Walls, relief bands and windows of a building in one draw call. The kinds of
@@ -99,6 +100,8 @@ export class Stone {
       this.ids = []
       this.colors = []
     }
+    // The page of a phone opens anew when the card loses them, so nobody needs them twice.
+    if (phone) handOver(smallNumbers(geo))
     const part = mesh(geo, this.map, 0, 0, 0, true)
     part.name = name
     if (cells.length) {
@@ -116,7 +119,7 @@ export class Stone {
     for (const [key, data] of Object.entries(part.geometry.attributes)) geo.setAttribute(key, data)
     geo.setIndex(new T.BufferAttribute(cell.list, 1))
     cell.list = null
-    if (again) geo.index.onUpload(letGo)
+    if (again || phone) geo.index.onUpload(letGo)
     geo.boundingBox = new T.Box3(new T.Vector3(...low), new T.Vector3(...high))
     geo.boundingSphere = geo.boundingBox.getBoundingSphere(new T.Sphere())
     const piece = mesh(geo, this.map, 0, 0, 0, true)

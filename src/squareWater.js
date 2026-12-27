@@ -220,6 +220,9 @@ function jets(time) {
   ])
     geo.setAttribute(key, new T.Float32BufferAttribute(data, n))
   geo.boundingSphere = new T.Sphere(new T.Vector3(0, 5, 0), 46)
+  // A jet crossing the camera can wash out the whole walker. Fade the spray
+  // and its core together within the camera boom, using view depth in metres.
+  const nearFade = 'alpha*=smoothstep(.95,4.8,1./gl_FragCoord.w);'
   const m = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -258,6 +261,7 @@ function jets(time) {
        float edge=length(gl_PointCoord-.5)*2.;
        if(edge>1.)discard;
        float alpha=(1.-smoothstep(.18,1.,edge))*(.83-.56*life);
+       ${nearFade}
        gl_FragColor=vec4(light*hue,alpha);
        #include <tonemapping_fragment>
        #include <colorspace_fragment>
@@ -309,6 +313,7 @@ function jets(time) {
       uniform float time;
       void main(){
         float alpha=(1.-smoothstep(.11,1.,abs(v.y)))*(.67-.54*v.x)*(.84+.16*sin(146.*v.x-time*32.));
+        ${nearFade}
         gl_FragColor=vec4(tint,alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

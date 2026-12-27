@@ -189,6 +189,7 @@ import { inside, upstairs } from './home.js'
 import { X, Z, F } from './interior.js'
 import { districtCars } from './eraz.js'
 import { chassis } from './dynamics.js'
+import { walkCamera } from './walkCamera.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { postAt } from './posts.js'
 import { freeSpot, touches } from './roomForCar.js'
@@ -198,6 +199,7 @@ import * as T from 'three'
 import {
   camera,
   phone,
+  extras,
   smoothGraphics,
   vegetation,
   renderer,
@@ -217,6 +219,7 @@ import {
   finer,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
+import { keptSpot } from './sameSpot.js'
 import {
   coversPlayer,
   trimVehicleRigs,
@@ -430,6 +433,7 @@ export function game(world, home) {
     stick = { x: 0, y: 0, run: false },
     pitchSlope = 0,
     driveBoom = 1
+  const onFoot = walkCamera(carDeck, blocked)
   let savedGraphics
   try {
     savedGraphics = localStorage.getItem('yerevan.graphics')
@@ -1605,6 +1609,7 @@ export function game(world, home) {
     park()
     roof = null
     snap = 0
+    onFoot.reset()
     driving = false
     carRadio(null)
     player.group.visible = true
@@ -3734,19 +3739,20 @@ export function game(world, home) {
       }
     }
     if (!driving && inCentre(p.x)) f = Math.min(f, lobbyCamera(p, x, z))
-    // Stop before the camera enters a parked or moving car behind the
-    // player. This is particularly visible at the narrower shop entrances.
-    if (!driving && !roof)
-      for (const v of contacts.cars) {
-        if (Math.abs(v.pos.x - p.x) > h + 3 || Math.abs(v.pos.z - p.z) > h + 3) continue
-        for (let j = 0.16; j <= f + 0.001; j += 0.06) {
-          const height = base + 1.38 + (y - 1.38) * j
-          if (v.pos.y < height && carDeck(v, p.x + x * j, p.z + z * j, 0.19) > height - 0.16) {
-            f = Math.max(0.14, j - 0.085)
-            break
-          }
-        }
+    let showWalker = false
+    if (!driving) {
+      const view = onFoot.step({
+        p, x, z, base, y, limit: f, cars: roof ? [] : contacts.cars, dt,
+        canLift: !roof && !alley && !air && aim < 0.01,
+      })
+      f = view.reach
+      showWalker = view.visible
+      if (view.lift) {
+        // Keep the same point on the walker in frame as the camera rises.
+        tilt -= Math.atan2(y + view.lift - 1.38, h) - Math.atan2(y - 1.38, h)
+        y += view.lift
       }
+    }
     // Retract immediately. Ease back only as the lane clears, keeping
     // the view above the rear window when there is little space behind us.
     if (chase) {
@@ -3782,7 +3788,7 @@ export function game(world, home) {
     )
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    player.obj.visible = f > 0.24 && !(stair && look > 0.68) && !driving
+    player.obj.visible = showWalker && !(stair && look > 0.68)
     if (!driving && dist(p, lavashDoor) < 24 && visit.view(p, yaw, pitch, velocity.length(), t, rear))
       player.obj.visible = false
     if (stair && look > 0) {
@@ -3879,6 +3885,25 @@ export function game(world, home) {
     chime,
     open: (sheet) => showScene('postcard', sheet),
   })
+  const spot = {
+    here() {
+      // On Mount Aragats the player has the mountain's numbers, not the city's.
+      const { x, y, z } = aragats.home ?? p
+      return { x, z, yaw, pitch, y: Math.abs(y - ground(x, z)) > 0.5 ? y : undefined, place: english(el('place')) }
+    },
+    // Shared links can be old or edited. Step to the nearest street when a
+    // building now stands there, and refuse anything outside the city.
+    travel(q) {
+      if (!onMap(q.x, q.z)) return false
+      const road = streets.nearest(q.x, q.z)
+      if (!road || road.d > 400) return false
+      nav.select(null, '')
+      show.active = false
+      const open = !blocked(q.x, q.z, 0.3, ground(q.x, q.z, q.y))
+      centreTravel({ ...q, ...(open ? {} : { x: road.x, z: road.z, y: undefined }), visit: true })
+      return true
+    },
+  }
   const wishes = wishCard({
     hud: el('hud'),
     camera,
@@ -3907,25 +3932,12 @@ export function game(world, home) {
       if (!canTravelHome() || trip.active || line.active || diningCoords(p) || storePoint(p) || air > 0)
         return 'Finish here first, then open your card outside'
     },
-    here() {
-      const level = ground(p.x, p.z)
-      return { x: p.x, z: p.z, yaw, pitch, y: Math.abs(p.y - level) > 0.5 ? p.y : undefined, place: english(el('place')) }
-    },
-    // Shared links can be old or edited. Step to the nearest street when a
-    // building now stands there, and refuse anything outside the city.
-    travel(q) {
-      if (!onMap(q.x, q.z)) return false
-      const road = streets.nearest(q.x, q.z)
-      if (!road || road.d > 400) return false
-      nav.select(null, '')
-      show.active = false
-      const open = !blocked(q.x, q.z, 0.3, ground(q.x, q.z, q.y))
-      centreTravel({ ...q, ...(open ? {} : { x: road.x, z: road.z, y: undefined }), visit: true })
-      return true
-    },
+    ...spot,
   })
   let last = performance.now()
-  const arrival = new URLSearchParams(location.search).get('start')
+  // The page had to start anew, so the walk goes on at the same spot.
+  const back = keptSpot()
+  const arrival = back ? 'back' : new URLSearchParams(location.search).get('start')
   let prepareDrive = !arrival
   let fresh = !arrival && !location.hash
   let begun = null
@@ -3939,6 +3951,8 @@ export function game(world, home) {
     },
     shadows: () => bringUp(shaded),
     reflections: () => bringUp(mirrored),
+    may: extras.may,
+    done: extras.done,
   }
   // After every picture of the city, also from a train or a bike.
   function rounding(dt) {
@@ -3946,7 +3960,8 @@ export function game(world, home) {
     if (!hello.left) opening.follow(camera, firstDrive, arrivals)
   }
   el('changeTime').onclick = () => action('KeyZ')
-  if (arrival === 'homecoming') trip.start()
+  if (back && spot.travel(back)) pageTitle('')
+  else if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
   else if (arrival === 'story') beginStory()
   else if (arrival === 'parliament-walk') {
@@ -4732,5 +4747,7 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
+    spot: spot.here,
+    back: !!back,
   }
 }

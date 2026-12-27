@@ -1,0 +1,24 @@
+// A phone cannot hold the whole city at once. A place far from the start is only
+// an empty group with a name until the player comes near. The code that shows and
+// hides the places stays as it is: showing one for the first time builds it.
+export function whenNear(group, build) {
+  let built = false,
+    shown = false
+  // Somebody who prepares a place in advance can ask for it before it is shown.
+  const arrive = (group.userData.arrive = () => {
+    if (built) return
+    built = true
+    build()
+    group.userData.finish?.()
+  })
+  Object.defineProperty(group, 'visible', {
+    configurable: true,
+    enumerable: true,
+    get: () => shown,
+    set(wanted) {
+      shown = !!wanted
+      if (shown) arrive()
+    },
+  })
+  return group
+}

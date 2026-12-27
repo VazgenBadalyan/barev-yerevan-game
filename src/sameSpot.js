@@ -1,0 +1,20 @@
+// A phone sometimes has to open the city anew in the middle of a walk, see
+// lostPicture.js. The player then goes on where they stood, not from the start.
+const key = 'yerevan.spot',
+  soon = 5 * 60e3
+
+export function keepSpot(spot, page = window, now = Date.now()) {
+  try {
+    page.sessionStorage.setItem(key, JSON.stringify({ ...spot, kept: now }))
+  } catch {}
+}
+export function keptSpot(page = window, now = Date.now()) {
+  try {
+    const spot = JSON.parse(page.sessionStorage.getItem(key))
+    page.sessionStorage.removeItem(key)
+    const age = now - spot.kept
+    return Number.isFinite(spot.x) && Number.isFinite(spot.z) && age >= 0 && age < soon ? spot : null
+  } catch {
+    return null
+  }
+}

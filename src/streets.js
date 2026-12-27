@@ -144,6 +144,7 @@ import { barriers, banks, victory, riverFrame, onVictory, roadLevel } from './go
 import { reachWater, reachBridges, bridgeRails } from './hrazdanReach.js'
 import { monuments, museumHeights, museumStops } from './museumPlan.js'
 import { khanjyan, projects, westWing } from './kentronWorksPlan.js'
+import { gallery, galleryWalls } from './gallerySteps.js'
 import { squarePatio, patioWalls } from './squarePatioPlan.js'
 import { hotelWing } from './kingPapPlan.js'
 import { amiryanWalls } from './amiryanPlan.js'
@@ -944,6 +945,7 @@ export function makeNetwork(data) {
   registerSite(shuka, shukaWalls)
   registerSite(blueSite, blueWalls)
   registerSite(bank, bankWalls)
+  registerSite(gallery, galleryWalls)
   registerSite(squarePatio, patioWalls)
   registerSite(hotelWing, amiryanWalls)
   registerSite(president, hotelObstacles)
@@ -1351,6 +1353,10 @@ export async function loadStreets() {
   window.cityMap = null
   streets = makeNetwork(data)
   streets.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
+  // The streets are made from the raw map, and nobody reads it again except for the
+  // shops and the street furniture, which also asks for the roads and their class.
+  // A phone needs that memory for the walls.
+  for (const part of ['blocks', 'profiles', 'paths', 'parks', 'markings']) delete data[part]
   loadBasin(streets.pool)
   // Somebody who arrives in another part of the city sees those roofs first.
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadRoofs()

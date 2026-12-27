@@ -13,6 +13,7 @@ import { museumFront } from './sightcentreMuseum.js'
 import { museumBanners } from './museumBanners.js'
 import { governmentWing, ministry, ministryCorner, ministryTower, ministryWing } from './sightcentreMinistry.js'
 import { frame } from './sites.js'
+import { entranceSteps } from './gallerySteps.js'
 
 function clockFace() {
   const dial = paint(768, 768, (c) => {
@@ -204,7 +205,7 @@ function postEntrance(f) {
   f.box(metal, 0, 6.64, 0.18, 0.052, 3.46, 0.052)
   for (let i = 0; i < 3; i++)
     f.box([0xcf222d, 0x104591, 0xffac1b][i], 0.15 - i * 0.17, 7.2, 0.22, 0.173, 1.86, 0.062)
-  steps(f, 5.46, 4)
+  steps(f, entranceSteps(5.46, 4))
 }
 // Each bay follows the local tangent of its concave frontage. Keep the
 // central post-office driveway open on both sides of the arch.
@@ -251,15 +252,14 @@ function arcade(b, points, type, decorations) {
       f.box(0x573529, 0, 4.42, 1.05, 6.42, 0.22, 3.18)
       f.box(0xcaa47d, 0, 4.22, 2.56, 6.62, 0.2, 0.22)
       for (const k of [-1, 1]) f.pillar(k * 2.78, 2.36, 0, 4.38, 0.114, 0x72554a)
-      steps(f, 6.8, 5)
+      steps(f, entranceSteps(6.8, 5))
     }
     if (post && j === 1) postEntrance(f)
   }
 }
-function steps(f, width, count) {
-  for (let j = 0; j < count; j++) {
-    const h = 0.148 * (count - j)
-    f.box(j % 2 ? 0x9d8e83 : 0xae9e91, 0, h / 2, j * 0.33 + 0.25, width + j * 0.12, h, 0.43)
+function steps(f, flight) {
+  for (const [j, step] of flight.entries()) {
+    f.box(j % 2 ? 0x9d8e83 : 0xae9e91, 0, step.height / 2, step.z, step.width, step.height, step.depth)
   }
 }
 function gallery(b) {

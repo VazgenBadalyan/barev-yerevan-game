@@ -7,6 +7,7 @@ import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
 import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { atOnce, inTurn } from './extras.js'
 import { halved, lighten } from './lighter.js'
 import { tally } from './counting.js'
 import { pixelRatio } from './frameBudget.js'
@@ -344,6 +345,8 @@ export function arrival(name, use) {
 // What has been unpacked and sent to the graphics card, see unpacked.js.
 const photographs = unpacked({ show: (t) => renderer.initTexture(t) })
 renderer.domElement.addEventListener('webglcontextrestored', () => {
+  // A phone opens the page anew instead, see lostPicture.js.
+  if (phone) return
   photographs.bringBack()
   bringMatterBack()
 })
@@ -385,6 +388,8 @@ function arrived(name, { scene, animations }) {
 // Without graphics there is nothing to prepare, see lostPicture.js.
 export const warmUp = async (thing) => renderer.getContext().isContextLost() || renderer.compileAsync(thing, camera, scene)
 let bringLate = async () => 0
+// Whose turn it is among the things a phone gets after the opening.
+export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce
 // Called once people are in the city.
 export const welcomeLate = () => bringLate()
 export const std = (color, extra = {}) => new T.MeshStandardMaterial({ color, ...extra })
@@ -415,10 +420,13 @@ export async function sharpen() {
       small.splice(0).sort((a, b) => rank(a) - rank(b)),
       {
         read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)),
-        show(t, q) {
-          if (!t.isCompressedTexture) photographs.known(t, () => q.read(q.url))
-          renderer.initTexture(t)
+        // The card has the picture after this, and all textures of a job share it.
+        before(q) {
+          for (const t of q.textures) if (!t.isCompressedTexture) photographs.known(t, () => q.read(q.url))
         },
+        show: (t) => renderer.initTexture(t),
+        // A phone unpacks one at a time and lets it go before the next.
+        ...(phone && { several: 1, apart: 300 }),
       },
     )
   } finally {
@@ -570,7 +578,11 @@ export async function load(progress) {
         const url = blob ? URL.createObjectURL(blob) : path
         try {
           let t = await (blob ? unpacked(name, url) : picture(name, url))
-          if (recovery && name !== 'sky') t.image = await halved(t.image)
+          // Every phone opens with pictures of half the size. The whole ones follow
+          // as the last extra, for phones that can hold them.
+          const whole = t.image
+          if ((recovery || lean) && name !== 'sky') t.image = await halved(whole)
+          const cut = t.image !== whole
           if (textures[name]) {
             textures[name].image = t.image
             // The second try of unpacked() gives a picture that is not turned yet.
@@ -587,6 +599,7 @@ export async function load(progress) {
             t.minFilter = T.LinearFilter
             hangClouds(t)
           }
+          if (lean && cut && !recovery) small.push({ url: path, name, read: (path) => picture(name, path, false), textures: [t] })
           const full = later?.[path.slice(2)]
           if (full) small.push({ url: full, name, read: (path) => picture(name, path, false), textures: [t] })
           step()
