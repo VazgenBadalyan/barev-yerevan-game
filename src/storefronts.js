@@ -84,7 +84,7 @@ export function shopBatches() {
   for (const q of shops) put(q.x, q.z, (sheet) => (q.special ? drawSpecial(sheet.on(q), q, letters.find) : drawFront(sheet.on(q), q, letters.find)))
   for (const t of terraces) put(t.shop.x, t.shop.z, (sheet) => drawTerrace(sheet.on(t.shop, t.base), t))
   for (const s of names) put(s.x, s.z, (sheet) => drawStreetName((site) => sheet.on(site, elevationOf(s)), s, letters.find))
-  return (i, j, group) => {
+  const batch = (i, j, group) => {
     const list = tiles.get(i * 2000 + j)
     if (!list) return
     const sheet = new ShopSheet()
@@ -92,5 +92,7 @@ export function shopBatches() {
     const mesh = sheet.mesh(material, shadow)
     if (mesh) group.add(mesh)
   }
+  // The New Year decorations hang on the same fronts, see winterStreets.js.
+  return Object.assign(batch, { shops })
 }
 const elevationOf = (s) => (s.y ??= elevation(s.x, s.z))

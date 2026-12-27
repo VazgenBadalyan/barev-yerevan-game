@@ -199,7 +199,8 @@ export function swanLake() {
     const d = distance(p, lakeCentre)
     warmVehicles(d, t)
     warmSurface(d)
-    water.visible = d < 131
+    // In winter the pond is a rink, the swans are away. The ice is in winterCity.js.
+    water.visible = d < 131 && !winter.value
     for (const animate of swans) animate(t, water.visible)
   }
   return { water, update }

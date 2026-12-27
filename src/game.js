@@ -163,7 +163,10 @@ import { wading } from './basin.js'
 import { waterSteps } from './wading.js'
 import { drivingLight, trafficLights } from './streetLighting.js'
 import { daylight, evening, show, tickShow, nearSquare } from './squareShow.js'
-import { winter, updateSeason } from './season.js'
+import { changeSeason, onSeason, winter, updateSeason } from './season.js'
+import { iceLevel, settle, spare } from './winterPlan.js'
+import { skating } from './winterPeople.js'
+import { onIce, shore } from './rink.js'
 import { seasonControls } from './seasonControls.js'
 import { snowfall } from './snowfall.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
@@ -570,7 +573,22 @@ export function game(world, home) {
     },
     (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
   )
-  const focus = focusState(),
+  // Skating: how far along the stroke he is and how much of it shows.
+  let gliding = false,
+    glide = 0,
+    stroke = 0
+  spare(p)
+  // When the ice melts nobody is left standing in the pond.
+  onSeason(() => {
+    if (winter.value || driving || !gliding) return
+    p.set(shore.x, 0, shore.z)
+    velocity.set(0, 0, 0)
+  })
+  // Snowballs in winter. What a mission asks to spray still gets water, and on Mount
+  // Aragats it is always summer.
+  const snowballs = () =>
+    winter.value && !aragats.active && !arcade.type && !inAlba(p) && khorovats.phase !== 'flare'
+  const focus = focusState(snowballs),
     showFocus = focusHud()
   let footSpeed = 0,
     footSlope = 0,
@@ -933,7 +951,7 @@ export function game(world, home) {
     if (atChamber(p))
       return (
         (listening ? 'Stop Komitas' : 'Play Komitas') +
-        (chimes.count < 4 ? '  ·  Spray the four jets  ' + chimes.count + '/4' : '')
+        (chimes.count < 4 ? (winter.value ? '  ·  Hit the four jets  ' : '  ·  Spray the four jets  ') + chimes.count + '/4' : '')
       )
     if (atSchool(p) || byMuseum(p)) return listening ? 'Stop the recording' : 'Hear Komitas on piano · 1912'
     return ''
@@ -1471,8 +1489,8 @@ export function game(world, home) {
             ['Evening show at the square', 'Y'],
             ['Fountain panorama on foot', 'Hold O'],
             ['Aim', 'Right mouse / X'],
-            ['Spray water · hold for a stream', 'Click / K'],
-            ['Refill water while aiming', 'R'],
+            [winter.value ? 'Throw snowballs' : 'Spray water · hold for a stream', 'Click / K'],
+            [winter.value ? 'Make snowballs while aiming' : 'Refill water while aiming', 'R'],
             ['Switch shoulder while aiming', 'C'],
             ['Monument drive / Lavash', 'U / L'],
             ['Car radio · next / off', 'N'],
@@ -2420,7 +2438,7 @@ export function game(world, home) {
     if (k === 'KeyR' && !mall.riding) {
       if (visit.retry()) return
       if (focus.aiming) {
-        if (focus.reload()) splashSound('pump')
+        if (focus.reload()) splashSound(focus.snow ? 'pack' : 'pump')
         return
       }
       arcade.finish()
@@ -2553,6 +2571,7 @@ export function game(world, home) {
       join(q, tiers)
     },
   })
+  let festivalWinter = false
   const festival = createVardavar({
     record: (stars) => records.record('vardavar', stars),
     player,
@@ -2560,6 +2579,9 @@ export function game(world, home) {
     held,
     award: money,
     enter(location) {
+      // Vardavar is a summer day, whatever the season outside.
+      festivalWinter ||= !!winter.value
+      changeSeason(p, 0)
       showScene('')
       flameView = null
       nav.select(null, '')
@@ -2571,6 +2593,8 @@ export function game(world, home) {
       input.reset()
       keys.clear()
       previousMode = ''
+      if (festivalWinter) changeSeason(p, 1)
+      festivalWinter = false
       pageTitle()
       mission()
     },
@@ -2610,7 +2634,7 @@ export function game(world, home) {
       const contact = roomContact(x, z, r)
       if (contact != null) return contact
     }
-    if (inCentre(x)) return !!streets.contact(x, z, r, height) || streets.solid(x, z, height)
+    if (inCentre(x)) return !!streets.contact(x, z, r, height, true) || streets.solid(x, z, height, true)
     for (const o of obstacles)
       if (
         !o.carsOnly &&
@@ -2745,7 +2769,8 @@ export function game(world, home) {
       z = steering
         ? -Math.cos(steering.angle) * steering.speed
         : ((Math.sin(yaw) * u - Math.cos(yaw) * v) * speed) / l
-    const traction = steering ? 23 : air ? 2.35 : wet ? 7 : u || v ? 10 : 15
+    gliding = onIce(p)
+    const traction = steering ? 23 : air ? 2.35 : gliding ? (u || v ? 1.7 : 0.75) : wet ? 7 : u || v ? 10 : 15
     velocity.x = damp(velocity.x, x, traction, dt)
     velocity.z = damp(velocity.z, z, traction, dt)
     if (focus.aiming) {
@@ -2847,13 +2872,13 @@ export function game(world, home) {
     }
     footSpeed = actual
     footSlope = slope
-    player.obj.position.y = slope ? 0.148 : 0.007
+    player.obj.position.y = slope ? 0.148 : gliding ? iceLevel : 0.007
     soundscape(
       dt,
-      actual,
+      gliding ? 0 : actual,
       false,
       inCentre(p.x)
-        ? Math.max(waterLevel(p), 1 - dist(p, cityPoint(8, -104)) / 54)
+        ? Math.max(waterLevel(p), winter.value ? 0 : 1 - dist(p, cityPoint(8, -104)) / 54)
         : Math.max(
             0,
             1 - Math.min(Math.hypot(p.x, p.z - 28), Math.hypot(p.x, p.z - 78), Math.abs(p.z + 14)) / 16,
@@ -2892,13 +2917,20 @@ export function game(world, home) {
         penalties.swing,
         Math.sin((PI * compression) / 0.285) ** 2,
       )
+      glide = gliding && !air ? damp(glide, clamp(footSpeed / 2.4, 0, 1), 5, dt) : 0
+      if (gliding && !air) {
+        const before = Math.sin(stroke)
+        stroke += dt * (1.6 + footSpeed * 0.72)
+        skating(player.named, stroke, glide, focus.ready < 0.1 && wave <= 0)
+        if (glide > 0.35 && before * Math.sin(stroke) < 0) splashSound('skate', glide)
+      }
     }
-    const nozzle = contacts.swivel(own, sight, enabled && (focus.active || !!shot))
+    const nozzle = contacts.swivel(own, sight, enabled && (focus.active || !!shot), focus.snow)
     if (shot && sight) {
       const tip = driving ? nozzle : player.tip.getWorldPosition(V())
-      contacts.spray(sight, p, own, tip, shot.precise)
+      contacts.spray(sight, p, own, tip, shot.precise, focus.snow)
       if (targets) arcade.scoreShot(sight.target, t)
-      if (focus.remaining === 0) splashSound('pump')
+      if (focus.remaining === 0) splashSound(focus.snow ? 'pack' : 'pump')
     }
     showFocus(focus, sight, driving ? Math.abs(carSpeed) * 0.14 : footSpeed, enabled, driving)
   }
@@ -4610,6 +4642,7 @@ export function game(world, home) {
     }
     nearbyVegetation(stair)
     updateSeason(p)
+    settle(p)
     if (winter.value)
       snow.update(t, !roomShot && !inside(p) && !shopping() && !diningCoords(p) && !inHall(p) && !inLobby(p))
     headlights(driving ? car : null)
@@ -4731,7 +4764,7 @@ export function game(world, home) {
         (pianoTime && 'piano') ||
         (photo && 'photo mode') ||
         (driving && !cake.active && 'driving') ||
-        (focus.aiming && 'water gun') ||
+        (focus.aiming && (focus.snow ? 'snowballs' : 'water gun')) ||
         (show.active && 'singing fountains'),
     )
   }, 3000)

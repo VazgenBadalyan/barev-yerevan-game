@@ -536,8 +536,8 @@ function guard(net) {
     grid = (net.furnished = new Map())
   const near = (x, z, y) => (grid.get(floor(x / 8) * 65536 + floor(z / 8)) ?? []).filter((b) => y < b.top && y > b.low)
   const inside = (b, x, z) => [(x - b.x) * b.c - (z - b.z) * b.s, (x - b.x) * b.s + (z - b.z) * b.c]
-  net.contact = (x, z, r, y) => {
-    let found = contact(x, z, r, y)
+  net.contact = (x, z, r, y, moving) => {
+    let found = contact(x, z, r, y, moving)
     if (y === undefined) return found
     let best = found ? hypot(found.x, found.z) : r
     for (const b of near(x, z, y)) {
@@ -553,8 +553,8 @@ function guard(net) {
     }
     return found
   }
-  net.solid = (x, z, y) =>
-    solid(x, z, y) ||
+  net.solid = (x, z, y, moving) =>
+    solid(x, z, y, moving) ||
     (y !== undefined &&
       near(x, z, y).some((b) => {
         const [u, v] = inside(b, x, z)

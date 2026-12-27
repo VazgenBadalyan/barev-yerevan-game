@@ -117,6 +117,7 @@ import { furnish, isTaken, livingDoors, livingTrees, pavedByHand, paveLiving, sh
 import { yard, inCourt, neighbourCourt, hill, arcadeBlock, onSteps } from './sites.js'
 import { streetArt } from './streetArt.js'
 import { swanLake } from './swanLake.js'
+import { winterCity } from './winterCity.js'
 import { alley, approaches, forumLamps, lakeLawn, offAlley, parades, wingWalks } from './sightcentreReserve.js'
 import { avenueCoords, northBuildings } from './northPlan.js'
 import { northernFacades } from './northBuildings.js'
@@ -1875,7 +1876,8 @@ export async function centreWorld(pace) {
   await pace(0.92)
   streetArt()
   await pace(0.94)
-  const { update: lake, water: lakeSurface } = swanLake()
+  const { update: lake, water: lakeSurface } = swanLake(),
+    newYear = winterCity()
   await pace(0.96)
   const material = facadeMaterial(),
     roofs = roofCover()
@@ -1982,6 +1984,7 @@ export async function centreWorld(pace) {
     updatePlaces(p, t, lakeSurface)
     water(p, t)
     lake(p, t)
+    newYear(p, t, tiles, retail.shops)
     const nearbySquare = distance(p, centre) < 430
     lights(t, p, nearbySquare)
     if (nearbySquare) details(t)

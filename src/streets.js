@@ -193,7 +193,8 @@ import {
   yard,
 } from './sites.js'
 import { lakeCentre, avenueObstacles, northBuildings, avenueCoords, swanWalk } from './northPlan.js'
-import { treeContact } from './season.js'
+import { treeContact, winter } from './season.js'
+import { board, rinkGate, winterContact } from './winterPlan.js'
 import { basin, facades, abovyanHeights } from './republicPlan.js'
 // Coordinates are in metres, east and south. The detailed street map is
 // separated from the compressed story locations so either can be revisited.
@@ -1151,9 +1152,12 @@ export function makeNetwork(data) {
     }
     if (clear) addTo(features, size, pts, 4, { type: 'driveway', w: Math.min(w * 0.86, 2.81), pts })
   }
-  function contact(x, z, r, y = 0) {
-    const fir = treeContact(x, z, r, y)
+  // moving: the player, a car or something thrown. Only they meet the stalls of the
+  // winter fair and may walk on the ice. Whoever plants trees sees the city as it is.
+  function contact(x, z, r, y = 0, moving = false) {
+    const fir = treeContact(x, z, r, y) || (moving && winterContact(x, z, r, y))
     if (fir) return fir
+    const skating = moving && winter.value
     let found = null,
       best = r * r
     for (const edge of query(walls, x, z, 24)) {
@@ -1161,7 +1165,12 @@ export function makeNetwork(data) {
       if (beneath(edge.site, x, z, y)) continue
       if ((edge.site?.carsOnly && r < 0.63) || (edge.site?.ledge && y > edge.h - 0.37)) continue
       if (edge.garden && r < 0.63 && gardenWalk(x, z) != null) continue
-      if (y > edge.h + (edge.site ? 0 : elevation(x, z)) || (edge.lake && r < 0.63 && swanWalk(x, z) != null))
+      // In winter the fence of the rink stands on the rim of the pond.
+      const top = edge.lake && skating ? board : edge.h
+      if (
+        y > top + (edge.site ? 0 : elevation(x, z)) ||
+        (edge.lake && r < 0.63 && (swanWalk(x, z) != null || (skating && rinkGate(x, z))))
+      )
         continue
       const t = fraction(edge, x, z)
       const dx = x - edge.a.x - edge.dx * t,
@@ -1174,7 +1183,7 @@ export function makeNetwork(data) {
     }
     return found
   }
-  function solid(x, z, y = 0) {
+  function solid(x, z, y = 0, moving = false) {
     return query(buildings, x, z, 32).some(
       (b) =>
         (!b.site ||
@@ -1182,7 +1191,7 @@ export function makeNetwork(data) {
             (!b.site.deck || y > b.h - 3.5) &&
             y < b.h - (b.site.ledge ? 0.37 : 0.04))) &&
         (b.pts !== lovers || gardenWalk(x, z) == null) &&
-        (b.pts !== lake || swanWalk(x, z) == null) &&
+        (b.pts !== lake || (!(moving && winter.value) && swanWalk(x, z) == null)) &&
         insidePolygon(b.pts, x, z) &&
         !b.courts?.some((c) => insidePolygon(c.pts, x, z)),
     )

@@ -149,10 +149,13 @@ export function hero() {
     hips.position.x += 0.011 * Math.sin(t * 0.62) * still * (1 - recorded)
     hips.rotation.set(0, -0.18 * ready, 0)
     spine.rotation.set(0.012 + 0.03 * pace * f + 0.085 * jump + 0.17 * slope, 0, 0.012 * Math.sin(t * 0.62) * still)
-    chest.rotation.set(0.012 * breath, 0.125 * ready, 0.008 * Math.sin(t * 1.6))
+    // To throw, the right shoulder goes back and comes round with the arm.
+    const snow = !!focus?.snow && ready > 0,
+      twist = snow ? (-0.42 + 0.95 * focus.swing) * (1 - focus.lowering) : 0.125
+    chest.rotation.set(0.012 * breath, twist * ready, 0.008 * Math.sin(t * 1.6))
     head.rotation.set(
       -0.015 * Math.sin(t * 2.1) - ready * (tilt * 0.59 + 0.048),
-      0.106 * Math.sin(t * 0.83) * still,
+      0.106 * Math.sin(t * 0.83) * still - (snow ? twist * 0.8 * ready : 0),
       0.011 * Math.cos(t * 1.32),
     )
     for (const [b, k] of [[4, 1], [7, -1]]) {
@@ -162,6 +165,7 @@ export function hero() {
       bones[b + 1].rotation.set(-0.14 - 0.03 * Math.sin(t * 0.9 + k) - 0.75 * jump, 0, 0)
       bones[b + 2].rotation.set(0.04 * Math.sin(t * 1.5), 0, 0.03 * k)
     }
+    if (snow) spine.rotation.x += ready * (0.2 * focus.swing + 0.24 * focus.lowering - 0.05)
     grip(0.06, 0.06)
     const windup = kickPhase < 0.35 ? Math.sin((PI * kickPhase) / 0.35) ** 2 : 0
     const strike = kickPhase > 0.19 ? Math.sin((PI * (kickPhase - 0.19)) / 0.81) ** 2 : 0
@@ -212,14 +216,15 @@ export function hero() {
     }
     if (recorded) grip(mix(0.12, 0.62, pace * weight), mix(0.12, 0.62, pace * weight))
     const greeting = greet(dt, wave && ready < 0.25, ready)
-    if (greeting || ready) grip(mix(0.06, 0.85, ready), mix(mix(0.06, -0.28, greeting), 0.85, ready))
+    if (greeting || ready) grip(mix(0.06, 0.85, ready), mix(mix(0.06, -0.28, greeting), snow ? 0.42 : 0.85, ready))
     expression.set(
       1 - fade(Math.abs((t % 3.83) - 2.6), 0.014, 0.105),
       0,
       -0.25 * Math.sin(t * 1.29) * still,
       0.095 + greeting * 0.83,
     )
-    rig.pose(ready, tilt, focus?.kick || 0, focus?.lowering || 0, focus?.shoulder ?? 1)
+    if (focus?.snow) rig.toss(ready, tilt, focus.swing, focus.lowering, focus.since > 0.24)
+    else rig.pose(ready, tilt, focus?.kick || 0, focus?.lowering || 0, focus?.shoulder ?? 1)
     root.position.y =
       root.scale.y * mix(mix(clamp(step.lift + step.sole - floor, tall - 0.11, tall - 0.004), tall - 0.05, jump) +
         0.003 * breath * still, motion.height(), recorded)
@@ -240,6 +245,7 @@ export function hero() {
     group,
     obj,
     bones,
+    named,
     expression,
     pos: group.position,
     move,

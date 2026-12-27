@@ -1,3 +1,4 @@
+import { winter } from './season.js'
 import { mirrorReach } from './mirrorReach.js'
 import { phoneMirror, reflectedScenery } from './phoneScenery.js'
 import { reflectionWindow } from './reflectionWindow.js'
@@ -337,8 +338,9 @@ export function squareWater() {
   return (p, t) => {
     const d = Math.hypot(centre.x - p.x, centre.z - p.z)
     warm(d, t)
-    mirror.visible = d < 222
-    spray.visible = d < 250
+    // In winter the basin is dry and full of decorations, see winterPlan.js.
+    mirror.visible = d < 222 && !winter.value
+    spray.visible = d < 250 && !winter.value
     time.value = t
     glow(t, spray.visible)
     spray.material.uniforms.resolution.value = renderer.domElement.height

@@ -1,4 +1,4 @@
-import { changeSeason, winter } from './season.js'
+import { changeSeason, onSeason, winter } from './season.js'
 import './seasonControls.css'
 
 // A single tap in the city. In the menu, choosing the current season again
@@ -17,10 +17,8 @@ export function seasonControls(quick, position, icon) {
     quick.setAttribute('aria-label', quick.title)
   }
 
-  quick.onclick = () => {
-    changeSeason(position())
-    refresh()
-  }
+  quick.onclick = () => changeSeason(position())
+  onSeason(refresh)
   refresh()
 
   return function pauseSeasons(panel) {
@@ -33,7 +31,6 @@ export function seasonControls(quick, position, icon) {
       button.setAttribute('aria-pressed', value === winter.value)
       button.onclick = () => {
         changeSeason(position(), value)
-        refresh()
         for (const other of group.children) other.setAttribute('aria-pressed', other === button)
       }
       group.append(button)

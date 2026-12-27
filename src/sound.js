@@ -915,6 +915,14 @@ export function lakeInterlude(lesson = false) {
 }
 
 // Vardavar's hiss, glugs and the courtyard warning share the city mixer.
+// Snow and ice have no drops: one short breath of noise. From, to in hertz, seconds,
+// loudness, sharpness.
+const dry = {
+  throw: [520, 1250, 0.17, 0.24, 1.1],
+  puff: [1500, 260, 0.2, 0.62, 0.6],
+  pack: [2100, 900, 0.24, 0.13, 0.8],
+  skate: [3100, 5200, 0.3, 0.05, 0.9],
+}
 export function splashSound(kind, n = 1) {
   if (!ctx || !enabled || menuOpen) return
   if (kind === 'bell') {
@@ -924,6 +932,24 @@ export function splashSound(kind, n = 1) {
   }
   if (kind === 'pump') {
     for (let j = 0; j < 3; j++) tone(194 + j * 52, 0.115, 0.12, 'sine', j * 0.063, 435 + j * 144)
+    return
+  }
+  if (kind in dry) {
+    const [from, to, lasts, loud, q] = dry[kind]
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      g = ctx.createGain(),
+      now = ctx.currentTime
+    source.buffer = noiseBuf
+    filter.type = 'bandpass'
+    filter.Q.value = q
+    filter.frequency.setValueAtTime(from, now)
+    filter.frequency.exponentialRampToValueAtTime(to, now + lasts)
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(loud * (0.5 + n), now + lasts * 0.16)
+    g.gain.exponentialRampToValueAtTime(0.001, now + lasts)
+    source.connect(filter).connect(g).connect(master)
+    source.start(now, Math.random() * 1.8, lasts)
     return
   }
   const jet = kind === 'jet',

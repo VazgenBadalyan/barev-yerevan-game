@@ -1,12 +1,14 @@
 import { garden, pools } from './shahumyanPlan.js'
 import { cityPoint } from './republicPlan.js'
 import { museumTread } from './sightcentreSteps.js'
+import { winter } from './season.js'
 
 // One surveyed outline drives the rendered coping, tyre contacts and wading.
 // Return undefined outside the approach. The short bevel lets a foot climb
 // the kerb and the car's four suspension contacts ride over it independently.
 const island = cityPoint(9.5, -118.56)
 export const surface = 0.244
+export const poolSnow = 0.31
 export function basinProfile(pool) {
   const xs = pool.map((q) => q.x),
     zs = pool.map((q) => q.z)
@@ -45,13 +47,18 @@ function gardenFloor(x, z) {
   const p = garden.local(x, z)
   for (const q of pools) {
     const edge = Math.max(Math.abs(p.x - q.x) - q.w / 2, Math.abs(p.z - q.z) - q.d / 2)
-    if (edge < 0.64) return 0.384 * Math.max(0, Math.min(1, (0.75 - Math.abs(edge + 0.11)) / 0.62))
+    if (edge >= 0.64) continue
+    const h = 0.384 * Math.max(0, Math.min(1, (0.75 - Math.abs(edge + 0.11)) / 0.62))
+    // In winter the dry pools are filled with snow up to the line of the water.
+    return winter.value && edge < -0.11 ? Math.max(h, poolSnow) : h
   }
 }
 export function basinFloor(x, z) {
   return squareFloor(x, z) ?? gardenFloor(x, z) ?? museumTread(x, z)
 }
 export function waterSurface(x, z) {
+  // The fountains are switched off for the winter.
+  if (winter.value) return null
   const h = squareFloor(x, z)
   if (h !== undefined) return h < surface ? surface : null
   return gardenFloor(x, z) < 0.302 ? 0.302 : null

@@ -17,9 +17,14 @@ export const skirt = 8.6
 export const crown = 32
 export const treeActive = { value: winter.value }
 
+// The fair, the rink and the figures ask to be told, see winterPlan.js.
+const listeners = []
+export const onSeason = (f) => listeners.push(f)
+
 export function changeSeason(p, selected = 1 - winter.value) {
   if (selected === winter.value) return
   winter.value = selected
+  for (const f of listeners) f(p)
   // Switching while standing or parked on the oval must leave a way out.
   treeActive.value = winter.value && !atBase(p) ? 1 : 0
   try {

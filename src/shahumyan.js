@@ -20,6 +20,7 @@ import { Stone, masonry } from './stonework.js'
 import { sculptor } from './mashtotsMonument.js'
 import { keys } from './groundCover.js'
 import { evening } from './squareShow.js'
+import { winter } from './season.js'
 import { frame } from './sites.js'
 import { garden, pools, treesAlong, flame } from './shahumyanPlan.js'
 const basalt = 0x645858,
@@ -160,7 +161,10 @@ function sprays(clock) {
     drops = [],
     verts = [],
     stems = [],
-    phases = []
+    phases = [],
+    // Everything that is water. In winter the pools are dry.
+    wet = new T.Group()
+  scene.add(wet)
   for (const { x, z, w, d, rows } of pools) {
     box(basalt, x, 0.107, z, w, 0.277, d)
     box(0x397478, x, 0.263, z, w - 0.309, 0.062, d - 0.312)
@@ -183,7 +187,7 @@ function sprays(clock) {
  #include <colorspace_fragment>
  }`,
     })
-    mesh(new T.PlaneGeometry(w - 0.385, d - 0.386), m, x, 0.302, z, false).rotation.x = -PI / 2
+    mesh(new T.PlaneGeometry(w - 0.385, d - 0.386), m, x, 0.302, z, false, wet).rotation.x = -PI / 2
     if (!rows) continue
     for (let i = 0; i < rows; i++)
       for (let j = -5; j <= 5; j++) {
@@ -233,7 +237,7 @@ function sprays(clock) {
   const lines = new T.BufferGeometry()
   lines.setAttribute('position', new T.Float32BufferAttribute(stems, 3))
   lines.setAttribute('phase', new T.Float32BufferAttribute(phases, 2))
-  scene.add(
+  wet.add(
     new T.LineSegments(
       lines,
       new T.ShaderMaterial({
@@ -259,7 +263,8 @@ function sprays(clock) {
   )
   const jets = new T.Points(g, m)
   jets.onBeforeRender = (renderer) => (m.uniforms.res.value = renderer.domElement.height)
-  scene.add(jets)
+  wet.add(jets)
+  return wet
 }
 export function shahumyan(build) {
   const clock = { value: 0 }
@@ -269,9 +274,10 @@ export function shahumyan(build) {
     monument,
   )
   const lights = []
+  let wet
   const lane = build(garden, 'Շահումյանի պուրակ', () => {
     gardenSeats()
-    sprays(clock)
+    wet = sprays(clock)
     const { x, z } = flame
     cyl(basalt, x, 0.185, z, 1.744, 0.443)
     cyl(iron, x, 0.434, z, 1.423, 0.274)
@@ -290,7 +296,7 @@ export function shahumyan(build) {
     }
   })
   const effects = new Map()
-  for (const part of lane.children) {
+  for (const part of [...lane.children, ...wet.children]) {
     const m = part.material
     if (m?.isShaderMaterial || m?.isMeshBasicMaterial) effects.set(m.vertexShader || m.type, part)
   }
@@ -299,6 +305,7 @@ export function shahumyan(build) {
     statue.visible = Math.hypot(p.x - garden.origin.x, p.z - garden.origin.z) < 401
     lane.visible = Math.hypot(p.x + 6360, p.z - 3920) < 446
     if (!lane.visible) return
+    wet.visible = !winter.value
     clock.value = t
     lights.forEach((q, i) => {
       q.scale.y = 0.66 + Math.sin(t * 13.4 + i * 6.91) * 0.25 + 0.27 * Math.sin(11 * i + t * 6.1)

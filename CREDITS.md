@@ -568,6 +568,10 @@ More photographs were looked at for lamps, benches, trees, bridges, monuments an
 
 <!-- end of photo list -->
 
+## New Year decorations
+
+The fairs, the ice rink, the lights and the decorated shops are original geometry, and every board, flake and wreath is drawn in code. Where they stand follows news and guides: [Mir 24](https://am.mir24.tv/news/16694600) for Republic Square, [Armenian Public Radio](https://armradio.am/) and [Travel Armenia](https://travel-armenia.org/) for the fair at Shahumyan Park, [Golos Armenii](https://golosarmenii.am/) for the rink on Swan Lake, [Yeremyan Projects](https://www.yeremyanprojects.com/) for Seasons Park, and [168.am](https://168.am/2026/11/28/2524717.html) and [Visit Yerevan](https://visityerevan.am/) for the streets. Their looks follow photographs, which are not bundled, among them [the fair of 2020](https://commons.wikimedia.org/wiki/File:Christmas_Market,_Yerevan_2020.jpg). The exact place of each stall and figure, and which shop is decorated how, are estimates.
+
 ## Mount Aragats
 
 The lake, track, summits and building outlines in `public/map/aragats.json` are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Heights use [Mapzen elevation tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (Skadi). SRTM data courtesy of the U.S. Geological Survey. `tools/aragats.mjs` builds the file. The game shapes the shore, the building plots and the southern summit by hand.

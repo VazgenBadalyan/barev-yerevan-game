@@ -1,4 +1,5 @@
 import { skyUniforms } from './air.js'
+import { winter } from './season.js'
 
 // Rivers and lakes that lie in the ground of the map. The canvas of a tile
 // paints them in a blue that nothing else has, its red says how close the bank
@@ -40,7 +41,7 @@ export function paintWater(c, pts) {
 
 // Needs groundNoise. "p" is a place in metres, "deep" runs from 0 at the bank to 1.
 export const waterGLSL = `
- uniform float waterTime;
+ uniform float waterTime, frost;
  uniform vec3 skyZenith, skyMiddle, airHaze;
  float waterShare=0.;
  vec3 waterLooks=vec3(0.,1.,0.);
@@ -78,6 +79,15 @@ export const waterGLSL = `
    color=mix(color,vec3(.112,.103,.091)*(.62+.5*sand.r*near+.7*smoothstep(0.,.3,rough)),top);
    color=mix(color,vec3(.60,.63,.60),waterFoam*.8);
    waterFoam=max(waterFoam,top);
+   // In winter a pool in a park is ice with snow on it. A wide lake freezes only
+   // along the bank, and the river never does.
+   float ice=frost*calm*(1.-smoothstep(.70,.80,deep+.16*(luck-.5)));
+   if(ice>0.){
+     float drift=smoothstep(.38,.60,texture2D(groundNoise,p*.047).a*.65+sand.b*.35);
+     color=mix(color,mix(vec3(.34,.45,.55),vec3(.64,.74,.86),drift)*(.86+.24*pebbles.b),ice);
+     waterLooks=normalize(mix(waterLooks,vec3(0.,1.,0.),ice));
+     waterFoam=max(waterFoam,ice*mix(.72,1.,drift));
+   }
    return color;
  }
  // What the water mirrors. Low down that is the dark bank with its trees, on a
@@ -95,7 +105,7 @@ export const waterGLSL = `
 `
 export function bindWater(s) {
   const { skyZenith, skyMiddle, airHaze } = skyUniforms
-  Object.assign(s.uniforms, { waterTime, skyZenith, skyMiddle, airHaze })
+  Object.assign(s.uniforms, { waterTime, skyZenith, skyMiddle, airHaze, frost: winter })
 }
 // Smooth and mirroring where the surface is water. For a standard material.
 export function shineWater(s) {

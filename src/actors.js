@@ -65,6 +65,9 @@ import { parkedAlongKerbs } from './carPark.js'
 import { east, south, inCentre, streets } from './streets.js'
 import { drenched, splashed } from './splashed.js'
 import { resident, residentWhenSeen } from './residents.js'
+import { winter } from './season.js'
+import { fairPeople, oval, skaterLine, skaters } from './winterPeople.js'
+import { iceLevel } from './winterPlan.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
 import { paint, models, camera, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
@@ -112,9 +115,10 @@ export const kentronTalks = [
 ]
 export function population() {
   const crowd = []
-  const { lines, splash, pursue } = splashed()
-  function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit) {
-    const body = phone ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
+  const { lines, splash, pursue } = splashed(true)
+  // late: made when first seen, also on a computer.
+  function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit, late = phone) {
+    const body = late ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
     body.pos.copy(point(x, z))
     body.group.rotation.y = heading
     crowd.push({
@@ -527,6 +531,24 @@ export function population() {
   const passage = pavement()
   const populate = passersby(crowd.slice(start))
   neighbours.forEach((a, n) => marketPerson(a, n + marketWalks.length, true))
+  // Only in winter: the fairs and the rink.
+  for (const [n, q] of fairPeople.entries()) {
+    add(q.i, q.x, q.z, q.x, q.z, 0, q.yaw, undefined, undefined, true)
+    const person = crowd.at(-1)
+    localRole(person, q.role, n)
+    person.season = true
+    person.body.group.userData.marketLine = q.line
+  }
+  const rink = []
+  for (const q of skaters) {
+    const at = oval(q.k, q.angle)
+    add(q.i, at.x, at.z, at.x, at.z, q.speed, at.yaw, undefined, undefined, true)
+    const person = crowd.at(-1)
+    localRole(person, 'skate', q.k)
+    Object.assign(person, { season: true, glide: { ...q }, pace: q.speed })
+    person.body.group.userData.marketLine = skaterLine(q.k)
+    rink.push(person)
+  }
   return {
     crowd,
     welcome,
@@ -580,12 +602,16 @@ export function population() {
       for (const person of crowd) {
         const { body, start, end, speed } = person
         let away = dist(body.pos, p)
-        const range = person.dinner ? 44 : person.extra ? 49 : 101
+        const range = person.dinner ? 44 : person.extra ? 49 : person.season ? (person.glide ? 90 : 58) : 101
         person.inactive = person.dinner
           ? (!body.terrace.table.current && evening.value < person.dinner) || away > range
           : body.counter
             ? away >= range || counterClosed(body, daylight.index)
-            : person.extra && (daylight.index === 3 || (daylight.index === 0 && person.index % 3 === 0))
+            : person.season
+              ? !winter.value
+              : // Vardavar is in July. In winter the basin beside Lilit is dry.
+                (person === welcome.host && !!winter.value) ||
+                (person.extra && (daylight.index === 3 || (daylight.index === 0 && person.index % 3 === 0)))
         body.group.visible = away < range && !person.inactive
         // Farther off the dark spot under the feet is all one sees of a shadow.
         if (body.figure) body.figure.castShadow = away < 52
@@ -594,7 +620,7 @@ export function population() {
           body.portrait(person.detailed || !!body.group.userData.talking, body.group.visible && away < 35)
         }
         if (person.chase && !person.hit && pursue(person, dt, p, floorAt, toss, interrupt)) continue
-        if ((person.extra || person.dinner || body.counter) && !body.group.visible && !person.hit) continue
+        if ((person.extra || person.dinner || body.counter || person.season) && !body.group.visible && !person.hit) continue
         if (person === welcome.host) welcome.bucket.visible = !person.hit
         if (person.hit) continue
         let target = person.toEnd ? end : start,
@@ -620,6 +646,22 @@ export function population() {
         ) {
           angle = Math.atan2(p.x - body.pos.x, p.z - body.pos.z)
           go = 0
+        } else if (person.glide) {
+          // Round the ice. Whoever comes up behind somebody waits a moment.
+          const g = person.glide,
+            here = oval(g.k, g.angle)
+          const ahead = (p.x - body.pos.x) * Math.sin(here.yaw) + (p.z - body.pos.z) * Math.cos(here.yaw)
+          const near = rink.some((q) => {
+            if (q === person || (q.glide.k - g.k) % 4) return false
+            const x = q.body.pos.x - body.pos.x,
+              z = q.body.pos.z - body.pos.z
+            return Math.hypot(x, z) < 2.1 && x * Math.sin(here.yaw) + z * Math.cos(here.yaw) > 0
+          })
+          go = damp(person.pace || 0, near || (away < 2.6 && ahead > 0) ? 0.25 : speed, 1.8, dt)
+          g.angle += go * here.rate * dt
+          const next = oval(g.k, g.angle)
+          body.pos.set(next.x, iceLevel, next.z)
+          angle = next.yaw
         } else if (speed > 0) {
           if (len < 0.25) {
             person.toEnd = !person.toEnd
@@ -668,7 +710,7 @@ export function population() {
         if (away < 102 && person.elapsed > (away < 30 ? 0 : 0.07)) {
           body.move(
             person.elapsed,
-            go,
+            person.glide ? 0 : go,
             0,
             false,
             (person.stair && body.pos.y > 0) ||

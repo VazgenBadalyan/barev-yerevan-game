@@ -10,7 +10,10 @@ import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, std } from '.
 import { ground, tyreSurface } from './terrain.js'
 import { propel, stepCount, suspension } from './dynamics.js'
 import { dist, delta } from './actors.js'
-import { waterFX, blaster } from './waterKit.js'
+import { blaster } from './waterKit.js'
+import { lob, thrownFX } from './snowballs.js'
+import { treeContact, winter } from './season.js'
+import { winterContact } from './winterPlan.js'
 import { actionSound, impact, splashSound } from './sound.js'
 import { parks } from './city.js'
 import { postAt } from './posts.js'
@@ -88,7 +91,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   const cars = garage.concat(fleet.map((v) => v.car))
   const props = new Set()
   const { effect, spark, tick: tickSparks } = sparks(scene)
-  const water = waterFX(scene)
+  const water = thrownFX(scene)
   // One removable sprayer for the current car. Its swivel and nozzle
   // follow the roof when the suspension pitches or the car takes a jump.
   const mount = new T.Group()
@@ -99,8 +102,11 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   mesh(new T.CylinderGeometry(0.113, 0.181, 0.287, 12), std(0x116f94), 0, -0.19, 0, true, mount)
   mesh(new T.CylinderGeometry(0.196, 0.202, 0.053, 16), std(0xffc824), 0, -0.285, 0, true, mount)
   const socket = (own) => own.group.localToWorld(V(-0.21, own.roof * own.obj.scale.y + 0.201, 0.26))
-  function swivel(own, sight, enabled) {
-    mount.visible = !!own && enabled
+  // In winter the driver throws from the window, over the roof.
+  const window = (own) => own.group.localToWorld(V(0.66, own.roof * own.obj.scale.y + 0.06, 0.2))
+  function swivel(own, sight, enabled, snow = false) {
+    mount.visible = !!own && enabled && !snow
+    if (own && enabled && snow) return window(own)
     if (!mount.visible) return null
     mount.position.copy(socket(own))
     if (sight) pump.lookAt(sight.point)
@@ -166,7 +172,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     const y = ground(x, z, p.y)
     if (
       onMap(x, z, 0.18) &&
-      (!inCentre(x) || !streets.contact(x, z, 0.2, y)) &&
+      (!inCentre(x) || !streets.contact(x, z, 0.2, y, true)) &&
       Math.abs(y - ground(p.x, p.z, p.y)) < 0.55 &&
       !obstacles.some((o) => !o.down && near(x, z, o, 0.19) && overlapsHeight(o, y))
     )
@@ -195,7 +201,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         Z = z + dir.z * s
       return (
         !onMap(X, Z, 0.9) ||
-        (inCentre(X) && streets.contact(X, Z, 0.9, p.y)) ||
+        (inCentre(X) && streets.contact(X, Z, 0.9, p.y, true)) ||
         obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, ground(X, Z, p.y)))
       )
     })
@@ -278,7 +284,11 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     for (let d = 0.24; d < best; d += 0.29) {
       ray.at(d, point)
       const waterLine = point.y < 0.38 ? waterSurface(point.x, point.z) : null
-      if (point.y < (waterLine ?? ground(point.x, point.z, point.y) + 0.05)) {
+      if (
+        point.y < (waterLine ?? ground(point.x, point.z, point.y) + 0.05) ||
+        (winter.value &&
+          (treeContact(point.x, point.z, 0.03, point.y) || winterContact(point.x, point.z, 0.03, point.y)))
+      ) {
         best = d
         obstacle = vehicle = victim = null
         break
@@ -365,13 +375,13 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   }
 
   // A water jet never enters the car or pedestrian collision solver.
-  function spray(result, p, own, tip, precise) {
+  function spray(result, p, own, tip, precise, snow = false) {
     const { point, victim, vehicle, obstacle, hit, target } = result
     const start = tip
     const distance = start.distanceTo(point)
-    const { duration, high } = jet(distance)
-    splashSound('jet', 0)
-    water.arc(
+    const { duration, high } = (snow ? lob : jet)(distance)
+    splashSound(snow ? 'throw' : 'jet', 0)
+    water[snow ? 'snow' : 'arc'](
       start,
       point,
       0.84,
@@ -380,7 +390,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       0,
       () => {
         if (!hit || p.distanceTo(point) > 35) return false
-        splashSound('splash', victim || target ? 0.36 : 0.17)
+        splashSound(snow ? 'puff' : 'splash', victim || target ? 0.36 : 0.17)
         if (result.note) onNote?.(result.note.i)
         if (result.coals) onCoals?.()
         if (result.duck) onDuck?.(result.duck.i)
@@ -389,6 +399,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         if (victim && !victim.hit && !victim.inactive && !victim.chase && !victim.wet && dist(victim.body.pos, point) < 1.5) {
           onSplash(victim, p, !!own)
         }
+        if (!victim && !vehicle && !target) return 'still'
       },
       p,
     )
@@ -401,8 +412,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     const dir = reply.clone().sub(hand).normalize()
     const path = trace(hand, dir, hand.distanceTo(reply), null, body)
     const end = path.hit ? path.point : reply
-    water.arc(hand, end, 0.76, 0.38, 0.68, 0, () => {
-      if (dist(end, p) < 1.24 && Math.abs(end.y - p.y) < 2.1) splashSound('splash', 0.47)
+    const snow = !!winter.value
+    water[snow ? 'snow' : 'arc'](hand, end, 0.76, 0.38, 0.68, 0, () => {
+      if (dist(end, p) < 1.24 && Math.abs(end.y - p.y) < 2.1) splashSound(snow ? 'puff' : 'splash', 0.47)
     })
   }
 
@@ -439,7 +451,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           if (!normal.lengthSq()) normal = motion.clone().negate()
         }
         if (inCentre(X)) {
-          const wall = streets.contact(X, Z, radius, Y)
+          const wall = streets.contact(X, Z, radius, Y, true)
           if (wall && wall.x * (X - ox) + wall.z * (Z - oz) < 0) normal = V(wall.x, 0, wall.z).normalize()
           // Trees and lamp posts are as hard as walls.
           const post = !normal && postAt(X, Z, radius, Y)
