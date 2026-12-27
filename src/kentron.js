@@ -53,6 +53,8 @@ import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
 import { mastOf, signalHeads } from './signalHeads.js'
 import { signalPosts, walkPosts, walkSignals } from './walkSignals.js'
+import { standing } from './standing.js'
+import { carWall } from './carWalls.js'
 import { fallenLeaves } from './fallenLeaves.js'
 import { pigeons } from './pigeons.js'
 import { litterBins } from './litterBins.js'
@@ -1304,6 +1306,11 @@ function boxes(group, list, absolute = false, material = mat.plain) {
   }
   batch.castShadow = batch.receiveShadow = true
   group.add(batch)
+  // Cars stop at these, see create() and standing.js.
+  if (!absolute) {
+    batch.userData.stopsCars = true
+    ;(group.userData.boxes ??= []).push(list)
+  }
   return batch
 }
 
@@ -1963,6 +1970,9 @@ export async function centreWorld(pace) {
     retail(i, j, group)
     const lamps = []
     const { wood, heads, things, wires } = treesAndLights(i, j, group, lamps)
+    // Trunks and lamp posts stop people too, so they are in posts.js.
+    carWall.bring(i * 2000 + j, standing((group.userData.boxes ?? []).flat(), elevation))
+    delete group.userData.boxes
     ground.userData.dress(wood)
     riverBanks(group, items, i, j, streets)
     const { plan } = yardLife(i, j, group, wood, lamps.concat(things))
@@ -1977,6 +1987,7 @@ export async function centreWorld(pace) {
   }
   const create = builder(({ i, j, remote }) => building(i, j, remote))
   function dispose(slot) {
+    carWall.take(slot.i * 2000 + slot.j)
     lightsChanged()
     perf.changed()
     tileStands(slot.i, slot.j, false)

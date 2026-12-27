@@ -4,13 +4,14 @@ import { elevation } from './elevation.js'
 // Rows on mapped parking strips 1571055410, 531775885 and 1393672097.
 // End the uphill row where the strip tapers into the road. Bay boundaries
 // and parked models are scenery choices, not surveyed vehicle positions.
+// A lamp stands in the last bay of the first row and in the fourth of the third.
 export const eminRows = [
   {
     site: frame(-6562.3, 1908.83, -0.033),
     width: 6.45,
     count: 6,
     cross: false,
-    models: [1, 4, null, null, 3, 2],
+    models: [1, 4, null, 2, 3, null],
   },
   {
     site: frame(-6568.42, 1874.33, 0.514),
@@ -24,7 +25,7 @@ export const eminRows = [
     width: 6.44,
     count: 8,
     cross: false,
-    models: [2, 4, null, 1, 3, 5, null, 1],
+    models: [2, 4, 1, null, 3, 5, null, 1],
   },
 ]
 export const eminCars = []

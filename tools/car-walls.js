@@ -124,8 +124,9 @@ function things(root) {
   root.updateMatrixWorld(true)
   const walk = (o) => {
     if (skip.has(o) || o.isBone || passing.test(name(o))) return
-    // The boxes that ask the graphics card what is hidden are never drawn.
-    if (o.isMesh && !o.isSkinnedMesh && [o.material].flat()[0].colorWrite !== false) {
+    // The boxes that ask the graphics card what is hidden are never drawn. Traffic lights,
+    // bins and the like stop cars by themselves, see src/standing.js.
+    if (o.isMesh && !o.isSkinnedMesh && !o.userData.stopsCars && [o.material].flat()[0].colorWrite !== false) {
       if (o.isInstancedMesh && /Box|Cylinder/.test(o.geometry.type)) {
         // Most of them are a metre wide and get their size from the matrix. Some do not.
         const { width, height, depth, radiusTop, radiusBottom } = o.geometry.parameters, round = 2 * Math.max(radiusTop, radiusBottom)
