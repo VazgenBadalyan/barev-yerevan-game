@@ -22,6 +22,7 @@ import { names } from './aragatsStation.js'
 import { aragatsPeople, musheghLines } from './aragatsPeople.js'
 import { drive as wayUp, follow, heightAt, pace, stops } from './aragatsRoad.js'
 import { free } from './aragatsFree.js'
+import { prepare } from './prepare.js'
 import { fromAragats, toAragats } from './aragatsSpot.js'
 import { aragatsDots } from './cityCards.js'
 
@@ -156,13 +157,13 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
         if (!cab) {
           cab = vehicle(1, 0, 0, 0, 0xf4f1e6, true)
           cab.group.removeFromParent()
-          cab.detail(0)
         }
+        await step(cab.whole())
         // Everything up here stands. A phone lets go of Yerevan now, before the graphics
         // card gets the mountain too. If anything went wrong until here, you just go back.
         await step(makeRoom([world.scene, car.group, cab.group]))
         // People further up the track are prepared now, not when you first meet them.
-        if (!renderer.getContext().isContextLost()) await (compiling = renderer.compileAsync(world.scene, camera))
+        if (!renderer.getContext().isContextLost()) await (compiling = prepare(renderer, world.scene, camera))
       }
     } catch (error) {
       if (state !== 'loading') return

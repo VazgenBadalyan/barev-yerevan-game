@@ -867,6 +867,15 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       if(marked)obj.add(marked)
       this.lights(lit, this.braking)
     },
+    // Resolves once the close view is on the car, or at once while its model is still on
+    // the way. So whoever clears up the city sees what the two share: all cars have the
+    // same glass, all taxis the same sign.
+    async whole() {
+      this.detail(0)
+      if (!coming) return
+      await coming
+      this.detail(0)
+    },
     beacon(on, time) {
       marked?.userData.beacon?.(on,time)
     },

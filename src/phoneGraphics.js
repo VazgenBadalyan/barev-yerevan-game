@@ -6,6 +6,22 @@ export function isPhone(screen, coarse, touchPoints) {
   return (coarse || touchPoints > 0) && Math.min(screen.width, screen.height) < 600
 }
 
+// An iPad says it is a Mac, but no Mac has a touch screen. An iPhone that unfolds
+// can be as large as one. Laptops with a touch screen stay computers, and so do the
+// larger Android tablets.
+export function isIpad(navigator) {
+  return navigator.maxTouchPoints > 1 && /iPad|iPhone|Macintosh/.test(navigator.userAgent)
+}
+
+// "phone" is the small city, and the watch over how it opens. An iPad closes a page
+// that takes too much memory just as a phone does, so it gets both. "tablet" is
+// where it differs: it is fast enough for more pictures a second, and sharper ones.
+export function whichDevice(screen, coarse, navigator) {
+  const small = isPhone(screen, coarse, navigator.maxTouchPoints)
+  const tablet = !small && isIpad(navigator)
+  return { phone: small || tablet, tablet }
+}
+
 // Paint in the original coordinate space. Keep small lettering legible while
 // limiting both sides of the long shared street-sign atlas and its total area.
 export function paintSize(w, h, phone, recovery, maxSide) {

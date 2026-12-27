@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildSync } from 'esbuild'
 import test from 'node:test'
 import vm from 'node:vm'
 import { firstMinute } from '../src/counting.js'
-import { isPhone, paintSize, watchPhoneStart } from '../src/phoneGraphics.js'
+import { isPhone, paintSize, watchPhoneStart, whichDevice } from '../src/phoneGraphics.js'
 
 test('A phone stays on its budget when rotated or connected to a pointer', () => {
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932], [440, 956]]) {
@@ -13,6 +14,28 @@ test('A phone stays on its budget when rotated or connected to a pointer', () =>
   }
   assert.equal(isPhone({ width: 430, height: 932 }, false, 0), false)
   assert.equal(isPhone({ width: 1024, height: 768 }, true, 5), false)
+})
+
+const iPad = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'
+test('An iPad gets the small city of a phone, and computers and other tablets keep theirs', () => {
+  const which = (width, height, userAgent, maxTouchPoints, coarse) =>
+    whichDevice({ width, height }, coarse, { userAgent, maxTouchPoints })
+  const phone = { phone: true, tablet: false }, tablet = { phone: true, tablet: true }, computer = { phone: false, tablet: false }
+  for (const [width, height] of [[744, 1133], [820, 1180], [1024, 1366]]) {
+    assert.deepEqual(which(width, height, iPad, 5, true), tablet)
+    // With a keyboard and its trackpad.
+    assert.deepEqual(which(width, height, iPad, 5, false), tablet)
+    assert.deepEqual(which(height, width, 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) CriOS/140.0 Mobile/15E148', 5, true), tablet)
+  }
+  assert.deepEqual(which(390, 844, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', 5, true), phone)
+  // An iPhone that asks for the desktop version of pages.
+  assert.deepEqual(which(390, 844, iPad, 5, true), phone)
+  // One that unfolds, closed and open.
+  assert.deepEqual(which(400, 560, 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)', 5, true), phone)
+  assert.deepEqual(which(640, 900, 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)', 5, true), tablet)
+  assert.deepEqual(which(1512, 982, iPad, 0, false), computer)
+  assert.deepEqual(which(1536, 1024, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0', 10, false), computer)
+  assert.deepEqual(which(800, 1280, 'Mozilla/5.0 (Linux; Android 14; SM-X210) Chrome/140.0', 5, true), computer)
 })
 
 test('The city sign atlas fits before it is drawn, and labels remain readable', () => {
@@ -269,7 +292,8 @@ const pack = (COUNTING) => buildSync({
 const script = pack(null)
 const counted = pack({ key: 'phc_test', host: 'https://eu.i.posthog.com' })
 const destination = 'https://example.com/play?start=pavel'
-function loader({ phone = false, gl = true, data = new Map(), share, preload = false, counts = false, answer, from = '', again = false, random = crypto, hidden = false } = {}) {
+function loader({ phone = false, ipad = false, gl = true, data = new Map(), share, preload = false, counts = false, answer, from = '', again = false, random = crypto, hidden = false } = {}) {
+  if (ipad) phone = true
   const sent = [], page = { reloads: 0, clock: 0, waits: [] }
   const win = Object.assign(new EventTarget(), { phoneTextures: { 'models/aram.glb': './models/phone/aram.glb' }, webTextures: {} })
   const scripts = [], asked = []
@@ -294,10 +318,10 @@ function loader({ phone = false, gl = true, data = new Map(), share, preload = f
   vm.runInNewContext(counts ? counted : script, {
     window: win, document, sessionStorage: win.sessionStorage, localStorage: { getItem: () => null, setItem() {} },
     location: { href: destination, search: '?start=pavel', origin: 'https://example.com', hostname: 'example.com', protocol: 'https:', reload: () => { page.reloads++; win.dispatchEvent(new Event('pagehide')) } },
-    navigator: { onLine: true, maxTouchPoints: phone ? 5 : 0, share, userAgent: phone ? 'iPhone Safari' : 'Windows Chrome' },
+    navigator: { onLine: true, maxTouchPoints: phone ? 5 : 0, share, userAgent: ipad ? iPad : phone ? 'iPhone Safari' : 'Windows Chrome' },
     addEventListener: win.addEventListener.bind(win), performance: { now: () => page.clock, getEntriesByType: () => [{ type: again ? 'reload' : 'navigate' }] }, URL, URLSearchParams, crypto: random,
     setInterval: (tick) => ((page.tick = tick), 1), clearInterval() {}, clearTimeout() {}, setTimeout: (go, ms) => { page.waits.push(ms); queueMicrotask(go) },
-    screen: { width: phone ? 375 : 1440, height: phone ? 667 : 900 },
+    screen: ipad ? { width: 820, height: 1180 } : { width: phone ? 375 : 1440, height: phone ? 667 : 900 },
     matchMedia: () => ({ matches: phone }),
     Response,
     async fetch(url, options) {
@@ -350,6 +374,21 @@ test('Two interrupted launches stop an automatic crash loop and offer a manual r
   assert.equal(retry.win.phoneStart.recovery, true)
   retry.win.phoneStart.clear()
   assert.equal(open().win.phoneStart.recovery, false)
+})
+
+test('An iPad that closes the page gets a lighter city, and then a way out instead of another crash', () => {
+  const data = new Map(), open = () => loader({ ipad: true, data })
+  assert.equal(open().win.phoneStart.recovery, false)
+  assert.equal(open().win.phoneStart.recovery, true)
+  const { scripts, progress, desktopLink } = open()
+  assert.equal(scripts.length, 0)
+  assert.equal(desktopLink.hidden, false)
+  assert.match(progress.textContent, /^This tablet had trouble/)
+  assert.match(loader({ ipad: true, gl: false }).progress.textContent, /on this tablet\./)
+  for (const language of ['hy', 'ru']) {
+    const words = readFileSync(new URL('../public/words/' + language + '.json', import.meta.url), 'utf8')
+    assert.ok(words.includes(JSON.stringify(progress.textContent)))
+  }
 })
 
 test('Graphics that come back open the city anew every time, those that stay away only once in two minutes', () => {

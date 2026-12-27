@@ -210,6 +210,7 @@ import * as T from 'three'
 import {
   camera,
   phone,
+  tablet,
   extras,
   smoothGraphics,
   vegetation,
@@ -455,7 +456,7 @@ export function game(world, home) {
   try {
     savedGraphics = localStorage.getItem('yerevan.graphics')
   } catch {}
-  const quality = frameBudget(savedGraphics, phone)
+  const quality = frameBudget(savedGraphics, phone && !tablet)
   if (quality.mode === 'Smooth' || (phone && quality.mode === 'Sharp')) resize(quality)
   const fruit = markers.map((pair) => {
     let pos = hillPoint(...pair)
@@ -4491,7 +4492,7 @@ export function game(world, home) {
         : dx * dx + dz * dz < (high ? 205000 : 29160)
     }
   }
-  const rest = restful(performance.now(), phone)
+  const rest = restful(performance.now(), phone && !tablet)
   const prep = cityPrep(renderer, scene)
   for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'])
     addEventListener(kind, () => rest.touch(performance.now()), { capture: true, passive: true })

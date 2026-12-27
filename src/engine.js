@@ -9,7 +9,8 @@ import { dropped, missing, steady } from './steady.js'
 import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
-import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { whichDevice, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { prepare } from './prepare.js'
 import { letPicturesGo, picturesOf } from './letGo.js'
 import { atOnce, inTurn } from './extras.js'
 import { paintLater } from './paintLater.js'
@@ -54,7 +55,7 @@ export const scene = new CityScene()
 export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
 const still = new StillPlaces(camera.position)
 export const unseen = new OutOfSight(scene, camera)
-export const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+export const { phone, tablet } = whichDevice(screen, matchMedia('(pointer: coarse)').matches, navigator)
 // Phones only ask about people. On computers every big thing is asked about.
 if (!phone) still.met = (part) => worthAsking(part) && unseen.watch(part)
 export const phoneStart = window.phoneStart ?? (phone ? watchPhoneStart(window) : null)
@@ -108,7 +109,7 @@ export function resize(budget) {
   smoothGraphics = phone || smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
   const ratio = pixelRatio(
     innerWidth, innerHeight, devicePixelRatio, smooth || recovery,
-    budget?.scale ?? 1, phone && budget?.mode !== 'Sharp',
+    budget?.scale ?? 1, phone && !tablet && budget?.mode !== 'Sharp',
   )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   // Auto can resize the canvas repeatedly. Keep its shadow sampling grid
@@ -394,7 +395,7 @@ function arrived(name, { scene, animations }) {
 // Makes the graphics programs for something new on the side, so that a phone
 // does not stand still when it is first drawn.
 // Without graphics there is nothing to prepare, see lostPicture.js.
-export const warmUp = async (thing) => renderer.getContext().isContextLost() || renderer.compileAsync(thing, camera, scene)
+export const warmUp = async (thing) => renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
 let bringLate = async () => 0
 // Whose turn it is among the things a phone gets after the opening.
 export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce
