@@ -2055,8 +2055,8 @@ export async function centreWorld(pace) {
         `,
       )
   }
+  let { underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = landmarks
   return (p, t) => {
-    const { underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = landmarks
     underground(p, t)
     updatePlanters(p)
     updateDining(p, t)
