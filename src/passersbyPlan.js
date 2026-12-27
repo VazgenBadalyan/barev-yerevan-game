@@ -89,8 +89,9 @@ export function nextUp(idle, out, rnd) {
   return best
 }
 // Who may go home: the one who has been out of the picture the longest, and not close by.
+// It happens when many are where nobody looks, or when it gets late and fewer are wanted.
 export function goesHome(out, want) {
-  if (out.filter((a) => a.route.aside > 0).length <= want * aside) return null
+  if (out.length <= want && out.filter((a) => a.route.aside > 0).length <= want * aside) return null
   let best = null
   for (const a of out) if (a.route.aside > 6 && a.route.far && !(best?.route.aside >= a.route.aside)) best = a
   return best

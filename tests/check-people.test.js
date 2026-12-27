@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { makeNetwork } from '../src/streets.js'
 import { streetFloor } from '../src/elevation.js'
-import { ahead, aside, byHour, crowdOf, ease, enter, goesHome, howMany, inner, kerbField, mayCross, most, nextOnPath, nextUp, openLeg, outer, pathKey, pathsOf, wayAcross } from '../src/passersbyPlan.js'
+import { ahead, byHour, crowdOf, ease, enter, goesHome, howMany, inner, kerbField, mayCross, most, nextOnPath, nextUp, openLeg, outer, pathKey, pathsOf, wayAcross } from '../src/passersbyPlan.js'
 
 // The people in the streets walk where people walk: on the pavements, over the
 // zebras and on the paths of the parks.
@@ -162,6 +162,8 @@ test('people go home behind the player only, not close by, and not all of them',
   const behind = [one(9, true), old, one(30, false), one(2, true), one(8, true)]
   assert.equal(goesHome([...inView, ...behind], 11), old)
   // Few enough behind: they stay, the street must not be empty when one turns round.
-  assert.equal(goesHome([...inView, ...behind.slice(0, 2)], Math.ceil(2 / aside)), null)
+  assert.equal(goesHome([...inView, ...behind.slice(0, 2)], 8), null)
+  // When night falls fewer are wanted.
+  assert.equal(goesHome([...inView, ...behind.slice(0, 2)], 5), old)
   assert.equal(goesHome([...inView, one(30, false), one(40, false), one(3, true), one(2, true)], 8), null)
 })
