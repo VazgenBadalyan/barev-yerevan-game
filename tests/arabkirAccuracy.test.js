@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4468)
+  assert.equal(assumptions.size,4466)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -264,5 +264,17 @@ test('Mapped home, office and garage entrances fit the exported wall and face cl
     const p=net.blocks.find(b=>b.id===id).profile
     assert.ok(p.entrances.some(e=>e.type===0))
     assert.ok(p.entrances.some(e=>e.type===2||e.type===3))
+  }
+})
+
+test('Street references distinguish Mamikonyants 49 from 49/1 and keep the suffix at Hovsep Emin 2/1',()=>{
+  for (const [id,number,floors] of [[50917396,'2/1',5],[48561253,'49',9],[48561245,'49/1',16]]) {
+    const [b,other]=net.blocks.filter(b=>b.id===id)
+    assert.ok(b && !other)
+    assert.equal(b.profile.number,number)
+    assert.equal(b.profile.floors,floors)
+    assert.ok(!b.profile.estimate && !pilot.estimates[id])
+    if (id===48561245) assert.ok(!pilot.checked[id])
+    else assert.equal(b.h,+(floors*3.24+.85).toFixed(2))
   }
 })

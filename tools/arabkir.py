@@ -79,8 +79,19 @@ ORIGINAL={k:v for k,v in TAGGED.items() if k in SCHEDULES}
 # An internal POI can say which floor it occupies (level) as well as
 # how many storeys the building has (building:levels). Only use the latter.
 POINTS = {558534706: ('Գրիբոյեդով փողոց', '1/1', 5, 10284330817)}
+# Separate apartments on different floors of each building, checked
+# 27 Dec 2026. Store only the building fact and links to its sources.
+# Retain suffixes. In particular Mamikonyants 49/1 is a different tower.
+STREET_CHECKS = {
+    50917396: ('Հովսեփ Էմինի փողոց','2/1',5,
+        'https://www.estate.am/en/3-rooms-apartment-sale-in-arabkir-yerevan-d121952',
+        'https://tun.am/am/rent/city/apartment/roomed-apartment-area-57m-leased-by-2--yerevan-arabkir-2100'),
+    48561253: ('Մամիկոնյանց փողոց','49',9,
+        'https://wse.am/en/kupit/3-komn-arabkir-mamikonyantsa-49-19845',
+        'https://www.list.am/en/item/24154042'),
+}
 CHECKED = {
-    **{k:d[2] for k,d in (SCHEDULES | PROJECTS | POINTS).items()},
+    **{k:d[2] for k,d in (SCHEDULES | PROJECTS | POINTS | STREET_CHECKS).items()},
     **{k:max(v.values()) for k,v in YERAZ.items()},
     **{k:9 for k in ALIAS},VARDANYAN:3,
 }
@@ -364,6 +375,11 @@ def inputs(rows,parts,points,types):
     for k,r in rows.items():
         by_address[r['tags'].get('addr:street'),r['tags'].get('addr:housenumber')].append(k)
     check_points(rows,points,by_address)
+    for k,(street,number,floors,source,link) in STREET_CHECKS.items():
+        r=rows[k]
+        if (by_address[street,number]!=[k] or r['kind']!='apartments' or r['levels'] or r['height']
+                or k in CONFLICTS or k in SCHEDULES or source==link or floors<1):
+            raise ValueError(f'Recheck street evidence for {k}')
     for k,(street,number,floors,source) in (SCHEDULES | CONFLICTS).items():
         r=rows[k]
         if by_address[street,number]!=[k]:
@@ -514,6 +530,7 @@ def audit(folder,rows,excluded,data,port,check_views):
         if key in SCHEDULES:status='checked city record'
         elif key in PROJECTS:status='checked project'
         elif key in POINTS:status='checked address point'
+        elif key in STREET_CHECKS:status='checked street references'
         elif key==VARDANYAN or key in YERAZ:status='checked wings'
         elif key in ALIAS:status='checked duplicate'
         elif r['levels']:status='source floors'
@@ -550,8 +567,11 @@ def audit(folder,rows,excluded,data,port,check_views):
                 problems.append(f'Overlapping wings or missing courtyard at {key}')
         coverage=origin.intersection(visible).area/origin.area
         notes=[]
-        reference=PROJECTS.get(key) or SCHEDULES.get(key) or CONFLICTS.get(key)
+        reference=PROJECTS.get(key) or SCHEDULES.get(key) or CONFLICTS.get(key) or STREET_CHECKS.get(key)
         cross_check=CORROBORATION.get(key,'')
+        if key in STREET_CHECKS:
+            cross_check=reference[4]
+            notes.append('Two apartment records at the exact street number agree on total storeys. Checked 27 December 2026.')
         if key in CHARAGAYT:
             notes.append('First phase of Charagayt. The handover lists 14 storeys for all four houses.')
             cross_check=DEVELOPER
@@ -699,6 +719,7 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 | Checked against an interior address point | {pct(basis['checked address point'])} | [Griboyedov 1/1](https://www.openstreetmap.org/node/10284330817) has a building floor count of five on the matching point inside the hotel |
 | Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey. The [Malkhasyants 6/1 parking structure]({PROJECTS[1231075952][3]}) has five storeys above ground and one basement. Four houses at Adonts 19/8 have 14 storeys each |
 | Checked against municipal schedules | {pct(basis['checked city record'])} | [{len(ORIGINAL)} corrections and {len(SCHEDULES)-len(ORIGINAL)} new counts](municipal.csv), including nine storeys each at [Adonts 17/4](https://www.list.am/en/item/23966163) and [Shahsuvaryan 8Ա](https://www.senyak.am/en/2-senyakanoc-bnakarani-vacharq-arabkirum--ql22) |
+| Checked against separate address references | {pct(basis['checked street references'])} | [Hovsep Emin 2/1]({STREET_CHECKS[50917396][3]}) has five storeys ([second reference]({STREET_CHECKS[50917396][4]})). [Mamikonyants 49]({STREET_CHECKS[48561253][3]}) has nine ([second reference]({STREET_CHECKS[48561253][4]})). The sixteen-storey building at 49/1 has a separate outline. |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
 
