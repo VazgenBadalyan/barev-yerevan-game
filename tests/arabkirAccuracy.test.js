@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4485)
+  assert.equal(assumptions.size,4484)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -98,4 +98,16 @@ test('The taller part of Vardanyan 6 and the low roof share the same collision s
   assert.ok(Math.abs(b.upperWing.rise-3.24)<1e-6)
   for (const a of pts) assert.ok(net.contact(a.x,a.z,.1,grade+base+1))
   assert.ok(!net.contact(-6200.7,1145,.2,grade+base+1))
+})
+
+test('No. 4 on Malkhasyants has thirteen residential floors and a public floor',()=>{
+  const [b,...duplicates]=net.blocks.filter(b=>b.id===1147935287)
+  assert.equal(duplicates.length,0)
+  assert.equal(b.profile.number,'4')
+  assert.equal(b.profile.floors,14)
+  assert.equal(b.profile.estimate,0)
+  assert.equal(b.h,46.21)
+  assert.ok(!pilot.estimates[b.id])
+  // Do not apply the residential tower to the car park with a shared address.
+  assert.ok(!pilot.checked[1231075952])
 })

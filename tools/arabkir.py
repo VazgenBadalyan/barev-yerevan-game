@@ -32,7 +32,12 @@ ALIAS = {1451403212:19850174,1451403214:19850175}
 # Three other Yeraz houses have a common model, but their mapped wings
 # have different levels. Keep them on the review list.
 VARDANYAN = 1518979268
-CHECKED = {**{k:9 for k in ALIAS},VARDANYAN:3}
+# A count belongs to a particular building. Store the address, including
+# the suffix, so a new extract cannot silently move it to a neighbour.
+PROJECTS = {
+    1147935287: ('Մալխասյանց փողոց', '4', 14, 'https://cbs-construction.am/նախագծեր/մալխասյանց-4/'),
+}
+CHECKED = {**{k:9 for k in ALIAS},VARDANYAN:3,**{k:d[2] for k,d in PROJECTS.items()}}
 
 def xy(n):
     return [(n.lon-44.515)*85160, (40.185-n.lat)*111040]
@@ -165,6 +170,11 @@ def inputs(rows,parts):
     ring=[round(n*10) for p in shop['ring'][:-1] for n in p]
     assert ring==[-15300,-15535,-15283,-15503,-15239,-15526,-15256,-15558]
     ring[5]-=1
+    for k,(street,number,floors,source) in PROJECTS.items():
+        r=rows[k]
+        t=r['tags']
+        if (t.get('addr:street'),t.get('addr:housenumber'),r['kind'])!=(street,number,'apartments') or r['levels'] or r['height']:
+            raise ValueError(f'Recheck {k} against {source}')
     for alias,owner in ALIAS.items():
         a=sh.Polygon(rows[alias]['ring'])
         b=sh.Polygon(rows[owner]['ring'])
@@ -210,7 +220,23 @@ def part_counts(rows,parts):
                 evidence[keys[j]].append(f'{kind}/{key}={levels:g}')
     return evidence
 
-def audit(folder,rows,excluded,data):
+def review_page(folder,records,rows,recorded,port):
+    # Static, self-contained fieldwork aid. Nothing in this page or the CSVs
+    # is served with the game. Escape source-provided names before embedding.
+    compact=[]
+    for r in records:
+        q=rows[r['id']]
+        rings=[q['ring'],*q['holes']]
+        coords=[[[round(x,2),round(z,2)] for x,z in ring] for ring in rings]
+        compact.append(dict(r,sourceRings=coords,drawn=[p['points'] for p in recorded[r['id']]]))
+    text=json.dumps(compact,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+    page=(ROOT/'tools/arabkir-review.html').read_text()
+    if not 1<=port<=65535:raise ValueError('Expected a local port')
+    local=f'http://127.0.0.1:{port}/play.html'
+    page=page.replace('__GAME__',local).replace('__RECORDS__',text)
+    (folder/'review.html').write_text(page)
+
+def audit(folder,rows,excluded,data,port):
     folder.mkdir(parents=True,exist_ok=True)
     city=json.loads((ROOT/'public/map/kentron.json').read_text())
     if city['timestamp']!=STAMP:raise ValueError('The built map uses a different snapshot')
@@ -236,9 +262,10 @@ def audit(folder,rows,excluded,data):
         floors=r['levels'] or CHECKED.get(key)
         large=r['area']>=290
         status='source floors' if r['levels'] else 'checked wings' if key==VARDANYAN else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
+        if key in PROJECTS:status='checked project'
         if status=='estimate' and large and wings[key]:status='mixed wings'
         if r['levels'] and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
-        if key in CHECKED and largest.get('floors')!=CHECKED[key]:problems.append(f'Stale alias {key}')
+        if key in CHECKED and any(p.get('floors')!=CHECKED[key] for p in parts):problems.append(f'Stale checked floor count {key}')
         if model=='absent':problems.append(f'Missing {key}')
         shapes=[sh.Polygon(p['points']).buffer(0) for p in parts]
         for i,p in enumerate(shapes):
@@ -269,7 +296,7 @@ def audit(folder,rows,excluded,data):
             id=key,source=f"https://www.openstreetmap.org/{r['source']}/{key}",kind=r['kind'],
             area_m2=round(r['area'],2),large=int(large),model=model,pieces=len(parts),
             retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
-            floors=floors,part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
+            floors=floors,reference=PROJECTS[key][3] if key in PROJECTS else '',part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
             provisional_floors=estimate if not floors and not r['height'] else '',
             rendered_m=' / '.join(str(round(p['height'],2)) for p in parts),
             address='complete' if street and number else 'incomplete',
@@ -295,6 +322,7 @@ def audit(folder,rows,excluded,data):
             missing_floors=sum(not r['floors'] for r in group)))
     summary.sort(key=lambda r:(-r['pending'],r['street']))
     save_csv(folder/'streets.csv',summary,summary[0].keys())
+    review_page(folder,records,rows,recorded,port)
     report(folder,summary,records,pending,excluded,problems)
     if problems:raise ValueError(problems[:8])
 
@@ -318,7 +346,7 @@ The [pinned OpenStreetMap snapshot](https://www.openstreetmap.org/copyright) has
 
 The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint had missed the 18 m² threshold. The back now clears the adjacent wall. The front faces the lane.
 
-[All buildings](buildings.csv) · [Street totals](streets.csv) · [Floor checks](pending.csv) · [Splits, clipping and corrections](exceptions.csv) · [{len(excluded)} exclusions](excluded.csv)
+[Compare the outlines](review.html) · [All buildings](buildings.csv) · [Street totals](streets.csv) · [Floor checks](pending.csv) · [Splits, clipping and corrections](exceptions.csv) · [{len(excluded)} exclusions](excluded.csv)
 
 ## Height evidence
 
@@ -327,6 +355,7 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 | Tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
 | Checked from mapped wings | {pct(basis['checked wings'])} | Separate two- and three-storey volumes at Gevorg Vardanyan 6 |
+| Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
 
@@ -357,6 +386,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--prepare',action='store_true')
     parser.add_argument('--output',type=Path,default=WORK/'arabkir-report')
+    parser.add_argument('--port',type=int,default=57468,help='Local packaged site port for building links')
     args=parser.parse_args()
     data=extract()
     rows,excluded=select(data)
@@ -368,6 +398,6 @@ def main():
         return
     if PLAN.read_text()!=json.dumps(plan,separators=(',',':'))+'\n':
         raise ValueError('Rebuild Arabkir inputs with --prepare and run npm run map')
-    audit(args.output,rows,excluded,data)
+    audit(args.output,rows,excluded,data,args.port)
 
 if __name__=='__main__':main()

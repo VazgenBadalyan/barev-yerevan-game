@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arabkir · Building review</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,sans-serif;color:#213c3a;background:#faf8f1;margin:0}
+main{max-width:1130px;margin:auto;padding:32px 5vw}
+header,nav,.tools,.links,figcaption{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,nav{justify-content:space-between}
+small,label,.meta{font-size:.85rem;color:#466562}
+h1,h2{line-height:1.15;margin:8px 0 16px;letter-spacing:-.025em}
+h1{font-size:clamp(1.6rem,4vw,2.6rem)}
+a{color:#036662;text-underline-offset:4px}
+.tools{margin:10px 0 20px;align-items:end}
+label{display:grid;gap:5px;flex:1;min-width:180px}
+select,input,button,.action{padding:10px 12px;border-radius:6px;border:1px solid #b4c3b7;background:white;min-width:0;font:inherit;color:#173e39}
+button,.action{cursor:pointer;font-weight:600}
+button:disabled{opacity:.44;cursor:default}
+.action{background:#15534e;border-color:#15534e;color:white;text-decoration:none}
+article{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;margin:18px 0}
+figure{margin:0}
+svg{width:100%;background:#e8eee7;display:block;border-radius:8px;outline:1px solid #cbd8cf}
+path{stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:2}
+figcaption{margin-top:10px;font-size:.84rem}
+figcaption span:before{content:"";display:inline-block;width:24px;border-top:3px solid #196760;margin:0 6px 3px 0}
+figcaption span+span:before{border-top:dashed 3px #a04320}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:10px 0 20px}
+dt{color:#466562}dd{margin:0;overflow-wrap:anywhere}
+#alert{color:#873d19;font-size:.92rem}
+footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
+[hidden]{display:none}
+@media(max-width:760px){main{padding-top:18px}article{grid-template-columns:1fr}figure{max-width:500px}button{padding:9px}}
+</style>
+<main>
+<header><div><small>BAREV, YEREVAN! &nbsp; / &nbsp; LOCAL REVIEW</small><h1>Arabkir buildings</h1></div><div id="totals"></div></header>
+<div class="tools">
+<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="mixed">Mixed storeys</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
+<label>Street or nearby road<select id="street"></select></label>
+<label>Search<input type="search" id="query" placeholder="Street, number or source ID"></label>
+</div>
+<nav><button id="prev">← Previous</button><output id="position" aria-live="polite"></output><button id="next">Next →</button></nav>
+<article>
+<figure>
+<svg viewBox="0 0 530 400" role="img" aria-label="North up, source exterior and in-game footprints">
+<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path fill="none" stroke="#d5ded5" d="M0 20V0H20"/></pattern></defs>
+<rect width="530" height="400" fill="url(#grid)"/>
+<path id="osm" stroke="#196760" fill="#31807822" fill-rule="evenodd"/>
+<path id="game" stroke="#a04320" stroke-dasharray="7 4" fill="#df8b371a" fill-rule="evenodd"/>
+<text fill="#466562" x="22" y="31">↑ N</text>
+<path id="scale" stroke="#466562" fill="none"/><text id="unit" x="22" y="374" font-size="13" fill="#466562"></text>
+</svg>
+<figcaption><span>Source geometry</span><span>Game outline</span></figcaption>
+</figure>
+<section>
+<small id="source"></small><h2 id="address"></h2>
+<p id="alert"></p>
+<dl id="facts"></dl>
+<div class="links"><a id="inspect" class="action" target="_blank" rel="noopener">Visit in game ↗</a><a id="reference" target="_blank" rel="noopener" hidden>Floor reference ↗</a><a id="original" target="_blank" rel="noopener">OpenStreetMap ↗</a></div>
+</section>
+</article>
+<footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL 1.0 · 16 December 2026. Review outlines are north up. A nearby road groups unaddressed buildings. The game link needs the local site and a safe viewpoint. A modelled door or roof is not a verified street view.</footer>
+</main>
+<script type="application/json" id="data">__RECORDS__</script>
+<script>
+const el=id=>document.getElementById(id)
+const records=JSON.parse(el('data').textContent)
+el('totals').textContent=records.length.toLocaleString()+' IDs · '+records.filter(r=>r.needs_floor_check).length+' floor checks open'
+const counts=new Map()
+for(const r of records)counts.set(r.street,(counts.get(r.street)||0)+1)
+el('street').add(new Option('All roads',''))
+for(const [road,n] of counts)el('street').add(new Option(road+' ('+n+')',road))
+let list=[],index=0
+function search(){
+  const mode=el('filter').value,street=el('street').value,term=el('query').value.trim().toLowerCase()
+  list=records.filter(r=>(!street||street===r.street)&&
+    [r.street,r.number,r.id].join(' ').toLowerCase().includes(term)&&
+    (mode==='all'||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis==='mixed wings')||
+      (mode==='clip'&&r.notes.includes('clipped'))||(mode==='changed'&&r.notes)))
+  index=0
+  show()
+}
+function draw(r){
+  const xy=[...r.sourceRings,...r.drawn].flat(),xs=xy.map(p=>p[0]),zs=xy.map(p=>p[1])
+  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs)
+  const scale=Math.min(460/(right-left),314/(bottom-top))
+  const d=rings=>rings.map(ring=>'M'+ring.map(([x,z])=>
+    (265+(x-(left+right)/2)*scale).toFixed(2)+','+(200+(z-(top+bottom)/2)*scale).toFixed(2)).join('L')+'Z').join(' ')
+  el('osm').setAttribute('d',d(r.sourceRings))
+  el('game').setAttribute('d',d(r.drawn))
+  const units=[100,50,20,10,5,2,1,.5].find(dist=>dist*scale<117)||.5
+  el('unit').textContent=units+' m'
+  el('scale').setAttribute('d','M22 378v6h'+(scale*units)+'v-6')
+}
+function show(){
+  el('position').textContent=list.length?(index+1)+' of '+list.length:'No matches'
+  el('prev').disabled=index===0
+  el('next').disabled=index+1>=list.length
+  document.querySelector('article').hidden=!list.length
+  if(!list.length)return
+  const r=list[index]
+  draw(r)
+  el('source').textContent=r.kind+' · '+r.id+' · '+r.area_m2+' m²'
+  el('address').textContent=(r.grouping==='nearest road'?'Near ':'')+r.street+(r.number?' '+r.number:'')
+  el('alert').textContent=[r.needs_floor_check?'Needs a verified floor count.':'',r.notes].filter(Boolean).join(' ')
+  const data=[['Evidence',r.floor_basis],['Checked floors',r.floors||'Unknown'],['Parts',r.part_tags],
+    ['Provisional floors',r.provisional_floors],['Game height',r.rendered_m+' m'],['Outline retained',r.retained_pct+'%'],
+    ['Pieces',r.pieces],['Address',r.address],['Entrance',r.entrance],['Roof',r.roof],['Façade',r.facade]]
+  el('facts').replaceChildren()
+  for (const [name,v] of data) if(v){
+    const dt=document.createElement('dt'),dd=document.createElement('dd')
+    dt.textContent=name
+    dd.textContent=v
+    el('facts').append(dt,dd)
+  }
+  el('reference').hidden=!r.reference
+  if(r.reference)el('reference').href=r.reference
+  el('original').href=r.source
+  el('inspect').href='__GAME__?start=plot&plot='+encodeURIComponent(r.plots.split(' | ')[0])
+  el('inspect').hidden=r.model==='alias'||!r.plots
+}
+for(const id of ['query','filter','street'])el(id).addEventListener('input',search)
+el('prev').onclick=()=>{if(index>0){index--;show()}}
+el('next').onclick=()=>{if(index+1<list.length){index++;show()}}
+search()
+</script>
+</html>
