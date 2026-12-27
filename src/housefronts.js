@@ -14,6 +14,7 @@ import { adminUpper } from './medicalCourt.js'
 import { administration } from './medicalPlan.js'
 import { mashtotsUpper } from './prospectFronts.js'
 import { watchStoreys } from './nalbandyanCourt.js'
+import { dressWall, frontDepth, readWall, stoneFrame, trimTone } from './frontDepth.js'
 import { recessedCorner } from './charentsFronts.js'
 import { openBuzand } from './buzandFronts.js'
 import { lavashUpper } from './tumanyanWalk.js'
@@ -1313,6 +1314,7 @@ export function homes(group, trim) {
         }
       }
     } else {
+      const cafeFront = id === 217848036 || (wine && primary && id % 3 === 0)
       const span = kond
         ? 4.62
         : pushkin
@@ -1330,6 +1332,27 @@ export function homes(group, trim) {
                     : 3.05 + (id % 7) * 0.122
       const bays = Math.max(1, Math.round(w / span)),
         bay = w / bays
+      const wideFront = pushkin || concrete || shop || (!small && floors > 6)
+      const opening = Math.min(
+        bay - 0.53,
+        wideFront ? 2.42 : formal ? 1.37 : small ? 1.24 + (id % 4) * 0.131 : 1.69,
+      )
+      // Stone fronts without a design of their own get some depth.
+      const stony = !kond && !concrete && w > 4.4 && h > 5.4
+      const cut = trimTone(edge, tint, b.kind, 0.3 + (id % 4) * 0.15)
+      if (stony)
+        frontDepth(add, {
+          w, top, ground, floors, step, edge: cut,
+          foot: Math.min(ya, yd),
+          rise: Math.max(ya, yd),
+          clear: (bay - opening) / 2 - 0.2,
+          seed: id,
+          base: small ? 0x8b7564 : 0x86736a,
+          piers: id % 5 > 0 && !(side && (pushkin || wine)),
+          courses: floors > 1 && id % 4 > 0,
+          blocked: (x, r) =>
+            shop || cafeFront || reserves(x, r) || (primary && !store && Math.abs(x - doorX) < 1.2 + r),
+        })
       for (let i = 0; i < bays; i++) {
         const x = (i + 0.5) * bay - w / 2
         for (let j = 0; j < floors; j++) {
@@ -1340,11 +1363,7 @@ export function homes(group, trim) {
             continue
           const base = ground + step * j,
             seed = id + i * 7 + j * 13
-          const wide = pushkin || concrete || shop || (!small && floors > 6)
-          const pane = Math.min(
-            bay - 0.53,
-            wide ? 2.42 : formal ? 1.37 : small ? 1.24 + (id % 4) * 0.131 : 1.69,
-          )
+          const pane = opening
           const balcony =
             side &&
             !small &&
@@ -1375,6 +1394,7 @@ export function homes(group, trim) {
               }
             }
           }
+          if (stony && !retail && id % 7 > 2 && bay - pane > 0.68) stoneFrame(f, x, lo - 0.114, hi + 0.126, pane + 0.23, cut)
           if (!side && j > 0) f.panel(x, lo, hi, 0.034, pane, 0xbac2c8, 6 + (seed % 6), 0.84)
           else {
             f.panel(x, lo - 0.114, hi + 0.126, 0.026, pane + 0.23, 0x50493f, 21)
@@ -1475,6 +1495,39 @@ export function homes(group, trim) {
     if (j != null && w > 3.8 && !store)
       plaque(f, doorX, yDoor + 2.94, 1.72, 0.255, (j % 8) * 256, Math.floor(j / 8) * 32, 256, 32)
   }
+  // A wall in full: its own design first, then what depth that design leaves out.
+  function dressed(building, style, k, top) {
+    const first = b.vertexCount,
+      solids = trim.length
+    render(building, style, k, top)
+    if (style.util || style.kond || !b.writer || b.vertexCount === first) return
+    const { pts, profile: p, id } = building
+    const a = pts[k],
+      d = pts[(k + 1) % pts.length]
+    const f = p.sign === 1 ? b.edge([a.x, a.z], [d.x, d.z]) : b.edge([d.x, d.z], [a.x, a.z])
+    if (f.width < 2.4) return
+    const shops = (retailers.get(id) || []).filter(
+      (q) => q.nx * f.sin + q.nz * f.cos > 0.97 && Math.abs((q.x - f.X) * f.sin + (q.z - f.Z) * f.cos) < 0.7,
+    )
+    const wall = readWall(f, f.width, b.writer, first, trim, solids, shops)
+    // Rubble, brick and plaster keep their plain edges.
+    if (!wall || wall.main.kind > 1) return
+    const heights = [elevation(a.x, a.z), elevation(d.x, d.z)]
+    dressWall(
+      (x, y, z, w, h, depth, color) => {
+        const [X, Z] = f.point(x, z)
+        trim.push([X, y, Z, w, h, depth, f.yaw, color, 0])
+      },
+      wall,
+      {
+        w: f.width,
+        foot: Math.min(...heights),
+        rise: Math.max(...heights),
+        seed: id % 9973,
+        edge: style.warm ? 0xd6a386 : 0xd6c5ad,
+      },
+    )
+  }
   function finish() {
     if (b.vertexCount) {
       const part = b.finish('Kentron · masonry and glazing')
@@ -1495,8 +1548,8 @@ export function homes(group, trim) {
         if (k === 0) evocaExterior(b, building, yardLabel)
         return
       }
-      if (!building.footway?.openings.has(k)) return render(building, style, k, top)
-      return openWall(building, k, b, () => render(building, style, k, top), trim, pos, uv)
+      if (!building.footway?.openings.has(k)) return dressed(building, style, k, top)
+      return openWall(building, k, b, () => dressed(building, style, k, top), trim, pos, uv)
     },
     court: (building, style, top) => drawInnerCourts(b, building, style, top),
     interior: (building, style) => footwayInterior(b, building, style, trim),

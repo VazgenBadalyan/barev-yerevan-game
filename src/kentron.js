@@ -47,6 +47,7 @@ import { winter, treeActive } from './season.js'
 import { smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
+import { trimStone } from './trimStone.js'
 import { teryanPaving } from './teryanPlan.js'
 import { signalHeads } from './signalHeads.js'
 import { pianoPaving } from './babajanyanPlan.js'
@@ -1298,7 +1299,7 @@ function shell(items, material, roofs, group, far = false) {
   const cells = (group.userData.fittings = [])
   for (const { x, z, tiers } of trimCells(trim)) {
     const rows = tiers[0].concat(tiers[1], tiers[2])
-    const batch = boxes(group, rows, true)
+    const batch = boxes(group, rows, true, (trimMaterial ??= trimStone(phone)))
     batch.computeBoundingSphere()
     cells.push({
       batch,
@@ -1310,6 +1311,7 @@ function shell(items, material, roofs, group, far = false) {
     })
   }
 }
+let trimMaterial
 function boxes(group, list, absolute = false, material = mat.plain) {
   if (!list.length) return
   const batch = new T.InstancedMesh(reusableBox, material, list.length)

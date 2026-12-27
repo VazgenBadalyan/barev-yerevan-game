@@ -9,6 +9,49 @@
 export const footOf = (kind, height) => (kind < 2 && height > 3.2 ? kind + 0.02 : kind)
 export const topOf = (kind, height) => (kind < 2 && height > 3.2 ? kind + 0.42 : kind)
 
+// Shared with the trim, see trimStone.js.
+export const stoneNoiseGLSL = `
+  float wallHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+  vec2 wallHash2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+  // Smooth noise and its slope.
+  vec3 wallNoise(vec2 p){
+    vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),du=6.*f*(1.-f);
+    float a=wallHash(i),b=wallHash(i+vec2(1.,0.)),c=wallHash(i+vec2(0.,1.)),d=wallHash(i+1.);
+    return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*vec2(b-a+(a-b-c+d)*u.y,c-a+(a-b-c+d)*u.x));
+  }
+  // Cut stone for sills, courses and frames: how much a colour looks like stone,
+  // and what a face of it does to colour (x) and slope (yz). p in metres from one
+  // corner, size of the face, the length of one piece along each axis or zero.
+  float dressedStone(vec3 tint){
+    float most=max(tint.r,max(tint.g,tint.b)),least=min(tint.r,min(tint.g,tint.b));
+    return smoothstep(.10,.20,most)*step(tint.b,tint.r+.02)*smoothstep(.86,.72,(most-least)/max(most,.01));
+  }
+  vec3 dressedFace(vec2 p,vec2 size,vec2 piece,float px,float seed,float stone,bool fine){
+    vec2 edge=min(p,size-p),side=sign(p-size*.5);
+    float lip=min(.014,.22*min(size.x,size.y)),reach=max(lip,px*1.3);
+    vec2 bevel=(1.-smoothstep(vec2(0.),vec2(reach),edge))*side*min(1.,lip/reach*1.2)*.75;
+    vec3 r=vec3(1.,bevel);
+    if(stone<.02)return r;
+    vec2 id=vec2(0.);float seam=0.;vec2 cut=vec2(0.);
+    for(int i=0;i<2;i++){
+      float part=piece[i];if(part<=0.)continue;
+      float n=max(1.,floor(size[i]/part+.5)),q=p[i]/size[i]*n,k=floor(q);
+      float d=min(q-k,1.-q+k)*size[i]/n;id[i]=k;
+      if(p[i]<size[i]/n*.5||p[i]>size[i]*(1.-.5/n))continue;
+      float line_=(1.-smoothstep(.003,.003+max(.005,px),d))*min(1.,.013/max(px,.001));
+      seam=max(seam,line_);cut[i]=(1.-smoothstep(.002,.004+reach,d))*sign(fract(q)-.5)*min(1.,lip/reach*1.2);
+    }
+    float tone=1.+.20*(wallHash(id+seed*91.)-.5);
+    if(fine&&px<.03){
+      float near=1.-smoothstep(.006,.03,px);
+      vec3 a=wallNoise(p*17.+seed*57.+id*5.),b=wallNoise(p*61.+seed*23.);
+      tone*=1.+near*((a.x-.5)*.12+(b.x-.5)*.15);r.yz-=near*(a.yz*.035+b.yz*.11)*stone;
+    }
+    r.x*=mix(1.,tone*(1.-.55*seam),stone);r.yz+=cut*.7*stone;
+    return r;
+  }
+`
+
 export const wallGLSL = (phone = false) => `
   flat varying vec3 wallTint;
   vec2 wallTilt=vec2(0.);
@@ -26,14 +69,7 @@ export const wallGLSL = (phone = false) => `
     vec4(0.5072,0.8772,0.0774,0.0343),vec4(0.7496,0.6627,0.0781,0.0343),vec4(0.8293,0.5343,0.1029,0.0327),vec4(0.5789,0.5343,0.1220,0.0327),
     vec4(0.8341,0.7903,0.0901,0.0343),vec4(0.6085,0.7903,0.0845,0.0343),vec4(0.6579,0.6188,0.1220,0.0351),vec4(0.5072,0.6627,0.1077,0.0343));
   const vec3 wallMeans[8]=vec3[8](vec3(0.418,0.175,0.152),vec3(0.429,0.161,0.127),vec3(0.432,0.147,0.108),vec3(0.600,0.437,0.294),vec3(0.639,0.470,0.325),vec3(0.656,0.510,0.380),vec3(0.420,0.162,0.132),vec3(0.610,0.455,0.320));
-  float wallHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-  vec2 wallHash2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
-  // Smooth noise and its slope.
-  vec3 wallNoise(vec2 p){
-    vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),du=6.*f*(1.-f);
-    float a=wallHash(i),b=wallHash(i+vec2(1.,0.)),c=wallHash(i+vec2(0.,1.)),d=wallHash(i+1.);
-    return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*vec2(b-a+(a-b-c+d)*u.y,c-a+(a-b-c+d)*u.x));
-  }
+  ${stoneNoiseGLSL}
   // Uneven divisions of a line: which one, where it starts and where it ends.
   vec3 wallPart(float x,float line,float play){
     float i=floor(x),a=i+play*(wallHash(vec2(i,line))-.5);

@@ -61,6 +61,25 @@ export function masonry() {
         totalEmissiveRadiance+=sampled*vec3(.38,.32,.26);
       }
       if(kind>20.5)sampled=vec3(1.);
+      if(kind==21.){
+        // Painted strips and frames. A pale or earthen one is cut stone.
+        float stone=dressedStone(wallTint);
+        float turn=slopeX.x*slopeY.y-slopeX.y*slopeY.x;
+        if(stone>.02&&abs(turn)>1e-12){
+          vec3 eyeX=dFdx(vViewPosition),eyeY=dFdy(vViewPosition);
+          vec2 face_=vec2(length(eyeX*slopeY.y-eyeY*slopeX.y),length(eyeY*slopeX.x-eyeX*slopeY.x))/abs(turn);
+          bool whole=uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.;
+          if(!whole)face_=vec2(6.9,6.1);
+          float px=max(length(vec2(slopeX.x,slopeY.x))*face_.x,length(vec2(slopeX.y,slopeY.y))*face_.y);
+          // Hairlines stay as they are.
+          if(min(face_.x,face_.y)>.075){
+            vec2 p=whole?uv*face_:fract(uv)*face_;
+            vec3 cut=dressedFace(p,face_,whole?vec2(face_.x>1.7?1.05:0.,face_.y>1.7?.62:0.):vec2(0.),px,wallHash(floor(wallTint.xy*255.)),stone,${!phone});
+            if(!whole)cut.yz*=.0;
+            sampled*=cut.x;wallTilt=cut.yz*(1.-smoothstep(.10,.34,px));
+          }
+        }
+      }
       if(kind>=22. && kind<26.){
         vec2 tile=vec2(mod(kind-22.,2.),floor((kind-22.)*.5));
         sampled=textureGrad(kondStone,.5*(tile+mix(vec2(.003),vec2(.997),fract(uv))),dFdx(uv)*.5,dFdy(uv)*.5).rgb;
