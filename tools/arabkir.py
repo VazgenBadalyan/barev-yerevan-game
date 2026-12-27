@@ -455,6 +455,12 @@ def audit(folder,rows,excluded,data,port,check_views):
             cross_check=DEVELOPER
         if key in POINTS:
             notes.append('The address point inside the hotel lists five storeys. Its own level is zero.')
+        if key==1312655673:
+            notes.append('Komitas 59 has three buildings above a shared car park. Check each wing before assigning floors to this single outline.')
+            cross_check='https://www.capitalbuild.am/en/projects/project/project-1'
+        if key==52345378:
+            notes.append('The permit covers several parcels. The three mapped wings leave about 684 m² without a checked count.')
+            cross_check='https://www.capitalbuild.am/storage/files/aram-khachatryan-shinararvouthyan-thvouyltvvouthyvoun.pdf'
         if key==1492612857:
             notes.append('Park Avenue has four buildings with 12, 14 and 16 floors. Check the outline by section.')
             cross_check='https://promgroup.am/en/project/park-avenue/'
@@ -494,6 +500,8 @@ def audit(folder,rows,excluded,data,port,check_views):
             floors=floors,source_floors=r['levels'],cross_check=cross_check,
             reference=f'https://www.openstreetmap.org/node/{POINTS[key][3]}' if key in POINTS else reference[3] if reference else '',
             floor_conflict=int(key in CONFLICTS),
+            municipal_floors=reference[2] if key in SCHEDULES or key in CONFLICTS else '',
+            source_street=tags.get('addr:street',''),source_number=tags.get('addr:housenumber',''),
             part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
             provisional_floors=estimate if not floors and not r['height'] else '',
             rendered_m=' / '.join(str(h) for h in sorted({h for _,_,h in largest['sections']})) if key in YERAZ
@@ -509,6 +517,8 @@ def audit(folder,rows,excluded,data,port,check_views):
     pending=[r for r in records if r['needs_floor_check']]
     save_csv(folder/'buildings.csv',records,records[0].keys())
     save_csv(folder/'pending.csv',pending,records[0].keys())
+    unresolved=[r for r in records if r['needs_floor_check'] or r['floor_conflict']]
+    save_csv(folder/'unresolved.csv',unresolved,records[0].keys())
     save_csv(folder/'checked.csv',[r for r in records if r['id'] in CHECKED],records[0].keys())
     save_csv(folder/'municipal.csv',[r for r in records if r['id'] in SCHEDULES],records[0].keys())
     save_csv(folder/'conflicts.csv',[r for r in records if r['floor_conflict']],records[0].keys())
@@ -550,6 +560,7 @@ def report(folder,summary,records,pending,excluded,problems):
     split=sum(r['pieces']>1 for r in records)
     pct=lambda x:f'{x:,} ({100*x/n:.2f}%)'
     large=count('large')
+    unresolved=sum(bool(r['needs_floor_check'] or r['floor_conflict']) for r in records)
     table='\n'.join(f"| {r['street']} | {r['buildings']} | {r['nearest_only']} | {r['pending']} | {r['large']} |" for r in summary[:12])
     views='\n\n'.join(f'![{label}]({slug}.png)' for slug,label in [('adonts','Adonts Street'),('yeraz','Yeraz'),('komitas','Komitas Avenue'),('square','Republic Square')] if (folder/(slug+'.png')).exists())
     text=f"""# Arabkir building review
@@ -563,6 +574,8 @@ The [pinned OpenStreetMap snapshot](https://www.openstreetmap.org/copyright) has
 The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint had missed the 18 m² threshold. The back now clears the adjacent wall. The front faces the lane.
 
 [Compare the outlines](review.html) · [All buildings](buildings.csv) · [Street totals](streets.csv) · [Floor checks](pending.csv) · [Conflicting records](conflicts.csv) · [Splits, clipping and corrections](exceptions.csv) · [{len(excluded)} exclusions](excluded.csv)
+
+The [combined review list](unresolved.csv) contains {unresolved:,} distinct buildings. Select **All open floor checks** to review them once each. Search by source ID, English street or the original street and number in Armenian. For buildings without an address, a nearby road only helps locate the outline. In the case of a dispute, compare the source tag and the municipal record separately.
 
 ## Height evidence
 
@@ -584,6 +597,8 @@ The [2022]({SCHEDULE_70}) and [2023]({SCHEDULE_76}) municipal schedules and the 
 The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) matches the ramp-bearing section of the developer’s parking plan. The plan continues beyond this outline. Keep the extent open for inspection. The game already estimated five floors. The [nearby apartment block](https://www.openstreetmap.org/way/1147936319) has a different address in the snapshot. The [tower description](https://cbs-construction.am/en/նախագծեր/malkhasyants-6-1/) cannot settle its identity. Keep its estimate open.
 
 The nine tagged wings at [Adonts 6/1](https://www.openstreetmap.org/relation/16234424), [4](https://www.openstreetmap.org/relation/16234425) and [4/3](https://www.openstreetmap.org/way/1201358637) cover their parents exactly after removing the courtyards. The first two houses have eight and ten storeys. The third has eight and nine. Select Mixed storeys in the review page to see the game’s roof sections and their floor counts. For stepped buildings the floors column gives the maximum and part_tags gives each source count. Height in metres follows the model’s storey spacing.
+
+The [Komitas 59 development](https://www.capitalbuild.am/en/projects/project/project-1) has three buildings above ground. The [permit](https://www.capitalbuild.am/storage/files/kvomitas-59-shinararvouthyan-thvouyltvvouthyvoun.pdf) does not specify the storeys of each. Keep the [single 59/12 footprint](https://www.openstreetmap.org/way/1312655673) open.
 
 The last large building with partial wing evidence still needs a floor check. The tagged portions at [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378) leave about 684 m² uncovered. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
 

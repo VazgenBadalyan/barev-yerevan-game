@@ -37,9 +37,9 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <main>
 <header><div><small>BAREV, YEREVAN! &nbsp; / &nbsp; LOCAL REVIEW</small><h1>Arabkir buildings</h1></div><div id="totals"></div></header>
 <div class="tools">
-<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="checked">Checked buildings</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
+<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="unresolved">All open floor checks</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="checked">Checked buildings</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
 <label>Street or nearby road<select id="street"></select></label>
-<label>Search<input type="search" id="query" placeholder="Street, number or source ID"></label>
+<label>Search<input type="search" id="query" placeholder="Address or source ID"></label>
 </div>
 <nav><button id="prev">← Previous</button><output id="position" aria-live="polite"></output><button id="next">Next →</button></nav>
 <article>
@@ -69,6 +69,10 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 const el=id=>document.getElementById(id)
 const records=JSON.parse(el('data').textContent)
 el('totals').textContent=records.length.toLocaleString()+' IDs · '+records.filter(r=>r.needs_floor_check).length+' missing counts · '+records.filter(r=>r.floor_conflict).length+' conflicts'
+// Keep the two original address fields together. A nearby road is a
+// search hint only, even when the source has an isolated house number.
+const sourceAddress=r=>[r.source_street,r.source_number].filter(Boolean).join(' ')
+const address=r=>(r.grouping==='nearest road'?'Near '+r.street:[r.street,r.number].filter(Boolean).join(' '))
 const counts=new Map()
 for(const r of records)counts.set(r.street,(counts.get(r.street)||0)+1)
 el('street').add(new Option('All roads',''))
@@ -77,8 +81,9 @@ let list=[],index=0
 function search(){
   const mode=el('filter').value,street=el('street').value,term=el('query').value.trim().toLowerCase()
   list=records.filter(r=>(!street||street===r.street)&&
-    [r.street,r.number,r.id].join(' ').toLowerCase().includes(term)&&
-    (mode==='all'||(mode==='conflict'&&r.floor_conflict)||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis.endsWith('wings'))||
+    [address(r),sourceAddress(r),String(r.id)].some(s=>s.toLowerCase().includes(term))&&
+    (mode==='all'||(mode==='unresolved'&&(r.needs_floor_check||r.floor_conflict))||
+      (mode==='conflict'&&r.floor_conflict)||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis.endsWith('wings'))||
       (mode==='checked'&&r.floor_basis.startsWith('checked '))||(mode==='clip'&&r.notes.includes('clipped'))||(mode==='changed'&&r.notes)))
   index=0
   show()
@@ -122,9 +127,11 @@ function show(){
   const r=list[index]
   draw(r)
   el('source').textContent=r.kind+' · '+r.id+' · '+r.area_m2+' m²'
-  el('address').textContent=(r.grouping==='nearest road'?'Near ':'')+r.street+(r.number?' '+r.number:'')
+  el('address').textContent=address(r)
   el('alert').textContent=[r.needs_floor_check?'Needs a verified floor count.':'',r.notes].filter(Boolean).join(' ')
-  const data=[['Evidence',r.floor_basis],[r.floor_basis==='checked wings'?'Highest section':'Checked floors',r.floors||'Unknown'],['Parts',r.part_tags],
+  const label=r.floor_conflict?'Original tag':r.floor_basis==='checked wings'?'Highest section':'Checked floors'
+  const data=[[r.source_street?'Source address':'Source number',sourceAddress(r)],['Evidence',r.floor_conflict?'Conflicting records':r.floor_basis],
+    [label,r.floors||'Unknown'],['Municipal count',r.municipal_floors],['Parts',r.part_tags],
     ['Provisional floors',r.provisional_floors],['Game height',r.rendered_m+' m'],['Outline retained',r.retained_pct+'%'],
     ['Pieces',r.pieces],['Address',r.address],['Entrance',r.entrance],['Roof',r.roof],['Façade',r.facade]]
   el('facts').replaceChildren()
@@ -136,6 +143,7 @@ function show(){
   }
   el('cross').hidden=!r.cross_check
   if(r.cross_check)el('cross').href=r.cross_check
+  el('reference').textContent=r.municipal_floors?'Municipal record ↗':'Floor reference ↗'
   el('reference').hidden=!r.reference
   if(r.reference)el('reference').href=r.reference
   el('original').href=r.source
