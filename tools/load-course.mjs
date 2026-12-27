@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
 import { squareFiles, nearBounds } from '../src/citySquares.js'
 import { prepareRegion } from '../src/cityStream.js'
-import { nextRegion, canReuse, byteCache } from '../src/nextRegion.js'
+import { nextRegion, canReuse, byteCache, batchFiles } from '../src/nextRegion.js'
 import { routeGraph } from '../src/routeGraph.js'
 
 if (!global.gc || !process.execArgv.includes('--conditions=regional')) throw Error('Use --conditions=regional --expose-gc')
@@ -34,21 +34,30 @@ function measure() {
   return (heapUsed+arrayBuffers)/1048576
 }
 const base=measure()
-const cache=byteCache(2*1048576)
+const phone=process.argv.includes('--phone')
+const cache=byteCache((phone?1.5:2)*1048576)
+let wanted,transfers=0,received=0
 function fileData(file){
   if(!driving)return parse(file)
-  const bytes=cache.take(file)??read(file)
-  cache.put(file,bytes)
+  let bytes=cache.take(file)
+  if(!bytes) {
+    bytes=read(file)
+    cache.put(file,bytes,wanted)
+    transfers++
+    received+=bytes.byteLength
+  }
   return JSON.parse(bytes)
 }
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
 const used=new Set(),asked=new Set(),results=[]
 let previous,live,central,bytes=0
 function build(row,active,files=squareFiles(index,active),centre=nearCentre(row.x,row.z)) {
+  if(driving)wanted=batchFiles(files)
   const batch=new Map(files.map(f=>[f,fileData(f)]))
   const cues=centre?{...shared,...(central??=parse('centre'))}:shared
   const region=prepareRegion(index,batch,active,graph,cues,row)
   region.net.addRoofs(Object.assign({},...region.roofs.map(fileData)))
+  wanted=undefined
   for(const file of files.concat(region.roofs)) asked.add(file)
   return region
 }
@@ -82,6 +91,6 @@ for(const file of asked) {
   if(!used.has(file)) unused+=size
 }
 const frames=results.map(q=>q.ms).sort((a,b)=>a-b)
-console.log(JSON.stringify({side:index.side,driving,cache:cache.stats(),requests:asked.size,bytes,unused,
+console.log(JSON.stringify({side:index.side,driving,phone,transfers,received,cache:cache.stats(),requests:asked.size,bytes,unused,
   peak:Math.max(...results.map(q=>q.mib)),loads:results.length,
   p95:frames[Math.ceil(.95*frames.length)-1],worst:frames.at(-1),over100:frames.filter(t=>t>100).length,results}))

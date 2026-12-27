@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { byteCache, nextRegion, canReuse, hasRoad, buildInFrames } from '../src/nextRegion.js'
+import { byteCache, batchFiles, nextRegion, canReuse, hasRoad, buildInFrames } from '../src/nextRegion.js'
 import { regionSteps, prepareRegion } from '../src/cityStream.js'
 import { routeGraph } from '../src/routeGraph.js'
 import { splitCity,sourceCity } from '../tools/split-city.mjs'
@@ -85,4 +85,22 @@ test('A distant parcel does not force a rebuild until it approaches a predicted 
   assert.ok(!canReuse(undefined,undefined,original))
   index.squares['1_0']={local:true,shared:[]}
   assert.ok(!canReuse(near.key,()=>true,nextRegion(index,{x:100,z:50},still)))
+})
+
+test('a batch larger than the cache reuses roads and roofs before admitting misses',()=>{
+  const cache=byteCache(12)
+  const wanted=batchFiles(['east','south','west'])
+  assert.ok(wanted.has('east-roofs') && !wanted.has('north-roofs'))
+  const page=new Uint8Array(4)
+  for(const key of ['east-roofs','north','east']) cache.put(key,page)
+  cache.put('south',page,wanted)
+  cache.put('west',page,wanted)
+  assert.equal(cache.take('north'),undefined)
+  assert.equal(cache.take('west'),undefined)
+  for(const key of ['east-roofs','east','south'])assert.equal(cache.take(key),page)
+  assert.equal(cache.stats().size,12)
+  cache.put('west',page,new Set(['west','east']))
+  assert.equal(cache.take('west'),page)
+  assert.equal(cache.take('east-roofs'),undefined)
+  assert.equal(cache.stats().size,12)
 })

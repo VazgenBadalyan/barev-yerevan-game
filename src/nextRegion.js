@@ -83,19 +83,34 @@ export function byteCache(limit) {
     }
     return bytes
   }
-  function put(id,bytes) {
+  // A batch may exceed the cache, especially when roofs follow roads on
+  // phones. Evict old pages first. If every remaining page will be used in
+  // this batch, decode a miss directly without displacing another hit.
+  function put(id,bytes,wanted) {
     if(bytes.byteLength>limit) return
     size-=values.get(id)?.byteLength??0
     values.delete(id)
+    if(size+bytes.byteLength>limit) {
+      for(const [key,page] of values) {
+        if(wanted?.has(key))continue
+        size-=page.byteLength
+        values.delete(key)
+        if(size+bytes.byteLength<=limit)break
+      }
+      if(size+bytes.byteLength>limit)return
+    }
     values.set(id,bytes)
     size+=bytes.byteLength
-    while(size>limit) {
-      const key=values.keys().next().value
-      size-=values.get(key).byteLength
-      values.delete(key)
-    }
   }
   return {take,put,clear(){values.clear();size=0},stats:()=>({hits,size,files:values.size,limit})}
+}
+
+// Include late roofs without changing download order or retaining decoded
+// pages in the cache. This set belongs to one replacement transaction.
+export function batchFiles(files) {
+  const keep=new Set(files)
+  for(const name of files)keep.add(name+'-roofs')
+  return keep
 }
 
 export const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()))

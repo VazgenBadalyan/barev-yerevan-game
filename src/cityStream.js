@@ -2,7 +2,7 @@ import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
 import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
-import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, nextFrame, buildInFrames } from './nextRegion.js'
+import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
 import { nearCentre } from './region.js'
 import { inCentre } from './sites.js'
 import { joinSquares, squareAt, squareFiles, wallColumns, nearBounds } from './citySquares.js'
@@ -13,16 +13,19 @@ import { carWalls, useCarWalls } from './carWalls.js'
 
 const decode=new TextDecoder()
 let cache
-async function readPages(names, signal, concurrency = 6, progress, paced=false) {
+async function readPages(names, signal, concurrency = 6, progress, paced=false, wanted) {
   const pages = new Map()
   let next = 0, batch=performance.now()
   async function worker() {
     while (next < names.length) {
       const name = names[next++]
       signal?.throwIfAborted()
-      const bytes = cache.take(name) ?? await mapData('city/'+name,signal,true)
-      signal.throwIfAborted()
-      cache.put(name,bytes)
+      let bytes = cache.take(name)
+      if(!bytes) {
+        bytes=await mapData('city/'+name,signal,true)
+        signal.throwIfAborted()
+        cache.put(name,bytes,wanted)
+      }
       if(paced && performance.now()-batch>2.5) {
         await nextFrame()
         signal.throwIfAborted()
@@ -215,8 +218,9 @@ async function replace(plan,spawn,progress,fast) {
   pending=job
   const timeout=setTimeout(()=>controller.abort(new Error('The road took too long to load')),15000)
   try {
+    const wanted=batchFiles(plan.files)
     const [files,extra]=await Promise.all([
-      readPages(plan.files,signal,fast?6:4,(n,total)=>progress?.(.6*n/total),!fast),
+      readPages(plan.files,signal,fast?6:4,(n,total)=>progress?.(.6*n/total),!fast,wanted),
       plan.centre ? central ?? mapData('city/centre',signal) : null
     ])
     signal.throwIfAborted()
@@ -226,7 +230,7 @@ async function replace(plan,spawn,progress,fast) {
     const region=await buildInFrames(builder,signal,()=>progress?.(fraction+=(.83-fraction)*.17),fast?9:3)
     files.clear()
     progress?.(.84)
-    const roofs=await readPages(region.roofs,signal,4,(n,total)=>progress?.(.84+.1*n/total),!fast)
+    const roofs=await readPages(region.roofs,signal,4,(n,total)=>progress?.(.84+.1*n/total),!fast,wanted)
     signal.throwIfAborted()
     region.net.addRoofs(Object.assign({},...roofs.values()))
     roofs.clear()
