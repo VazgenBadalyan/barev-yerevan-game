@@ -389,6 +389,7 @@
     "People like your message at {place}.": "Твои слова понравились людям. Место: {place}.",
     "{name} answered you": "{name} отвечает тебе",
     "Show me the way": "Показать дорогу",
+    "Open my message": "Открыть мою записку",
     "Later": "Потом",
     "Follow the gold line to your yellow bubble, {} m.": "Иди по золотой линии к своему жёлтому облачку, {} м.",
     "Finish here first, then go to your message.": "Сначала закончи здесь, потом иди к своей записке.",
@@ -422,7 +423,8 @@
     "Send": "Отправить",
     "Copy the link above.": "Скопируй ссылку выше.",
     "Link to this message": "Ссылка на эту записку",
-    "Somebody left you a message in Yerevan": "Тебе оставили записку в Ереване"
+    "Somebody left you a message in Yerevan": "Тебе оставили записку в Ереване",
+    "Somebody left you a message on Mount Aragats": "Тебе оставили записку на горе Арагац"
    }
   },
   {
@@ -3351,7 +3353,6 @@
     "Mushegh": "Мушег",
     "Slow down first": "Сначала притормози",
     "No room to open the door": "Дверь не открыть, нет места",
-    "Press again to go back to Yerevan": "Нажми ещё раз, чтобы вернуться в Ереван",
     "No shortcut during a mission": "Во время миссии срезать нельзя",
     "You are on the southern peak. Look north into the crater.": "Ты на южной вершине. Посмотри на север, в кратер.",
     "Map of the climb": "Карта подъёма",
@@ -3363,9 +3364,8 @@
     "Taxi to Yerevan": "Такси в Ереван",
     "Drive the Niva": "Сесть в «Ниву»",
     "Track": "Трек",
-    "Handbrake": "Ручник",
-    "Shoulder": "Плечо",
-    "Lower": "Опустить",
+    "Back to the track (R)": "Вернуться на трек (R)",
+    "Hide everything for a photo (P)": "Скрыть всё для фото (P)",
     "Say hello": "Поздороваться",
     "Southern peak": "Южная вершина",
     "Cairn hill": "Холм с туром",

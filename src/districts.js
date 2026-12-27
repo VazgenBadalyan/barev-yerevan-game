@@ -75,6 +75,7 @@ export function connectedDistricts() {
       for (const k of [-1, 1]) {
         const x = k * 23
         box(0x282728, x, 4.48, 4, 0.13, 8.96, 0.13)
+        solid(x, 4, 0.13, 0.13, 0, 8.96)
         for (const [i, color] of [0xd52431, 0x12369a, 0xf39718].entries())
           box(color, x + 1.41, 8.65 - i * 0.49, 4, 2.82, 0.49, 0.035)
       }

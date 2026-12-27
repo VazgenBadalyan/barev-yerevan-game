@@ -2,6 +2,7 @@
 // it. Until then nobody else can read it. The same code runs beside `npm run dev`
 // and on a host: it needs only a small SQL database and a web request.
 import { insideApp } from '../src/signWays.js'
+import { onAragats } from '../src/aragatsSpot.js'
 import { commentId, packSpot, readSpot, tidy, tidyComment, tidyWish, wishId, wishLink } from '../src/wishLink.js'
 import { approvePage } from './approvePage.js'
 import { code, digest } from './codes.js'
@@ -318,6 +319,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     return messagePage({
       message,
       view: nearestView(spot),
+      high: !!spot && onAragats(spot),
       carried: !shown && !given,
       talk: shown || given ? await talk(id) : { hearts: 0, comments: [] },
       others: await db.all("SELECT id, wish, name, place FROM wishes WHERE state = 'shown' AND id <> ? ORDER BY decided DESC, id LIMIT 3", id),

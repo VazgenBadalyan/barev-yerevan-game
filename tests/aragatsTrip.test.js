@@ -38,7 +38,7 @@ test('The city hears when you set off, and again when the mountain is out of mem
     const away = [], freed = []
     const visit = () => ({ begin() {}, close() {}, dispose: () => new Promise((ok) => freed.push(ok)) })
     const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: { aragatsVisit: visit }, 'aragats.css': {} })
-    const trip = aragatsTrip({ away: (yes) => away.push(yes), leave() {} })
+    const trip = aragatsTrip({ away: (yes) => away.push(yes), cityReady: () => true, leave() {} })
     await trip.begin()
     trip.leave()
     await turn()

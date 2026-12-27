@@ -15,6 +15,7 @@ import { badgeHtml, face, identity, keepKeys, myFace, showBadge, showWays, signI
 import { bigPhoto } from './bigPhoto.js'
 import { tally } from './counting.js'
 import { openOverPlayer, reach, tail } from './earshot.js'
+import { onAragats } from './aragatsSpot.js'
 
 // One tap puts a first line in the bubble, said to one person like in a chat:
 // a wish or a memory. The shorter one comes first, so on a phone the next one peeks in.
@@ -288,7 +289,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
       const row = button.closest('footer')
       const facts = () => ({
         link: link(card),
-        title: !paged(card) || isOut(card) ? { own: card.wish } : { ours: 'Somebody left you a message in Yerevan' },
+        title: !paged(card) || isOut(card) ? { own: card.wish } : { ours: onAragats(card.spot) ? 'Somebody left you a message on Mount Aragats' : 'Somebody left you a message in Yerevan' },
       })
       const { box, main, show } = sharePreview({
         ...facts(),

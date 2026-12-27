@@ -299,11 +299,38 @@ function stoneShape(k, flat) {
   return g
 }
 
+// How high a stone of one metre is at every place, seen from above. Tyres roll over this.
+const span = 1.35, rows = 41, step = (span * 2) / (rows - 1)
+function relief(g) {
+  const high = new Float32Array(rows * rows).fill(-0.4), p = g.attributes.position
+  for (let i = 0; i < p.count; i += 3) {
+    const [a, b, c] = [i, i + 1, i + 2].map((k) => [p.getX(k), p.getY(k), p.getZ(k)])
+    const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+    if (Math.abs(area) < 1e-9) continue
+    const from = (k) => Math.max(0, Math.ceil((Math.min(a[k], b[k], c[k]) + span) / step)), to = (k) => Math.min(rows - 1, floor((Math.max(a[k], b[k], c[k]) + span) / step))
+    for (let v = from(2); v <= to(2); v++)
+      for (let u = from(0); u <= to(0); u++) {
+        const x = u * step - span, z = v * step - span
+        const f = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area, h = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area
+        if (f < -1e-6 || h < -1e-6 || f + h > 1 + 1e-6) continue
+        high[v * rows + u] = Math.max(high[v * rows + u], a[1] + f * (b[1] - a[1]) + h * (c[1] - a[1]))
+      }
+  }
+  return high
+}
+function reliefAt(high, x, z) {
+  const u = (x + span) / step, v = (z + span) / step, i = floor(u), j = floor(v)
+  if (i < 0 || j < 0 || i >= rows - 1 || j >= rows - 1) return -0.4
+  const k = j * rows + i, f = u - i, h = v - j
+  return (high[k] * (1 - f) + high[k + 1] * f) * (1 - h) + (high[k + rows] * (1 - f) + high[k + rows + 1] * f) * h
+}
+
 // Stones and grass come in squares of 16 m and are remembered while they are near.
 export function litter(ground, parent, phone, taken = () => false) {
   const size = 16, cells = new Map()
   const stoneLook = new T.MeshLambertMaterial({ flatShading: true })
   const shapes = [stoneShape(1, 0.8), stoneShape(4, 0.62), stoneShape(8, 0.42)]
+  const reliefs = shapes.map(relief), tops = reliefs.map((high) => high.reduce((a, b) => Math.max(a, b)))
   const limit = phone ? 500 : 1700
   const stones = shapes.map((g) => {
     const m = new T.InstancedMesh(g, stoneLook, limit)
@@ -378,8 +405,30 @@ export function litter(ground, parent, phone, taken = () => false) {
           if (d < gap) visit(dx / (d || 1), dz / (d || 1), gap - d, s)
         }
   }
+  // Stones that a tyre can feel around one place.
+  function near(x, z, reach, list = []) {
+    const u = floor(x / size), v = floor(z / size)
+    list.length = 0
+    for (let i = u - 1; i <= u + 1; i++)
+      for (let j = v - 1; j <= v + 1; j++)
+        for (const s of cell(i, j).stones) if (s.r > 0.16 && hypot(x - s.x, z - s.z) < reach + s.r * span) list.push(s)
+    return list
+  }
+  // The height of a stone's own surface, turned and tilted the way it is drawn.
+  function rise(s, x, z) {
+    const X = (x - s.x) / s.r, Z = (z - s.z) / s.r
+    if (X * X + Z * Z > span * span) return -Infinity
+    const tip = s.tint * 0.5 - 0.25, a = Math.cos(tip), b = Math.sin(tip), c = Math.cos(s.turn), d = Math.sin(s.turn)
+    let y = 0, w = Z
+    for (let n = 0; n < 3; n++) {
+      w = (Z - y * b) / a
+      y = reliefAt(reliefs[s.kind], X * c - w * d, X * d + w * c)
+    }
+    return s.y + (y * a - w * b) * s.r
+  }
   return {
-    solid,
+    solid, near, rise,
+    top: (s) => s.y + tops[s.kind] * s.r,
     update(p) {
       if (hypot(p.x - last.x, p.z - last.z) < 7) return
       last = { x: p.x, z: p.z }

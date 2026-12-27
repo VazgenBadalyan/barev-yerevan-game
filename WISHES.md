@@ -1,6 +1,6 @@
 # Messages in the city
 
-Players can leave one line on the spot where they stand: why they remember the place, or a wish for whoever finds it. The writer sees it at once. Everybody else sees it only after you approve it.
+Players can leave one line on the spot where they stand: why they remember the place, or a wish for whoever finds it. The writer sees it at once. Everybody else sees it only after you approve it. This works in Yerevan and on Mount Aragats.
 
 Messages are speech bubbles. Walk up to one and it opens, with the comments other people left under it and a field to add your own. A comment waits for your approval too.
 

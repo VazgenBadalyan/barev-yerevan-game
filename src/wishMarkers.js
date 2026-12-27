@@ -1,5 +1,4 @@
 import { Vector3 } from 'three'
-import { ground } from './terrain.js'
 import { storyYear } from './cityCards.js'
 import { cardTitle, placeCards } from './wishShelf.js'
 import { answers } from './answers.js'
@@ -20,7 +19,8 @@ const secret = 48,
 
 // Little markers above their places in the city: a gold card with the year for a
 // highlight, a small violet bubble for somebody's message, a yellow one for your own.
-export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
+// camera is a messageView: it also knows the ground and what hides a bubble.
+export function wishMarkers(camera, shelf, stories, city, book, open) {
   const root = document.createElement('div')
   root.id = 'wishMarkers'
   root.hidden = true
@@ -56,7 +56,7 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
         pin.blur()
         open(card)
       }
-      return { card, pin, range: old ? known : card.from === 'story' ? secret : message, old, rank: old ? 2 : card.from === 'story' ? 0 : 1, pos: new Vector3(x, ground(x, z, card.spot.y) + 2.75, z) }
+      return { card, pin, range: old ? known : card.from === 'story' ? secret : message, old, rank: old ? 2 : card.from === 'story' ? 0 : 1, pos: new Vector3(x, camera.floor(x, z, card.spot.y) + 2.75, z) }
     })
     root.replaceChildren(...items.map((q) => q.pin))
   }
@@ -92,7 +92,7 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
         if (!onScreen(pos)) continue
         const d = pos.distanceTo(camera.position)
         dir.subVectors(pos, camera.position).normalize()
-        if (streets.rayDistance(camera.position, dir, d) < d - 0.6) continue
+        if (!camera.clear(dir, d)) continue
         best = { card, pos, walk }
       }
       return best
@@ -102,7 +102,7 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
       if (root.hidden !== hidden) root.hidden = hidden
       close = null
       if (hidden) return
-      const now = [shelf.changes, book.changes, city.changes, answers.changes].join(':')
+      const now = [shelf.changes, book.changes, city.changes, answers.changes, camera.onMountain].join(':')
       if (version !== now) {
         version = now
         rebuild()
@@ -121,7 +121,7 @@ export function wishMarkers(camera, streets, shelf, stories, city, book, open) {
         view.copy(q.pos).project(camera)
         if (view.z >= 1 || view.z < 0 || Math.abs(view.x) > 0.95 || view.y > 0.76 || view.y < -0.6) continue
         dir.subVectors(q.pos, camera.position).normalize()
-        if (streets.rayDistance(camera.position, dir, d) < d - 0.6) continue
+        if (!camera.clear(dir, d)) continue
         visible.push({ q, d, x: ((view.x + 1) * innerWidth) / 2, y: ((1 - view.y) * innerHeight) / 2 })
       }
       const shown = []
