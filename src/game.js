@@ -215,6 +215,7 @@ import {
   resize,
   opening,
   finer,
+  phoneStart,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
 import { keptSpot } from './sameSpot.js'
@@ -781,6 +782,7 @@ export function game(world, home) {
       if (first) money(700)
     },
     leave: () => toast('Back in Yerevan', 3),
+    away: (yes) => phoneStart?.away(yes),
     clear: () => {
       keys.clear()
       input.reset()
