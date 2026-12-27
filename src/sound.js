@@ -1,4 +1,5 @@
 import { dialoguePlayer } from './lavashDialogue.js'
+import { live } from './liveStations.js'
 // Web Audio mixes the city, player actions, motor and offline radio.
 let actor
 let ctx, master, motor, vol, air, noiseBuf, ambience
@@ -338,7 +339,72 @@ export function nextTrack() {
     syncRadio(true, true)
     return
   }
-  selectTrack((track + 1) % (songs.length + 1))
+  // On a live station the next song is the one from before.
+  selectTrack(track >= firstLive ? lastSong : (track + 1) % (songs.length + 1))
+}
+// The songs come first, then "off", then the live stations.
+const firstLive = songs.length + 1
+let lastSong = 0
+const stationNow = () => (procession < 0 && !(inRestaurant && !inCar) ? live[track - firstLive] : undefined)
+export function nextStation() {
+  if (!live.length || procession >= 0) return
+  if (track < firstLive) lastSong = Math.min(track, songs.length - 1)
+  selectTrack(track < firstLive ? firstLive : track + 1 - firstLive < live.length ? track + 1 : lastSong)
+}
+export const radioTitle = () => live[track - firstLive]?.title ?? songs[track]?.title ?? 'Radio off'
+let tuner, tunerGain, hiss, tuning
+function untune() {
+  clearTimeout(tuning)
+  hiss?.stop()
+  hiss = null
+  if (!tuner?.hasAttribute('src')) return
+  tuner.pause()
+  tuner.removeAttribute('src')
+  tuner.load()
+}
+// Live radio cannot wait: after a pause it goes on with whatever is on air now.
+function tune(id, station, label) {
+  if (!tuner) {
+    tuner = new Audio()
+    tuner.crossOrigin = 'anonymous'
+    tunerGain = ctx.createGain()
+    ctx.createMediaElementSource(tuner).connect(tunerGain).connect(master)
+  }
+  const mine = () => id === request
+  label.textContent = 'Tuning…'
+  const loud = ctx.createGain(), band = ctx.createBiquadFilter()
+  hiss = ctx.createBufferSource()
+  hiss.buffer = noiseBuf
+  hiss.loop = true
+  band.type = 'bandpass'
+  band.frequency.value = 1900
+  loud.gain.value = 0.09
+  hiss.connect(band).connect(loud).connect(master)
+  hiss.start()
+  const lost = () => {
+    if (!mine()) return
+    clearTimeout(tuning)
+    label.textContent = 'No signal'
+    tuning = setTimeout(() => mine() && selectTrack(lastSong), 1600)
+  }
+  const wait = () => {
+    if (!mine()) return
+    clearTimeout(tuning)
+    tuning = setTimeout(lost, 10000)
+  }
+  tuner.onplaying = () => {
+    if (!mine()) return
+    clearTimeout(tuning)
+    hiss?.stop()
+    hiss = null
+    label.textContent = station.title
+  }
+  tuner.onwaiting = wait
+  tuner.onerror = tuner.onended = lost
+  tunerGain.gain.value = 0.7
+  tuner.src = station.url
+  wait()
+  tuner.play()?.catch(lost)
 }
 export function selectedTrack() {
   return track
@@ -369,8 +435,11 @@ async function syncRadio(changed = false, blend = false) {
   const id = ++request
   const background = inRestaurant && !inCar
   const song = procession >= 0 ? weddingSet[procession] : background ? songs.find((s) => s.id === 'kanun') : songs[track]
+  const station = stationNow()
   const label = document.getElementById('track')
-  label.textContent = !enabled ? 'Muted · V' : (song?.title ?? 'Radio off')
+  label.textContent = !enabled ? 'Muted · V' : (station?.title ?? song?.title ?? 'Radio off')
+  document.body?.classList.toggle('onAir', !!station && enabled)
+  untune()
   if (!ctx) return
   const t = ctx.currentTime
   if (source) {
@@ -391,6 +460,7 @@ async function syncRadio(changed = false, blend = false) {
     stream.removeAttribute('src')
     stream.load()
   }
+  if (station && (inCar || atHome) && enabled && !menuOpen) return tune(id, station, label)
   if ((!inCar && !atHome && !background) || !song || !enabled || menuOpen) return
   const path = 'music/' + song.id + '.mp3'
   const level = 0.76
