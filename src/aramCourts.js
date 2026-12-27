@@ -137,7 +137,8 @@ trees(upperCourt, [
 ])
 wall(upperCourt, 7.53, -32.6, 4.43, 11.63, 0.28)
 car(parpetsiCorner, 5.28, -17.4, Math.PI, 4, pearl)
-car(parpetsiCorner, 5.28, -24, Math.PI, 0, silver)
+// Clear of the street lamp between the two.
+car(parpetsiCorner, 5.28, -29.2, Math.PI, 0, silver)
 car(parpetsiCorner, 5.28, -36.9, 0.07, 2, ink)
 trees(parpetsiCorner, [
   [7.64, -10.43, 6.89],

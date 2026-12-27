@@ -50,6 +50,8 @@ import { trimCells, detailCount } from './streetDetail.js'
 import { trimStone } from './trimStone.js'
 import { teryanPaving } from './teryanPlan.js'
 import { signalHeads } from './signalHeads.js'
+import { standing, trunks } from './standing.js'
+import { carWall } from './carWalls.js'
 import { roomForTree } from './treeSites.js'
 import { signalPosts, walkSignals } from './walkSignals.js'
 import { fallenLeaves } from './fallenLeaves.js'
@@ -1335,6 +1337,11 @@ function boxes(group, list, absolute = false, material = mat.plain) {
   }
   batch.castShadow = batch.receiveShadow = true
   group.add(batch)
+  // Cars stop at these, see create() and standing.js.
+  if (!absolute) {
+    batch.userData.stopsCars = true
+    ;(group.userData.boxes ??= []).push(list)
+  }
   return batch
 }
 
@@ -2095,11 +2102,14 @@ export async function centreWorld(pace) {
     retail(i, j, group)
     const lamps = []
     const { wood, heads } = treesAndLights(i, j, group, lamps)
+    carWall.bring(i * 2000 + j, [...standing((group.userData.boxes ?? []).flat(), elevation), ...trunks(wood, elevation)])
+    delete group.userData.boxes
     lightsChanged()
     scene.add(group)
     tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, remote })
   }
   function dispose(slot) {
+    carWall.take(slot.i * 2000 + slot.j)
     lightsChanged()
     scene.remove(slot.group)
     for (const obj of slot.group.children) {

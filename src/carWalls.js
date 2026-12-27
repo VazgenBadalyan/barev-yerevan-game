@@ -1,9 +1,10 @@
 import data from './carWalls.json' with { type: 'json' }
 
-// Things only a car can hit: benches, parapets, flower beds, columns, steps. Buildings and
-// fences are in streets.js, and stop people and cars alike. What is drawn there and what is
-// solid there can differ. tools/car-walls.js looks for every place in the city where a car
-// could drive into something you see, and writes these. People walk as before.
+// Things only a car can hit: parapets, flower beds, columns, steps. Buildings and fences are
+// in streets.js, and stop people and cars alike. What is drawn there and what is solid there
+// can differ. tools/car-walls.js looks for every place in the city where a car could drive
+// into something you see, and writes these. Lamps, traffic lights, benches and trees are not
+// in the list, they come with their block of the city, see standing.js. People walk as before.
 // Lengths are in centimetres and angles in tenths of a degree. Each kind is a list of
 // columns, and x, z and bottom hold only the step from the one before, to keep the file small.
 // boxes: x, z, half width, half depth, angle, bottom, height. posts: x, z, bottom, height.
@@ -11,19 +12,18 @@ const size = 8
 const cell = (x, z) => Math.floor(x / size) * 65536 + Math.floor(z / size)
 
 export function carWalls({ boxes, posts }) {
-  const cells = new Map()
-  function add(x, z, w, d, angle, low, top) {
-    const c = Math.cos(angle), s = Math.sin(angle)
-    const item = { x, z, w, d, c, s, low, top }
-    // A car's circle is 0.93 m. Everything it can touch is in the cell under its middle.
+  const cells = new Map(), blocks = new Map()
+  // A car's circle is 0.93 m. Everything it can touch is in the cell under its middle.
+  function cellsOf({ x, z, w, d, c, s }, use) {
     const a = Math.abs(c) * w + Math.abs(s) * d + 1, b = Math.abs(s) * w + Math.abs(c) * d + 1
     for (let i = Math.floor((x - a) / size); i <= Math.floor((x + a) / size); i++)
-      for (let j = Math.floor((z - b) / size); j <= Math.floor((z + b) / size); j++) {
-        const key = cell(i * size, j * size)
-        if (cells.has(key)) cells.get(key).push(item)
-        else cells.set(key, [item])
-      }
+      for (let j = Math.floor((z - b) / size); j <= Math.floor((z + b) / size); j++) use(cell(i * size, j * size))
   }
+  const put = (item) => cellsOf(item, (key) => {
+    if (cells.has(key)) cells.get(key).push(item)
+    else cells.set(key, [item])
+  })
+  const add = (x, z, w, d, angle, low, top) => put({ x, z, w, d, c: Math.cos(angle), s: Math.sin(angle), low, top })
   const along = (steps) => {
     let v = 0
     return steps.map((step) => (v += step) / 100)
@@ -65,6 +65,23 @@ export function carWalls({ boxes, posts }) {
     return found
   }
   contact.standsIn = (x, z, r, y) => (cells.get(cell(x, z)) || []).some((o) => inTheWay(o, y) && deep(o, x, z, r))
+  // Lamps, benches, trees and the like come with their block of the city and go with it, see
+  // standing.js. So the list holds only what no block brings along.
+  contact.bring = (block, items) => {
+    contact.take(block)
+    blocks.set(block, items)
+    items.forEach(put)
+  }
+  contact.take = (block) => {
+    const gone = new Set(blocks.get(block)), touched = new Set()
+    blocks.delete(block)
+    for (const item of gone) cellsOf(item, (key) => touched.add(key))
+    for (const key of touched) {
+      const left = cells.get(key).filter((o) => !gone.has(o))
+      if (left.length) cells.set(key, left)
+      else cells.delete(key)
+    }
+  }
   return contact
 }
 export const carWall = carWalls(data)
