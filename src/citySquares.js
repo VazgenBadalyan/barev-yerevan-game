@@ -26,13 +26,19 @@ export function squareFiles(index, squares) {
   return [...files]
 }
 
+export function nearBounds([left,top,right,bottom],x,z,radius) {
+  const u=Math.max(0,left-x,x-right), v=Math.max(0,top-z,z-bottom)
+  return u*u+v*v<=radius*radius
+}
+
 // Restore original order for deterministic intersections, duplicate source IDs,
 // and tied collision distances. A subset is numbered locally, including gardens.
-export function joinSquares(index, pages, squares) {
+export function joinSquares(index, pages, squares, omitted) {
   const active = new Set(squares)
   const byKind = {}
   for (const file of squareFiles(index, active)) {
     const page = pages.get(file)
+    if (omitted?.has(file) && index.parcels?.[file]) continue
     if (!page) throw Error('Missing city file '+file)
     for (const [kind, rows] of Object.entries(page)) {
       if (kind === 'ground') continue

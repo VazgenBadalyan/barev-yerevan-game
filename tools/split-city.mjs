@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { squareAt, squareSide, squaresInBounds, wallRows } from '../src/citySquares.js'
 import { east, south } from '../src/streets.js'
 import { stringify } from './build-map.mjs'
+import { districtAt } from '../src/districtMap.js'
+import atlas from '../public/map/districts.json' with {type:'json'}
+
+const districts = atlas.districts.map(([id,,,,,rings])=>[id,rings])
 
 const read = path => JSON.parse(readFileSync(new URL('../'+path, import.meta.url)))
 export function sourceCity() {
@@ -32,12 +36,27 @@ export function splitCity({data, roofs, walls, surfaces}, side = squareSide) {
   const squares = {}, files = new Map(), late = new Map()
   const entry = id => squares[id] ??= {local:false,shared:[]}
   const catalog = new Map()
+  const parcels = {}
   function put(kind, i, box, ...fields) {
     const [x0,z0,x1,z1] = box
     const owner = squareAt((x0+x1)/2, (z0+z1)/2, side)
     const touches = squaresInBounds(box,side)
-    const shared = touches.length > 1
-    const file = owner + (shared ? '-edge' : '')
+    // Long roads can reach a neighbouring region. They must not bring
+    // unrelated houses along. One file per district within an owner square
+    // contains its local and border buildings, including every split part.
+    const building = kind === 'blocks' || kind === 'supplements'
+    const shared = building || touches.length > 1
+    let file = owner + (shared ? '-edge' : '')
+    if (building) {
+      const [u,v] = fields[0][2]
+      const id = districtAt(districts, {x:east+.1*u,z:south+.1*v}) ?? 0
+      file = owner + '-d' + id
+      const r = parcels[file] ??= box.slice()
+      r[0]=Math.min(r[0],x0)
+      r[1]=Math.min(r[1],z0)
+      r[2]=Math.max(r[2],x1)
+      r[3]=Math.max(r[3],z1)
+    }
     if (shared) {
       for (const id of touches) {
         const peers = entry(id).shared
@@ -85,7 +104,7 @@ export function splitCity({data, roofs, walls, surfaces}, side = squareSide) {
       put(kind,i,[x-r,z-r,x+r,z+r],row)
     }
   }
-  const index = { side, common, gardens, squares, roofs:[...late.keys()] }
+  const index = { side, common, gardens, squares, parcels, roofs:[...late.keys()] }
   return { index, files, late }
 }
 

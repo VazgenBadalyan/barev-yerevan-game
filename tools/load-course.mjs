@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
-import { squareFiles } from '../src/citySquares.js'
+import { squareFiles, nearBounds } from '../src/citySquares.js'
 import { prepareRegion } from '../src/cityStream.js'
 import { nextRegion, byteCache } from '../src/nextRegion.js'
 import { routeGraph } from '../src/routeGraph.js'
@@ -44,8 +44,7 @@ function fileData(file){
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
 const used=new Set(),asked=new Set(),results=[]
 let previous,live,central,bytes=0
-function build(row,active) {
-  const files=squareFiles(index,active)
+function build(row,active,files=squareFiles(index,active)) {
   const batch=new Map(files.map(f=>[f,fileData(f)]))
   const cues=nearCentre(row.x,row.z)?{...shared,...(central??=parse('centre'))}:shared
   const region=prepareRegion(index,batch,active,graph,cues,row)
@@ -60,6 +59,7 @@ for(const [i,row] of samples.entries()) {
   const plan=driving?nextRegion(index,row,{x:dx*k,z:dz*k},samples.slice(i+1,i+16),900):null
   const active=plan?.active??areaAt(index,x,z)
   for(const file of squareFiles(index,areaAt(index,x,z,484))) {
+    if(index.parcels?.[file] && !nearBounds(index.parcels[file],x,z,484))continue
     used.add(file)
     used.add(file+'-roofs')
   }
@@ -68,7 +68,7 @@ for(const [i,row] of samples.entries()) {
   previous=id
   const then=performance.now()
   const old=live?.net
-  live=build(row,active)
+  live=build(row,active,plan?.files)
   old?.forget()
   const ms=performance.now()-then
   const mib=measure()-base

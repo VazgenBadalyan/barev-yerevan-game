@@ -13,17 +13,15 @@ if(process.argv[3]) {
   const base=sample()
   const {prepareRegion}=await import('../src/cityStream.js')
   const {routeGraph}=await import('../src/routeGraph.js')
-  const {squareFiles}=await import('../src/citySquares.js')
-  const {areaAt,nearCentre}=await import('../src/region.js')
+  const {nextRegion}=await import('../src/nextRegion.js')
   const {arrivalSite}=await import('../src/arrival.js')
   const loaded=sample()
   function build(){
     const graph=routeGraph(JSON.parse(readFileSync('public/map/routes.json')))
     const index=read('index'), {x,z}=arrivalSite({search:'?start='+process.argv[3]}, {})
-    const active=areaAt(index,x,z)
-    const files=squareFiles(index,active)
+    const {active,files,centre}=nextRegion(index,{x,z},{x:0,z:0})
     const pages=new Map(files.map(file=>[file,read(file)]))
-    const cues={...read('shared'),...nearCentre(x,z)?read('centre'):{}}
+    const cues={...read('shared'),...centre?read('centre'):{}}
     const region=prepareRegion(index,pages,active,graph,cues,{x,z})
     pages.clear()
     return {graph,index,active,files,...region}

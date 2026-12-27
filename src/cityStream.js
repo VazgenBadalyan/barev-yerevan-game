@@ -2,10 +2,10 @@ import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
 import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
-import { nextRegion, hasRoad, byteCache, nextFrame, buildInFrames } from './nextRegion.js'
+import { nextRegion, parcelRadius, hasRoad, byteCache, nextFrame, buildInFrames } from './nextRegion.js'
 import { nearCentre } from './region.js'
 import { inCentre } from './sites.js'
-import { joinSquares, squareAt, squareFiles, wallColumns } from './citySquares.js'
+import { joinSquares, squareAt, squareFiles, wallColumns, nearBounds } from './citySquares.js'
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
 import { networkSteps, streets, useStreets } from './streets.js'
@@ -48,7 +48,19 @@ export function prepareRegion(...args) {
 }
 
 export function* regionSteps(index, files, active, graph, cues, spawn) {
-  const {data,boxes,posts,surfaces} = joinSquares(index,files,active)
+  const names=squareFiles(index,active)
+  // Only a distant parcel may be absent. A failed or malformed request
+  // inside the draw ring must fail the replacement and keep the old road.
+  const skipped=new Set()
+  const omitted=[]
+  for(const name of names) {
+    const box=index.parcels?.[name]
+    if (box && !files.has(name) && !nearBounds(box,spawn.x,spawn.z,parcelRadius)) {
+      skipped.add(name)
+      omitted.push(box)
+    }
+  }
+  const {data,boxes,posts,surfaces} = joinSquares(index,files,active,skipped)
   const activate=stageTerrain(active.map(key=>files.get(key)?.ground))
   data.surfaces = surfaces
   const resident = new Set(active)
@@ -83,7 +95,8 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   net.graph = graph
   net.cues = cues
   net.spawn = spawn
-  net.resident = contains
+  net.covered = (x,z,r) => !omitted.some(box=>nearBounds(box,x,z,r))
+  net.resident = (x,z) => contains(x,z) && net.covered(x,z,103)
   net.activeSquares = active
   net.officialNames = [...data.names, ...data.streetBook, ...index.gardens.map(([,en,hy])=>[en,hy])]
   for (const part of ['blocks','profiles','supplements','details','layouts','roads','paths','parks','markings','roadClass','surfaces']) delete data[part]
@@ -92,7 +105,7 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   }
   yield
   const walls=carWalls(wallColumns({boxes,posts}))
-  const roofs=squareFiles(index,active).filter(name=>index.roofs.includes(name)).map(name=>name+'-roofs')
+  const roofs=names.filter(name=>files.get(name) && index.roofs.includes(name)).map(name=>name+'-roofs')
   return {net,walls,roofs,activate}
 }
 
@@ -257,7 +270,7 @@ export function followRoad(p,motion=still,route) {
 export function readyAt(p,pad=35) {
   if(!current || !inCentre(p.x))return true
   if(pad>100 && nearCentre(p.x,p.z) && (!streets.cues.water || prepareCentre))return false
-  return hasRoad(current.index,streets.activeSquares,p,pad)
+  return streets.covered(p.x,p.z,pad) && hasRoad(current.index,streets.activeSquares,p,pad)
 }
 export async function travelTo(p,progress) {
   if(!current || !inCentre(p.x)) { cancelRegion();return true }

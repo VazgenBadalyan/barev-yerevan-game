@@ -1,5 +1,9 @@
 import { areaAt, nearCentre } from './region.js'
-import { squareAt, squareFiles } from './citySquares.js'
+import { squareAt, squareFiles, nearBounds } from './citySquares.js'
+
+// One complete 144 m tile diagonal beyond the 484 m draw distance,
+// rounded up with a little room for coordinates on a seam.
+export const parcelRadius=695
 
 // The camera can look behind the car. Keep the rendering ring even when
 // following a route and only extend it in the direction of travel.
@@ -36,8 +40,16 @@ export function nextRegion(index,p,motion,route,latency=900) {
   }
   const ordered=[...active].sort((a,b)=>priority.get(a)-priority.get(b))
   const centre=points.some(q=>nearCentre(q.x,q.z))
-  return {active:ordered, files:squareFiles(index,ordered), centre,
-    key:[...active].sort().join('/')+(centre?'/centre':'')}
+  // Include an extra tile diagonal beyond the 484 m draw distance so
+  // turns and full tile construction cannot expose a clipped building.
+  const files=[], omitted=[]
+  for(const name of squareFiles(index,ordered)) {
+    const box=index.parcels?.[name]
+    if (!box || points.some(q=>nearBounds(box,q.x,q.z,parcelRadius))) files.push(name)
+    else omitted.push(name)
+  }
+  return {active:ordered, files, centre,
+    key:[...active].sort().join('/')+(centre?'/centre':'')+'|'+omitted.sort().join('/')}
 }
 
 export function hasRoad(index,squares,p,pad=30) {

@@ -13,8 +13,8 @@ const {carWall}=await load(other,'carWalls')
 const {streetFloor:floor}=await load(other,'elevation')
 const {streetFloor}=await load(combined,'elevation')
 const {prepareRegion}=await load(combined,'cityStream')
-const {areaAt,nearCentre}=await load(combined,'region')
-const {squareFiles,squareAt}=await load(combined,'citySquares')
+const {nextRegion}=await load(combined,'nextRegion')
+const {squareAt}=await load(combined,'citySquares')
 const {routeGraph}=await load(combined,'routeGraph')
 const graph=routeGraph(read(combined,'public/map/routes.json'))
 const page=name=>read(combined,'public/map/city/'+name+'.json')
@@ -27,9 +27,9 @@ const result={regions:0,roads:0,crossings:0,lanes:0,floors:0,walls:0,busSegments
 const {lanes}=await load(other,'junctions')
 const fresh=(x,z)=>{
   result.regions++
-  const active=areaAt(index,x,z)
-  const pages=new Map(squareFiles(index,active).map(f=>[f,page(f)]))
-  return prepareRegion(index,pages,active,graph,nearCentre(x,z)?{...common,...centre}:common,{x,z})
+  const plan=nextRegion(index,{x,z},{x:0,z:0})
+  const pages=new Map(plan.files.map(f=>[f,page(f)]))
+  return prepareRegion(index,pages,plan.active,graph,plan.centre?{...common,...centre}:common,{x,z})
 }
 function checkBuses(net) {
   for (const {number,path} of routes)for(let i=1;i<path.length;i++) {
