@@ -5,7 +5,7 @@
 //   A  popular and older cars     25     more in the outer districts, a third of them worn
 //   B  saloons from the USA       22     the traffic of the avenues, some with a panel of another car
 //   C  electric and Chinese cars  20     in the centre, green plates
-//   D  taxis                      15     yellow plates and foils
+//   D  taxis                      15     white, small foils, yellow plates
 //   E  jeeps and cars to be seen  10
 //   F  buses, police, ambulance    8     see carBuses.js and serviceFleet.js
 
@@ -53,7 +53,7 @@ export function plateText(k) {
 export const boards = [5, 9, 13, 14, 26, 38, 46, 62]
 
 // Which foil a car wears. 0 none, then what the shader knows by number.
-export const skins = { none: 0, taxi: 1, yellowTaxi: 2, go: 3, goNight: 4, patrol: 5, matte: 6, steel: 7 }
+export const skins = { none: 0, taxi: 1, go: 2, goNight: 3, patrol: 4, matte: 5, steel: 6 }
 
 // ------------------------------------------------------------- where
 
@@ -166,13 +166,12 @@ export function tuned(look, n) {
     loud = at(21) < 0.25
   return { ...look, body: 'nivaUp', foil: 1, wear: 0, dust: Math.min(look.dust, 0.3), color: loud ? (at(22) < 0.6 ? 0x141518 : 0xdcddda) : look.color, music: loud ? 1 + Math.floor(at(23) * 3) : 0 }
 }
+// Every taxi is white with the small foil of the firm and has nothing on its roof. Those
+// that drive on electricity say so on the door, and half of them wear the coloured wave.
 export function cab(body, n) {
   const at = (k) => chance(n, k),
-    look = { body, cab: true, seed: at(3), dust: 0.12 + 0.2 * at(9), plate: plateFor('yellow', at(11)), foil: at(12) < 0.12 ? 0.7 : 0 }
-  if (body === 'hongqi') return { ...look, color: 0xdcddda, skin: at(20) < 0.5 ? skins.go : skins.goNight }
-  // One of ten is yellow all over. The Hongqi never is, so it is one of seven of the others.
-  const yellow = at(20) < 1 / 7
-  return { ...look, color: yellow ? 0xe5ac14 : 0xdcddda, skin: yellow ? skins.yellowTaxi : skins.taxi, sign: true }
+    skin = !electric.has(body) ? skins.taxi : at(20) < 0.5 ? skins.go : skins.goNight
+  return { body, cab: true, color: 0xdcddda, skin, seed: at(3), dust: 0.12 + 0.2 * at(9), plate: plateFor('yellow', at(11)), foil: at(12) < 0.12 ? 0.7 : 0 }
 }
 
 // The whole choice for a car at a place.

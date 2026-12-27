@@ -64,7 +64,7 @@ test('number plates begin with 00, and only the services, the lines and one taxi
     skins = text('carSkins')
   // The firm is one line, so that it can be renamed or left out.
   assert.equal(skins.match(/^const firm = /gm).length, 1)
-  const known = ['TAXI', '00 ', 'AM', 'էլեկտրո', '086', 'POLICE', 'ՊԱՐԵԿԱՅԻՆ ԾԱՌԱՅՈՒԹՅՈՒՆ', 'ՊԱՐԵԿ']
+  const known = ['00 ', 'AM', 'էլեկտրո', '086', 'POLICE', 'ՊԱՐԵԿԱՅԻՆ ԾԱՌԱՅՈՒԹՅՈՒՆ', 'ՊԱՐԵԿ']
   for (const file of [skins, ...['carPaint', 'carShapes', 'carBuses', 'carRig', 'vehicles'].map(text)])
     for (const [, words] of file.matchAll(/fillText\('([^']+)'/g)) assert.ok(known.includes(words), words)
 })

@@ -77,7 +77,6 @@ test('All cars together fit into the room that is kept for them', () => {
       corners += g.attributes.position.count
       entries += g.index.count
     }
-    // The roof signs of the taxis need a little as well.
     assert.ok(corners < room[kind][0] * 0.95, `${kind}: ${corners} corners`)
     assert.ok(entries < room[kind][1] * 0.95, `${kind}: ${entries} entries`)
   }

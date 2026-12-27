@@ -9,8 +9,8 @@
 // it is made of ("kind"), carPaint.js does the rest.
 import * as T from 'three'
 
-export const kinds = { plain: 0, paint: 1, glass: 2, metal: 3, head: 4, tail: 5, blink: 6, reverse: 7, plate: 8, wheel: 9, sign: 10, pane: 11, board: 12, beam: 13, lamp: 14 }
-const { plain, paint, glass, metal, head, tail, blink, reverse, plate, wheel, sign, pane, board } = kinds
+export const kinds = { plain: 0, paint: 1, glass: 2, metal: 3, head: 4, tail: 5, blink: 6, reverse: 7, plate: 8, wheel: 9, pane: 11, board: 12, beam: 13, lamp: 14 }
+const { plain, paint, glass, metal, head, tail, blink, reverse, plate, wheel, pane, board } = kinds
 const black = 0x16171a,
   rubber = 0x232427,
   chrome = 0xc9ccd0,
@@ -968,17 +968,4 @@ function busMirror({ s, w, zn, fine }, side, top) {
     s.face([at(0, 3), at(i, 3), at(i + 1, 3)], { ...look, group: 'mirror' + side }, mid)
     s.face([at(0, 0), at(i, 0), at(i + 1, 0)], { group: 'mirrorglass' + side, kind: glass, rgb: 0x3a434b }, mid)
   }
-}
-
-// The small box with letters on the roof of a taxi, and nothing else.
-export function taxiSign(level = 0) {
-  const s = new Shell()
-  if (level < 2) s.box(0, 0.02, 0, 0.62, 0.04, 0.2, { kind: plain, rgb: 0x1a1b1d })
-  for (const e of [1, -1]) {
-    const p = (i, j) => [(i - 0.5) * mix(0.58, 0.5, j) * e, 0.04 + j * 0.14, e * mix(0.085, 0.045, j)]
-    s.face([p(0, 0), p(1, 0), p(1, 1), p(0, 1)], { kind: sign, rgb: 0xf3c11d }, [0, 0.1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]])
-    s.face([[0.29 * e, 0.04, 0.085], [0.29 * e, 0.04, -0.085], [0.25 * e, 0.18, -0.045], [0.25 * e, 0.18, 0.045]], { kind: sign, rgb: 0xf3c11d }, [0, 0.1, 0], [[0, 0], [0, 0], [0, 0], [0, 0]])
-  }
-  s.face([[-0.25, 0.18, -0.045], [0.25, 0.18, -0.045], [0.25, 0.18, 0.045], [-0.25, 0.18, 0.045]], { kind: sign, rgb: 0xf3c11d }, [0, 0, 0], [[0, 0], [0, 0], [0, 0], [0, 0]])
-  return s.done()
 }

@@ -226,12 +226,11 @@ export function carSurface(table) {
             vec3 tone=carTone;
             carRough=.62; carMetal=0.; carGloss=0.; carGlow=vec3(0.);
             float own=carOwn.z, up=carUp.y, lean=abs(carUp.x), fold=max(.004,fwidth(carUp.x));
-            // Plates, boards and signs lie side by side in one picture.
+            // Plates and boards lie side by side in one picture.
             vec2 cell=vec2(0.);
             float pick=floor(own*63.);
             if(kind==8)cell=(vec2(mod(carMark.x,4.),floor(carMark.x/4.))*vec2(256.,56.)+vec2(carUV.x*256.,56.-carUV.y*56.))/1024.;
             else if(kind==12)cell=(vec2(mod(pick,2.)*512.,672.+mod(floor(pick/2.),4.)*52.+52.)+carUV*vec2(512.,-52.))/1024.;
-            else if(kind==10)cell=(vec2(4.,956.)+carUV*vec2(216.,-64.))/1024.;
             vec3 ink=texture2D(carInk,vec2(cell.x,1.-cell.y)).rgb;
             int skin=carBits(1,16);
             // Dust lies low, behind the wheels and on what looks up.
@@ -268,21 +267,21 @@ export function carSurface(table) {
               }
               if(skin>0){
                 float side=smoothstep(.5-fold,.5+fold,lean);
-                if(skin<6&&side>0.){
+                if(skin<5&&side>0.){
                   // The foils along both sides.
-                  float at=carAt.x>0.?815.-606.*carWrap.x:209.+606.*carWrap.x, rowOf=float(skin==1||skin==2?0:skin==3?1:skin==4?2:3);
+                  float at=carAt.x>0.?815.-606.*carWrap.x:209.+606.*carWrap.x, rowOf=float(skin-1);
                   float down=clamp((1.15-carWrap.y)*200.,1.,199.)+(rowOf*2.+(carAt.x>0.?0.:1.))*200.;
                   vec4 foil=texture2D(carSkin,vec2(at/1024.,1.-down/2048.));
-                  if(at<2.||at>1022.)foil=vec4(0.);
+                  // Nothing beside the picture, and nothing on the frame of the roof.
+                  if(at<2.||at>1022.||carWrap.y>1.15)foil=vec4(0.);
                   tone=tone*(1.-foil.a*side)+foil.rgb*side;
                 }
-                if(skin==1&&panel==1)tone=mix(vec3(.90,.555,.012),tone,side);
-                if(skin==5&&panel==1&&up>.5){
+                if(skin==4&&panel==1&&up>.5){
                   vec2 q=vec2(.5+carAt.x/1.25,(carWrap.x-.86)/.19);
                   if(q.x>.01&&q.x<.99&&q.y>.01&&q.y<.99){ vec4 foil=texture2D(carSkin,vec2(q.x*.5,1.-(1600.+q.y*200.)/2048.)); tone=tone*(1.-foil.a)+foil.rgb; }
                 }
-                if(skin==6){ carGloss=.16; carRough=.66; }
-                if(skin==7){
+                if(skin==5){ carGloss=.16; carRough=.66; }
+                if(skin==6){
                   // Bare steel, brushed along the car.
                   float brushed=away<14.?carDot(vec3(floor(carAt.y*900.),floor(carAt.z*7.),floor(carAt.x*900.))):.5;
                   tone=vec3(.40,.405,.41)*(.93+.14*brushed)*(.72+.5*facing);
@@ -423,8 +422,7 @@ export function carSurface(table) {
                 tone=vec3(.022)*(1.+.5*smoothstep(.03,.0,abs(r-.86)));
                 carRough=.85; carFilm=carOwn.y*(.16+.3*cloud);
               }
-            }else if(kind==10){ tone=carUV.x+carUV.y>0.?ink:vec3(.86,.52,.03); carRough=.4; carGlow=tone*carNow.x*carNight*1.1; carFilm=0.; }
-            else if(kind==11){
+            }else if(kind==11){
               carGloss=1.35; carRough=.18; carFilm*=.5;
               // Light inside, and heads against it.
               float line=carAt.z*1.28+own, seat=abs(fract(line)-.5)*.78, high=carUV.y*1.2;

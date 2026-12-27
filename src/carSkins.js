@@ -7,7 +7,7 @@ import { boards, plateText } from './carMix.js'
 const armenian = '"Noto Sans Armenian", "Noto Sans Armenian Variable", "Inter Variable", sans-serif',
   narrow = '"Barlow Condensed", "Inter Variable", sans-serif'
 
-// The sheet: 1024 x 1024. Twelve rows of plates, four rows of boards, the roof sign.
+// The sheet: 1024 x 1024. Twelve rows of plates and four rows of boards.
 export function inkSheet() {
   const size = phone ? 512 : 1024
   const map = paint(size, size, (c, w) => {
@@ -48,13 +48,6 @@ export function inkSheet() {
       c.textAlign = 'center'
       c.fillText(k % 3 === 2 ? 'ԵՐԵՎԱՆ' : 'ԿԵՆՏՐՈՆ', x + 292, y + 28, 360)
     })
-    // The roof sign of a taxi, and beside it the plain yellow of its sides.
-    c.fillStyle = '#ffc620'
-    c.fillRect(0, 888, 330, 72)
-    c.fillStyle = '#15161a'
-    c.font = '800 56px "Inter Variable", sans-serif'
-    c.textAlign = 'center'
-    c.fillText('TAXI', 112, 925, 184)
   })
   map.anisotropy = phone ? 2 : 8
   return map
@@ -151,41 +144,40 @@ function electric(c, x, y, size) {
   c.font = `600 ${size * 0.92}px ${armenian}`
   c.fillText('էլեկտրո', x + size * 1.42, y, size * 4.2)
 }
-const yellow = '#ffc91a',
-  black = '#111214'
+const black = '#111214'
 
 export function skinSheet() {
   const k = phone ? 0.5 : 1
   const map = paint(1024 * k, 2048 * k, (c) => {
     c.scale(k, k)
     c.clearRect(0, 0, 1024, 2048)
-    // 0: the yellow, black and white one with the roof box.
-    side(c, 0, (c, { X, Y, left, shape }) => {
-      // The front wing, cut off by a slant at the door.
-      shape(yellow, [1.5, 0.1], [1.5, 1.2], [0.9, 1.2], [0.8, 0.72], [0.93, 0.1])
-      shape(black, [0.885, 1.2], [0.865, 1.2], [0.765, 0.72], [0.895, 0.1], [0.915, 0.1], [0.785, 0.72])
-      // Yellow and black towards the tail.
-      shape(yellow, [0.07, 1.2], [0.2, 0.62], [0.35, 0.1], [-0.7, 0.1], [-0.7, 1.2])
-      shape(black, [0.07, 1.2], [0.2, 0.62], [0.35, 0.1], [0.24, 0.1], [0.12, 0.62], [0.0, 1.2])
-      shape(black, [-0.1, 1.2], [-0.02, 0.86], [-0.2, 0.86], [-0.28, 1.2])
-      shape(black, [-0.22, 0.8], [-0.36, 0.34], [-0.7, 0.34], [-0.7, 0.8])
-      // Two rows of checks along the doors.
-      const s = 10.5,
-        from = X(left ? 0.775 : 0.165),
-        n = Math.round((606 * 0.61) / s)
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < 2; j++) {
-          c.fillStyle = (i + j) % 2 ? '#f6f6f3' : black
-          c.fillRect(from + i * s, Y(0.8) + j * s, s + 0.4, s + 0.4)
-        }
-      name(c, left ? X(0.75) : X(0.4) - 28, Y(0.5), 40)
-    })
-    const small = (c, X, Y, left) => {
+    // The small marks all taxis share: checks and the name, on the front door of both sides.
+    // The electric ones say so below it. On the others the name lies below the handle.
+    const small = (c, X, Y, left, plug) => {
       checks(c, X(0.845) - 15, Y(0.83), 4, 7.5, black, 2)
       checks(c, X(-0.02) - 15, Y(0.93), 4, 7.5, black, 2)
-      name(c, left ? X(0.775) : X(0.5) - 26, Y(0.765), 37)
-      electric(c, left ? X(0.765) : X(0.5) - 18, Y(0.605), 23)
+      const from = left ? X(0.775) : X(0.775) - 155
+      name(c, from, Y(plug ? 0.765 : 0.645), plug ? 37 : 35)
+      if (plug) electric(c, from + 6, Y(0.605), 23)
     }
+    // White with a black hill at the rear door, the electric ones with a number of the fleet.
+    const plain = (plug) => (c, { X, Y, left }) => {
+      c.fillStyle = black
+      c.beginPath()
+      c.moveTo(X(0.51), Y(0.18))
+      c.lineTo(X(0.28), Y(0.74))
+      c.quadraticCurveTo(X(0.255), Y(0.79), X(0.23), Y(0.74))
+      c.lineTo(X(0.05), Y(0.18))
+      c.fill()
+      badge(c, X(0.235), Y(0.89), 18)
+      c.fillStyle = black
+      c.textAlign = 'center'
+      c.font = '600 24px "Inter Variable", Arial, sans-serif'
+      if (plug) c.fillText('086', X(0.345), Y(0.9))
+      small(c, X, Y, left, plug)
+    }
+    // 0: the taxis that burn petrol or gas.
+    side(c, 0, plain(false))
     // 1: white with a black hill and a wave from sky blue to violet, as in 2025.
     side(c, 1, (c, { X, Y, left }) => {
       const wave = c.createLinearGradient(X(0.2), Y(1.1), X(0.16), Y(0.35))
@@ -210,24 +202,10 @@ export function skinSheet() {
       c.lineTo(X(0.17), Y(0.2))
       c.fill()
       badge(c, X(0.315), Y(0.86), 18)
-      small(c, X, Y, left)
+      small(c, X, Y, left, true)
     })
-    // 2: the plainer one, only the black hill, and a number of the fleet.
-    side(c, 2, (c, { X, Y, left }) => {
-      c.fillStyle = black
-      c.beginPath()
-      c.moveTo(X(0.51), Y(0.18))
-      c.lineTo(X(0.28), Y(0.74))
-      c.quadraticCurveTo(X(0.255), Y(0.79), X(0.23), Y(0.74))
-      c.lineTo(X(0.05), Y(0.18))
-      c.fill()
-      badge(c, X(0.235), Y(0.89), 18)
-      c.fillStyle = black
-      c.textAlign = 'center'
-      c.font = '600 24px "Inter Variable", Arial, sans-serif'
-      c.fillText('086', X(0.41), Y(0.9))
-      small(c, X, Y, left)
-    })
+    // 2: the plainer electric one, without the wave.
+    side(c, 2, plain(true))
     // 3: the patrol. White, two blues and a thin red line.
     side(c, 3, (c, { X, Y, left, shape }) => {
       shape('#1546a8', [1.5, 0.66], [0.9, 0.62], [0.12, 0.62], [-0.02, 0.9], [-0.7, 0.96], [-0.7, 0.62], [-0.2, 0.44], [0.9, 0.44], [1.5, 0.5])

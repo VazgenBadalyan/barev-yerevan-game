@@ -5,7 +5,6 @@
 import * as T from 'three'
 import { scene, phone, models } from './engine.js'
 import { bodies } from './carBodies.js'
-import { taxiSign } from './carShapes.js'
 import { careful, carGeometry, room } from './carModels.js'
 import { nivaStep } from './niva.js'
 import { carTable, carSurface, carShade, carBeam, markOf, rowLength } from './carPaint.js'
@@ -112,14 +111,9 @@ function shapeOf(name, level) {
     shapes.set(key, id)
     return id
   }
-  const cab = name.endsWith(' sign')
-  if (!level && !cab && !careful(bodies[name], nearby)) return shapeOf(name, 1)
+  if (!level && !careful(bodies[name], nearby)) return shapeOf(name, 1)
   made++
-  let g
-  if (cab) {
-    const b = bodies[name.slice(0, -5)]
-    g = taxiSign(level).translate(0, (b.top?.length ? b.high + (b.crown ?? 0.05) * 0.5 : b.top) - 0.012, -0.12)
-  } else g = carGeometry(bodies[name], level, models.fleet, nearby)
+  const g = carGeometry(bodies[name], level, models.fleet, nearby)
   id = batch.addGeometry(g)
   g.dispose()
   shapes.set(key, id)
@@ -148,7 +142,7 @@ const elsewhere = (s) => (stage === scene ? !!s.follow && !s.follow.parent : s.f
 
 export class CarStand {
   // look: what carMix.js says about a car: color, seed (0..1), dust (0..1), plate, foil,
-  // wear, skin, odd, tone, dent, sign. "follow" is a three.js object.
+  // wear, skin, odd, tone, dent. "follow" is a three.js object.
   constructor(body, look = {}, follow = null) {
     if (!batch) begin()
     this.follow = follow
@@ -173,19 +167,14 @@ export class CarStand {
   }
   // Another car stands here from now on.
   become(body, look = {}) {
-    if (this.sign) release(this.sign)
-    this.sign = null
     this.wear(body, { color: this.tone, seed: this.traits[0], dust: this.traits[1], ...look })
     this.level = -1
     this.changed = true
-    if (this.id < 0) return
-    batch.setColorAt(this.id, color.setHex(this.tone))
-    if (this.taxi) this.sign = { id: take(this, 0xffffff) }
+    if (this.id >= 0) batch.setColorAt(this.id, color.setHex(this.tone))
   }
-  wear(body, { color: tone = 0xffffff, seed = 0.5, dust = 0.4, plate = plateFor('civil', seed), foil = 0, wear = 0, sign = false, music = 0, ...marks }) {
+  wear(body, { color: tone = 0xffffff, seed = 0.5, dust = 0.4, plate = plateFor('civil', seed), foil = 0, wear = 0, music = 0, ...marks }) {
     this.body = body
     this.tone = tone
-    this.taxi = sign
     this.music = music
     this.size = measures(body)
     this.traits = [seed, dust, bodies[body].high]
@@ -227,7 +216,6 @@ function leave(stand) {
 function hide(stand) {
   if (stand.id < 0) return
   release(stand)
-  if (stand.sign) release(stand.sign)
   shown.delete(stand)
 }
 
@@ -279,10 +267,6 @@ function sync(camera) {
       if (!shapes.size && ready(s.body, level) == null) continue
       s.id = take(s, s.tone)
       if (s.id < 0) continue
-      if (s.taxi) {
-        s.sign ??= { id: -1 }
-        s.sign.id = take(s, 0xffffff)
-      }
       s.changed = true
       s.level = -1
       shown.add(s)
@@ -293,18 +277,11 @@ function sync(camera) {
       if (shape != null) batch.setGeometryIdAt(s.id, shape)
       // Ask again next time as long as another level stands in.
       s.level = shapes.has(s.body + level) ? level : -1
-      if (s.sign?.id >= 0) {
-        const cap = ready(s.body + ' sign', Math.min(level, 1) * 2)
-        batch.setVisibleAt(s.sign.id, cap != null)
-        if (cap != null) batch.setGeometryIdAt(s.sign.id, cap)
-      }
     }
     if (s.follow || s.changed) {
       m.compose(s.position, s.quaternion, one)
       batch.setMatrixAt(s.id, m)
-      if (s.sign?.id >= 0) batch.setMatrixAt(s.sign.id, m)
       write(s.id, s)
-      if (s.sign?.id >= 0) write(s.sign.id, s)
       s.place = s.place ?? new T.Matrix4()
       s.place.copy(m)
       s.changed = false

@@ -75,14 +75,14 @@ test('plates, foil on the windows, worn paint and mended bumpers', () => {
   for (let k = 0; k < 48; k++) assert.ok(plateText(k).startsWith('00 '))
 })
 
-test('taxis are white, one of ten yellow, with yellow plates and the sign or the foil of the firm', () => {
+test('all taxis are white with the small foil of the firm, and only the electric ones say so', () => {
   const cabs = many(8000, pickCab)
-  near(part(cabs, (c) => c.skin === skins.yellowTaxi), 0.1, 0.02, 'yellow')
   for (const c of cabs) {
     assert.ok(inRange(c.plate, 'yellow'))
-    if (c.body === 'hongqi') assert.ok(!c.sign && [skins.go, skins.goNight].includes(c.skin))
-    else assert.ok(c.sign && [skins.taxi, skins.yellowTaxi].includes(c.skin))
+    assert.equal(c.color, 0xdcddda)
+    assert.ok((isElectric(c.body) ? [skins.go, skins.goNight] : [skins.taxi]).includes(c.skin), c.body)
   }
+  near(part(cabs.filter((c) => isElectric(c.body)), (c) => c.skin === skins.go), 0.5, 0.03, 'with the wave')
   assert.equal(cab('qin', 5).cab, true)
 })
 
