@@ -1329,6 +1329,12 @@ export function makeNetwork(data) {
     features: (i, j) => features.get(gridKey(i, j)) || [],
     near: (x, z) => query(roads, x, z, 64),
     contains: (x, z) => insidePolygon(outline, x, z),
+    // A phone lets go of the map with the rest of the city, see cityGone.js.
+    forget() {
+      for (const q of [walls, buildings, ceilings, roads, features, vertices, fixtures]) q.clear()
+      for (const q of [edges, blocks, passages, footways, gardens, roofless]) q.length = 0
+      for (const key of Object.keys(data)) delete data[key]
+    },
   }
 }
 export let streets

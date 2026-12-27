@@ -337,6 +337,8 @@ const late = lean
   ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
   : []
 const expected = new Map(late.map((name) => [name, []]))
+// Nothing of this is on Mount Aragats.
+const cityOnly = ['wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
 // Hands over a model: right away, or as soon as it is here.
 export function arrival(name, use) {
   if (expected.has(name)) expected.get(name).push(use)
@@ -404,6 +406,12 @@ export function twin(texture) {
   return copy
 }
 let sharpMatter
+// A phone on Mount Aragats has let go of the city, see cityGone.js.
+let cityHere = true
+export function cityOver() {
+  cityHere = false
+  extras.stop()
+}
 // Called once people are in the city.
 export async function sharpen() {
   if (sharpMatter) {
@@ -425,6 +433,7 @@ export async function sharpen() {
           for (const t of q.textures) if (!t.isCompressedTexture) photographs.known(t, () => q.read(q.url))
         },
         show: (t) => renderer.initTexture(t),
+        wanted: () => cityHere,
         // A phone unpacks one at a time and lets it go before the next.
         ...(phone && { several: 1, apart: 300 }),
       },
@@ -681,6 +690,7 @@ export async function load(progress) {
           return response.arrayBuffer()
         },
         async show(bytes) {
+          if (!cityHere && cityOnly.includes(name)) return
           const gltf = await loader.parseAsync(bytes, './models/')
           inFile(gltf, manager.resolveURL(path))
           if (recovery) await lighten(gltf.scene)

@@ -11,8 +11,9 @@ export function grainTexture() {
   const n = 256, data = new Uint8Array(n * n * 4), h = new Float32Array(n * n), g = new Float32Array(n * n)
   const wrap = (x, z, cells, k) => {
     const i = floor(x), j = floor(z), u = x - i, v = z - j
-    const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), at = (p, q) => chance((i + p) % cells, (j + q) % cells, k)
-    return (at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b
+    const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), right = (i + 1) % cells, below = (j + 1) % cells
+    return (chance(i % cells, j % cells, k) * (1 - a) + chance(right, j % cells, k) * a) * (1 - b) +
+      (chance(i % cells, below, k) * (1 - a) + chance(right, below, k) * a) * b
   }
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -162,16 +163,23 @@ export function tiles(ground, parent, material, phone = false) {
         const k = j * side + i, rim = !i || !j || i === side - 1 || j === side - 1
         const a = max(1, min(side - 2, i)), b = max(1, min(side - 2, j))
         const px = x + (a - 1) * step, pz = z + (b - 1) * step, c = (b + 1) * w + a + 1, y = heights[c]
-        position.set([px - x, y - (rim ? step * 1.6 : 0), pz - z], k * 3)
+        position[k * 3] = px - x
+        position[k * 3 + 1] = y - (rim ? step * 1.6 : 0)
+        position[k * 3 + 2] = pz - z
         const dx = (heights[c + 1] - heights[c - 1]) / (2 * step), dz = (heights[c + w] - heights[c - w]) / (2 * step)
         const l = hypot(dx, 1, dz)
-        normal.set([(-dx / l) * 32767, 32767 / l, (-dz / l) * 32767, 0], k * 4)
+        normal[k * 4] = (-dx / l) * 32767
+        normal[k * 4 + 1] = 32767 / l
+        normal[k * 4 + 2] = (-dz / l) * 32767
         const way = step < 12 ? ground.wayAt(px, pz) : null
         // Side and closeness travel separately: the side may jump between two
         // bends of the track, but there the closeness is zero.
-        land.set([ground.snow(px, pz, way), ground.stony(px, pz, y), way ? max(-12, min(12, way.d * way.side)) : 12,
-          way ? 1 - smooth(4, 8, way.d) : 0].map((q) => half(q)), k * 4)
-        edge.set([way?.way.paved ? 1 : 0, shore ? max(-30, ground.offshore(px, pz)) : -30].map((q) => half(q)), k * 2)
+        land[k * 4] = half(ground.snow(px, pz, way))
+        land[k * 4 + 1] = half(ground.stony(px, pz, y))
+        land[k * 4 + 2] = half(way ? max(-12, min(12, way.d * way.side)) : 12)
+        land[k * 4 + 3] = half(way ? 1 - smooth(4, 8, way.d) : 0)
+        edge[k * 2] = half(way?.way.paved ? 1 : 0)
+        edge[k * 2 + 1] = half(shore ? max(-30, ground.offshore(px, pz)) : -30)
         low = min(low, y)
         high = max(high, y)
       }
@@ -299,11 +307,38 @@ function stoneShape(k, flat) {
   return g
 }
 
+// How high a stone of one metre is at every place, seen from above. Tyres roll over this.
+const span = 1.35, rows = 41, step = (span * 2) / (rows - 1)
+function relief(g) {
+  const high = new Float32Array(rows * rows).fill(-0.4), p = g.attributes.position
+  for (let i = 0; i < p.count; i += 3) {
+    const [a, b, c] = [i, i + 1, i + 2].map((k) => [p.getX(k), p.getY(k), p.getZ(k)])
+    const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+    if (Math.abs(area) < 1e-9) continue
+    const from = (k) => Math.max(0, Math.ceil((Math.min(a[k], b[k], c[k]) + span) / step)), to = (k) => Math.min(rows - 1, floor((Math.max(a[k], b[k], c[k]) + span) / step))
+    for (let v = from(2); v <= to(2); v++)
+      for (let u = from(0); u <= to(0); u++) {
+        const x = u * step - span, z = v * step - span
+        const f = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area, h = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area
+        if (f < -1e-6 || h < -1e-6 || f + h > 1 + 1e-6) continue
+        high[v * rows + u] = Math.max(high[v * rows + u], a[1] + f * (b[1] - a[1]) + h * (c[1] - a[1]))
+      }
+  }
+  return high
+}
+function reliefAt(high, x, z) {
+  const u = (x + span) / step, v = (z + span) / step, i = floor(u), j = floor(v)
+  if (i < 0 || j < 0 || i >= rows - 1 || j >= rows - 1) return -0.4
+  const k = j * rows + i, f = u - i, h = v - j
+  return (high[k] * (1 - f) + high[k + 1] * f) * (1 - h) + (high[k + rows] * (1 - f) + high[k + rows + 1] * f) * h
+}
+
 // Stones and grass come in squares of 16 m and are remembered while they are near.
 export function litter(ground, parent, phone, taken = () => false) {
   const size = 16, cells = new Map()
   const stoneLook = new T.MeshLambertMaterial({ flatShading: true })
   const shapes = [stoneShape(1, 0.8), stoneShape(4, 0.62), stoneShape(8, 0.42)]
+  const reliefs = shapes.map(relief), tops = reliefs.map((high) => high.reduce((a, b) => Math.max(a, b)))
   const limit = phone ? 500 : 1700
   const stones = shapes.map((g) => {
     const m = new T.InstancedMesh(g, stoneLook, limit)
@@ -378,8 +413,30 @@ export function litter(ground, parent, phone, taken = () => false) {
           if (d < gap) visit(dx / (d || 1), dz / (d || 1), gap - d, s)
         }
   }
+  // Stones that a tyre can feel around one place.
+  function near(x, z, reach, list = []) {
+    const u = floor(x / size), v = floor(z / size)
+    list.length = 0
+    for (let i = u - 1; i <= u + 1; i++)
+      for (let j = v - 1; j <= v + 1; j++)
+        for (const s of cell(i, j).stones) if (s.r > 0.16 && hypot(x - s.x, z - s.z) < reach + s.r * span) list.push(s)
+    return list
+  }
+  // The height of a stone's own surface, turned and tilted the way it is drawn.
+  function rise(s, x, z) {
+    const X = (x - s.x) / s.r, Z = (z - s.z) / s.r
+    if (X * X + Z * Z > span * span) return -Infinity
+    const tip = s.tint * 0.5 - 0.25, a = Math.cos(tip), b = Math.sin(tip), c = Math.cos(s.turn), d = Math.sin(s.turn)
+    let y = 0, w = Z
+    for (let n = 0; n < 3; n++) {
+      w = (Z - y * b) / a
+      y = reliefAt(reliefs[s.kind], X * c - w * d, X * d + w * c)
+    }
+    return s.y + (y * a - w * b) * s.r
+  }
   return {
-    solid,
+    solid, near, rise,
+    top: (s) => s.y + tops[s.kind] * s.r,
     update(p) {
       if (hypot(p.x - last.x, p.z - last.z) < 7) return
       last = { x: p.x, z: p.z }

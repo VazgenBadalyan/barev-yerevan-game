@@ -5,9 +5,16 @@
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1]
 
 // After an edit the dev server gives a file a new address, and the plain one would
-// start a second, empty city. Ask for the address the game itself has used.
-const running = (file) =>
-  import(performance.getEntriesByType('resource').map((q) => q.name).find((q) => new URL(q).pathname === file) ?? file)
+// start a second, empty city. Ask for the address the game itself uses. The list of
+// loaded files in the browser does not help: it ends after 250, and the game has more.
+export const addressIn = (code, file) => code.split(/["']/).find((q) => q.split('?')[0] === file)
+
+async function running(file) {
+  const address = addressIn(await (await fetch('/src/game.js')).text(), file)
+  if (!address) throw new Error('src/game.js no longer uses ' + file + '. Tell tools/speed.js where to find it.')
+  // The dev server marks a short address as another file, so give it the whole one.
+  return import(new URL(address, location.href).href)
+}
 
 export default async function speed() {
   const { renderer, scene, camera } = await running('/src/engine.js')

@@ -401,6 +401,8 @@ export function cascade(mapped = false) {
         const z = mid + 3
         box(mat.grass, k * 13.3, y + 0.06, z, 4.55, 0.128, length, 0xc4f09a)
         for (const n of [11.13, 15.5]) box(travertine(), k * n, y + 0.093, z, 0.166, 0.194, length)
+        // People may cross the lawn, cars would drive through its hedges.
+        if (mapped) solid(k * 13.315, z, 4.55, length, y, 0.5).carsOnly = true
         for (let j = 0; j < 7; j++) {
           const a = z + length * (j / 7 - 0.423)
           box(mat.grass, k * 13.18, y + 0.286, a, 3.25, 0.42, 0.466, 0x8fc765)
@@ -461,6 +463,8 @@ export function cascade(mapped = false) {
         const left = sign * 25.09,
           width = 4.15 + (i > 0 ? 0.57 : 0)
         box(travertine(), left + sign * width * 0.5, h - 0.65, z, width, 1.62, n * run - 0.01, 0xd4b896)
+        // The hillside beside the stairs is lower than the ledges in places.
+        if (mapped) solid(left + sign * width * 0.5, z, width, n * run, y, h + 0.64 - y)
         box(
           mat.grass,
           left + sign * width * 0.5,
@@ -531,7 +535,10 @@ export function cascade(mapped = false) {
             0xbba084,
           )
         }
-        if (sign > 0 || end < 283) box(mat.wall, sign * 25, top / 2, -end - 9, 1.1, top + 1.5, 18)
+        if (sign > 0 || end < 283) {
+          box(mat.wall, sign * 25, top / 2, -end - 9, 1.1, top + 1.5, 18)
+          solid(sign * 25, -end - 9, 1.1, 18, 0, top + 0.75)
+        }
       }
       box(mat.wall, 0, top / 2 - 0.75, -end - 9, 50, top, 18)
     }

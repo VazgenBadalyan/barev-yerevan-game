@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { delivery, pickup, stops } from '../src/cakePlan.js'
-import { missions, scoreBook } from '../src/missionBook.js'
+import { challenges, missions, scoreBook, mountainMissions } from '../src/missionBook.js'
 import { service } from '../src/servicePlan.js'
 import { readFileSync, existsSync } from 'node:fs'
 import { makeNetwork } from '../src/streets.js'
@@ -22,6 +22,9 @@ test('Mission posters, local stars and replay safeguards cover the entire menu',
     assert.ok(existsSync(new URL('../public/textures/' + path + '.jpg', import.meta.url)))
   }
   for (const { id } of invitations) assert.ok(missions.some((q) => q[0] === id))
+  // Whatever the board shows, the game knows where it starts.
+  const known = new Set([...challenges.map((q) => q[0]), ...invitations.map((q) => q.id), ...mountainMissions])
+  assert.deepEqual(new Set(missions.map((q) => q[0])), known)
   let jar = '{"family":2,"retired":3,"cake":99,"rent":2}'
   const storage = {
     getItem() {

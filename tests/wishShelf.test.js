@@ -21,6 +21,14 @@ test('A saved wish is still there after closing the game, with the lock to remov
   assert.equal(wishShelf(store).all().length, 0)
 })
 
+test('A message by somebody who signed in keeps that, and a plain one says nothing about it', () => {
+  const store = memory(),
+    shelf = wishShelf(store)
+  shelf.save({ ...card('Peace'), id: 'w_abcdefghij', lock: 'key', signed: true })
+  shelf.save({ ...card('Bread'), id: 'w_bbcdefghij', lock: 'key' })
+  assert.deepEqual(wishShelf(store).all().map((q) => q.signed), [true, undefined])
+})
+
 test('You hear once that your message is out, also after closing the game', () => {
   const store = memory(),
     s = wishShelf(store)

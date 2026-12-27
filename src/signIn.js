@@ -1,6 +1,6 @@
-// Signing in with Google or Telegram puts a name and a photo beside your comments. Nobody
-// has to. The city keeps no accounts: this browser holds a card with your name, sealed by
-// the server, and shows it when you send something. See server/signIn.js.
+// Signing in with Google or Telegram puts a name and a photo beside your messages and
+// comments. Nobody has to. The city keeps no accounts: this browser holds a card with your
+// name, sealed by the server, and shows it when you send something. See server/signIn.js.
 import { nameLimit, tidy } from './wishLink.js'
 
 const meKey = 'yerevan.me.v1',

@@ -35,6 +35,8 @@ const stands = { waiting: '', shown: '✅ In the city', refused: '🚫 Refused. 
 const writer = (q) =>
   q.state === 'shown' ? [] : q.muted ? [['Unmute this writer', 'unmuted']] : q.mutable ? [[q.state === 'waiting' ? 'No, and mute this writer' : 'Mute this writer', 'muted']] : []
 const unseen = '📷 It has a photo that Telegram did not take. Look at it on the approval page before you say yes.'
+// A message shows everybody the profile photo of who signed in, so you see that one too.
+const faces = { alone: '🙂 The photo is their profile photo.', beside: '🙂 Their profile photo will be beside it. It is on the approval page.' }
 const gone = 'Its writer removed this message.'
 const expired = '🚫 Erased, 30 days after a No.'
 const help = 'New messages come here by themselves, with Yes and No under each one.\n\n/waiting shows everything that still needs an answer.'
@@ -50,7 +52,7 @@ export function card(q, home) {
   if (q.under) lines.push('Comment on: ' + (q.about || 'a message'), '')
   const before = lines.map((line) => line + '\n').join('')
   const name = (q.name || 'No name') + (q.via ? ' · signed in with ' + signNames[q.via] : '')
-  const after = [q.under ? name : name + ' · ' + (q.place || 'Yerevan'), q.unseen && unseen, stands[q.state], q.state === 'refused' && q.muted && '🔇 ' + muteSays(q)].filter(Boolean).join('\n\n')
+  const after = [q.under ? name : name + ' · ' + (q.place || 'Yerevan'), q.unseen ? unseen : q.face && faces[q.photo ? 'beside' : 'alone'], stands[q.state], q.state === 'refused' && q.muted && '🔇 ' + muteSays(q)].filter(Boolean).join('\n\n')
   const buttons = [choices[q.state], writer(q)].filter((row) => row.length).map((row) => row.map(([text, to, style]) => ({ text, callback_data: to + ':' + q.id, ...(style && { style }) })))
   const spot = q.state === 'shown' && q.at && home?.startsWith('https:') && readSpot(q.at.split(','))
   if (spot) buttons.push([{ text: 'See it in the city', url: wishLink(home + '/', { ...q, spot }) }])
@@ -63,7 +65,7 @@ export function card(q, home) {
 
 // cards(field, value or values, limit) → messages, settle(id, state) → true when it changed,
 // mute(id) → { refused } or { error }, unmute(id) → true when it changed,
-// picture(id) → the bytes of a photo
+// picture(id) → the bytes of the photo in it, or else of its writer
 export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute, picture, ask = (...q) => fetch(...q) }) {
   async function call(method, body) {
     let answer
@@ -135,7 +137,7 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
       form.set('photo', new Blob([await picture(q.id)], { type: 'image/jpeg' }), 'photo.jpg')
       return call('sendPhoto', form)
     }
-    let photo = !!q.photo
+    let photo = !!(q.photo || q.face)
     const sent = await (photo ? withPhoto() : words(q)).catch((error) => {
       // One photo Telegram does not like must not hold up everything after it.
       if (!photo || !error.refused) throw error

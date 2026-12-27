@@ -23,6 +23,8 @@ export function seasonControls(quick, position, icon) {
 
   return function pauseSeasons(panel) {
     const group = panel.querySelector('.seasonOptions')
+    // Up on the mountain there is no season to choose.
+    if (!group) return
     for (const value of [1, 0]) {
       const button = document.createElement('button')
       button.type = 'button'

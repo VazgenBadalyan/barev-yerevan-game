@@ -51,13 +51,32 @@
     flex-direction: row;
     gap: 6px;
   }
-  #status :is(#wish, #leaveMessage) {
+  #status :is(#wish, #leaveMessage, .trek) {
     height: 34px;
     padding: 0 12px 0 9px;
     gap: 6px;
   }
   #wish i {
     display: none;
+  }
+  /* The message keeps its words. Beside it there is room for the other two signs. */
+  @media (max-width: 560px) {
+    .trek i {
+      display: none;
+    }
+    #status .trek {
+      justify-content: center;
+      width: 40px;
+      padding: 0;
+    }
+  }
+  @media (max-width: 374px) {
+    #hud.mountain #leaveMessage {
+      padding: 0 9px;
+    }
+    #hud.mountain #leaveMessage svg {
+      display: none;
+    }
   }
   #hud:not(.cab) #miniarea {
     left: var(--edge);
@@ -213,12 +232,12 @@
   .boost {
     width: 112px;
   }
-  #status :is(#wish, #leaveMessage) {
+  #status :is(#wish, #leaveMessage, .trek) {
     padding: 0 9px 0 7px;
     gap: 4px;
     font-size: 11.5px;
   }
-  #status :is(#wish, #leaveMessage) svg {
+  #status :is(#wish, #leaveMessage, .trek) svg {
     width: 17px;
     height: 17px;
   }

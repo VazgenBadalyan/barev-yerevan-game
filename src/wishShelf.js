@@ -6,7 +6,7 @@ export const shelfLimit = 80
 const base = 'https://barev.invalid/'
 
 // Every wish is kept as its own link, so one reader checks them all.
-function parse({ link, id, from, lock, made, photo, live }) {
+function parse({ link, id, from, lock, made, photo, live, signed }) {
   try {
     const url = new URL(link, base)
     const card = readWish(url.search, url.hash)
@@ -18,6 +18,7 @@ function parse({ link, id, from, lock, made, photo, live }) {
       lock: typeof lock === 'string' ? lock.slice(0, 40) : '',
       made: Number(made) || 0,
       ...(live ? { live: true } : {}),
+      ...(signed ? { signed: true } : {}),
       ...(Array.isArray(photo) && photo.length === 2 && photo.every((n) => n > 0 && n < 5000) ? { photo } : {}),
     }
   } catch {
@@ -42,7 +43,7 @@ export function wishShelf(store, now = Date.now) {
     changes++
     try {
       if (!store) return false
-      store.setItem(storageKey, JSON.stringify(kept.map((q) => ({ id: q.id, from: q.from, lock: q.lock, made: q.made, link: pack(q), photo: q.photo, live: q.live }))))
+      store.setItem(storageKey, JSON.stringify(kept.map((q) => ({ id: q.id, from: q.from, lock: q.lock, made: q.made, link: pack(q), photo: q.photo, live: q.live, signed: q.signed }))))
       return true
     } catch {
       return false

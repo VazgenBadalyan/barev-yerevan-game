@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { limits, wishServer } from '../server/wishes.js'
 import { first, sqlite, withDrafts } from '../server/local.mjs'
 import { cityWishes } from '../src/cityWishes.js'
-import { commentShelf, draftShelf, together } from '../src/commentShelf.js'
+import { commentShelf, draftShelf, fresh, together } from '../src/commentShelf.js'
+import { wishLimit } from '../src/wishLink.js'
 
 const key = 'a-key-only-for-this-test',
   day = 86400000,
@@ -161,6 +162,12 @@ test('Words that were not sent survive a game that closed while somebody signed 
   assert.equal(again.get('first-2'), '')
   again.delete('first-1')
   assert.deepEqual(saved, {}, 'sent words do not come back')
+  // A new message is longer than a comment and has no id yet.
+  again.set(fresh, 'x'.repeat(200))
+  again.hold(fresh)
+  assert.equal(draftShelf(store).get(fresh).length, wishLimit)
+  again.delete(fresh)
+  assert.deepEqual(saved, {})
   for (const q of ['{broken', 'null', '7', JSON.stringify({ on: 'bad', words: 'x' }), JSON.stringify({ on: 'first-1', words: {} })]) assert.equal(draftShelf({ getItem: () => q }).get('first-1'), '', q)
 })
 

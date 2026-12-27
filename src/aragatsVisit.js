@@ -3,7 +3,8 @@ import * as T from 'three'
 import { camera as cityCamera, clamp, damp, models, phone, renderer, scene as city } from './engine.js'
 import { delta, vehicle } from './actors.js'
 import { crowdReply } from './crowdReply.js'
-import { icon, key as keyCap, marker } from './hud.js'
+import { hints, icon, key as keyCap, marker } from './hud.js'
+import { mountainHud } from './aragatsHud.js'
 import { carDeck } from './impacts.js'
 import { fleetGoes } from './carFleet.js'
 import { knockPerson, shoved } from './knocked.js'
@@ -21,14 +22,19 @@ import { names } from './aragatsStation.js'
 import { aragatsPeople, musheghLines } from './aragatsPeople.js'
 import { drive as wayUp, follow, heightAt, pace, stops } from './aragatsRoad.js'
 import { free } from './aragatsFree.js'
+import { fromAragats, toAragats } from './aragatsSpot.js'
+import { aragatsDots } from './cityCards.js'
 
 const { PI, hypot, sin, cos, exp, max, min } = Math
 const file = 'map/aragats.json'
 // The two cars are part of the city's fleet. They are made once and wait between visits.
 let car, cab
+// Between the parts of the mountain a phone gets a moment to clear up.
+const rest = phone ? () => new Promise((ok) => setTimeout(ok, 120)) : () => {}
 
 // focus, input and showAim are the city's own: one pistol, one way to aim it.
-export function aragatsVisit({ player, held: steer, leave, clear, focus, input, showAim, record, begun }) {
+// menu opens its pages: the pause and the missions. messages are the bubbles of the city.
+export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, clear, focus, input, showAim, record, begun, menu, messages }) {
   const held = (...codes) => +steer(...codes)
   const ui = document.createElement('section')
   ui.id = 'aragats'
@@ -48,7 +54,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   const $ = (s) => ui.querySelector(s)
   const hud = document.getElementById('hud')
   const camera = new T.PerspectiveCamera(56, 1, 0.12, 17000)
-  let jobs = [], result = false, mapOpen = false, renewing = false, wish = null, panelKeys = null, panelGone = null
+  let jobs = [], result = false, mapOpen = false, renewing = false, wish = null, spot = null, panelKeys = null, panelGone = null
   // The rooms of the station are a second scene. stage is where you are now.
   let rooms, stage, portal = 0
   const inside = () => stage !== world, folk = () => (inside() ? rooms.crew : people)
@@ -60,11 +66,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   let boost = 1, squat = 0, lean = 0, landing = 0, landingText = '', bumped = null
   // The taxi: how you came, where it waits, and the last metres of its way.
   let cabYaw = 0, ride = null, lane = null, driven = 0
-  let label = '', keys = '', note = '', noteTime = 0, been = false, leaving = 0, tilt = 0, failed = false
-  // Parts of the city's own screen that come along: the radar with the name of the
-  // place, the reticle and the water left.
-  const shared = ['miniarea', 'reticle', 'contact', 'charge', 'speed', 'marker', 'prompt'].map((id) => document.getElementById(id))
-  const [, , flash] = shared, homes = shared.map((el) => [el.parentNode, el.nextSibling])
+  let label = '', keys = '', note = '', noteTime = 0, been = false, tilt = 0, failed = false
+  // The city's own screen stays, with its buttons, the radar and the name of the place.
+  const buttons = mountainHud(hints)
+  const [reticle, flash, charge] = ['reticle', 'contact', 'charge'].map((id) => document.getElementById(id))
   const speedText = document.getElementById('speed')
   const promptBox = document.getElementById('prompt'), pin = document.getElementById('markerIcon'), pinBefore = pin.innerHTML
   const placeName = document.getElementById('place'), areaName = document.getElementById('area'), mini = document.getElementById('mini')
@@ -76,34 +81,49 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     noteTime = seconds
     $('.note').textContent = text
   }
-  async function begin(byTaxi = false, mission = null) {
+  // Behind the curtain and in a photo there is nothing to press.
+  const screen = () => (hud.hidden = ui.classList.contains('waiting') || ui.classList.contains('photo'))
+  function curtain(down) {
+    ui.classList.toggle('waiting', down)
+    screen()
+  }
+  function photo(on) {
+    ui.classList.toggle('photo', on)
+    screen()
+  }
+  async function begin(byTaxi = false, mission = null, at = null) {
     if (state) return
     state = 'loading'
     wish = mission
+    spot = at && toAragats(at)
     ride = byTaxi ? { t: 0, up: true } : null
     lane = null
     ui.classList.toggle('riding', byTaxi)
     if (byTaxi) drawRoad()
     failed = false
     home = { parent: player.group.parent, at: p.clone(), turn: player.group.rotation.y, visible: player.group.visible }
-    hud.hidden = true
     ui.hidden = false
-    ui.classList.add('waiting')
+    curtain(true)
     header('Արագած', 'Aragats')
-    ui.append(...shared)
     pin.innerHTML = icon('flag')
-    for (const el of shared.slice(1, 4)) el.hidden = true
+    reticle.hidden = flash.hidden = charge.hidden = true
     $('footer').innerHTML = ''
     keys = ''
     $('.height').textContent = 'Clearing the snow…'
+    // Whoever turns back meanwhile needs no mountain. The next one starts from nothing.
+    const step = async (work) => {
+      await work
+      if (state !== 'loading') throw new Error('Turned back')
+    }
     try {
       if (!world) {
         const response = await fetch(window.bundleFiles?.[file] ?? './' + file)
         if (!response.ok) throw new Error('Aragats: ' + response.status)
         const map = await response.json()
-        if (state !== 'loading') return
-        world = aragatsWorld(map, phone)
+        await step()
+        world = await aragatsWorld(map, phone, () => step(rest()))
         people = aragatsPeople(world, phone)
+        await step(rest())
         chart = aragatsMap(world.ground)
         water = aragatsWater({
           world, people, camera, flash,
@@ -127,27 +147,31 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
           hide: () => closeMap(),
         }
         jobs = [aragatsKhash, aragatsStorm].map((job) => job({ world, people, player, camera, held, indoors: openRooms, panel, say, speak, card: cardUp, record, begun }))
+        if (!car) {
+          car = vehicle(niva.model, 0, 0, 0, 0xf4f5f3, false, niva)
+          car.group.removeFromParent()
+          car.detail(0)
+          car.group.visible = true
+        }
+        if (!cab) {
+          cab = vehicle(1, 0, 0, 0, 0xf4f1e6, true)
+          cab.group.removeFromParent()
+          cab.detail(0)
+        }
+        // Everything up here stands. A phone lets go of Yerevan now, before the graphics
+        // card gets the mountain too. If anything went wrong until here, you just go back.
+        await step(makeRoom([world.scene, car.group, cab.group]))
         // People further up the track are prepared now, not when you first meet them.
         if (!renderer.getContext().isContextLost()) await (compiling = renderer.compileAsync(world.scene, camera))
       }
     } catch (error) {
+      if (state !== 'loading') return
       console.error(error)
       failed = true
       ui.insertAdjacentHTML('beforeend', '<button class="back" data-key="Leave">Back to Yerevan</button>')
       return
     }
     if (state !== 'loading') return
-    if (!car) {
-      car = vehicle(niva.model, 0, 0, 0, 0xf4f5f3, false, niva)
-      car.group.removeFromParent()
-      car.detail(0)
-      car.group.visible = true
-    }
-    if (!cab) {
-      cab = vehicle(1, 0, 0, 0, 0xf4f1e6, true)
-      cab.group.removeFromParent()
-      cab.detail(0)
-    }
     stage = world
     cab.group.visible = !!ride
     cab.hit = null
@@ -159,6 +183,8 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     car.detail(0)
     park(5, 4, 2.7)
     putDown(-4, 9, -0.12)
+    if (spot) stepTo(spot)
+    if (wish) toGiver()
     if (ride) {
       // Along the last asphalt, over the lip of the plateau, to the edge of the car park.
       const { line } = world.ground.road, end = line.findIndex(([x, z]) => hypot(x, z) < 21)
@@ -254,7 +280,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     putDown(cab.pos.x + cos(cabYaw) * 1.9, cab.pos.z + sin(cabYaw) * 1.9, cabYaw)
     player.group.visible = true
     chime()
-    say(wish ? guides[wish][0] : 'Lake Kari. Your taxi waits here to take you home.', 6)
+    say('Lake Kari. Your taxi waits here to take you home.', 6)
   }
   const byCab = () => !driving && !inside() && cab.group.visible && hypot(p.x - cab.pos.x, p.z - cab.pos.z) < 3.2
   function putDown(x, z, turn) {
@@ -266,10 +292,75 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     player.group.rotation.y = PI - yaw
     aim.set(NaN, 0, 0)
   }
+  // To the spot of a message. A link can be old or edited: then you stay at the lake.
+  function stepTo(q) {
+    for (let r = 0; r <= 4; r += 1)
+      for (let a = 0; a < (r ? 8 : 1); a++) {
+        const x = q.x + cos((a * PI) / 4) * r, z = q.z + sin((a * PI) / 4) * r
+        if (!canStand(x, z)) continue
+        putDown(x, z, q.yaw)
+        pitch = q.pitch
+        return
+      }
+    putDown(-4, 9, -0.12)
+    say('This spot has moved', 4)
+  }
+  function canStand(x, z) {
+    let free = world.ground.open(x, z, 0.3)
+    if (free) p.set(x, world.ground.height(x, z), z)
+    if (free) body(x, z, 0.3, () => (free = false))
+    return free
+  }
+  // The messages people left here. They stay out of the way where the city hides them too.
+  const view = { camera, floor: (x, z) => world.ground.height(x, z), clear }
+  // No ridge and no house between the camera and a bubble. Both are wide, so further
+  // away it is enough to look every few metres.
+  function clear(dir, far) {
+    for (let k = 1.5; k < far - 0.6; k += k < 12 ? 1.5 : 3.5) {
+      const x = camera.position.x + dir.x * k, y = camera.position.y + dir.y * k, z = camera.position.z + dir.z * k
+      const floor = world.ground.height(x, z)
+      if (y < floor) return false
+      let hit = false
+      if (y < floor + 4) world.buildings.contact(x, z, 0.03, () => (hit = true))
+      if (hit) return false
+    }
+    return true
+  }
+  function read(dt) {
+    camera.updateMatrixWorld()
+    const off = state !== 'here' || driving || inside() || frozen() || focus.aiming || ui.classList.contains('photo') || !$('.sheet').hidden
+    messages.show(dt, off, view, fromAragats({ x: p.x, y: p.y, z: p.z }))
+    if (!messages.wantsPlace) return
+    const { visible } = player.group
+    player.group.visible = false
+    renderer.render(stage.scene, camera)
+    player.group.visible = visible
+    messages.takePlace()
+  }
   // Who gives the mission you came for, and where to find them.
   const guides = {
-    aragats: ['Hasmik cooks the khash. She stands by the red canopy at the restaurant.', 'While the khash is hot', 'Order khash from Hasmik by the red canopy', () => people.cook.body.pos],
-    storm: ['The physicist on duty waits in the cosmic ray station, across the lake.', 'Thunderstorm accelerator', 'Find Ashot in the cosmic ray station', () => ({ x: -5.6, z: -5.2, room: true })],
+    aragats: [['Բարև, ջան։ Խաշը պատրաստ է։', 'Welcome! The khash is ready.'], 'While the khash is hot', 'Order khash from Hasmik by the red canopy', () => people.cook.body.pos],
+    storm: [['Բարև։ Հերթափոխը սկսվում է։', 'Hello! The night shift is starting.'], 'Thunderstorm accelerator', 'Find Ashot in the cosmic ray station', () => ({ x: -5.6, z: -5.2, room: true })],
+  }
+  // A mission starts next to whoever gives it, as in Yerevan. The rooms open once the
+  // land is there, for the view from their windows.
+  function toGiver() {
+    if (wish === 'storm') return putDown(world.buildings.entrance.x, world.buildings.entrance.z, 0)
+    faceTo(people.cook.body)
+  }
+  function meet() {
+    if (wish === 'storm') {
+      crossDoor(true)
+      faceTo(rooms.crew.physicist.body, O)
+    }
+    const giver = wish === 'storm' ? rooms.crew.physicist : people.cook
+    // This is the greeting. The usual one for whoever comes near would talk over it.
+    giver.said = t
+    speak(giver, guides[wish][0], 5)
+  }
+  function faceTo({ pos, group }, z = 0) {
+    const turn = group.rotation.y
+    putDown(pos.x + sin(turn) * 2.1, pos.z + z + cos(turn) * 2.1, -turn)
   }
   function openRooms() {
     if (!rooms) {
@@ -342,7 +433,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     world.land.again()
     if (state !== 'here' && state !== 'arriving') return
     renewing = true
-    ui.classList.add('waiting')
+    curtain(true)
   }
   renderer.domElement.addEventListener('webglcontextrestored', pictureBack)
   // Everything waits meanwhile: a mission's clock, a jump, the car.
@@ -350,7 +441,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     world.update(outside(), t, 24)
     if (world.land.left) return
     renewing = false
-    ui.classList.remove('waiting')
+    curtain(false)
     if (inside()) paintWindows()
   }
   function close() {
@@ -364,9 +455,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       world.weather.clear()
     }
     replies.clear()
+    messages.leave()
     water?.reset()
-    for (const [i, el] of [...shared.entries()].reverse()) homes[i][0].insertBefore(el, homes[i][1])
-    for (const el of shared.slice(1, 4)) el.hidden = true
+    reticle.hidden = flash.hidden = charge.hidden = true
+    buttons.hide()
     if (driving) car.detail(0)
     player.obj.visible = true
     speedText.innerHTML = promptBox.innerHTML = promptBox.dataset.text = ''
@@ -374,7 +466,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     marker(p, null)
     placeName.classList.remove('long')
     ui.hidden = true
-    ui.classList.remove('waiting')
+    ui.classList.remove('waiting', 'photo')
     hud.hidden = false
     fleetGoes()
     home.parent.add(player.group)
@@ -402,6 +494,10 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   const go = () => leave()
   function contact(x, z, r, visit) {
     world.stones.solid(x, z, r, visit)
+    walls(x, z, r, visit)
+  }
+  // What stops a car whatever its speed. It can ride over stones.
+  function walls(x, z, r, visit) {
     world.buildings.contact(x, z, r, visit)
     if (cab.group.visible)
       beside(cab, cabYaw, 1.45, x, z, r, (nx, nz, depth) => {
@@ -450,8 +546,8 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   // The next step of a mission here, or the start of one.
   function offer() {
     const now = busy(), at = outside()
-    // A game of billiards fits into any mission.
-    for (const job of now ? [now, ...jobs.filter((job) => job.always && job !== now && !now.always)] : jobs) {
+    // A game of billiards fits into any mission. The one you came for is offered first.
+    for (const job of now ? [now, ...jobs.filter((job) => job.always && job !== now && !now.always)] : [...jobs].sort((a, b) => (b.id === wish) - (a.id === wish))) {
       const text = job.always && !inside() ? null : job.prompt(job.indoors || job.always ? p : at, driving, inside())
       if (text) return { job, text }
     }
@@ -564,26 +660,26 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       putDown(-4, 9, -0.12)
     }
     state = 'opening'
-    ui.classList.add('waiting')
+    curtain(true)
   }
   function press(k) {
     if (panelKeys) return panelKeys(k)
     if (state === 'loading' || failed) return k === 'Escape' && go()
-    if (k === 'KeyP') return ui.classList.toggle('photo')
+    const posing = ui.classList.contains('photo')
+    if (k === 'KeyP') return photo(!posing)
+    if (posing && (k === 'Escape' || k === 'KeyM')) return photo(false)
     if (result) return k === 'Escape' || k === 'KeyE' || k === 'Enter' ? choice('Stay') : undefined
     if (k === 'KeyM' && state === 'here' && !frozen()) return $('.sheet').hidden ? openMap() : closeMap()
     if (k === 'Escape') {
       if (!$('.sheet').hidden) return closeMap()
       if (busy()?.leave) return busy().leave()
-      if (ui.classList.contains('photo')) return ui.classList.remove('photo')
-      if (leaving > 0) return go()
-      leaving = 3
-      return say('Press again to go back to Yerevan', 3)
+      return menu('pause')
     }
     if (state === 'arriving' && k === 'KeyE') return stepOut()
     if (state !== 'here' || !$('.sheet').hidden) return
     if (portal > 0) return
     if (frozen()) return void (k === 'KeyE' ? busy().press(p, driving, inside()) : busy().key?.(k))
+    if (k === 'KeyJ') return menu('missions')
     if (inside() && ['KeyX', 'KeyC', 'KeyK'].includes(k)) return
     if (k === 'KeyX') {
       if (focus.held) input().reset()
@@ -597,6 +693,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       wave = 2.85
       const [first] = folk().greet(p)
       if (first) speak(first, folk().words(first, Math.random()), 2.6)
+      messages.heart()
     }
     if (k === 'KeyE') {
       const next = offer()
@@ -604,7 +701,8 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       if (driving) return exit()
       const person = folk().near(p)
       if (!person && byDoor()) return crossDoor()
-      return person ? talkTo(person) : byCab() ? go() : near() && enter()
+      if (person) return talkTo(person)
+      return byCab() ? go() : near() ? enter() : messages.prompt && messages.read()
     }
     if (k === 'KeyR') {
       if (!focus.aiming) return recover()
@@ -642,7 +740,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     sheet.hidden = false
     mapOpen = true
     quiet(true)
-    chart.large(sheet.querySelector('canvas'), { p: at, yaw: driving ? carYaw : yaw, car: driving ? null : car.pos, cab: cab.group.visible && cab.pos, goal: goal() })
+    chart.large(sheet.querySelector('canvas'), { p: at, yaw: driving ? carYaw : yaw, car: driving ? null : car.pos, cab: cab.group.visible && cab.pos, goal: goal(), messages: aragatsDots() })
   }
   function closeMap() {
     if (mapOpen) quiet(false, driving)
@@ -668,30 +766,19 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     $('small').textContent = small
     $('h2').textContent = title
   }
-  function footer() {
-    if (state === 'arriving') {
-      const html = '<button data-key="KeyE"><b>E</b>Get out</button>'
-      if (html !== keys) $('footer').innerHTML = keys = html
-      return
-    }
-    const next = offer(), close = driving || next ? null : folk().near(p)
+  function controls() {
+    const seated = state === 'arriving', still = !seated && frozen()
+    buttons.show({ driving, inside: inside(), still, seated, aim: !seated && !still && !inside() })
+    const next = seated ? null : offer(), close = seated || driving || next ? null : folk().near(p)
     // What E does stands in the middle, as in the city.
-    const act = next ? next.text : driving || frozen() || focus.aiming ? '' : close ? (close.name ? 'Talk to ' + close.name : 'Say hello') : byDoor() ? (inside() ? 'Go outside' : 'Enter the station') : byCab() ? 'Taxi to Yerevan' : near() ? 'Drive the Niva' : ''
+    const act = seated ? 'Get out' : next ? next.text : driving || frozen() || focus.aiming ? '' : close ? (close.name ? 'Talk to ' + close.name : 'Say hello') : byDoor() ? (inside() ? 'Go outside' : 'Enter the station') : byCab() ? 'Taxi to Yerevan' : near() ? 'Drive the Niva' : air ? '' : messages.prompt
     if (promptBox.dataset.text !== act) {
       promptBox.dataset.text = act
       promptBox.dataset.code = 'KeyE'
       promptBox.innerHTML = act ? keyCap('E', act) : ''
     }
-    const list = frozen()
-      ? (busy().hints?.() ?? [])
-      : focus.aiming
-      ? [['KeyK', 'K', 'Spray'], ['KeyR', 'R', 'Refill'], ...(driving ? [] : [['KeyC', 'C', 'Shoulder']]), ['KeyX', 'X', 'Lower']]
-      : [
-          ...(driving
-            ? [['KeyE', 'E', 'Get out'], ['', 'WASD', 'Drive'], ['', 'Shift', 'Boost'], ['', 'Space', 'Handbrake'], ['KeyR', 'R', 'Track']]
-            : [['', 'WASD', 'Walk'], ['', 'Shift', 'Run'], ...(inside() ? [] : [['KeyR', 'R', 'Track']])]),
-          ...(inside() ? [] : [['KeyX', 'X', 'Aim'], ['KeyK', 'K', 'Spray']]), ...(driving ? [] : [['KeyP', 'P', 'Photo']]), ['KeyM', 'M', 'Map'],
-        ]
+    // A game that has your hands brings buttons of its own.
+    const list = (still && busy().hints?.()) || []
     const html = list.map(([code, k, text]) => (code ? `<button data-key="${code}"><b>${k}</b>${text}</button>` : `<span class="keys"><b>${k}</b>${text}</span>`)).join('')
     if (html !== keys) $('footer').innerHTML = keys = html
   }
@@ -773,7 +860,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     if (car.body.load > 0.05) boost = clamp(boost + dt * (turbo ? -0.31 : shift ? 0 : 0.135), 0, 1)
     wheel = damp(wheel, u, 9, dt)
     bumped = null
-    const r = driveOn(world.ground, car, dt, motion, carYaw, wheel, v, turbo, brake, contact), airborne = air
+    const r = driveOn(world.ground, car, dt, motion, carYaw, wheel, v, turbo, brake, walls, world.stones), airborne = air
     carYaw = r.yaw
     carSpeed = r.speed
     runOver()
@@ -852,17 +939,20 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     }
     if (renewing) return renew()
     t += dt
-    leaving -= dt
     if (noteTime > 0 && (noteTime -= dt) <= 0) $('.note').textContent = ''
     if (state === 'opening') {
       world.update(p, t, 24)
       const there = !ride || riding(dt)
       if (world.land.left || !there) return
       state = ride ? 'arriving' : 'here'
-      ui.classList.remove('waiting', 'riding')
+      ui.classList.remove('riding')
+      // A phone needed a moment to prepare the close view of the taxi.
+      if (ride) cab.detail(0)
+      curtain(false)
       $('.road').hidden = true
       if (!ride) {
         p.y = world.ground.height(p.x, p.z)
+        if (wish) meet()
         chime()
       }
     }
@@ -946,31 +1036,39 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     }
     if (areaName.textContent !== area) areaName.textContent = area
     if (!driving && speedText.innerHTML) speedText.innerHTML = ''
-    footer()
+    controls()
     guide()
-    chart.radar(mini, { p: outside(), yaw: yaw + PI * rear, car: driving || inCar ? null : car.pos, cab: cab.group.visible && !inCar && cab.pos, goal: goal() })
+    chart.radar(mini, { p: outside(), yaw: yaw + PI * rear, car: driving || inCar ? null : car.pos, cab: cab.group.visible && !inCar && cab.pos, goal: goal(), messages: aragatsDots() })
     if (!been && !inside() && hypot(p.x - world.ground.top.x, p.z - world.ground.top.z) < 9) {
       been = true
       chime(true)
       say('You are on the southern peak. Look north into the crater.', 7)
     }
+    read(dt)
     renderer.render(stage.scene, camera)
     for (const job of jobs) job.drawn?.()
   }
   return {
-    begin, press, tick, turn, close, dispose,
+    begin, press, tick, turn, close, dispose, say,
+    get here() {
+      return fromAragats({ x: p.x, z: p.z, yaw, pitch })
+    },
+    get blocker() {
+      if (driving) return 'Step out of the car first · E'
+      if (state !== 'here' || inside() || busy() || air > 0) return 'Finish here first, then open your card outside'
+    },
     get active() {
       return !!state
     },
-    get steers() {
-      return state === 'here'
+    get driving() {
+      return driving
     },
     // Where you stood in Yerevan.
     get home() {
       return state ? home.at : null
     },
     get canAim() {
-      return state === 'here' && $('.sheet').hidden && !frozen() && !inside()
+      return state === 'here' && $('.sheet').hidden && !frozen() && !inside() && !hud.hidden
     },
     get bare() {
       return ui.classList.contains('photo')

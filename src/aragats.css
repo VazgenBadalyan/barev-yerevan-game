@@ -1,7 +1,8 @@
 #aragats {
   position: fixed;
   inset: 0;
-  z-index: 7;
+  /* Over the city's screen, under its pause and missions. */
+  z-index: 4;
   pointer-events: none;
   color: white;
   --gutter: clamp(12px, 2.4vw, 32px);
@@ -49,7 +50,6 @@
   bottom: var(--pad);
   right: var(--pad);
   width: max-content;
-  max-width: calc(100vw - 480px);
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -91,7 +91,8 @@
 #aragats.waiting {
   background: linear-gradient(#27405c, #8ea7ba 70%, #6d6350);
 }
-#aragats.waiting > :is(#miniarea, #speed, footer) {
+/* Behind the curtain: also what the last mission left, when you choose another one up here. */
+#aragats.waiting > :is(footer, .task, .crowdReply) {
   visibility: hidden;
 }
 #aragats > .back {
@@ -222,9 +223,6 @@
 #aragats:not(.waiting) > header {
   display: none;
 }
-#aragats #charge {
-  top: var(--gutter);
-}
 #aragats .sheet {
   z-index: 5;
   position: absolute;
@@ -256,39 +254,48 @@
 #aragats .atlas .actions {
   margin-top: 14px;
 }
-#aragats #speed {
-  bottom: calc(var(--pad) + 66px);
-}
-@media (max-width: 1330px) {
-  #aragats #speed {
-    bottom: calc(var(--pad) + 108px);
-  }
-}
 @media (pointer: coarse), (max-width: 670px) {
-  #aragats #speed {
-    bottom: 154px;
-  }
   #aragats .atlas {
     padding: 12px 16px;
   }
 }
+
+/* The city's own screen up here (aragatsHud.js). What only Yerevan has stays there. */
+#hud.mountain > :not(#status, #marker, #miniarea, #speed, #reticle, #contact, #charge, #actions, #hints, #prompt, #touch, #wishMarkers, #sayBubble, #sayHelp),
+#hud.mountain :is(#changeTime, #changeTime + i, #changeSeason, #wish),
+#hud.mountain:is(.still, .seated, .interior) #status #leaveMessage {
+  display: none;
+}
+/* First of the buttons, as in the city. */
+#hud.mountain #leaveMessage {
+  order: -1;
+}
+/* Nothing else asks for attention while you write. */
+#hud.mountain.saying ~ #aragats :is(.task, .note, .crowdReply, footer) {
+  visibility: hidden;
+}
+/* An open message is read first: a line about the mountain goes under it, above E. */
+#hud.mountain:has(#sayBubble:not([hidden])) ~ #aragats .note {
+  top: auto;
+  bottom: max(27%, 176px);
+}
+#hud.still :is(#hints, #touch button),
+#hud.seated :is(#hints, #touch) {
+  display: none !important;
+}
+.trek kbd {
+  margin-right: 1px;
+}
+/* A page of the mountain is open. */
+body:has(#aragats .sheet:not([hidden])) #hud {
+  visibility: hidden;
+}
 /* Long names of places leave the round map and the buttons their room. */
-#aragats #radar {
+#hud.mountain #radar {
   flex: none;
 }
-#aragats #place.long {
+#hud.mountain #place.long {
   font-size: clamp(20px, 2.1vw, 42px);
-}
-@media (max-width: 670px) {
-  #aragats #place.long {
-    display: block;
-    max-width: calc(100vw - 130px);
-  }
-  #aragats #prompt {
-    bottom: 256px;
-    width: max-content;
-    max-width: 94%;
-  }
 }
 /* A mission here has the same card as one in the city. */
 #aragats .task {
@@ -328,11 +335,6 @@
   from {
     box-shadow: 0 0 0 4px var(--gold);
   }
-}
-#aragats.waiting > :is(#marker, #prompt),
-#aragats.photo > #prompt,
-#aragats:has(.sheet:not([hidden])) > :is(#marker, #prompt) {
-  display: none;
 }
 #aragats .task i {
   display: block;
@@ -403,13 +405,19 @@
   font-weight: 650;
 }
 @media (pointer: coarse), (max-width: 670px) {
+  /* Under the round map and its row of buttons, like a task in the city. */
   #aragats .task {
+    left: var(--edge);
+    top: var(--under);
     padding: 10px 14px;
     gap: 12px;
-    max-width: 66vw;
+    max-width: min(calc(100vw - 2 * var(--edge)), 330px);
   }
   #aragats .task > b {
     font-size: 27px;
+  }
+  #aragats .note {
+    top: max(17%, calc(var(--under) + 8px));
   }
 }
 @media (max-height: 520px) and (min-width: 560px) {

@@ -82,6 +82,9 @@ function fill(g, source, wear) {
   return levels(g, chosen(source, wear))
 }
 const summer = new Map(), cold = new WeakMap()
+// A phone on Mount Aragats empties the shapes of the city, see cityGone.js. Whoever is
+// made after that starts from the files again and not from one of those.
+export const forgetBodies = () => summer.clear()
 // arrive(callback) is asked when the figure is still on its way.
 export function summerBody(n, source, wear = [], arrive) {
   const key = n + '|' + wear.join()

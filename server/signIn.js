@@ -1,6 +1,6 @@
-// People can sign in with Google or Telegram, so a comment carries their name and photo.
+// People can sign in with Google or Telegram, so what they write carries their name and photo.
 // Nobody has to. The city keeps no accounts: signing in gives the browser a sealed card with
-// the name, and only a comment that somebody sends keeps a copy of the name and the photo.
+// the name, and only a message or comment that somebody sends keeps a copy of the name and the photo.
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose'
 import { nameLimit, tidy } from '../src/wishLink.js'
 import { digest, seal } from './codes.js'

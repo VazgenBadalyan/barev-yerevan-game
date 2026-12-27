@@ -11,6 +11,7 @@ export function inTurn({ names = extraNames, most = Infinity, begin = () => {}, 
   const wanted = names.slice(0, most)
   let next = 0,
     running = null,
+    over = false,
     since = 0,
     free = -Infinity
   function done(name) {
@@ -26,7 +27,7 @@ export function inTurn({ names = extraNames, most = Infinity, begin = () => {}, 
     // this phone goes without.
     may(name) {
       const place = wanted.indexOf(name)
-      if (place < 0) return 'never'
+      if (place < 0 || (over && name !== 'people')) return 'never'
       if (place < next || running === name) return 'now'
       if (running === 'people' && now() - since > patience) done(running)
       if (running || place > next || now() < free) return 'later'
@@ -36,10 +37,13 @@ export function inTurn({ names = extraNames, most = Infinity, begin = () => {}, 
       return 'now'
     },
     done,
+    // The city is gone, see cityGone.js. Only the people still come: they walk on
+    // Mount Aragats too.
+    stop: () => (over = true),
   }
 }
 // A computer gets everything as soon as it is ready.
-export const atOnce = { may: () => 'now', done() {} }
+export const atOnce = { may: () => 'now', done() {}, stop() {} }
 
 export async function whenItsTurn(turns, name, use, wait = () => new Promise((ok) => setTimeout(ok, 250))) {
   let answer

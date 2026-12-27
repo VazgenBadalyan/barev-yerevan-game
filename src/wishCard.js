@@ -14,6 +14,7 @@ import { said } from './commentShelf.js'
 import { tally } from './counting.js'
 import { daylight } from './squareShow.js'
 import { opening } from './engine.js'
+import { onAragats } from './aragatsSpot.js'
 import './wishCard.css'
 
 // One name everywhere for the button that opens the writing card.
@@ -27,7 +28,8 @@ function grab(canvas) {
   return frame
 }
 
-export function wishCard({ hud, camera, streets, blocker, here, travel, route, square, halt, toast, chime, open }) {
+// camera is a messageView: Yerevan, or Mount Aragats while the player is there.
+export function wishCard({ hud, camera, blocker, here, travel, route, square, halt, toast, chime, open }) {
   const loading = document.getElementById('loading'),
     tip = document.getElementById('toast')
   let viewing = null,
@@ -61,10 +63,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
   const panel = document.getElementById('panel')
   liveIcon(leave, () => hud.hidden || !panel.hidden)
   leave.hidden = !city.on
-  const finds = document.createElement('div')
-  finds.id = 'finds'
-  finds.append(leave, launch)
-  document.getElementById('travel').after(finds)
+  document.getElementById('finds').append(leave, launch)
   function count() {
     score.textContent = found() + '/' + stories.length
     launch.setAttribute('aria-label', `${storyYear} highlights, ${found()} of ${stories.length} found`)
@@ -118,15 +117,18 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
       item = all[0]
     news = []
     if (!item) return
-    const card = shelf.all().find((q) => q.id === item.id)
+    const card = shelf.all().find((q) => q.id === item.id),
+      high = onAragats(card.spot)
     answers.told(all)
     chime()
     announce({
       ...tellNews(item, card, all.length - 1),
       later: 'Later',
-      action: 'Show me the way',
+      action: high ? 'Open my message' : 'Show me the way',
       act() {
         dismiss()
+        // No street leads up to Aragats, so the message comes down.
+        if (high) return talk.hold(card)
         const p = here(),
           away = Math.hypot(p.x - card.spot.x, p.z - card.spot.z)
         if (away < 14) return talk.hold(card)
@@ -190,8 +192,8 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     if (route(next.card.spot, 'Hidden highlight')) toast(`A ${storyYear} highlight is ${metres(next)} m away. Follow the gold line.`, 4)
     else toast('Finish here first, then look for the next highlight.', 3)
   }
-  // The same for the nearest message this player has not read.
-  const unread = () => nearestHidden(city.all().filter((q) => !shelf.has(q.id)), book, here())
+  // The same for the nearest message in Yerevan this player has not read.
+  const unread = () => nearestHidden(city.all().filter((q) => !shelf.has(q.id) && !onAragats(q.spot)), book, here())
   function seek() {
     const next = unread()
     if (!next) return toast('You read every message. Շնորհակալություն!', 4)
@@ -200,7 +202,7 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     else toast('Finish here first, then look for the message.', 3)
   }
   const more = () => (nearestHidden(stories, book, here()) ? hunt : undefined)
-  const markers = wishMarkers(camera, streets, shelf, stories, city, book, (card) => (card.from === 'story' ? look(card) : hear(card)))
+  const markers = wishMarkers(camera, shelf, stories, city, book, (card) => (card.from === 'story' ? look(card) : hear(card)))
   const spoken = new Vector3()
   // A picture of the place without the player, and where the message is in it.
   function snap(pos) {
@@ -335,7 +337,8 @@ export function wishCard({ hud, camera, streets, blocker, here, travel, route, s
     update(off, p) {
       talk.update(off, p)
       const free = !off && !note && !talk.mode && loading.hidden && panel.hidden && !hud.hidden && !hud.classList.contains('welcoming')
-      if (free && news.length) tell()
+      // News from Yerevan waits until you are back there.
+      if (free && news.length && !camera.onMountain) tell()
       if (city.on && loading.hidden && !document.hidden) {
         const time = performance.now()
         // A message was just written or removed.

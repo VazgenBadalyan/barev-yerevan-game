@@ -173,7 +173,7 @@ async function init() {
       document.querySelector('#loading').hidden = true
       phoneStart?.opened()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
-      startCounting({ language: document.documentElement.lang || 'en' })
+      startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
       window.cityOpened?.()
       shelf.open = true
       watchPicture(document.querySelector('#game'), {

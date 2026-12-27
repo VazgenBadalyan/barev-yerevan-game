@@ -2,7 +2,7 @@
   display: flex;
   gap: inherit;
 }
-#status :is(#wish, #leaveMessage) {
+#status :is(#wish, #leaveMessage, .trek) {
   display: flex;
   align-items: center;
   width: auto;
@@ -12,8 +12,12 @@
   font-weight: 750;
   white-space: nowrap;
 }
-#wish i {
+:is(#wish, .trek) i {
   font-style: normal;
+}
+#status .trek svg {
+  width: 19px;
+  height: 19px;
 }
 #wish svg {
   color: var(--gold);
@@ -64,7 +68,7 @@
     align-items: flex-end;
     gap: 7px;
   }
-  #status :is(#wish, #leaveMessage) {
+  #status :is(#wish, #leaveMessage, .trek) {
     height: 32px;
   }
   #leaveMessage svg {

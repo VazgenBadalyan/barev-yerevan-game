@@ -52,7 +52,7 @@ export function middleware(open, under = '') {
   return async (req, res) => {
     const parts = []
     let size = 0
-    for await (const part of req) if ((size += part.length) <= 320000) parts.push(part)
+    for await (const part of req) if ((size += part.length) <= 420000) parts.push(part)
     const url = new URL(req.url, 'http://' + (req.headers.host || 'local'))
     const request = new Request(url, {
       method: req.method,

@@ -61,3 +61,20 @@ test('A computer ends up with exactly the pictures the full model has', async ()
     small.forEach((q, i) => assert.ok(q.bytes.length <= full[i].bytes.length, name + ' ' + i))
   }
 })
+
+test('No picture gets sharper once the city is gone', async () => {
+  const picture = () => new Texture({ width: 4, height: 4 }), textures = [picture(), picture(), picture()], read = []
+  let here = true
+  const done = await sharperPictures(textures.map((t, i) => ({ url: i, textures: [t] })), {
+    async read({ url }) {
+      read.push(url)
+      // The city goes while the second one is on its way.
+      if (url === 1) here = false
+      return new Texture({ width: 64, height: 64 })
+    },
+    show() {}, wanted: () => here, several: 1, apart: 0,
+  })
+  assert.equal(done, 1)
+  assert.deepEqual(read, [0, 1])
+  assert.deepEqual(textures.map((t) => t.image.width), [64, 4, 4])
+})

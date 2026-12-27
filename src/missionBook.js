@@ -64,6 +64,8 @@ export const encounters = [
   ],
 ]
 export const missions = [...challenges, ...encounters]
+// These two are given on Mount Aragats, a scene of its own.
+export const mountainMissions = ['aragats', 'storm']
 const storageKey = 'yerevan.missionStars.v1'
 export function scoreBook(store) {
   const scores = {}

@@ -5,10 +5,11 @@ import { waterSurface } from './basin.js'
 import { jet } from './jet.js'
 import { onSteps } from './sites.js'
 import { inCentre, streets } from './streets.js'
+import { carWall } from './carWalls.js'
 import * as T from 'three'
 import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, std } from './engine.js'
 import { ground, tyreSurface } from './terrain.js'
-import { propel, stepCount, suspension } from './dynamics.js'
+import { propel, stepCount, suspension, slideAlong } from './dynamics.js'
 import { dist, delta } from './actors.js'
 import { blaster } from './waterKit.js'
 import { lob, thrownFX } from './snowballs.js'
@@ -201,7 +202,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         Z = z + dir.z * s
       return (
         !onMap(X, Z, 0.9) ||
-        (inCentre(X) && streets.contact(X, Z, 0.9, p.y, true)) ||
+        (inCentre(X) && (streets.contact(X, Z, 0.9, p.y, true) || carWall(X, Z, 0.9, p.y))) ||
         obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, ground(X, Z, p.y)))
       )
     })
@@ -418,6 +419,73 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     })
   }
 
+  // postAt() tells how deep a circle is in a trunk. slideAlong() wants what is left of it.
+  function trunkAt(x, z, y) {
+    const post = postAt(x, z, radius, y)
+    if (!post) return null
+    const deep = Math.hypot(post.x, post.z),
+      k = Math.max(0.001, radius - deep) / deep
+    return { x: post.x * k, z: post.z * k }
+  }
+  function along(car, velocity, dir, before, h, free) {
+    const p = car.pos,
+      pitch = Math.sin(car.group.rotation.x)
+    const next = slideAlong(p, velocity, dir, before, h, probes, radius, (x, z, s) => [
+      streets.contact(x, z, radius, p.y - pitch * s, true),
+      trunkAt(x, z, p.y - pitch * s),
+      !free && carWall(x, z, radius, p.y - pitch * s, p.x + before.x * s, p.z + before.z * s),
+    ])
+    if (!next || probes.some((s) => !onMap(next.x + dir.x * s, next.z + dir.z * s, radius))) return false
+    // Not into another car.
+    for (const s of probes) {
+      const y = p.y - pitch * s
+      const from = V(p.x + before.x * s, y + 0.59, p.z + before.z * s),
+        at = V(next.x + dir.x * s, y + 0.59, next.z + dir.z * s)
+      for (const v of cars) {
+        if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(y - v.pos.y) > 1.65) continue
+        const gap = dist(at, closest(v, at))
+        if (gap < 1.86 && gap < dist(from, closest(v, from))) return false
+      }
+    }
+    p.x = next.x
+    p.z = next.z
+    return true
+  }
+  // A car that came down from a jump among steps or posts would be held from all sides.
+  // It is free until it is off them.
+  function landedAmong(car, before, pitch) {
+    const b = car.body,
+      p = car.pos
+    const some = (test) => probes.some((s) => test(p.x + before.x * s, p.z + before.z * s, radius, p.y - pitch * s))
+    if (b.hang > 0.2) b.jumped = true
+    if (b.hang) return false
+    if (b.jumped) b.among = some(carWall.standsIn)
+    else if (b.among) b.among = some(carWall)
+    b.jumped = false
+    return b.among
+  }
+  // Whoever stands in front of a car at this place falls.
+  function knockDown(X, Y, Z, motion, force, velocity) {
+    const at = V(X, Y + 0.59, Z)
+    for (const actor of people) {
+      if (actor.inactive) continue
+      const q = actor.body.pos
+      if (
+        force < 0.38 ||
+        actor.hit?.time < 0.88 ||
+        q.y - Y > 1.56 ||
+        Y - q.y > 1.48 ||
+        dist(at, q) > 1.25
+      )
+        continue
+      impacts++
+      knockPerson(actor, shoved(X, Z, q, motion), Math.max(7.9, force * 0.8))
+      impact()
+      shake = Math.max(shake, 0.045)
+      velocity.multiplyScalar(0.94)
+    }
+  }
+
   function drive(car, dt, velocity, yaw, steer, throttle, boost, drift) {
     const p = car.pos,
       b = car.body
@@ -434,10 +502,12 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       const motion = velocity.clone().normalize(),
         force = velocity.length()
       let blocked = false
+      const pitch = Math.sin(car.group.rotation.x)
+      const free = landedAmong(car, before, pitch)
       for (const s of probes) {
         const X = x + dir.x * s,
           Z = z + dir.z * s
-        const Y = p.y - Math.sin(car.group.rotation.x) * s
+        const Y = p.y - pitch * s
         const ox = p.x + before.x * s,
           oz = p.z + before.z * s
         const at = V(X, Y + 0.59, Z)
@@ -451,11 +521,13 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           if (!normal.lengthSq()) normal = motion.clone().negate()
         }
         if (inCentre(X)) {
-          const wall = streets.contact(X, Z, radius, Y, true)
-          if (wall && wall.x * (X - ox) + wall.z * (Z - oz) < 0) normal = V(wall.x, 0, wall.z).normalize()
+          const into = (wall) => wall && wall.x * (X - ox) + wall.z * (Z - oz) < 0 && V(wall.x, 0, wall.z).normalize()
           // Trees and lamp posts are as hard as walls.
-          const post = !normal && postAt(X, Z, radius, Y)
-          if (post && post.x * (X - ox) + post.z * (Z - oz) < 0) normal = V(post.x, 0, post.z).normalize()
+          normal =
+            into(streets.contact(X, Z, radius, Y, true)) ||
+            into(!free && carWall(X, Z, radius, Y, ox, oz)) ||
+            normal ||
+            into(postAt(X, Z, radius, Y))
         } else
           for (const o of obstacles) {
             if (o.down || !near(X, Z, o, radius) || !overlapsHeight(o, Y)) continue
@@ -481,25 +553,14 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           b.yawRate *= 0.4
           b.pitchRate += clamp(closing * 0.032, 0, 0.65) * Math.sign(s)
           blocked = true
+          if (throttle && force < 4 && inCentre(X) && along(car, velocity, dir, before, h, free)) {
+            yaw = a
+            for (const s of probes)
+              knockDown(p.x + dir.x * s, p.y - pitch * s, p.z + dir.z * s, motion, force, velocity)
+          }
           break
         }
-        for (const actor of people) {
-          if (actor.inactive) continue
-          const q = actor.body.pos
-          if (
-            force < 0.38 ||
-            actor.hit?.time < 0.88 ||
-            q.y - Y > 1.56 ||
-            Y - q.y > 1.48 ||
-            dist(at, q) > 1.25
-          )
-            continue
-          impacts++
-          knockPerson(actor, shoved(X, Z, q, motion), Math.max(7.9, force * 0.8))
-          impact()
-          shake = Math.max(shake, 0.045)
-          velocity.multiplyScalar(0.94)
-        }
+        knockDown(X, Y, Z, motion, force, velocity)
         for (const v of cars) {
           if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(Y - v.pos.y) > 1.65) continue
           const contact = closest(v, at)

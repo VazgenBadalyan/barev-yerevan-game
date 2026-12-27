@@ -4,7 +4,7 @@ import { quietly } from './aragatsFree.js'
 import './aragats.css'
 
 export function aragatsTrip(options) {
-  let trip = null, visit = null, code = null, card = null, cleared = Promise.resolve()
+  let trip = null, visit = null, code = null, card = null, cleared = Promise.resolve(), told = null, homeward = false
   const hud = document.getElementById('hud')
   // A failed download may be tried again.
   const fetchCode = () => (code ??= import('./aragatsVisit.js').catch((error) => {
@@ -12,12 +12,13 @@ export function aragatsTrip(options) {
     throw error
   }))
   // What you see until the code is here. The visit brings the same page with it.
-  function showCard() {
+  function showCard(name = ['Արագած', 'Aragats'], text = 'Clearing the snow…') {
+    card?.remove()
     card = document.createElement('section')
     card.id = 'aragats'
     card.className = 'waiting'
-    card.setAttribute('aria-label', 'Mount Aragats')
-    card.innerHTML = '<header><div><small>Արագած</small><h2>Aragats</h2></div><b class="height">Clearing the snow…</b></header>'
+    card.setAttribute('aria-label', name[1])
+    card.innerHTML = `<header><div><small>${name[0]}</small><h2>${name[1]}</h2></div><b class="height">${text}</b></header>`
     document.body.append(card)
     hud.hidden = true
   }
@@ -26,10 +27,37 @@ export function aragatsTrip(options) {
     card = null
     hud.hidden = false
   }
+  // A link to a message leads straight up here, and then Yerevan has no picture yet. Until
+  // it has one, the last picture of the mountain would stand still behind its buttons.
+  function openCity() {
+    if (options.cityReady()) return
+    showCard(['Երևան', 'Yerevan'], 'Opening the streets…')
+    const mine = card
+    const look = () => {
+      if (card !== mine) return
+      if (options.cityReady()) hideCard()
+      else setTimeout(look, 60)
+    }
+    look()
+  }
+  // Yerevan is out of memory. The trip stays on until the page is gone, so nobody tries
+  // to draw the city, and the mountain makes room for the new one first.
+  function goHome(next) {
+    if (homeward) return
+    homeward = true
+    const last = visit
+    visit = null
+    last?.close()
+    showCard(['Երևան', 'Yerevan'], 'Opening the streets…')
+    const soon = new Promise((ok) => setTimeout(ok, 1500))
+    // The card gets on the screen, and nothing on the mountain can hold you up.
+    Promise.race([Promise.all([quietly(last?.dispose()), new Promise((ok) => setTimeout(ok, 90))]), soon]).then(() => options.reopen(next))
+  }
   const self = {
     // Somebody is about to go there: a taxi is on its way.
     prepare: () => fetchCode().catch(() => {}),
-    async begin(byTaxi = false, mission = null) {
+    // at: the spot of a message somebody was sent.
+    async begin(byTaxi = false, mission = null, at = null) {
       if (trip) return
       const mine = (trip = {})
       options.away?.(true)
@@ -38,10 +66,12 @@ export function aragatsTrip(options) {
         // One mountain at a time: the last one has to be out of memory first.
         const [{ aragatsVisit }] = await Promise.all([fetchCode(), cleared])
         if (trip !== mine) return
-        const next = aragatsVisit({ ...options, leave: self.leave })
+        const next = aragatsVisit({ ...options, leave: () => self.leave() })
         hideCard()
         visit = next
-        await visit.begin(byTaxi, mission)
+        if (told) visit.say(...told)
+        told = null
+        await visit.begin(byTaxi, mission, at)
       } catch (error) {
         console.error(error)
         if (trip !== mine || !card) return
@@ -49,26 +79,41 @@ export function aragatsTrip(options) {
         const back = document.createElement('button')
         back.className = 'back'
         back.textContent = 'Back to Yerevan'
-        back.onclick = self.leave
+        back.onclick = () => self.leave()
         card.append(back)
       }
     },
-    close() {
-      if (!trip) return
-      trip = null
+    // True when you are back in Yerevan at once. A phone has let go of it, so there the
+    // page opens anew, and "next" is what you will do then.
+    close(next) {
+      if (!trip) return true
+      if (options.alone?.()) {
+        goHome(next)
+        return false
+      }
+      trip = told = null
       if (card) hideCard()
-      if (visit) {
-        const last = visit
-        visit = null
+      const last = visit
+      visit = null
+      if (last) {
         last.close()
         cleared = quietly(last.dispose())
       }
       // Back once the mountain is out of memory, unless you set off again meanwhile.
       cleared.then(() => trip || options.away?.(false))
+      openCity()
+      return true
     },
-    leave() {
-      self.close()
-      options.leave()
+    leave(next) {
+      const back = self.close(next)
+      if (back) options.leave()
+      return back
+    },
+    // A mission up here, chosen up here: no way home and back in between.
+    again(mission) {
+      if (!visit || homeward) return
+      visit.close()
+      return visit.begin(false, mission)
     },
     press(key) {
       if (visit) visit.press(key)
@@ -76,11 +121,23 @@ export function aragatsTrip(options) {
     },
     tick: (dt) => visit?.tick(dt),
     turn: (dx, dy) => visit?.turn(dx, dy),
+    // What the messages ask: where you stand, and why you cannot write one now. They also
+    // have something to say, sometimes before the mountain is here.
+    get here() {
+      return visit?.here
+    },
+    get blocker() {
+      return visit ? visit.blocker : 'Finish here first, then open your card outside'
+    },
+    say(...words) {
+      if (visit) visit.say(...words)
+      else told = words
+    },
     get active() {
       return !!trip
     },
-    get steers() {
-      return !!visit?.steers
+    get driving() {
+      return !!visit?.driving
     },
     get canAim() {
       return !!visit?.canAim

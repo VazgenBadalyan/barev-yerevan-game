@@ -318,6 +318,7 @@ export function garden(mapped = false) {
     for (const k of [-1, 1]) {
       for (const side of [-1, 1]) {
         const z = centre + side * (length * 0.5 - 4.72)
+        if (mapped) solid(k * 4.44, z, 3.41, 8.01, 0, 0.47).carsOnly = true
         for (const b of [-1, 1]) {
           box(mat.grass, k * 4.44 + b * 1.55, 0.265, z, 0.31, 0.39, 7.97, 0x9ce67a)
           box(mat.grass, k * 4.44, 0.265, z + b * 3.85, 3.24, 0.39, 0.31, 0xa2ec7e)

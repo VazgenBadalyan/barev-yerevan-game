@@ -137,6 +137,11 @@ export function fleetGoes(to = scene, through = null) {
   lens = through
   stage.add(conductor, batch, shade, beam)
 }
+// What draws the cars, for whoever empties the city around them, see cityGone.js.
+export function fleetParts() {
+  if (!batch) begin()
+  return [conductor, batch, shade, beam]
+}
 // Cars of a trip that is over have no scene at all.
 const elsewhere = (s) => (stage === scene ? !!s.follow && !s.follow.parent : s.follow?.parent !== stage)
 
