@@ -50,6 +50,7 @@ import { trimCells, detailCount } from './streetDetail.js'
 import { trimStone } from './trimStone.js'
 import { teryanPaving } from './teryanPlan.js'
 import { signalHeads } from './signalHeads.js'
+import { roomForTree } from './treeSites.js'
 import { signalPosts, walkSignals } from './walkSignals.js'
 import { fallenLeaves } from './fallenLeaves.js'
 import { pigeons } from './pigeons.js'
@@ -1808,8 +1809,10 @@ function treesAndLights(i, j, group, poles) {
     buildLane(lamps, stone, treesHere, poles, owns)
     boxes(group, stone, false, mat.wall)
   }
-  riverTrees(group, treesHere, random)
   firdusDetail(lamps, treesHere, poles, owns)
+  for (let k = treesHere.length - 1; k >= 0; k--)
+    if (roomForTree(streets, treesHere[k][0], treesHere[k][1])) treesHere.splice(k, 1)
+  riverTrees(group, treesHere, random)
   sarmenKerb(lamps, poles, owns)
   eminKerb(lamps, owns)
   signalHeads(group, lamps, owns)
