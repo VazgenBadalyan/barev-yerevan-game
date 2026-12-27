@@ -278,7 +278,7 @@ export function parkingGuy({ vehicle, player, money, began, score, cars = olderC
       if (age > 1.5) car.view.group.visible = false
     }
     if ((phase === 'pause' && age > 1.5) || (phase === 'leave' && age > 1.9)) ++next < spaces ? bring() : finish()
-    for (const v of [...made.ends.map((e) => e.view), ...made.cars]) if (v.group.visible) v.detail(near * near * 0 + 60)
+    for (const v of [...made.ends.map((e) => e.view), ...made.cars]) if (v.group.visible) v.detail(60)
     show()
   }
   let shown = ''
