@@ -1,11 +1,11 @@
 import { missing, steady } from './steady.js'
 
-export function mapData(name, signal) {
+export function mapData(name, signal, bytes=false) {
   const path = 'map/'+name+'.json'
   return steady(async () => {
     const response = await fetch(window.bundleFiles?.[path] || './'+path, {signal})
     if (!response.ok) throw missing(path,response.status)
-    return response.json()
+    return bytes ? response.arrayBuffer() : response.json()
   }, {signal})
 }
 

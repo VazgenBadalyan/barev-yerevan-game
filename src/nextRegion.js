@@ -1,0 +1,91 @@
+import { areaAt, nearCentre } from './region.js'
+import { squareAt, squareFiles } from './citySquares.js'
+
+// The camera can look behind the car. Keep the rendering ring even when
+// following a route and only extend it in the direction of travel.
+export function nextRegion(index,p,motion,route,latency=900) {
+  const {x,z}=p
+  const speed=Math.hypot(motion.x,motion.z)
+  const lead=speed<1 ? 0 : Math.min(205,speed*(1.4+Math.min(4,latency/1000)))
+  const points=[{x,z}]
+  if(lead) {
+    const dx=motion.x/speed,dz=motion.z/speed
+    points.push({x:x+dx*lead,z:z+dz*lead})
+    if(route?.length>1) {
+      let pos=p,left=lead
+      for(const q of route) {
+        const d=Math.hypot(q.x-pos.x,q.z-pos.z)
+        if(d<1)continue
+        if(pos===p && ((q.x-x)*dx+(q.z-z)*dz)<-5) break
+        const f=Math.min(1,left/d)
+        pos={x:pos.x+(q.x-pos.x)*f,z:pos.z+(q.z-pos.z)*f}
+        left-=d
+        if (left<=0) break
+      }
+      points.push(pos)
+    }
+  }
+  const active=new Set()
+  // A round buffer covers side roads at a turn. The existing ring behind
+  // the player plus the file cache covers an immediate U-turn.
+  for(const q of points) for(const id of areaAt(index,q.x,q.z,q===points[0]?610:575))active.add(id)
+  const priority=new Map()
+  for(const id of active) {
+    const [a,b]=id.split('_').map(n=>(Number(n)+.5)*index.side)
+    priority.set(id,Math.min(...points.map(({x,z})=>Math.hypot(a-x,b-z))))
+  }
+  const ordered=[...active].sort((a,b)=>priority.get(a)-priority.get(b))
+  const centre=points.some(q=>nearCentre(q.x,q.z))
+  return {active:ordered, files:squareFiles(index,ordered), centre,
+    key:[...active].sort().join('/')+(centre?'/centre':'')}
+}
+
+export function hasRoad(index,squares,p,pad=30) {
+  const {x,z}=p
+  const here=squareAt(x,z,index.side)
+  if (!index.squares[here]) return true
+  return squares.includes(here) && areaAt(index,x,z,pad).every(id=>squares.includes(id))
+}
+
+// Cache bytes only, never a second set of decoded geometry. The byte limit
+// includes roofs and edge pages. Older pages fall through to HTTP caching.
+export function byteCache(limit) {
+  let size=0,hits=0
+  const values=new Map()
+  function take(id) {
+    const bytes=values.get(id)
+    if(bytes) {
+      values.delete(id)
+      values.set(id,bytes)
+      hits++
+    }
+    return bytes
+  }
+  function put(id,bytes) {
+    if(bytes.byteLength>limit) return
+    size-=values.get(id)?.byteLength??0
+    values.delete(id)
+    values.set(id,bytes)
+    size+=bytes.byteLength
+    while(size>limit) {
+      const key=values.keys().next().value
+      size-=values.get(key).byteLength
+      values.delete(key)
+    }
+  }
+  return {take,put,clear(){values.clear();size=0},stats:()=>({hits,size,files:values.size,limit})}
+}
+
+export const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()))
+export async function buildInFrames(iterator,signal,progress=()=>{},ms=3) {
+  for(;;) {
+    signal.throwIfAborted()
+    const until=performance.now()+ms
+    do {
+      const result=iterator.next()
+      if (result.done) return result.value
+    } while(performance.now()<until)
+    progress()
+    await nextFrame()
+  }
+}

@@ -582,6 +582,7 @@ export function navigation() {
       z = p.z,
       scale = 0.35
     let path = routeTo(p, q, driving)
+    const cityParks = streets.cues?.parks ?? streets.gardens
     const streetsByName = streets.graph?.streetsByName(p) ?? new Map()
     if (!streets.graph) for (const e of streets.edges) {
       for (const key of [e.street.en, e.street.hy]) {
@@ -591,7 +592,7 @@ export function navigation() {
       }
     }
     let choices = pins
-    nearYards ??= [...yardStops(streets), ...(streets.cues?.passages?.map(q => ({...q,drop:{...streets.nearest(q.drop.x,q.drop.z),...q.drop}})) ?? passageStops(streets)), ...streetWalks()]
+    nearYards ??= [...yardStops(streets), ...(streets.cues?.passages?.map(q => ({...q,drop:{...(streets.graph??streets).nearest(q.drop.x,q.drop.z),...q.drop}})) ?? passageStops(streets)), ...streetWalks()]
     const localNames = new Map()
     for (const d of [
       ...pins,
@@ -628,7 +629,7 @@ export function navigation() {
       ...nork,
       ...arshak,
       ...tashirEntrances,
-      ...streets.gardens,
+      ...cityParks,
       ...kozern,
       ...narDos,
       ...teryan,
@@ -1035,7 +1036,7 @@ export function navigation() {
       railTour,
       westTour,
       tashir: tashirEntrances,
-      parks: streets.gardens,
+      parks: cityParks,
       wishes: cardStops(p),
     }
     function sectionFor(q) {
@@ -1076,7 +1077,7 @@ export function navigation() {
           railTour,
           westTour,
           tashirEntrances,
-          streets.gardens,
+          cityParks,
         ].find((list) => list.includes(q)) || pins
       )
     }
@@ -1145,7 +1146,7 @@ export function navigation() {
       x = east - 520
       z = south + 100
       scale = 0.266
-      destinationsTab(streets.gardens)
+      destinationsTab(cityParks)
     }
     get('boulevard').onclick = () => {
       x = east - 838
@@ -1357,6 +1358,7 @@ export function navigation() {
     get guidance() {
       return guidance?.text || ''
     },
+    get route() { return route },
     get marker() {
       return guidance === null ? destination : guidance?.point
     },

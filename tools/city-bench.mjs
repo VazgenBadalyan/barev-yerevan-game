@@ -47,7 +47,39 @@ export async function measureCity(page, options) {
       const sum = list => list.reduce((s,r) => s + r.transferSize,0)
       let objects = 0, visible = 0
       const scene = t?.player.group.parent
-      scene?.traverse(() => objects++)
+      // Scene-owned storage estimate, separate from browser RSS. Count an
+      // interleaved/instanced array or shared texture source only once.
+      let geometry=0,textures=0
+      const seen=new Set()
+      function attribute(a) {
+        const array=a?.array??a?.data?.array
+        if(!array || seen.has(array.buffer))return
+        seen.add(array.buffer)
+        geometry+=array.buffer.byteLength
+      }
+      function texture(t) {
+        if(!t?.isTexture||seen.has(t.source))return
+        seen.add(t.source)
+        if (t.mipmaps?.length && t.mipmaps[0].data) {
+          for(const m of t.mipmaps)textures+=m.data.byteLength
+        } else for(const image of [t.image].flat()) if (image?.width && image?.height)
+          textures+=image.width*image.height*4*(t.generateMipmaps?4/3:1)
+      }
+      scene?.traverse(o=>{
+        objects++
+        if(o.geometry && !seen.has(o.geometry)){
+          seen.add(o.geometry)
+          attribute(o.geometry.index)
+          Object.values(o.geometry.attributes).forEach(attribute)
+        }
+        attribute(o.instanceMatrix)
+        attribute(o.instanceColor)
+        for(const m of [o.material??[]].flat())if(m && !seen.has(m)){
+          seen.add(m)
+          Object.values(m).forEach(texture)
+          for(const u of Object.values(m.uniforms??{})) texture(u?.value)
+        }
+      })
       scene?.traverseVisible(() => visible++)
       return {
         time: Date.now(), ms: Math.round(now), lost: window.lost || gl.isContextLost(), objects,visible,
@@ -56,7 +88,8 @@ export async function measureCity(page, options) {
         maps:maps.map(r=>new URL(r.name).pathname), position:t?.state().position,
         blocks:t?.streets?.blocks?.length, roads:t?.streets?.edges?.length,
         squares:t?.streets?.activeSquares,
-        gpu:t && {...t.renderer.info.memory}, programs:t?.renderer.info.programs.length,
+        stream:t?.streamStats?.(),gpuBytes:t&&{geometry,textures:Math.round(textures)},
+        draw:t&&{...t.renderer.info.render},gpu:t && {...t.renderer.info.memory}, programs:t?.renderer.info.programs.length,
         heap:performance.memory?.usedJSHeapSize, width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       }
     })
@@ -74,10 +107,23 @@ export async function measureCity(page, options) {
           const t=window.test
           if (!t.tracePose) throw Error('Missing development replay hook')
           const first=t.streets.nearest(...points[0])
-          t.centreTravel(first)
+          if(t.travelTo)await t.travelTo(first)
+          await t.centreTravel(first)
           const next=()=>new Promise(requestAnimationFrame)
           for(let i=0;i<35;i++) await next()
           const intervals=[]
+          const coverage=[]
+          let version,blocked=0
+          const inspect=()=>{
+            const stats=t.streamStats?.()
+            if(!stats)return
+            if(stats.failed)throw Error(stats.failed)
+            if(stats.swaps!==version){
+              version=stats.swaps
+              coverage.push({frame:intervals.length,blocks:t.streets.blocks.length,...stats})
+            }
+          }
+          inspect()
           let start=await next(),last=start,dist=0
           for(let i=1;i<points.length;i++) {
             const [x,z]=points[i-1], dx=points[i][0]-x,dz=points[i][1]-z
@@ -86,13 +132,16 @@ export async function measureCity(page, options) {
               const u=((last-start)*speed/1000-dist)/length
               t.tracePose(x+u*dx,z+u*dz,Math.atan2(dx,-dz),speed)
               const now=await next()
+              if(t.readyAt && !t.readyAt({x:x+u*dx,z:z+u*dz}))blocked++
+              if(intervals.length%15===0)inspect()
               intervals.push(+(now-last).toFixed(2))
               last=now
             }
             dist+=length
           }
           const sorted=intervals.slice().sort((a,b)=>a-b)
-          return {metres:dist,frames:intervals.length,p95:sorted[Math.ceil(sorted.length*.95)-1],
+          inspect()
+          return {coverage,blocked,metres:dist,frames:intervals.length,p95:sorted[Math.ceil(sorted.length*.95)-1],
             worst:sorted.at(-1),stalls:intervals.filter(x=>x>100).length,intervals}
         },{points,speed})
         trips.push({name,...frames,end:await record()})
@@ -102,6 +151,7 @@ export async function measureCity(page, options) {
     for(let i=0;i<jumps;i++){
       for(const key of ['h','g']){
         await game.keyboard.press(key)
+        await game.waitForFunction(()=>!window.test?.streamStats?.().loading)
         await wait(phone ? 75 : 150)
         travel.push({key,...await record()})
       }

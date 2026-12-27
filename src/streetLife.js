@@ -14,9 +14,10 @@ import { rnd, pick, V } from './engine.js'
 // Reuse a small cast as the active neighbourhood changes.
 function vicinity() {
   let origin = V(Infinity, 0, Infinity),
-    roads = []
+    roads = [], version
   return (p) => {
-    if (distance(origin, p) > 27) {
+    if (version!==streets.edges || distance(origin, p) > 27) {
+      version=streets.edges
       origin.copy(p)
       // A 300 m carriageway can run past the player with both endpoints
       // out of view. Query the nearby 64 m cells, then the actual segments.
@@ -213,10 +214,24 @@ export function localTraffic(fleet, crossers = []) {
   let plan,
     origin = null,
     arms = [],
-    queue = []
+    queue = [], version
   // Populate the block once on arrival, with staggered queues already at
   // red lights. During a drive replacements enter beyond the near field.
   function neighbourhood(p) {
+    if (version!==streets.edges) {
+      version=streets.edges
+      // Retain the lane and offset of cars that remain on the same road.
+      // A reference to one retired vertex can otherwise pin the whole graph.
+      for(const v of fleet) if(v.central && v.edge) {
+        const {a,b,street}=v.edge
+        const edge=streets.near(a.x,a.z).find(e=>e.a.x===a.x && e.a.z===a.z &&
+          e.b.x===b.x && e.b.z===b.z && e.street.en===street.en && e.street.w===street.w)
+        if(!edge) leaveRoad(v)
+        else { v.edge=edge;v.entry=null }
+      }
+      queue=[]
+      arms=streets.signals.arms.filter(a=>distance(a,p)<172)
+    }
     if (origin && distance(origin, p) < 24) return
     const jump = !origin || distance(origin, p) > 115
     origin = p.clone()

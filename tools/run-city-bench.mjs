@@ -9,11 +9,11 @@ const [base,folder,variant='cold',count='5',device='both'] = process.argv.slice(
 if(!base || !folder || !process.env.PWCLI) throw Error('Set PWCLI and supply the local URL and output directory')
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
-const course = variant === 'drive' ? (await import('./district-route.mjs')).districtCourse() : undefined
+const course = ['drive','quick'].includes(variant) ? (await import('./district-route.mjs')).districtCourse() : undefined
 const starts = variant === 'pilot' ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
-  const options={url:new URL('?start='+place,base).href, phone, course, jumps:variant==='jumps'?10:0,
+  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps:variant==='jumps'?10:0,
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'
   writeFileSync(file,'async page => ('+measureCity.toString()+')(page,'+JSON.stringify(options)+')')

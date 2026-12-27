@@ -1,3 +1,4 @@
+import { setCentreBuilder } from './cityStream.js'
 import { farCity } from './farCity.js'
 import { buildPlace } from './buildPlace.js'
 import { makeDavtashen } from './davtashenBridge.js'
@@ -2056,6 +2057,19 @@ export async function centreWorld(pace) {
       )
   }
   let { underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = landmarks
+  if(!streets.cues?.water) {
+    let making
+    setCentreBuilder(() => making ??= import('./centrePlaces.js').then(async ({buildCentre})=>{
+      let last=performance.now()
+      const built=await buildCentre(async ()=>{
+        if(performance.now()-last<4)return
+        await new Promise(requestAnimationFrame)
+        last=performance.now()
+      })
+      ;({ underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = built)
+      setCentreBuilder(null)
+    }).catch(error=>{making=null;throw error}))
+  }
   return (p, t) => {
     underground(p, t)
     updatePlanters(p)
@@ -2090,7 +2104,8 @@ export async function centreWorld(pace) {
     const view = camera.matrixWorld.elements
     const compact = smoothGraphics && !elevated && scene.fog.density > 0.0051
     const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare).filter(
-      (m) => !streets.awaited || m.urgent || roofsHere(m),
+      (m) => (!streets.awaited || m.urgent || roofsHere(m)) &&
+        (!streets.resident || streets.resident((m.i+.5)*size,(m.j+.5)*size)),
     )
     // The ground nearby cannot wait. Blocks further away take turns with the
     // game, so a slower computer gets a few smooth frames after each of them.

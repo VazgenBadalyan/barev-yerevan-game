@@ -55,3 +55,4 @@ export const gorgeSample=(j,i)=>{
   return i>=row[0] ? (row[i-row[0]+1] ?? 0) : 0
 }
 export const installTerrain = () => {}
+export const stageTerrain = () => () => () => {}

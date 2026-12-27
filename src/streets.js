@@ -287,6 +287,14 @@ export function makeNetwork(data) {
     if (!vertices.has(key)) vertices.set(key, { ...p, links: [], id: vertices.size })
     return vertices.get(key)
   }
+  const work = build()
+  if (data.incremental) return work
+  for (;;) {
+    const part = work.next()
+    if (part.done) return part.value
+  }
+  function* build() {
+  let batch = 0
   // Relative route costs favour avenues over cutting through a residential
   // block. The straight-line heuristic remains a valid lower bound.
   const travel = { A: 1, B: 1.09, C: 1.22, D: 1.34, E: 1.57 }
@@ -299,6 +307,7 @@ export function makeNetwork(data) {
     // Retain their connectivity for free driving, hide the surface markings.
     const [cross, along] = avenueCoords(pts[0])
     const garage = !en && w === 4.4 && along > 0 && along < 90 && Math.abs(cross) < 28
+    if (!(++batch % 72)) yield
     if (!garage) addTo(features, size, pts, 18, street)
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1],
@@ -354,10 +363,12 @@ export function makeNetwork(data) {
     addTo(fixtures, size, [{ x, z }], 0, { kind: 'tree', x, z, angle: 0, value, garden: true })
   }
   for (const [kind, ...coords] of data.surfaces ?? hardscape) {
+    if (!(++batch % 72)) yield
     const rings = coords.map(expand),
       pts = rings[0]
     addTo(features, size, pts, 3, { type: 'surface', kind, pts, rings })
   }
+  yield
   const hallPools = []
   let lovers = [],
     poplavok = [],
@@ -369,6 +380,7 @@ export function makeNetwork(data) {
     ['path', data.paths],
   ]) {
     for (const [w, c] of items) {
+      if (!(++batch % 72)) yield
       const pts = expand(c)
       // Use the same mapped outline for the reflecting surface, coping and collision.
       if (type === 'park' && w === 2 && poolProbes.some((p) => insidePolygon(pts, p.x, p.z)))
@@ -386,6 +398,7 @@ export function makeNetwork(data) {
   const footways = pedestrianRoutes(east, south)
   const withHeritage = data.blocks.concat(data.supplements)
   for (const [index, [id, actual, c]] of withHeritage.entries()) {
+    if (!(++batch % 72)) yield
     const detail = data.details[index]
     const pts = detail?.outline ?? expand(c)
     const profile = index < data.blocks.length ? houseProfile(data, index, pts) : {}
@@ -543,10 +556,12 @@ export function makeNetwork(data) {
   // their IDs and addresses in the normal indexes and build the collision
   // shapes from the same offsets as the street furniture. A future extract
   // that includes the full footprint takes priority over the approximation.
+  yield
   const extras = new Map(curbSites(east, south, elevation).map(b => [b.id, b]))
   for (const b of blocks) extras.delete(b.id)
   for (const b of extras.values()) {
     const { site, walls: local, clearance, level } = b.curb
+    if (data.overlaps && !b.pts.some(p=>data.overlaps(p.x-10,p.z-10,p.x+10,p.z+10))) continue
     blocks.push(b)
     addTo(features, size, b.pts, 6, b)
     registerSite(site, local)
@@ -652,6 +667,7 @@ export function makeNetwork(data) {
       }
     }
   }
+  yield
   for (const court of aramCourts) registerSite(court, court.walls)
   registerSite(summerSite, hallWalls)
   registerSite(khanBridge, bridgeWalls)
@@ -668,6 +684,7 @@ export function makeNetwork(data) {
   registerSite(belfry, parishObstacles)
   registerSite(screen, screenBays(elevation))
   registerSite(toumanian, gardenBanks)
+  yield
   registerSite(office, officeWalls)
   registerSite(service, serviceWalls)
   registerSite(shopRow, shopWalls)
@@ -706,6 +723,7 @@ export function makeNetwork(data) {
       })),
     )
   }
+  yield
   registerSite(frontage('press'), [{ x: 0, z: 1.245, w: 8.155, d: 1.245, y: 0, top: 6.71 }])
   registerSite(sarmenSite, courtScreens)
   for (const [site, walls] of eminWalls) registerSite(site, walls)
@@ -747,6 +765,7 @@ export function makeNetwork(data) {
     ...railwayWalls,
   ])
     registerSite(f, w)
+  yield
   registerSite(terminal, terminalWalls)
   registerSite(church, cathedralWalls)
   registerSite(forecourt, statueBase)
@@ -758,6 +777,7 @@ export function makeNetwork(data) {
   registerSite(training, trainingWalls)
   registerSite(pyunik, pyunikWalls)
   registerSite(clay, clayWalls)
+  yield
   registerSite(yard, yerazWalls)
   registerSite(lawns[0][0], smallGoals)
   registerSite(market, marketWalls)
@@ -819,6 +839,7 @@ export function makeNetwork(data) {
   for (const b of blocks) {
     const p = b.profile
     let fraction, front
+    if (!(++batch % 72)) yield
     const entrancePlan =
       p?.southeast ?? p?.plaza ?? p?.noragyugh ?? p?.aygestan ?? p?.core ?? p?.downtown ?? p?.southwest
     if (entrancePlan) {
@@ -1039,6 +1060,13 @@ export function makeNetwork(data) {
       for (const key of Object.keys(data)) delete data[key]
     },
   }
+  }
+}
+// Survey tools and the initial loading screen exhaust the same generator
+// synchronously. While driving, callers can instead yield between batches.
+export function networkSteps(data) {
+  data.incremental = true
+  try { return makeNetwork(data) } finally { delete data.incremental }
 }
 export let streets
 export function useStreets(network) {

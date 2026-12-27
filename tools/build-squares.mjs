@@ -1,3 +1,4 @@
+import { transitSegments } from './transit.mjs'
 import { historicOutlines, farOutlines } from './city-outlines.mjs'
 import { terrainPages } from './terrain-pages.mjs'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -25,7 +26,7 @@ mkdirSync(temp,{recursive:true})
 terrainPages(city, save)
 save('centre',prepare)
 save('skyline',farOutlines(net.blocks))
-save('shared',cues)
+save('shared',{...cues,transit:transitSegments(net),parks:net.gardens.map(({ring,...park})=>park)})
 writeCity(temp,city)
 // A previous build can have a different grid size. Never leave stale pages
 // behind in a release or overwrite a directory that isn't generated here.

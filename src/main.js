@@ -41,7 +41,7 @@ async function init() {
   }
   const files = await Promise.all([
     startLanguage(),
-    startCity().then(() => streetWords(streets.officialNames)),
+    startCity(phone).then(() => streetWords(streets.officialNames)),
     document.fonts.load('36px "Yellowtail"'),
     document.fonts.load('700 72px "Barlow Condensed"'),
     document.fonts.load('italic 800 32px "Barlow Condensed"'),

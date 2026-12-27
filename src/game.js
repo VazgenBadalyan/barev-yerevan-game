@@ -7,6 +7,7 @@ import { yardNardi, startNardi } from './courtyardNardi.js'
 import { arabkirArea, arabkirNote } from './sites.js'
 import { pageTitle } from './pageTitle.js'
 import './roofView.css'
+import { followRoad, readyAt, stopStreaming, streamStats, travelTo } from './cityStream.js'
 import { openRoofView } from './roofView.js'
 import { pondView, hideVapour } from './pondTerrace.js'
 import { homecoming } from './homecoming.js'
@@ -810,6 +811,7 @@ export function game(world, home) {
       cityOver()
       const people = Object.values(models).map((q) => q?.scene).filter(Boolean)
       letCityGo(scene, [...stays, player.group, ...people, ...Object.values(mat)])
+      stopStreaming()
       streets.forget()
       obstacles.length = vegetation.length = 0
       // The browser clears up when it has a moment. The mountain needs the room next.
@@ -4467,6 +4469,10 @@ export function game(world, home) {
       return quality.reset()
     }
     if (paused || document.hidden || cake.paused) return quality.reset()
+    if (!aragats.active) {
+      followRoad(p,driving?hSpeed:velocity,nav.route)
+      if(!readyAt(p)) return quality.reset()
+    }
     animateVotives(now * 0.001)
     flicker(now * 0.001)
     if (metro.active) return metro.tick(dt)
@@ -4756,6 +4762,7 @@ export function game(world, home) {
       records,
       invitations,
       taps,
+      streamStats, travelTo, readyAt,
       guide,
       ensemble,
       chimes,

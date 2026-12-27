@@ -3,7 +3,7 @@ export const {base,grade,ridge,nork,kond,northern}=fields
 
 // Keep an independent table so a failed/cancelled load cannot change the
 // road the player is standing on. Each row belongs to this window only.
-export function installTerrain(pages) {
+export function stageTerrain(pages) {
   const next={}
   for(const name in fields) next[name]=[]
   for(const page of pages) {
@@ -20,7 +20,19 @@ export function installTerrain(pages) {
       }
     }
   }
-  for(const name in fields) fields[name].rows=next[name]
+  return () => {
+    const prior=current
+    select(next)
+    return ()=>select(prior)
+  }
+}
+let current={}
+function select(tables) {
+  current=tables
+  for(const name in fields) fields[name].rows=tables[name]
+}
+export function installTerrain(pages) {
+  stageTerrain(pages)()
 }
 
 function background({rough,step},j,i) {

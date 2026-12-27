@@ -1,31 +1,53 @@
-import { installTerrain } from '#city-terrain'
+import { transitNear } from './transit.js'
+import { stageTerrain } from '#city-terrain'
 import { arrivalSite } from './arrival.js'
-import { areaAt, nearCentre } from './region.js'
+import { nextRegion, hasRoad, byteCache, nextFrame, buildInFrames } from './nextRegion.js'
+import { inCentre } from './sites.js'
 import { joinSquares, squareAt, squareFiles, wallColumns } from './citySquares.js'
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
-import { makeNetwork, streets, useStreets } from './streets.js'
+import { networkSteps, streets, useStreets } from './streets.js'
 import { carWalls, useCarWalls } from './carWalls.js'
 
-async function readPages(names, signal, concurrency = 6) {
+const decode=new TextDecoder()
+let cache
+async function readPages(names, signal, concurrency = 6, progress, paced=false) {
   const pages = new Map()
-  let next = 0
+  let next = 0, batch=performance.now()
   async function worker() {
     while (next < names.length) {
       const name = names[next++]
       signal?.throwIfAborted()
-      const data = await mapData('city/'+name,signal)
-      signal?.throwIfAborted()
-      pages.set(name,data)
+      const bytes = cache.take(name) ?? await mapData('city/'+name,signal,true)
+      signal.throwIfAborted()
+      cache.put(name,bytes)
+      if(paced && performance.now()-batch>2.5) {
+        await nextFrame()
+        signal.throwIfAborted()
+        batch=performance.now()
+      }
+      pages.set(name,JSON.parse(decode.decode(bytes)))
+      progress?.(pages.size,names.length)
     }
   }
   await Promise.all(Array.from({length:Math.min(concurrency,names.length)},worker))
   return pages
 }
 
-export function prepareRegion(index, files, active, graph, cues, spawn) {
+export function prepareRegion(...args) {
+  const iterator=regionSteps(...args)
+  for(;;) {
+    const step=iterator.next()
+    if(step.done) {
+      step.value.activate()
+      return step.value
+    }
+  }
+}
+
+export function* regionSteps(index, files, active, graph, cues, spawn) {
   const {data,boxes,posts,surfaces} = joinSquares(index,files,active)
-  installTerrain(active.map(key=>files.get(key)?.ground))
+  const activate=stageTerrain(active.map(key=>files.get(key)?.ground))
   data.surfaces = surfaces
   const resident = new Set(active)
   const contains = (x,z) => resident.has(squareAt(x,z,index.side))
@@ -35,10 +57,26 @@ export function prepareRegion(index, files, active, graph, cues, spawn) {
         if(resident.has(i+'_'+j)) return true
     return false
   }
-  const net=makeNetwork(data)
+  yield
+  const builder=networkSteps(data)
+  let net
+  // A pending region must never change the ground or suspension of the live
+  // one. Switch the grid only for the synchronous portion of each batch.
+  for(;;) {
+    const restore=activate()
+    let step
+    try { step=builder.next() } finally { restore() }
+    if(step.done) { net=step.value;break }
+    yield
+  }
   const nearest = net.nearest
   net.nearest = (x,z,named,y) => contains(x,z) ? nearest(x,z,named,y) ?? graph.nearest(x,z,named,y)
     : graph.nearest(x,z,named,y)
+  if (cues.transit) {
+    const near=net.near
+    const timetable=graph.transit ??= transitNear(cues.transit)
+    net.near=(x,z)=>contains(x,z)?near(x,z):timetable(x,z)
+  }
   net.route = graph.route
   net.graph = graph
   net.cues = cues
@@ -50,12 +88,64 @@ export function prepareRegion(index, files, active, graph, cues, spawn) {
   if (cues.water) {
     for (const [key,value] of Object.entries(cues.water)) if(!net[key].length) net[key]=value
   }
+  yield
   const walls=carWalls(wallColumns({boxes,posts}))
   const roofs=squareFiles(index,active).filter(name=>index.roofs.includes(name)).map(name=>name+'-roofs')
-  return {net,walls,roofs}
+  return {net,walls,roofs,activate}
 }
 
-let current
+let current, pending, shared, central, prepareCentre, last, failure
+let latency=900, swaps=0, cancelled=0
+const scenery=new Map()
+const still={x:0,z:0}
+
+function install(region) {
+  const previous=current
+  previous?.controller.abort()
+  const {net}=region
+  region.activate()
+  const add=net.registerSite
+  for(const [walls,site] of scenery) add(site,walls)
+  net.registerSite=(site,walls)=>{
+    if(walls.length) scenery.set(walls,site)
+    add(site,walls)
+  }
+  if(previous) {
+    net.signals.time=streets.signals.time
+    const release=streets.forget
+    // Controllers, guides and renderers keep a stable reference. Exchange
+    // all indices before the next frame, then release the old graph.
+    Object.assign(streets,net)
+    region.net=streets
+    release()
+    ++swaps
+  }
+  current=region
+  useStreets(region.net)
+  useCarWalls(region.walls)
+  last=undefined
+  failure=undefined
+}
+
+export function setCentreBuilder(build) { prepareCentre=build }
+export function streamStats() {
+  return {cache:cache?.stats(),latency,swaps,cancelled,sites:scenery.size,loading:!!pending,
+    active:current?.net.activeSquares,failed:failure?.error.message}
+}
+export function stopStreaming() {
+  cancelRegion()
+  current?.controller.abort()
+  cache?.clear()
+  scenery.clear()
+  current=shared=central=prepareCentre=last=failure=undefined
+  stageTerrain([])()
+  useCarWalls(null)
+}
+export function cancelRegion() {
+  if(pending) { pending.controller.abort(); ++cancelled }
+  pending=last=undefined
+}
+
 export async function loadLocalRoofs(region = current, patience = 8000) {
   const {net,roofs} = region
   region.extra ??= readPages(roofs,region.controller.signal,4).then(pages=>{
@@ -71,25 +161,92 @@ export async function loadLocalRoofs(region = current, patience = 8000) {
   net.awaited=false
 }
 
-export async function startCity() {
-  const spawn = arrivalSite(location,window)
-  const controller = new AbortController()
-  const centre = nearCentre(spawn.x,spawn.z)
-  const manifest = window.cityMap ? window.cityMap.then(response=>response.json()) : mapData('city/index')
-  window.cityMap = null
-  const roadBook = mapData('routes').then(routeGraph)
-  const placements = mapData('city/shared')
-  const attractions = centre ? mapData('city/centre') : null
-  const [index,graph,shared,extra,files]=await Promise.all([
-    manifest,roadBook,placements,attractions,
-    manifest.then(index=>readPages(squareFiles(index,areaAt(index,spawn.x,spawn.z)),controller.signal)),
+export async function startCity(phone=false) {
+  cache=byteCache((phone?2:3)*1048576)
+  const spawn=arrivalSite(location,window)
+  const controller=new AbortController()
+  const manifest=window.cityMap ? window.cityMap.then(res=>res.json()) : mapData('city/index')
+  window.cityMap=null
+  const request=manifest.then(index=>nextRegion(index,spawn,still))
+  const [index,plan,graph,cues,extra,files]=await Promise.all([
+    manifest,request,mapData('routes').then(routeGraph),mapData('city/shared'),
+    request.then(plan=>plan.centre?mapData('city/centre'):null),
+    request.then(plan=>readPages(plan.files,controller.signal)),
   ])
-  const active=areaAt(index,spawn.x,spawn.z)
-  const region=prepareRegion(index,files,active,graph,{...shared,...extra},spawn)
+  shared=cues
+  central=extra
+  const region=prepareRegion(index,files,plan.active,graph,{...shared,...central},spawn)
   files.clear()
-  current={...region,index,controller}
-  useStreets(region.net)
-  useCarWalls(region.walls)
+  install({...region,index,controller,key:plan.key})
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadLocalRoofs()
   return streets
+}
+
+async function replace(plan,spawn,progress,fast) {
+  cancelRegion()
+  const controller=new AbortController()
+  const {signal}=controller
+  const then=performance.now()
+  const {index}=current
+  const job={controller,key:plan.key,spawn,fast}
+  pending=job
+  try {
+    const [files,extra]=await Promise.all([
+      readPages(plan.files,signal,fast?6:4,(n,total)=>progress?.(.6*n/total),!fast),
+      plan.centre ? central ?? mapData('city/centre',signal) : null
+    ])
+    signal.throwIfAborted()
+    const cues=extra?{...shared,...extra}:shared
+    const builder=regionSteps(index,files,plan.active,streets.graph,cues,spawn)
+    let fraction=.6
+    const region=await buildInFrames(builder,signal,()=>progress?.(fraction+=(.83-fraction)*.17),fast?9:3)
+    files.clear()
+    progress?.(.84)
+    const roofs=await readPages(region.roofs,signal,4,(n,total)=>progress?.(.84+.1*n/total),!fast)
+    signal.throwIfAborted()
+    region.net.addRoofs(Object.assign({},...roofs.values()))
+    roofs.clear()
+    region.net.roofed=true
+    region.net.awaited=false
+    if(extra) central=extra
+    install({...region,index,controller,key:plan.key})
+    if(extra && prepareCentre) await prepareCentre()
+    signal.throwIfAborted()
+    latency=.7*latency+.3*(performance.now()-then)
+    progress?.(1)
+    return true
+  } catch(error) {
+    if(signal.aborted)return false
+    controller.abort()
+    if(!fast) failure={key:plan.key,spawn,error}
+    throw error
+  } finally {
+    if(pending===job) pending=null
+  }
+}
+
+// Check only after meaningful movement. Hysteresis avoids discarding a
+// nearly complete replacement for every change to the steering angle.
+export function followRoad(p,motion=still,route) {
+  if(!current || !inCentre(p.x) || pending?.fast)return
+  if(last && Math.hypot(p.x-last.x,p.z-last.z)<18 && Math.hypot(motion.x-last.dx,motion.z-last.dz)<13)return
+  last={x:p.x,z:p.z,dx:motion.x,dz:motion.z}
+  const plan=nextRegion(current.index,p,motion,route,latency)
+  if(plan.key===current.key) {
+    if(pending)cancelRegion()
+    failure=undefined
+    return
+  }
+  if(pending && (pending.key===plan.key || Math.hypot(p.x-pending.spawn.x,p.z-pending.spawn.z)<65))return
+  if(plan.key===failure?.key)return
+  replace(plan,{x:p.x,z:p.z},null,false).catch(()=>{})
+}
+export function readyAt(p,pad=35) {
+  return !current || !inCentre(p.x) || hasRoad(current.index,streets.activeSquares,p,pad)
+}
+export async function travelTo(p,progress) {
+  if(!current || !inCentre(p.x)) { cancelRegion();return true }
+  const plan=nextRegion(current.index,p,still)
+  if(plan.key===current.key) { cancelRegion();return true }
+  return replace(plan,{x:p.x,z:p.z},progress,true)
 }
