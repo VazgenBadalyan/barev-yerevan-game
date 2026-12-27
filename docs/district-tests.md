@@ -36,3 +36,11 @@ The first comparison against 26adbd9 on Node 24.9.0 matched all 29,312 buildings
 | Prepared buildings | 13.608 | 117.473 | 123.994 | 137.602 |
 
 The compressed entry script plus map changed from 5,224,870 to 5,210,197 bytes. Neither result meets the goal for isolated starts yet. Both still load the entire city.
+
+## Download squares
+
+Use `node tools/split-city.mjs work/city 576` or choose 288 for comparison. The runtime default lives in `src/citySquares.js`. Coordinates use the game's world origin and floor division. A square has a local file and pointers to shared files. Each oversize feature has one owner at the centre of its bounds. Other squares reference the owner's shared file directly. Its records list the squares they touch. A crossing therefore does not pull in the adjacent square's local buildings. Roof files use the same owners. Original row order and source rings survive assembly.
+
+The checked-in car collision file stays the survey source. For a local rescan pass `{ i, j }` to the default export of `tools/car-walls.js` in the development browser. Only boxes and posts centred in that square are replaced. The scan uses an extra 80 m around the edges. Inspect the merged file before replacing the original, then rebuild the squares.
+
+Run `node --test tests/citySquares.test.js tests/cityRecords.test.js` for a round trip through both formats and a check of shared geometry, parcel links and collision order. Numeric labels, sign placements, shopping bays and walking endpoints are derived from the full city when building. Detailed building lookups and the guide follow the active region. The full-map path remains available for comparison.

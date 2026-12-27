@@ -683,7 +683,9 @@ export function hillside(build) {
   )
   add(frame(-6660, 2709, 0), 'Լվացք', () => laundry(0, 0), 97)
   add(gym, 'Դեմիրճյան 1', roundLobby, 122)
-  for (const { site, id, w } of assemblyEdges(streets.blocks)) {
+  const fronts = streets.cues?.assembly
+  const edges = fronts ? fronts.map(([x,z,angle,id,w]) => ({site:frame(x,z,angle),id,w})) : assemblyEdges(streets.blocks)
+  for (const { site, id, w } of edges) {
     if (id === 542146079) {
       registerLobbies(streets, site, w)
       continue

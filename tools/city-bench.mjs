@@ -50,9 +50,11 @@ export async function measureCity(page, options) {
       scene?.traverse(() => objects++)
       scene?.traverseVisible(() => visible++)
       return {
-        ms: Math.round(now), lost: window.lost || gl.isContextLost(), objects,visible,
+        time: Date.now(), ms: Math.round(now), lost: window.lost || gl.isContextLost(), objects,visible,
         bytes: sum(resources)+sum(performance.getEntriesByType('navigation')), mapBytes:sum(maps),
         maps:maps.map(r=>new URL(r.name).pathname), position:t?.state().position,
+        blocks:t?.streets?.blocks?.length, roads:t?.streets?.edges?.length,
+        squares:t?.streets?.activeSquares,
         gpu:t && {...t.renderer.info.memory}, programs:t?.renderer.info.programs.length,
         heap:performance.memory?.usedJSHeapSize, width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       }

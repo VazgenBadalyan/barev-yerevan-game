@@ -1,3 +1,4 @@
+import { buildingParts } from './cityRecords.js'
 import { winterSquare } from './winterSquare.js'
 import { buildSquarePatio } from './squarePatio.js'
 import { galleryCrown, galleryId } from './galleryCrown.js'
@@ -462,7 +463,7 @@ function gallery(b) {
     side.box(0x605246, 0, 15.54, -3.4, 24.5, 0.42, 7.5)
   }
   steps(f, treads)
-  const block = streets.blocks.find((q) => q.id === galleryId)
+  const block = buildingParts(streets, galleryId)[0]
   if (block) galleryCrown(b, block)
 }
 let seal
@@ -554,8 +555,7 @@ function frontage(id, x, z) {
 }
 function shell(b, id) {
   const h = facades.get(id)
-  for (const block of streets.blocks) {
-    if (block.id !== id) continue
+  for (const block of buildingParts(streets, id)) {
     const pts = block.pts.map(plazaPoint)
     const outline = pts.map((v) => new T.Vector2(...v))
     const reverse = T.ShapeUtils.area(outline) > 0

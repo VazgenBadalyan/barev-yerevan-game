@@ -1,3 +1,4 @@
+import { plateLabels, regionalIndex } from './cityRecords.js'
 import { buildingEight, annex, serviceWing } from './ysuFront.js'
 import { school, schoolRoof, medicalEntry, facultySign, tower, headHouse } from './campusFronts.js'
 import { sosId } from './kingPapPlan.js'
@@ -299,17 +300,24 @@ export function character(b) {
 
 // One shared atlas combines street plates and recurring numbers. All text
 // comes from the same address records used by the navigator.
+function shopBays(net) {
+  const retailers = new Map()
+  for (const line of net.data.shops.concat(streetExtras)) {
+    const [id, u, v, nx, nz, w] = shopBay(line)
+    // These shops have their own window geometry. Reserving the same bays
+    // for generic shops would leave an empty stone panel under each sign.
+    if (id === 532973770 || id === 464941052 || archedDress(id, line[8])) continue
+    if (!retailers.has(id)) retailers.set(id, [])
+    retailers.get(id).push({ x: east + u / 10, z: south + v / 10, nx, nz, w, x0: line[12], z0: line[13] })
+  }
+  return retailers
+}
 let shared
 function materials() {
   if (shared) return shared
-  const rows = new Map(),
-    numbers = new Map()
-  for (const { profile: p } of streets.blocks) {
-    if (!p?.number || !p.door) continue
-    const street = p.hy || p.en
-    if (street && !rows.has(street)) rows.set(street, rows.size)
-    if (!numbers.has(p.number)) numbers.set(p.number, numbers.size)
-  }
+  // Texture coordinates remain stable when another square arrives.
+  const [rows, numbers] = (streets.cues?.labels ?? plateLabels(streets.blocks))
+    .map(list => new Map(list.map((value, i) => [value, i])))
   const width = 2048,
     header = Math.ceil(rows.size / 8) * 32
   const signStart = header + Math.ceil(numbers.size / 32) * 46
@@ -426,15 +434,7 @@ function materials() {
       if (isCoffeeMenu(i - fascia.length)) drawCoffeeMenu(c, x, y)
     }
   })
-  const retailers = new Map()
-  for (const line of streets.data.shops.concat(streetExtras)) {
-    const [id, u, v, nx, nz, w] = shopBay(line)
-    // These shops have their own window geometry. Reserving the same bays
-    // for generic shops would leave an empty stone panel under each sign.
-    if (id === 532973770 || id === 464941052 || archedDress(id, line[8])) continue
-    if (!retailers.has(id)) retailers.set(id, [])
-    retailers.get(id).push({ x: east + u / 10, z: south + v / 10, nx, nz, w, x0: line[12], z0: line[13] })
-  }
+  const retailers = regionalIndex(streets, shopBays)
   shared = {
     stone: masonry(),
     signStart,
@@ -677,7 +677,7 @@ export function homes(group, trim) {
       ya = elevation(a.x, a.z),
       yd = elevation(d.x, d.z)
     const step = h / floors
-    const shops = (retailers.get(id) || []).filter(
+    const shops = (retailers().get(id) || []).filter(
       (q) =>
         (q.x0 == null ||
           (Math.round((pts[0].x - east) * 10) === q.x0 && Math.round((pts[0].z - south) * 10) === q.z0)) &&

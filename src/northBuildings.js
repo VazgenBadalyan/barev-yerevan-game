@@ -1,3 +1,4 @@
+import { frontages } from './cityRecords.js'
 import * as T from 'three'
 import { avenueRetail } from './northRetail.js'
 import { coffeeFace } from './northKiosk.js'
@@ -610,7 +611,7 @@ function blockFront(b, block, style, retail) {
 export function northernFacades() {
   const retail = avenueRetail()
   const material = masonry()
-  for (const block of streets.blocks) {
+  for (const block of frontages(streets, northBuildings)) {
     const spec = northBuildings.get(block.id)
     // The relation and the outer way for number 10 share one exterior.
     if (!spec || block.id === 2244100) continue

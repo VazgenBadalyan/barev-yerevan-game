@@ -1,3 +1,4 @@
+import { regionalIndex } from './cityRecords.js'
 import { extraMeals } from './pushkinFood.js'
 import { ai9Frame } from './campusNinePlan.js'
 import { southwestStops } from './southwestPlan.js'
@@ -363,7 +364,7 @@ export function buildingGuide(camera, streets, open) {
     root.append(pin)
     return entry
   })
-  const addresses = addressGuide(streets.blocks, streetExtras, true)
+  const addresses = regionalIndex(streets, net => addressGuide(net.blocks, streetExtras, true))
   const badge = document.createElement('button')
   badge.textContent = 'i'
   badge.hidden = true
@@ -379,7 +380,7 @@ export function buildingGuide(camera, streets, open) {
     if (primary) open(primary)
   }
   return {
-    addresses: addresses.count,
+    get addresses() { return addresses().count },
     nearest: () => primary,
     update(hidden, walker) {
       primary = null
@@ -418,7 +419,7 @@ export function buildingGuide(camera, streets, open) {
       const landmark = primary
       let marker
       if (!landmark || walker)
-        addresses.nearby(walker?.x ?? camera.position.x, walker?.z ?? camera.position.z, (q) => {
+        addresses().nearby(walker?.x ?? camera.position.x, walker?.z ?? camera.position.z, (q) => {
           const atStop =
             walker && q.stop && (walker.x - q.stop.x) ** 2 + (walker.z - q.stop.z) ** 2 < 1.62 ** 2
           if (landmark && !atStop) return

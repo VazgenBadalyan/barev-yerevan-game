@@ -493,7 +493,7 @@ export function population() {
       setNeighbours(crowd.slice(-2), seats)
     }
   }
-  for (const { a, b, i, name, line, speed } of centralWalks(streets.blocks)) {
+  for (const { a, b, i, name, line, speed } of streets.cues?.walks ?? centralWalks(streets.blocks)) {
     add(i, a.x, a.z, b.x, b.z, speed, Math.atan2(b.x - a.x, b.z - a.z), i)
     Object.assign(crowd.at(-1).body.group.userData, { localName: name, marketLine: line })
   }

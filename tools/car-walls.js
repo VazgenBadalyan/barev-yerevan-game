@@ -12,6 +12,12 @@
 // After an edit the dev server gives a file a new address, and any other address would
 // start a second, empty city. Ask for the one the game itself uses, and in full, because
 // the server adds a word to short ones.
+// Pass { i, j } to survey a single download square. Regenerate the
+// index after installing the merged wall file. The extra margin allows a
+// long rail or a bench on the boundary to be scanned from either side.
+import { squareSide, squareKey, replaceWalls } from '../src/citySquares.js'
+import existing from '../src/carWalls.json' with { type: 'json' }
+
 const game = await (await fetch('/src/impacts.js')).text()
 const running = (file) => import(location.origin + game.match(new RegExp(`"(${file}[^"]*)"`))[1])
 const { carWall } = await running('/src/carWalls.js')
@@ -32,9 +38,19 @@ const blocked = (x, z, g) => streets.contact(x, z, R, g) || (listed && carWall(x
 const free = (x, z, g) => !blocked(x, z, g)
 
 // Where a car can get to, in steps of a metre and a half.
-async function drivable() {
+async function drivable(region) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (const p of streets.outline) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z) }
+  if (region) {
+    const { i,j } = region
+    if (!Number.isInteger(i) || !Number.isInteger(j)) throw Error('Expected integer square coordinates')
+    const left = i * squareSide, top = j * squareSide, margin = 80
+    x0 += S * Math.max(0,Math.floor((left - margin - x0) / S))
+    z0 += S * Math.max(0,Math.floor((top - margin - z0) / S))
+    x1 = Math.min(x1, left + squareSide + margin)
+    z1 = Math.min(z1, top + squareSide + margin)
+    if (x1 <= x0 || z1 <= z0) throw Error('Square outside playable area')
+  }
   const w = Math.ceil((x1 - x0) / S) + 1, h = Math.ceil((z1 - z0) / S) + 1
   const level = new Float32Array(w * h).fill(NaN), dead = new Uint8Array(w * h)
   let list = []
@@ -65,7 +81,9 @@ async function drivable() {
   }
   const reach = (x, z, y) => {
     const i = Math.round((x - x0) / S), j = Math.round((z - z0) / S)
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (Math.abs(level[i + a + (j + b) * w] - y) < 1.2) return true
+    if (i < 0 || i >= w || j < 0 || j >= h) return false
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++)
+      if (i+a >= 0 && i+a < w && Math.abs(level[i + a + (j + b) * w] - y) < 1.2) return true
     return false
   }
   return { reach, count, w, h, x0, z0, level }
@@ -390,15 +408,16 @@ async function visit(hits) {
   }
 }
 const root = () => { let o = window.test.player.group; while (o.parent) o = o.parent; return o }
-async function look() {
-  const map = await drivable(), { boxes, others } = things(root())
+async function look(region) {
+  const map = await drivable(region), { boxes, others } = things(root())
   return { map, boxes: await scanBoxes(boxes, map.reach), shapes: await scanShapes(others, map.reach) }
 }
-export default async function carWalls() {
+export default async function carWalls(region) {
   listed = false
-  const { boxes, shapes } = await look(), all = () => [...boxes, ...shapes].filter(hard)
+  const { boxes, shapes } = await look(region), all = () => [...boxes, ...shapes].filter(hard)
   await visit(all())
-  const made = pack(boxes.filter(hard).flatMap((b) => pieces(b)), shapes.filter(hard))
+  const found = pack(boxes.filter(hard).flatMap((b) => pieces(b)), shapes.filter(hard))
+  const made = region ? replaceWalls(existing,found,squareKey(region.i,region.j)) : found
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(made) + '\n'], { type: 'application/json' }))
   a.download = 'carWalls.json'

@@ -587,7 +587,7 @@ export function navigation() {
       }
     }
     let choices = pins
-    nearYards ??= [...yardStops(streets), ...passageStops(streets), ...streetWalks()]
+    nearYards ??= [...yardStops(streets), ...(streets.cues?.passages?.map(q => ({...q,drop:{...streets.nearest(q.drop.x,q.drop.z),...q.drop}})) ?? passageStops(streets)), ...streetWalks()]
     const localNames = new Map()
     for (const d of [
       ...pins,

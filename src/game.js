@@ -1,3 +1,4 @@
+import { buildingPart } from './cityRecords.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
@@ -46,7 +47,7 @@ import aramWalks from './aramStops.json' with { type: 'json' }
 import streetStops from './tumanyanStops.json' with { type: 'json' }
 import { footwayVisit } from './footwayPlan.js'
 import { courtVisit, courtApproach, courtGuide } from './courtAccess.js'
-import { plotId, plotVisit } from './plotVisit.js'
+import { plotVisit } from './plotVisit.js'
 import { atMural, conductor, filmSchool, muralCorner, verneuilViews } from './kingPapPlan.js'
 import { conduct } from './muralMusic.js'
 import { collegeBeat } from './sound.js'
@@ -1408,8 +1409,8 @@ export function game(world, home) {
       links.querySelector('h1').textContent = place.name
       links.querySelector('p').textContent = place.story
       const plot =
-        place.ring && streets.blocks.find((b) => b.id === place.id && plotId(b, east, south) === place.ring)
-      if (plot) {
+        place.ring && buildingPart(streets, place.ring, east, south)
+      if (plot && plot.id === place.id) {
         const view = document.createElement('button')
         view.textContent = 'See from above'
         view.onclick = () => showRoof(plot, place.name)
@@ -4225,7 +4226,7 @@ export function game(world, home) {
     pageTitle('Children’s Railway')
   } else if (arrival === 'plot') {
     const key = new URLSearchParams(location.search).get('plot')
-    const block = streets.blocks.find((b) => plotId(b, east, south) === key)
+    const block = buildingPart(streets, key, east, south)
     const way = Number(new URLSearchParams(location.search).get('way'))
     const tunnel =
       way &&

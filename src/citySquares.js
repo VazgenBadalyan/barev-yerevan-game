@@ -1,0 +1,97 @@
+// One download square covers whole 144 m rendering tiles. Negative world
+// coordinates use floor, including at a shared edge.
+export const squareSide = 576
+export const squareKey = (i, j) => i + '_' + j
+export const squareAt = (x, z, side = squareSide) => squareKey(Math.floor(x / side), Math.floor(z / side))
+
+export function squaresInBounds([left, top, right, bottom], side = squareSide) {
+  const out = []
+  for (let i = Math.floor(left / side); i <= Math.floor(right / side); ++i)
+    for (let j = Math.floor(top / side); j <= Math.floor(bottom / side); ++j)
+      out.push(squareKey(i, j))
+  return out
+}
+
+// Each record lives in one file. When it spans a boundary, its owner keeps it
+// in a separate file so the adjacent square can read just the shared geometry.
+// References never require fetching the entire next square or following a chain.
+export function squareFiles(index, squares) {
+  const files = new Set()
+  for (const id of squares) {
+    const entry = index.squares[id]
+    if (!entry) continue
+    if (entry.local) files.add(id)
+    for (const other of entry.shared) files.add(other)
+  }
+  return [...files]
+}
+
+// Restore original order for deterministic intersections, duplicate source IDs,
+// and tied collision distances. A subset is numbered locally, including gardens.
+export function joinSquares(index, pages, squares) {
+  const active = new Set(squares)
+  const byKind = {}
+  for (const file of squareFiles(index, active)) {
+    const page = pages.get(file)
+    if (!page) throw Error('Missing city file '+file)
+    for (const [kind, rows] of Object.entries(page)) {
+      const list = byKind[kind] ??= []
+      for (const row of rows) {
+        if (row[1] && !row[1].some(id => active.has(id))) continue
+        list.push(row)
+      }
+    }
+  }
+  for (const rows of Object.values(byKind)) rows.sort((a,b) => a[0] - b[0])
+  const items = key => (byKind[key] || []).map(row => row[2])
+  const data = { ...index.common }
+  for (const key of ['blocks','supplements','roads','parks','paths','shops','fixtures']) data[key] = items(key)
+  const blocks = byKind.blocks || []
+  data.profiles = blocks.map(row => row[3])
+  data.details = blocks.map(row => row[4]).concat((byKind.supplements || []).map(row => row[3]))
+  const roads = byKind.roads || []
+  data.markings = roads.map(row => row[3])
+  data.roadClass = roads.map(row => row[4]).join('')
+  const parkIndex = new Map((byKind.parks || []).map(([id], i) => [id, i]))
+  data.gardens = index.gardens.flatMap(([id, name, hy, park, points]) =>
+    parkIndex.has(park) ? [[id, name, hy, parkIndex.get(park), points]] : [])
+  return { data, boxes: items('boxes'), posts: items('posts'), surfaces: items('surfaces') }
+}
+
+// The source wall file uses column deltas over the whole map. Decode it just
+// once at build time. Re-encode only the active set, in centimetres, for the
+// existing narrow-phase car collision code.
+export function wallColumns({ boxes, posts }) {
+  function pack(rows, count) {
+    const columns = Array.from({ length: count }, () => [])
+    let prev = new Array(count).fill(0)
+    for (const row of rows) {
+      for (let i = 0; i < count; ++i)
+        columns[i].push(i < 2 || i === count - 2 ? row[i] - prev[i] : row[i])
+      prev = row
+    }
+    return columns
+  }
+  return { boxes: pack(boxes,7), posts: pack(posts,4) }
+}
+
+// carWalls.json uses deltas on X, Z and floor height. Individual square
+// updates must be independent of every preceding row in the source.
+export function wallRows(columns) {
+  const floor = columns.length - 2, prior = new Array(columns.length).fill(0)
+  return columns[0].map((_,i) => columns.map((col,j) =>
+    j < 2 || j === floor ? (prior[j] += col[i]) : col[i]))
+}
+export function replaceWalls(original, replacement, key, side = squareSide) {
+  const local = ([x,z]) => squareAt(x/100,z/100,side) === key
+  const owners = {}
+  for (const kind of ['boxes','posts']) {
+    const nearby = wallRows(replacement[kind]).filter(local)
+    const rows = wallRows(original[kind])
+    // Keep other squares' collision tie order unchanged.
+    let next = 0
+    owners[kind] = rows.flatMap(row => !local(row) ? [row] : next < nearby.length ? [nearby[next++]] : [])
+    owners[kind].push(...nearby.slice(next))
+  }
+  return wallColumns(owners)
+}

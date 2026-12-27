@@ -1,3 +1,4 @@
+import { frontages } from './cityRecords.js'
 import { museumRear } from './aramStreet.js'
 import * as T from 'three'
 import { PI, tree, mat, label, cyl, flat, paint } from './engine.js'
@@ -243,8 +244,7 @@ function finishBlock(b, block) {
 
 export function abovyan() {
   const material = masonry()
-  for (const block of streets.blocks) {
-    if (!abovyanHeights.has(block.id)) continue
+  for (const block of frontages(streets, abovyanHeights)) {
     const b = new Stone(material, block.id === 226353686)
     finishBlock(b, block)
     b.finish('Abovyan Street · ' + block.id)

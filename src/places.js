@@ -1,3 +1,4 @@
+import { climbRails, signApproaches } from './cityCues.js'
 import { venuePrep } from './venuePrep.js'
 import { renderer, camera, phone } from './engine.js'
 import { whenNear } from './whenNear.js'
@@ -519,50 +520,15 @@ function bridge() {
 function routeDetails() {
   // Small granite and metal barriers on the outside of the Saralanj climb.
   const color = 0x80756d
-  for (const e of streets.edges) {
-    if (
-      e.street.en !== 'Saralanj Highway' ||
-      !e.street.one ||
-      e.nx > -0.3 ||
-      e.a.x < east + 245 ||
-      e.a.x > east + 1440
-    )
-      continue
-    const d = e.street.w / 2 + 2.52,
-      angle = Math.atan2(e.nx, e.nz)
-    const n = Math.ceil(e.length / 6),
-      len = e.length / n
-    for (let i = 0; i < n; i++) {
-      const x = e.a.x + e.nx * len * (i + 0.5) - e.nz * d
-      const z = e.a.z + e.nz * len * (i + 0.5) + e.nx * d
-      if (streets.nearest(x, z).d < d - 0.32 || streets.solid(x, z)) continue
-      const y = elevation(x, z)
-      const tilt = -Math.atan2(
-        elevation(x + e.nx * len * 0.5, z + e.nz * len * 0.5) -
-          elevation(x - e.nx * len * 0.5, z - e.nz * len * 0.5),
-        len,
-      )
-      box(color, x, y + 0.75, z, 0.51, 3.97, len + 0.063, null, tilt, angle)
-      box(0xc5ae91, x, y + 2.76, z, 0.64, 0.26, len + 0.076, null, tilt, angle)
-      box(0xb19c83, x, y + 1.17, z, 0.63, 3.17, 0.43, null, 0, angle)
-    }
+  for (const [x, y, z, len, tilt, angle] of streets.cues?.rails ?? climbRails(streets)) {
+    box(color, x, y + 0.75, z, 0.51, 3.97, len + 0.063, null, tilt, angle)
+    box(0xc5ae91, x, y + 2.76, z, 0.64, 0.26, len + 0.076, null, tilt, angle)
+    box(0xb19c83, x, y + 1.17, z, 0.63, 3.17, 0.43, null, 0, angle)
   }
 }
 function approach() {
-  for (let [x, z, angle, text, hy] of [
-    [1513, -847, 1.26, '↗  MONUMENT', 'ՄՈՆՈՒՄԵՆՏ'],
-    [1124, -1035, -1.56, '↑  AZATUTYAN', 'ԱԶԱՏՈՒԹՅԱՆ'],
-    [335, -1028, -1.18, '↑  VICTORY PARK', 'ՀԱՂԹԱՆԱԿԻ ԱՅԳԻ'],
-    [705, -1967, 0.637, '↗  KOMITAS', 'ԿՈՄԻՏԱՍ'],
-    [878, -2652, 0.08, '↑  ADONTS', 'ԱԴՈՆՑ'],
-  ]) {
-    const q = streets.nearest(east + x, south + z)
-    const d = q.edge.street.w / 2 + 1.88,
-      cos = Math.cos(angle),
-      sin = Math.sin(angle)
-    const u = q.x + d * cos,
-      v = q.z + d * sin,
-      y = elevation(u, v)
+  for (const [u,v,angle,text,hy] of streets.cues?.approaches ?? signApproaches(streets)) {
+    const cos = Math.cos(angle), sin = Math.sin(angle), y = elevation(u,v)
     cyl(0x6c7472, u, y + 3.43, v, 0.129, 6.86)
     const a = u - 3.73 * cos,
       b = v - 3.73 * sin

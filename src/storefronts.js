@@ -1,6 +1,5 @@
-import { bakeryRow } from './moskovyanLane.js'
-import { shopAlignment } from './shopAlignment.js'
-import { streetSigns, streetExtras, archedDress } from './shopPlan.js'
+import { shopLabels } from './cityCues.js'
+import { archedDress } from './shopPlan.js'
 import { paintInteriors, shopColor, drawShop } from './dailyShops.js'
 import { elevation } from './elevation.js'
 import * as T from 'three'
@@ -9,13 +8,7 @@ import { east, south, streets, size } from './streets.js'
 // One atlas and one batch per street tile. Passing shops are scenery, while
 // the larger terraces with tables and menus are built separately.
 export function shopBatches() {
-  // The inferred shop centre on Paronyan overlaps all three oil bays.
-  // Preserve its map record. Draw the photographed doors in paronyanRow.
-  // At Pushkin 38 an inferred storefront would cover the memorial plaque.
-  // At 34A the original shop pin gets its own grilles and two signboards.
-  const signs = streetSigns(streets.data.shops).concat(streetExtras)
-    .filter(([id]) => id !== 1193176060 && id !== 168367696 && id !== bakeryRow)
-  const offsetFromWall = shopAlignment(streets.blocks, signs)
+  const { signs, offsets } = streets.cues?.shops ?? shopLabels(streets)
   const paints = [
     ['#204a45', '#673e30', '#813227', '#273332'],
     ['#b43d29', '#453533', '#b47333', '#6a2130'],
@@ -104,7 +97,7 @@ export function shopBatches() {
         Z += 26
         w = 2.96
       }
-      const forward = offsetFromWall(id, east + X / 10, south + Z / 10, nx, nz, w)
+      const forward = offsets[i]
       const x = east + 0.1 * X + nx * forward,
         z = south + 0.1 * Z + nz * forward,
         key = Math.floor(x / size) * 2000 + Math.floor(z / size)

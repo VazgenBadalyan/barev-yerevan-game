@@ -155,6 +155,7 @@ export function yardGuide(key, pts, sign) {
   }
 }
 export function yardStops(streets) {
+  if (streets.cues?.yards) return streets.cues.yards
   const stops = []
   for (const b of streets.blocks) {
     if (!b.yardUse?.pavilion && b.id !== 472698228 && b.yardUse?.use !== 'vacant') continue
