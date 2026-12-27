@@ -129,6 +129,26 @@ Six more inner rings in Arabkir now cut through the roof and the interior collis
 
 The local review and CSV files offer Yandex Maps links for orientation. All coordinates come from inside the pinned OpenStreetMap outlines, excluding courtyards. A location link cannot verify a floor count. Use a separate permitted project record, survey or matching tag. The audit and game make no Yandex requests.
 
+### Offline city source and signed ground
+
+The game still opens the Kentron and Arabkir pilot. Prepare the larger data set locally with the existing 16 December Armenia extract at `work/kentron/armenia.osm.pbf` and the original Mapzen Skadi tile at `work/monument/N40E044.hgt.gz`. Both are checked by SHA-256. Do not replace either file with a fresh download.
+
+```sh
+uv run tools/kentron.py --city-source
+uv run tools/check-city-source.py
+uv run tools/city-ground.py
+node --conditions=expanded tools/check-city-ground.mjs
+uv run tools/city-ground-coverage.py
+```
+
+The local source covers the twelve administrative outlines plus an approach margin. It checks complete ways and keeps outer rings separate, with courtyard rings attached. There are 75,461 eligible outer polygons for 75,447 distinct typed IDs. Seven relations have multiple exteriors. Keep the feature type, ID and outer index together. Coordinates here are world metres. The frozen pilot uses its own rounded local frame. Rebuilding the original extraction now leaves differing estimates in `work/kentron/candidate` so that the proposed heights can be compared separately.
+
+The city grid uses signed decimetres at 12 m intervals relative to 1,018 m. It anchors to the playable outline, which includes approaches beyond the municipal borders. A 95 m edge offset gets about 1,330 m to return to the smoothed terrain. A 30 m offset gets about 420 m. Road probes guide a local correction on steep sections. These are game grades. A bridge, tunnel or unusual road still needs its own survey before play.
+
+The default builder leaves the grid out. The expanded test passes `readGround()` to `terrainPages` and uses `#city-terrain` under the `expanded` condition. For a selected square the height field travels inside its existing ground payload, with a two-cell overlap. The interior uses the old survey directly. Outer pages skip the old survey. At the join the wheel slope includes the derivative of the blend. Staging and rollback exchange both windows together. The all-city array belongs to the build tool only.
+
+The coverage test compares one point per exterior to raw Skadi. The difference includes intentional levelling of the existing city, smoothing and the join. It measures ground, not storeys or façade accuracy. The test does not enable travel to those areas. Separate the story sets before activating east-side streets. Keep the building review and real-device checks ahead of any new district.
+
 ### Compatibility with the paving work
 
 The pilot starts at `26adbd9`. The comparison paving revision is `14895fd`. Run `git merge-tree --write-tree --name-only HEAD 14895fd` at each milestone. Merging in a disposable checkout also requires rebuilding the atlas and squares before testing because the paved road coordinates change. Keep generated paving routes out of the unmerged branch.
@@ -148,6 +168,8 @@ The pilot starts at `26adbd9`. The comparison paving revision is `14895fd`. Run 
 | Source and route checks | `7a3b370`, `11234c8`, `d2b3777` | None |
 | Tile-owned street signs | `a2a3733`, `ae87a7e` | None. Tested the combined map at `3efde92` |
 | Review labels and arrival notice | `71e079d`, `8e08cdd` | None |
+| City source preparation | `ddbf31b` | None |
+| Signed terrain preparation | `a670a1d` | None. Tested with paving in `b64e47c` |
 
 Before any release, finish the building checks and test ten round trips on a physical iPhone. Emulation leaves both device memory pressure and Safari reloads unverified. A later release needs separate approval and monitoring of the iPhone crash share before work advances to another district.
 
