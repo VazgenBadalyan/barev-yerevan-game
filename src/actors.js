@@ -549,8 +549,11 @@ export function population() {
     person.body.group.userData.marketLine = skaterLine(q.k)
     rink.push(person)
   }
+  // Dogs and cats, whom people walk around too. The game fills this in, see animalCity.js.
+  const others = []
   return {
     crowd,
+    others,
     welcome,
     splash,
     greet(p, say) {
@@ -581,6 +584,7 @@ export function population() {
       // between neighbours at the edge of the range.
       let first, second, near = Infinity, next = Infinity
       passage.near.length = 0
+      for (const q of others) if (Math.abs(q.body.pos.x - p.x) < 31 && Math.abs(q.body.pos.z - p.z) < 31) passage.near.push(q)
       for (const person of crowd) {
         const b = person.body
         if (b.group.visible && !person.inactive && !person.hit &&

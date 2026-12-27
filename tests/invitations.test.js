@@ -59,10 +59,10 @@ test('Dvin welcomes walk-ins at each glass door and still accepts the curb arriv
     assert.equal(invitationAt(p), undefined)
 })
 test('Reachable fountains keep their source nodes and fit in the shared draw buffers', () => {
-  assert.equal(taps.length, 469 + yerazTaps.length)
+  assert.equal(taps.length, 470 + yerazTaps.length)
   assert.equal(taps.filter((t) => !t.walkUp).length, 359)
   const located = [courtTap, campusTap, ...yerazTaps]
-  assert.equal(taps.filter((t) => !located.includes(t)).length, 467)
+  assert.equal(taps.filter((t) => !located.includes(t)).length, 468)
   assert.ok(taps.includes(courtTap))
   assert.ok(taps.includes(campusTap))
   assert.equal(new Set(taps.map((q) => q.id)).size, taps.length)
@@ -95,7 +95,7 @@ test('Reachable fountains keep their source nodes and fit in the shared draw buf
 })
 test('Every walk-up fountain is reachable on foot without a mission or a second decorative model', () => {
   const walkUps = taps.filter((t) => t.walkUp)
-  assert.equal(walkUps.length, 110 + yerazTaps.length)
+  assert.equal(walkUps.length, 111 + yerazTaps.length)
   const boxes = []
   for (const [kind, u, v] of data.fixtures)
     if (kind === 'drinking_water') furniture(boxes, { kind, x: u / 10 - 6000, z: v / 10 + 3000 })

@@ -18,6 +18,8 @@ export const taps = sites.map(([id, x, z, street]) => ({
 // They serve drinks and count on an active trail, but aren't fast-travel targets.
 for (const [id, x, z, street] of walkUps)
   taps.push({ id, x: x - 6000, z: z + 3000, street, walkUp: true })
+// Northern Avenue has its own, a long stone with seven mouths beside Europe Square.
+taps.push({ id: 10916150756, x: -6025.2, z: 3318.4, street: 'Northern Avenue', walkUp: true })
 // Fountains in the yards of Yeraz, placed from a second map.
 export const yerazTaps = yardSprings.map(([id, u, v]) => ({
   id,

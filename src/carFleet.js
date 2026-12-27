@@ -198,6 +198,30 @@ export function loudest(p, reach, own = null) {
   return best
 }
 
+// Cars that stand near a place, the closest first: { x, y, z, yaw, body, long }.
+export function parkedNear(x, z, reach) {
+  const list = []
+  for (const s of all) {
+    if (s.follow || elsewhere(s)) continue
+    const away = Math.hypot(s.position.x - x, s.position.z - z)
+    if (away < reach) list.push({ away, x: s.position.x, y: s.position.y, z: s.position.z, yaw: 2 * Math.atan2(s.quaternion.y, s.quaternion.w), body: s.body, size: s.size })
+  }
+  return list.sort((a, b) => a.away - b.away)
+}
+// The bonnet of a body: how high it is and how far in front of the middle, or null for
+// vans and buses. Measured once on its far shape.
+const bonnets = new Map()
+export function bonnetOf(body) {
+  if (!bonnets.has(body)) {
+    const g = carGeometry(bodies[body], 2, models.fleet, null), p = g.attributes.position, z = bodies[body].axles[0] + 0.02
+    let high = 0
+    for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.45 && Math.abs(p.getZ(i) - z) < 0.3) high = Math.max(high, p.getY(i))
+    g.dispose()
+    bonnets.set(body, high > 0.6 && high < bodies[body].high * 0.78 ? { high, z } : null)
+  }
+  return bonnets.get(body)
+}
+
 function take(stand, tone) {
   let id = spare.pop()
   if (id == null) {

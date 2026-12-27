@@ -24,6 +24,7 @@ import { supperConversation } from './terraceTalk.js'
 import { counterDistance, counterView } from './marketSales.js'
 import { pulpulakTrail, tapRange } from './pulpulakTrail.js'
 import { streetSprings } from './pulpulaks.js'
+import { sipFrom, standBeside } from './pulpulakPlaces.js'
 import { gathering } from './gathering.js'
 import { ringMonument, mamikonyan, charentsPoet, hotelStop, facultyStop, horse, poet } from './ringPlan.js'
 import { mealView } from './charentsBuildings.js'
@@ -136,7 +137,11 @@ import { lobbyCamera, platformAt, stations, metroApproach } from './metroPlan.js
 import { metroRide } from './metroRide.js'
 import { aragatsTrip } from './aragats.js'
 import { letCityGo } from './cityGone.js'
-import { fleetParts } from './carFleet.js'
+import { fleetParts, parkedNear, bonnetOf } from './carFleet.js'
+import { herdLeaves } from './animalHerd.js'
+import { animalCity } from './animalCity.js'
+import { animalName } from './animalName.js'
+import animalPlan from './animalPlan.json'
 import { forgetBodies } from './peopleBody.js'
 import { onAragats } from './aragatsSpot.js'
 import { messageView } from './messageView.js'
@@ -478,13 +483,13 @@ export function game(world, home) {
     toast(title + '   ·   +֏ 700   ·   ' + book.done.size + ' / ' + invitations.length, 4)
   }
   function visitTap(q) {
-    const step = q.seven ? 2.42 : 1.48
     let dx = 0,
-      dz = step
+      dz = 1.48
     for (let i = 0; i < 12; i++) {
-      const approach = (q.seven ? -Math.PI / 2 : q.spout?.angle ?? 0) + (i * Math.PI) / 6
-      dx = step * Math.sin(approach)
-      dz = step * Math.cos(approach)
+      const approach = (q.spout?.angle ?? 0) + (i * Math.PI) / 6,
+        beside = standBeside(q, i)
+      dx = beside ? beside.x - q.x : 1.48 * Math.sin(approach)
+      dz = beside ? beside.z - q.z : 1.48 * Math.cos(approach)
       if (!blocked(q.x + dx, q.z + dz, 0.4, ground(q.x, q.z))) break
     }
     centreTravel({ x: q.x + dx, z: q.z + dz, visit: true, pitch: -0.22, yaw: Math.atan2(-dx, dz) })
@@ -569,6 +574,7 @@ export function game(world, home) {
     toast(result.text, 1.7)
   }
   const replies = crowdReply(el('hud'), camera)
+  const nameOver = animalName(el('hud'), camera)
   const contacts = interactions(
     people.crowd.concat(vendors),
     garage,
@@ -589,6 +595,8 @@ export function game(world, home) {
       if (!driving && poolside(p)) splashResult(pond.splash(i, t))
     },
     (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
+    // Dogs, cats and birds do not like water and snow coming down next to them.
+    (point) => animals.scare(point.x, point.z),
   )
   // Skating: how far along the stroke he is and how much of it shows.
   let gliding = false,
@@ -828,6 +836,8 @@ export function game(world, home) {
       if (!phone || yerevan) return
       yerevan = spot.here()
       cityOver()
+      animals.forget()
+      herdLeaves()
       const people = Object.values(models).map((q) => q?.scene).filter(Boolean)
       letCityGo(scene, [...stays, player.group, ...fleetParts(), ...people, ...Object.values(mat)])
       forgetBodies()
@@ -2757,6 +2767,29 @@ export function game(world, home) {
     }
     return false
   }
+  // The dogs and cats of the streets. They walk where the player could, never on the road.
+  const animals = animalCity(
+    {
+      ground: (x, z) => ground(x, z, streetFloor(x, z)),
+      blocked: (x, z, r, y) => blocked(x, z, r, y) || !!postAt(x, z, r, y),
+      deck(x, z, r) {
+        let top = -Infinity
+        for (const v of contacts.cars) if (Math.abs(v.pos.x - x) < 3.2 && Math.abs(v.pos.z - z) < 3.2) top = Math.max(top, carDeck(v, x, z, r))
+        return top
+      },
+      crowd: people.crowd,
+      others: people.others,
+      taps: (x, z, reach) => fountainField.drinkAt?.(x, z, reach) ?? null,
+      bonnet(x, z, reach) {
+        for (const q of parkedNear(x, z, reach)) {
+          const b = bonnetOf(q.body)
+          if (b) return { x: q.x + Math.sin(q.yaw) * b.z, z: q.z + Math.cos(q.yaw) * b.z, y: q.y + b.high, yaw: q.yaw }
+        }
+        return null
+      },
+    },
+    animalPlan,
+  )
   // Where the guide of a walk may lead: also not into somebody who stands there.
   const roomFor = (x, z) =>
     !overlaps(x, z) &&
@@ -2902,6 +2935,15 @@ export function game(world, home) {
       if (!overlaps(p.x + x, p.z + z)) {
         p.x += x
         p.z += z
+      }
+    }
+    // And around a dog, one step at a time.
+    const paws = inCentre(p.x) && !upstairs(p) && !shopping() ? animals.aside(p.x, p.z, p.y) : null
+    if (paws) {
+      const k = Math.min(1, (dt * 5) / Math.hypot(paws.x, paws.z))
+      if (!overlaps(p.x + paws.x * k, p.z + paws.z * k)) {
+        p.x += paws.x * k
+        p.z += paws.z * k
       }
     }
     // Integrate world height so jumping downhill doesn't pull the player
@@ -3444,19 +3486,21 @@ export function game(world, home) {
       if (t - start > 1.48 || driving || dist(p, q) > 3 || velocity.length() > 0.38 || air || focus.aiming)
         sip = null
       else {
-        const a = Math.atan2(p.x - q.x, p.z - q.z),
-          angle = q.spout?.angle ?? (q.seven ? (Math.round((a * 7) / (2 * PI)) * 2 * PI) / 7 : a)
-        const x = q.spout?.x ?? q.x + (q.seven ? 1.087 * Math.sin(angle) : 0),
-          z = q.spout?.z ?? q.z + (q.seven ? 1.087 * Math.cos(angle) : 0)
-        const y = ground(x, z) + (q.seven ? 0.282 : 0),
+        const { x, z, y, height, angle } = sipFrom(q, p.x, p.z) ?? {
+            x: q.spout?.x ?? q.x,
+            z: q.spout?.z ?? q.z,
+            y: ground(q.spout?.x ?? q.x, q.spout?.z ?? q.z),
+            height: q.spout?.height ?? 1.013,
+            angle: q.spout?.angle ?? Math.atan2(p.x - q.x, p.z - q.z),
+          },
           b = Math.sin((PI * (t - start)) / 1.48),
           d = q.spout ? 1.39 - 0.72 * b : 1.19 - 0.708 * b
         camera.position.set(
           x + d * Math.sin(angle + 0.24),
-          y + 1.6 - 0.39 * b,
+          y + 1.6 - (q.spout ? 0.39 : 1.403 - height) * b,
           z + d * Math.cos(angle + 0.24),
         )
-        camera.lookAt(x, y + (q.spout?.height ?? 1.013), z)
+        camera.lookAt(x, y + height, z)
         camera.fov = 48
         camera.updateProjectionMatrix()
         camera.updateMatrixWorld()
@@ -4636,6 +4680,12 @@ export function game(world, home) {
     )
     arcade.update(dt, p, t, driving)
     people.update(dt, p, chaseFloor, contacts.returnSplash, driving || festival.active || !!speaker || !!arcade.type)
+    animals.update(dt, p, {
+      vx: driving ? Math.sin(car.group.rotation.y) * carSpeed : velocity.x,
+      vz: driving ? Math.cos(car.group.rotation.y) * carSpeed : velocity.z,
+      driving,
+      away: shopping() || inside(p) || !!dinner,
+    })
     cars.update(dt, p, driving ? car : null, garage, velocity)
     taxi.update(dt, p)
     contacts.update(dt, p)
@@ -4742,7 +4792,9 @@ export function game(world, home) {
       dinner
     )
     people.welcome.approach(p, heading, free && !hideGuide && !air && !nav.destination && !trip.active, replies.say)
-    replies.update(dt, photo || !!speaker || festival.active || !!arcade.type || !!sip || !!coffeeShot || !!roomShot || line.active)
+    const alone = !(photo || !!speaker || festival.active || !!arcade.type || !!sip || !!coffeeShot || !!roomShot || line.active)
+    replies.update(dt, !alone)
+    nameOver(dt, alone && !driving ? animals.named(p.x, p.z) : null)
     showMetroEntry(hideGuide)
     guide.update(hideGuide || !metroPin.hidden, driving ? null : p)
     wishes.update(hideGuide || trip.active, p)
@@ -4799,6 +4851,7 @@ export function game(world, home) {
   }
   if (import.meta.env.DEV)
     window.test = {
+      animals,
       prep,
       metro,
       aragats,

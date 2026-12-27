@@ -9,7 +9,8 @@ import './missingHousesDraw.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
-import { load, sharpen, closeCars, shelf, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
+import { herdArrives } from './animalHerd.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
@@ -194,6 +195,9 @@ async function init() {
           .then((cars) => cars && closer(cars))
           .catch((e) => console.warn('The cars stay simple', e))
         whenItsTurn(extras, 'people', welcomeLate)
+        whenItsTurn(extras, 'animals', animalBodies)
+          .then(herdArrives)
+          .catch((e) => console.warn('The city stays without animals', e))
       })
     } else {
       ready = Math.max(ready, opening.done)

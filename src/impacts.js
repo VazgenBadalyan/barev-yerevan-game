@@ -88,7 +88,7 @@ function closest(v, point) {
     .addScaledVector(dir, clamp((point.x - v.pos.x) * dir.x + (point.z - v.pos.z) * dir.z, -far, far))
 }
 
-export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash) {
+export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, onLand) {
   const cars = garage.concat(fleet.map((v) => v.car))
   const props = new Set()
   const { effect, spark, tick: tickSparks } = sparks(scene)
@@ -392,6 +392,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       () => {
         if (!hit || p.distanceTo(point) > 35) return false
         splashSound(snow ? 'puff' : 'splash', victim || target ? 0.36 : 0.17)
+        onLand?.(point)
         if (result.note) onNote?.(result.note.i)
         if (result.coals) onCoals?.()
         if (result.duck) onDuck?.(result.duck.i)

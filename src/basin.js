@@ -56,6 +56,8 @@ function gardenFloor(x, z) {
 export function basinFloor(x, z) {
   return squareFloor(x, z) ?? gardenFloor(x, z) ?? museumTread(x, z)
 }
+// Is this inside one of the pools that can be waded through, or on its edge, water or not?
+export const inBasin = (x, z) => squareFloor(x, z) !== undefined || gardenFloor(x, z) > 0
 export function waterSurface(x, z) {
   // The fountains are switched off for the winter.
   if (winter.value) return null
