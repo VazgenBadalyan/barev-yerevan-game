@@ -171,6 +171,7 @@ import { snowfall } from './snowfall.js'
 import { stir } from './stir.js'
 import { parkingGuy } from './parkingGuy.js'
 import { toyCars } from './toyCars.js'
+import { live } from './liveStations.js'
 import { lot as parkingLot, toWorld as onLot } from './parkingGuyPlan.js'
 import { crossingTicks } from './crossingLife.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
@@ -256,6 +257,7 @@ import {
   wake,
   quiet,
   nextTrack,
+  nextStation,
   venueMusic,
   stopVenue,
   audioOn,
@@ -1407,7 +1409,18 @@ export function game(world, home) {
       links.innerHTML = `<article class="station">
         <small>ԵՐԵՎԱՆ &nbsp; / &nbsp; ՌԱԴԻՈ</small>
         <h1>Yerevan FM</h1>
-        <p>Each car remembers its song. Press N to skip or choose a track for the car or home stereo.</p>
+        <p>Each car remembers its song. Press N to skip or choose a track for the car or home stereo.${live.length ? ' F changes the live station while you drive.' : ''}</p>
+        ${live
+          .map(
+            ({ title, info, site }, i) => `
+          <div class="record">
+            <button data-track="${songs.length + 1 + i}" aria-pressed="${selectedTrack() === songs.length + 1 + i}">
+              <b>LIVE</b><span>${title}<small>${info}</small></span>
+            </button>
+            ${site ? `<a href="${site}" target="_blank" rel="noopener noreferrer">Station ↗</a>` : ''}
+          </div>`,
+          )
+          .join('')}
         ${songs
           .map(
             ({ title, info, by, source }, i) => `
@@ -2469,6 +2482,7 @@ export function game(world, home) {
     }
     if (k === 'KeyK' && canAim()) focus.queue()
     if (k === 'KeyN' && driving) nextTrack()
+    if (k === 'KeyF' && driving) nextStation()
     if (k === 'KeyE') interact()
     if (k === 'KeyF' && !driving) {
       if (!focus.aiming) focus.linger = 0
@@ -2996,6 +3010,7 @@ export function game(world, home) {
       el('hud').classList.toggle('interior', indoors)
       el('actions').classList.toggle('riding', driving)
       el('radio').hidden = !driving
+      el('station').hidden = !driving || !live.length
       el('speed').innerHTML = ''
       if (stair && previousMode === 'foot') toast('Hold Q to look back at Ararat as you climb', 4)
       previousMode = current

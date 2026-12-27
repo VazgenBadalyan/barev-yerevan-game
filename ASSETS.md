@@ -9,6 +9,7 @@ The [MIT licence](LICENSE) covers the program code only. Everything else in the 
 | Map of Mount Aragats | `public/map/aragats.json` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Heights: Mapzen/SRTM, see the credits |
 | Terrain and roof surveys | Used to shape the hills and roofs | See the aerial surveys and elevation sources in the credits |
 | Music | `public/music/` | Mostly [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), including four dance recordings by T. Madoyan and Avetisyan Ani. The kanun and Kochari recordings are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The 1912 recording is in the public domain. The credits list each track. |
+| Live radio | Not in this repository, see `src/liveStations.js` | Streamed from each station’s own server. The programmes belong to the stations and are not covered by any licence here. |
 | Voices | `public/voice/` | Synthesized speech with fictional lines, made for the game |
 | People, cars, animals and trees | `public/models/` | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from [Mint](https://mint.gg/free-3d-models) and [Tevy](https://tevy.dev/models) |
 | Cars seen around Yerevan and the blue bus | `public/models/local-car-*.glb`, except the green bus | Drawn in code for the game by `tools/cars` and `tools/blue-bus.mjs` |

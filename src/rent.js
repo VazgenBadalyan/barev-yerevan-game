@@ -12,7 +12,7 @@ import {
   allowance,
   dram,
 } from './rentPlan.js'
-import { chime, shutter, soundscape, stereo, nextTrack, selectedTrack, songs } from './sound.js'
+import { chime, shutter, soundscape, stereo, nextTrack, radioTitle } from './sound.js'
 import { clamp, camera, V } from './engine.js'
 import './rent.css'
 const label = (key) => (key === 'Escape' ? 'Esc' : key.replace('Key', ''))
@@ -323,7 +323,7 @@ export function createRent({ record, world, held, move, travel, reset, player, a
           'ՏՈՒՆ  /  Tamanyan ' + f.number,
           f.name,
           music
-            ? songs[selectedTrack()]?.title || 'Radio off'
+            ? radioTitle()
             : 'Your place  ·  ' + dram(lease.price) + ' per month',
         )
         bar = button('KeyN', music ? 'Next track' : 'Play radio')
