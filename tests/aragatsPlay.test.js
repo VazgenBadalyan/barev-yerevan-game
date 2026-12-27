@@ -5,6 +5,70 @@ import * as T from 'three'
 import { aragatsGround } from '../src/aragatsGround.js'
 import { alone } from './alone.js'
 
+const pen = new Proxy({}, { get: () => () => {}, set: () => true })
+async function table() {
+  const { billiardTable } = await alone('stationTable.js', {
+    engine: { damp: (a, b) => b },
+    sound: { ballSound() {}, chime() {} },
+    stationRooms: { O: 0, pool: { x: 0, z: 0 } },
+  })
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) }
+  try {
+    const root = new T.Group()
+    return { root, q: billiardTable({ rooms: { root, solid() {} }, player: { group: {} }, camera: { aspect: 1 }, held: () => 0 }) }
+  } finally {
+    delete globalThis.document
+  }
+}
+const run = (q, seconds) => {
+  for (let t = 0; t < seconds; t += 1 / 60) q.update(1 / 60)
+}
+// Steps away while the white ball is on its way into a corner pocket.
+async function leftRolling() {
+  const { q, root } = await table()
+  q.press()
+  for (const b of q.game.balls) if (b.id > 1) Object.assign(b, { x: -0.3, z: -0.6 + b.id * 0.07 })
+  Object.assign(q.game.balls[1], { x: 0, z: -0.9 })
+  Object.assign(q.game.cue, { x: 0.35, z: 1 })
+  q.mode.angle = Math.atan2(0.27, -0.24)
+  q.press()
+  q.mode.power = 0.2
+  q.press()
+  assert.equal(q.mode.state, 'roll')
+  q.leave()
+  return { q, root }
+}
+
+test('The white ball is back when you return to the billiard table', async () => {
+  const { q } = await leftRolling()
+  run(q, 20)
+  assert.ok(q.game.cue.down && !q.game.moving(), 'it fell while nobody played')
+  q.press()
+  assert.equal(q.game.cue.down, false)
+  assert.equal(q.mode.state, 'aim')
+  q.press()
+  q.press()
+  assert.ok(q.game.moving(), 'the next shot counts')
+})
+test('It also comes back when you return before it has fallen', async () => {
+  const { q } = await leftRolling()
+  q.press()
+  assert.equal(q.game.cue.down, false)
+  assert.equal(q.prompt({ x: 0, z: 0 }), null, 'no stroke while balls roll')
+  run(q, 20)
+  assert.equal(q.game.cue.down, false)
+  assert.equal(q.mode.state, 'aim')
+})
+test('A table that was cleared after you stepped away has a new rack', async () => {
+  const { q } = await leftRolling()
+  run(q, 20)
+  for (const b of q.game.balls) b.down = true
+  q.game.s.down = 15
+  q.press()
+  assert.ok(q.game.balls.every((b) => !b.down))
+  assert.equal(q.game.s.down, 0)
+})
+
 test('Hikers on Aragats change what they say, and stand elsewhere after every jump', async () => {
   const names = ['Chest', 'Head', 'Spine', ...['UpperArm', 'LowerArm', 'UpperLeg', 'LowerLeg', 'Foot'].flatMap((q) => [q + '_L', q + '_R'])]
   const { aragatsPeople, greetings } = await alone('aragatsPeople.js', {
