@@ -209,4 +209,7 @@ test('the nearest two plane trees get detailed branches across both planting IDs
   selectPlaneDetail(points)
   assert.deepEqual(points.map(p => p[3]), [0, 0, 1, 2, 4, 1, 1, 3, 1])
   for (const p of points) assert.equal(p[0], p[5].id)
+  const far = [[0, 0, 10, 0, 40], [0, 0, 10, 1, 41]]
+  selectPlaneDetail(far)
+  assert.deepEqual(far.map(p => p[3]), [1, 1])
 })

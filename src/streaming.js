@@ -37,11 +37,13 @@ export const blockRest = (start, end, longest = 160) => end + Math.min(longest, 
 
 // Both plane IDs describe the same tree. Pick detail by distance on the
 // sorted, temporary render list, leaving the tile's planting records intact.
+// Across the street nobody sees the difference, but every picture pays for it.
 export const closePlanes = 2
+const closeBy = 16
 export function selectPlaneDetail(points) {
   let count = 0
   for (const point of points) {
-    if (point[3] === 0 || point[3] === 1) point[3] = count++ < closePlanes ? 0 : 1
+    if (point[3] === 0 || point[3] === 1) point[3] = point[4] < closeBy && count++ < closePlanes ? 0 : 1
   }
 }
 

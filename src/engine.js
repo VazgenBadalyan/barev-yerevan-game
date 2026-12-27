@@ -897,7 +897,7 @@ export function mesh(g, m, x = 0, y = 0, z = 0, shadows = true, parent = scene) 
 export const vegetation = []
 // A plane tree that stands by itself is drawn in full only from close by. Its
 // shadow follows, and that is most of its cost: every shadow map draws the tree again.
-const planeNear = 24
+const planeNear = 16
 function plant(model, h) {
   if (!model.userData.ht) {
     model.userData.ht = new T.Box3().setFromObject(model).getSize(V()).y
