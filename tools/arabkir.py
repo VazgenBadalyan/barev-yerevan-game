@@ -36,6 +36,9 @@ VARDANYAN = 1518979268
 # the suffix, so a new extract cannot silently move it to a neighbour.
 PROJECTS = {
     1147935287: ('Մալխասյանց փողոց', '4', 14, 'https://cbs-construction.am/նախագծեր/մալխասյանց-4/'),
+    # The mapped 35 × 15 m section has the plan's east ramp. Its basement is
+    # below street level. Do not assign the residential tower's 14 floors.
+    1231075952: ('Մալխասյանց փողոց', '6/1', 5, 'https://cbs-construction.am/նախագծեր/ավտոկայանատեղի/'),
 }
 CHECKED = {**{k:9 for k in ALIAS},VARDANYAN:3,**{k:d[2] for k,d in PROJECTS.items()}}
 
@@ -173,7 +176,15 @@ def inputs(rows,parts):
     for k,(street,number,floors,source) in PROJECTS.items():
         r=rows[k]
         t=r['tags']
-        if (t.get('addr:street'),t.get('addr:housenumber'),r['kind'])!=(street,number,'apartments') or r['levels'] or r['height']:
+        kind='yes' if k==1231075952 else 'apartments'
+        if k==1231075952:
+            # Require the ramp in the pinned footprint. The rectangular
+            # apartment building alongside it has a similar postal address.
+            shape=sh.Polygon(r['ring'])
+            if not (670<shape.area<671 and shape.contains(sh.Point(-529,-2917))
+                    and not shape.contains(sh.Point(-529,-2903))):
+                raise ValueError('Recheck the ramp and the residential address')
+        if (t.get('addr:street'),t.get('addr:housenumber'),r['kind'])!=(street,number,kind) or r['levels'] or r['height']:
             raise ValueError(f'Recheck {k} against {source}')
     for alias,owner in ALIAS.items():
         a=sh.Polygon(rows[alias]['ring'])
@@ -288,6 +299,8 @@ def audit(folder,rows,excluded,data,port,check_views):
         coverage=origin.intersection(visible).area/origin.area
         notes=[]
         if key==VARDANYAN:notes.append('two-storey base with surveyed third floor')
+        if key==1231075952:notes.append('parking ramp, five floors above ground and one basement. Check the extension beyond the mapped outline')
+        if key==1147936319:notes.append('conflicting tower addresses and floor counts, confirm the original plan')
         if model=='alias':
             owner=ALIAS.get(key,1201358637 if key==1357691302 else None)
             if owner not in recorded:problems.append(f'No owner for {key}')
@@ -380,9 +393,11 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 | Tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
 | Checked from mapped wings | {pct(basis['checked wings'])} | Separate two- and three-storey volumes at Gevorg Vardanyan 6 |
-| Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey |
+| Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey. The [Malkhasyants 6/1 parking structure]({PROJECTS[1231075952][3]}) has five storeys above ground and one basement |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
+
+The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) matches the ramp-bearing section of the developer’s parking plan. The plan continues beyond this outline. Keep the extent open for inspection. The game already estimated five floors. The [nearby apartment block](https://www.openstreetmap.org/way/1147936319) has a different address in the snapshot. The [tower description](https://cbs-construction.am/en/նախագծեր/malkhasyants-6-1/) cannot settle its identity. Keep its estimate open.
 
 {basis['mixed wings']} other large buildings have partial floor tags on separate wings. Their individual observations are in the part_tags column. A single average would hide those differences. Keep each open until the visible parts are reconciled. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
 

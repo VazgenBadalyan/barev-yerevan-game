@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4484)
+  assert.equal(assumptions.size,4483)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -109,5 +109,19 @@ test('No. 4 on Malkhasyants has thirteen residential floors and a public floor',
   assert.equal(b.h,46.21)
   assert.ok(!pilot.estimates[b.id])
   // Do not apply the residential tower to the car park with a shared address.
-  assert.ok(!pilot.checked[1231075952])
+  assert.notEqual(pilot.checked[1231075952],b.profile.floors)
+})
+
+test('The Malkhasyants car park excludes its basement and the nearby tower stays provisional',()=>{
+  const [garage,...duplicates]=net.blocks.filter(b=>b.id===1231075952)
+  assert.equal(duplicates.length,0)
+  assert.equal(garage.profile.number,'6/1')
+  assert.equal(garage.profile.floors,5)
+  assert.equal(garage.profile.estimate,0)
+  assert.equal(garage.h,17.05)
+  assert.ok(!pilot.estimates[garage.id])
+  const tower=net.blocks.find(b=>b.id===1147936319)
+  assert.equal(tower.profile.number,'12/2')
+  assert.ok(pilot.estimates[tower.id])
+  assert.equal(tower.profile.floors,0)
 })
