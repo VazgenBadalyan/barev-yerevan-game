@@ -4,6 +4,7 @@
 // is on the ground it travels back at exactly the speed of its gait.
 import { Quaternion } from 'three'
 import clips from './runClips.json' with { type: 'json' }
+import { steadyRun } from './steadyRun.js'
 
 const unpack = (row, i) => new Quaternion(row[i], row[i + 1], row[i + 2], row[i + 3]).normalize()
 const gaits = Object.fromEntries(
@@ -15,6 +16,7 @@ const gaits = Object.fromEntries(
     },
   ]),
 )
+gaits.jog = steadyRun(gaits.jog, { turn: 0.25, bounce: 0.5, swing: 1.6, tuck: 0.17 })
 const q = new Quaternion()
 const place = (phase, length) => {
   const x = (((phase % 1) + 1) % 1) * length,

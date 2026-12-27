@@ -65,6 +65,20 @@ test('he stays upright', () => {
     assert.ok(mean > 0 && mean < 0.25, name + ' leans ' + mean)
   }
 })
+test('the body stays calm at a jog, and he looks ahead', () => {
+  const all = frames('jog'), range = (of) => {
+    const list = all.map(of)
+    return Math.max(...list) - Math.min(...list)
+  }
+  const ahead = (bone) => (f) => {
+    const v = new Vector3(0, 0, 1).transformDirection(f.bones[bone].matrixWorld)
+    return (Math.atan2(v.x, v.z) * 180) / Math.PI
+  }
+  assert.ok(range(ahead(2)) > 12 && range(ahead(2)) < 25, 'the chest turns ' + range(ahead(2)))
+  assert.ok(range(ahead(3)) < 2)
+  assert.ok(range((f) => f.y) < 0.06)
+  assert.ok(range((f) => new Vector3().setFromMatrixPosition(f.bones[3].matrixWorld).x) < 0.06)
+})
 test('W jogs, a light push of the stick walks, Shift sprints, and the loops close without a jolt', () => {
   assert.deepEqual(gaitMix(3.86), { walk: 1, jog: 1, sprint: 0 })
   assert.deepEqual(gaitMix(2.2), { walk: 1, jog: 0, sprint: 0 })
