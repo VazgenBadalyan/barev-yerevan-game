@@ -217,6 +217,7 @@ import {
   resize,
   opening,
   finer,
+  phoneStart,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
 import { keptSpot } from './sameSpot.js'
@@ -783,6 +784,7 @@ export function game(world, home) {
       if (first) money(700)
     },
     leave: () => toast('Back in Yerevan', 3),
+    away: (yes) => phoneStart?.away(yes),
     clear: () => {
       keys.clear()
       input.reset()
@@ -3846,7 +3848,7 @@ export function game(world, home) {
       if (v.group.visible) {
         // Measure from the camera, including distant or elevated photo views.
         const d2 = v === car && driving ? 0 : place.distanceToSquared(v.pos)
-        v.detail(d2, smoothGraphics, v === car && driving)
+        v.detail(d2, smoothGraphics, v === car && driving ? player : null)
       }
       if (!show || v === roof || target === v.pos || Math.abs(p.y - v.pos.y) >= 3) continue
       const dx = p.x - v.pos.x,

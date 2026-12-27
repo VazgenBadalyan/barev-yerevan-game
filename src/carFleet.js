@@ -162,6 +162,8 @@ export class CarStand {
     this.grounded = true
     this.changed = true
     this.beacon = 0
+    // Someone sits in a real cabin: no painted windows. See nivaCabin.js.
+    this.open = false
     this.wanted = false
     this.wear(body, look)
   }
@@ -361,7 +363,7 @@ function write(id, s) {
   a[k++] = s.marks[0]
   a[k++] = s.marks[1]
   a[k++] = s.marks[2]
-  a[k] = s.marks[3] + 2048 * s.beacon
+  a[k] = s.marks[3] + 2048 * (s.open ? 3 : s.beacon)
 }
 // For tests and for the measuring of costs.
 export const fleetState = () => ({ corners: batch?._nextVertexStart, faces: batch?._nextIndexStart, stands: all.size, shown: shown.size, shapes: shapes.size, waiting: waiting.length, syncs: marks, spare: spare.length, all })

@@ -32,6 +32,7 @@ export function aragatsTrip(options) {
     async begin(byTaxi = false, mission = null) {
       if (trip) return
       const mine = (trip = {})
+      options.away?.(true)
       showCard()
       try {
         // One mountain at a time: the last one has to be out of memory first.
@@ -56,11 +57,14 @@ export function aragatsTrip(options) {
       if (!trip) return
       trip = null
       if (card) hideCard()
-      if (!visit) return
-      const last = visit
-      visit = null
-      last.close()
-      cleared = quietly(last.dispose())
+      if (visit) {
+        const last = visit
+        visit = null
+        last.close()
+        cleared = quietly(last.dispose())
+      }
+      // Back once the mountain is out of memory, unless you set off again meanwhile.
+      cleared.then(() => trip || options.away?.(false))
     },
     leave() {
       self.close()

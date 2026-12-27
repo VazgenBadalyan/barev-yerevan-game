@@ -93,7 +93,8 @@ export function watchPhoneStart(browser, now = Date.now) {
     let extra = 0,
       watch = null,
       minute = 0,
-      stands = false
+      stands = false,
+      elsewhere = false
     const page = browser.document
     const note = () => (recovery ? 'opened lighter' : 'opened ' + extra)
     const forMinute = () => {
@@ -116,16 +117,26 @@ export function watchPhoneStart(browser, now = Date.now) {
     }
     const opened = () => {
       stands = true
-      look()
+      if (elsewhere) clear()
+      else look()
     }
     // Written down before each extra. The minute begins anew, because the last one
     // can come late when the connection is slow.
     const begin = (number) => {
       extra = number
-      if (!stands) return
+      if (!stands || elsewhere) return
       if (!watch) return look()
       watch()
       forMinute()
+    }
+    // On Mount Aragats the city is not drawn, and the mountain needs memory of its own.
+    // A phone that gives up there, or on the way back, says nothing about the last extra.
+    // After that only the next extra is watched again.
+    const away = (yes) => {
+      elsewhere = yes
+      if (!yes || !stands) return
+      settle()
+      clear()
     }
     // The graphics were taken away and came back, and the page opens anew. When that
     // happened in front of somebody's eyes right after an extra, that extra was too
@@ -146,12 +157,13 @@ export function watchPhoneStart(browser, now = Date.now) {
       keep,
       opened,
       begin,
+      away,
       dropped,
       most: recovery ? Math.min(most, 1) : most,
       // What it was busy with, for the count of crashes.
       extra: () => (extra > extraNames.length ? 'all' : (extraNames[extra - 1] ?? 'none')),
     }
   } catch {
-    return { recovery: false, interrupted: false, clear() {}, keep() {}, opened() {}, begin() {}, dropped() {}, extra: () => 'none', most: Infinity }
+    return { recovery: false, interrupted: false, clear() {}, keep() {}, opened() {}, begin() {}, away() {}, dropped() {}, extra: () => 'none', most: Infinity }
   }
 }

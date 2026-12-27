@@ -196,6 +196,55 @@ test('When its writer removes a message, it leaves the chat with its comments', 
   assert.equal(of('editMessageText').at(-1).text, 'Its writer removed this message.')
 })
 
+test('What you refused loses its words after 30 days, and the chat still says that it was you', async () => {
+  const { clock, db, http, admin, add, connect, press, pretend, of, fresh } = await city()
+  await connect()
+  const day = 86400000
+  const words = (await add('Insult')).body, photo = (await add('Odd', { photo: jpeg() })).body
+  const comment = (await http('POST', words.id + '/comments', { body: { words: 'An answer to it' } })).body
+  const bad = (await http('POST', 'first-1/comments', { body: { words: 'Another insult' } })).body
+  const kept = (await add('More trees')).body, taken = (await add('My own')).body
+  await press('shown:' + comment.id, 104)
+  await press('shown:' + kept.id, 106)
+  await press('refused:' + words.id, 102)
+  await press('refused:' + photo.id, 103, me, { photo: [{}] })
+  await press('refused:' + bad.id, 105)
+  await press('refused:' + taken.id, 107)
+  clock.now += 3 * day
+  pretend.refuse = (method) => method === 'deleteMessage' && 400
+  // One of them goes the usual way, by its own writer.
+  await http('DELETE', taken.id, { headers: { 'x-wish-lock': taken.lock } })
+  const own = of('editMessageText').at(-1)
+  assert.deepEqual([own.message_id, own.text], [107, 'Its writer removed this message.'])
+  clock.now += 26 * day
+  await add('On day 29')
+  await fresh().retryRemovals()
+  assert.equal((await admin('GET', 'list?state=refused')).body.wishes.length, 3)
+  const texts = of('editMessageText').length, captions = of('editMessageCaption').length, asked = []
+  clock.now += 2 * day
+  await add('On day 31')
+  assert.equal((await admin('GET', 'list?state=refused')).body.wishes.length, 0)
+  // Telegram may be away just then. The next run brings it.
+  pretend.down = true
+  await fresh().retryRemovals()
+  pretend.down = false
+  pretend.refuse = (method) => void asked.push(method)
+  clock.now += 300000
+  await fresh().retryRemovals()
+  const line = '🚫 Erased, 30 days after a No.'
+  const text = of('editMessageText').slice(texts), caption = of('editMessageCaption').slice(captions)
+  assert.deepEqual(text.map((q) => [q.message_id, q.text, q.reply_markup]).sort(), [102, 104, 105].map((n) => [n, line, undefined]))
+  assert.deepEqual(caption.map((q) => [q.message_id, q.caption, q.reply_markup]), [[103, line, undefined]])
+  assert.ok(!asked.includes('deleteMessage'))
+  assert.deepEqual(await db.all('SELECT * FROM telegram_removals'), [])
+  assert.deepEqual((await db.all('SELECT note FROM told WHERE note < 108')).map((q) => q.note), [106])
+  // Once done it stays done, and what is in the city keeps its note.
+  clock.now += 300000
+  asked.length = 0
+  await fresh().retryRemovals()
+  assert.deepEqual(asked, [])
+})
+
 test('When Telegram is down the visitor sees no difference, and the next message brings both', async () => {
   const errors = []
   const { error } = console

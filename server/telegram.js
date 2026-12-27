@@ -20,6 +20,8 @@ export const telegramLimits = {
 export const telegramTables = [
   'CREATE TABLE IF NOT EXISTS telegram (id INTEGER PRIMARY KEY, chat TEXT NOT NULL, code TEXT NOT NULL, until INTEGER NOT NULL)',
   // Which note in the chat shows which message. `under` is the message a comment answers.
+  // telegram_removals holds the notes that still have to go. Their `photo` is 1 for a note
+  // with a photo, and 2 more when the message was refused long ago (see `expire`).
   'CREATE TABLE IF NOT EXISTS telegram_removals (chat TEXT NOT NULL, note INTEGER NOT NULL, photo INTEGER NOT NULL, due INTEGER NOT NULL, PRIMARY KEY (chat, note))',
   'CREATE TABLE IF NOT EXISTS told (wish TEXT PRIMARY KEY, note INTEGER NOT NULL, photo INTEGER NOT NULL, under TEXT NOT NULL)',
 ]
@@ -34,6 +36,7 @@ const writer = (q) =>
   q.state === 'shown' ? [] : q.muted ? [['Unmute this writer', 'unmuted']] : q.mutable ? [[q.state === 'waiting' ? 'No, and mute this writer' : 'Mute this writer', 'muted']] : []
 const unseen = '📷 It has a photo that Telegram did not take. Look at it on the approval page before you say yes.'
 const gone = 'Its writer removed this message.'
+const expired = '🚫 Erased, 30 days after a No.'
 const help = 'New messages come here by themselves, with Yes and No under each one.\n\n/waiting shows everything that still needs an answer.'
 // Where somebody left an email for updates, and the language of that page.
 const from = { front: 'the front page', message: 'a shared message', about: 'the about page' }
@@ -89,19 +92,25 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     return Number(n)
   }
 
+  // Takes the words and the buttons out of a note, and leaves one line in their place.
+  async function blank(at, photo, words) {
+    try {
+      await call(photo ? 'editMessageCaption' : 'editMessageText', { ...at, [photo ? 'caption' : 'text']: words })
+    } catch (edit) {
+      if (!edit.refused || !/message (is not modified|to edit not found)/i.test(edit.message)) throw edit
+    }
+  }
   async function erase(chat_id, { note, photo }) {
     const at = { chat_id, message_id: note }
+    // A refused note stays, so the chat still shows that there was a No.
+    if (photo & 2) return blank(at, photo & 1, expired)
     try {
       await call('deleteMessage', at)
     } catch (error) {
       if (!error.refused) throw error
       if (/message to delete not found/i.test(error.message)) return
       // Older notes can only be edited. A temporary outage must never count as removal.
-      try {
-        await call(photo ? 'editMessageCaption' : 'editMessageText', { ...at, [photo ? 'caption' : 'text']: gone })
-      } catch (edit) {
-        if (!edit.refused || !/message (is not modified|to edit not found)/i.test(edit.message)) throw edit
-      }
+      await blank(at, photo, gone)
     }
   }
   async function wipe(to, item) {
@@ -207,6 +216,16 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
       SELECT ?, note, photo, 0 FROM told WHERE note > 0 AND ${gone}`, to)
     await db.run(`DELETE FROM told WHERE ${gone} AND (note = 0 OR note IN (SELECT note FROM telegram_removals WHERE chat = ?))`, to)
   }
+  // What was refused before `then` is about to be erased, with the comments under it. That
+  // is not the writer's doing, so `collect` must not find these notes. `forget` in wishes.js
+  // calls this first.
+  async function expire(then) {
+    const old = `SELECT id FROM wishes WHERE state = 'refused' AND decided < ? UNION ALL SELECT id FROM comments
+      WHERE (state = 'refused' AND decided < ?) OR wish IN (SELECT id FROM wishes WHERE state = 'refused' AND decided < ?)`
+    await db.run(`INSERT OR IGNORE INTO telegram_removals (chat, note, photo, due)
+      SELECT telegram.chat, note, photo + 2, 0 FROM told JOIN telegram ON telegram.chat <> '' WHERE note > 0 AND wish IN (${old})`, then, then, then)
+    await db.run(`DELETE FROM told WHERE wish IN (${old})`, then, then, then)
+  }
   async function remove() {
     await collect(await chat())
     // Cover five groups of four requests, each with up to two 15-second calls.
@@ -290,6 +309,7 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     signUp,
     redrawAll,
     remove,
+    expire,
     state: async () => ((await chat()) ? 'on' : 'ready'),
     // What Telegram calls when somebody presses a button or writes to the bot.
     async hear(request, home) {

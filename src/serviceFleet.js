@@ -199,18 +199,19 @@ function nivaBody(axles, wheels, brakes, lights) {
     new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   )
   root.userData.shade = under.clone()
-  let driver = null
-  // who: 'local', 'you', or nobody in a parked car.
+  let local, driver
   root.userData.drive = (who) => {
-    if (driver) driver.visible = !!who
-    if (!who) return
-    const g = (drivers[who] ??= nivaDriver(who === 'you'))
-    if (driver) driver.geometry = g
-    else driver = part('Niva driver', g, cabin)
+    if (who === 'local' && !local) local = part('Niva driver', localDriver ??= nivaDriver(), cabin)
+    if (local) local.visible = who === 'local'
+    // The same player may already be sitting in a different Niva.
+    const next = who?.isObject3D ? who : null
+    if (driver !== next && driver?.parent === root) root.remove(driver)
+    if (next && next.parent !== root) root.add(next)
+    driver = next
   }
   return root
 }
-const drivers = {}
+let localDriver
 
 // Local +Z is the bonnet. One static body batch, with separate wheels,
 // brake lights, headlamps and lettering. No per-frame texture work.

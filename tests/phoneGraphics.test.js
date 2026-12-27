@@ -219,6 +219,40 @@ test('Graphics that go in front of somebody blame the extra, and those that go i
   assert.equal(reopen(true, firstMinute).most, Infinity, 'it stood for a minute')
 })
 
+test('A phone that gives up on Mount Aragats blames nothing in the city', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const trip = (more = () => {}) => {
+    const start = session(), one = start()
+    one.opened()
+    one.begin(5)
+    t.mock.timers.tick(20e3)
+    one.away(true)
+    more(one)
+    return start()
+  }
+  const calm = (q) => [q.most, q.recovery, q.interrupted]
+  const whole = [Infinity, false, false]
+  assert.deepEqual(calm(trip()), whole)
+  // An extra can arrive meanwhile, the page can be put aside, and the graphics can go.
+  assert.deepEqual(calm(trip((q) => q.begin(4))), whole)
+  assert.deepEqual(calm(trip((q) => q.win.document.dispatchEvent(new Event('visibilitychange')))), whole)
+  assert.deepEqual(calm(trip((q) => q.dropped(true))), whole)
+  // Back in the city it is quiet until the next extra, and that one is watched.
+  assert.deepEqual(calm(trip((q) => q.away(false))), whole)
+  assert.equal(trip((q) => { q.away(false); q.begin(3) }).most, 2)
+  // Somebody who comes for the mountain sets off before the city has opened.
+  const start = session(), early = start()
+  early.away(true)
+  early.opened()
+  assert.deepEqual(calm(start()), whole)
+  // A page on its way out keeps the note it leaves for the next one.
+  const other = session(), two = other()
+  two.opened()
+  two.keep()
+  two.away(true)
+  assert.equal(other().recovery, true)
+})
+
 test('What the heavier first version wrote down does not count for this one', () => {
   const win = new EventTarget(), kept = new Map([['yerevan.lighter.v1', String(1e12 - 1000)]]), data = new Map([['yerevan.opening', 'opened']])
   win.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => null })

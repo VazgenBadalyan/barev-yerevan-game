@@ -120,12 +120,16 @@ export function billiardTable({ rooms, player, camera, held }) {
   draw()
   function begin(lesson = null) {
     mode.on = true
-    mode.state = 'aim'
     mode.lesson = lesson
-    mode.angle = 0
+    mode.angle = mode.t = 0
     fresh = true
-    if (lesson) game.rack()
     player.group.visible = false
+    if (lesson) game.rack()
+    // The last stroke went on while nobody played. Wait for balls that still roll, and
+    // put back what fell meanwhile.
+    mode.state = game.moving() ? 'roll' : 'aim'
+    if (!lesson && mode.state === 'aim') rested()
+    draw()
   }
   function leave() {
     if (!mode.on) return

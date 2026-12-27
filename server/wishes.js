@@ -161,9 +161,11 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
   }
   // Once a day has passed, forget who sent what, and drop what was refused long ago.
   async function forget() {
+    const old = now() - 30 * day
+    if (bot) await bot.expire(old)
     for (const table of ['wishes', 'comments']) {
       await db.run(`UPDATE ${table} SET who = '' WHERE who <> '' AND made < ?`, now() - 2 * day)
-      await db.run(`DELETE FROM ${table} WHERE state = 'refused' AND decided < ?`, now() - 30 * day)
+      await db.run(`DELETE FROM ${table} WHERE state = 'refused' AND decided < ?`, old)
     }
     await db.run("UPDATE hearts SET who = '' WHERE who <> '' AND made < ?", now() - 2 * day)
     // Nobody will look at a refused photo again, so it goes after a day.

@@ -7,6 +7,7 @@ import { CarStand } from './carFleet.js'
 import { measures, nameOf, massOf, lookFor } from './carTypes.js'
 import { chassis } from './dynamics.js'
 import { beaconGlow } from './serviceFleet.js'
+import { nivaCabin } from './nivaCabin.js'
 
 const clamp = (x, m) => Math.max(-m, Math.min(m, x))
 const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -28,6 +29,7 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
   // Mounts are only numbers here: the springs of dynamics.js write them, the shader reads them.
   const mounts = (list) => list.map((a) => ({ ...a, mount: { position: { y: a.rest } } }))
   let marked,
+    cabin = null,
     last = null,
     yaw = null,
     tick = 0,
@@ -59,7 +61,15 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
       lamps = m.lamps
       Object.assign(this, { music: look?.music ?? 0, name: look?.cab ? 'taxi' : nameOf(next), roof: m.roof, long: m.long, wide: m.wide, axles: mounts(m.axles), mass: massOf(next) })
     },
-    detail() {
+    // player: whoever drives this car. In a Niva one sees them, unless the glass is dark.
+    detail(distanceSquared, smooth, player = null) {
+      const seen = !!player && stand.body === 'niva' && stand.marks[1] < 0.4
+      if (seen !== stand.open) {
+        if (seen && !cabin) obj.add((cabin = nivaCabin()).root)
+        cabin.sit(seen ? player.atWheel() : null)
+        stand.open = seen
+        stand.changed = true
+      }
       // The light of the beacons around the bar on the roof.
       if (!service?.bar || marked) return
       marked = beaconGlow(service)
@@ -99,6 +109,12 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
       stand.left = this.signal === -1 || this.signal === 2 ? on : 0
       stand.right = this.signal === 1 || this.signal === 2 ? on : 0
       this.lights(true, stopping)
+      if (stand.open) {
+        // It nods and leans with the body, and is gone when the camera stands in the car.
+        cabin.careful()
+        cabin.root.rotation.set(stand.pitch, 0, stand.roll)
+        cabin.root.visible = stand.id >= 0
+      }
       stand.grounded = this.body.clearance < 0.135 && this.body.hang < 0.065
     },
   }

@@ -2,6 +2,7 @@ import { peopleStride, legOf } from './peopleStride.js'
 import { peopleMaterial } from './peopleMaterial.js'
 import { PersonBody, figure, summerBody } from './peopleBody.js'
 import { heroMotion } from './heroMotion.js'
+import { heroSeat } from './heroSeat.js'
 import { greetingRig } from './greeting.js'
 import { aimRig } from './pose.js'
 import * as T from 'three'
@@ -42,16 +43,10 @@ for (const s of ['_L', '_R']) order.push('UpperArm' + s, 'LowerArm' + s, 'Hand' 
 for (const s of ['_L', '_R']) order.push('UpperLeg' + s, 'LowerLeg' + s, 'Foot' + s)
 const above = { Spine: 'Hips', Chest: 'Spine', Head: 'Chest', UpperArm: 'Chest', LowerArm: 'UpperArm', Hand: 'LowerArm', Fingers: 'Hand', Tips: 'Fingers', UpperLeg: 'Hips', LowerLeg: 'UpperLeg', Foot: 'LowerLeg', Toes: 'Foot' }
 
-export function hero() {
-  const group = new T.Group(),
-    obj = new T.Group()
-  group.add(obj)
-  group.userData.contactShadow = true
-  scene.add(group)
-  const root = new T.Group()
-  root.scale.setScalar(0.969)
-  obj.add(root)
-  const own = figure('hero'),
+// The figure with its joints. The one who walks and the one at the wheel share the
+// shape, the clothes and the face.
+function person(own, skin) {
+  const root = new T.Group(),
     named = {}
   for (const [name, at] of Object.entries(own.joints)) {
     const b = (named[name] = new T.Bone())
@@ -64,17 +59,7 @@ export function hero() {
     if (up) b.position.sub(new T.Vector3().fromArray(own.joints[up]))
     ;(up ? named[up] : root).add(b)
   }
-  const bones = order.map((name) => named[name])
-  const [hips, spine, chest, head] = bones
-  const model = models.aram.scene.getObjectByProperty('isMesh', true)
-  const expression = new T.Vector4(0, 0, 0, 0)
-  const body = new PersonBody(
-    summerBody('hero', model.geometry),
-    peopleMaterial(model.material, {
-      hair: 0x1f1611, top: 0xa3222c, bottom: 0x1f2430, shoes: 0xe2e0da, shirt: 0xe4e2dc, scarf: 0, bag: 0,
-      expression, eye: own.eye, jaw: own.jaw, looseHair: true, coat: { value: new T.Color() }, muffler: { value: new T.Color(0x2c3444) },
-    }),
-  )
+  const body = new PersonBody(summerBody('hero', models.aram.scene.getObjectByProperty('isMesh', true).geometry), skin)
   body.castShadow = body.receiveShadow = true
   body.frustumCulled = false
   // In winter he takes a scarf.
@@ -83,6 +68,26 @@ export function hero() {
   root.add(body)
   root.updateMatrixWorld(true)
   body.bind(new T.Skeleton(Object.values(named)))
+  return { root, named }
+}
+
+export function hero() {
+  const group = new T.Group(),
+    obj = new T.Group()
+  group.add(obj)
+  group.userData.contactShadow = true
+  scene.add(group)
+  const expression = new T.Vector4(0, 0, 0, 0)
+  const own = figure('hero')
+  const skin = peopleMaterial(models.aram.scene.getObjectByProperty('isMesh', true).material, {
+    hair: 0x1f1611, top: 0xa3222c, bottom: 0x1f2430, shoes: 0xe2e0da, shirt: 0xe4e2dc, scarf: 0, bag: 0,
+    expression, eye: own.eye, jaw: own.jaw, looseHair: true, coat: { value: new T.Color() }, muffler: { value: new T.Color(0x2c3444) },
+  })
+  const { root, named } = person(own, skin)
+  root.scale.setScalar(0.969)
+  obj.add(root)
+  const bones = order.map((name) => named[name])
+  const [hips, spine, chest, head] = bones
   // His hair used to be planted at random. The city behind it is laid out with
   // the numbers that follow, so they still have to be drawn.
   for (let i = 0; i < 104 * 5; i++) rnd()
@@ -225,7 +230,13 @@ export function hero() {
     shadow.position.y = slope ? 0.155 : 0.026
   }
   move(0, 0)
+  let driver
   return {
+    atWheel() {
+      // The face shares its material. Never freeze a mid-wave smile or a blink.
+      expression.set(0, 0, 0, 0.095)
+      return (driver ??= heroSeat(person(own, skin)))
+    },
     group,
     obj,
     bones,

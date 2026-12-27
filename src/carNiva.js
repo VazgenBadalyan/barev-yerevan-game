@@ -1,13 +1,14 @@
 // The Niva of niva.js as a car of the fleet: the same panels, lamps and wheels, but
 // drawn together with all the other cars of the street, see carFleet.js. The glass of
-// the fleet shows seats and a driver by itself, so the real ones inside stay away.
+// the fleet shows seats and a driver by itself, so the real ones inside stay away. Only
+// the Niva you drive has them, see nivaCabin.js.
 import * as T from 'three'
 import { nivaAxles, nivaShape } from './niva.js'
 import { kinds } from './carShapes.js'
 import { niva } from './serviceFleet.js'
 
 // Is a point between the seats and the roof?
-const inside = (x, y, z) =>
+export const inside = (x, y, z) =>
   Math.abs(x) < 0.67 && y > 0.49 && y < 1.6 && z < 0.47 - Math.max(0, y - 1.1) * 0.8 && z > -1.42 + Math.max(0, y - 1.2) * 0.35
 const kindOf = {
   paint: (metal, rough, lacquer) => (lacquer > 0.5 ? kinds.paint : kinds.plain),

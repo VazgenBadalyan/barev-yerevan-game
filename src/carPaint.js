@@ -51,6 +51,8 @@ export function carSurface(table) {
            // Where the foils lie: 1 at the front axle, 0 at the rear one, and the height.
            carWrap=vec2((position.z-car2.y)/(car2.x-car2.y),position.y*1.47/max(1.,carOwn.w));
            vec3 carPos=position;
+           // A car with a real cabin has no painted windows: all their corners meet in one point.
+           if(int(tint.a*255.+.5)==2&&(int(carMark.w+.5)/2048)%4==3)carPos=vec3(0.,.8,0.);
            int carWheel=int(part.z*255.+.5);
            if(carWheel>0&&carWheel<5){
              // Roll about the hub, then steer about the leg of the spring.
