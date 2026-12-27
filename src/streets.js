@@ -172,6 +172,8 @@ import {
   avenueHeights,
   baghramyanHouses,
 } from './baghramyanPlan.js'
+import roadRoom from './roadRoom.json' with { type: 'json' }
+import { fitCrossing, makeRoom } from './roadRoom.js'
 import { layout } from './roadMarkings.js'
 import { oldTown, historicStops } from './oldTownPlan.js'
 import { gardenWalk, pond, aragast, bridges } from './gardenPlan.js'
@@ -336,7 +338,7 @@ function addTo(gridMap, s, pts, pad, value) {
 function query(map, x, z, s) {
   return map.get(grid(x, z, s)) || []
 }
-export function makeNetwork(data) {
+export function makeNetwork(data, room = roadRoom) {
   const roofless = []
   const walls = new Map(),
     buildings = new Map(),
@@ -355,10 +357,11 @@ export function makeNetwork(data) {
   // Relative route costs favour avenues over cutting through a residential
   // block. The straight-line heuristic remains a valid lower bound.
   const travel = { A: 1, B: 1.09, C: 1.22, D: 1.34, E: 1.57 }
-  for (const [index, [n, w, one, coords]] of data.roads.entries()) {
+  for (const [index, [n, mapped, one, coords]] of data.roads.entries()) {
+    const made = makeRoom(expand(coords), mapped, room)
     const [en, hy] = data.names[n],
-      pts = expand(coords).map(vertex)
-    const street = { type: 'road', en, hy, pts, w, one, marking: layout(w, one, data.markings?.[index]) }
+      pts = made.pts.map(vertex), w = made.width
+    const street = { type: 'road', en, hy, pts, w, one, marking: layout(w, one, data.markings?.[index], mapped) }
     street.cost = arabkirArea(pts[0]) ? (travel[data.roadClass?.[index]] ?? 1) : 1
     // Underground parking aisles at Freedom Square belong below the promenade.
     // Retain their connectivity for free driving, hide the surface markings.
@@ -411,7 +414,10 @@ export function makeNetwork(data) {
       z = south + v * 0.1
     const item = { kind, x, z, angle: a * 0.01, value }
     if (kind === 'traffic_signals') signals.push(item)
-    if (kind === 'crossing') marked.push(item)
+    if (kind === 'crossing') {
+      if (room) fitCrossing(item, (x, z) => query(roads, x, z, 64))
+      marked.push(item)
+    }
     addTo(fixtures, size, [item], kind === 'crossing' ? 10 : 0, item)
   }
   for (const [u, v, value] of yerazTrees) {
