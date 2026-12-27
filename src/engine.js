@@ -890,14 +890,14 @@ export function solid(x, z, w, d, y = 0, height = 2) {
 // animate its own material. A one-letter plaque needs fewer texels than
 // a bilingual shop fascia, especially at a nearly square aspect ratio.
 const signMaps = new Map()
-export function label(text, bg = '#402825', fg = '#fff0d8', ratio = 6) {
+export function label(text, bg = '#402825', fg = '#fff0d8', ratio = 6, cache = signMaps) {
   const width = Math.min(
     768,
     Math.max(224, Math.ceil(Math.max(ratio * 82, String(text).length * 30) / 32) * 32),
   )
   const height = Math.round(width / ratio)
   const key = JSON.stringify([text, bg, fg, width, height])
-  let map = signMaps.get(key)
+  let map = cache?.get(key)
   if (!map) {
     map = paint(width, height, (c, w, h) => {
       c.fillStyle = bg
@@ -908,7 +908,7 @@ export function label(text, bg = '#402825', fg = '#fff0d8', ratio = 6) {
       c.font = '700 ' + Math.round(h * 0.58) + 'px "Noto Sans Armenian", "Inter Variable", sans-serif'
       c.fillText(text, w * 0.5, h * 0.52, w * 0.93)
     })
-    signMaps.set(key, map)
+    cache?.set(key, map)
   }
   return std(0xffffff, { map, transparent: true, alphaTest: 0.35 })
 }

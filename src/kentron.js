@@ -52,6 +52,7 @@ import { smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
+import { streetBoards } from './landmarks.js'
 import { signalHeads } from './signalHeads.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
@@ -1973,6 +1974,8 @@ export async function centreWorld(pace) {
   let panorama, lastLook=0
   await pace(0.98)
   const retail = shopBatches()
+  // Street names live only as long as the tiles sharing them.
+  const signs = streetBoards(mat.plain, name => label(name, '#163d56', '#fffaea', 6, null), elevation)
   const halos = streetHalos(scene)
   const tiles = new Map(),
     pool = treePool()
@@ -2004,11 +2007,12 @@ export async function centreWorld(pace) {
     )
     shell(buildings, material, roofs, group)
     retail(i, j, group)
+    const releaseSigns = signs(group, streets.boards?.get(i * 2000 + j))
     const lamps = []
     const { wood, heads } = treesAndLights(i, j, group, lamps)
     lightsChanged()
     scene.add(group)
-    tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, remote })
+    tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, remote, releaseSigns })
   }
   setSurfaceBuilder(p=>{
     const missing=nextBlocks(p.x,p.z,size,tiles,0,0,252,true)
@@ -2016,6 +2020,7 @@ export async function centreWorld(pace) {
       create(m.i,m.j,false)
   })
   function dispose(slot) {
+    slot.releaseSigns?.()
     lightsChanged()
     scene.remove(slot.group)
     for (const obj of slot.group.children) {

@@ -15,14 +15,14 @@ const dir = resolve('public/map/city')
 const temp = resolve('work','prepare-squares-'+process.pid)
 const source=sourceCity()
 const net=makeNetwork(source.data)
-const city=splitCity(source,side)
-city.index.starts=startPlaces()
 const {posts,rails,lines,assembly,approaches,...cues}=cityCues(net)
+const city=splitCity(source,side,posts)
+city.index.starts=startPlaces()
 // Keep the downtown landmarks out of the Arabkir startup. Store the original
 // outlines of the pools together with the code that uses them.
 const {pool,lovers,poplavok,stationPool,hallPools,lake}=net
 const water = {pool,lovers,poplavok,stationPool,hallPools,lake}
-const prepare = {outlines:historicOutlines(net.blocks),posts,rails,lines,assembly,approaches,water}
+const prepare = {outlines:historicOutlines(net.blocks),rails,lines,assembly,approaches,water}
 const save = (name,data)=>writeFileSync(resolve(temp,name+'.json'),stringify(data))
 mkdirSync(temp,{recursive:true})
 terrainPages(city, save)

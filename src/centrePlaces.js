@@ -1,5 +1,5 @@
 import { places } from './places.js'
-import { landmarks } from './landmarks.js'
+import { operaHouse } from './opera.js'
 import { buildKentronWorks } from './kentronWorks.js'
 import { squareBuildings } from './republicBuildings.js'
 import { squareWater } from './squareWater.js'
@@ -14,7 +14,7 @@ import { ornaments } from './squareGround.js'
 
 export async function buildCentre(pace) {
   const updatePlaces = await places((part) => pace(part * 0.8))
-  landmarks()
+  operaHouse()
   await pace(0.80)
   buildKentronWorks()
   await pace(0.82)

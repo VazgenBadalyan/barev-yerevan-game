@@ -62,7 +62,7 @@ export function joinSquares(index, pages, squares, omitted) {
   const parkIndex = new Map((byKind.parks || []).map(([id], i) => [id, i]))
   data.gardens = index.gardens.flatMap(([id, name, hy, park, points]) =>
     parkIndex.has(park) ? [[id, name, hy, parkIndex.get(park), points]] : [])
-  return { data, boxes: items('boxes'), posts: items('posts'), surfaces: items('surfaces') }
+  return { data, boxes: items('boxes'), posts: items('posts'), surfaces: items('surfaces'), boards: items('boards') }
 }
 
 // The source wall file uses column deltas over the whole map. Decode it just

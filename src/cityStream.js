@@ -8,7 +8,7 @@ import { inCentre } from './sites.js'
 import { joinSquares, squareAt, squareFiles, wallColumns, nearBounds } from './citySquares.js'
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
-import { networkSteps, streets, useStreets } from './streets.js'
+import { networkSteps, size, streets, useStreets } from './streets.js'
 import { carWalls, useCarWalls } from './carWalls.js'
 
 const decode=new TextDecoder()
@@ -63,7 +63,7 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
       omitted.push(box)
     }
   }
-  const {data,boxes,posts,surfaces} = joinSquares(index,files,active,skipped)
+  const {data,boxes,posts,surfaces,boards} = joinSquares(index,files,active,skipped)
   const activate=stageTerrain(active.map(key=>files.get(key)?.ground))
   data.surfaces = surfaces
   const resident = new Set(active)
@@ -101,6 +101,13 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   net.covered = (x,z,r) => !omitted.some(box=>nearBounds(box,x,z,r))
   net.resident = (x,z) => contains(x,z) && net.covered(x,z,103)
   net.activeSquares = active
+  net.boards = new Map()
+  for (const row of boards) {
+    const [,,x,z] = row
+    const tile = Math.floor(x/size)*2000 + Math.floor(z/size)
+    if (!net.boards.has(tile)) net.boards.set(tile, [])
+    net.boards.get(tile).push(row)
+  }
   net.officialNames = [...data.names, ...data.streetBook, ...index.gardens.map(([,en,hy])=>[en,hy])]
   for (const part of ['blocks','profiles','supplements','details','layouts','roads','paths','parks','markings','roadClass','surfaces']) delete data[part]
   if (cues.water) {
