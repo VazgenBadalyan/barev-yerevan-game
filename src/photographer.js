@@ -81,34 +81,52 @@ const artistSurface = `
   diffuseColor.rgb+=.018*vec3(.97,.63,.42)*crown;
 `
 
-// Only the photographer loses the old head. The shared scan and the skin
-// weights around the shoulders and wrists stay intact for every other actor.
+const SKIN = 0, HEAD = [4, 5, 6]
+// Somebody with a head of their own loses the one of the figure: its hair, eyes and mouth, the
+// neck and the skin under an open collar. Clothes, hands and shoes stay as they are.
 export function cameraTorso(source) {
   const geometry = source.clone()
-  const p = geometry.attributes.position
-  const faces = []
-  const index = source.index.array
-  const collar = (i) => p.getY(i) - 0.606 - 0.021 * T.MathUtils.smoothstep(-p.getZ(i), 0.03, 0.11)
+  const { position: p, _zone: zone } = geometry.attributes
+  const faces = [], index = source.index.array
+  // A figure that does not say what is skin and what is cloth is cut at the neck.
+  const goes = (c) => zone
+    ? HEAD.includes(zone.getX(c)) || (zone.getX(c) === SKIN && p.getY(c) > 0.3)
+    : p.getY(c) > 0.606
   for (let i = 0; i < index.length; i += 3) {
-    const a = index[i],
-      b = index[i + 1],
-      c = index[i + 2]
-    if (Math.min(collar(a), collar(b), collar(c)) < 0) faces.push(a, b, c)
-  }
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i)
-    if (y <= 0.565) continue
-    const taper = T.MathUtils.smoothstep(y, 0.565, 0.634)
-    p.setXYZ(
-      i,
-      p.getX(i) * (1 - 0.85 * taper),
-      Math.min(y, 0.612),
-      -0.021 + (p.getZ(i) + 0.021) * (1 - 0.8 * taper),
-    )
+    const t = [index[i], index[i + 1], index[i + 2]]
+    if (!t.some(goes)) faces.push(...t)
   }
   geometry.setIndex(faces)
   return geometry
 }
+// The neck of a portrait head is a short tube. It goes on down into the collar and gets
+// wider there, most of all to the front, where the collar is open. In millimetres.
+export function longNeck(geometry) {
+  const p = geometry.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const down = T.MathUtils.clamp((-p.getY(i) - 100) / 38, 0, 1)
+    if (!down) continue
+    const flare = down ** 1.4, z = p.getZ(i)
+    p.setXYZ(i, p.getX(i) * (1 + flare), p.getY(i) - 110 * down, z + 72 * flare * T.MathUtils.smoothstep(z, -168, -106))
+  }
+  return geometry
+}
+// Clothes in given colours, and hands in the colour of the portrait.
+const garments = { top: 1, bottom: 2, shoes: 3, shirt: 6 }
+export function wear(body, colours, skin, name) {
+  const { material } = body, before = material.onBeforeCompile
+  for (const [part, i] of Object.entries(garments)) if (colours[part] !== undefined) material.userData.dyes.value[i].set(colours[part])
+  material.customProgramCacheKey = () => name
+  material.onBeforeCompile = function (s, renderer) {
+    before.call(this, s, renderer)
+    s.uniforms.portraitSkin = { value: new T.Vector3(...skin) }
+    s.fragmentShader = 'uniform vec3 portraitSkin;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      if (sort < .5) before = portraitSkin * clamp(.45 + 1.5 * dot(before, vec3(.3, .59, .11)), .62, 1.16);`)
+  }
+  material.needsUpdate = true
+}
+
 
 export function coarsePortrait(index) {
   const outer = []
@@ -161,6 +179,7 @@ export function fitPhotographer(rig, url, whenHere = (use) => use()) {
         z - 4.3 * tip - 2.5 * lower + 7 * neck,
       )
     }
+    longNeck(close)
     // The source has four subdivided quads per original face. Recover
     // each parent quad for gameplay. Both levels share the vertex buffers.
     const street = new T.BufferGeometry()
@@ -184,83 +203,25 @@ export function fitPhotographer(rig, url, whenHere = (use) => use()) {
   portrait.colorSpace = T.SRGBColorSpace
 }
 
-// Keep the scan's folds, hands and shoes. Use the same shirt on the
-// contributor build where the portrait is optional.
+// White linen with an open collar, on every build, also where the portrait is missing.
 function linen(rig, body) {
-  const shirt = body.material
-  const original = shirt.onBeforeCompile
-  shirt.customProgramCacheKey = () => 'pavel-linen'
-  shirt.onBeforeCompile = function (s, renderer) {
-    original.call(this, s, renderer)
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <color_fragment>',
-      `
-      #include <color_fragment>
-      if(rest.y<.624 && rest.y>-.856){
-        float y=rest.y, u=abs(rest.x);
-        float armZone=smoothstep(.195,.242,u);
-        float hands=armZone*(1.-smoothstep(-.04,-.027,y));
-        float top=max(smoothstep(-.056,-.044,y),armZone);
-        float grainFade=1.-smoothstep(1.6,4.0,length(vViewPosition));
-        float weave=1.+grainFade*.024*(sin(y*1040.)+sin(rest.x*1120.+rest.z*683.));
-        float shade=mix(.66+.57*sqrt(max(0.,natural.r)),.63+min(.48,6.1*natural.b),top);
-        float side=sin(47.*rest.x+32.*rest.z+5.*sin(y*21.));
-        float crease=1.+.06*side-.124*pow(.5+.5*sin(79.*rest.x+2.*sin(y*33.)+rest.z*23.),5.);
-        vec3 fabric=mix(vec3(.77,.714,.599),vec3(.997,.973,.884),top);
-        fabric*=clamp(shade,.72,1.08)*crease*weave;
-        if(y>.01 && rest.z>.048) {
-          float seam=abs(u-.012);
-          fabric*=1.-.24*(1.-smoothstep(.0006,.0022,seam));
-          float pocket=max(abs(rest.x-.1)-.057,abs(y-.371)-.061);
-          fabric*=1.-.19*(1.-smoothstep(.0007,.0026,abs(pocket)));
-          if(pocket<0.)fabric*=1.044;
-        }
-        // The cut collar tapers into the neck in local mesh space.
-        // A flat depth cutoff here leaves a white band across the throat.
-        float gap=clamp(.51*(y-.425),0.,.077);
-        float opening=smoothstep(.42,.43,y)*smoothstep(-.004,.004,gap-u);
-        opening*=smoothstep(-.06,.032,rest.z+.095*smoothstep(.53,.607,y));
-        float shadow=.84+.18*smoothstep(.43,.56,y)-.18*smoothstep(.55,.635,y);
-        float skinNoise=fract(sin(dot(floor(rest.xy*872.),vec2(81.1,37.6)))*1811.7);
-        fabric=mix(fabric,vec3(.49,.242,.137)*shadow*(.94+.12*skinNoise),opening);
-        diffuseColor.rgb=mix(fabric,diffuseColor.rgb,max(hands,1.-smoothstep(-.856,-.82,y)));
-      }
-    `,
-    )
-  }
-  shirt.needsUpdate = true
-  const cloth = detailBatch(rig.bones.Chest, 'Pavel · linen collar, chain and glasses')
-  const warm = 0xfff8e9
-  // Each side folds back from the neck, with the collar points resting
-  // on the shirt front. Coordinates are relative to the chest joint.
-  for (const k of [-1, 1]) {
-    const a = [k * 0.014, 0.087, 0.152],
-      b = [k * 0.085, 0.131, 0.149],
-      c = [k * 0.069, 0.263, 0.087],
-      d = [k * 0.145, 0.155, 0.136],
-      e = [k * 0.099, 0.243, 0.006],
-      f = [k * 0.086, 0.19, 0.137]
-    cloth.triangle(a, b, c, 0xe0d8c6)
-    cloth.triangle(d, c, f, warm)
-    cloth.triangle(c, b, f, 0xfffaec)
-    cloth.triangle(f, b, d, 0xf7efe1)
-    cloth.triangle(d, e, c, 0xf4ebdf)
+  wear(body, { top: 0xfffaf0, bottom: 0xf0e6d2, shoes: 0x5a3a26, shirt: 0xfffaf0 }, [0.52, 0.272, 0.158], 'pavel-linen')
+  const cloth = detailBatch(rig.bones.Chest, 'Pavel · chain and glasses')
+  // Coordinates are relative to the chest joint. The chain lies on the skin.
+  for (const k of [-1, 1])
     cloth.tube(
       [
-        [k * 0.064, 0.224, 0.085],
-        [k * 0.052, 0.188, 0.114],
-        [k * 0.03, 0.132, 0.139],
-        [0.003, 0.055, 0.153],
+        [k * 0.055, 0.222, 0.062],
+        [k * 0.043, 0.19, 0.082],
+        [k * 0.021, 0.157, 0.088],
+        [0, 0.143, 0.091],
       ],
       0.00165,
       0xd3ac63,
     )
-  }
-  for (const y of [-0.24, -0.152, -0.064, 0.024])
-    cloth.ellipsoid(0, y, 0.17 - 0.044 * (y + 0.22), 0.006, 0.006, 0.003, warm)
   for (const [x, y, z] of [
-    [0.006, 0.018, 0.173],
-    [0.016, -0.05, 0.186],
+    [0.006, 0.068, 0.168],
+    [0.016, 0, 0.179],
   ]) {
     cloth.ellipsoid(x, y, z, 0.025, 0.033, 0.007, 0x171316)
     cloth.ellipsoid(x, y, z + 0.003, 0.022, 0.028, 0.006, 0x443731)
@@ -268,34 +229,30 @@ function linen(rig, body) {
   }
   cloth.tube(
     [
-      [-0.014, 0.04, 0.146],
-      [-0.014, 0.047, 0.175],
-      [0.004, 0.042, 0.177],
-      [0.014, -0.06, 0.185],
+      [-0.014, 0.09, 0.141],
+      [-0.014, 0.097, 0.17],
+      [0.004, 0.092, 0.172],
+      [0.014, -0.01, 0.18],
     ],
     0.0033,
     0x19161a,
   )
   cloth.finish()
   const watch = detailBatch(rig.bones.LowerArm_L, 'Pavel · watch')
-  watch.ellipsoid(0.025, -0.247, 0.046, 0.045, 0.04, 0.049, 0xe9ded0)
-  const band = []
-  for (let i = 0; i <= 18; i++)
-    band.push([
-      0.026 + 0.048 * Math.cos((i * Math.PI) / 9),
-      -0.25,
-      0.045 + 0.054 * Math.sin((i * Math.PI) / 9),
-    ])
-  watch.tube(band, 0.009, 0x493129)
-  watch.ellipsoid(0.072, -0.249, 0.065, 0.009, 0.024, 0.023, 0xd4ab61)
-  watch.ellipsoid(0.079, -0.249, 0.066, 0.004, 0.019, 0.019, 0xfff2d8)
+  // Over the end of the sleeve.
+  const at = [0.038, -0.27, 0.044], wide = 0.041, deep = 0.053, band = []
+  for (let i = 0; i <= 18; i++) band.push([at[0] + wide * Math.cos((i * Math.PI) / 9), at[1], at[2] + deep * Math.sin((i * Math.PI) / 9)])
+  watch.tube(band, 0.0065, 0x493129)
+  const x = at[0] + wide
+  watch.ellipsoid(x, at[1], at[2], 0.009, 0.023, 0.023, 0xd4ab61)
+  watch.ellipsoid(x + 0.006, at[1], at[2], 0.005, 0.019, 0.019, 0xfff2d8)
   watch.tube(
     [
-      [0.083, -0.237, 0.066],
-      [0.083, -0.249, 0.066],
-      [0.083, -0.254, 0.079],
+      [x + 0.0115, at[1] + 0.012, at[2]],
+      [x + 0.0115, at[1], at[2]],
+      [x + 0.011, at[1] - 0.005, at[2] + 0.012],
     ],
-    0.0016,
+    0.0014,
     0x4b4032,
   )
   watch.finish()

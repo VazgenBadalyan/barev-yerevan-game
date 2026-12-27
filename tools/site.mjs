@@ -11,6 +11,7 @@ import { cardPages } from './card-pages.mjs'
 import { languages } from './languages.mjs'
 import { lighterModel, modelPictures } from './lighter-model.mjs'
 import { countingSettings } from './counting.mjs'
+import { checkPortraits, supplied } from './portraits.mjs'
 const dir = 'release/site/'
 const read = file => readFileSync(file, 'utf8')
 const put = (name, str) => writeFileSync(dir + name, str)
@@ -26,7 +27,7 @@ const social = address ? '<link rel="canonical" href="' + escape(address) + '"><
 // The independent release defaults to fictional faces, even when development
 // textures are present. Opt in only for a deployment with portrait permissions.
 const portraits = process.env.YEREVAN_APPROVED_PORTRAITS === '1'
-const supplied = ['street-artist.jpg', 'armen.png']
+checkPortraits(portraits, 'dist/textures/')
 let client = 'dist/'
 if (!portraits && supplied.some(name => existsSync('dist/textures/' + name))) {
   const { build } = await import('vite')
