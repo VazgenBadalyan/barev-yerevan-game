@@ -1,0 +1,26 @@
+// Check in anchors on the two different carriageways. Routing via Barekamutyun
+// prevents a shorter detour through Saralanj. Use this same line for load tests.
+import data from '../public/map/kentron.json' with {type:'json'}
+import {makeNetwork} from '../src/streets.js'
+
+export function districtCourse() {
+  const net = makeNetwork(data)
+  const leg = (name,anchors) => {
+    const nodes = anchors.map(([x,z]) => net.nearest(x,z,true))
+    const points = []
+    for(let i=1; i<nodes.length; i++) {
+      const path = net.route(nodes[i-1],nodes[i])
+      if(path.length < 2) throw Error('Disconnected drive through '+name)
+      for(const {x,z} of path) {
+        if(!points.length || Math.hypot(points.at(-1)[0]-x,points.at(-1)[1]-z)>.01)
+          points.push([+x.toFixed(3),+z.toFixed(3)])
+      }
+    }
+    return {name,points}
+  }
+  return [
+    leg('Baghramyan to Komitas', [[-6845.1,2202.5],[-7829.6,1685.8],[-7544.6,1110.1],[-7097.7,869.3]]),
+    leg('Komitas to Baghramyan', [[-7414.7,1027.8],[-7807.6,1222.8],[-7842.1,1686.9],[-6298.4,2337.3]]),
+    leg('Davtashen bridge', [[-7707.1,459.5],[-7906.1,163.1],[-7980,54]]),
+  ]
+}

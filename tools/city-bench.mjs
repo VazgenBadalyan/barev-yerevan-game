@@ -1,0 +1,110 @@
+// Playwright CLI run-code entry. A fresh context per sample keeps caches, visited
+// places and graphics settings independent. Includes the home's cold boot.
+export async function measureCity(page, options) {
+  const { url, phone, course, speed = 34, jumps = 0, shot, preset = 'Sharp' } = options
+  const viewport = phone ? { width: 915, height: 412 } : { width: 1280, height: 720 }
+  const browser = page.context().browser()
+  const context = await browser.newContext({
+    viewport, screen: viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone,
+  })
+  const errors = []
+  try {
+    const game = await context.newPage()
+    game.on('pageerror', e => errors.push(e.message.slice(0,200)))
+    game.on('response', r => {
+      if (r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname])
+    })
+    await game.addInitScript(mode => {
+      performance.setResourceTimingBufferSize(10000)
+      localStorage.setItem('yerevan.graphics',mode)
+      window.lost = false
+      document.addEventListener('webglcontextlost', () => { window.lost = true }, true)
+    }, preset)
+    if (course) {
+      // Drive the recorded centreline at a fixed pace. Only the dev test surface
+      // gets this hook, including on an unmodified historical checkout.
+      await game.route('**/src/game.js*', async route => {
+        const response = await route.fetch()
+        const original = await response.text()
+        const edited = original.replace(/window\.test\s*=\s*\{/, match => match + `
+          tracePose(x,z,angle,speed){
+            car.pos.set(x,streetFloor(x,z) + .008,z)
+            car.group.rotation.set(0,Math.PI-angle,0,'YXZ')
+            alignToRoad(car)
+            rideYaw=yaw=angle
+            hSpeed.set(Math.sin(angle)*speed,0,-Math.cos(angle)*speed)
+            carSpeed=speed
+          },`)
+        await route.fulfill({ response, body: edited })
+      })
+    }
+    await game.goto(url, {waitUntil:'domcontentloaded', timeout:60000})
+    await game.waitForFunction(() => document.querySelector('#loading')?.hidden && document.querySelector('#game')?.width > 300, undefined, {timeout:90000})
+    const record = async () => game.evaluate(() => {
+      const now = performance.now(), t = window.test, gl = document.querySelector('#game').getContext('webgl2')
+      const resources = performance.getEntriesByType('resource')
+      const maps = resources.filter(r => new URL(r.name).pathname.startsWith('/map/'))
+      const sum = list => list.reduce((s,r) => s + r.transferSize,0)
+      let objects = 0, visible = 0
+      const scene = t?.player.group.parent
+      scene?.traverse(() => objects++)
+      scene?.traverseVisible(() => visible++)
+      return {
+        ms: Math.round(now), lost: window.lost || gl.isContextLost(), objects,visible,
+        bytes: sum(resources)+sum(performance.getEntriesByType('navigation')), mapBytes:sum(maps),
+        maps:maps.map(r=>new URL(r.name).pathname), position:t?.state().position,
+        gpu:t && {...t.renderer.info.memory}, programs:t?.renderer.info.programs.length,
+        heap:performance.memory?.usedJSHeapSize, width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
+      }
+    })
+    const start = await record()
+    const wait = n => game.evaluate(async n => {
+      while (n-- > 0) await new Promise(requestAnimationFrame)
+    }, n)
+    await wait(phone ? 60 : 120)
+    const settled = await record()
+    if (shot) await game.screenshot({path:shot})
+    const trips = []
+    if (course) {
+      for (const {name, points} of course) {
+        const frames = await game.evaluate(async ({points,speed})=>{
+          const t=window.test
+          if (!t.tracePose) throw Error('Missing development replay hook')
+          const first=t.streets.nearest(...points[0])
+          t.centreTravel(first)
+          const next=()=>new Promise(requestAnimationFrame)
+          for(let i=0;i<35;i++) await next()
+          const intervals=[]
+          let start=await next(),last=start,dist=0
+          for(let i=1;i<points.length;i++) {
+            const [x,z]=points[i-1], dx=points[i][0]-x,dz=points[i][1]-z
+            const length=Math.hypot(dx,dz)
+            while((last-start)*speed/1000 < dist+length){
+              const u=((last-start)*speed/1000-dist)/length
+              t.tracePose(x+u*dx,z+u*dz,Math.atan2(dx,-dz),speed)
+              const now=await next()
+              intervals.push(+(now-last).toFixed(2))
+              last=now
+            }
+            dist+=length
+          }
+          const sorted=intervals.slice().sort((a,b)=>a-b)
+          return {metres:dist,frames:intervals.length,p95:sorted[Math.ceil(sorted.length*.95)-1],
+            worst:sorted.at(-1),stalls:intervals.filter(x=>x>100).length,intervals}
+        },{points,speed})
+        trips.push({name,...frames,end:await record()})
+      }
+    }
+    const travel = []
+    for(let i=0;i<jumps;i++){
+      for(const key of ['h','g']){
+        await game.keyboard.press(key)
+        await wait(phone ? 75 : 150)
+        travel.push({key,...await record()})
+      }
+    }
+    return {url, phone, preset, browser:browser.version(), start, settled, trips, travel, errors}
+  } finally {
+    await context.close()
+  }
+}
