@@ -881,16 +881,26 @@ export function mesh(g, m, x = 0, y = 0, z = 0, shadows = true, parent = scene) 
   return obj
 }
 export const vegetation = []
-export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = true) {
-  const master = models[trees[type]].scene
-  if (!master.userData.ht) {
-    master.userData.ht = new T.Box3().setFromObject(master).getSize(V()).y
+// A plane tree that stands by itself is drawn in full only from close by. Its
+// shadow follows, and that is most of its cost: every shadow map draws the tree again.
+const planeNear = 24
+function plant(model, h) {
+  if (!model.userData.ht) {
+    model.userData.ht = new T.Box3().setFromObject(model).getSize(V()).y
   }
-  let scale = h / master.userData.ht
-  const inst = master.clone()
+  const inst = model.clone()
+  inst.scale.setScalar(h / model.userData.ht)
+  return inst
+}
+export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = true) {
+  const model = models[trees[type]].scene, small = models[trees[1]].scene
+  let inst = plant(model, h)
+  if (type === 0 && model !== small) {
+    const near = inst
+    inst = new T.LOD().addLevel(near, 0).addLevel(plant(small, h), planeNear, 0.08)
+  }
   inst.position.set(x, y, z)
   inst.rotation.y = angle
-  inst.scale.setScalar(scale)
   inst.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true

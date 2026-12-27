@@ -127,7 +127,7 @@ import * as T from 'three'
 import { scene, textures, mat, models, trees, mesh, phone, std, label, paint, camera, V, vegetation as planted } from './engine.js'
 import { lanterns } from './oldStreet.js'
 import { groundDetail } from './groundDetail.js'
-import { grassCells } from './turf.js'
+import { noteGrass } from './turf.js'
 import { pavingSlabs, shapeSlabs } from './pavingSlabs.js'
 import { treePits } from './treePits.js'
 import { breeze, windShade } from './wind.js'
@@ -820,7 +820,8 @@ function pavement(i, j, items, condition, remote = false, maskOnly = false) {
           c.stroke()
         }
       }
-    tex.userData.grass = grassCells(c.canvas, border)
+    // The one thing kept from a painted tile. Turf waits for it, so it may come late.
+    noteGrass(tex, c.canvas, border)
   })
   if (maskOnly) return tex
   const m = std(0xffffff, { map: tex, normalMap: textures.concrete_pavement_02_n, roughness: 0.94 })

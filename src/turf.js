@@ -23,13 +23,14 @@ const period = 4480
 // still here, note which 3 m cells have any green in them. Paved streets then
 // cost nothing. The shader still tests the exact outline.
 let reader
-export function grassCells(canvas, border) {
+function grassCells(canvas, border) {
   const n = Math.round(size + border * 2)
   reader ??= Object.assign(document.createElement('canvas'), { width: n, height: n })
     .getContext('2d', { willReadFrequently: true })
   reader.drawImage(canvas, 0, 0, n, n)
   return greenCells(reader.getImageData(0, 0, n, n).data, n, border)
 }
+export const noteGrass = (texture, canvas, border) => { texture.userData.grass = grassCells(canvas, border) }
 export function greenCells(data, n, border) {
   const cells = new Uint8Array(grid * grid)
   for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
