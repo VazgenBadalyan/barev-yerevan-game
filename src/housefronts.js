@@ -434,7 +434,8 @@ function materials() {
       if (isCoffeeMenu(i - fascia.length)) drawCoffeeMenu(c, x, y)
     }
   })
-  const retailers = regionalIndex(streets, shopBays)
+  const activeShops = regionalIndex(streets, shopBays)
+  const retailers = { get: id => activeShops().get(id) }
   shared = {
     stone: masonry(),
     signStart,
@@ -677,7 +678,7 @@ export function homes(group, trim) {
       ya = elevation(a.x, a.z),
       yd = elevation(d.x, d.z)
     const step = h / floors
-    const shops = (retailers().get(id) || []).filter(
+    const shops = (retailers.get(id) || []).filter(
       (q) =>
         (q.x0 == null ||
           (Math.round((pts[0].x - east) * 10) === q.x0 && Math.round((pts[0].z - south) * 10) === q.z0)) &&
