@@ -167,7 +167,7 @@ function start(file) {
   }
   const ask = (url) => early(fetch(url).then(async (reply) => (reply.ok ? new Response(await reply.blob()) : reply)))
   // The map comes along with the game.
-  const map = './map/kentron.json'
+  const map = document.currentScript.dataset.city || './map/kentron.json'
   window.cityMap = early(
     steady(async () => {
       const reply = await fetch(map)

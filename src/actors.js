@@ -105,7 +105,8 @@ export function population() {
   const crowd = []
   const { lines, splash, pursue } = splashed()
   function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit) {
-    const body = phone ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
+    const far = streets.spawn && Math.hypot(streets.spawn.x-x,streets.spawn.z-z)>175
+    const body = phone || far ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
     body.pos.copy(point(x, z))
     body.group.rotation.y = heading
     crowd.push({

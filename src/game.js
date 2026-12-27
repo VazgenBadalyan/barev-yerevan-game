@@ -47,6 +47,7 @@ import streetStops from './tumanyanStops.json' with { type: 'json' }
 import { footwayVisit } from './footwayPlan.js'
 import { courtVisit, courtApproach, courtGuide } from './courtAccess.js'
 import { buildingPart } from './cityRecords.js'
+import { komitas } from './komitasPlan.js'
 import { plotVisit } from './plotVisit.js'
 import { atMural, conductor, filmSchool, muralCorner, verneuilViews } from './kingPapPlan.js'
 import { conduct } from './muralMusic.js'
@@ -4088,7 +4089,8 @@ export function game(world, home) {
   else if (arrival === 'sorriso') centreTravel(northDining.find((q) => q.title === 'SORRISO').walk.at(-1))
   else if (arrival === 'park-coffee') centreTravel(waterside.lookout)
   else if (arrival === 'adonts') homeTravel()
-  else if (arrival === 'yeraz-courts') visitSite(yard, 188, 72, -PI / 2)
+  else if (arrival === 'yeraz' || arrival === 'yeraz-courts') visitSite(yard, 188, 72, -PI / 2)
+  else if (arrival === 'komitas') centreTravel(komitas[2].lookout)
   else if (arrival === 'aram-courts') centreTravel(courtStart)
   else if (arrival === 'aram-54') centreTravel(bankStart)
   else if (arrival === 'summer-hall') centreTravel(summerView)

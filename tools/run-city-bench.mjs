@@ -10,7 +10,7 @@ if(!base || !folder || !process.env.PWCLI) throw Error('Set PWCLI and supply the
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
 const course = variant === 'drive' ? (await import('./district-route.mjs')).districtCourse() : undefined
-const starts = variant === 'cold' ? ['square','adonts'] : ['square']
+const starts = variant === 'pilot' ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
   const options={url:new URL('?start='+place,base).href, phone, course, jumps:variant==='jumps'?10:0,

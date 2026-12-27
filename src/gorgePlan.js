@@ -1,6 +1,6 @@
 import { onKievyan, riverRoad } from './kievyanPlan.js'
 import { frame } from './sites.js'
-import grade from './gorgeGrade.json' with { type: 'json' }
+import { grade, gorgeSample } from '#city-terrain'
 
 // Coordinates along the two mapped carriageways. Underneath, Tairov passes
 // through the west opening and the river lane through the eastern span.
@@ -9,23 +9,20 @@ export const slope = frame(-7429.22, 4004.71, -0.813)
 const left = grade.x - 6000,
   north = grade.z + 3000
 const right = left + grade.cell * (grade.width - 1),
-  bottom = north + grade.cell * (grade.rows.length - 1)
+  bottom = north + grade.cell * ((grade.height ?? grade.rows.length) - 1)
 export const inGorge = (x, z, pad = 0) =>
   x + pad >= left && x - pad < right && z + pad >= north && z - pad < bottom
-const sample = (row, i) => (i >= row[0] ? (row[i - row[0] + 1] ?? 0) : 0)
 export function gorgeHeight(x, z, wheel) {
   const a = (x - left) / grade.cell,
     b = (z - north) / grade.cell,
     i = Math.floor(a),
     j = Math.floor(b)
-  const r = grade.rows[j],
-    s = grade.rows[j + 1],
-    u = a - i,
+  const u = a - i,
     v = b - j
-  const p = sample(r, i),
-    q = sample(r, i + 1),
-    t = sample(s, i),
-    h = sample(s, i + 1)
+  const p = gorgeSample(j, i),
+    q = gorgeSample(j, i + 1),
+    t = gorgeSample(j+1, i),
+    h = gorgeSample(j+1, i + 1)
   const start = p + (q - p) * u,
     end = t + (h - t) * u
   if (wheel) {

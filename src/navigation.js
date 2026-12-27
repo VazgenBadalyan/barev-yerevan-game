@@ -44,7 +44,6 @@ import {
 import { addressViews } from './innerHomes.js'
 import aznavourSurvey from './aznavourSurvey.json' with { type: 'json' }
 import { churchName } from './cathedralPlan.js'
-import riverGrade from './gorgeGrade.json' with { type: 'json' }
 import { shore, onVictory, inGorge, araratStep } from './gorgePlan.js'
 import { garden as alley, pools } from './shahumyanPlan.js'
 import { tashirEntrances, galleryWalk } from './tashirPlan.js'
@@ -556,12 +555,15 @@ export function navigation() {
    <div class="actions"><button class="primary" id="go">Set route</button><button id="visit" hidden>Visit on foot</button><button id="jump">Drive here</button><button id="clear">Clear route</button><button id="story">Story &amp; activities</button><button id="back">Resume</button></div>
    <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a id="data" download="kentron.json">Map data</a> · <a id="riverData" href="#" download="gorgeGrade.json">River</a> · <a id="squareData" href="#" download="aznavourSurvey.json">Square</a> · <a id="yardData" href="#" download="noragyughEdges.json">Yards</a> · <a id="ridgeData" href="#" download="norkWalls.json">Nork</a> · <a id="pressData" href="#" download="southernWalls.json">South</a> · ODbL 1.0</footer></article>`
     const get = (id) => panel.querySelector('#' + id)
-    get('data').href = window.bundleFiles?.['map/kentron.json'] || './map/kentron.json'
+    for (const [id,path] of [['data','map/kentron.json'], ['riverData','map/city/river.json']]) {
+      const link = get(id)
+      link.href = './'+path
+      if (window.bundleFiles) link.onclick = () => { link.href = window.bundleFiles[path] }
+    }
     for (const [link, data] of [
       ['yardData', yardData],
       ['ridgeData', ridgeData],
       ['pressData', pressData],
-      ['riverData', riverGrade],
       ['squareData', aznavourSurvey],
     ])
       get(link).onclick = (e) => {

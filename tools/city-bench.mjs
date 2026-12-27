@@ -52,6 +52,7 @@ export async function measureCity(page, options) {
       return {
         time: Date.now(), ms: Math.round(now), lost: window.lost || gl.isContextLost(), objects,visible,
         bytes: sum(resources)+sum(performance.getEntriesByType('navigation')), mapBytes:sum(maps),
+        mapSizes:maps.map(r=>[r.transferSize,r.encodedBodySize,r.decodedBodySize]),
         maps:maps.map(r=>new URL(r.name).pathname), position:t?.state().position,
         blocks:t?.streets?.blocks?.length, roads:t?.streets?.edges?.length,
         squares:t?.streets?.activeSquares,

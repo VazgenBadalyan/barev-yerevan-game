@@ -52,3 +52,18 @@ Run `node --test tests/citySquares.test.js tests/cityRecords.test.js` for a roun
 Run `node tools/road-memory.mjs` with Node 24. Five fresh runs on the two-district graph measured 1.306 MiB median, including 1.186 MiB in typed arrays for 22,993 vertices and 24,910 edges. This excludes temporary decode buffers, which also count towards peak browser memory. Reserve at most **6 MiB of the 40 MiB street-data budget** for the permanent network as it grows. The current road length estimate for twelve districts is about 4.2 times today's. Remeasure and optimize at each addition. No unused allowance is added to the total.
 
 `node tools/test-city-map.mjs http://127.0.0.1:57462/ output/map` exercises the district view, pan, zoom and address search on desktop and touch devices. Check the network log and compare object counts while paused.
+
+## Independent starts and terrain
+
+Run `npm run squares` before invoking Vite directly. Both `npm run dev` and `npm run build` run this automatically. The generated directory is ignored by Git. It contains only the selected size. `?start=square`, `?start=adonts`, `?start=yeraz` and `?start=komitas` give the four fixed arrivals. A valid recovery point takes priority and is consumed only by the game. The initial request is the index. The large legacy map is available for attribution, tests and comparison.
+
+Use `node tools/region-memory.mjs public/map/city` and `node --conditions=regional --expose-gc tools/load-course.mjs public/map/city`. The regional condition selects the same terrain and collision modules as the browser. Node normally selects the full survey for tests and build tools. The first measurement includes the permanent route graph, index, local ground, collision layers and roofs. It reports the import step separately. The second replays the recorded drive at 17 m intervals without rendering. Counts are distinct geometry and roof files, assuming a warm HTTP cache on revisits. Unused bytes count entire gzip files that never intersect the 484 m drawing range, a lower bound. CPU times include local file reads. Check frame stalls separately in the browser.
+
+| Square size | Square | Adonts | Yeraz | Komitas | Drive peak | Files | Rebuilds | Gzip bytes | Unused file bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 576 m | 22.33 | 11.57 | 9.25 | 13.86 | 27.57 | 116 | 68 | 950,349 | 274,207 |
+| 288 m | 17.59 | 8.61 | 8.06 | 11.24 | 23.22 | 302 | 177 | 838,678 | 172,440 |
+
+These are the packaging trial results in MiB, before predictive loading. The first four columns are medians of five processes. Imports added 9.82 MiB. The smaller option saves 112 KB across the drive but more than doubles request count and rebuilds. Use 576 m for the driving trial. Keep the comparison setting for reproducing the experiment. Neither trial had a synchronous replacement over 100 ms. Real drives must also account for rendering, GC and uploads.
+
+Each local terrain slice includes the original measured cells plus a two-cell overlap for seams and suspension. The backdrop uses a sparse grid. Test every survey cell and both sides of each border with `node --test tests/localTerrain.test.js`. The skyline file contains outlines and heights for the extended view from the elevated lookouts and is requested only from those views.

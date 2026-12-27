@@ -44,10 +44,11 @@ const bootstrap = [
      return URL.createObjectURL(new Blob([data],{type:mime}))
   }`,
 ]
-for (const dir of ['models', 'textures', 'basis', 'music', 'voice', 'map', 'map/search']) {
+for (const dir of ['models', 'textures', 'basis', 'music', 'voice', 'map', 'map/search', 'map/city']) {
   for (const name of readdirSync('dist/' + dir)) {
     if (dir === 'models' && /^(man-|woman-|older-man-)/.test(name)) continue
     if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'mission-family.jpg'].includes(name)) continue
+    if (dir === 'map' && name === 'roofs.json') continue
     const mime = types[name.split('.').pop()]
     if (!mime) continue
     const path = dir + '/' + name

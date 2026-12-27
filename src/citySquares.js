@@ -35,6 +35,7 @@ export function joinSquares(index, pages, squares) {
     const page = pages.get(file)
     if (!page) throw Error('Missing city file '+file)
     for (const [kind, rows] of Object.entries(page)) {
+      if (kind === 'ground') continue
       const list = byKind[kind] ??= []
       for (const row of rows) {
         if (row[1] && !row[1].some(id => active.has(id))) continue

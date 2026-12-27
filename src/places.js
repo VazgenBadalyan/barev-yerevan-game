@@ -1,7 +1,7 @@
 import { climbRails, signApproaches } from './cityCues.js'
 import { venuePrep } from './venuePrep.js'
 import { renderer, camera, phone } from './engine.js'
-import { whenNear } from './whenNear.js'
+import { buildPlace as build } from './buildPlace.js'
 import { nalbandyanDetails } from './nalbandyanDetails.js'
 import { makeMyHotel } from './myHotel.js'
 import { island } from './sakharovPlan.js'
@@ -10,7 +10,6 @@ import { albaHotel } from './albaHotel.js'
 import { hillside } from './demirchyan.js'
 import { lane18 } from './isahakyanPlan.js'
 import { backOfEighteen } from './isahakyanCourt.js'
-import { makeDavtashen } from './davtashenBridge.js'
 import { makeKievyan } from './kievyanBridge.js'
 import { squareArt as aznavourArt } from './aznavourArt.js'
 import { zodiacGarden } from './zodiac.js'
@@ -54,38 +53,6 @@ import {
   withSeed,
 } from './engine.js'
 import { Stone, masonry } from './stonework.js'
-
-// Republic Square, where everybody arrives. Further than this from it, a phone
-// waits with a place until the player comes near.
-const arrivalPoint = { x: east - 207, z: south + 815 },
-  atHand = 450
-
-function build(site, name, draw, datum) {
-  const { x, z } = site.origin,
-    h = datum ?? elevation(x, z)
-  const o = new T.Group()
-  o.name = name
-  o.position.set(x, h, z)
-  o.rotation.y = -site.angle
-  const fill = () => {
-    flush()
-    const start = scene.children.length,
-      n = obstacles.length
-    withSeed(625, draw)
-    flush()
-    const parts = scene.children.slice(start)
-    if (parts.length) o.add(...parts)
-    const walls = obstacles.splice(n)
-    for (const w of walls) w.top += h
-    streets.registerSite(site, walls)
-  }
-  // Part of another place, which puts it where it belongs afterwards.
-  const loose = !x && !z
-  if (phone && !loose && Math.hypot(x - arrivalPoint.x, z - arrivalPoint.z) > atHand) whenNear(o, fill)
-  else fill()
-  scene.add(o)
-  return o
-}
 
 function terrace() {
   const m = fabrics()
@@ -325,7 +292,6 @@ export async function places(pace) {
   const ravine = victoryBridge(build)
   const greatBridge = makeKievyan(build)
   await pace(0.08)
-  const northBridge = makeDavtashen(build)
   const squareArt = operaSculptures(build)
   await pace(0.12)
   const historicParks = gardenSites(build)
@@ -419,7 +385,6 @@ export async function places(pace) {
     updateGardens(p, t)
     ravine(p, t)
     greatBridge(p, t)
-    northBridge(p)
     squareArt(p)
     historicParks(p, t)
     station(p, t)

@@ -17,7 +17,7 @@ import { hillWalk } from './cascadePlots.js'
 import { placeEntries } from './entrances.js'
 import { loadBasin } from './basin.js'
 import { missing, steady } from './steady.js'
-import surfaces from './hardscape.json' with { type: 'json' }
+import { hardscape } from '#city-obstacles'
 import { ringStops, horse, poet, horseWalls, poetWalls, messierGarden, terraceWalls, abovyanCourt, abovyanWalls } from './ringPlan.js'
 import { charentsStops, nuryan, nuryanWalls, roses, roseWalls } from './charentsPlan.js'
 import { mansion, mansionWalls, hanraHeights, hanraStops, yardWalls, yard76 } from './hanraPlan.js'
@@ -260,6 +260,7 @@ function addTo(gridMap, s, pts, pad, value) {
     minZ = Math.min(minZ, z)
     maxZ = Math.max(maxZ, z)
   }
+  if (gridMap.overlaps && !gridMap.overlaps(minX-pad,minZ-pad,maxX+pad,maxZ+pad)) return
   for (let i = Math.floor((minX - pad) / s); i <= Math.floor((maxX + pad) / s); i++)
     for (let j = Math.floor((minZ - pad) / s); j <= Math.floor((maxZ + pad) / s); j++) {
       const key = gridKey(i, j)
@@ -339,6 +340,8 @@ export function makeNetwork(data) {
   })
   const signals = [],
     fixtures = new Map()
+  if (data.overlaps) for (const grid of [walls, buildings, ceilings, features, fixtures])
+    grid.overlaps = data.overlaps
   for (const [kind, u, v, a, value] of data.fixtures || []) {
     const x = east + u * 0.1,
       z = south + v * 0.1
@@ -350,7 +353,7 @@ export function makeNetwork(data) {
     const { x, z } = yard.world(u, v)
     addTo(fixtures, size, [{ x, z }], 0, { kind: 'tree', x, z, angle: 0, value, garden: true })
   }
-  for (const [kind, ...coords] of surfaces) {
+  for (const [kind, ...coords] of data.surfaces ?? hardscape) {
     const rings = coords.map(expand),
       pts = rings[0]
     addTo(features, size, pts, 3, { type: 'surface', kind, pts, rings })
@@ -843,6 +846,7 @@ export function makeNetwork(data) {
       nz = (p.sign * (d.x - a.x)) / w
     if (!p.pin) p.gate = { x, z, nx, nz }
     const kerb = nearest(x, z)
+    if (!kerb) continue
     const gap = kerb.d - kerb.edge.street.w / 2
     if (gap < 2.46 || gap > 15 || (kerb.x - x) * nx + (kerb.z - z) * nz < kerb.d * 0.66) continue
     const pts = [
@@ -1037,6 +1041,10 @@ export function makeNetwork(data) {
   }
 }
 export let streets
+export function useStreets(network) {
+  streets = network
+  loadBasin(network.pool)
+}
 // The roofs far from the first square. They come when the city already stands, and
 // nobody has to wait for them: what is out of sight gets built after they are here.
 // A file can also hang. After a while the houses are built with plainer roofs, and get

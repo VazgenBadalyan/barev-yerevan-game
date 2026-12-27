@@ -1,0 +1,71 @@
+// node --conditions=regional --expose-gc tools/load-course.mjs path/to/map/city
+// Replay only the fetching, decoding and indexing part of a recorded drive.
+// No browser, rendering or emulated latency. The timing is synchronous CPU
+// time per replacement, i.e. an upper bound on a main-thread stall.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { execFileSync } from 'node:child_process'
+import { areaAt,nearCentre } from '../src/region.js'
+import { squareFiles } from '../src/citySquares.js'
+import { prepareRegion } from '../src/cityStream.js'
+import { routeGraph } from '../src/routeGraph.js'
+
+if (!global.gc || !process.execArgv.includes('--conditions=regional')) throw Error('Use --conditions=regional --expose-gc')
+const root=resolve(process.argv[2])
+const read=name=>readFileSync(resolve(root,name+'.json'))
+const parse=name=>JSON.parse(read(name))
+const samples=[]
+const course=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',
+  "import {districtCourse} from './tools/district-route.mjs';console.log(JSON.stringify(districtCourse()))"]))
+for(const {name,points} of course) {
+  for(let i=1;i<points.length;i++) {
+    const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
+    const n=Math.ceil(Math.hypot(dx,dz)/17)
+    for(let k=0;k<n;k++) samples.push({x:x+dx*k/n,z:z+dz*k/n,name})
+  }
+  samples.push({x:points.at(-1)[0],z:points.at(-1)[1],name})
+}
+function measure() {
+  for(let i=0;i<3;i++)global.gc()
+  const {arrayBuffers,heapUsed}=process.memoryUsage()
+  return (heapUsed+arrayBuffers)/1048576
+}
+const base=measure()
+const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
+const used=new Set(),asked=new Set(),results=[]
+let previous,live,bytes=0
+function build(row,active) {
+  const files=squareFiles(index,active)
+  const batch=new Map(files.map(f=>[f,parse(f)]))
+  const cues=nearCentre(row.x,row.z)?{...shared,...parse('centre')}:shared
+  const region=prepareRegion(index,batch,active,graph,cues,row)
+  region.net.addRoofs(Object.assign({},...region.roofs.map(parse)))
+  for(const file of files.concat(region.roofs)) asked.add(file)
+  return region
+}
+for(const row of samples) {
+  const {x,z}=row,active=areaAt(index,x,z)
+  for(const file of squareFiles(index,areaAt(index,x,z,484))) {
+    used.add(file)
+    used.add(file+'-roofs')
+  }
+  const id=active.join('/')+nearCentre(x,z)
+  if(id===previous)continue
+  previous=id
+  const then=performance.now()
+  live=build(row,active)
+  const ms=performance.now()-then
+  const mib=measure()-base
+  results.push({...row,ms,mib,blocks:live.net.blocks.length,files:asked.size})
+}
+let unused=0
+for(const file of asked) {
+  const size=gzipSync(read(file)).length
+  bytes+=size
+  if(!used.has(file)) unused+=size
+}
+const frames=results.map(q=>q.ms).sort((a,b)=>a-b)
+console.log(JSON.stringify({side:index.side,requests:asked.size,bytes,unused,
+  peak:Math.max(...results.map(q=>q.mib)),loads:results.length,
+  p95:frames[Math.ceil(.95*frames.length)-1],worst:frames.at(-1),over100:frames.filter(t=>t>100).length,results}))

@@ -1,4 +1,4 @@
-import data from './carWalls.json' with { type: 'json' }
+import { allWalls } from '#city-obstacles'
 
 // Things only a car can hit: benches, parapets, flower beds, columns, steps. Buildings and
 // fences are in streets.js, and stop people and cars alike. What is drawn there and what is
@@ -67,4 +67,7 @@ export function carWalls({ boxes, posts }) {
   contact.standsIn = (x, z, r, y) => (cells.get(cell(x, z)) || []).some((o) => inTheWay(o, y) && deep(o, x, z, r))
   return contact
 }
-export const carWall = carWalls(data)
+export let carWall = allWalls && carWalls(allWalls)
+export function useCarWalls(next) {
+  carWall = next
+}

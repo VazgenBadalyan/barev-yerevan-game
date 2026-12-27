@@ -68,7 +68,7 @@ function entrance() {
 }
 export function connectedDistricts() {
   return withSeed(6037, () => {
-    const stairs = placeDistrict(hill, () => {
+    const makeStairs = () => placeDistrict(hill, () => {
       const start = jetCount()
       garden(true)
       cascade(true)
@@ -90,7 +90,7 @@ export function connectedDistricts() {
     })
     // The houses of Yeraz go up one at a time as the player comes near, the
     // closest first. Nothing is added to the opening at Republic Square.
-    const adonts = placeDistrict(yard, () => {
+    const makeAdonts = () => placeDistrict(yard, () => {
       entrance()
       frontages(yard)
       westGardens()
@@ -98,7 +98,15 @@ export function connectedDistricts() {
     const waiting = houses.map((q) => [yard.world(q.x, q.z), () => buildHouse(q)])
     waiting.push([yard.world(600, -20), buildSite], [yard.world(430, -10), eastGardens], [yard.world(750, -170), yerazPark])
     const standing = []
+    const north = yard.world(208,52)
+    let stairs, adonts
+    const activate = p => {
+      if (!stairs && Math.hypot(p.x-hill.origin.x, p.z-hill.origin.z)<875) stairs = withSeed(6037, makeStairs)
+      if (!adonts && Math.hypot(p.x-north.x, p.z-north.z)<780) adonts = withSeed(6037, makeAdonts)
+    }
+    activate(streets.spawn ?? hill.origin)
     return (p, t) => {
+      activate(p)
       let next = -1,
         nearest = 640
       waiting.forEach(([c], i) => {
@@ -110,8 +118,8 @@ export function connectedDistricts() {
         standing.push(placeDistrict(yard, build, c, 640))
       }
       for (const show of standing) show(p, t)
-      stairs(p, t)
-      adonts(p, t)
+      stairs?.(p, t)
+      adonts?.(p, t)
     }
   })
 }

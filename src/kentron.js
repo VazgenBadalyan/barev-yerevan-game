@@ -1,3 +1,6 @@
+import { farCity } from './farCity.js'
+import { buildPlace } from './buildPlace.js'
+import { makeDavtashen } from './davtashenBridge.js'
 import { lanePlanting } from './moskovyanLane.js'
 import isakovTrees from './isakovTrees.json' with { type: 'json' }
 import avenueTrees from './avenueTrees.json' with { type: 'json' }
@@ -82,7 +85,6 @@ import noragyughTrees from './noragyughTrees.json' with { type: 'json' }
 import { metronomeId, upperSites, upperPlazas } from './upperPlan.js'
 import { court } from './matenadaranPlan.js'
 import { plots } from './baghramyanPlan.js'
-import { gallery } from './tashir.js'
 import { paintLanes } from './roadMarkings.js'
 import { gardenPaving } from './gardens.js'
 import { clearGarden } from './gardenPlan.js'
@@ -93,26 +95,17 @@ import { distantWall, skylineRoof } from './skyline.js'
 import { homes, character } from './housefronts.js'
 import { civicIds, reserve, gardenTrees } from './civicPlan.js'
 import { lavash } from './sites.js'
-import { places } from './places.js'
 import { insidePolygon } from './streets.js'
 import deghatanTrees from './deghatanTrees.json' with { type: 'json' }
 import kondGardens from './kondGardens.json' with { type: 'json' }
 import { elevation, touchesKond, touchesNoragyugh, touchesNork } from './elevation.js'
 import { shopBatches } from './storefronts.js'
 import { yard, inCourt, neighbourCourt, hill, arcadeBlock, onSteps } from './sites.js'
-import { streetArt } from './streetArt.js'
-import { swanLake } from './swanLake.js'
 import { avenueCoords, northBuildings } from './northPlan.js'
-import { northernFacades } from './northBuildings.js'
-import { paveNorth, northCrossings, promenadeStreet, openings } from './northStreet.js'
-import { plazaDetails } from './squareDetails.js'
+import { paveNorth, northCrossings, openings } from './northStreet.js'
 import { evening } from './squareShow.js'
 import { westWing } from './kentronWorksPlan.js'
-import { buildKentronWorks } from './kentronWorks.js'
-import { squareBuildings } from './republicBuildings.js'
-import { ornaments, underlay, plaza } from './squareGround.js'
-import { squareWater } from './squareWater.js'
-import { abovyan } from './abovyan.js'
+import { underlay, plaza } from './squareGround.js'
 import { facades, centre, plazaPoint, abovyanHeights } from './republicPlan.js'
 import * as T from 'three'
 import { scene, textures, mat, models, trees, mesh, std, label, paint, camera, V } from './engine.js'
@@ -123,7 +116,6 @@ import { metroTrees } from './metroFronts.js'
 import { courtBasin, courtPaving, gorgeTrees, pool } from './dzorapiCourt.js'
 import { upperLaneTrees } from './upperLaneFronts.js'
 import wineTrees from './wineTrees.json' with { type: 'json' }
-import { landmarks } from './landmarks.js'
 
 const southTrees = [...noragyughTrees, ...isakovTrees]
 function yardTrees(x, z) {
@@ -1885,6 +1877,7 @@ function lookout(material, roofs) {
   scene.add(vista)
   for (const entry of distant.values()) {
     shell(entry.blocks, material, roofs, entry.group, true)
+    entry.blocks.length=0
     vista.add(entry.group)
   }
   for (const e of streets.edges) {
@@ -1941,9 +1934,11 @@ function lookout(material, roofs) {
   mesh.computeBoundingSphere()
   const matrices = mesh.instanceMatrix.array.slice()
   vista.add(mesh)
-  return (active, tiles) => {
+  const far = farCity(vista,distant)
+  const show = (active, tiles) => {
     vista.visible = active
     if (!active) return
+    far.update(tiles)
     for (const [key, entry] of distant) entry.group.visible = !tiles.has(key)
     for (const entry of proxies) {
       const visible = !tiles.has(entry.key)
@@ -1956,34 +1951,23 @@ function lookout(material, roofs) {
       entry.visible = visible
     }
   }
+  show.dispose = () => {
+    far.dispose()
+    scene.remove(vista)
+    mesh.dispose()
+    for(const {group} of distant.values()) group.traverse(child=>child.geometry?.dispose())
+    material.dispose()
+  }
+  return show
 }
 // pace(part): lets the page breathe, and says how much of the centre stands.
 export async function centreWorld(pace) {
-  const updatePlaces = await places((part) => pace(part * 0.8))
-  landmarks()
-  await pace(0.80)
-  buildKentronWorks()
-  await pace(0.82)
-  const lights = squareBuildings(),
-    water = squareWater(),
-    details = plazaDetails()
-  await pace(0.84)
-  ornaments()
-  await pace(0.86)
-  abovyan()
-  await pace(0.88)
-  const updateDining = northernFacades()
-  await pace(0.90)
-  const updatePlanters = promenadeStreet()
-  const underground = gallery()
-  await pace(0.92)
-  streetArt()
-  await pace(0.94)
-  const { update: lake, water: lakeSurface } = swanLake()
-  await pace(0.96)
+  const northBridge = makeDavtashen(buildPlace)
+  let landmarks
+  if (streets.cues?.water) landmarks = await (await import('./centrePlaces.js')).buildCentre(pace)
   const material = facadeMaterial(),
     roofs = roofCover()
-  let panorama
+  let panorama, lastLook=0
   await pace(0.98)
   const retail = shopBatches()
   const halos = streetHalos(scene)
@@ -2070,20 +2054,18 @@ export async function centreWorld(pace) {
       )
   }
   return (p, t) => {
-    underground(p, t)
-    updatePlanters(p)
-    updateDining(p, t)
-    updatePlaces(p, t, lakeSurface)
-    water(p, t)
-    lake(p, t)
-    const nearbySquare = distance(p, centre) < 430
-    lights(t, p, nearbySquare)
-    if (nearbySquare) details(t)
+    northBridge(p)
+    landmarks?.(p, t)
     const active = inCentre(p.x)
     halos.visible = active
     base.visible = active
     const elevated = active && camera.far > 900
     if (elevated && !panorama && !streets.awaited) panorama = lookout(panoramaMaterial(), roofs)
+    if(elevated) lastLook=t
+    else if(panorama && t-lastLook>20) {
+      panorama.dispose()
+      panorama=null
+    }
     panorama?.(elevated, tiles)
     if (!active && !tiles.size) return
     if (!active) {

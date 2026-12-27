@@ -1,0 +1,38 @@
+import { historicOutlines, farOutlines } from './city-outlines.mjs'
+import { terrainPages } from './terrain-pages.mjs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cityCues } from '../src/cityCues.js'
+import { squareSide } from '../src/citySquares.js'
+import { makeNetwork } from '../src/streets.js'
+import { stringify } from './build-map.mjs'
+import { splitCity, sourceCity, writeCity } from './split-city.mjs'
+
+const side = Number(process.argv[2] || squareSide)
+const dir = resolve('public/map/city')
+const temp = resolve('work','prepare-squares-'+process.pid)
+const source=sourceCity()
+const net=makeNetwork(source.data)
+const city=splitCity(source,side)
+const {posts,rails,lines,assembly,approaches,...cues}=cityCues(net)
+// Keep the downtown landmarks out of the Arabkir startup. Store the original
+// outlines of the pools together with the code that uses them.
+const {pool,lovers,poplavok,stationPool,hallPools,lake}=net
+const water = {pool,lovers,poplavok,stationPool,hallPools,lake}
+const prepare = {outlines:historicOutlines(net.blocks),posts,rails,lines,assembly,approaches,water}
+const save = (name,data)=>writeFileSync(resolve(temp,name+'.json'),stringify(data))
+mkdirSync(temp,{recursive:true})
+terrainPages(city, save)
+save('centre',prepare)
+save('skyline',farOutlines(net.blocks))
+save('shared',cues)
+writeCity(temp,city)
+// A previous build can have a different grid size. Never leave stale pages
+// behind in a release or overwrite a directory that isn't generated here.
+if (existsSync(dir)) {
+  const previous = JSON.parse(readFileSync(resolve(dir,'index.json')))
+  if (!previous.squares || !previous.side) throw Error('Unrecognised city directory')
+  rmSync(dir,{recursive:true})
+}
+renameSync(temp,dir)
+console.log('Prepared',Object.keys(city.index.squares).length,'squares of',side,'m')

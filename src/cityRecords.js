@@ -14,7 +14,7 @@ export function buildingParts(net, id) {
     }
     indexes.set(net.blocks, lookup)
   }
-  return lookup.get(id) || []
+  return lookup.get(id) ?? net.cues?.outlines?.filter(q=>q.id===id) ?? []
 }
 export function buildingPart(net, key, east, south) {
   if (!key) return
@@ -49,5 +49,5 @@ export function plateLabels(blocks) {
 // Preserve drawing order for adjoining special frontages. Only the current
 // region contributes geometry, even if the plan covers several neighbourhoods.
 export function* frontages(net, plans) {
-  for (const block of net.blocks) if (plans.has(block.id)) yield block
+  for (const block of net.cues?.outlines ?? net.blocks) if (plans.has(block.id)) yield block
 }
