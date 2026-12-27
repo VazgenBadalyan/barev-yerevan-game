@@ -194,7 +194,7 @@ export function trafficRoom(v, other, dx, dz, merge, room) {
   const ox = other.edge.nx * other.dir,
     oz = other.edge.nz * other.dir
   const alignment = dx * ox + dz * oz,
-    gap = bumperGap(v.car.service, other.car.service)
+    gap = bumperGap(v.car.service, other.car.service) + (other.ends ? other.nose - 2 : 0)
   if (v.entry && circulating(other.edge)) {
     const x = v.entry.x - q.x,
       z = v.entry.z - q.z

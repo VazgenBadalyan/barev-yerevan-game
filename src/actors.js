@@ -53,11 +53,13 @@ import { pail } from './waterKit.js'
 import { komitasWalks } from './komitasPlan.js'
 import { pavement } from './pavement.js'
 import { sidewalks, localTraffic } from './streetLife.js'
+import { cityBuses } from './cityBuses.js'
 import { east, south, inCentre, streets } from './streets.js'
 import { drenched, splashed } from './splashed.js'
 import { resident, residentWhenSeen } from './residents.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
+import { firstLocal, localCar, yerevanMix } from './yerevanMix.js'
 import { paint, models, mat, scene, mesh, std, V, PI, closeAutos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -781,7 +783,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       o.castShadow = /^(paint|tire|trim_matte|glass)/.test(m.name)
       o.receiveShadow = true
     })
-    if (cab) taxi(detail)
+    if (cab) taxi(detail, i)
     const freePlate = registration(detail, i, plateId)
     rigs.add(() => {
       if (coming || (group.visible && detail.parent === obj)) return false
@@ -805,21 +807,25 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   group.rotation.set(0, angle, 0, 'YXZ')
   if (inCentre(x)) alignToRoad({ pos: group.position, group })
   const shadow = blob(group, 3.8, 6)
-  const name = ['electric GT', 'sedan', 'hatchback', 'electric GT', 'SUV', 'SUV', 'electric GT'][i]
-  const roof = [1.405, 1.51, 1.48, 1.405, 1.78, 1.78, 1.405][i]
+  const local = localCar(i)
+  const name = ['electric GT', 'sedan', 'hatchback', 'electric GT', 'SUV', 'SUV', 'electric GT'][i] ?? local.name
+  const roof = [1.405, 1.51, 1.48, 1.405, 1.78, 1.78, 1.405][i] ?? local.roof
   return {
     obj,
     group,
     modelIndex: i,
     service: service?.kind,
-    lamps: service?.lamps,
+    lamps: service?.lamps ?? local?.lamps,
+    half: local?.half,
+    // How far a long vehicle reaches from its middle, for whoever runs into it.
+    ...(local?.bus && { bus: true, reach: local.half - 1.15, girth: 1.3 }),
     name: service ? service.name : cab ? 'taxi' : name,
     preset: carPreset(i, cab, plateId),
     roof: service?.roof ?? roof,
     shadow,
     axles,
     body: chassis(),
-    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
+    mass: service ? service.mass : local ? local.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
     wheels,
     pos: group.position,
     detail(distanceSquared, smooth = false, player = null) {
@@ -883,20 +889,21 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   }
 }
 export function traffic(crossers) {
-  const fleet = []
+  const fleet = [],
+    everyday = yerevanMix(vehicle)
   for (let i = 0; i < 14; i++) {
     let horiz = i < 6,
       s = i % 2 ? -1 : 1,
       a = horiz ? [11, 102, 162][i >> 1] : [-98, -44, 44, 98][(i - 6) >> 1],
       b = rnd(19, 157)
-    const car = vehicle(
+    const car = everyday(
       [3, 4, 2, 3, 4, 1, 3, 1, 3, 4, 3, 2, 1, 4][i],
       horiz ? rnd(-95, 95) : a + s * 2.33,
       horiz ? a + s * 2.36 : b,
       horiz ? (s * PI) / 2 : s === 1 ? PI : 0,
       pick([0xf7f8f9, 0xd0dae0, 0xeef3fa, 0x2a333f, 0x54787c, 0x1c2231]),
     )
-    if (i % 3 === 1) {
+    if (i % 3 === 1 && car.modelIndex < firstLocal) {
       car.obj.scale.y = 1.13
       for (const axle of car.axles) axle.scale = car.obj.scale.y
     }
@@ -904,7 +911,7 @@ export function traffic(crossers) {
   }
   for (let i = 0; i < 32; i++) {
     const service = trafficModels[i]
-    const car = vehicle(
+    const car = everyday(
       service?.model ?? [4, 1, 6, 2, 1, 3, 5, 1, 2, 1, 4, 6, 1, 2, 1][i % 15],
       -9100 - i * 10,
       6900,
@@ -916,7 +923,9 @@ export function traffic(crossers) {
     car.local = true
     fleet.push({ car, central: true, speed: rnd(5.6, 9) })
   }
-  const follow = localTraffic(fleet, crossers)
+  const follow = localTraffic(fleet, crossers),
+    buses = cityBuses(vehicle)
+  fleet.push(...buses.entries)
   return {
     fleet,
     // Remove the same vehicle from autonomous traffic as soon as the player enters.
@@ -932,6 +941,10 @@ export function traffic(crossers) {
     update(dt, p, active, garage, velocity) {
       if (inCentre(p.x)) streets.signals.time += dt
       for (const entry of fleet) {
+        if (entry.bus) {
+          buses.drive(entry, dt, p, active, garage, fleet)
+          continue
+        }
         const { car, horiz, sign, speed, lane } = entry
         car.group.visible = dist(car.pos, p) < 95
         if (car.hit) {

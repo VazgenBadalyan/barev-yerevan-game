@@ -63,11 +63,12 @@ export function carDeck(v, x, z, margin = 0) {
     dz = z - v.pos.z
   const left = dx * Math.cos(a) - dz * Math.sin(a)
   const front = dx * Math.sin(a) + dz * Math.cos(a)
-  const end = v.name === 'hatchback' ? 2.04 : 2.28
+  if (v.bus) return Math.abs(left) > v.girth + margin || Math.abs(front) > v.half + margin ? -Infinity : v.pos.y + v.roof
+  const end = v.half ?? (v.name === 'hatchback' ? 2.04 : 2.28)
   if (Math.abs(left) > 0.94 + margin || Math.abs(front) > end + margin) return -Infinity
   const roof = v.roof * v.obj.scale.y
   const hood = ease((front - 0.56) / 0.99)
-  const rear = ease((-front - 1.08) / (v.name === 'SUV' ? 1.49 : 0.93))
+  const rear = ease((-front - 1.08) / (v.name === 'SUV' || (v.half && v.roof > 1.52) ? 1.49 : 0.93))
   const height = roof * (1 - hood * 0.42 - rear * 0.34)
   return v.pos.y + (height - front * Math.sin(v.group.rotation.x) + left * Math.sin(v.group.rotation.z))
 }
@@ -77,7 +78,7 @@ function closest(v, point) {
   const dir = carDir(v)
   return v.pos
     .clone()
-    .addScaledVector(dir, clamp((point.x - v.pos.x) * dir.x + (point.z - v.pos.z) * dir.z, -1.32, 1.32))
+    .addScaledVector(dir, clamp((point.x - v.pos.x) * dir.x + (point.z - v.pos.z) * dir.z, -(v.reach ?? 1.32), v.reach ?? 1.32))
 }
 
 export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash) {
@@ -482,9 +483,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           velocity.multiplyScalar(0.94)
         }
         for (const v of cars) {
-          if (v === car || dist(v.pos, at) > 3.32 || Math.abs(Y - v.pos.y) > 1.65) continue
+          if (v === car || dist(v.pos, at) > 3.32 + (v.reach ?? 1.32) - 1.32 || Math.abs(Y - v.pos.y) > 1.65) continue
           const contact = closest(v, at)
-          if (dist(at, contact) >= 1.86) continue
+          if (dist(at, contact) >= (v.girth ?? 0.93) + 0.93) continue
           const normal = contact.clone().sub(at).setY(0).normalize()
           const incoming = fleet.find((entry) => entry.car === v)
           const other =
@@ -496,7 +497,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           }
           if (closing <= 0.08 || v.hit?.time < 0.22) continue
           const impulse = (closing * 1.29 * v.mass) / (car.mass + v.mass)
-          shove(v, normal, clamp((impulse * car.mass) / v.mass, 2.1, 24))
+          // A bus hardly notices.
+          if (!v.bus) shove(v, normal, clamp((impulse * car.mass) / v.mass, 2.1, 24))
           crash(at.clone().addScaledVector(normal, 0.88), closing)
           velocity.addScaledVector(normal, -impulse)
           b.yawRate += clamp((dir.x * normal.z - dir.z * normal.x) * s * impulse * 0.14, -1.45, 1.45)

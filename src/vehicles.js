@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mesh, paint, std, PI, models, autos } from './engine.js'
 import { evening } from './squareShow.js'
+import { firstLocal, localCar, localNames } from './yerevanMix.js'
 import { rearTrim } from './coachwork.js'
 import { trafficModel, trafficGeometry } from './trafficGeometry.js'
 import { useSkylineFinish } from './carFinish.js'
@@ -15,14 +16,17 @@ const tags = [
   [2.321, 0.878, 2.333, 0.57],
   [2.321, 0.878, 2.333, 0.57],
   [2.3, 0.586, 2.334, 0.46],
+  ...localNames.map((_, i) => localCar(firstLocal + i).plate),
 ]
 const backing = new T.BoxGeometry(0.535, 0.115, 0.021)
 const plateGeometry = new T.PlaneGeometry(0.531, 0.111)
 const frameMaterial = new T.MeshStandardMaterial({ color: 0x212225 })
 export function registration(group, i, id, offsets = null) {
-  if (!offsets) group.add(rearTrim(i))
+  if (!offsets && i < firstLocal) group.add(rearTrim(i))
   const letters = ['AM', 'YY', 'TT', 'EV', 'LO', 'OO', 'VA', 'DD', 'GG', 'LU', 'SS', 'MA']
-  const number =
+  // Public transport has yellow plates with four figures.
+  const bus = localCar(i)?.bus
+  const number = bus ? 5000 + ((id * 37) % 990) + ' S' :
     10 +
     ((id * 37 + 9) % 90) +
     ' ' +
@@ -32,7 +36,7 @@ export function registration(group, i, id, offsets = null) {
   const plate = paint(384, 82, (ctx, w, h) => {
     ctx.fillStyle = '#17181a'
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#f6f6ef'
+    ctx.fillStyle = bus ? '#f2b21b' : '#f6f6ef'
     ctx.fillRect(4, 4, w - 8, h - 8)
     ;['#d72021', '#1248a0', '#e7a032'].forEach((c, j) => {
       ctx.fillStyle = c
@@ -44,11 +48,11 @@ export function registration(group, i, id, offsets = null) {
     ctx.font = '700 72px "Barlow Condensed"'
     ctx.save()
     ctx.translate(58, 66)
-    ctx.scale(310 / ctx.measureText(number).width, 1)
+    ctx.scale(Math.min(bus ? 1.3 : 9, 310 / ctx.measureText(number).width), 1)
     ctx.fillText(number, 0, 0)
     ctx.restore()
     ctx.fillStyle = '#808186'
-    for (const x of [169, 265]) {
+    if (!bus) for (const x of [169, 265]) {
       ctx.beginPath()
       ctx.arc(x, 40, 3, 0, Math.PI * 2)
       ctx.fill()
@@ -78,7 +82,11 @@ const taxiBase = new T.BoxGeometry(0.56, 0.045, 0.23)
 const taxiSign = new T.BoxGeometry(0.52, 0.136, 0.185)
 const baseColor = new T.MeshStandardMaterial({ color: 0x181819 })
 let wrap, roofSign
-export function taxi(group) {
+export function taxi(group, i = 1) {
+  // The older saloon has fuller doors than the cars measured from life.
+  const local = localCar(i),
+    top = local ? local.roof - 0.012 : 1.462,
+    flank = local ? '.62' : '.84'
   if (!wrap) {
     wrap = paint(1024, 320, (c, w, h) => {
       c.fillStyle = '#f7f6ef'
@@ -126,6 +134,8 @@ export function taxi(group) {
     if (!o.isMesh || !/^paint/.test(o.material.name)) return
     const body = o.matrixWorld.clone()
     const paintPass = o.material.onBeforeCompile
+    // Cars with other doors need a program of their own.
+    o.material.customProgramCacheKey = () => 'taxi' + flank
     o.material.onBeforeCompile = (shader, renderer) => {
       paintPass.call(o.material, shader, renderer)
       shader.uniforms.body = { value: body }
@@ -142,7 +152,7 @@ export function taxi(group) {
           '#include <map_fragment>',
           `
        #include <map_fragment>
-       if(abs(door.x)>.84 && door.z>-1.04 && door.z<1.06 && door.y>.304 && door.y<.954){
+       if(abs(door.x)>${flank} && door.z>-1.04 && door.z<1.06 && door.y>.304 && door.y<.954){
         vec2 uvDoor=(door.zy+vec2(1.04,-.304))/vec2(2.10,.65);
         if(door.x>0. && uvDoor.x>.48)uvDoor.x=1.48-uvDoor.x;
         diffuseColor.rgb=texture2D(livery,uvDoor).rgb;
@@ -150,8 +160,8 @@ export function taxi(group) {
         )
     }
   })
-  mesh(taxiBase, baseColor, 0, 1.462, -0.14, true, group)
-  mesh(taxiSign, roofSign, 0, 1.548, -0.14, true, group)
+  mesh(taxiBase, baseColor, 0, top, -0.14, true, group)
+  mesh(taxiSign, roofSign, 0, top + 0.086, -0.14, true, group)
 }
 
 // One soft skyline for every window. Its direction follows the eye and
@@ -277,6 +287,6 @@ export function trafficCar(i, color, cab, brake, headlamps) {
     o.receiveShadow = true
     result.add(o)
   }
-  if (cab) taxi(result)
+  if (cab) taxi(result, i)
   return result
 }

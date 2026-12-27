@@ -323,6 +323,7 @@ export function localTraffic(fleet, crossers = []) {
           garage.some((c) => distance(c.pos, pos) < 8) ||
           fleet.some((o) => {
             if (o === v) return false
+            if (o.ends?.some((q) => distance(q.pos, pos) < 8)) return true
             const q = o.car.pos
             if (distance(q, pos) > (seed.queued ? 5.99 : 8)) return false
             return edge !== o.edge || Math.abs((q.x - pos.x) * edge.nz - (q.z - pos.z) * edge.nx) < 2.55
@@ -420,7 +421,7 @@ export function localTraffic(fleet, crossers = []) {
       if (d2 < 2.18 ** 2) return true
       return dx * x + dz * z > 0 && Math.abs(dz * x - dx * z) < 2.22
     }
-    if (garage.some(approaching) || fleet.some((o) => !past.includes(o) && approaching(o.car))) {
+    if (garage.some(approaching) || fleet.some((o) => !past.includes(o) && (approaching(o.car) || o.ends?.some(approaching)))) {
       Object.assign(v, previous)
       v.rolling = 0
       car.update(dt, 0, 0, true)

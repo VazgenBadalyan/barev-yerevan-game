@@ -1,3 +1,5 @@
+import { localIndex, yerevanMix } from './yerevanMix.js'
+import localCars from './localCars.json' with { type: 'json' }
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
@@ -356,12 +358,14 @@ export function game(world, home) {
     headlights = drivingLight(scene),
     lensGlow = trafficLights(scene, cars.fleet, camera),
     keys = new Set()
+  // The first place is beside the Cascade. The only pink off-roader in town parks there.
+  const everyday = yerevanMix(vehicle, 0)
   const garage = [
     vehicle(0, 15.15, 7.32, -PI / 2, 0xb6181b),
-    vehicle(5, -50.28, 35, 0, 0xf4f4ef),
-    vehicle(6, 50.28, 82, PI, 0x92b9cb),
+    everyday(5, -50.28, 35, 0, 0xf4f4ef),
+    everyday(6, 50.28, 82, PI, 0x92b9cb),
     ...districtCars.map(([x, z, k], i) =>
-      vehicle(
+      everyday(
         [6, 5, 0][i % 3],
         x,
         z,
@@ -380,7 +384,7 @@ export function game(world, home) {
     for (const slot of slots) {
       const i = squareCars.length,
         q = bay(slot, row)
-      const parked = vehicle(
+      const parked = everyday(
         [3, 2, 1, 4][i % 4],
         q.x,
         q.z,
@@ -391,8 +395,8 @@ export function game(world, home) {
       squareCars.push(parked)
     }
   }
-  garage.push(...neighborhoodCars(vehicle))
-  const cab = vehicle(1, stands[0].x, stands[0].z, PI - stands[0].yaw, 0xf6f4ef, true)
+  garage.push(...neighborhoodCars(everyday))
+  const cab = everyday(1, stands[0].x, stands[0].z, PI - stands[0].yaw, 0xf6f4ef, true)
   garage.push(cab)
   const reflectionSamples = [cab, ...squareCars.slice(0, 4), ...garage.slice(0, 3)]
   for (const v of reflectionSamples) v.detail(0)
@@ -542,7 +546,7 @@ export function game(world, home) {
     el('money').textContent = '֏ ' + cash.toLocaleString('en-US')
   }
   valet = parkingGuy({
-    vehicle, player, money,
+    vehicle, player, money, cars: localCars, indexOf: localIndex,
     began: () => tally('mission started', { mission: 'parking' }),
     score: (stars) => records.record('parking', stars),
   })
@@ -2656,7 +2660,7 @@ export function game(world, home) {
     let closest = null,
       best = 3.85
     for (const v of contacts.cars) {
-      if (v === taxi.car) continue
+      if (v === taxi.car || v.bus) continue
       const d = dist(v.pos, p)
       if (d >= best || Math.abs(v.pos.y - p.y) > 2.3 || v.body.clearance > 0.37 || !onMap(v.pos.x, v.pos.z))
         continue
@@ -3862,9 +3866,9 @@ export function game(world, home) {
       if (v.group.visible) {
         // Measure from the camera, including distant or elevated photo views.
         const d2 = v === car && driving ? 0 : place.distanceToSquared(v.pos)
-        v.detail(d2, smoothGraphics, v === car && driving ? player : null)
+        v.detail(v.bus ? d2 * 0.35 : d2, smoothGraphics, v === car && driving ? player : null)
       }
-      if (!show || v === roof || target === v.pos || Math.abs(p.y - v.pos.y) >= 3) continue
+      if (!show || v.bus || v === roof || target === v.pos || Math.abs(p.y - v.pos.y) >= 3) continue
       const dx = p.x - v.pos.x,
         dz = p.z - v.pos.z,
         d2 = dx * dx + dz * dz

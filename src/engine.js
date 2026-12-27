@@ -28,6 +28,7 @@ import { daylight, evening } from './squareShow.js'
 import * as T from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
 import './quickGeometry.js'
+import { firstLocal, localNames } from './yerevanMix.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -348,15 +349,16 @@ export const autos = [
   'suv2',
   'suv',
   'electric-gt1',
+  ...localNames.map((name) => 'local-car-' + name + '-far'),
 ]
 // The close view uses full panels and windows even for a parked traffic car.
-export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6]]
+export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6], ...localNames.map((name) => 'local-car-' + name)]
 export const trees = ['plane-tree0', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
 // Nothing here is in the first view on Republic Square. A phone gets it after
 // the city has opened, in the order people come across it.
 const lean = phone && !!window.phoneTextures && !window.bundleFiles
 const late = lean
-  ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'family-sedan1', 'suv', 'electric-gt1', 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
+  ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'family-sedan1', 'suv', 'electric-gt1', ...closeAutos.slice(firstLocal), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
   : []
 const expected = new Map(late.map((name) => [name, []]))
 // Hands over a model: right away, or as soon as it is here.

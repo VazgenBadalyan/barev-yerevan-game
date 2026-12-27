@@ -291,7 +291,7 @@ const presets = [
   ['glglalen', 'papuri', 'kanun', 'eli-eli', 'mayroke'],
 ].map(ids => ids.map(id => songs.findIndex(song => song.id === id)))
 export function carPreset(model, cab, plate) {
-  const choices = cab ? presets[7] : presets[model]
+  const choices = cab ? presets[7] : presets[model % 7]
   return choices[plate % choices.length]
 }
 
