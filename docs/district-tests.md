@@ -127,3 +127,35 @@ The pilot starts at `26adbd9`. The comparison paving revision is `14895fd`. Run 
 | Arabkir pilot | `304bef7` | None. Checked sub-decimetre junctions and roadside signs on the combined map |
 
 Before any release, finish the building checks and test ten round trips on a physical iPhone. Emulation leaves both device memory pressure and Safari reloads unverified. A later release needs separate approval and monitoring of the iPhone crash share before work advances to another district.
+
+### Pilot measurements, 27 December 2026
+
+These are local checkpoints for comparison. Keep the two-district reference open until the accuracy, full-speed route, memory and iPhone checks pass. Measurements use `26adbd9` as the original. Five fresh Chromium contexts per start, Sharp graphics, 1280 × 720 desktop and 915 × 412 touch emulation. Parentheses show the minimum and maximum across runs. Use the original results to evaluate the corresponding routes. A blank denotes a place with no original comparison.
+
+| Start | Old ms | Pilot ms | Old peak MiB | Pilot peak MiB | Pilot settled MiB | JS heap MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop · Square | 3029 (2970–3071) | 2061 (2042–2174) | 3547 (3268–3599) | 3045 (2709–3096) | 3045 | 459 |
+| Desktop · Adonts | 2905 (2895–2942) | 1614 (1568–1614) | 3450 (3357–3473) | 2714 (2685–2788) | 2698 | 228 |
+| Desktop · Yeraz | — | 1559 (1555–1587) | — | 2704 (2687–2775) | 2693 | 227 |
+| Desktop · Komitas | — | 1490 (1487–1494) | — | 2692 (2669–2697) | 2687 | 212 |
+| Touch · Square | 2648 (2577–2661) | 2043 (2004–2095) | 3322 (3301–3328) | 3004 (2997–3043) | 3004 | 290 |
+| Touch · Adonts | 2542 (2486–2566) | 1625 (1618–1664) | 3195 (3153–3202) | 2705 (2699–2706) | 2705 | 187 |
+| Touch · Yeraz | — | 1607 (1591–1611) | — | 2676 (2672–2688) | 2674 | 188 |
+| Touch · Komitas | — | 1563 (1529–1576) | — | 2658 (2656–2662) | 2658 | 230 |
+
+The initial packaged benchmark used `9c3b2d6`. Komitas was rerun at `304bef7` after correcting the Malkhasyants tower. All trials checked the district building download lists. No detailed Kentron buildings or roofs were requested from the three northern starts, and no Arabkir buildings or roofs were requested from the Square. The map and search tests checked that the active 3D scene stayed the same.
+
+On Node 24.9.0, five fresh processes retained 22.11 MiB at the Square, 11.58 at Adonts, 9.26 at Yeraz and 13.78 at Komitas, including the route graph and late roofs. Imports added 9.88 MiB. The highest retained value on each of five recorded loading replays was between 34.478 and 34.480 MiB. The median was 34.479. Avoiding unnecessary rebuilds of covered views cut the replacement count from 143 to 78 and compressed data from 920,221 to 880,261 bytes on this route.
+
+The combined checkout at `4ebf188` used 73 swaps during one browser replay at 34 m/s. The three legs had 95th percentiles of 16.7, 16.8 and 16.7 ms, with no blocked frame or interval above 50 ms. Peak process-tree RSS reached 3,209 MiB against 3,747 MiB with paving alone. These two runs cannot establish a repeatable saving.
+
+The first separate desktop run at 148 m/s had one 150 ms interval on the return toward Baghramyan. A touch pass had a 50.1 ms maximum. Neither encountered an unprepared road. Compare the paired stress runs separately from the normal drive. Keep the initial long frame on the review list.
+
+Five matched pairs at 148 m/s used fresh testing Chromium sessions and the same route, light and display settings. Run order alternated. The first two memory columns show process-tree RSS at the peak and at the last frame. The next column is the JS heap at the last frame. Frame and memory values show the median and range. Stalls and blocked frames are totals over the five runs.
+
+| Desktop at 148 m/s | Peak RSS MiB | End RSS MiB | End heap MiB | Outbound p95 ms | Return p95 ms | Bridge p95 ms | Worst frame ms | Stalls over 100 ms | Blocked frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 3558 (3412–3714) | 3278 (3161–3347) | 745 (727–753) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.8 (16.8–33.2) | 0 | 0 |
+| Pilot | 3551 (3266–3822) | 2937 (2683–3450) | 570 (555–588) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 33.4 (33.3–50.0) | 0 | 0 |
+
+The median end-of-drive RSS fell by 341 MiB. Four of the five pairs ended lower. The difference between median peaks was only 7 MiB, much smaller than the spread. The highest pilot sample exceeded the highest original sample by 108 MiB. Keep peak memory under review. No paired run reproduced the earlier long frame. These stress runs cannot replace five normal-speed passes or the physical iPhone trial.
