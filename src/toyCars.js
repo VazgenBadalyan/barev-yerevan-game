@@ -30,7 +30,7 @@ function kit() {
   return {
     add,
     box: (color, x, y, z, w, h, d, ...r) => add(new T.BoxGeometry(w, h, d), color, x, y, z, ...r),
-    soft: (color, x, y, z, w, h, d, round = 0.03, ...r) => add(new RoundedBoxGeometry(w, h, d, 2, Math.min(round, w / 2.05, h / 2.05, d / 2.05)), color, x, y, z, ...r),
+    soft: (color, x, y, z, w, h, d, round = 0.03, ...r) => add(new RoundedBoxGeometry(w, h, d, 1, Math.min(round, w / 2.05, h / 2.05, d / 2.05)), color, x, y, z, ...r),
     disc: (color, x, y, z, r, h, rx = 0, ry = 0, rz = 0, sides = 14) => add(new T.CylinderGeometry(r, r, h, sides), color, x, y, z, rx, ry, rz),
     // From the side: a list of [z, y], w wide.
     slab(color, line, w, x = 0) {
