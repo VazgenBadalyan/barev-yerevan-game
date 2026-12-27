@@ -33,7 +33,7 @@ export class PanelWriter {
     this.tex[n * 2] = u ?? (x + z + frame.x * 0.74 + frame.z * 0.34) / 6.9
     this.tex[n * 2 + 1] = v ?? y / 6.1
   }
-  rectangle(frame, l, r, lo, hi, z, kind, color, shade, repeat) {
+  rectangle(frame, l, r, lo, hi, z, kind, color, shade, repeat, high = kind) {
     const tile = kind >= 22,
       atlas = kind >= 2
     const u0 = tile ? l / 4.8 : atlas ? 0.004 : undefined,
@@ -42,8 +42,8 @@ export class PanelWriter {
       v1 = tile ? hi / 4.8 : atlas ? 0.994 : undefined
     this.vertex(frame, l, lo, z, kind, color, 1, u0, v0)
     this.vertex(frame, r, lo, z, kind, color, 1, u1, v0)
-    this.vertex(frame, r, hi, z, kind, color, shade, u1, v1)
-    this.vertex(frame, l, hi, z, kind, color, shade, u0, v1)
+    this.vertex(frame, r, hi, z, high, color, shade, u1, v1)
+    this.vertex(frame, l, hi, z, high, color, shade, u0, v1)
   }
 }
 let spare

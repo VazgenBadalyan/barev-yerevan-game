@@ -6,6 +6,7 @@ import * as T from 'three'
 import { PI, box, cyl, decal, mesh, std, textures, phone } from './engine.js'
 import { smallNumbers, handOver } from './smallNumbers.js'
 import { addPanes, takePanes } from './windowRooms.js'
+import { footOf, topOf, wallGLSL } from './wallStone.js'
 import { angle, cityPoint } from './republicPlan.js'
 
 // Stone, limestone, four relief bands, and six panes of glazing. Keep each
@@ -26,14 +27,15 @@ export function masonry() {
     s.uniforms.kondStone = { value: oldMasonry() }
     s.uniforms.retail = { value: textures.shops }
     s.vertexShader =
-      'varying vec3 civic; attribute float patchID; varying float surfaceType;\n' +
+      'varying vec3 civic; attribute float patchID; varying float surfaceType; flat varying vec3 wallTint;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nsurfaceType=patchID;civic=position;',
+        '#include <begin_vertex>\nsurfaceType=patchID;civic=position;wallTint=color.rgb;',
       )
     s.fragmentShader =
       'uniform sampler2D kondStone, retail; uniform float dusk; varying vec3 civic; varying float surfaceType;\n' +
       s.fragmentShader
+        .replace('void main() {', wallGLSL(phone) + 'void main() {')
         .replace(
           '#include <map_fragment>',
           `
@@ -51,7 +53,8 @@ export function masonry() {
         corner=vec2(.5+mod(kind-6.,3.)/6.,floor((kind-6.)/3.)*.25);
       }
       vec2 texel=corner+mix(vec2(.0012),span-.0012,fract(uv));
-      vec3 sampled=textureGrad(map,texel,dFdx(uv)*span,dFdy(uv)*span).rgb;
+      vec2 slopeX=dFdx(uv),slopeY=dFdy(uv),riseX=vec2(dFdx(civic.y),dFdx(surfaceType)),riseY=vec2(dFdy(civic.y),dFdy(surfaceType));
+      vec3 sampled=kind<1.5?wallStone(uv,kind,surfaceType-kind,slopeX,slopeY,riseX,riseY):textureGrad(map,texel,slopeX*span,slopeY*span).rgb;
       if(kind>=12. && kind<21.){
         vec2 shop=(vec2(mod(kind-12.,3.),2.-floor((kind-12.)/3.))+mix(vec2(.009),vec2(.991),fract(uv)))/3.;
         sampled=textureGrad(retail,shop,dFdx(uv)/3.,dFdy(uv)/3.).rgb;
@@ -200,6 +203,14 @@ export function masonry() {
    `,
         )
         .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          if(dot(wallTilt,wallTilt)>1e-7){
+            vec3 upright=(viewMatrix*vec4(0.,1.,0.,0.)).xyz,sideways=cross(upright,normal);
+            normal=normalize(normal+normalize(sideways+vec3(1e-6))*wallTilt.x+upright*wallTilt.y);
+          }`,
+        )
+        .replace(
           '#include <roughnessmap_fragment>',
           '#include <roughnessmap_fragment>\nif((surfaceType>5.5 && surfaceType<21.)||surfaceType==26.||(surfaceType>=28.&&surfaceType<31.5))roughnessFactor=.25;',
         )
@@ -305,14 +316,14 @@ class Front {
   }
   // Each quad uses face-local texture coordinates. Its last two vertices
   // can be darkened to bake the occlusion below a reveal or a sill.
-  quad(points, kind = this.b.kind, tint = white, uv = null, shade = 1) {
+  quad(points, kind = this.b.kind, tint = white, uv = null, shade = 1, high = kind) {
     const b = this.b
     col.set(tint)
     if (b.indexed) {
       b.writer ??= acquireWriter()
       for (const i of corners) {
         const [x, y, z] = points[i]
-        b.writer.vertex(this, x, y, z, kind, col, i > 1 ? shade : 1, uv?.[i][0], uv?.[i][1])
+        b.writer.vertex(this, x, y, z, i > 1 ? high : kind, col, i > 1 ? shade : 1, uv?.[i][0], uv?.[i][1])
       }
       return
     }
@@ -321,7 +332,7 @@ class Front {
       const light = i > 1 ? shade : 1
       b.pos.push(this.X + x * this.cos + z * this.sin, y, this.Z - x * this.sin + z * this.cos)
       b.colors.push(col.r * light, col.g * light, col.b * light)
-      b.ids.push(kind)
+      b.ids.push(i > 1 ? high : kind)
       if (uv) b.tex.push(uv[i][0], uv[i][1])
       else b.tex.push((x + z + this.x * 0.74 + this.z * 0.34) / 6.9, y / 6.1)
     }
@@ -342,7 +353,7 @@ class Front {
     if (this.b.indexed) {
       this.b.writer ??= acquireWriter()
       col.set(tint)
-      return this.b.writer.rectangle(this, l, r, lo, hi, z, kind, col, shade, repeat)
+      return this.b.writer.rectangle(this, l, r, lo, hi, z, footOf(kind, hi - lo), col, shade, repeat, topOf(kind, hi - lo))
     }
     const uv =
       kind >= 22
@@ -367,10 +378,11 @@ class Front {
         [r, hi, z],
         [l, hi, z],
       ],
-      kind,
+      footOf(kind, hi - lo),
       tint,
       uv,
       shade,
+      topOf(kind, hi - lo),
     )
   }
   cornice(w, y, deep = 0.62, tint = 0xd7b99e) {
