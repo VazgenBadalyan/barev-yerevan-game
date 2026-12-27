@@ -38,7 +38,7 @@ test('The city hears when you set off, and again when the mountain is out of mem
     const away = [], freed = []
     const visit = () => ({ begin() {}, close() {}, dispose: () => new Promise((ok) => freed.push(ok)) })
     const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: { aragatsVisit: visit }, 'aragats.css': {} })
-    const trip = aragatsTrip({ away: (yes) => away.push(yes), leave() {} })
+    const trip = aragatsTrip({ away: (yes) => away.push(yes), cityReady: () => true, leave() {} })
     await trip.begin()
     trip.leave()
     await turn()
@@ -58,6 +58,49 @@ test('The city hears when you set off, and again when the mountain is out of mem
     trip.leave()
     await turn()
     assert.deepEqual(away, [true, true, false, true, false])
+  } finally {
+    delete globalThis.document
+  }
+})
+test('A phone that let go of Yerevan opens it anew, and the mountain makes room first', async () => {
+  const part = () => ({ classList: { toggle() {} }, setAttribute() {}, append() {}, remove() {}, hidden: false })
+  globalThis.document = { getElementById: part, createElement: part, body: part() }
+  try {
+    const seen = [], next = { id: 'khinkali' }
+    let freed, letGo = false, reopened
+    const visit = () => ({
+      begin: (...how) => void seen.push(['begin', ...how]),
+      close: () => seen.push('close'),
+      dispose: () => new Promise((ok) => (freed = ok)),
+    })
+    const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: { aragatsVisit: visit }, 'aragats.css': {} })
+    const back = new Promise((ok) => (reopened = ok))
+    const trip = aragatsTrip({ away: (yes) => seen.push(yes), cityReady: () => true, leave: () => seen.push('in the city'), alone: () => letGo, reopen: reopened })
+    await trip.begin()
+    // It turned back while Yerevan was still there.
+    assert.equal(trip.leave(), true)
+    freed()
+    await trip.cleared
+    await null
+    assert.deepEqual(seen.splice(0), [true, ['begin', false, null, null], 'close', 'in the city', false])
+    await trip.begin(true)
+    letGo = true
+    // Another mission up here needs no Yerevan.
+    trip.again('storm')
+    assert.deepEqual(seen.splice(0), [true, ['begin', true, null, null], 'close', ['begin', true, 'storm']])
+    assert.equal(trip.leave(next), false)
+    // Pressing it twice changes nothing, and nobody may draw the city meanwhile.
+    assert.equal(trip.leave(), false)
+    trip.again('storm')
+    trip.tick(0.1)
+    assert.equal(trip.active, true)
+    let done = false
+    back.then(() => (done = true))
+    await new Promise((ok) => setTimeout(ok, 150))
+    assert.equal(done, false, 'the mountain is still in memory')
+    freed()
+    assert.equal(await back, next)
+    assert.deepEqual(seen, ['close'])
   } finally {
     delete globalThis.document
   }

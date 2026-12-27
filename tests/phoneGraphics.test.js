@@ -270,7 +270,7 @@ const script = pack(null)
 const counted = pack({ key: 'phc_test', host: 'https://eu.i.posthog.com' })
 const destination = 'https://example.com/play?start=pavel'
 function loader({ phone = false, gl = true, data = new Map(), share, preload = false, counts = false, answer, from = '', again = false, random = crypto, hidden = false } = {}) {
-  const sent = [], page = { reloads: 0, clock: 0 }
+  const sent = [], page = { reloads: 0, clock: 0, waits: [] }
   const win = Object.assign(new EventTarget(), { phoneTextures: { 'models/aram.glb': './models/phone/aram.glb' }, webTextures: {} })
   const scripts = [], asked = []
   const elements = {
@@ -296,7 +296,7 @@ function loader({ phone = false, gl = true, data = new Map(), share, preload = f
     location: { href: destination, search: '?start=pavel', origin: 'https://example.com', hostname: 'example.com', protocol: 'https:', reload: () => { page.reloads++; win.dispatchEvent(new Event('pagehide')) } },
     navigator: { onLine: true, maxTouchPoints: phone ? 5 : 0, share, userAgent: phone ? 'iPhone Safari' : 'Windows Chrome' },
     addEventListener: win.addEventListener.bind(win), performance: { now: () => page.clock, getEntriesByType: () => [{ type: again ? 'reload' : 'navigate' }] }, URL, URLSearchParams, crypto: random,
-    setInterval: (tick) => ((page.tick = tick), 1), clearInterval() {}, clearTimeout() {}, setTimeout: (go) => queueMicrotask(go),
+    setInterval: (tick) => ((page.tick = tick), 1), clearInterval() {}, clearTimeout() {}, setTimeout: (go, ms) => { page.waits.push(ms); queueMicrotask(go) },
     screen: { width: phone ? 375 : 1440, height: phone ? 667 : 900 },
     matchMedia: () => ({ matches: phone }),
     Response,
@@ -465,6 +465,47 @@ test('A page from before the last release starts over once with the new one', as
   const later = loader({ data, phone: true })
   later.win.cityOpened()
   assert.equal(data.has('yerevan.startOver'), false)
+})
+
+test('A phone that comes back from Mount Aragats opens a new page, even after a release', () => {
+  const data = new Map()
+  const up = loader({ data, phone: true })
+  up.win.phoneStart.opened()
+  up.win.cityOpened()
+  up.win.phoneStart.away(true)
+  up.win.cityAgain('back from Aragats')
+  assert.equal(up.page.reloads, 1)
+  const home = loader({ data, counts: true, phone: true })
+  assert.equal(home.events()[0].again, 'back from Aragats')
+  assert.equal(home.win.phoneStart.recovery, false, 'nothing went wrong')
+  // There was a release meanwhile, and the files of this page are no more.
+  home.win.cityLoadFailed(missing())
+  assert.equal(home.page.reloads, 1)
+  const fresh = loader({ data, counts: true, phone: true })
+  assert.equal(fresh.events()[0].again, 'new version')
+  fresh.win.cityLoadFailed(missing())
+  assert.equal(fresh.page.reloads, 0)
+  // The lighter city comes back as the lighter city.
+  const weak = new Map([['yerevan.opening', 'loading']])
+  const light = loader({ data: weak, phone: true })
+  assert.equal(light.win.phoneStart.recovery, true)
+  light.win.phoneStart.opened()
+  light.win.phoneStart.away(true)
+  light.win.cityAgain('back from Aragats')
+  const again = loader({ data: weak, phone: true }).win.phoneStart
+  assert.deepEqual([again.recovery, again.interrupted], [true, false])
+})
+
+test('The page before has to be out of memory before a phone loads the city again', async () => {
+  const back = (more) => loader({ data: new Map([['yerevan.startOver', 'back from Aragats']]), ...more })
+  const home = back({ phone: true })
+  assert.equal(home.win.phoneStart.recovery, false, 'the opening is watched from the first moment')
+  assert.deepEqual([home.scripts.length, home.asked.length], [0, 0])
+  assert.ok(home.page.waits.includes(2500))
+  await settled()
+  assert.deepEqual(home.scripts.map((q) => q.src), ['./assets/test.js'])
+  // Nobody else waits.
+  for (const q of [back({}), loader({ phone: true }), loader({ phone: true, data: new Map([['yerevan.startOver', 'new version']]) })]) assert.equal(q.scripts.length, 1)
 })
 
 test('A lost game file is asked for again under a new address when the connection is back', async () => {

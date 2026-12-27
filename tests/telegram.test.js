@@ -342,6 +342,24 @@ test('A comment from somebody who signed in arrives with their photo', async () 
   assert.equal((await http('GET', 'first-1/comments')).body.comments[0].name, 'Ani Petrosyan')
 })
 
+test('A message from somebody who signed in arrives with their photo, or says where it is', async () => {
+  const { clock, http, connect, press, of } = await city()
+  await connect()
+  const { card, face } = await signedPhoto(clock)
+  const leave = async (more) => (await http('POST', '', { body: { wish: 'We met here', place: 'Opera', at, card, face, ...more } })).body.id
+  const id = await leave()
+  const [note] = of('sendPhoto')
+  assert.equal(note.caption, 'We met here\nAni Petrosyan · signed in with Google · Opera\n\n🙂 The photo is their profile photo.')
+  assert.equal(Buffer.from(await note.photo.arrayBuffer()).toString('base64'), face)
+  await press('shown:' + id, 101, me, {})
+  assert.equal((await http('GET', id)).body.face, true)
+  // The chat has room for one photo, and the one in the message comes first.
+  await leave({ photo: jpeg(50, 20) })
+  const both = of('sendPhoto').at(-1)
+  assert.match(both.caption, /Their profile photo will be beside it\. It is on the approval page\.$/)
+  assert.equal(Buffer.from(await both.photo.arrayBuffer()).toString('base64'), jpeg(50, 20))
+})
+
 test('An email for updates goes to the chat, once, and the city keeps no copy', async () => {
   const { clock, db, http, connect, of, pretend } = await city()
   const join = (email, more = {}, ip) => http('POST', 'updates', { body: { email, from: 'front', lang: 'hy', ...more }, ip })
@@ -397,11 +415,15 @@ test('A free host allows 50 questions to the database in one request, and that i
   const sent = await asked((send) => send('', { wish: 'With a photo', at, me: 'g'.repeat(24), photo: jpeg() }))
   assert.equal(sent.status, 201)
   assert.ok(sent.n <= 45, sent.n + ' for a message')
+  const { card, face } = await signedPhoto(clock)
+  const known = await asked((send) => send('', { wish: 'With a photo and a face', at, me: 'g'.repeat(24), photo: jpeg(), card, face }))
+  assert.equal(known.status, 201)
+  assert.ok(known.n <= 45, known.n + ' for a message by somebody who signed in')
   const said = await asked((send) => send('first-1/comments', { words: 'Hello', me: 'g'.repeat(24) }))
   assert.equal(said.status, 201)
   assert.ok(said.n <= 45, said.n + ' for a comment')
   const muted = await asked((send) => send('approve/' + first, { mute: true }, { authorization: 'Bearer ' + key }))
-  assert.equal(muted.body.refused.length, 84)
+  assert.equal(muted.body.refused.length, 85)
   assert.ok(muted.n <= 45, muted.n + ' for a mute')
 })
 

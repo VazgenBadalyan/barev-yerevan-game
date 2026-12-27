@@ -329,6 +329,10 @@ export function openingView(renderer, scene, now = () => performance.now()) {
     get done() {
       return state === 'waiting' ? 1 - (programs() + textures.length) / total : 1
     },
+    // Nothing holds a picture of the city back any more.
+    get ready() {
+      return state === 'open'
+    },
     // Called in place of the first draw. True when the draw has to wait.
     hold(camera) {
       if (state !== 'new') return false

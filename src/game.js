@@ -110,6 +110,7 @@ import { narDos } from './narDosPlan.js'
 import { atChamber, chimes } from './isahakyanPlan.js'
 import { atSchool, kogh } from './koghPlan.js'
 import { bankStart, courtStart } from './aramCourts.js'
+import { carWall } from './carWalls.js'
 import { summerView, insideSummer, summerLook } from './summerPlan.js'
 import { movieNight, atCinema } from './cinemaPlan.js'
 import { cinemaVisit } from './cinemaVisit.js'
@@ -136,6 +137,9 @@ import { penaltyGame } from './penaltyGame.js'
 import { lobbyCamera, platformAt, stations, metroApproach } from './metroPlan.js'
 import { metroRide } from './metroRide.js'
 import { aragatsTrip } from './aragats.js'
+import { letCityGo } from './cityGone.js'
+import { onAragats } from './aragatsSpot.js'
+import { messageView } from './messageView.js'
 import { aragatsTaxi } from './aragatsTaxi.js'
 import { metroStep, nearMetro } from './metroCourt.js'
 import { oldLane } from './kondHomes.js'
@@ -224,9 +228,11 @@ import {
   opening,
   finer,
   phoneStart,
+  models,
+  cityOver,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
-import { keptSpot } from './sameSpot.js'
+import { keepSpot, keptSpot } from './sameSpot.js'
 import {
   coversPlayer,
   trimVehicleRigs,
@@ -507,6 +513,12 @@ export function game(world, home) {
     }
     centreTravel(q.spot)
     toast(q.greeting ?? (q.prompt ? 'E   ·   ' + q.prompt : 'E to order   ·   ' + q.hint), 4)
+  }
+  // One of the missions from the board.
+  function startJob(id, actionName) {
+    const found = challenges.find(([key]) => id === key)
+    if (found) return action('Digit' + found[5])
+    takeInvitation(id, actionName)
   }
   function join(q, tiers) {
     tally('mission started', { mission: q.id })
@@ -800,7 +812,9 @@ export function game(world, home) {
     player,
     world,
   )
-  // The mountain is a scene of its own. Yerevan waits where you left it.
+  // The mountain is a scene of its own. Yerevan waits where you left it. A phone has no
+  // room for both: there it opens anew when you come back, and this is where you were.
+  let yerevan = null
   const aragats = aragatsTrip({
     player,
     held: heldOrPushed,
@@ -808,6 +822,7 @@ export function game(world, home) {
     input: () => input,
     showAim: showFocus,
     begun: (id) => tally('mission started', { mission: id }),
+    menu: (name) => showScene(name),
     record(id, stars) {
       const first = !records.scores[id]
       records.record(id, stars)
@@ -815,20 +830,62 @@ export function game(world, home) {
     },
     leave: () => toast('Back in Yerevan', 3),
     away: (yes) => phoneStart?.away(yes),
+    // Called once the mountain stands, see cityGone.js. "stays" is what is shown up there.
+    async makeRoom(stays) {
+      if (!phone || yerevan) return
+      yerevan = spot.here()
+      cityOver()
+      const people = Object.values(models).map((q) => q?.scene).filter(Boolean)
+      letCityGo(scene, [...stays, player.group, ...people, ...Object.values(mat)])
+      streets.forget()
+      obstacles.length = vegetation.length = 0
+      // The browser clears up when it has a moment. The mountain needs the room next.
+      await new Promise((ok) => setTimeout(ok, 400))
+    },
+    alone: () => !!yerevan,
+    reopen(next) {
+      keepSpot({ ...spot.here(), ...pockets(), from: 'aragats', next })
+      if (window.cityAgain) return window.cityAgain('back from Aragats')
+      // The offline copy has no loading page around it.
+      if (phoneStart?.recovery) phoneStart.keep()
+      location.reload()
+    },
+    cityReady: () => opening.ready,
+    messages: {
+      show(dt, off, place, at) {
+        messagesAt.follow(place)
+        wishes.update(off, at)
+        wishes.tick(dt, renderer.domElement, at)
+      },
+      leave() {
+        wishes.cancel()
+        messagesAt.follow(null)
+      },
+      get prompt() {
+        return wishes.prompt
+      },
+      read: () => wishes.read(),
+      heart: () => wishes.heart(),
+      get wantsPlace() {
+        return wishes.wantsPlace
+      },
+      takePlace: () => wishes.takePlace(renderer.domElement),
+    },
     clear: () => {
       keys.clear()
       input.reset()
       quality.reset()
+      previousMode = ''
     },
   })
-  function visitAragats(byTaxi = false, mission = null) {
+  function visitAragats(byTaxi = false, mission = null, at = null) {
     leaveStory()
     arcade.finish()
     home.resetVisit()
     nav.select(null, '')
     // From a car or a room you come back on your feet, on the square.
     centreTravel({ ...cityPoint(8, -70), visit: true, yaw: 0.06, pitch: 0 })
-    aragats.begin(byTaxi, mission)
+    aragats.begin(byTaxi, mission, at)
   }
   const taxi = aragatsTaxi({
     streets, garage,
@@ -847,6 +904,7 @@ export function game(world, home) {
   function rideToAragats() {
     nav.select(null, '')
     home.resetVisit()
+    conversation(null)
     taxi.away()
     aragats.begin(true)
   }
@@ -1341,6 +1399,7 @@ export function game(world, home) {
     roofView = openRoofView(panel, camera, block, streets, name, () => showScene(''), canWalk)
   }
   const pauseSeasons = seasonControls(el('changeSeason'), () => p, icon)
+  const cityKeys = new Set(['Building guide on foot', 'Cascade / Adonts', 'Drive Kentron', 'Republic Square fountains', 'Northern Avenue and Opera run', 'Tashir Street underground', 'Evening show at the square', 'Fountain panorama on foot', 'Monument drive / Lavash', 'Street photo on foot · P to return'])
   function showScene(name, place) {
     if (roofView) {
       roofView.dispose()
@@ -1348,6 +1407,11 @@ export function game(world, home) {
       el('hud').hidden = photo
     }
     if (cake.active && name) return cake.press('Escape')
+    // The mountain has a map of its own.
+    if (aragats.active && ['map', 'cityMap', 'districts'].includes(name)) {
+      if (paused) showScene('')
+      return aragats.press('KeyM')
+    }
     if (name !== 'wish') wishes.cancel()
     input.reset()
     const links = el('panel')
@@ -1355,7 +1419,7 @@ export function game(world, home) {
       paused = false
       links.hidden = true
       links.innerHTML = ''
-      quiet(false, driving)
+      quiet(false, aragats.active ? aragats.driving : driving)
       keys.clear()
       previousMode = ''
       return
@@ -1392,14 +1456,15 @@ export function game(world, home) {
         book,
         last: lastJob,
         trail,
-        near: atTap(),
+        near: aragats.active ? null : atTap(),
         close: () => showScene(''),
         choose(id, actionName) {
           lastJob = id
           showScene('')
-          const found = challenges.find(([key]) => id === key)
-          if (found) return action('Digit' + found[5])
-          takeInvitation(id, actionName)
+          if (yerevan && (id === 'aragats' || id === 'storm')) return aragats.again(id)
+          // From the mountain you go home first. A phone goes on there when the city is open.
+          if (aragats.active && !aragats.leave({ id, actionName })) return
+          startJob(id, actionName)
         },
       })
     }
@@ -1472,13 +1537,15 @@ export function game(world, home) {
       return
     }
     const map = name === 'map' || name === 'districts'
+    // On the mountain the pause leaves out what only Yerevan has.
+    const up = aragats.active
     links.innerHTML =
       '<article' + (map ? '' : ' class="pauseMenu"') + '><small>Barev, Yerevan!</small><h1>' +
       (map ? 'Story & activities' : 'Paused') +
       '</h1>' +
       // First, for somebody who cannot read the rest.
       (map ? '' : '<div class="pausePreferences">' + languageRow() +
-        '<div class="seasonOptions" role="group" aria-label="Season"></div></div>') +
+        (up ? '' : '<div class="seasonOptions" role="group" aria-label="Season"></div>') + '</div>') +
       (map
         ? '<p class="story-start">Meet Ani on Tamanyan Street, drive around the sculpture garden and climb the Cascade for a photo of Ararat.</p>'
         : '<div class="keys">' +
@@ -1512,19 +1579,22 @@ export function game(world, home) {
             ['Sound', 'V'],
             ['Pause', 'Esc'],
           ]
+            .filter(([x]) => !up || !cityKeys.has(x))
             .map(([x, y]) => keyRow(x, y))
             .join('') +
-          '</div><p>Follow the gold marker for Ani’s story, or explore on your own. Press E beside any car, including passing traffic. Choose Cascade descent on the map for a downhill run. Find all ten pomegranates to unlock unlimited boost.</p>') +
+          '</div>' + (up ? '' : '<p>Follow the gold marker for Ani’s story, or explore on your own. Press E beside any car, including passing traffic. Choose Cascade descent on the map for a downhill run. Find all ten pomegranates to unlock unlimited boost.</p>')) +
       '<div class="actions"><button class="primary" data-act="play">Resume</button>' +
       (map
         ? '<button data-act="centre">Drive Kentron</button><button data-act="adonts">Adonts · Yeraz</button><button data-act="home">Aram’s apartment</button><button data-act="garden">Cascade story</button><button data-act="descent">Cascade descent</button><button data-act="stairs">Stairs</button><button data-act="view">Ararat overlook</button><button data-act="top">Summit</button><button data-act="gt">Electric GT</button><button data-act="v0">Limone</button><button data-act="v1">Malocco</button><button data-act="v2">Saroyan Pub</button><button data-act="v3">Vardavar</button><button data-act="v4">Splash arcade</button>'
-        : '<button data-act="map">Map &amp; travel</button><button data-act="missions">Missions</button><button data-act="centre">Drive Kentron</button><button data-act="radio">Yerevan FM</button>' +
-          '<button data-act="time" class="touchOnly"></button><button data-act="sound" class="touchOnly"></button>' +
+        : '<button data-act="map">Map &amp; travel</button><button data-act="missions">Missions</button>' +
+          (up ? '<button data-act="leave">Back to Yerevan</button>' : '<button data-act="centre">Drive Kentron</button>') +
+          '<button data-act="radio">Yerevan FM</button>' +
+          (up ? '' : '<button data-act="time" class="touchOnly"></button>') + '<button data-act="sound" class="touchOnly"></button>' +
           (free ? '' : '<button data-act="free">Free roam</button>') +
           '<button data-act="graphics" title="Auto adjusts resolution and distant detail under load. Smooth reduces shadows and distant detail sooner. Sharp keeps full resolution.">Graphics · ' +
           quality.mode +
-          '</button><button data-act="full">Full screen</button><button data-act="again">' +
-          (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>') +
+          '</button><button data-act="full">Full screen</button>' +
+          (up ? '' : '<button data-act="again">' + (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>')) +
       '</div></article>'
     // A phone keeps the time of day and the sound here, off the main screen.
     const labels = () => {
@@ -1550,6 +1620,10 @@ export function game(world, home) {
           return labels()
         }
         if (['map', 'radio', 'missions'].includes(a)) return showScene(a)
+        if (a === 'leave') {
+          showScene('')
+          return aragats.leave()
+        }
         if (a === 'centre') {
           driveKentron()
           showScene('')
@@ -1679,7 +1753,7 @@ export function game(world, home) {
         [-1.35, 0, 1.35].some((s) => {
           const X = q.x + dx * s,
             Z = q.z + dz * s
-          return !onMap(X, Z, 0.94) || blocked(X, Z, 0.94, q.y)
+          return !onMap(X, Z, 0.94) || blocked(X, Z, 0.94, q.y) || carWall(X, Z, 0.94, q.y)
         })
       )
         continue
@@ -2334,7 +2408,7 @@ export function game(world, home) {
   let going = false
   function action(k) {
     if (metro.active && k !== 'KeyV') return metro.press(k)
-    if (aragats.active && k !== 'KeyV') return aragats.press(k)
+    if (aragats.active && !paused && k !== 'KeyV') return aragats.press(k)
     if (roofView) return roofView.action(k)
     if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
@@ -2636,9 +2710,10 @@ export function game(world, home) {
       }
     }
   }
-  thumbStick(el('stick'), stick, { canRun: () => !driving })
+  thumbStick(el('stick'), stick, { canRun: () => !(aragats.active ? aragats.driving : driving) })
   const visits = [kino, rail, assembly, aragats]
-  const indoorStick = roomStick(stick, visits)
+  // The mountain has the stick from outside.
+  const indoorStick = roomStick(stick, visits.slice(0, 3))
   // Photo hides the buttons too. Without a keyboard, a tap brings them back.
   canvas.addEventListener('click', () => {
     if (handheld.matches && visits.some((room) => room.bare)) action('KeyP')
@@ -3924,8 +3999,31 @@ export function game(world, home) {
     chime,
     open: (sheet) => showScene('postcard', sheet),
   })
+  // What you found and earned is only in this page. When it has to open anew in the
+  // middle of a visit, it comes along.
+  const pockets = () => ({
+    cash,
+    found: fruit.flatMap((q, i) => (q.got ? [i] : [])),
+    stamps: [...book.done],
+    drank: [...book.drank],
+    minutes: daylight.minutes,
+    silent: !audioOn(),
+  })
+  function unpack(q) {
+    if (Number.isFinite(q.cash)) money(q.cash - cash)
+    for (const i of q.found ?? []) {
+      if (!fruit[i]) continue
+      fruit[i].got = true
+      fruit[i].model.visible = false
+    }
+    for (const id of q.stamps ?? []) book.done.add(id)
+    for (const id of q.drank ?? []) book.drank.add(id)
+    if (Number.isFinite(q.minutes)) daylight.resume(q.minutes)
+    if (q.silent && audioOn()) el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
+  }
   const spot = {
     here() {
+      if (yerevan) return yerevan
       // On Mount Aragats the player has the mountain's numbers, not the city's.
       const { x, y, z } = aragats.home ?? p
       return { x, z, yaw, pitch, y: Math.abs(y - ground(x, z)) > 0.5 ? y : undefined, place: english(el('place')) }
@@ -3933,6 +4031,10 @@ export function game(world, home) {
     // Shared links can be old or edited. Step to the nearest street when a
     // building now stands there, and refuse anything outside the city.
     travel(q) {
+      if (onAragats(q)) {
+        visitAragats(false, null, q)
+        return true
+      }
       if (!onMap(q.x, q.z)) return false
       const road = streets.nearest(q.x, q.z)
       if (!road || road.d > 400) return false
@@ -3943,14 +4045,20 @@ export function game(world, home) {
       return true
     },
   }
+  const messagesAt = messageView({
+    camera,
+    floor: ground,
+    clear: (dir, far) => streets.rayDistance(camera.position, dir, far) >= far - 0.6,
+  })
   const wishes = wishCard({
     hud: el('hud'),
-    camera,
-    streets,
-    toast,
+    camera: messagesAt,
+    // The mountain has a line of its own for this.
+    toast: (...words) => (aragats.active ? aragats.say(...words) : toast(...words)),
     chime,
     square: visitSquare,
     route(q, name) {
+      if (aragats.active) return false
       if (driving ? !inCentre(p.x) : !canTravelHome()) return false
       const drop = streets.nearest(q.x, q.z)
       if (!drop) return false
@@ -3967,11 +4075,13 @@ export function game(world, home) {
       stick.x = stick.y = 0
     },
     blocker() {
+      if (aragats.active) return aragats.blocker
       if (driving) return 'Step out of the car first · E'
       if (!canTravelHome() || trip.active || line.active || diningCoords(p) || storePoint(p) || air > 0)
         return 'Finish here first, then open your card outside'
     },
     ...spot,
+    here: () => (aragats.active ? { ...aragats.here, place: english(el('place')) } : spot.here()),
   })
   let last = performance.now()
   // The page had to start anew, so the walk goes on at the same spot.
@@ -3999,6 +4109,17 @@ export function game(world, home) {
     if (!hello.left) opening.follow(camera, firstDrive, arrivals)
   }
   el('changeTime').onclick = () => action('KeyZ')
+  if (back) {
+    unpack(back)
+    if (back.from === 'aragats') {
+      const home = () => {
+        if (!opening.open) return setTimeout(home, 250)
+        toast('Back in Yerevan', 3)
+        if (back.next?.id) startJob(back.next.id, back.next.actionName)
+      }
+      home()
+    }
+  }
   if (back && spot.travel(back)) pageTitle('')
   else if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
@@ -4810,7 +4931,7 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
-    spot: spot.here,
-    back: !!back,
+    spot: () => ({ ...spot.here(), ...pockets() }),
+    back: back && (back.from ?? 'here'),
   }
 }

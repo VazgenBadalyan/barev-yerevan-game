@@ -83,3 +83,26 @@ test('People who hang on the way do not hold up the others for ever', () => {
   done('shadows')
   assert.deepEqual(begun, [1, 2])
 })
+
+test('Once a phone has let go of the city, only the people still come', async () => {
+  const early = turns()
+  early.stop()
+  assert.equal(early.may('shadows'), 'never')
+  assert.equal(early.may('people'), 'now')
+  early.done('people')
+  early.clock.now = 1000
+  assert.equal(early.may('shadows'), 'never')
+  const late = turns()
+  late.may('people')
+  late.done('people')
+  late.clock.now = 1000
+  assert.equal(late.may('shadows'), 'now')
+  late.stop()
+  late.done('shadows')
+  late.clock.now = 2000
+  // Whoever waits for a turn hears it too, and does not wait for ever.
+  assert.equal(await whenItsTurn(late, 'pictures', () => 'sharp', () => Promise.resolve()), undefined)
+  assert.deepEqual(late.begun, [1, 2])
+  atOnce.stop()
+  assert.equal(atOnce.may('pictures'), 'now')
+})

@@ -389,6 +389,7 @@
     "People like your message at {place}.": "Քո գրառումը հավանել են. {place}։",
     "{name} answered you": "{name} քեզ պատասխանել է",
     "Show me the way": "Ցույց տուր ճանապարհը",
+    "Open my message": "Բացել իմ գրառումը",
     "Later": "Հետո",
     "Follow the gold line to your yellow bubble, {} m.": "Հետևիր ոսկե գծին մինչև քո դեղին ամպիկը, {} մ։",
     "Finish here first, then go to your message.": "Սկզբում վերջացրու այստեղ, հետո գնա քո գրառման մոտ։",
@@ -422,7 +423,8 @@
     "Send": "Ուղարկել",
     "Copy the link above.": "Պատճենիր վերևի հղումը։",
     "Link to this message": "Այս գրառման հղումը",
-    "Somebody left you a message in Yerevan": "Երևանում քեզ համար գրառում են թողել"
+    "Somebody left you a message in Yerevan": "Երևանում քեզ համար գրառում են թողել",
+    "Somebody left you a message on Mount Aragats": "Արագածի վրա քեզ համար գրառում են թողել"
    }
   },
   {
@@ -2907,7 +2909,6 @@
     "Mushegh": "Մուշեղ",
     "Slow down first": "Նախ դանդաղեցրու",
     "No room to open the door": "Դուռը բացելու տեղ չկա",
-    "Press again to go back to Yerevan": "Նորից սեղմիր՝ Երևան վերադառնալու համար",
     "No shortcut during a mission": "Միսիայի ժամանակ կարճ ճանապարհ չկա",
     "You are on the southern peak. Look north into the crater.": "Դու հարավային գագաթին ես։ Նայիր հյուսիս՝ խառնարանի մեջ։",
     "Map of the climb": "Վերելքի քարտեզ",
@@ -2919,9 +2920,8 @@
     "Taxi to Yerevan": "Տաքսի դեպի Երևան",
     "Drive the Niva": "Նստել «Նիվան»",
     "Track": "Արահետ",
-    "Handbrake": "Ձեռքի արգելակ",
-    "Shoulder": "Ուս",
-    "Lower": "Իջեցնել",
+    "Back to the track (R)": "Վերադառնալ արահետ (R)",
+    "Hide everything for a photo (P)": "Թաքցնել ամեն ինչ լուսանկարի համար (P)",
     "Say hello": "Բարևել",
     "Southern peak": "Հարավային գագաթ",
     "Cairn hill": "Քարակույտի բլուր",

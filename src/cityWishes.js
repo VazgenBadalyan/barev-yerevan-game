@@ -33,6 +33,8 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     ways = []
   const sameOrigin = () => !!server && !!globalThis.location && new URL(server, location.href).origin === location.origin
   const learn = (q) => (ways = (Array.isArray(q?.sign) ? q.sign : []).filter((way) => Object.hasOwn(signNames, way)))
+  // What a server needs to know that a name is real. It goes to no other address.
+  const carded = (by) => (by && sameOrigin() ? { card: by.card, face: by.face } : null)
   async function ask(path, options = {}, patience = 10000) {
     const r = await get(server + path, { ...options, signal: AbortSignal.timeout(patience) })
     const q = await r.json().catch(() => ({}))
@@ -68,6 +70,11 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     get ways() {
       return sameOrigin() ? ways : []
     },
+    // The comments under a message say it too. Somebody who writes first has not seen any.
+    async findWays() {
+      if (sameOrigin() && !ways.length) learn(await ask('/sign'))
+      return this.ways
+    },
     get address() {
       return server
     },
@@ -100,7 +107,7 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     read(id) {
       if (!opened.has(id)) {
         const own = first.find((q) => q.id === id)
-        const wish = (own ? words().then((q) => ({ ...own, ...q[id] })) : ask('/' + id).then((q) => ({ ...place([id, ...q.at]), ...tidyWish(q), ...(q.also ? { also: tidy(q.also, wishLimit) } : {}), ...(readShape(q.photo) ? { photo: q.photo } : {}) }))).then((card) => {
+        const wish = (own ? words().then((q) => ({ ...own, ...q[id] })) : ask('/' + id).then((q) => ({ ...place([id, ...q.at]), ...tidyWish(q), ...(q.also ? { also: tidy(q.also, wishLimit) } : {}), ...(readShape(q.photo) ? { photo: q.photo } : {}), ...(q.signed === true ? { signed: true, face: q.face === true } : {}) }))).then((card) => {
           if (!card.spot || !card.wish) throw new Error('This wish did not load')
           return card
         })
@@ -111,8 +118,17 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     },
     // Returns the name the city gave the wish, and the lock only its writer has.
     // `me` is the random name of this browser, so that one person who only insults
-    // others can be stopped.
-    send: (q, at, photo, me) => ask('', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...tidyWish(q), at, ...(me ? { me } : {}), ...(photo ? { photo } : {}) }) }, photo ? 40000 : 10000),
+    // others can be stopped. `by` is the card of somebody who signed in.
+    send(q, at, photo, me, by) {
+      const card = carded(by)
+      const words = tidyWish(by && !card ? { ...q, name: '' } : q)
+      return ask('', {
+        method: 'POST',
+        ...(card ? { redirect: 'error' } : {}),
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...words, at, ...(me ? { me } : {}), ...(photo ? { photo } : {}), ...card }),
+      }, photo ? 40000 : card ? 20000 : 10000)
+    },
     // Anybody can write any words in a link. True when the city has the same ones. A
     // copy of the game without a server knows only the link.
     async same(q) {
@@ -170,16 +186,17 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
     },
     // `by` is the card of somebody who signed in.
     comment(id, q, me, by) {
-      const signed = by && sameOrigin()
-      const words = tidyComment(by && !signed ? { words: q.words, name: '' } : q)
+      const card = carded(by)
+      const words = tidyComment(by && !card ? { words: q.words, name: '' } : q)
       return ask('/' + id + '/comments', {
         method: 'POST',
-        ...(signed ? { redirect: 'error' } : {}),
+        ...(card ? { redirect: 'error' } : {}),
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...words, ...(me ? { me } : {}), ...(signed ? { card: by.card, face: by.face } : {}) }),
-      }, signed ? 20000 : 10000)
+        body: JSON.stringify({ ...words, ...(me ? { me } : {}), ...card }),
+      }, card ? 20000 : 10000)
     },
-    face: (id) => server + '/' + id + '/photo',
+    // The photo of who signed in to write it. A message can have one of its own as well.
+    face: (id) => server + '/' + id + (wishId(id) ? '/face' : '/photo'),
     forget: (id) => talks.delete(id),
     async remove(id, lock) {
       try {

@@ -186,7 +186,7 @@ if (cascades) {
     light.shadow.normalBias = 0.033
   }
 }
-const skyDome = new Sky()
+export const skyDome = new Sky()
 skyDome.scale.setScalar(100000)
 skyDome.material.uniforms.turbidity.value = 3.4
 skyDome.material.uniforms.rayleigh.value = 2.1
@@ -362,6 +362,8 @@ const late = lean
   ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'family-sedan1', 'suv', 'electric-gt1', ...closeAutos.slice(firstLocal), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
   : closeAutos.slice(firstLocal)
 const expected = new Map(late.map((name) => [name, []]))
+// Nothing of this is on Mount Aragats. The taxi there is a family-sedan1.
+const cityOnly = ['suv', 'electric-gt1', ...closeAutos.slice(firstLocal), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
 // Hands over a model: right away, or as soon as it is here.
 export function arrival(name, use) {
   if (expected.has(name)) expected.get(name).push(use)
@@ -396,6 +398,12 @@ export function twin(texture) {
   small.find((q) => q.textures.includes(texture))?.textures.push(copy)
   return copy
 }
+// A phone on Mount Aragats has let go of the city, see cityGone.js.
+let cityHere = true
+export function cityOver() {
+  cityHere = false
+  extras.stop()
+}
 // Called once people are in the city.
 export async function sharpen() {
   if (!small.length) return 0
@@ -408,6 +416,7 @@ export async function sharpen() {
       {
         read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)),
         show: (t) => renderer.initTexture(t),
+        wanted: () => cityHere,
         // A phone unpacks one at a time and lets it go before the next.
         ...(phone && { several: 1, apart: 300, before: (q) => shared.includes(q.name) || letPicturesGo(q.textures) }),
       },
@@ -632,6 +641,7 @@ export async function load(progress) {
         return response.arrayBuffer()
       },
       async show(bytes) {
+        if (!cityHere && cityOnly.includes(name)) return
         const gltf = await loader.parseAsync(bytes, './models/')
         if (recovery) await lighten(gltf.scene)
         arrived(name, gltf)

@@ -33,6 +33,10 @@ send.onclick = async () => {
 // after this page was opened, and its files are no more. It happens once: this is
 // remembered until the city opens. Without a memory it never happens.
 const startedOver = 'yerevan.startOver'
+const fromAragats = 'back from Aragats'
+// The page before this one held a whole mountain. A browser needs about this long to
+// clear it up. Until then the city would come on top of it, and that can be too much.
+const clearing = 2500
 const remembered = () => {
   try {
     return sessionStorage.getItem(startedOver)
@@ -62,9 +66,19 @@ window.cityOpened = () => {
     ;['doing', 'firstView'].forEach((id) => document.getElementById(id)?.remove())
   }, 1000)
 }
+// The game itself wants a new page: a phone comes back from Mount Aragats, for which
+// it let go of the city.
+window.cityAgain = (reason) => {
+  try {
+    sessionStorage.setItem(startedOver, reason)
+  } catch {}
+  if (window.phoneStart?.recovery) window.phoneStart.keep()
+  location.reload()
+}
 function startOver(error) {
   const reason = 'new version'
-  if (remembered()) return false
+  const before = remembered()
+  if (before === 'unknown' || before === reason) return false
   try {
     sessionStorage.setItem(startedOver, reason)
   } catch {}
@@ -128,9 +142,15 @@ canvas.addEventListener('webglcontextcreationerror', window.cityLoadFailed)
 canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 
 function boot() {
+  const file = document.currentScript.dataset.game
+  if (!phone) return start(file)
+  window.phoneStart = watchPhoneStart(window)
+  if (window.phoneStart.interrupted) return window.cityLoadFailed({ type: 'interrupted' })
+  if (remembered() === fromAragats) setTimeout(() => start(file), clearing)
+  else start(file)
+}
+function start(file) {
   if (phone) {
-    window.phoneStart = watchPhoneStart(window)
-    if (window.phoneStart.interrupted) return window.cityLoadFailed({ type: 'interrupted' })
     // Use the actual game canvas. Three.js reuses this context, so the
     // capability check never creates a second GPU surface or a second city.
     let context
@@ -156,7 +176,6 @@ function boot() {
       return new Response(await reply.blob())
     }),
   )
-  const file = document.currentScript.dataset.game
   let game,
     times = 0
   function play(url) {

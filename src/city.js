@@ -4,7 +4,9 @@ import { venues } from './avenue.js'
 import { sculptures, cat } from './art.js'
 import { lowerGarden } from './cascadeGarden.js'
 import * as T from 'three'
+import { araratView } from './ararat.js'
 import {
+  skyDome,
   textures,
   mat,
   box,
@@ -319,6 +321,7 @@ export function garden(mapped = false) {
     for (const k of [-1, 1]) {
       for (const side of [-1, 1]) {
         const z = centre + side * (length * 0.5 - 4.72)
+        if (mapped) solid(k * 4.44, z, 3.41, 8.01, 0, 0.47).carsOnly = true
         for (const b of [-1, 1]) {
           box(mat.grass, k * 4.44 + b * 1.55, 0.265, z, 0.31, 0.39, 7.97, 0x48642f)
           box(mat.grass, k * 4.44, 0.265, z + b * 3.85, 3.24, 0.39, 0.31, 0x4c682f)
@@ -393,32 +396,7 @@ function skyline() {
       box(windowMat, x, h * 0.5, z, 22, h, 17, 0xdab39f, 0, 0, 0, false)
     }
   for (let i = 0; i < 64; i++) tree(rnd(-112, 112), 0, rnd(174, 205), rnd(9, 15), 1)
-  // An infinitely distant horizon plate behind the 3D city.
-  const m = new T.ShaderMaterial({
-    uniforms: { panorama: { value: textures.ararat }, heightBlend: { value: 0 } },
-    transparent: true,
-    depthWrite: false,
-    // The panorama and sky share the far plane. Otherwise distant buildings
-    // mask the sky tint but let the mountain show through their silhouettes.
-    vertexShader: `varying vec2 p;
-    void main(){
-      p=uv;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      gl_Position.z=gl_Position.w;
-    }`,
-    fragmentShader: `uniform sampler2D panorama;uniform float heightBlend;varying vec2 p;
-   void main(){
-    vec3 rgb=texture2D(panorama,p).rgb;
-    float sky=smoothstep(.61,.852,p.y);
-    float edge=smoothstep(0.,.18,p.x)*(1.-smoothstep(.815,1.,p.x));
-    float haze=mix(smoothstep(.45,.535,p.y),smoothstep(.29,.51,p.y),heightBlend);
-    vec3 fog=vec3(.86,.69,.54);
-    vec3 col=mix(fog,rgb*vec3(1.14,1.02,.92),haze*.88+.12);
-    col=mix(col,vec3(.716,.624,.591),heightBlend*(1.-smoothstep(.36,.52,p.y))*.63);
-    gl_FragColor=vec4(col,edge*(1.-sky));
-    #include <colorspace_fragment>
-   }`,
-  })
+  const m = araratView(skyDome, textures.ararat)
   const mountain = mesh(new T.PlaneGeometry(1550, 1033), m, 0, 0, 0, false)
   mountain.rotation.y = PI
   mountain.renderOrder = -10
@@ -426,6 +404,8 @@ function skyline() {
     const aerial = inCentre(camera.position.x) && camera.far > 900
     const k = camera.far < 900 ? 0.43 : aerial ? 0.768 : 1
     m.uniforms.heightBlend.value = aerial ? 1 : 0
+    // Whole through the sunset, and gone softly in the last minutes before the night.
+    m.uniforms.fade.value = T.MathUtils.smoothstep(evening.value, 0.33, 0.38)
     mountain.visible = evening.value < 0.38
     mountain.scale.setScalar(k)
     mountain.position.set(

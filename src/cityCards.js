@@ -5,6 +5,7 @@ import pins from './cardPins.json' with { type: 'json' }
 import { tidy } from './wishLink.js'
 import { city } from './cityWishes.js'
 import { cardTitle, shelf } from './wishShelf.js'
+import { onAragats, toAragats } from './aragatsSpot.js'
 
 export const storyYear = 2026
 const storageKey = 'yerevan.cards.v1'
@@ -105,20 +106,21 @@ export function nearestHidden(cards, seen, p) {
 const guide = 'Click the marker to open it'
 let version = '',
   dots = [],
+  high = [],
   listed = []
 function build() {
   const now = [shelf.changes, book.changes, city.changes].join(':')
   if (version === now) return
   version = now
-  const wishes = shelf.all()
+  // Messages from Mount Aragats are only on the maps you have up there.
+  const all = [...shelf.all(), ...city.all().filter((q) => !shelf.has(q.id))]
+  const wishes = shelf.all().filter((q) => !onAragats(q.spot))
   // A secret is brighter than a card you already opened. Wishes are violet, because
   // the parked car is blue.
   const dot = (q, color) => ({ x: q.spot.x, z: q.spot.z, color: shelf.has(q.id) || book.has(q.id) ? '#b9b4a5' : color })
-  dots = [
-    ...wishes.map((q) => dot(q)),
-    ...city.all().filter((q) => !shelf.has(q.id)).map((q) => dot(q, '#c4a2ff')),
-    ...stories.map((q) => dot(q, '#ffcf50')),
-  ]
+  const messages = (up) => all.filter((q) => onAragats(q.spot) === up).map((q) => dot(q, '#c4a2ff'))
+  dots = [...messages(false), ...stories.map((q) => dot(q, '#ffcf50'))]
+  high = messages(true).map(toAragats)
   listed = [...wishes, ...stories.filter((q) => book.has(q.id))].map((q) => ({
     name: q.from === 'story' ? book.get(q.id).title || 'Highlight' : cardTitle(q),
     x: q.spot.x,
@@ -131,6 +133,10 @@ function build() {
 export function cardDots() {
   build()
   return dots
+}
+export function aragatsDots() {
+  build()
+  return high
 }
 // Cards nobody has told you about stay off the map. It only offers the nearest.
 export function cardStops(p) {

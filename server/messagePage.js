@@ -1,4 +1,5 @@
 import { signIcons, signNames } from '../src/signWays.js'
+import { onAragats } from '../src/aragatsSpot.js'
 import views from './views.json' with { type: 'json' }
 
 // The page behind a shared message: /m/w_… opens at once, on any phone, and shows
@@ -7,6 +8,7 @@ import views from './views.json' with { type: 'json' }
 const say = {
   en: {
     sent: 'Somebody left you a message in Yerevan',
+    sentAragats: 'Somebody left you a message on Mount Aragats',
     about: 'Open it on its spot, answer it or leave your own.',
     spot: 'See it on the spot',
     own: 'Leave your own',
@@ -43,6 +45,7 @@ const say = {
   },
   hy: {
     sent: 'Երևանում քեզ համար գրառում են թողել',
+    sentAragats: 'Արագածի վրա քեզ համար գրառում են թողել',
     about: 'Բացիր հենց տեղում, պատասխանիր կամ քոնը թող։',
     spot: 'Տեսնել տեղում',
     own: 'Թողնել իմ գրառումը',
@@ -79,6 +82,7 @@ const say = {
   },
   ru: {
     sent: 'Тебе оставили записку в Ереване',
+    sentAragats: 'Тебе оставили записку на горе Арагац',
     about: 'Открой её прямо на месте, ответь или оставь свою.',
     spot: 'Посмотреть на месте',
     own: 'Оставить свою',
@@ -165,6 +169,7 @@ li span{min-width:0;overflow-wrap:anywhere}
 li b{margin-right:6px;font-weight:750}
 .face{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;object-fit:cover;color:#fff;background:#7443d6;font-style:normal;font-weight:750;font-size:14px}
 .me .face{width:28px;height:28px}
+.bubble header .face{width:34px;height:34px}
 form{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:14px 0 0;padding:4px 5px 4px 16px;border-radius:24px;background:#eef1f4}
 form input{min-width:0;width:100%;min-height:42px;padding:0;border:0;outline:0;color:var(--ink);background:none;font:500 16px/1.3 Inter,'Noto Sans Armenian',system-ui,sans-serif}
 form input::placeholder{color:#5b6775;opacity:1}
@@ -371,27 +376,29 @@ if(mail){
 // The photographed place nearest to a message, preferably one that looks the same way.
 // The pictures are taken in the game and live in web/views, his head always at the same
 // point so the bubble fits. views.json has [name, x, z, turn°] for each. Far from all of
-// them the page shows Ararat.
-const reach = 110
+// them the page shows Ararat. The climb up Aragats has a few pictures, and one of them
+// always fits better than the city.
+const reach = 110,
+  climb = 3000
 export function nearestView(spot, list = views) {
   let best = '',
     least = Infinity
   for (const [id, x, z, turn] of spot ? list : []) {
     const far = Math.hypot(x - spot.x, z - spot.z),
       off = Math.abs(((((turn - (spot.yaw * 180) / Math.PI) % 360) + 540) % 360) - 180)
-    if (far <= reach && far + off / 3 < least) [best, least] = [id, far + off / 3]
+    if (far <= (onAragats(spot) ? climb : reach) && far + off / 3 < least) [best, least] = [id, far + off / 3]
   }
   return best && `/views/${best}.jpg`
 }
 
 // message: { id, wish, name, place, photo } as far as the server may tell, or null
 // when it is gone. view: a picture of its spot. carried: the link itself may hold the rest, after the #.
-// signs: the ways to sign in. updates: true when emails for updates reach somebody.
-export function messagePage({ message, view, carried, talk, others, home, lang, spotLink, counts, signs = [], updates, privacy, nonce }) {
+// high: it was left on Mount Aragats. signs: the ways to sign in. updates: true when emails for updates reach somebody.
+export function messagePage({ message, view, high, carried, talk, others, home, lang, spotLink, counts, signs = [], updates, privacy, nonce }) {
   const t = say[lang],
     q = message,
     name = q?.name || t.somebody
-  const title = q?.wish ? `“${q.wish}”` : t.sent
+  const title = q?.wish ? `“${q.wish}”` : high ? t.sentAragats : t.sent
   const by = q?.wish && !carried ? [q.name, q.place].filter(Boolean).join(' · ') : ''
   const picture = q?.photo ? { url: `${home}/wishes/${q.id}/photo`, wide: q.photo[0], tall: q.photo[1] }
     // Chats show its spot. Every picture in web/views has this size.
@@ -399,10 +406,10 @@ export function messagePage({ message, view, carried, talk, others, home, lang, 
   const meta = (key, value) => `<meta property="og:${key}" content="${escape(value)}">`
   const data = { id: q?.id, carried: !!carried, hearts: talk.hearts, known: talk.comments.map((c) => c.id), somebody: t.somebody, thanks: t.thanks, trouble: t.trouble, signs: signs.length, again: t.again, noSign: t.noSign, unsigned: t.unsigned, ...(updates ? { done: t.done, wrong: t.wrong, later: t.later } : {}) }
   const heart = (more = '') => `<button class="heart" type="button" aria-label="${t.heart}" title="${t.heart}"${more}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5.500 16 2.800 12.600 2.800 8.900 2.800 6.100 5 4 7.600 4 9.400 4 11 4.900 12 6.500 13 4.900 14.600 4 16.400 4 19 4 21.200 6.100 21.200 8.900 21.200 12.600 18.500 16 12 20.500Z"/></svg><b></b></button>`
-  const face = (c) => (c.face ? `<img class="face" src="/wishes/${c.id}/photo" width="32" height="32" alt="">` : c.signed && c.name ? `<i class="face" aria-hidden="true">${first(c.name)}</i>` : '')
+  const face = (c) => (c.face ? `<img class="face" src="/wishes/${c.id}/${c === q ? 'face' : 'photo'}" width="32" height="32" alt="">` : c.signed && c.name ? `<i class="face" aria-hidden="true">${first(c.name)}</i>` : '')
   const bubble = !q
     ? `<h1>${t.gone}</h1><p class="note">${t.goneMore}</p><div class="ways"><a class="go first" href="/?start=wish">${t.own}</a><a class="go" href="/">${t.explore}</a></div>`
-    : `<header${carried ? ' hidden' : ''}><i>${first(name)}</i><span><b>${escape(name)}</b><small>${escape(q.place || '')}</small></span>${heart()}</header>
+    : `<header${carried ? ' hidden' : ''}>${q.face ? face(q) : `<i>${first(name)}</i>`}<span><b>${escape(name)}</b><small>${escape(q.place || '')}</small></span>${heart()}</header>
 <h1>${escape(q.wish || t.waits)}</h1>${q.photo ? `<img class="photo" src="/wishes/${q.id}/photo" width="${q.photo[0]}" height="${q.photo[1]}" alt="${t.photo}">` : ''}
 <p class="note"${q.wish ? ' hidden' : ''}>${t.waitsMore}</p>
 <div class="ways"><a class="go first" id="spot" href="${escape(spotLink || '/')}"${spotLink ? '' : ' hidden'}>${t.spot}</a><a class="go" href="/?start=wish">${t.own}</a></div>

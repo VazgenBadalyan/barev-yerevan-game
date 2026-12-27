@@ -206,3 +206,24 @@ test('No walls across the road: the ground has no steps where you can drive', ()
       assert.ok(Math.abs(ground.height(x + 1, z) - h) < 1.5 && Math.abs(ground.height(x, z + 1) - h) < 1.5, `a step at ${x}, ${z}`)
     }
 })
+
+test('The land keeps its shape, however it is worked out', () => {
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) < 2e-3, what + ': ' + a + ' is not ' + b)
+  for (const [x, z, height, offshore, stony, snow, way] of [
+    [0, 0, 1.799, -40.152, 0.9535, 0, [1.632, 9.3, -1, 1.886]],
+    [-14, -31, 1.2775, -14.22, 0.13, 0, null],
+    [40, -120, 1.89, -16.222, 0.3738, 0, null],
+    [150, -420, 42.2414, -190.542, 0.1503, 0, [13.45, 490.29, -1, 42.549]],
+    [-600, 300, -9.3226, -356.359, 0.1872, 0.1042, null],
+    [320, -1500, 187.6446, -1236.415, 0.5589, 0.3068, null],
+    [2100, 900, -89.0703, -2314.655, 0.1687, 0.0338, null],
+  ]) {
+    const at = x + ' ' + z, w = ground.wayAt(x, z)
+    near(ground.height(x, z), height, 'height ' + at)
+    near(ground.offshore(x, z), offshore, 'shore ' + at)
+    near(ground.stony(x, z, ground.height(x, z)), stony, 'stones ' + at)
+    near(ground.snow(x, z), snow, 'snow ' + at)
+    assert.equal(!!w, !!way, at)
+    if (w) [w.d, w.along / 10, w.side, w.level].forEach((q, i) => near(q, i === 1 ? way[1] / 10 : way[i], 'track ' + at))
+  }
+})
