@@ -1,5 +1,5 @@
 import { groundStride } from './groundStride.js'
-import { jumpArc, jumpArm, jumpLean, jumpLeg, leapPhase } from './jumpPose.js'
+import { jumpArc, jumpArm, jumpLean, jumpLeg, leapPhase, push } from './jumpPose.js'
 import { gaitHeight, gaitMix, gaitPose } from './runMotion.js'
 import { complexionMaterial } from './complexion.js'
 import { nivaSeat } from './nivaSeat.js'
@@ -333,7 +333,7 @@ export function hero() {
     gaitPose('sprint', bones, a, flat)
     if (reach > 0) {
       // Arms circle for balance on a drop longer than his own jump.
-      const flail = clamp((fall - 5.2) / 5, 0, 1)
+      const flail = clamp((fall - 1.3 * push) / 5, 0, 1)
       for (let j = 0; j < 2; j++) {
         const b = 4 + j * 3, l = 10 + j * 3, k = j ? -1 : 1
         const [hip, knee, foot] = jumpLeg(s, j !== lead)

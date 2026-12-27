@@ -71,3 +71,35 @@ test('Somebody who suddenly stands nearby is in the water at once', () => {
   scene.updateMatrixWorld()
   assert.deepEqual(shown(), [true, false])
 })
+
+test('What lies under the water level is not drawn into the water', () => {
+  const { scene, camera, at } = city()
+  const flat = (y, tall = 0.04) => {
+    const q = new Mesh(new BoxGeometry(20, tall, 20))
+    q.geometry.computeBoundingSphere()
+    q.position.y = y
+    scene.add(q)
+    return q
+  }
+  const road = flat(0), rim = flat(0.2), house = at(30), hill = flat(12), lawn = flat(0.1), paving = flat(0)
+  paving.frustumCulled = false
+  paving.userData.top = 0.02
+  scene.updateMatrixWorld()
+  const within = mirrorReach(scene, () => 0), all = [road, rim, house, hill, lawn, paving]
+  const shown = (level) => {
+    let seen
+    within(camera, () => (seen = all.map((q) => q.visible)), level)
+    return seen
+  }
+  // The lawn's blades may reach over the edge of the water.
+  assert.deepEqual(shown(0.244), [false, true, true, true, true, false])
+  assert.deepEqual(all.map((q) => q.visible), [true, true, true, true, true, true])
+  assert.deepEqual(shown(undefined), [true, true, true, true, true, true])
+  assert.deepEqual(shown(0.071), [true, true, true, true, true, true])
+  assert.deepEqual(shown(0.244), [false, true, true, true, true, false])
+  // The tile is laid out again on a hill before the next look.
+  road.position.y = 12
+  paving.userData.top = 12
+  scene.updateMatrixWorld()
+  assert.deepEqual(shown(0.244), [true, true, true, true, true, true])
+})

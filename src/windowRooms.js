@@ -127,28 +127,86 @@ export function paneGeometry(panes) {
   return geo
 }
 
-let glass
 // Set up like the material of the street shops, so both use one shader.
 function paneMaterial(phone) {
-  if (glass) return glass
   const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
   white.colorSpace = T.SRGBColorSpace
   white.needsUpdate = true
-  glass = new T.MeshStandardMaterial({
+  const glass = new T.MeshStandardMaterial({
     vertexColors: true, map: white, side: T.DoubleSide, roughness: 0.76, emissiveMap: white, emissive: 0x45362c,
   })
   return shopRooms(glass, new T.Vector4(0, 0, 1, 1), phone)
 }
 
-// The windows go wherever their wall goes, and leave the graphics chip with it.
-export function addPanes(wall, panes, phone) {
-  if (!panes.length) return
-  const geo = paneGeometry(panes)
-  const windows = new T.Mesh(geo, paneMaterial(phone))
-  windows.name = 'shop windows'
-  windows.receiveShadow = true
-  // Rooms are costly to draw, so whatever stands in front of them goes first.
-  windows.renderOrder = 1
-  wall.add(windows)
-  wall.geometry.addEventListener('dispose', () => geo.dispose())
+// A street has dozens of walls with shops. Their windows are only a few hundred
+// panes, so those of all walls that are shown go into one mesh and one draw.
+export class ShopWindows {
+  constructor(scene, phone) {
+    this.scene = scene
+    this.walls = new Set()
+    this.shown = []
+    const mesh = (this.mesh = new T.Mesh(new T.BufferGeometry(), paneMaterial(phone)))
+    mesh.name = 'shop windows'
+    mesh.receiveShadow = true
+    mesh.visible = false
+    // Rooms are costly to draw, so whatever stands in front of them goes first.
+    mesh.renderOrder = 1
+    scene.add(mesh)
+  }
+  // The windows go wherever their wall goes, and leave the memory with it.
+  add(wall, panes) {
+    if (!panes.length) return
+    const q = { wall, geometry: paneGeometry(panes), gone: false, at: [] }
+    this.walls.add(q)
+    wall.geometry.addEventListener('dispose', () => (q.gone = true))
+  }
+  // Runs before every picture. The mesh is only made again when a wall comes or goes.
+  gather() {
+    const { shown, scene } = this
+    let n = 0, same = true
+    for (const q of this.walls) {
+      let o = q.wall, there = true
+      for (; o.parent; o = o.parent) there &&= o.visible
+      if (o !== scene) {
+        if (q.gone) this.walls.delete(q)
+        continue
+      }
+      if (!there) continue
+      const e = q.wall.matrixWorld.elements
+      if (shown[n] !== q || q.at[0] !== e[12] || q.at[1] !== e[13] || q.at[2] !== e[14]) same = false
+      shown[n++] = q
+    }
+    if (same && shown.length === n) return
+    shown.length = n
+    this.mesh.geometry.dispose()
+    this.mesh.geometry = joined(shown)
+    this.mesh.visible = n > 0
+  }
+}
+
+function joined(walls) {
+  const corners = walls.reduce((sum, q) => sum + q.geometry.attributes.position.count, 0)
+  const position = new Float32Array(corners * 3), normal = new Float32Array(corners * 3), room = new Float32Array(corners * 4)
+  const index = new Uint32Array((corners / 4) * 6), v = new T.Vector3(), turn = new T.Matrix3()
+  let k = 0, i = 0
+  for (const { wall, geometry, at } of walls) {
+    const { attributes } = geometry
+    wall.updateWorldMatrix(true, false)
+    const { matrixWorld } = wall
+    turn.getNormalMatrix(matrixWorld)
+    at.splice(0, 3, ...matrixWorld.elements.slice(12, 15))
+    room.set(attributes.room.array, k * 4)
+    for (const n of geometry.index.array) index[i++] = n + k
+    for (let j = 0; j < attributes.position.count; j++, k++) {
+      v.fromBufferAttribute(attributes.position, j).applyMatrix4(matrixWorld).toArray(position, k * 3)
+      v.fromBufferAttribute(attributes.normal, j).applyNormalMatrix(turn).toArray(normal, k * 3)
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(position, 3))
+  geo.setAttribute('normal', new T.BufferAttribute(normal, 3))
+  geo.setAttribute('room', new T.BufferAttribute(room, 4))
+  geo.setIndex(new T.BufferAttribute(index, 1))
+  geo.computeBoundingSphere()
+  return geo
 }

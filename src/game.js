@@ -205,7 +205,7 @@ import { walkCamera } from './walkCamera.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { activities, stops, vendors } from './avenue.js'
 import { hero } from './hero.js'
-import { pull, push } from './jumpPose.js'
+import { pull, push, thud } from './jumpPose.js'
 import * as T from 'three'
 import {
   camera,
@@ -2849,7 +2849,7 @@ export function game(world, home) {
               ? shift
                 ? 3.8
                 : 2.31
-              : (shift ? 7.5 : 2.2) * (fast > 0 ? 1.44 : 1)
+              : (shift ? 7.5 : 3.86) * (fast > 0 ? 1.44 : 1)
     const wet = wading(p)
     const l = Math.max(1, Math.hypot(u, v)) * (wet ? 1.52 : 1)
     const manual =
@@ -2937,7 +2937,7 @@ export function game(world, home) {
     air = p.y - support
     roof = air === 0 ? vehicleBelow : null
     if (air === 0) {
-      if (jumpV < -3.5 && !wading(p)) {
+      if (jumpV < -thud && !wading(p)) {
         impact()
         if (roof) {
           roof.body.vertical = -Math.min(0.84, -jumpV * 0.072)

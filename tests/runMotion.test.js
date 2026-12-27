@@ -65,7 +65,8 @@ test('he stays upright', () => {
     assert.ok(mean > 0 && mean < 0.25, name + ' leans ' + mean)
   }
 })
-test('W walks, Shift sprints, and the loops close without a jolt', () => {
+test('W jogs, a light push of the stick walks, Shift sprints, and the loops close without a jolt', () => {
+  assert.deepEqual(gaitMix(3.86), { walk: 1, jog: 1, sprint: 0 })
   assert.deepEqual(gaitMix(2.2), { walk: 1, jog: 0, sprint: 0 })
   assert.deepEqual(gaitMix(7.5), { walk: 1, jog: 1, sprint: 1 })
   for (const [name] of gaits) {

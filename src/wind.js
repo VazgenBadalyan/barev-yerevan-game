@@ -37,8 +37,8 @@ export function rigTree(source) {
 // Everything depends only on where a point is and how much it gives. Leaves stay
 // on their branches and branches on the trunk, also where two meshes meet.
 const swayGLSL = `
-  vec3 treeSway(vec3 at,float give,float tall){
-    vec3 wind=windAt(at.xz);
+  vec3 treeSway(vec3 at,float give,float tall,out float gust){
+    vec3 wind=windAt(at.xz);gust=wind.z;
     float push=length(wind.xy),phase=dot(at.xz,vec2(.11,.07));
     vec2 along=wind.xy/push;
     // The tree leans with the gust and swings back almost to where it stood.
@@ -71,14 +71,14 @@ const treeGLSL = (flutter) => `
   if(_wind.x>0.){
     ${frameGLSL}
     vec3 windPoint=(windFrame*vec4(position,1.)).xyz;
-    vec3 sway=treeSway(windPoint,_wind.x,length(windUp)*_wind.w);
+    float gust;vec3 sway=treeSway(windPoint,_wind.x,length(windUp)*_wind.w,gust);
     ${flutter ? `
     // Past 55 m a trembling leaf is smaller than a pixel and would only sparkle.
     float near=_wind.z*(1.-smoothstep(25.,55.,distance(windPoint,cameraPosition)));
     if(near>0.){
       float turn=dot(windPoint,vec3(2.1,1.7,2.6))+6.283*_wind.y;
       sway+=vec3(sin(breeze*5.3+turn),.8*sin(breeze*6.7+turn*1.3),sin(breeze*4.6+turn*.8))
-        *near*.028*(.25+windAt(windPoint.xz).z);
+        *near*.028*(.25+gust);
     }` : ''}
     ${applyGLSL}
   }
@@ -91,7 +91,7 @@ const cardGLSL = `
   // The picture itself is taken from a tree that stands still.
   if(!isOrthographic&&uv.y>.5){
     ${frameGLSL}
-    vec3 sway=treeSway((windFrame*vec4(position,1.)).xyz,.8,length(windUp));
+    float gust;vec3 sway=treeSway((windFrame*vec4(position,1.)).xyz,.8,length(windUp),gust);
     ${applyGLSL}
   }
 `

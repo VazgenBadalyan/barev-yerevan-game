@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MeshStandardMaterial, Mesh, ShaderLib, UniformsUtils, Vector4 } from 'three'
+import { BufferGeometry, MeshStandardMaterial, Mesh, Scene, ShaderLib, UniformsUtils, Vector4 } from 'three'
 import { shopRooms } from '../src/shopRooms.js'
-import { addPanes, takePanes } from '../src/windowRooms.js'
+import { ShopWindows, takePanes } from '../src/windowRooms.js'
 import { breeze } from '../src/wind.js'
 
 function shader(phone) {
@@ -33,7 +33,11 @@ test('a phone takes fewer steps', () => {
 test('the rooms are drawn after what may stand in front of them', () => {
   const pos = [0, 0, 0, 2, 0, 0, 2, 2.5, 0, 0, 2.5, 0]
   const wall = { pos, ids: [14, 14, 14, 14], tex: new Array(8).fill(0), colors: new Array(12).fill(1) }
-  const part = new Mesh()
-  addPanes(part, takePanes(wall, 4, 4).panes, false)
-  assert.ok(part.children[0].renderOrder > part.renderOrder)
+  const scene = new Scene(), part = new Mesh(new BufferGeometry())
+  scene.add(part)
+  const windows = new ShopWindows(scene, false)
+  windows.add(part, takePanes(wall, 4, 4).panes)
+  windows.gather()
+  assert.equal(windows.mesh.visible, true)
+  assert.ok(windows.mesh.renderOrder > part.renderOrder)
 })

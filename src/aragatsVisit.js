@@ -6,7 +6,7 @@ import { crowdReply } from './crowdReply.js'
 import { hints, icon, key as keyCap, marker } from './hud.js'
 import { mountainHud } from './aragatsHud.js'
 import { carDeck } from './impacts.js'
-import { pull, push } from './jumpPose.js'
+import { pull, push, thud } from './jumpPose.js'
 import { knockPerson, shoved } from './knocked.js'
 import { aragatsWater } from './aragatsWater.js'
 import { aragatsKhash } from './aragatsKhash.js'
@@ -787,7 +787,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     return ['Արագած', ground.wayAt(p.x, p.z) ? 'Peak track' : 'Aragats']
   }
   function walk(dt, u, v, shift) {
-    const speed = focus.aiming ? (shift ? 3.39 : 2.19) : shift ? 7.5 : 2.2, l = max(1, hypot(u, v))
+    const speed = focus.aiming ? (shift ? 3.39 : 2.19) : shift ? 7.5 : 3.86, l = max(1, hypot(u, v))
     const x = ((sin(yaw) * v + cos(yaw) * u) * speed) / l, z = ((sin(yaw) * u - cos(yaw) * v) * speed) / l
     const slip = air ? 2.35 : !inside() && surfaceAt(world.ground, p.x, p.z) === 'snow' ? 4.5 : u || v ? 10 : 15
     velocity.x = damp(velocity.x, x, slip, dt)
@@ -810,7 +810,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
       jump -= pull * dt
       air = p.y - floor
       if (!air) {
-        if (jump < -3.5) impact()
+        if (jump < -thud) impact()
       }
     }
     if (air <= 0) {

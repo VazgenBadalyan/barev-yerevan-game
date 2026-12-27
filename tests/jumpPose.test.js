@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { jumpArc, jumpArm, jumpLeg, leapPhase, pull, push } from '../src/jumpPose.js'
+import { jumpArc, jumpArm, jumpLeg, leapPhase, pull, push, thud } from '../src/jumpPose.js'
 
 // The same integration as the walk in game.js.
 function fly({ hz = 60, speed = 0, cycle = 0, from = 0, v = push, after = 0.8 }) {
@@ -34,13 +34,15 @@ test('he lands once, bends his knees and stands up again', () => {
     assert.ok(frames.at(-1).sink < 0.01 && frames.at(-1).weight === 0)
   }
 })
-test('a jump stays within human reach and still gets him onto a car', () => {
+test('a jump is as high and as long as players know it', () => {
   const air = fly({ hz: 120 }).filter((f) => f.flying)
   const top = Math.max(...air.map((f) => f.y))
-  assert.ok(top > 0.55 && top < 0.75)
-  assert.ok(air.length / 120 < 0.75)
-  // A step up onto a deck forgives 32 cm. Hoods are about 85 cm high.
-  assert.ok(top + 0.32 > 0.9)
+  assert.ok(top > 1.7 && top < 1.75)
+  assert.ok(air.length / 120 > 1.15 && air.length / 120 < 1.22)
+})
+test('an ordinary jump is no fall: he only flails on a longer drop, but lands with a thud', () => {
+  const fall = Math.max(...fly({}).map((f) => f.fall))
+  assert.ok(fall > thud && fall < 1.3 * push)
 })
 test('standing jumps use both feet, running jumps lead with the free leg', () => {
   assert.equal(fly({ speed: 0 })[0].leap, 0)

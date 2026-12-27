@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Mesh } from 'three'
-import { addPanes, groupPanes, paneGeometry, takePanes } from '../src/windowRooms.js'
+import { BoxGeometry, Group, Mesh, Scene } from 'three'
+import { ShopWindows, groupPanes, paneGeometry, takePanes } from '../src/windowRooms.js'
 import { venue, venues } from '../src/diningRooms.js'
 
 // Walls as stonework.js writes them: four corners to a panel, l to r and up.
@@ -75,17 +75,54 @@ test('every corner of a window knows its place in the room', () => {
   assert.ok(Math.abs(Math.min(...xs) + 2.25) < 1e-3 && Math.abs(Math.max(...xs) - 2.25) < 1e-3)
 })
 
-test('the windows leave memory together with their wall', () => {
-  const w = wall([[0, 0.1, 2.6, 2, 14]])
-  const part = new Mesh()
-  addPanes(part, takePanes(w, w.count, 4).panes, false)
+test('all shown walls share one mesh, and each window stays at its own wall', () => {
+  const scene = new Scene(), shops = new ShopWindows(scene, false), house = new Group()
+  const add = (x, parent) => {
+    const w = wall([[x, 0.1, 2.6, 2, 14]]), part = new Mesh(new BoxGeometry())
+    parent.add(part)
+    const { panes } = takePanes(w, w.count, 4)
+    shops.add(part, panes)
+    return [part, paneGeometry(panes).attributes]
+  }
+  scene.add(house)
+  const [first, a] = add(0, scene), [second, b] = add(20, house)
+  shops.add(new Mesh(new BoxGeometry()), [])
+  shops.gather()
+  const { mesh } = shops
+  assert.equal(scene.children.filter((q) => q.name === 'shop windows').length, 1)
+  for (const name of ['position', 'normal', 'room'])
+    assert.deepEqual([...mesh.geometry.attributes[name].array], [...a[name].array, ...b[name].array], name)
+  assert.deepEqual([...mesh.geometry.index.array], [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
+  // Nothing is made again while nothing changes.
+  const { geometry } = mesh
+  shops.gather()
+  assert.equal(mesh.geometry, geometry)
+  // They hide with whatever their wall belongs to, and come back with it.
   let gone = 0
-  part.children[0].geometry.addEventListener('dispose', () => gone++)
-  part.geometry.dispose()
+  geometry.addEventListener('dispose', () => gone++)
+  house.visible = false
+  shops.gather()
   assert.equal(gone, 1)
-  const plain = new Mesh()
-  addPanes(plain, [], false)
-  assert.equal(plain.children.length, 0)
+  assert.deepEqual([...mesh.geometry.attributes.position.array], [...a.position.array])
+  first.visible = false
+  shops.gather()
+  assert.equal(mesh.visible, false)
+  house.visible = true
+  house.position.set(3, 5, 0)
+  shops.gather()
+  assert.equal(mesh.visible, true)
+  assert.ok(Math.abs(mesh.geometry.attributes.position.getX(0) - b.position.getX(0) - 3) < 1e-3)
+  assert.ok(Math.abs(mesh.geometry.attributes.position.getY(0) - b.position.getY(0) - 5) < 1e-6)
+  // A wall that left the city leaves the memory too. One that only gave its
+  // numbers back to the graphics chip keeps its windows.
+  second.geometry.dispose()
+  shops.gather()
+  assert.equal(mesh.visible, true)
+  assert.equal(shops.walls.size, 2)
+  scene.remove(house)
+  shops.gather()
+  assert.equal(mesh.visible, false)
+  assert.equal(shops.walls.size, 1)
 })
 
 test('every other shop has a room of its own kind', () => {

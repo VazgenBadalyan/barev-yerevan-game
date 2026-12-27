@@ -19,6 +19,12 @@ export const stoneNoiseGLSL = `
     float a=wallHash(i),b=wallHash(i+vec2(1.,0.)),c=wallHash(i+vec2(0.,1.)),d=wallHash(i+1.);
     return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*vec2(b-a+(a-b-c+d)*u.y,c-a+(a-b-c+d)*u.x));
   }
+  // The same noise where nobody asks for the slope.
+  float wallValue(vec2 p){
+    vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f);
+    float a=wallHash(i),b=wallHash(i+vec2(1.,0.)),c=wallHash(i+vec2(0.,1.)),d=wallHash(i+1.);
+    return a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y;
+  }
   // Cut stone for sills, courses and frames: how much a colour looks like stone,
   // and what a face of it does to colour (x) and slope (yz). p in metres from one
   // corner, size of the face, the length of one piece along each axis or zero.
@@ -52,8 +58,19 @@ export const stoneNoiseGLSL = `
   }
 `
 
+// One building, one mason: the finish follows from the colour of the wall. That
+// is the same for a whole wall, so its corners work it out and not every pixel.
+export const masonGLSL = `
+  flat varying vec3 wallTint,wallMason;
+  float masonHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+  vec3 masonOf(vec3 tint){
+    vec3 t=floor(tint*255.+.5);
+    return vec3(masonHash(t.xy+t.z*3.7),masonHash(t.yz+t.x*1.3+11.),masonHash(t.zx+t.y*2.1+29.));
+  }
+`
+
 export const wallGLSL = (phone = false) => `
-  flat varying vec3 wallTint;
+  flat varying vec3 wallTint,wallMason;
   vec2 wallTilt=vec2(0.);
   const vec4 wallFaces[48]=vec4[48](
     vec4(0.2544,0.9649,0.0750,0.0303),vec4(0.2592,0.6188,0.0877,0.0351),vec4(0.1730,0.9203,0.0781,0.0359),vec4(0.1292,0.6188,0.1220,0.0351),
@@ -90,14 +107,14 @@ export const wallGLSL = (phone = false) => `
   vec3 wallStone(vec2 uv,float kind,float part,vec2 gx,vec2 gy,vec2 hx,vec2 hy){
     vec2 m=uv*vec2(6.9,6.1);
     float px=max(length(vec2(gx.x,gy.x))*6.9,length(vec2(gx.y,gy.y))*6.1);
-    // One building, one mason: the finish follows from the colour of the wall.
-    vec3 t=floor(wallTint*255.+.5);float own=wallHash(t.xy+t.z*3.7),own2=wallHash(t.yz+t.x*1.3+11.),own3=wallHash(t.zx+t.y*2.1+29.);
+    float own=wallMason.x,own2=wallMason.y,own3=wallMason.z;
     float line=.42;
     vec3 row=wallPart(m.y/line,own*60.,.46);
     float wide=mix(.72,1.15,own2);
-    vec3 col=wallPart(m.x/wide+wallHash(vec2(row.x,3.))*17.,row.x+own*90.,.62);
+    float along=m.x/wide+wallHash(vec2(row.x,3.))*17.;
+    vec3 col=wallPart(along,row.x+own*90.,.62);
     vec2 size=vec2((col.z-col.y)*wide,(row.z-row.y)*line);
-    vec2 p=vec2(m.x/wide+wallHash(vec2(row.x,3.))*17.-col.y,m.y/line-row.y)*vec2(wide,line);
+    vec2 p=vec2(along-col.y,m.y/line-row.y)*vec2(wide,line);
     vec2 id=vec2(col.x,row.x)+floor(own*97.);
     vec2 h=wallHash2(id),k=wallHash2(id+31.7);
     // Eight kindred stones make up a building, with a stranger here and there.
@@ -138,7 +155,7 @@ export const wallGLSL = (phone = false) => `
     }else if(finish>.5&&px<.011){
       // Vertical strokes of the comb, inside a smooth margin.
       float in_=smoothstep(.028,.036,close)*(1.-smoothstep(.004,.011,px));
-      float w=p.x/.017+.5*wallNoise(m*vec2(3.,9.)).x;
+      float w=p.x/.017+.5*wallValue(m*vec2(3.,9.));
       wallTilt.x+=cos(w*6.283)*.30*in_;worn=sin(w*6.283)*.045*in_;
     }
     WALL_FINE
@@ -148,7 +165,7 @@ export const wallGLSL = (phone = false) => `
     c=mix(c,bed,line_*.82);
     // Age. Most walls are kept clean.
     float age=.14+.86*smoothstep(.62,.92,fract(own3*5.3+own2*3.1));
-    float cloud=wallNoise(m*.23+own*40.).x*.6+wallNoise(m*.71+own*17.).x*.4;
+    float cloud=wallValue(m*.23+own*40.)*.6+wallValue(m*.71+own*17.)*.4;
     c*=1.+(cloud-.5)*.30*(.35+age);
     if(k.y>.985-.02*age&&far<.5)c=mix(c,all*1.22,.42);
     if(foot<900.){
@@ -159,10 +176,12 @@ export const wallGLSL = (phone = false) => `
       }
       // Rain that runs down from the eaves in uneven streaks.
       if(roof<4.6){
-        float run=wallNoise(vec2(m.x*2.6,m.y*.10+own*9.)).x*.62+wallNoise(vec2(m.x*8.5,m.y*.22)).x*.38;
-        float reach_=1.+3.6*wallNoise(vec2(m.x*1.1,own*31.)).x;
-        float wet=smoothstep(.40,.70,run)*(1.-smoothstep(.15*reach_,reach_,roof))*(1.-.6*smoothstep(.10,.5,px));
-        c*=mix(vec3(1.),vec3(.52,.49,.47),wet*age*.9);
+        float reach_=1.+3.6*wallValue(vec2(m.x*1.1,own*31.));
+        if(roof<reach_){
+          float run=wallValue(vec2(m.x*2.6,m.y*.10+own*9.))*.62+wallValue(vec2(m.x*8.5,m.y*.22))*.38;
+          float wet=smoothstep(.40,.70,run)*(1.-smoothstep(.15*reach_,reach_,roof))*(1.-.6*smoothstep(.10,.5,px));
+          c*=mix(vec3(1.),vec3(.52,.49,.47),wet*age*.9);
+        }
         c*=1.-.24*age*exp(-roof*1.5);
       }
     }

@@ -28,6 +28,8 @@ import { daylight, evening } from './squareShow.js'
 import * as T from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
 import './quickGeometry.js'
+import { StillPlaces } from './stillPlaces.js'
+import { OutOfSight, worthAsking } from './outOfSight.js'
 import { firstLocal, localNames } from './yerevanMix.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
@@ -40,12 +42,21 @@ class CityScene extends T.Scene {
   updateMatrixWorld(force) {
     if (force) return super.updateMatrixWorld(true)
     this.updateWorldMatrix(false, false)
-    for (const child of this.children) if (child.visible) child.updateMatrixWorld()
+    still.show()
+    for (const run of before) run()
+    still.place(this.children)
   }
 }
+const before = []
+// For what has to know the shown city as it is, right before it is drawn.
+export const beforePicture = (run) => before.push(run)
 export const scene = new CityScene()
 export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
+const still = new StillPlaces(camera.position)
+export const unseen = new OutOfSight(scene, camera)
 export const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+// Phones only ask about people. On computers every big thing is asked about.
+if (!phone) still.met = (part) => worthAsking(part) && unseen.watch(part)
 export const phoneStart = window.phoneStart ?? (phone ? watchPhoneStart(window) : null)
 const recovery = phoneStart?.recovery
 const phoneShadowSize = 1024
@@ -238,17 +249,19 @@ export function finer(dt) {
 }
 scene.add(skyDome, sun, sun.target, hemi)
 const preparePhoneScenery = phone ? phoneScenery(scene, sun, camera, undefined, () => shaded.value) : null
-scene.onBeforeRender = (activeRenderer, world, view) => {
+scene.onBeforeRender = (activeRenderer, world, view, target) => {
   if (world !== scene) return
   bounce.begin()
-  if (cascades) {
-    // Reflection and warmup passes reuse the primary view's maps.
-    if (!activeRenderer.shadowMap.autoUpdate) return
-    cascades.prepare(view, performance.now(), shaded.value)
-  } else preparePhoneScenery?.(activeRenderer, world, view)
+  // Reflection and warmup passes reuse the primary view's maps.
+  if (!cascades) preparePhoneScenery?.(activeRenderer, world, view)
+  else if (activeRenderer.shadowMap.autoUpdate) cascades.prepare(view, performance.now(), shaded.value)
+  still.hide(activeRenderer, view)
+  unseen.begin(activeRenderer, view, target, (thing) => still.leave(thing))
 }
 scene.onAfterRender = (_renderer, world) => {
-  if (world === scene) bounce.end()
+  if (world !== scene) return
+  bounce.end()
+  unseen.end()
 }
 scene.fog = new T.FogExp2(0xdccfca, 0.00297)
 export function sunlight(x, y, z) {

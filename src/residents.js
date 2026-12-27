@@ -5,7 +5,7 @@ import { canLift, sleeveWeights } from './sleeves.js'
 import { complexionMaterial, shape } from './complexion.js'
 import { portraitDetail } from './portraitDetail.js'
 import * as T from 'three'
-import { scene, textures, models, faces, arrival, PI, clamp, damp } from './engine.js'
+import { scene, textures, models, faces, arrival, PI, clamp, damp, unseen } from './engine.js'
 import { isHere } from './lateArrivals.js'
 
 // Neutral-pose measurements in each source mesh. Nose height, depth, stature,
@@ -220,6 +220,7 @@ export function resident(index, blob, custom, seated, outside = !seated, known) 
   // Encompass the whole walk cycle, including outstretched hands, without
   // skinning the mesh again just to recompute its bounds.
   body.boundingSphere = new T.Sphere(new T.Vector3(0, 0, 0), 1.66)
+  if (outside) unseen.watch(body)
   root.add(body)
   root.updateMatrixWorld(true)
   body.bind(new T.Skeleton(list))

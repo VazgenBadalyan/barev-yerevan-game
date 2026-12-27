@@ -104,7 +104,7 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
     const update = s.matrixWorldAutoUpdate
     try {
       s.matrixWorldAutoUpdate = false
-      within(c, () => reflect.call(this, r, s, view))
+      within(c, () => reflect.call(this, r, s, view), level)
     } finally {
       s.matrixWorldAutoUpdate = update
     }

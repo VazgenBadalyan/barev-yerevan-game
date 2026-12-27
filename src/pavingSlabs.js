@@ -76,7 +76,7 @@ function fill(mesh, tiles, slot, x, z, reach) {
     const tile = tiles.get(Math.floor(u / size) * 2000 + Math.floor(v / size))
     return surfaceHeight(tile?.ground ?? slot.ground, u, v)
   }
-  let count = 0
+  let count = 0, highest = -Infinity
   for (let j = Math.floor((z - reach) / pitch) - 1; j <= (z + reach) / pitch; j++) {
     const top = rowEdge(j), bottom = rowEdge(j + 1), cz = (top + bottom) / 2
     if (Math.floor(cz / size) !== slot.j) continue
@@ -92,11 +92,14 @@ function fill(mesh, tiles, slot, x, z, reach) {
       rightTop = height(right, top)
       rightBottom = height(right, bottom)
       previous = i
+      highest = Math.max(highest, leftTop, rightTop, leftBottom, rightBottom)
       slabHeights.setXYZW(count++, leftTop, rightTop, leftBottom, rightBottom)
     }
   }
   g.instanceCount = count
   mesh.visible = count > 0
+  // The shader lifts the slabs to the ground. Mirrors want to know how high that is.
+  mesh.userData.top = highest
   for (const attr of [slabRect, slabHeights]) {
     attr.clearUpdateRanges()
     attr.addUpdateRange(0, count * 4)

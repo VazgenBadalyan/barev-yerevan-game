@@ -3,11 +3,14 @@ import { panelIndex } from './panelIndex.js'
 import { oldMasonry } from './kondStone.js'
 import { evening } from './squareShow.js'
 import * as T from 'three'
-import { PI, box, cyl, decal, mesh, std, textures, phone } from './engine.js'
+import { PI, beforePicture, box, cyl, decal, mesh, scene, std, textures, phone } from './engine.js'
 import { smallNumbers, handOver } from './smallNumbers.js'
-import { addPanes, takePanes } from './windowRooms.js'
-import { footOf, topOf, wallGLSL } from './wallStone.js'
+import { ShopWindows, takePanes } from './windowRooms.js'
+import { footOf, masonGLSL, topOf, wallGLSL } from './wallStone.js'
 import { angle, cityPoint } from './republicPlan.js'
+
+const shopWindows = new ShopWindows(scene, phone)
+beforePicture(() => shopWindows.gather())
 
 // Stone, limestone, four relief bands, and six panes of glazing. Keep each
 // building in one draw call while tiling every patch in its own UV domain.
@@ -27,10 +30,10 @@ export function masonry() {
     s.uniforms.kondStone = { value: oldMasonry() }
     s.uniforms.retail = { value: textures.shops }
     s.vertexShader =
-      'varying vec3 civic; attribute float patchID; varying float surfaceType; flat varying vec3 wallTint;\n' +
+      'varying vec3 civic; attribute float patchID; varying float surfaceType;\n' + masonGLSL +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nsurfaceType=patchID;civic=position;wallTint=color.rgb;',
+        '#include <begin_vertex>\nsurfaceType=patchID;civic=position;wallTint=color.rgb;wallMason=masonOf(wallTint);',
       )
     s.fragmentShader =
       'uniform sampler2D kondStone, retail; uniform float dusk; varying vec3 civic; varying float surfaceType;\n' +
@@ -289,7 +292,7 @@ export class Stone {
     if (phone) handOver(smallNumbers(geo))
     const part = mesh(geo, this.map, 0, 0, 0, true)
     part.name = name
-    addPanes(part, panes, phone)
+    shopWindows.add(part, panes)
     return part
   }
 }
