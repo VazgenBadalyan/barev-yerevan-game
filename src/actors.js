@@ -822,8 +822,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
     wheels,
     pos: group.position,
-    // mine: you are the one at the wheel.
-    detail(distanceSquared, smooth = false, mine = false) {
+    detail(distanceSquared, smooth = false, player = null) {
       if(service && !marked){
         marked=serviceBody(service,paint,axles,wheels,brake,headlamps)
         if(custom){
@@ -837,7 +836,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       if(custom){
         const { near: close, drive } = marked.userData
         if(close)close(closeUp = detailedCar(closeUp, distanceSquared, smooth))
-        drive?.(mine ? 'you' : this.local ? 'local' : null)
+        drive?.(player?.atWheel() ?? (this.local ? 'local' : null))
         return
       }
       let high = !!here() && detailedCar(obj.children[0] === near && !!near, distanceSquared, smooth)

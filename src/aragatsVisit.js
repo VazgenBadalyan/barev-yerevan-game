@@ -365,6 +365,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     water?.reset()
     for (const [i, el] of [...shared.entries()].reverse()) homes[i][0].insertBefore(el, homes[i][1])
     for (const el of shared.slice(1, 4)) el.hidden = true
+    if (driving) car.detail(0)
     player.obj.visible = true
     speedText.innerHTML = promptBox.innerHTML = promptBox.dataset.text = ''
     pin.innerHTML = pinBefore
@@ -495,7 +496,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   const near = () => !driving && !inside() && hypot(p.x - car.pos.x, p.z - car.pos.z) < 3.2
   function enter() {
     driving = true
-    car.detail(0, false, true)
+    car.detail(0, false, player)
     yaw = carYaw
     pitch = -0.06
     touched = -9

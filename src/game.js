@@ -3826,7 +3826,7 @@ export function game(world, home) {
       if (v.group.visible) {
         // Measure from the camera, including distant or elevated photo views.
         const d2 = v === car && driving ? 0 : place.distanceToSquared(v.pos)
-        v.detail(d2, smoothGraphics, v === car && driving)
+        v.detail(d2, smoothGraphics, v === car && driving ? player : null)
       }
       if (!show || v === roof || target === v.pos || Math.abs(p.y - v.pos.y) >= 3) continue
       const dx = p.x - v.pos.x,

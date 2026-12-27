@@ -1,5 +1,6 @@
 import { groundStride } from './groundStride.js'
 import { complexionMaterial } from './complexion.js'
+import { nivaSeat } from './nivaSeat.js'
 import { playerHair } from './playerHair.js'
 import { varsity } from './varsity.js'
 import { hands, jacketSleeves } from './playerArms.js'
@@ -283,7 +284,13 @@ export function hero() {
     shadow.position.y = slope ? 0.155 : 0.026
   }
   move(0, 0)
+  let driver
   return {
+    atWheel() {
+      // The face shares its material. Never freeze a mid-wave smile or a blink.
+      expression.set(0, 0, 0, 0.095)
+      return (driver ??= nivaSeat(root))
+    },
     group,
     obj,
     bones,

@@ -593,16 +593,14 @@ export function nivaShade() {
   g.deleteAttribute('uv')
   return g
 }
-// Somebody at the wheel: a man of the city in a flat cap, or you
-// in the red Yerevan jacket with white sleeves.
-export function nivaDriver(you = false) {
+// The local driver in traffic wears a flat cap. Aram has his own seated pose.
+export function nivaDriver() {
   const b = new Batch(),
     [x, y, z] = nivaWheel,
     skin = { color: 0xc58f69, rough: 0.62 },
-    coat = { color: you ? 0xb01724 : 0x343a42, rough: 0.92 },
-    sleeve = you ? { color: 0xe6e2da, rough: 0.9 } : coat,
+    coat = { color: 0x343a42, rough: 0.92 },
     hat = { color: 0x4a4640, rough: 0.95 },
-    hair = { color: you ? 0x15110f : 0x77736e, rough: 0.9 }
+    hair = { color: 0x77736e, rough: 0.9 }
   const ball = (look, px, py, pz, rx, ry, rz, k = 10) => b.add(new T.SphereGeometry(1, k, Math.ceil(k * 0.6)).scale(rx, ry, rz).translate(px, py, pz), look)
   const limb = (look, from, to, r, r2) => {
     const a = new T.Vector3(...from),
@@ -616,21 +614,19 @@ export function nivaDriver(you = false) {
   limb(skin, [x, y + 0.13, d], [x, h - 0.04, d + 0.02], 0.052, 0.046)
   ball(skin, x, h, d + 0.035, 0.074, 0.104, 0.088, 12)
   ball(skin, x, h - 0.012, d + 0.125, 0.014, 0.022, 0.016, 6)
-  ball(hair, x, h + (you ? 0.034 : 0.02), d + 0.008, 0.081, 0.088, 0.09, 14)
-  if (!you) {
-    ball(hat, x, h + 0.062, d + 0.022, 0.094, 0.05, 0.106, 12)
-    b.add(block(0.13, 0.013, 0.08, 0.006).rotateX(0.16).translate(x, h + 0.05, d + 0.135), hat)
-  }
+  ball(hair, x, h + 0.02, d + 0.008, 0.081, 0.088, 0.09, 14)
+  ball(hat, x, h + 0.062, d + 0.022, 0.094, 0.05, 0.106, 12)
+  b.add(block(0.13, 0.013, 0.08, 0.006).rotateX(0.16).translate(x, h + 0.05, d + 0.135), hat)
   for (const s of [-1, 1]) {
     ball(skin, x + s * 0.076, h - 0.005, d + 0.025, 0.012, 0.026, 0.018, 6)
     ball({ color: 0x0c0c0d, rough: 0.2 }, x + s * 0.03, h + 0.012, d + 0.113, 0.012, 0.009, 0.01, 6)
-    if (!you && s > 0) b.add(block(0.074, 0.017, 0.022, 0.006).translate(x, h - 0.036, d + 0.122), hair)
+    if (s > 0) b.add(block(0.074, 0.017, 0.022, 0.006).translate(x, h - 0.036, d + 0.122), hair)
     const elbow = [x + s * 0.27, y - 0.13, z - 0.32],
       wrist = [x + s * 0.17, y + 0.02, z - 0.06]
-    limb(sleeve, [x + s * 0.2, y + 0.09, d], elbow, 0.058, 0.046)
-    ball(sleeve, x + s * 0.2, y + 0.09, d, 0.062, 0.062, 0.062, 8)
-    ball(sleeve, ...elbow, 0.046, 0.046, 0.046, 8)
-    limb(sleeve, elbow, wrist, 0.046, 0.036)
+    limb(coat, [x + s * 0.2, y + 0.09, d], elbow, 0.058, 0.046)
+    ball(coat, x + s * 0.2, y + 0.09, d, 0.062, 0.062, 0.062, 8)
+    ball(coat, ...elbow, 0.046, 0.046, 0.046, 8)
+    limb(coat, elbow, wrist, 0.046, 0.036)
     ball(skin, x + s * 0.168, y + 0.04, z - 0.03, 0.036, 0.042, 0.036, 8)
   }
   return b.geometry()
