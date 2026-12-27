@@ -1,4 +1,3 @@
-import { buildingPart } from './cityRecords.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
@@ -47,6 +46,7 @@ import aramWalks from './aramStops.json' with { type: 'json' }
 import streetStops from './tumanyanStops.json' with { type: 'json' }
 import { footwayVisit } from './footwayPlan.js'
 import { courtVisit, courtApproach, courtGuide } from './courtAccess.js'
+import { buildingPart } from './cityRecords.js'
 import { plotVisit } from './plotVisit.js'
 import { atMural, conductor, filmSchool, muralCorner, verneuilViews } from './kingPapPlan.js'
 import { conduct } from './muralMusic.js'
