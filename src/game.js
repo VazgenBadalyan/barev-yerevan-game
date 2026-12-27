@@ -170,6 +170,7 @@ import { seasonControls } from './seasonControls.js'
 import { snowfall } from './snowfall.js'
 import { stir } from './stir.js'
 import { parkingGuy } from './parkingGuy.js'
+import { toyCars } from './toyCars.js'
 import { lot as parkingLot, toWorld as onLot } from './parkingGuyPlan.js'
 import { crossingTicks } from './crossingLife.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
@@ -351,15 +352,15 @@ function keyRow(d, k) {
 }
 export function game(world, home) {
   const penalties = penaltyGame()
-  let valet
+  let valet, toys
   const player = hero(),
     people = population(),
     cars = traffic(people.crossers),
     headlights = drivingLight(scene),
     lensGlow = trafficLights(scene, cars.fleet, camera),
     keys = new Set()
-  // The first place is beside the Cascade. The only pink off-roader in town parks there.
-  const everyday = yerevanMix(vehicle, 0)
+  // The only pink off-roader in town parks where people arrive at the Cascade.
+  const everyday = yerevanMix(vehicle, cascadeDrop)
   const garage = [
     vehicle(0, 15.15, 7.32, -PI / 2, 0xb6181b),
     everyday(5, -50.28, 35, 0, 0xf4f4ef),
@@ -594,6 +595,11 @@ export function game(world, home) {
     },
     (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
   )
+  toys = toyCars({
+    player, money, cars: contacts.cars, crowd: people.crowd, cash: () => cash,
+    blocked: (x, z, r, height) => !!streets.contact(x, z, r, height) || streets.solid(x, z, height),
+    reply: (who, line) => replies.say(who, line),
+  })
   const focus = focusState(),
     showFocus = focusHud()
   let footSpeed = 0,
@@ -890,6 +896,7 @@ export function game(world, home) {
     aragats.close()
     concert.close()
     bike.close()
+    toys.close()
     assembly.close()
     if (listening) {
       stopVenue()
@@ -1915,6 +1922,7 @@ export function game(world, home) {
       input.reset()
       return valet.start()
     }
+    if (toys.active || (!driving && !speaker && !air && !arcade.type && toys.ready(p))) return toys.use(p)
     if (!driving && wishes.prompt && el('prompt').dataset.text === wishes.prompt) return wishes.read()
     if (coffeeShot) {
       coffeeShot = null
@@ -2309,7 +2317,7 @@ export function game(world, home) {
   }
   function canAim() {
     if (aragats.active) return aragats.canAim && !paused
-    if (cake.active || valet.active) return false
+    if (cake.active || valet.active || toys.active) return false
     if (ensemble.active || festival.active) return false
     if (
       line.active ||
@@ -2449,6 +2457,7 @@ export function game(world, home) {
       else focus.toggled = !focus.toggled
     }
     if (k === 'KeyC' && canAim() && focus.aiming && !driving) focus.side *= -1
+    if (toys.active && (k === 'Space' || k === 'KeyR')) return k === 'Space' ? toys.horn() : undefined
     if (k === 'KeyR' && !mall.riding) {
       if (visit.retry()) return
       if (focus.aiming) {
@@ -2636,6 +2645,7 @@ export function game(world, home) {
   })
   function blocked(x, z, r, height) {
     if (cartHit(x, z, r, height)) return true
+    if (toys?.hit(x, z, r)) return true
     if (boardYard.hit(x,z,r) || fountainField.hit(x, z, r, height)) return true
     if (!onMap(x, z)) return true
     if (Math.abs(x - lavash.origin.x) < 24 && Math.abs(z - lavash.origin.z) < 24) {
@@ -3270,7 +3280,9 @@ export function game(world, home) {
     if (invite) prompt = invite.prompt
     if (!driving && taxi.ready(p)) prompt = 'Ride to Mount Aragats'
     if (!driving && !arcade.type && valet.ready(p)) prompt = 'Be the parking guy'
+    if (!driving && !arcade.type && toys.ready(p)) prompt = toys.prompt(p)
     if (valet.active) prompt = ''
+    if (toys.active) prompt = handheld.matches ? 'Get off' : ''
     // Not on the very first picture, before anybody took a step.
     begun ??= p.clone()
     fresh &&= !driving && dist(p, begun) < 2.5
@@ -3325,6 +3337,13 @@ export function game(world, home) {
   function cam(dt) {
     if (valet.active) {
       valet.view(camera, dt)
+      player.obj.visible = true
+      sunlight(p.x, p.y, p.z)
+      return
+    }
+    if (toys.active) {
+      heading = yaw
+      toys.view(camera, dt, yaw, pitch, zoom, (x, z, r, y) => !!streets.contact(x, z, r, y))
       player.obj.visible = true
       sunlight(p.x, p.y, p.z)
       return
@@ -4239,6 +4258,9 @@ export function game(world, home) {
   } else if (arrival === 'parking') {
     toTheLot()
     pageTitle('The parking guy')
+  } else if (arrival === 'toycars') {
+    centreTravel({ ...avenuePoint(1, -35.5), yaw: avenueAngle, pitch: -0.05, visit: true })
+    pageTitle('Toy cars at the Opera')
   } else if (arrival === 'khorovats' || arrival === 'demirchyan') {
     const q = kozern.find((q) => q.name === (arrival === 'khorovats' ? 'Khorovats' : 'Parliament west gate'))
     centreTravel(q)
@@ -4468,7 +4490,12 @@ export function game(world, home) {
       if (!v) velocity.set(0, 0, 0)
     }
     if (valet.active) velocity.set(0, 0, 0)
-    if (penalties.swing || festival.frozen || valet.active) {
+    if (toys.active) {
+      toys.ride(dt, u, v, shift || stick.run)
+      if (!input.dragging && t - lastDrag > 1.33) yaw = toys.follow(yaw, dt)
+      velocity.set(0, 0, 0)
+    }
+    if (penalties.swing || festival.frozen || valet.active || toys.active) {
       u = v = 0
       if (festival.frozen) velocity.set(0, 0, 0)
     }
@@ -4505,6 +4532,8 @@ export function game(world, home) {
     stir(dt, p, driving ? car : null, cars.fleet, people.crowd)
     valet.tick(dt, p)
     if (valet.active) valet.stand(dt)
+    toys.tick(dt, p)
+    if (toys.active) toys.stand()
     crossingTicks(p, driving)
     tickShow(p, dt, driving)
     if (ensemble.active)
@@ -4575,6 +4604,7 @@ export function game(world, home) {
     updateAim(dt, u, v)
     // After the walk has moved his arms.
     if (valet.active) valet.pose(dt)
+    if (toys.active) toys.pose()
     if (!driving && !focus.aiming) gameOfThree.pose(t, player)
     festival.update(dt, p, heading)
     contacts.jolt()
@@ -4668,6 +4698,7 @@ export function game(world, home) {
   if (import.meta.env.DEV)
     window.test = {
       valet,
+      toys,
       prep,
       metro,
       aragats,
@@ -4758,6 +4789,7 @@ export function game(world, home) {
         (cardRoom.querySelector('.parkChess') && 'chess') ||
         (arcade.type && 'splash game') ||
         (pianoTime && 'piano') ||
+        (toys.active && 'toy car') ||
         (photo && 'photo mode') ||
         (driving && !cake.active && 'driving') ||
         (focus.aiming && 'water gun') ||

@@ -6,6 +6,7 @@ import cars from '../src/localCars.json' with { type: 'json' }
 import { makeNetwork } from '../src/streets.js'
 import { neighborhoodCars } from '../src/parkingPlan.js'
 import { niva } from '../src/serviceFleet.js'
+import { cascadeDrop } from '../src/sites.js'
 import { firstLocal, localCar, yerevanMix } from '../src/yerevanMix.js'
 
 test('Parked cars are the ones people drive in Yerevan', () => {
@@ -35,11 +36,15 @@ test('Every local car has both shapes, four turning wheels and a believable size
     assert.ok(car.plate[0] < car.half + 0.01 && car.plate[2] < car.half + 0.01, key)
   }
 })
-test('Off-roaders are mostly black, and exactly one is pink', () => {
+test('Off-roaders are mostly black, and the only pink one is at the Cascade', () => {
   const seen = []
-  const deal = yerevanMix((model, x, z, yaw, paint) => localCar(model)?.name === 'Boxy off-roader' && seen.push(paint), 0)
-  for (let i = 0; i < 640; i++) deal(1, 0, 0, 0, 0xffffff)
-  assert.equal(seen.filter((c) => c === 0xf2559b).length, 1)
-  assert.equal(seen[0], 0xf2559b)
-  assert.ok(seen.filter((c) => c < 0x101010).length / seen.length > 0.7)
+  const deal = yerevanMix((model, x, z, yaw, paint, taxi, spec) => {
+    if (localCar(model)?.name === 'Boxy off-roader') seen.push({ x, z, paint })
+    return { model, taxi, spec }
+  }, cascadeDrop)
+  neighborhoodCars(deal, makeNetwork(data))
+  const pink = seen.filter((c) => c.paint === 0xf2559b)
+  assert.equal(pink.length, 1)
+  assert.ok(Math.hypot(pink[0].x - cascadeDrop.x, pink[0].z - cascadeDrop.z) < 12)
+  assert.ok(seen.filter((c) => c.paint < 0x101010).length / seen.length > 0.7)
 })

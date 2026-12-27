@@ -1052,3 +1052,29 @@ export function weddingSound(event) {
     src.start(start, Math.random() * 2, 0.13)
   }
 }
+
+// A toy car: a small electric motor that whines, and the horn from its steering wheel.
+let toyVoice
+export function toyMotor(speed, on) {
+  if (!ctx) return
+  if (!toyVoice) {
+    if (!on) return
+    const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain()
+    osc.type = 'sawtooth'
+    filter.type = 'bandpass'
+    filter.Q.value = 1.6
+    gain.gain.value = 0
+    osc.connect(filter).connect(gain).connect(master)
+    osc.start()
+    toyVoice = { osc, filter, gain }
+  }
+  const t = ctx.currentTime, v = Math.abs(speed)
+  toyVoice.osc.frequency.setTargetAtTime(70 + v * 88, t, 0.06)
+  toyVoice.filter.frequency.setTargetAtTime(420 + v * 330, t, 0.06)
+  toyVoice.gain.gain.setTargetAtTime(on && enabled && v > 0.05 ? 0.05 + 0.018 * v : 0, t, 0.05)
+}
+export function toyHorn(kind) {
+  if (kind === 'siren') for (let i = 0; i < 4; i++) tone(i % 2 ? 660 : 880, 0.2, 0.09, 'square', i * 0.2)
+  else if (kind === 'tune') [659, 784, 988, 784, 1047].forEach((hz, i) => tone(hz, 0.13, 0.08, 'square', i * 0.13))
+  else for (const at of [0, 0.17]) tone(620, 0.11, 0.1, 'square', at, 560)
+}

@@ -22,9 +22,9 @@ const offRoaders = [0x08090b, 0x0b0c0e, 0x08090b, 0xe9eae8, 0x08090b, 0x0b0c0e, 
 const gt = [0, 3, 6]
 
 // Deals local cars to whoever places cars by the old numbers. A car with its own
-// job, such as an ambulance or the white Niva, is passed on as it is. `pink` says which
-// place, counted from 0, gets the only pink off-roader in town.
-export function yerevanMix(vehicle, pink = -1) {
+// job, such as an ambulance or the white Niva, is passed on as it is. The first car
+// close to `pink` becomes the only pink off-roader in town.
+export function yerevanMix(vehicle, pink = null) {
   let next = 0,
     cab = 0,
     kept = 0,
@@ -32,7 +32,11 @@ export function yerevanMix(vehicle, pink = -1) {
   return (i, x, z, yaw, color, taxi = false, spec = null) => {
     if (spec) return vehicle(i, x, z, yaw, color, taxi, spec)
     if (taxi) return vehicle(localIndex(taxis[cab++ % taxis.length]), x, z, yaw, color, true)
-    if (next++ === pink) return vehicle(localIndex('off-roader'), x, z, yaw, 0xf2559b)
+    next++
+    if (pink && Math.hypot(x - pink.x, z - pink.z) < 12) {
+      pink = null
+      return vehicle(localIndex('off-roader'), x, z, yaw, 0xf2559b)
+    }
     const name = street[(next - 1) % street.length]
     if (name === 'off-roader') color = offRoaders[square++ % offRoaders.length]
     if (name) return vehicle(localIndex(name), x, z, yaw, color)
