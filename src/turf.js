@@ -5,6 +5,7 @@ import { bindLamps, lightFieldGLSL } from './streetLighting.js'
 import { evening } from './squareShow.js'
 import { elevation } from './elevation.js'
 import { surfaceHeight } from './surfaceHeight.js'
+import { breeze, gustGLSL } from './wind.js'
 
 // Grass belongs to its street tile and never moves with the player. It fills a
 // thin volume over the painted lawns, a few centimetres deep, and deeper in
@@ -134,7 +135,7 @@ function turfMaterial(uniforms, holes) {
       varying float turfIndex, turfHeight;
       varying vec2 turfLocal, streetUV;
       varying vec3 turfUp, turfWind;
-    ` + coverGLSL + meadowGLSL + maskGLSL + s.vertexShader.replace('#include <begin_vertex>', `
+    ` + coverGLSL + meadowGLSL + gustGLSL + maskGLSL + s.vertexShader.replace('#include <begin_vertex>', `
       turfLocal=position.xz;
       turfUp=normal;
       streetUV=(modelMatrix*vec4(position,1.)).xz;
@@ -143,9 +144,7 @@ function turfMaterial(uniforms, holes) {
       float wild=openGrass(paintedGround(streetUV))*meadowGrowth(turfIndex,0.);
       wild*=smoothstep(.35,.75,meadowNoise(streetUV*.085+5.));
       turfHeight=mix(.06,.13,wild);
-      float gust=meadowNoise(streetUV*.075-vec2(.42,.17)*breeze);
-      gust=.65*gust+.35*meadowNoise(streetUV*.19-vec2(.95,.30)*breeze+11.);
-      turfWind=vec3(vec2(.93,.37)*(.15+1.15*gust*gust),gust);
+      turfWind=windAt(streetUV);
       vec3 transformed=position+vec3(0.,turfHeight,0.);
     `)
     s.fragmentShader = `
@@ -362,7 +361,7 @@ function turfMaterial(uniforms, holes) {
 
 export function turf(scene, tiles, border, holes = '') {
   const pool = []
-  const focus = { value: new T.Vector3() }, breeze = { value: 0 }
+  const focus = { value: new T.Vector3() }
   function patch() {
     const groundMask = { value: null }, patchFrame = { value: new T.Vector3() }
     const uniforms = { groundMask, patchFrame, focus, breeze, dusk: evening }
@@ -386,7 +385,7 @@ export function turf(scene, tiles, border, holes = '') {
     q.mesh.position.set(x, 0, z)
     q.patchFrame.value.set(x - border, z - border, 1 / (size + border * 2))
   }
-  return (p, compact, t = 0) => {
+  return (p, compact, t = breeze.value) => {
     const reach = compact ? turfRange.compact : turfRange.full
     const near = new Map()
     breeze.value = t

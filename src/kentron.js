@@ -118,12 +118,13 @@ import { squareWater } from './squareWater.js'
 import { abovyan } from './abovyan.js'
 import { facades, centre, plazaPoint, abovyanHeights } from './republicPlan.js'
 import * as T from 'three'
-import { scene, textures, mat, models, trees, mesh, std, label, paint, camera, V, vegetation as planted } from './engine.js'
+import { scene, textures, mat, models, trees, mesh, phone, std, label, paint, camera, V, vegetation as planted } from './engine.js'
 import { lanterns } from './oldStreet.js'
 import { groundDetail } from './groundDetail.js'
 import { grassCells } from './turf.js'
 import { pavingSlabs, shapeSlabs } from './pavingSlabs.js'
 import { treePits } from './treePits.js'
+import { breeze, windShade } from './wind.js'
 import { streets, east, south, size, inCentre, distance, historic } from './streets.js'
 import teryanTrees from './teryanTrees.json' with { type: 'json' }
 import { metroTrees } from './metroFronts.js'
@@ -1843,6 +1844,7 @@ function treePool() {
         const meshes = (pool[k++] ??= parts.map(({ geometry, material }) => {
           const m = new T.InstancedMesh(geometry, material, limit)
           m.castShadow = m.receiveShadow = true
+          if (!phone) m.customDepthMaterial = windShade(material)
           scene.add(m)
           return m
         }))
@@ -2097,6 +2099,7 @@ export async function centreWorld(pace) {
       )
   }
   return (p, t) => {
+    breeze.value = t
     underground(p, t)
     updatePlanters(p)
     updateDining(p, t)

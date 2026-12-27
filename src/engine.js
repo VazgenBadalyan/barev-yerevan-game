@@ -1,6 +1,7 @@
 import { winter } from './season.js'
 import { pavingReliefGLSL } from './pavingRelief.js'
 import { frost } from './snowfall.js'
+import { rigTree, treeWind, windShade } from './wind.js'
 import { phoneDownloads } from './phoneDownloads.js'
 import { dress, fetchAhead, lateArrivals, placeholder, soles } from './lateArrivals.js'
 import { firstNames } from './firstFiles.js'
@@ -665,6 +666,7 @@ export async function load(progress) {
   models[trees[1]].scene.traverse((o) => {
     if (o.isMesh) o.material = planeMaterials.get(o.name.split('_')[0]) ?? o.material
   })
+  for (const tree of trees) rigTree(models[tree].scene)
   const leaves = new Set()
   for (const tree of trees) models[tree].scene.traverse((o) => {
     if (o.isMesh) leaves.add(o.material)
@@ -677,6 +679,7 @@ export async function load(progress) {
     }
     if (material.map) material.map.anisotropy = phone ? 2 : 4
     frost(material)
+    treeWind(material)
   }
   // The cinema draws the panorama on a sign, long after it was exchanged.
   textures.panorama = textures.ararat.image
@@ -890,6 +893,7 @@ export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = t
     if (o.isMesh) {
       o.castShadow = true
       o.receiveShadow = true
+      if (!phone) o.customDepthMaterial = windShade(o.material)
       if (o.name.includes('autumn')) o.visible = false
     }
   })
