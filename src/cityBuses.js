@@ -30,7 +30,11 @@ export function busLine(route, near, plan) {
       else if (is(e.b, a) && is(e.a, b)) (edge = e), (dir = -1)
       if (edge) break
     }
-    if (!edge) throw new Error('Bus route ' + route.number + ' leaves the map: run tools/bus-routes.mjs')
+    // A street was edited. This route rests until somebody runs tools/bus-routes.mjs.
+    if (!edge) {
+      console.warn('Bus route ' + route.number + ' leaves the map: run tools/bus-routes.mjs')
+      return null
+    }
     const all = lanes(edge.street, dir), free = Math.max(1, Math.min(all.length, plan.count(edge, dir)))
     legs.push({ edge, dir, s, offset: all[free - 1], spare: free < all.length ? 0 : Math.max(0, edge.street.w / 2 - 1.55 - all[free - 1]) })
     s += edge.length
@@ -114,6 +118,7 @@ export function cityBuses(vehicle) {
     plan ??= lanePlan(garage)
     if (!lines.has(route)) lines.set(route, busLine(route, streets.near, plan))
     const line = lines.get(route)
+    if (!line) return
     line.at(v.s, A)
     const close = Math.hypot(A.x - p.x, A.z - p.z) < 170
     // The door is near the front: stop with the nose a little past the pole.
