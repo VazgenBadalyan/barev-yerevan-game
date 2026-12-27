@@ -90,3 +90,40 @@ For a combined test, create two disposable checkouts, one at the paving revision
 ### Travel and recovery
 
 Run `node tools/test-district-travel.mjs http://127.0.0.1:57462/ output/travel` with the development server and an open testing CLI session. The test interrupts the first district request, selects Return, repeats the failure, retries, switches destinations while the files are delayed, and reloads with a saved northern position. It then visits Mount Aragats and comes back via the normal return code. The phone configuration is emulated. Test the physical device separately before release. The saved record carries the player's position and persistent state across a page reload. In-flight geometry and addresses never enter it.
+
+### District boundary checks
+
+The 576 m square still owns the roads. Buildings use a separate file per district in the owning square, with the same suffix for late roofs. The district suffix is a packing hint based on the first corner. Coverage uses the original unrounded outline. These two operations answer different questions at a border. A long road must never force a download of distant buildings that happen to share its square.
+
+On a new load the selector keeps any referenced building page whose bounding box is within 695 m of the current point or a predicted point. This covers the 484 m drawing range and a full tile diagonal. On a drive the game can reuse an unchanged set of road squares while all current and predicted views have at least 620 m of building coverage. That leaves 34 m beyond the outer tile corners. Missing local pages fail the load and preserve the previous road. Both the safety check and tile construction account for omitted pages. Run `node --test tests/districtIsolation.test.js tests/citySquares.test.js` after changing bounds, overlap or the draw distance.
+
+With the testing session described above, run `node tools/run-city-bench.mjs http://127.0.0.1:57462/ output/pilot pilot 5` on both the development server and the Vite preview of a fresh build. The pilot checks each of the four arrivals for the wrong district, missing local data and legacy downloads. Use `node tools/test-city-map.mjs http://127.0.0.1:57462/ output/atlas` on the development server to compare active squares and scene counts across opening, panning and searching the map.
+
+Use `drive` for the measured road speed, `quick` for an accelerated 148 m/s stress run, and `repeat` for 10 warm-up round trips followed by 10 recorded round trips. A separate `retained` run asks the testing browser to collect garbage at each end of the journey. Keep its results separate from frame timing. A warm-up or a single drive is useful for fault finding. Use five comparable runs before accepting a performance reference.
+
+Run `npm run release` locally with production integrations unset. Serve `release/site` on loopback and the standalone HTML from a second local directory. Run `node tools/test-city-package.mjs http://127.0.0.1:57468/play.html http://127.0.0.1:57477/offline.html output/package` with the second name pointing at `Play Yerevan.html`. This checks the map, the apartment, the Square and the return to Adonts. The standalone HTML trial switches off the network after boot. Its initial download still carries all the assets.
+
+### Arabkir review
+
+Run `uv run tools/arabkir.py --output work/kentron/arabkir-report` with the pinned Armenia extract at `work/kentron/armenia.osm.pbf`. The optional `--port` is for links to the local packaged game. Add the four screenshots from the desktop pilot to the report directory as `square.png`, `adonts.png`, `yeraz.png` and `komitas.png`. Open `review.html` to search the source and game outlines by road, address or ID. A grouping by nearest road is only for navigation. The CSV keeps it distinct from an address. The review page offers visits only for plots with a court or pavement viewpoint. After building the squares, add `--check-views` to test those views against the actual streamed data. The test groups identical loading plans, finds the exact plot key in the local network and checks ground coverage and collision clearance.
+
+Start a checked change with the source ID, street, house number including any suffix and the permitted reference. Preserve mixed floors by wing and keep partial evidence in the queue. For a new checked project, update the matching record in `tools/arabkir.py`, run the script with `--prepare`, then `npm run map`, the audit and `npm test`. Inspect the changes to the prepared map and the source estimates. The pinned extract, local observations and imagery stay out of the game package. The separate compiled data for attribution stays available.
+
+The current audit counts 6,401 source IDs. It explains 46 split outlines, three suppressed overlaps, two hand-built roadside models and the small Gyulbenkyan shop that fell below 18 m² on rounding. The checked changes include the separate roof heights at Gevorg Vardanyan 6 and [the developer’s floor count for Malkhasyants 4](https://cbs-construction.am/նախագծեր/մալխասյանց-4/). Of 1,825 large footprints, 780 still need checked floor counts. Visual estimates cannot count toward completion.
+
+### Compatibility with the paving work
+
+The pilot starts at `26adbd9`. The comparison paving revision is `14895fd`. Run `git merge-tree --write-tree --name-only HEAD 14895fd` at each milestone. Merging in a disposable checkout also requires rebuilding the atlas and squares before testing because the paved road coordinates change. Keep generated paving routes out of the unmerged branch.
+
+| Milestone | Checked revision | Textual conflicts resolved in the pilot |
+| --- | --- | --- |
+| Baseline | `005d396` | None |
+| Building preparation | `71af32a` | Preserved the street import block used by the new junctions |
+| Squares | `ce230be` | Moved the plot lookup import alongside the other plot helpers |
+| Map | `385f753` | Kept the touch layout beside the map canvas rule |
+| Independent start | `6633294` | Separated generated files in the ignore list and left the frame callback open for wind updates |
+| Driving | `8cf8dbe` | None. Combined tests also caught a shop lookup used by both renderers |
+| Travel | `510baf2` | None |
+| Arabkir pilot | `304bef7` | None. Checked sub-decimetre junctions and roadside signs on the combined map |
+
+Before any release, finish the building checks and test ten round trips on a physical iPhone. Emulation leaves both device memory pressure and Safari reloads unverified. A later release needs separate approval and monitoring of the iPhone crash share before work advances to another district.

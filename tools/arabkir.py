@@ -236,7 +236,7 @@ def review_page(folder,records,rows,recorded,port):
     page=page.replace('__GAME__',local).replace('__RECORDS__',text)
     (folder/'review.html').write_text(page)
 
-def audit(folder,rows,excluded,data,port):
+def audit(folder,rows,excluded,data,port,check_views):
     folder.mkdir(parents=True,exist_ok=True)
     city=json.loads((ROOT/'public/map/kentron.json').read_text())
     if city['timestamp']!=STAMP:raise ValueError('The built map uses a different snapshot')
@@ -323,6 +323,16 @@ def audit(folder,rows,excluded,data,port):
             missing_floors=sum(not r['floors'] for r in group)))
     summary.sort(key=lambda r:(-r['pending'],r['street']))
     save_csv(folder/'streets.csv',summary,summary[0].keys())
+    if check_views:
+        keys=[p['plot'] for p in game if p['visit']]
+        result=subprocess.run(['node','--conditions=regional','tools/check-plot-starts.mjs'],
+                              cwd=ROOT,input=json.dumps(keys).encode(),stdout=subprocess.PIPE)
+        if result.returncode:
+            raise ValueError(f"Check streamed views in the local game. {result.stdout[:350]!r}")
+        counts=json.loads(result.stdout)
+        if counts['checked']!=len(keys) or counts['issues']:
+            raise ValueError('Incomplete check of streamed street views')
+        print(counts['checked'],'street views checked in',counts['groups'],'distinct regions')
     review_page(folder,records,rows,recorded,port)
     report(folder,summary,records,pending,excluded,problems)
     if problems:raise ValueError(problems[:8])
@@ -389,6 +399,7 @@ Use the original exterior before rounding, with an interior point inside [Arabki
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--prepare',action='store_true')
+    parser.add_argument('--check-views',action='store_true',help='Test every linked camera position on the streamed map')
     parser.add_argument('--output',type=Path,default=WORK/'arabkir-report')
     parser.add_argument('--port',type=int,default=57468,help='Local packaged site port for building links')
     args=parser.parse_args()
@@ -402,6 +413,6 @@ def main():
         return
     if PLAN.read_text()!=json.dumps(plan,separators=(',',':'))+'\n':
         raise ValueError('Rebuild Arabkir inputs with --prepare and run npm run map')
-    audit(args.output,rows,excluded,data,args.port)
+    audit(args.output,rows,excluded,data,args.port,args.check_views)
 
 if __name__=='__main__':main()
