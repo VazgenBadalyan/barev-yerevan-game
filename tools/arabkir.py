@@ -31,7 +31,8 @@ YERAZ = {16234424,16234425,1201358637}
 ALIAS = {1451403212:19850174,1451403214:19850175}
 # Three other Yeraz houses have a common model, but their mapped wings
 # have different levels. Keep them on the review list.
-CHECKED = {k:9 for k in ALIAS}
+VARDANYAN = 1518979268
+CHECKED = {**{k:9 for k in ALIAS},VARDANYAN:3}
 
 def xy(n):
     return [(n.lon-44.515)*85160, (40.185-n.lat)*111040]
@@ -137,7 +138,26 @@ def nearby(rows):
         r['samples']=len(levels)
         r['radius']=radius
 
-def inputs(rows):
+def upper_floor(rows,parts):
+    # No. 6, Gevorg Vardanyan Street. The two tagged parts exactly cover
+    # the parent. Use the game's existing exterior and the interior seam.
+    mapped={k:(sh.Polygon(ring),positive(tags.get('building:levels')))
+            for k,_,tags,ring,_,_ in parts if k in {540244245,540244249}}
+    high,three=mapped[540244245]
+    low,two=mapped[540244249]
+    parent=sh.Polygon(rows[VARDANYAN]['ring'])
+    if (three,two)!=(3,2) or high.intersection(low).area>.01 or high.union(low).symmetric_difference(parent).area>.01:
+        raise ValueError('Recheck Vardanyan 6 before applying the stepped roof')
+    base=json.loads((ROOT/'tools/map-source/kentron.json').read_text())
+    ring,=[c for key,_,c in base['blocks'] if key==VARDANYAN]
+    outline=sh.Polygon(coordinates(ring))
+    assert ring[12:14]==[-2096,-18609] and ring[32:34]==[-2064,-18692]
+    raised=ring[:14]+[-2087,-18617,-2080,-18639,-2078,-18664,-2066,-18664]+ring[32:]
+    shape=sh.Polygon(coordinates(raised))
+    assert outline.covers(shape) and shape.symmetric_difference(high).area/high.area<.02
+    return {VARDANYAN:dict(ring=raised,floors=2)}
+
+def inputs(rows,parts):
     # The butcher shop misses the threshold if rounded to decimetres before
     # measuring (17.99 vs 18.064 m²). Fit the back to the existing neighbour.
     shop=rows[1320818609]
@@ -149,7 +169,7 @@ def inputs(rows):
         a=sh.Polygon(rows[alias]['ring'])
         b=sh.Polygon(rows[owner]['ring'])
         assert rows[owner]['levels']==9 and a.intersection(b).area/a.area>.95
-    return dict(timestamp=STAMP,sha256=DIGEST,shop=[1320818609,ring],checked=CHECKED,
+    return dict(timestamp=STAMP,sha256=DIGEST,shop=[1320818609,ring],checked=CHECKED,wings=upper_floor(rows,parts),
                 estimates={k:r['estimate'] for k,r in sorted(rows.items()) if r.get('estimate')})
 
 def coordinates(ring):
@@ -215,7 +235,7 @@ def audit(folder,rows,excluded,data):
         group=street or label
         floors=r['levels'] or CHECKED.get(key)
         large=r['area']>=290
-        status='source floors' if r['levels'] else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
+        status='source floors' if r['levels'] else 'checked wings' if key==VARDANYAN else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
         if status=='estimate' and large and wings[key]:status='mixed wings'
         if r['levels'] and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
         if key in CHECKED and largest.get('floors')!=CHECKED[key]:problems.append(f'Stale alias {key}')
@@ -228,6 +248,7 @@ def audit(folder,rows,excluded,data):
         visible=sh.union_all(shapes)
         coverage=origin.intersection(visible).area/origin.area
         notes=[]
+        if key==VARDANYAN:notes.append('two-storey base with surveyed third floor')
         if model=='alias':
             owner=ALIAS.get(key,1201358637 if key==1357691302 else None)
             if owner not in recorded:problems.append(f'No owner for {key}')
@@ -283,7 +304,7 @@ def report(folder,summary,records,pending,excluded,problems):
     models=Counter(r['model'] for r in records)
     count=lambda name:sum(r[name] for r in summary)
     split=sum(r['pieces']>1 for r in records)
-    pct=lambda x:f'{x:,} ({100*x/n:.1f}%)'
+    pct=lambda x:f'{x:,} ({100*x/n:.2f}%)'
     large=count('large')
     table='\n'.join(f"| {r['street']} | {r['buildings']} | {r['nearest_only']} | {r['pending']} | {r['large']} |" for r in summary[:12])
     views='\n\n'.join(f'![{label}]({slug}.png)' for slug,label in [('adonts','Adonts Street'),('yeraz','Yeraz'),('komitas','Komitas Avenue'),('square','Republic Square')] if (folder/(slug+'.png')).exists())
@@ -305,10 +326,11 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 | --- | ---: | --- |
 | Tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
-| Measured height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
+| Checked from mapped wings | {pct(basis['checked wings'])} | Separate two- and three-storey volumes at Gevorg Vardanyan 6 |
+| Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
 
-{basis['mixed wings']} large buildings have floor tags on separate wings. Their individual observations are in the part_tags column. A single average would hide those differences. Keep each open until the visible parts are reconciled. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
+{basis['mixed wings']} other large buildings have partial floor tags on separate wings. Their individual observations are in the part_tags column. A single average would hide those differences. Keep each open until the visible parts are reconciled. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 
@@ -339,7 +361,7 @@ def main():
     data=extract()
     rows,excluded=select(data)
     nearby(rows)
-    plan=inputs(rows)
+    plan=inputs(rows,data[3])
     if args.prepare:
         PLAN.write_text(json.dumps(plan,separators=(',',':'))+'\n')
         print('Prepared',len(plan['estimates']),'fallbacks. Run npm run map before the audit.')

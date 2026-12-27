@@ -419,6 +419,13 @@ export function makeNetwork(data) {
     else if (detail?.earlierRoof) building.earlierRoof = detail.earlierRoof
     else roofless.push(building)
     if (detail?.plotOrigin) building.plotOrigin = detail.plotOrigin
+    if (detail?.wing) {
+      const { ring, floors } = detail.wing
+      const wing = expand(ring), base = +(floors * 3.24 + 0.85).toFixed(2)
+      const grade = Math.max(...pts.map(p => elevation(p.x, p.z)))
+      building.upperWing = { pts: wing, base, floors, rise: actual - base, tint: 0xaa9590 }
+      suspend(wing, grade + actual, { ceiling: grade + base - 0.01 })
+    }
     const abovyanEnd = id === squareHospital && pts.length === 19
     if (id === 473409342 && pts.length === 8) {
       // The mapped five levels apply to the central watch tower only.

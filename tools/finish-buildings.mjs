@@ -314,6 +314,8 @@ export function finishBuildings(data) {
       if (profile[key] !== tagged[key]) fields[key] = profile[key]
     }
     const detail = {}
+    const wing = arabkir.wings[id]
+    if (wing) detail.wing = wing
     // Keep the ID once. The remaining attributes have a handful of shared
     // layouts. JSON also needs to distinguish absent fields from null.
     for (const [name, face] of Object.entries(fields)) {

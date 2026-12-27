@@ -479,6 +479,18 @@ export function homes(group, trim) {
       return hospitalUpper(b, building, top)
     }
     if (id === administration && building.upperWing) return adminUpper(b, building, top)
+    if (building.upperWing?.rise) {
+      const {pts, rise} = building.upperWing
+      for (const [i,a] of pts.entries()) {
+        const d = pts[(i+1)%pts.length]
+        const face = b.edge([a.x,a.z],[d.x,d.z])
+        face.panel(0, top-0.02, top+rise, 0, face.width, 0xcba984, 1)
+        const n = Math.floor(face.width/2.8)
+        for (let j=0;j<n;j++)
+          face.panel(((j+0.5)/n-0.5)*face.width, top+0.8, top+rise-0.6, 0.03, 1.28, 0x4e5257, 21)
+      }
+      return
+    }
     if (building.upperWing) return mashtotsUpper(b, building.upperWing.pts, top)
     // The glass bank and the red restaurant fascia both meet flat roofs.
     // The yellow corner house keeps the traced ridge but it is barely

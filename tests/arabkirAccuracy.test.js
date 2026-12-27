@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4486)
+  assert.equal(assumptions.size,4485)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -84,4 +84,18 @@ test('Cold play and photo checks do not build the separate apartment before a vi
   home.arrive()
   assert.equal(made,1)
   assert.equal(visits,2)
+})
+
+test('The taller part of Vardanyan 6 and the low roof share the same collision step',()=>{
+  const b=net.blocks.find(b=>b.id===1518979268)
+  assert.equal(b.profile.floors,3)
+  assert.equal(b.profile.estimate,0)
+  assert.equal(b.upperWing.floors,2)
+  assert.equal(b.h,10.57)
+  const grade=Math.max(...b.pts.map(p=>elevation(p.x,p.z)))
+  const {pts,base}=b.upperWing
+  assert.equal(base,7.33)
+  assert.ok(Math.abs(b.upperWing.rise-3.24)<1e-6)
+  for (const a of pts) assert.ok(net.contact(a.x,a.z,.1,grade+base+1))
+  assert.ok(!net.contact(-6200.7,1145,.2,grade+base+1))
 })
