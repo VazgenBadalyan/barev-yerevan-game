@@ -170,8 +170,8 @@ export function cab(body, n) {
   const at = (k) => chance(n, k),
     look = { body, cab: true, seed: at(3), dust: 0.12 + 0.2 * at(9), plate: plateFor('yellow', at(11)), foil: at(12) < 0.12 ? 0.7 : 0 }
   if (body === 'hongqi') return { ...look, color: 0xdcddda, skin: at(20) < 0.5 ? skins.go : skins.goNight }
-  // One of ten is yellow all over.
-  const yellow = at(20) < 0.1
+  // One of ten is yellow all over. The Hongqi never is, so it is one of seven of the others.
+  const yellow = at(20) < 1 / 7
   return { ...look, color: yellow ? 0xe5ac14 : 0xdcddda, skin: yellow ? skins.yellowTaxi : skins.taxi, sign: true }
 }
 

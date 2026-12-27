@@ -77,7 +77,7 @@ test('plates, foil on the windows, worn paint and mended bumpers', () => {
 
 test('taxis are white, one of ten yellow, with yellow plates and the sign or the foil of the firm', () => {
   const cabs = many(8000, pickCab)
-  near(part(cabs.filter((c) => c.body !== 'hongqi'), (c) => c.skin === skins.yellowTaxi), 0.1, 0.02, 'yellow')
+  near(part(cabs, (c) => c.skin === skins.yellowTaxi), 0.1, 0.02, 'yellow')
   for (const c of cabs) {
     assert.ok(inRange(c.plate, 'yellow'))
     if (c.body === 'hongqi') assert.ok(!c.sign && [skins.go, skins.goNight].includes(c.skin))
