@@ -94,6 +94,29 @@ export function churchBells() {
     }
   }
 }
+// The walk light for people who cannot see it. Quicker once it is nearly over.
+export function walkTick(near, last) {
+  tone(last ? 1240 : 880, 0.035, 0.05 * near, 'square', 0, last ? 1180 : 840)
+}
+// A flock goes up: a burst of short beats that thins out.
+export function wings(birds, distance) {
+  if (!enabled || !ctx || !noiseBuf || distance > 40) return
+  const loud = Math.min(1, birds / 6) / (1 + distance * 0.12)
+  for (let k = 0; k < 16; k++) {
+    const t = ctx.currentTime + k * 0.052 + Math.random() * 0.03
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    s.buffer = noiseBuf
+    f.type = 'bandpass'
+    f.frequency.value = 620 + Math.random() * 900
+    f.Q.value = 0.8
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(0.3 * loud * (1 - k / 17), t + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06)
+    s.connect(f).connect(g).connect(master)
+    s.start(t, Math.random() * 2)
+    s.stop(t + 0.07)
+  }
+}
 export function chime(big = false) {
   ;(big ? [440, 554, 659, 880, 1108] : [659, 880]).forEach((hz, i) =>
     tone(hz, 0.51, 0.18, 'triangle', 0.086 * i),

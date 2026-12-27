@@ -2,6 +2,7 @@
 // Anchor the sign or shelter beside the street, even if the map point is
 // on the centre line. Junctions with a controller use signalHeads instead.
 import { streets } from './streets.js'
+import { binModel } from './litterBins.js'
 const iron = 0x303735,
   wood = 0x94603c
 
@@ -37,9 +38,7 @@ export function furniture(list, item) {
     for (let j = 0; j < 4; j++) add(0, 0.48, 0.196 - j * 0.125, 1.84, 0.067, 0.11, wood)
     for (let j = 0; j < 3; j++) add(0, 0.62 + 0.114 * j, -0.2, 1.84, 0.089, 0.072, wood)
   } else if (kind === 'waste_basket') {
-    add(0, 0.42, 0, 0.45, 0.78, 0.45, iron)
-    add(0, 0.808, 0, 0.482, 0.062, 0.482, 0x6c6d60)
-    add(0, 0.845, 0, 0.37, 0.017, 0.37, 0x17191a)
+    binModel(add)
   } else if (kind === 'bus_stop') {
     add(0, 1.53, 0, 0.082, 3.06, 0.082, iron)
     add(0, 2.68, 0, 0.62, 0.83, 0.092, 0x235299)

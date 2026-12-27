@@ -2,6 +2,7 @@ import * as T from 'three'
 import { elevation } from './elevation.js'
 import { lamp } from './junctions.js'
 import { streets, east, south } from './streets.js'
+import { crossingsOf } from './walkPlan.js'
 
 const lens = new T.CircleGeometry(0.139, 14),
   glass = new T.MeshBasicMaterial({ toneMapped: false })
@@ -12,12 +13,17 @@ const colors = [0x39ffac, 0xffbe24, 0xff3121].map((v) => new T.Color(v)),
 // over the traffic so it can be seen past a queue or the plane trees.
 export function signalHeads(group, lamps, owns) {
   const heads = []
+  // The mast stands where the cars stop, before the stripes.
+  crossingsOf(streets)
   for (const a of streets.signals.arms) {
     if (!owns(a.x, a.z)) continue
     const { dx, dz } = a,
       width = a.edge.street.w / 2,
       yaw = Math.atan2(-dx, -dz)
-    const point = (side, upstream = 0) => [a.x - dz * side - dx * upstream, a.z + dx * side - dz * upstream]
+    const point = (side, upstream = 0) => [
+      a.x - dz * side - dx * (upstream + (a.hold ?? 0)),
+      a.z + dx * side - dz * (upstream + (a.hold ?? 0)),
+    ]
     const curb = width + 0.74
     // At King Pap 8 the western mast would be in front of the shared
     // arch. Put the signal on the opposite pavement of this approach.

@@ -122,3 +122,26 @@ export function windShade(material) {
     shades.set(material, blow(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), treeGLSL(false), rigged, 'tree-shade'))
   return shades.get(material)
 }
+
+// The same gusts for things that move by themselves, such as fallen leaves.
+const fract = (x) => x - Math.floor(x)
+function hash(x, z) {
+  let a = fract(x * 0.1031), b = fract(z * 0.1031), c = a
+  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33)
+  return fract((a + d + b + d) * (c + d))
+}
+function noise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z)
+  let f = x - i, g = z - j
+  f *= f * (3 - 2 * f)
+  g *= g * (3 - 2 * g)
+  const a = hash(i, j), b = hash(i, j + 1)
+  return (a + (hash(i + 1, j) - a) * f) * (1 - g) + (b + (hash(i + 1, j + 1) - b) * f) * g
+}
+export const windWay = [0.93, 0.37]
+// How strong the gust is at this place now, from 0 to 1. Mostly around a half.
+export function gustAt(x, z) {
+  const t = breeze.value
+  return 0.65 * noise(x * 0.075 - 0.42 * t, z * 0.075 - 0.17 * t) +
+    0.35 * noise(x * 0.19 - 0.95 * t + 11, z * 0.19 - 0.3 * t + 11)
+}

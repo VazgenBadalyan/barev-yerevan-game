@@ -9,6 +9,8 @@ import { alignToRoad, streetFloor } from './elevation.js'
 import { yieldAtCrossing, avenueCoords, crossings } from './northPlan.js'
 import { plazaPoint } from './republicPlan.js'
 import { streets, inCentre, distance } from './streets.js'
+import { giveWay, peopleInTurn } from './walkPlan.js'
+import { crossingWalkers, crossingsNear, watchCars } from './crossingLife.js'
 import { rnd, pick, V } from './engine.js'
 
 // Reuse a small cast as the active neighbourhood changes.
@@ -51,13 +53,15 @@ function walkway(q) {
 }
 export function sidewalks(locals) {
   const around = vicinity()
-  return (p) => {
+  const cross = crossingWalkers(locals)
+  return (p, dt) => {
     if (!inCentre(p.x)) return
+    cross.update(p, dt)
     const edges = around(p)
     if (!edges.length) return
     let attempts = 0
     for (const actor of locals) {
-      if (actor.hit || actor.chase || distance(actor.body.pos, p) < 115) continue
+      if (cross.keeps(actor) || actor.hit || actor.chase || distance(actor.body.pos, p) < 115) continue
       if (++attempts > 8) break
       for (let k = 0; k < 18; k++) {
         const e = pick(edges),
@@ -99,7 +103,20 @@ export function sidewalks(locals) {
     }
   }
 }
-function choose(v, plan) {
+// Never the car in front in the same direction: that is simply the queue.
+function worksPast(v, o) {
+  if (o === v || !o.edge || o.rolling > 0.3) return false
+  return (v.edge.nx * o.edge.nx + v.edge.nz * o.edge.nz) * v.dir * o.dir < 0.86
+}
+// How much further right a car has to go for the one that comes towards it.
+function pullOver(v, o, dx, dz) {
+  if (o === v || !o.edge || v.edge.street.one) return 0
+  if ((dx * o.edge.nx + dz * o.edge.nz) * o.dir > -0.86) return 0
+  const x = o.car.pos.x - v.car.pos.x, z = o.car.pos.z - v.car.pos.z
+  const ahead = dx * x + dz * z, side = Math.abs(dx * z - dz * x)
+  return ahead > -4 && ahead < 18 && side < 2.4 ? Math.min(0.9, 2.4 - side + (v.aside ?? 0) * 0.5) : 0
+}
+function choose(v, plan, crossings) {
   const { edge: e, dir } = v
   const node = dir === 1 ? e.b : e.a
   let best,
@@ -119,7 +136,8 @@ function choose(v, plan) {
       straight +
       (next.street.en ? 0.4 : alley ? -3 : 0) +
       rnd(0, 1.3) +
-      (straight > 0.92 && next.street.en === e.street.en && e.street.en ? 1 : 0)
+      (straight > 0.92 && next.street.en === e.street.en && e.street.en ? 1 : 0) -
+      (peopleInTurn(crossings, node, next.nx * link.sign, next.nz * link.sign) ? 6 : 0)
     if (value > score) {
       score = value
       best = link
@@ -171,12 +189,21 @@ function laneOffset(v) {
   return street.one ? offset : Math.max(Math.min(center, 1.14), offset)
 }
 function location(v, plan) {
+  // Pulled over as far as the street allows, or else in the middle of the lane.
+  if (v.aside > 0.02) {
+    const right = Math.max(0, Math.min(v.aside, v.edge.street.w / 2 - 0.85 - laneOffset(v)))
+    const pos = place(v, plan, right)
+    if (!streets.contact(pos.x, pos.z, 1, pos.y) && !streets.solid(pos.x, pos.z, pos.y)) return pos
+  }
+  return place(v, plan, 0)
+}
+function place(v, plan, right) {
   const { edge: e, dir, along } = v,
     a = dir === 1 ? e.a : e.b
   // Keep the lane across map shape points. Only taper into a real turn
   // where there is no legal continuation in this direction.
   const b = dir === 1 ? e.b : e.a
-  const lane = plan.shift(v, laneOffset(v))
+  const lane = plan.shift(v, laneOffset(v)) + right
   function bend(n, d, s) {
     if (d >= 6 || alongLanding(n) != null) return 1
     return !e.street.one ||
@@ -204,6 +231,7 @@ function location(v, plan) {
 }
 export function localTraffic(fleet, crossers = []) {
   const around = vicinity()
+  watchCars(fleet)
   let slot = 0
   for (const v of fleet) {
     if (!v.central) continue
@@ -220,6 +248,8 @@ export function localTraffic(fleet, crossers = []) {
     if (origin && distance(origin, p) < 24) return
     const jump = !origin || distance(origin, p) > 115
     origin = p.clone()
+    // Finds the stripes too, and with them where the cars have to wait.
+    crossingsNear(p)
     arms = streets.signals.arms.filter((a) => distance(a, p) < 172)
     queue = []
     if (!jump) return
@@ -234,14 +264,14 @@ export function localTraffic(fleet, crossers = []) {
           queue.push({ edge, dir: 1, along: edge.length - 6.5 - j * 7.46, slot: 0, queued: true })
     }
     const red = arms
-      .filter((a) => lamp(a, streets.signals.time) === 2 && distance(a, p) < 106)
+      .filter((a) => !a.midway && lamp(a, streets.signals.time) === 2 && distance(a, p) < 106)
       .sort((a, b) => distance(a, p) - distance(b, p))
     for (const a of red) {
       const { edge, dir } = a
       const count = Math.min(3, plan.count(edge, dir))
       for (let row = 0; row < [4, 3, 4, 2][daylight.index]; row++)
         for (let slot = 0; slot < count; slot++) {
-          const along = edge.length - a.back - 2.5 - row * 6.45 - slot * 0.21
+          const along = edge.length - a.back - (a.hold ?? 0) - 2.5 - row * 6.45 - slot * 0.21
           if (along > 4 && queue.length < 16 && (row !== 3 || slot !== 1))
             queue.push({ edge, dir, along, slot, queued: true })
         }
@@ -312,7 +342,11 @@ export function localTraffic(fleet, crossers = []) {
       v.responding = !v.stopped && responding(car.service, streets.signals.time)
       car.beacon?.(v.responding, streets.signals.time)
     }
-    if (v.stopped) return
+    if (v.stopped) {
+      // The mapped road ends here. Make room once nobody is near.
+      if (distance(p, car.pos) > 60) leaveRoad(v)
+      return
+    }
     const dx = v.edge.nx * v.dir,
       dz = v.edge.nz * v.dir
     let room = stopDistance(arms, streets.signals.time, car.pos, dx, dz, v.rolling)
@@ -331,8 +365,21 @@ export function localTraffic(fleet, crossers = []) {
     for (const c of garage) follow(c.pos, 5.78)
     v.entry = plan.driveway(v)
     const merge = plan.mergeDistance(v)
-    for (const other of fleet) room = trafficRoom(v, other, dx, dz, merge, room)
+    // On narrow streets the two directions are closer than two cars are wide.
+    // Drivers who meet pull over to the right.
+    let aside = 0
+    for (const o of fleet) aside = Math.max(aside, pullOver(v, o, dx, dz))
+    v.aside = (v.aside ?? 0) + Math.max(-dt * 0.6, Math.min(dt * 1.4, aside - (v.aside ?? 0))) * (v.rolling > 0.1 || v.pass > 0)
+    // Cars can still meet so that each waits for another one, in a junction or
+    // nose to nose. After some seconds a driver works past those who stand still.
+    // As soon as one of them moves, the others wait for that one again.
+    v.jam = v.rolling < 0.1 && room > 1 ? (v.jam ?? 0) + dt : 0
+    if (v.jam > 3 + (v.order % 5) * 0.4) (v.pass = 5), (v.jam = 0)
+    else if (v.pass > 0) v.pass -= dt
+    const past = v.pass > 0 ? fleet.filter((o) => worksPast(v, o)) : []
+    for (const other of fleet) if (!past.includes(other)) room = trafficRoom(v, other, dx, dz, merge, room)
     if (v.edge.street.en === 'Hanrapetutyan Street') room = gateRoom(car.pos, active ? null : p, room)
+    room = giveWay(crossingsNear(p), car.pos, dx, dz, room)
     room = springWalkRoom(v.edge.street.en, car.pos, dx, dz, active ? null : p, room, velocity)
     const aram = v.edge.street.en === 'Aram Street' && nearFair(car.pos)
     if (aram)
@@ -360,7 +407,7 @@ export function localTraffic(fleet, crossers = []) {
     v.along += v.rolling * dt
     while (v.along > v.edge.length) {
       v.along -= v.edge.length
-      choose(v, plan)
+      choose(v, plan, crossingsNear(p))
     }
     const next = location(v, plan)
     // Check the curved path into a turn as well as the straight approach.
@@ -373,7 +420,7 @@ export function localTraffic(fleet, crossers = []) {
       if (d2 < 2.18 ** 2) return true
       return dx * x + dz * z > 0 && Math.abs(dz * x - dx * z) < 2.22
     }
-    if (garage.some(approaching) || fleet.some((o) => approaching(o.car))) {
+    if (garage.some(approaching) || fleet.some((o) => !past.includes(o) && approaching(o.car))) {
       Object.assign(v, previous)
       v.rolling = 0
       car.update(dt, 0, 0, true)

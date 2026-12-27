@@ -50,6 +50,11 @@ import { trimCells, detailCount } from './streetDetail.js'
 import { trimStone } from './trimStone.js'
 import { teryanPaving } from './teryanPlan.js'
 import { signalHeads } from './signalHeads.js'
+import { signalPosts, walkSignals } from './walkSignals.js'
+import { fallenLeaves } from './fallenLeaves.js'
+import { pigeons } from './pigeons.js'
+import { litterBins } from './litterBins.js'
+import { drains } from './drains.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
 import { courtPavers } from './abovyanCourt.js'
@@ -1808,6 +1813,17 @@ function treesAndLights(i, j, group, poles) {
   sarmenKerb(lamps, poles, owns)
   eminKerb(lamps, owns)
   signalHeads(group, lamps, owns)
+  signalPosts(lamps, owns)
+  // Last, so that trees, poles, doors and crossings keep their room.
+  litterBins(lamps, streets, i, j, (x, z) => {
+    const [cross, along] = avenueCoords({ x, z }), [u, v] = plazaPoint({ x, z })
+    return treesHere.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.2) ||
+      poles.some((q) => Math.hypot(q.x - x, q.z - z) < 0.7) ||
+      crossings.some((q) => Math.hypot(q.x - x, q.z - z) < q.value * 0.05 + 2.4) ||
+      entries.some((q) => Math.hypot(q.x - x, q.z - z) < 2.2) ||
+      reserve(x - east, z - south) || onSteps(x, z) || inCourt({ x, z }) || neighbourCourt({ x, z }) ||
+      (Math.abs(cross) < 15 && along > 0 && along < 549) || (Math.abs(u) < 121 && v < 77 && v > -151)
+  })
   boxes(group, lamps)
   const heads = lampHeads(lamps, elevation)
   for (const b of items) if (b.curb?.lit) {
@@ -2017,7 +2033,11 @@ export async function centreWorld(pace) {
     pool = treePool(),
     groundDetails = groundDetail(scene, streets, tiles, border, openings + metroOpening + groundCuts),
     slabs = pavingSlabs(scene, tiles),
-    pits = treePits(scene, tiles, border, textures, planted, openings + metroOpening + groundCuts)
+    pits = treePits(scene, tiles, border, textures, planted, openings + metroOpening + groundCuts),
+    walkLights = walkSignals(scene),
+    leaves = fallenLeaves(scene, tiles),
+    birds = pigeons(scene, tiles),
+    gutters = drains(scene, streets)
   let firstSquare = !params.get('start')
   let lastSmooth = smoothGraphics,
     lastX = Infinity,
@@ -2125,6 +2145,10 @@ export async function centreWorld(pace) {
       groundDetails(null)
       slabs(null)
       pits(null)
+      walkLights(null)
+      leaves(null, t)
+      birds(null, t)
+      gutters(null)
       lastX = Infinity
       return
     }
@@ -2170,6 +2194,10 @@ export async function centreWorld(pace) {
     groundDetails(p, smoothGraphics, winter.value, t)
     slabs(p, smoothGraphics)
     pits(p, smoothGraphics)
+    walkLights(p)
+    leaves(p, t, smoothGraphics)
+    birds(p, t, smoothGraphics)
+    gutters(p)
     updateLights(p, tiles, halos)
     if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !missing.length && smoothGraphics === lastSmooth) return
     lastSmooth = smoothGraphics

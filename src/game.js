@@ -166,6 +166,8 @@ import { daylight, evening, show, tickShow, nearSquare } from './squareShow.js'
 import { winter, updateSeason } from './season.js'
 import { seasonControls } from './seasonControls.js'
 import { snowfall } from './snowfall.js'
+import { stir } from './stir.js'
+import { crossingTicks } from './crossingLife.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
 import {
@@ -4457,6 +4459,8 @@ export function game(world, home) {
     cars.update(dt, p, driving ? car : null, garage, velocity)
     taxi.update(dt, p)
     contacts.update(dt, p)
+    stir(dt, p, driving ? car : null, cars.fleet, people.crowd)
+    crossingTicks(p, driving)
     tickShow(p, dt, driving)
     if (ensemble.active)
       splashResult(

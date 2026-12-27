@@ -404,12 +404,14 @@ export function makeNetwork(data) {
     return { name, id, hy, ring, aliases, walk, x: end.x, z: end.z }
   })
   const signals = [],
+    marked = [],
     fixtures = new Map()
   for (const [kind, u, v, a, value] of data.fixtures || []) {
     const x = east + u * 0.1,
       z = south + v * 0.1
     const item = { kind, x, z, angle: a * 0.01, value }
     if (kind === 'traffic_signals') signals.push(item)
+    if (kind === 'crossing') marked.push(item)
     addTo(fixtures, size, [item], kind === 'crossing' ? 10 : 0, item)
   }
   for (const [u, v, value] of yerazTrees) {
@@ -1280,7 +1282,7 @@ export function makeNetwork(data) {
     contact,
     rayDistance,
     route,
-    signals: junctions(signals, (x, z) => query(roads, x, z, 64)),
+    signals: junctions(signals, (x, z) => query(roads, x, z, 64), marked),
     fixtures: (i, j) => fixtures.get(gridKey(i, j)) || [],
     features: (i, j) => features.get(gridKey(i, j)) || [],
     near: (x, z) => query(roads, x, z, 64),

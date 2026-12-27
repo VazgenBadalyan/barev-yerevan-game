@@ -543,7 +543,7 @@ export function population() {
     },
     crossers: crowd.filter((p) => p.role === 'cross'),
     update(dt, p, floorAt, toss, interrupt) {
-      populate(p)
+      populate(p, dt)
       // Keep the two closest detailed rigs. Hysteresis stops flickering
       // between neighbours at the edge of the range.
       let first, second, near = Infinity, next = Infinity
