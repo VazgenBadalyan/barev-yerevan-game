@@ -114,8 +114,8 @@ export function longNeck(geometry) {
 // Clothes in given colours, and hands in the colour of the portrait.
 const garments = { top: 1, bottom: 2, shoes: 3, shirt: 6 }
 export function wear(body, colours, skin, name) {
-  const { material } = body, before = material.onBeforeCompile
-  for (const [part, i] of Object.entries(garments)) if (colours[part] !== undefined) material.userData.dyes.value[i].set(colours[part])
+  const { material } = body, before = material.onBeforeCompile, dyes = material.userData.dyes?.value
+  if (dyes) for (const [part, i] of Object.entries(garments)) if (colours[part] !== undefined) dyes[i].set(colours[part])
   material.customProgramCacheKey = () => name
   material.onBeforeCompile = function (s, renderer) {
     before.call(this, s, renderer)
