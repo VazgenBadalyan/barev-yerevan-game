@@ -55,3 +55,16 @@ test('each tread ends at its own width, including the flared bottom corners', ()
   assert.equal(ground(side.x, side.z), 0)
   assert.equal(ground(top.x, top.z), 0)
 })
+
+test('the gallery columns stop a walker but leave the three main arches open', () => {
+  for (const sign of [-1, 1]) {
+    for (const [x, z] of [[4.78, 2.3], [5.51, 2.52], [11.46, 2.38]]) {
+      const p = at(x * sign, z), height = ground(p.x, p.z)
+      assert.ok(map.solid(p.x, p.z, height) || map.contact(p.x, p.z, 0.298, height))
+    }
+    for (const x of [0, 8.74, 15.21]) {
+      const p = at(x * sign, 2.37)
+      assert.equal(map.contact(p.x, p.z, 0.298, ground(p.x, p.z)), null)
+    }
+  }
+})

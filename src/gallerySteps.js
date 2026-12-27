@@ -17,9 +17,21 @@ export const gallery = frame(center.x, center.z, angle + front.angle)
 export const treads = entranceSteps(front.width + 1, 8, 2.12)
 const first = treads[0], last = treads.at(-1)
 const foot = last.z + last.depth / 2
+// These columns extend beyond the doorway onto the top steps. Stone.pillar
+// makes the bottom plinth 1.46 times the radius of the shaft.
+export const columns = [-1, 1].flatMap((side) => [
+  { x: 11.46 * side, z: 2.15, low: 0.9, top: 8.45, radius: 0.38 },
+  ...[0, 1, 2].map((i) => ({
+    x: (4.78 + 0.365 * i) * side, z: 2.3 + i * 0.11, low: 0.94, top: 8.52, radius: 0.19,
+  })),
+])
+
 // The mapped building ends behind the portico. Stop cars at the bottom step,
 // but allow people to climb the whole flight up to the doors.
 export const galleryWalls = [
+  ...columns.map(({ x, z, low, top, radius }) => ({
+    x, z, y: low, top, w: radius * 1.46, d: radius * 1.46,
+  })),
   { x: 0, z: foot / 2, w: last.width / 2, d: foot / 2, y: 0, top: first.height, carsOnly: true },
   { x: 0, z: 0.75, w: front.width / 2, d: 1.25, y: 0, top: 8.5 },
 ]

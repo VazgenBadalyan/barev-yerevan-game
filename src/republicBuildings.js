@@ -8,7 +8,7 @@ import * as T from 'three'
 import { scene, phone, mesh, flat, label, paint, PI, TAU, mat, cyl, box, std } from './engine.js'
 import { streets } from './streets.js'
 import { plazaPoint, facades } from './republicPlan.js'
-import { entranceSteps, front, treads } from './gallerySteps.js'
+import { columns, entranceSteps, front, treads } from './gallerySteps.js'
 import { Stone, masonry } from './stonework.js'
 
 function clockFace() {
@@ -424,10 +424,9 @@ function gallery(b) {
     const side = f.shift(8.74 * k, 2.15)
     side.arch(0, 8.48, 2.04, 0.92, 14.93, 6.82, 3.91, 'glass')
     side.sign(exhibition(k > 0 ? 4 : 3), 0, 5.91, -0.68, 3.63, 8.81)
-    side.pillar(k * 2.72, 0, 0.9, 8.45, 0.38, cream)
     side.sign(rosette(), 0, 12.58, 0.24, 1.73, 1.73)
-    for (let i = 0; i < 3; i++) f.pillar((4.78 + 0.365 * i) * k, 2.3 + i * 0.11, 0.94, 8.52, 0.19, cream)
   }
+  for (const c of columns) f.pillar(c.x, c.z, c.low, c.top, c.radius, cream)
   f.arch(0, 8.58, 4.36, 0.97, 14.98, 10.71, 4.3, 'gate', 2.23)
   for (let k = 0; k < 4; k++) {
     const r = 3.61 + k * 0.36
