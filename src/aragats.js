@@ -109,11 +109,11 @@ export function aragatsTrip(options) {
       if (back) options.leave()
       return back
     },
-    // Another mission up here, for a phone that cannot simply go home and come again.
+    // A mission up here, chosen up here: no way home and back in between.
     again(mission) {
       if (!visit || homeward) return
       visit.close()
-      return visit.begin(true, mission)
+      return visit.begin(false, mission)
     },
     press(key) {
       if (visit) visit.press(key)
