@@ -402,8 +402,6 @@ export function ornaments() {
     if (inShahumyan(p) || nearest.d < nearest.edge.street.w * 0.5 + 0.9 || streets.solid(p.x, p.z)) continue
     const h = 5.47 + Math.sin(x * z) * 0.47
     tree(p.x, 0, p.z, h, Math.abs(x + z) % 2, x)
-    cyl(0x544c44, p.x, 0.028, p.z, 0.917, 0.056)
-    cyl(0x3d3834, p.x, 0.06, p.z, 0.72, 0.032)
   }
   for (const x of [-25, -10, 9, 24]) lamp(x, 44)
   for (const x of [-17, -4, 4, 17]) bench(x, 44, PI)

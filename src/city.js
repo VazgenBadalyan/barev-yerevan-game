@@ -298,8 +298,12 @@ export function garden(mapped = false) {
         const b = z + a * (d * 0.5 - 3)
         let x = 15.32 * k
         tree(x, 0, b, rnd(9.5, 13.6), z === 32 ? 0 : 1)
-        box(mat.grass, x, 0.21, b, 2.02, 0.43, 2.85, 0x778c45)
-        solid(x, b, 1.6, 2.6)
+        // In the city these trees stand in round beds (treePits.js).
+        if (mapped) solid(x, b, 0.57, 0.57)
+        else {
+          box(mat.grass, x, 0.21, b, 2.02, 0.43, 2.85, 0x778c45)
+          solid(x, b, 1.6, 2.6)
+        }
         if (a < 1) bench(13.69 * k, 0, b + 3.38, k)
       }
       for (let a of [-1, 0, 1]) {

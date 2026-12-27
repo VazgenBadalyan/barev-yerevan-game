@@ -118,11 +118,12 @@ import { squareWater } from './squareWater.js'
 import { abovyan } from './abovyan.js'
 import { facades, centre, plazaPoint, abovyanHeights } from './republicPlan.js'
 import * as T from 'three'
-import { scene, textures, mat, models, trees, mesh, std, label, paint, camera, V } from './engine.js'
+import { scene, textures, mat, models, trees, mesh, std, label, paint, camera, V, vegetation as planted } from './engine.js'
 import { lanterns } from './oldStreet.js'
 import { groundDetail } from './groundDetail.js'
 import { grassCells } from './turf.js'
 import { pavingSlabs, shapeSlabs } from './pavingSlabs.js'
+import { treePits } from './treePits.js'
 import { streets, east, south, size, inCentre, distance, historic } from './streets.js'
 import teryanTrees from './teryanTrees.json' with { type: 'json' }
 import { metroTrees } from './metroFronts.js'
@@ -2011,7 +2012,8 @@ export async function centreWorld(pace) {
   const tiles = new Map(),
     pool = treePool(),
     groundDetails = groundDetail(scene, streets, tiles, border, openings + metroOpening + groundCuts),
-    slabs = pavingSlabs(scene, tiles)
+    slabs = pavingSlabs(scene, tiles),
+    pits = treePits(scene, tiles, border, textures, planted, openings + metroOpening + groundCuts)
   let firstSquare = !params.get('start')
   let lastSmooth = smoothGraphics,
     lastX = Infinity,
@@ -2117,6 +2119,7 @@ export async function centreWorld(pace) {
       pool([])
       groundDetails(null)
       slabs(null)
+      pits(null)
       lastX = Infinity
       return
     }
@@ -2161,6 +2164,7 @@ export async function centreWorld(pace) {
     }
     groundDetails(p, smoothGraphics, winter.value, t)
     slabs(p, smoothGraphics)
+    pits(p, smoothGraphics)
     updateLights(p, tiles, halos)
     if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !missing.length && smoothGraphics === lastSmooth) return
     lastSmooth = smoothGraphics
