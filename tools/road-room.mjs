@@ -14,6 +14,9 @@ const wanted = 2.2, farthest = 1
 const made = makeNetwork(structuredClone(data), null)
 // So do the streets around visits that were measured by hand (metres from the origin).
 const places = [[-51, 634], [-843, -620], [-248, 1127], [1091, 89], [320, 2323], [-641, -307], [671, 2057], [-1234, 450], [85, 1712], [1154, 1125]]
+// Walks to courtyards and doors start at the kerb, so their streets stay too.
+const walks = Object.keys(JSON.parse(readFileSync(new URL('../src/courtPaths.json', import.meta.url)))).map((key) => key.split(',').slice(1).map((v) => v / 10))
+const doors = new Set(JSON.parse(readFileSync(new URL('../src/charentsDoors.json', import.meta.url))).map(([id]) => id))
 const fixed = new Set(routes.flatMap((r) => r.path.map(([x, z]) => vertexKey({ x: east + x, z: south + z }))))
 const roadsOf = (map) => {
   const found = new Set()
@@ -48,9 +51,10 @@ console.log(first.length, 'streets,', tight(before, first), 'm of kerb with less
 // The same roads in the same order in every round, because only the numbers change.
 const keys = new Map(first.map((r) => [r.pts[0].id + ',' + r.pts.at(-1).id + ',' + r.pts.length, roadKey(r.pts)]))
 const settled = new Set()
+for (const b of before.blocks) if (doors.has(b.id)) walks.push([b.pts[0].x - east, b.pts[0].z - south])
 for (const r of first) r.pts.forEach((p, i) => {
   const ends = [r.pts[i - 1], p, r.pts[i + 1]].filter(Boolean)
-  for (const [x, z] of places) for (let k = 1; k < ends.length; k++) {
+  for (const [x, z] of r.en === 'Nalbandyan Street' ? places : [...places, ...walks]) for (let k = 1; k < ends.length; k++) {
     const a = ends[k - 1], b = ends[k], u = b.x - a.x, v = b.z - a.z
     const t = Math.max(0, Math.min(1, ((east + x - a.x) * u + (south + z - a.z) * v) / (u * u + v * v || 1)))
     if (Math.hypot(a.x + u * t - east - x, a.z + v * t - south - z) < 60) {
