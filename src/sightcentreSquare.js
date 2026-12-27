@@ -169,7 +169,8 @@ function petunias() {
 }
 let bloom
 // Beds are [x, z, width, depth] in a frame given by "place", rows along the depth.
-export function flowerBed(beds, place, gap = 0.46, tall = 0.34) {
+// "lean" is how far the flowers bend to the sides. Seen from above that covers the soil.
+export function flowerBed(beds, place, gap = 0.46, tall = 0.34, lean = 0.16) {
   const position = [], normal = [], uv = [], index = []
   const push = (x, y, z, u, v) => {
     const p = place(x, z)
@@ -183,11 +184,11 @@ export function flowerBed(beds, place, gap = 0.46, tall = 0.34) {
     const long = Math.max(1, Math.ceil(d / 7))
     for (let i = 0; i < rows; i++) {
       const mid = x + (i - (rows - 1) / 2) * gap
-      for (const lean of [-0.16, 0.16])
+      for (const side of [-lean, lean])
         for (let k = 0; k < long; k++) {
           const a = z - d / 2 + 0.15 + ((d - 0.3) * k) / long, b = z - d / 2 + 0.15 + ((d - 0.3) * (k + 1)) / long
-          const u = (i * 0.37 + (lean > 0 ? 0.5 : 0)) % 1
-          const q = [push(mid - lean * 0.7, 0.03, a, u + a / 1.5, 0), push(mid - lean * 0.7, 0.03, b, u + b / 1.5, 0), push(mid + lean, tall, b, u + b / 1.5, 1), push(mid + lean, tall, a, u + a / 1.5, 1)]
+          const u = (i * 0.37 + (side > 0 ? 0.5 : 0)) % 1
+          const q = [push(mid - side * 0.7, 0.03, a, u + a / 1.5, 0), push(mid - side * 0.7, 0.03, b, u + b / 1.5, 0), push(mid + side, tall, b, u + b / 1.5, 1), push(mid + side, tall, a, u + a / 1.5, 1)]
           index.push(q[0], q[1], q[2], q[0], q[2], q[3])
         }
     }

@@ -416,16 +416,20 @@ function skyline() {
     float inside=smoothstep(top+.0002,top-.0014,p.y);
     if(inside*edge<.004||p.y<.5)discard;
     vec3 sky=skyColor(normalize(vec3(way.x,max(way.y,0.),way.z)));
-    vec3 rock=pow(texture2D(panorama,p).rgb,vec3(1./2.2));
+    // Below the slopes the photo shows houses. They are not ours, so the slopes go on.
+    // Down there a small, soft version of the photo is enough, a sharp one would leave stripes.
+    float plain=1.-smoothstep(.531,.56,p.y);
+    vec3 rock=pow(textureLod(panorama,vec2(p.x,max(p.y,.545)),7.).rgb,vec3(1./2.2));
+    rock=mix(pow(texture2D(panorama,p).rgb,vec3(1./2.2)),rock,plain);
     // Snow takes the light of the hour. After sunset the mountain is a dark blue shape.
     float low=smoothstep(0.,.3,dusk), gone=smoothstep(.3,.72,dusk);
     // From late afternoon on the haze is golden, and so are the snow and the slopes.
     float gold=smoothstep(.10,.28,airHaze.r-airHaze.b)*(1.-low);
     vec3 sunlit=mix(rock*vec3(1.05,1.02,.98),(rock*.82+.18*dot(rock,vec3(.33)))*vec3(1.13,.97,.80),gold);
     rock=mix(mix(sunlit,rock*vec3(1.1,.84,.70),low),sky*.70,gone);
-    // The lowest part of the slopes is lost in the haze of the plain.
+    // The slopes reach down to the houses, and the haze of the plain only softens them.
     float up=way.y/length(way);
-    float foot=smoothstep(.505,.585,p.y)*smoothstep(-.006,.05,up);
+    float foot=mix(.52,1.,smoothstep(.512,.572,p.y))*smoothstep(-.016,.014,up);
     vec3 color=mix(sky,rock,foot*.93);
     gl_FragColor=sRGBTransferEOTF(vec4(clamp(color,0.,1.),1.));
     gl_FragColor.a=inside*edge*(1.-smoothstep(.72,.95,dusk));
