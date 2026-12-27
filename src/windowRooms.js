@@ -147,6 +147,8 @@ export function addPanes(wall, panes, phone) {
   const windows = new T.Mesh(geo, paneMaterial(phone))
   windows.name = 'shop windows'
   windows.receiveShadow = true
+  // Rooms are costly to draw, so whatever stands in front of them goes first.
+  windows.renderOrder = 1
   wall.add(windows)
   wall.geometry.addEventListener('dispose', () => geo.dispose())
 }

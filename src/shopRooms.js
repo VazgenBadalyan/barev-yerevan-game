@@ -1,6 +1,8 @@
 import { evening } from './squareShow.js'
 import { foodGLSL } from './diningRooms.js'
 import { goodsGLSL } from './goodsRooms.js'
+import { peopleGLSL } from './shopPeople.js'
+import { breeze } from './wind.js'
 
 // Shops with a real room behind the glass. The frames, sills and signs are
 // solid. Everything behind the glass is drawn inside the window itself: each
@@ -8,7 +10,7 @@ import { goodsGLSL } from './goodsRooms.js'
 // table, a counter or a wall. That adds no objects to the city, and it looks the
 // same from every distance, so nothing changes as you walk up. The rooms where
 // food is served are in diningRooms.js, which also says which shop gets which, and
-// the shops that sell things in goodsRooms.js. Windows of buildings without a shop
+// the shops that sell things in goodsRooms.js, the people in shopPeople.js. Windows of buildings without a shop
 // on the map come in through windowRooms.js.
 export const signBox = 0.24
 const post = 0.17
@@ -69,7 +71,7 @@ export function roomFront({ face, pane }, w, seed, { joinery, brass, accent, kin
 }
 
 const roomGLSL = (phone) => `
-  uniform float shopDusk;
+  uniform float shopDusk,shopTime;
   uniform vec4 openSign;
   varying vec3 shopView;
   varying vec2 shopAt;
@@ -92,6 +94,17 @@ const roomGLSL = (phone) => `
     if(t>f||t<0.)return 1e4;
     n=t==s.x?vec3(-sign(d.x),0.,0.):t==s.y?vec3(0.,-sign(d.y),0.):vec3(0.,0.,-sign(d.z));
     return t;
+  }
+  // Whether a line of sight comes near an upright post of this radius before far.
+  bool shopPasses(vec3 o,vec3 d,vec2 at,float r,float far){
+    vec2 u=at-o.xz;float A=dot(d.xz,d.xz),t=dot(u,d.xz);
+    vec2 miss=u*A-d.xz*t;
+    return dot(miss,miss)<r*r*A*A&&t>-r&&t<(far+r)*A+r;
+  }
+  // Where a line of sight enters and leaves a box.
+  vec2 shopSpan(vec3 o,vec3 d,vec3 lo,vec3 hi){
+    vec3 a=(lo-o)/d,b=(hi-o)/d,s=min(a,b),e=max(a,b);
+    return vec2(max(max(s.x,s.y),max(s.z,0.)),min(e.x,min(e.y,e.z)));
   }
   float shopLimb(vec3 p,vec3 a,vec3 b,float r,float q){
     vec3 u=p-a,v=b-a;float h=clamp(dot(u,v)/dot(v,v),0.,1.);
@@ -151,6 +164,7 @@ const roomGLSL = (phone) => `
     c=mix(c,vec3(.55,.42,.24),bar*(1.-on));
     return vec4(c,max(on,bar*min(1.,.02/max(px,.02))));
   }
+  ${peopleGLSL(phone ? 18 : 30)}
   ${foodGLSL(phone ? 32 : 46)}
   ${goodsGLSL(phone ? 30 : 42)}
   vec3 shopStreet(vec3 at,vec3 d,float px){
@@ -343,6 +357,7 @@ const roomGLSL = (phone) => `
       if(cover>.5)far=hit;
     }
     }
+    shopCrowd(kind,seed,o,d,travelled,pix,W,D,half_,bay,bays,door,mid,far,c);
     // By day the inside is darker than the street. At dusk it lights the pavement.
     c*=mix(vec3(.74,.70,.65),vec3(1.05,.93,.76),shopDusk);
     // A little daylight falls through the glass onto whatever is near it.
@@ -358,6 +373,7 @@ const roomGLSL = (phone) => `
 export function shopRooms(material, sign, phone = false) {
   material.onBeforeCompile = (s) => {
     s.uniforms.shopDusk = evening
+    s.uniforms.shopTime = breeze
     s.uniforms.openSign = { value: sign }
     s.vertexShader =
       'attribute vec4 room;varying vec3 shopView;varying vec2 shopAt;flat varying vec2 shopPlan;\n' +

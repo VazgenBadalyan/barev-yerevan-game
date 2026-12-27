@@ -267,7 +267,7 @@ export const goodsGLSL = (steps) => `
       // Aisles: tall shelves that run away from the window.
       for(int i=0;i<4;i++){
         float x=(float(i)-1.5)*1.75+.2*flip;if(abs(x)>W-.95)continue;
-        vec3 lo=vec3(x-.30,.02,2.75),hi=vec3(x+.30,1.62,D-.95);
+        vec3 lo=vec3(x-.30,.02,3.15),hi=vec3(x+.30,1.62,D-.95);
         float t=shopBox(o,d,lo,hi,n);
         if(t<far){far=t;vec3 q=o+d*t;float e=pix*(travelled+t);
           if(n.y>.5)c=vec3(.5);

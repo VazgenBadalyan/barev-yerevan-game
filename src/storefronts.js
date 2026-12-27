@@ -290,6 +290,8 @@ export function shopBatches() {
     geo.computeVertexNormals()
     const mesh = new T.Mesh(geo, material)
     mesh.receiveShadow = true
+    // After the walls and trees, so rooms behind those are never worked out.
+    mesh.renderOrder = 1
     group.add(mesh)
   }
 }

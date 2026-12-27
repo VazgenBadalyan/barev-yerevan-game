@@ -28,17 +28,6 @@ export function venue(kind, name, role) {
 }
 
 export const foodGLSL = (steps) => `
-  // Whether a line of sight comes near an upright post of this radius before far.
-  bool shopPasses(vec3 o,vec3 d,vec2 at,float r,float far){
-    vec2 u=at-o.xz;float A=dot(d.xz,d.xz),t=dot(u,d.xz);
-    vec2 miss=u*A-d.xz*t;
-    return dot(miss,miss)<r*r*A*A&&t>-r&&t<(far+r)*A+r;
-  }
-  // Where a line of sight enters and leaves a box.
-  vec2 shopSpan(vec3 o,vec3 d,vec3 lo,vec3 hi){
-    vec3 a=(lo-o)/d,b=(hi-o)/d,s=min(a,b),e=max(a,b);
-    return vec2(max(max(s.x,s.y),max(s.z,0.)),min(e.x,min(e.y,e.z)));
-  }
   // A table for two. style.x: 0 marble and bent wood, 1 linen and upholstery,
   // 2 plain wood, 3 a high table with stools. Then two chair positions, and a seed.
   // Parts: 1 top, 2 metal, 3 chair, 4 cushion, 5 china, 6 flowers, 7 glass, 8 linen.
@@ -401,28 +390,22 @@ export const foodGLSL = (steps) => `
     vec3 floor_=o+d*far;bool ground=floor_.y<.05;
     // Tables: one or two by every window, more further back, none where people come in.
     for(int i=0;i<5;i++){
-      if(i==4&&bays<2.5)break;
-      float row=i<2?0.:1.,k=i==4?9.:float(i%2);
-      if(row>.5&&kind!=3.&&kind!=5.)break;
-      if(kind==2.)break;
-      if(bays<2.5&&i%2==1){if(row<.5)continue;}
-      // Skip over the bay with the door.
-      float b=k+(k>=door?1.:0.);bool aisle=b>bays-.5;if(aisle&&row<.5)continue;if(aisle&&door>8.)continue;if(aisle)b=door;
-      float id=seed*5.+float(i)*3.+kind;
-      vec3 m=vec3(-half_+bay*(b+.5)+.22*(shopHash(id)-.5)*max(bay-1.8,0.),.02,row<.5?.92+.14*shopHash(id+1.):2.35+.25*shopHash(id+1.));
-      if(kind==5.&&row>.5)m.z=front-.36;
-      bool seen=shopPasses(o,d,m.xz,.98,far);
-      // Its shadow reaches no further than the furniture itself.
-      if(!seen)continue;
-      float place=shopHash(seed+14.);
-      float type=kind==1.?(place<.55?0.:2.):kind==3.?(place<.5?1.:place<.8?2.:0.):kind==4.?(place<.5?3.:2.):3.;
-      if(kind==3.&&row>.5&&shopHash(id+2.)<.12)continue;
-      vec4 style=vec4(type,.47+.17*shopHash(id+3.),.47+.17*shopHash(id+4.),shopHash(id+5.));
-      float yaw=(shopHash(id+6.)-.5)*(row<.5?.75:.4),cs=cos(yaw),sn=sin(yaw);mat2 R=mat2(cs,-sn,sn,cs);
+      vec3 m;vec4 style;mat2 R;float id;
+      if(!shopPlace(i,o,d,far,kind,seed,D,half_,bay,bays,door,m,style,R,id))continue;
+      shopTableGuests(o,d,far,seed,m,style,R,id);
+      float type=style.x;
       if(ground){vec2 g=R*(floor_.xz-m.xz);float shade=exp(-5.5*dot(g,g))*.55;vec2 a=vec2(abs(g.x)-.55,g.y);shade+=exp(-16.*dot(a,a))*.42;c*=1.-min(shade,.75);}
       vec3 O=o-m,V=d;O.xz=R*O.xz;V.xz=R*V.xz;
-      vec2 span=shopSpan(O,V,vec3(-.90,0.,-.40),vec3(.90,type>2.5?1.32:1.04,.40));
-      float s=span.x,e=min(span.y,far);
+      // The table and each chair have their own box. Most sight lines miss them all.
+      float high=type>2.5?1.33:1.02,seat_=type>2.5?.78:.96;
+      vec2 s0=shopSpan(O,V,vec3(-.39,0.,-.39),vec3(.39,high,.39)),
+        s1=shopSpan(O,V,vec3(-style.y-.29,0.,-.21),vec3(.21-style.y,seat_,.21)),
+        s2=shopSpan(O,V,vec3(style.z-.21,0.,-.21),vec3(style.z+.29,seat_,.21));
+      float s=1e4,e=0.;
+      if(s0.x<s0.y){s=min(s,s0.x);e=max(e,s0.y);}
+      if(s1.x<s1.y){s=min(s,s1.x);e=max(e,s1.y);}
+      if(s2.x<s2.y){s=min(s,s2.x);e=max(e,s2.y);}
+      e=min(e,far);
       if(s>=e)continue;
       float near=1e3,hit=s,w=pix*(travelled+s);vec2 r;
       for(int j=0;j<${steps};j++){
