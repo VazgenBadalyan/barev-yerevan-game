@@ -1836,6 +1836,15 @@ function treesAndLights(i, j, group, poles) {
   }
   return { wood: treesHere, heads }
 }
+// Shadow maps ask neither of these two, so the batch is empty in every picture.
+function shadowOnly(batch) {
+  let count = 0
+  batch.onBeforeRender = () => {
+    count = batch.count
+    batch.count = 0
+  }
+  batch.onAfterRender = () => { batch.count = count }
+}
 function treePool() {
   const species = treeKinds.map((type) => {
     const source = models[trees[type]].scene
@@ -1846,6 +1855,16 @@ function treePool() {
       if (o.isMesh && !o.name.includes('autumn'))
         parts.push({ geometry: o.geometry, material: o.material, local: o.matrixWorld.clone() })
     })
+    // The plane in full has far more leaves than a shadow can show, and every
+    // shadow map draws it again. The small one of the same tree casts it instead.
+    const small = models[trees[1]].scene
+    if (type === 0 && source !== small) {
+      const fit = new T.Matrix4().makeScale(...Array(3).fill(height / new T.Box3().setFromObject(small).getSize(V()).y))
+      for (const part of parts) part.shade = false
+      small.traverse((o) => {
+        if (o.isMesh) parts.push({ geometry: o.geometry, material: o.material, local: fit.clone().multiply(o.matrixWorld), shade: true })
+      })
+    }
     return { type, height, parts, cells: new Map(), pool: [], limit: [closePlanes, 111 - closePlanes, 55, 76, 8][type] }
   })
   const t = new T.Object3D(),
@@ -1860,10 +1879,12 @@ function treePool() {
       for (const rows of cells.values()) {
         // Reuse a batch for each occupied patch and species. All bindings
         // have room for the full cap even if two patches merge into one.
-        const meshes = (pool[k++] ??= parts.map(({ geometry, material }) => {
+        const meshes = (pool[k++] ??= parts.map(({ geometry, material, shade }) => {
           const m = new T.InstancedMesh(geometry, material, limit)
-          m.castShadow = m.receiveShadow = true
+          m.receiveShadow = true
+          m.castShadow = shade !== false
           if (!phone) m.customDepthMaterial = windShade(material)
+          if (shade) shadowOnly(m)
           scene.add(m)
           return m
         }))
