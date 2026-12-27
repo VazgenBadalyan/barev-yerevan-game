@@ -99,7 +99,7 @@ On a new load the selector keeps any referenced building page whose bounding box
 
 With the testing session described above, run `node tools/run-city-bench.mjs http://127.0.0.1:57462/ output/pilot pilot 5` on both the development server and the Vite preview of a fresh build. The pilot checks each of the four arrivals for the wrong district, missing local data and legacy downloads. Use `node tools/test-city-map.mjs http://127.0.0.1:57462/ output/atlas` on the development server to compare active squares and scene counts across opening, panning and searching the map.
 
-Use `drive` for the measured road speed, `quick` for an accelerated 148 m/s stress run, and `repeat` for 10 warm-up round trips followed by 10 recorded round trips. A separate `retained` run asks the testing browser to collect garbage at each end of the journey. Keep its results separate from frame timing. A warm-up or a single drive is useful for fault finding. Use five comparable runs before accepting a performance reference.
+Use `drive` for the measured road speed, `quick` for an accelerated 148 m/s stress run, and `repeat` for 10 warm-up round trips followed by 10 recorded round trips. A separate `retained` run asks the testing browser to collect garbage at each end of the journey. Keep its results separate from frame timing. For a longer run, use `node tools/run-city-bench.mjs http://127.0.0.1:57462/ output/long retained 1 phone 40`. This records 40 round trips. Compare the scene counts on the same side of the border after warm-up. The optional final argument also works with `repeat`. A warm-up or a single drive is useful for fault finding. Use five comparable runs before accepting a performance reference.
 
 Run `npm run release` locally with production integrations unset. Serve `release/site` on loopback and the standalone HTML from a second local directory. Run `node tools/test-city-package.mjs http://127.0.0.1:57468/play.html http://127.0.0.1:57477/offline.html output/package` with the second name pointing at `Play Yerevan.html`. This checks the map, the apartment, the Square and the return to Adonts. The standalone HTML trial switches off the network after boot. Its initial download still carries all the assets.
 
@@ -132,7 +132,7 @@ Before any release, finish the building checks and test ten round trips on a phy
 
 ### Pilot measurements, 27 December 2026
 
-These are local checkpoints for comparison. Keep the two-district reference open until the accuracy, full-speed route, memory and iPhone checks pass. Measurements use `26adbd9` as the original. Five fresh Chromium contexts per start, Sharp graphics, 1280 × 720 desktop and 915 × 412 touch emulation. Parentheses show the minimum and maximum across runs. Use the original results to evaluate the corresponding routes. A blank denotes a place with no original comparison.
+These are local checkpoints for comparison. Keep the two-district reference open until the building, peak memory and physical iPhone checks pass. Measurements use `26adbd9` as the original. Five fresh Chromium contexts per start, Sharp graphics, 1280 × 720 desktop and 915 × 412 touch emulation. Parentheses show the minimum and maximum across runs. Use the original results to evaluate the corresponding routes. A blank denotes a place with no original comparison.
 
 | Start | Old ms | Pilot ms | Old peak MiB | Pilot peak MiB | Pilot settled MiB | JS heap MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -160,4 +160,59 @@ Five matched pairs at 148 m/s used fresh testing Chromium sessions and the same 
 | Original | 3558 (3412–3714) | 3278 (3161–3347) | 745 (727–753) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.8 (16.8–33.2) | 0 | 0 |
 | Pilot | 3551 (3266–3822) | 2937 (2683–3450) | 570 (555–588) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 33.4 (33.3–50.0) | 0 | 0 |
 
-The median end-of-drive RSS fell by 341 MiB. Four of the five pairs ended lower. The difference between median peaks was only 7 MiB, much smaller than the spread. The highest pilot sample exceeded the highest original sample by 108 MiB. Keep peak memory under review. No paired run reproduced the earlier long frame. These stress runs cannot replace five normal-speed passes or the physical iPhone trial.
+The median end-of-drive RSS fell by 341 MiB. Four of the five pairs ended lower. The difference between median peaks was only 7 MiB, much smaller than the spread. The highest pilot sample exceeded the highest original sample by 108 MiB. Keep peak memory under review. No paired run reproduced the earlier long frame. The following comparison uses normal driving speed. The physical iPhone trial is still pending.
+
+### Driving with a bounded file cache
+
+The recorded 6.29 km course covers both directions on Baghramyan and Komitas and a run across Davtashen Bridge at 34 m/s. Each row has five fresh browser sessions at the same resolution, route, light and Sharp preset. Original is the public baseline at `26adbd9`. Pilot uses the streaming code from `304bef7`. The first 20 trials alternated the two builds. Updated is the current cache at `9fe67ae`, measured in ten more trials. The garage gained a confirmed floor count with no change to its height or outline. All runs used the local development server. Touch means mobile emulation on the same computer.
+
+Each cell gives the median and range, except the last two columns, which count all five drives. The process-tree memory samples include shared pages and can vary as macOS changes memory pressure. Frame times are the 95th percentile for each direction. The last frame sets the end readings.
+
+| At 34 m/s | Peak RSS MiB | End RSS MiB | End heap MiB | Outbound p95 ms | Return p95 ms | Bridge p95 ms | Worst frame ms | Stalls over 100 ms | Blocked frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop · original | 3780 (3136–4485) | 3179 (2158–4142) | 720 (713–740) | 16.7 (16.7–16.7) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 33.3 (33.3–33.4) | 0 | 0 |
+| Desktop · pilot | 3612 (2807–3634) | 2798 (997–3599) | 551 (540–552) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 33.4 (33.3–133.3) | 2 | 0 |
+| Desktop · updated | 3591 (3140–3741) | 2783 (2514–3304) | 544 (535–567) | 16.7 (16.7–16.7) | 16.7 (16.7–16.7) | 16.7 (16.7–16.8) | 33.4 (33.3–50.0) | 0 | 0 |
+| Touch · original | 3792 (3603–3802) | 3621 (1973–3628) | 489 (472–544) | 16.7 (16.7–16.8) | 16.7 (16.7–16.7) | 16.8 (16.7–16.8) | 16.8 (16.8–66.7) | 0 | 0 |
+| Touch · pilot | 3611 (3253–3765) | 2511 (1662–3558) | 478 (412–549) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 33.4 (33.4–149.9) | 1 | 0 |
+| Touch · updated | 3687 (3630–3806) | 3531 (3296–3568) | 403 (341–559) | 16.7 (16.7–16.8) | 16.7 (16.7–16.8) | 16.8 (16.7–16.8) | 33.4 (33.3–50.0) | 0 | 0 |
+
+Median browser peaks fell about 189 MiB on desktop and 106 MiB on touch versus the original. The highest touch peak was 3,806 MiB, about 4 MiB above the original maximum. Median touch peak rose 75 MiB versus the earlier pilot. Its unusually low end readings did not repeat. Earlier sessions showed large swings in resident memory. The ranges overlap, while the median end heap and estimated scene storage stay below the original. Keep the physical-device and worst-peak checks open.
+
+The earlier pilot had two desktop intervals above 100 ms, 2,114 m outbound and 367 m on the return. A touch trial had one 149.9 ms interval 3,359 m into the return. These occurred at different spots with ready roads. The ten updated runs had no intervals above 50 ms and no blocked frames. The tests cannot identify the cause of the earlier pauses.
+
+| 34 m/s | Map requests | Distinct files | Map MB | Repeat MB | Live objects | Geometry MiB | Texture estimate MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop · original | 2 | 2 | 6.71 | 0.00 | 35,523 | 233 | 1,923 |
+| Desktop · pilot | 208 | 172 | 6.25 | 0.93 | 17,046 | 157 | 1,461 |
+| Desktop · updated | 204 | 172 | 6.16 | 0.83 | 17,029 | 157 | 1,462 |
+| Touch · original | 2 | 2 | 6.71 | 0.00 | 17,948 | 94 | 839 |
+| Touch · pilot | 292 | 172 | 8.61 | 3.29 | 16,086 | 87 | 830 |
+| Touch · updated | 231 | 172 | 7.26 | 1.94 | 15,895 | 87 | 830 |
+
+The cache holds raw data only, capped at 1.5 MiB on touch and 2 MiB on desktop. A large incoming group could evict a roof or road needed later in the same load. The updated cache evicts obsolete pages first. When every retained page is still needed, it decodes the new file without keeping a second copy for reuse. The visible area, building heights, materials and display resolution stay the same.
+
+Touch repeated transfers fell from 3.29 to 1.94 MB, roughly 41%. Even the highest updated result was below the lowest earlier pilot result. Desktop repeated transfers fell from 0.93 to 0.83 MB at the median, with overlapping ranges. Full-route map traffic still exceeded the original on touch by about 0.55 MB. On desktop it was about 0.55 MB lower. These are browser transfer bytes from the development server, including repeated responses and headers. The separate cold-start comparisons use gzip sizes from the packaged game.
+
+The object counts and geometry and texture estimates cover the scene at the end of the route. The texture estimate uses dimensions and mipmaps. Actual GPU residency depends on the driver. The browser process samples, JS heap and scene estimates overlap and should never be summed.
+
+In five new loading-only replays per device, the median highest retained street data was 34.484 MiB on desktop (34.4838–34.4845) and 33.998 MiB on touch (33.9980–33.9995). These stay inside 40 MiB including the shared road graph. The previous desktop median was 34.479 MiB. The increase is about 5 KiB. Replay with `node --expose-gc --conditions=regional tools/load-course.mjs public/map/city --driving` and add `--phone` for the touch cache.
+
+With the updated cache, the combined checkout and the paving checkout alone again agreed on all 14 boundaries, including 243,360 collision comparisons and 12,249 bus segments. One replay with the updated cache measured 16.7 ms p95 on all three legs and a maximum interval of 50.1 ms. Its 3,745 MiB peak was effectively tied with 3,747 MiB for paving alone. Keep this comparison separate from the repeated trials with the public baseline.
+
+### Repeated travel with the updated cache
+
+The updated local game completed 20 desktop and 40 touch round trips between the Square and Adonts. Each stop requested garbage collection in testing Chromium. These measurements help check retention. They exclude time spent collecting garbage from the driving benchmarks. The first ten trips on each device warm up both destinations. The site count tracks collision registrations from scenery loaded during play.
+
+| Endpoint | Trips | Squares | Sites | Objects | Geometries | Textures | Heap MiB | Geometry MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop · Adonts | 11–20 | 10 | 12 | 15,860 | 517–527 | 356 | 430.3–431.7 | 172.3 |
+| Desktop · Square | 11–20 | 9 | 12 | 15,912 | 528–538 | 355 | 432.8–433.6 | 201.6 |
+| Touch · Adonts | 11–20 | 10 | 11 | 14,887–14,905 | 478–480 | 364–365 | 309.5–310.2 | 84.2 |
+| Touch · Adonts | 21–40 | 10 | 11 | 14,905 | 480–483 | 365 | 308.6–311.7 | 82.8–84.2 |
+| Touch · Square | 11–20 | 9 | 11 | 15,002–15,020 | 499–502 | 367–368 | 343.0–344.1 | 109.6–110.5 |
+| Touch · Square | 21–40 | 9 | 11 | 15,020 | 502–505 | 368 | 342.2–344.0 | 109.6–110.5 |
+
+All 120 arrivals kept a working WebGL context and stayed under the raw cache limits. The active square count and site count at each end held steady. Desktop scene object and texture totals were flat after warm-up. On touch the final increase of 18 objects comprised two groups, 14 bones, one mesh and one skinned mesh. This is consistent with the game creating a pedestrian model on first sight. The object and texture counts at each endpoint were constant for the final 20 touch round trips. The heap did not show sustained growth across those trips.
+
+Renderer geometry counts still varied. Desktop Adonts went from 517 on trip 11 to 527 on trip 20 despite constant scene geometry bytes. Renderer counts alone cannot distinguish a newly drawn resource from one retained after disposal. The test does not establish that all previously visited landmarks release their GPU resources. Keep this under review and repeat the physical iPhone trial before release.

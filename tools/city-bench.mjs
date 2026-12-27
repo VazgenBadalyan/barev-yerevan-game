@@ -40,7 +40,7 @@ export async function measureCity(page, options) {
     }
     await game.goto(url, {waitUntil:'domcontentloaded', timeout:60000})
     await game.waitForFunction(() => document.querySelector('#loading')?.hidden && document.querySelector('#game')?.width > 300, undefined, {timeout:90000})
-    const record = async () => game.evaluate(() => {
+    const record = async (retention=false) => game.evaluate(retention => {
       const now = performance.now(), t = window.test, gl = document.querySelector('#game').getContext('webgl2')
       const resources = performance.getEntriesByType('resource')
       const maps = resources.filter(r => new URL(r.name).pathname.startsWith('/map/'))
@@ -80,19 +80,39 @@ export async function measureCity(page, options) {
           for(const u of Object.values(m.uniforms??{})) texture(u?.value)
         }
       })
+      // Retention samples keep counts only. Holding references here would
+      // prevent disposal, and repeating every request at every stop would
+      // make the trace grow quadratically on a long round-trip test.
+      const types={},roots={}
+      if(retention && scene)for(const child of scene.children) {
+        let count=0
+        child.traverse(item=>{
+          count++
+          const type=item.isInstancedMesh?'Instance':item.type
+          types[type]=(types[type]||0)+1
+        })
+        if(count>10) {
+          const {x,y,z}=child.position
+          const key=[child.type,child.name,x.toFixed(),y.toFixed(),z.toFixed()].join('/')
+          roots[key]=(roots[key]||0)+count
+        }
+      }
       scene?.traverseVisible(() => visible++)
       return {
         time: Date.now(), ms: Math.round(now), lost: window.lost || gl.isContextLost(), objects,visible,
         bytes: sum(resources)+sum(performance.getEntriesByType('navigation')), mapBytes:sum(maps),
-        mapSizes:maps.map(r=>[r.transferSize,r.encodedBodySize,r.decodedBodySize]),
-        maps:maps.map(r=>new URL(r.name).pathname), position:t?.state().position,
+        ...(retention ? {types,roots,mapRequests:maps.length} : {
+          mapSizes:maps.map(r=>[r.transferSize,r.encodedBodySize,r.decodedBodySize]),
+          maps:maps.map(r=>new URL(r.name).pathname),
+        }),
+        position:t?.state().position,
         blocks:t?.streets?.blocks?.length, roads:t?.streets?.edges?.length,
         squares:t?.streets?.activeSquares,
         stream:t?.streamStats?.(),gpuBytes:t&&{geometry,textures:Math.round(textures)},
         draw:t&&{...t.renderer.info.render},gpu:t && {...t.renderer.info.memory}, programs:t?.renderer.info.programs.length,
         heap:performance.memory?.usedJSHeapSize, width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       }
-    })
+    },retention)
     const start = await record()
     const wait = n => game.evaluate(async n => {
       while (n-- > 0) await new Promise(requestAnimationFrame)
@@ -164,7 +184,7 @@ export async function measureCity(page, options) {
           await game.requestGC()
           await wait(2)
         }
-        travel.push({key,...await record()})
+        travel.push({key,...await record(options.collect || jumps>20)})
       }
     }
     return {url, phone, preset, browser:browser.version(), start, settled, trips, travel, errors}

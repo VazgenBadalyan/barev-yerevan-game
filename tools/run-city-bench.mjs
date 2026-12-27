@@ -5,15 +5,18 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
-const [base,folder,variant='cold',count='5',device='both'] = process.argv.slice(2)
+const [base,folder,variant='cold',count='5',device='both',roundTrips] = process.argv.slice(2)
 if(!base || !folder || !process.env.PWCLI) throw Error('Set PWCLI and supply the local URL and output directory')
+const jumps=['repeat','retained'].includes(variant) ? Number(roundTrips??20) : variant==='jumps'?10:0
+if (roundTrips!==undefined && (!['repeat','retained'].includes(variant) || !Number.isSafeInteger(jumps) || jumps<1))
+  throw Error('Use a positive round-trip count with repeat or retained')
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
 const course = ['drive','quick'].includes(variant) ? (await import('./district-route.mjs')).districtCourse() : undefined
 const starts = variant === 'komitas' ? ['komitas'] : variant === 'pilot' ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
-  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps:['repeat','retained'].includes(variant)?20:variant==='jumps'?10:0,
+  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps,
     collect:variant==='retained',
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'
