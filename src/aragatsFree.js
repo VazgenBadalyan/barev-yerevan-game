@@ -1,15 +1,15 @@
 // Gives graphics memory back. Three.js keeps every buffer, picture and program
 // until it is told that nobody needs them any more.
-const each = (value) => (Array.isArray(value) ? value : value ? [value] : [])
+export const each = (value) => (Array.isArray(value) ? value : value ? [value] : [])
 export const quietly = (work) => Promise.resolve(work).catch((error) => console.error(error))
 
-function pictures(material, visit) {
+export function pictures(material, visit) {
   const look = (q) => q?.isTexture && visit(q)
   for (const key in material) look(material[key])
   for (const key in material.uniforms) for (const q of each(material.uniforms[key].value)) look(q)
   for (const key in material.userData) look(material.userData[key])
 }
-function parts(root, visit) {
+export function parts(root, visit) {
   root.traverse((o) => {
     if (o.geometry) visit(o.geometry)
     for (const m of [...each(o.material), ...each(o.customDepthMaterial)]) {

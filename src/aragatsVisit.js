@@ -28,10 +28,12 @@ const { PI, hypot, sin, cos, exp, max, min } = Math
 const file = 'map/aragats.json'
 // The two cars are part of the city's fleet. They are made once and wait between visits.
 let car, cab
+// Between the parts of the mountain a phone gets a moment to clear up.
+const rest = phone ? () => new Promise((ok) => setTimeout(ok, 120)) : () => {}
 
 // focus, input and showAim are the city's own: one pistol, one way to aim it.
 // menu opens its pages: the pause and the missions. messages are the bubbles of the city.
-export function aragatsVisit({ player, held: steer, leave, clear, focus, input, showAim, record, begun, menu, messages }) {
+export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, clear, focus, input, showAim, record, begun, menu, messages }) {
   const held = (...codes) => +steer(...codes)
   const ui = document.createElement('section')
   ui.id = 'aragats'
@@ -107,14 +109,20 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     $('footer').innerHTML = ''
     keys = ''
     $('.height').textContent = 'Clearing the snow…'
+    // Whoever turns back meanwhile needs no mountain. The next one starts from nothing.
+    const step = async (work) => {
+      await work
+      if (state !== 'loading') throw new Error('Turned back')
+    }
     try {
       if (!world) {
         const response = await fetch(window.bundleFiles?.[file] ?? './' + file)
         if (!response.ok) throw new Error('Aragats: ' + response.status)
         const map = await response.json()
-        if (state !== 'loading') return
-        world = aragatsWorld(map, phone)
+        await step()
+        world = await aragatsWorld(map, phone, () => step(rest()))
         people = aragatsPeople(world, phone)
+        await step(rest())
         chart = aragatsMap(world.ground)
         water = aragatsWater({
           world, people, camera, flash,
@@ -138,27 +146,31 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
           hide: () => closeMap(),
         }
         jobs = [aragatsKhash, aragatsStorm].map((job) => job({ world, people, player, camera, held, indoors: openRooms, panel, say, speak, card: cardUp, record, begun }))
+        if (!car) {
+          car = vehicle(niva.model, 0, 0, 0, 0xf4f5f3, false, niva)
+          car.group.removeFromParent()
+          car.detail(0)
+          car.group.visible = true
+        }
+        if (!cab) {
+          cab = vehicle(1, 0, 0, 0, 0xf4f1e6, true)
+          cab.group.removeFromParent()
+          cab.detail(0)
+        }
+        // Everything up here stands. A phone lets go of Yerevan now, before the graphics
+        // card gets the mountain too. If anything went wrong until here, you just go back.
+        await step(makeRoom([world.scene, car.group, cab.group]))
         // People further up the track are prepared now, not when you first meet them.
         if (!renderer.getContext().isContextLost()) await (compiling = renderer.compileAsync(world.scene, camera))
       }
     } catch (error) {
+      if (state !== 'loading') return
       console.error(error)
       failed = true
       ui.insertAdjacentHTML('beforeend', '<button class="back" data-key="Leave">Back to Yerevan</button>')
       return
     }
     if (state !== 'loading') return
-    if (!car) {
-      car = vehicle(niva.model, 0, 0, 0, 0xf4f5f3, false, niva)
-      car.group.removeFromParent()
-      car.detail(0)
-      car.group.visible = true
-    }
-    if (!cab) {
-      cab = vehicle(1, 0, 0, 0, 0xf4f1e6, true)
-      cab.group.removeFromParent()
-      cab.detail(0)
-    }
     stage = world
     cab.group.visible = !!ride
     cab.hit = null
@@ -287,6 +299,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
         pitch = q.pitch
         return
       }
+    putDown(-4, 9, -0.12)
     say('This spot has moved', 4)
   }
   function canStand(x, z) {
@@ -423,6 +436,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     water?.reset()
     reticle.hidden = flash.hidden = charge.hidden = true
     buttons.hide()
+    if (driving) car.detail(0)
     player.obj.visible = true
     speedText.innerHTML = promptBox.innerHTML = promptBox.dataset.text = ''
     pin.innerHTML = pinBefore
@@ -905,6 +919,8 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       if (world.land.left || !there) return
       state = ride ? 'arriving' : 'here'
       ui.classList.remove('riding')
+      // A phone needed a moment to prepare the close view of the taxi.
+      if (ride) cab.detail(0)
       curtain(false)
       $('.road').hidden = true
       if (!ride) {

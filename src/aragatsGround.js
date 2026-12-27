@@ -37,12 +37,12 @@ function unpack({ x0, z0, cell, rows }) {
     row.forEach((step, i) => (data[j * w + i] = (sum += step) / 10 - seaLevel))
   })
   const at = (i, j) => data[clamp(j, 0, h - 1) * w + clamp(i, 0, w - 1)]
+  const row = (i, n, t) => spline(at(i - 1, n), at(i, n), at(i + 1, n), at(i + 2, n), t)
   return {
     x0, z0, x1: x0 + (w - 1) * cell, z1: z0 + (h - 1) * cell, cell, w, h, data, at,
     height(x, z) {
       const a = (x - x0) / cell, b = (z - z0) / cell, i = floor(a), j = floor(b), t = a - i
-      const row = (n) => spline(at(i - 1, n), at(i, n), at(i + 1, n), at(i + 2, n), t)
-      return spline(row(j - 1), row(j), row(j + 1), row(j + 2), b - j)
+      return spline(row(i, j - 1, t), row(i, j, t), row(i, j + 1, t), row(i, j + 2, t), b - j)
     },
     // How far inside the edge a place is.
     inside: (x, z) => min(x - x0, x0 + (w - 1) * cell - x, z - z0, z0 + (h - 1) * cell - z),
@@ -78,11 +78,15 @@ export function aragatsGround(map) {
   const near = unpack(map.near), middle = unpack(map.middle)
   const lake = pairs(map.lake)
   const lakeBox = [0, 1].flatMap((k) => [min(...lake.map((p) => p[k])), max(...lake.map((p) => p[k]))])
+  // The land asks the functions below millions of times while it is made. They keep to
+  // plain numbers: small lists and objects on the way were hundreds of megabytes of
+  // waste at the very moment a phone has the least room.
+  const shoreX = Float64Array.from(lake, (p) => p[0]), shoreZ = Float64Array.from(lake, (p) => p[1])
   // Metres from the shore: positive on the water, negative on land.
   function offshore(x, z) {
     let best = Infinity, wet = false
-    for (let i = 0, j = lake.length - 1; i < lake.length; j = i++) {
-      const [ax, az] = lake[j], [bx, bz] = lake[i], dx = bx - ax, dz = bz - az
+    for (let i = 0, j = shoreX.length - 1; i < shoreX.length; j = i++) {
+      const ax = shoreX[j], az = shoreZ[j], bx = shoreX[i], bz = shoreZ[i], dx = bx - ax, dz = bz - az
       const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))
       const u = x - ax - dx * t, v = z - az - dz * t
       best = min(best, u * u + v * v)
@@ -119,11 +123,13 @@ export function aragatsGround(map) {
   ].map((p) => ({ y: hill(p.x, p.z), ...p }))
 
   // The measured hill with level ground and the shore worked in. Lanes, slopes and
-  // stones all start from this one surface, so none of them ends in a step.
+  // stones all start from this one surface, so none of them ends in a step. kept says
+  // how much of the bumps the level ground leaves at the place that was asked for last.
+  let kept = 1
   function base(x, z, bumps = 0) {
     let y = hill(x, z), keep = 1
-    for (const p of pads) {
-      const d = hypot(x - p.x, z - p.z)
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i], d = hypot(x - p.x, z - p.z)
       if (d > p.r + p.edge) continue
       const t = smooth(p.r, p.r + p.edge, d)
       y = mix(p.y, y, t)
@@ -139,14 +145,15 @@ export function aragatsGround(map) {
         y = d < 0 ? mix(bank, y, smooth(6, 70, -d)) : 0.16 - min(8.4, d * 0.16) - smooth(0, 2, d) * 0.12
       }
     }
-    return { y, keep }
+    kept = keep
+    return y
   }
 
   // The track and the last of the asphalt. Their heights are evened out along the
   // way, as wheels and graders do, and the slope is cut or filled to meet them.
   function lane(points, half, paved) {
     const line = resample(points, 6)
-    const raw = line.map(([x, z]) => base(x, z).y)
+    const raw = line.map(([x, z]) => base(x, z))
     const level = raw.map((_, i) => {
       let sum = 0, weight = 0
       for (let k = -6; k <= 6; k++) {
@@ -177,9 +184,10 @@ export function aragatsGround(map) {
   function wayAt(x, z) {
     const list = cells.get(floor(x / cell) * 4096 + floor(z / cell))
     if (!list) return null
-    let best = null, closest = reach, sum = 0, weight = 0
-    for (const [way, i] of list) {
-      const [ax, az] = way.line[i], [bx, bz] = way.line[i + 1], dx = bx - ax, dz = bz - az
+    let best = -1, closest = reach, along = 0, side = 0, sum = 0, weight = 0
+    for (let k = 0; k < list.length; k++) {
+      const way = list[k][0], i = list[k][1], a = way.line[i], b = way.line[i + 1]
+      const ax = a[0], az = a[1], dx = b[0] - ax, dz = b[1] - az
       const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))
       const u = x - ax - dx * t, v = z - az - dz * t, d = hypot(u, v)
       if (d >= reach) continue
@@ -189,12 +197,11 @@ export function aragatsGround(map) {
       weight += w
       if (d >= closest) continue
       closest = d
-      best = {
-        way, d, along: (i + t) * 6, side: Math.sign(u * dz - v * dx) || 1,
-      }
+      best = k
+      along = (i + t) * 6
+      side = Math.sign(u * dz - v * dx) || 1
     }
-    if (best) best.level = sum / weight
-    return best
+    return best < 0 ? null : { way: list[best][0], d: closest, along, side, level: sum / weight }
   }
 
   // Snow that is left in early summer: hollows, shaded slopes and the high ground.
@@ -224,8 +231,8 @@ export function aragatsGround(map) {
     return clamp(s)
   }
   // 0 is turf, 1 is bare stone.
+  const [cx, cz] = map.cross
   function stony(x, z, y) {
-    const [cx, cz] = map.cross
     const dome = 1 - smooth(90, 210, hypot((x - cx) * 0.8, z - cz - 40))
     return clamp(0.3 + smooth(120, 520, y) * 0.62 + layers(x / 74, z / 74, 20) * 0.62 + dome * 0.75 + (1 - smooth(16, 31, hypot(x, z))) * 0.8
       // Grass between the restaurant and the water.
@@ -238,8 +245,8 @@ export function aragatsGround(map) {
     // What thirty metre samples cannot see: ledges, hummocks and stones.
     let bumps = layers(x / 31, z / 31, 0) * (0.5 + rough * 1.5)
     if (fine) bumps += layers(x / 6.3, z / 6.3, 7) * (0.09 + rough * 0.34) * fine
-    let keep
-    ;({ y, keep } = base(x, z, bumps))
+    y = base(x, z, bumps)
+    const keep = kept
     if (way) {
       const { half, paved } = way.way, t = smooth(half, half + 7, way.d)
       // Two worn ruts, a crown between them and stones that shake the car.

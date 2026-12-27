@@ -11,8 +11,9 @@ export function grainTexture() {
   const n = 256, data = new Uint8Array(n * n * 4), h = new Float32Array(n * n), g = new Float32Array(n * n)
   const wrap = (x, z, cells, k) => {
     const i = floor(x), j = floor(z), u = x - i, v = z - j
-    const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), at = (p, q) => chance((i + p) % cells, (j + q) % cells, k)
-    return (at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b
+    const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), right = (i + 1) % cells, below = (j + 1) % cells
+    return (chance(i % cells, j % cells, k) * (1 - a) + chance(right, j % cells, k) * a) * (1 - b) +
+      (chance(i % cells, below, k) * (1 - a) + chance(right, below, k) * a) * b
   }
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -162,16 +163,23 @@ export function tiles(ground, parent, material, phone = false) {
         const k = j * side + i, rim = !i || !j || i === side - 1 || j === side - 1
         const a = max(1, min(side - 2, i)), b = max(1, min(side - 2, j))
         const px = x + (a - 1) * step, pz = z + (b - 1) * step, c = (b + 1) * w + a + 1, y = heights[c]
-        position.set([px - x, y - (rim ? step * 1.6 : 0), pz - z], k * 3)
+        position[k * 3] = px - x
+        position[k * 3 + 1] = y - (rim ? step * 1.6 : 0)
+        position[k * 3 + 2] = pz - z
         const dx = (heights[c + 1] - heights[c - 1]) / (2 * step), dz = (heights[c + w] - heights[c - w]) / (2 * step)
         const l = hypot(dx, 1, dz)
-        normal.set([(-dx / l) * 32767, 32767 / l, (-dz / l) * 32767, 0], k * 4)
+        normal[k * 4] = (-dx / l) * 32767
+        normal[k * 4 + 1] = 32767 / l
+        normal[k * 4 + 2] = (-dz / l) * 32767
         const way = step < 12 ? ground.wayAt(px, pz) : null
         // Side and closeness travel separately: the side may jump between two
         // bends of the track, but there the closeness is zero.
-        land.set([ground.snow(px, pz, way), ground.stony(px, pz, y), way ? max(-12, min(12, way.d * way.side)) : 12,
-          way ? 1 - smooth(4, 8, way.d) : 0].map((q) => half(q)), k * 4)
-        edge.set([way?.way.paved ? 1 : 0, shore ? max(-30, ground.offshore(px, pz)) : -30].map((q) => half(q)), k * 2)
+        land[k * 4] = half(ground.snow(px, pz, way))
+        land[k * 4 + 1] = half(ground.stony(px, pz, y))
+        land[k * 4 + 2] = half(way ? max(-12, min(12, way.d * way.side)) : 12)
+        land[k * 4 + 3] = half(way ? 1 - smooth(4, 8, way.d) : 0)
+        edge[k * 2] = half(way?.way.paved ? 1 : 0)
+        edge[k * 2 + 1] = half(shore ? max(-30, ground.offshore(px, pz)) : -30)
         low = min(low, y)
         high = max(high, y)
       }

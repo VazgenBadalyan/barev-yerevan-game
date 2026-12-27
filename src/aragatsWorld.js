@@ -107,8 +107,11 @@ function dragonStone(ground, scene) {
   scene.add(m)
 }
 
-export function aragatsWorld(map, phone) {
+// rest: a moment between the parts. Building in one go leaves a phone no time to clear
+// away what each part needed only for itself, and all of it piles up.
+export async function aragatsWorld(map, phone, rest = () => {}) {
   const ground = aragatsGround(map)
+  await rest()
   const scene = new T.Scene()
   // A clear afternoon in June, with the sun behind you when you look at the peaks.
   const sunward = new T.Vector3(-0.52, 0.74, 0.5).normalize()
@@ -123,7 +126,9 @@ export function aragatsWorld(map, phone) {
   const sky = new T.HemisphereLight(0xb9d3f2, 0x6d6150, 1.55)
   scene.add(sun, sun.target, sky)
   const grain = grainTexture()
+  await rest()
   const animate = horizon(ground, scene, grain, sunward)
+  await rest()
   const land = tiles(ground, scene, landMaterial(grain), phone)
   const buildings = station(ground, scene)
   const stones = litter(ground, scene, phone, (x, z, r) => {
@@ -131,8 +136,10 @@ export function aragatsWorld(map, phone) {
     buildings.contact(x, z, r, () => (hit = true))
     return hit
   })
+  await rest()
   const water = lakeWater(ground, sunward, phone)
   scene.add(water)
+  await rest()
   cairns(ground, scene)
   cross(ground.top.x + 1.4, ground.height(ground.top.x + 1.4, ground.top.z - 1.2), ground.top.z - 1.2, 3.1, scene)
   cross(map.cross[0], ground.height(...map.cross), map.cross[1], 2.4, scene)

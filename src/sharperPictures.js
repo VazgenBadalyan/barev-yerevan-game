@@ -38,13 +38,13 @@ export function exchange(texture, next) {
 
 export async function sharperPictures(
   list,
-  { read, show, before = () => {}, several = 4, apart = 40, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)) },
+  { read, show, before = () => {}, wanted = () => true, several = 4, apart = 40, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)) },
 ) {
   const jobs = [...list]
   let turn = Promise.resolve(),
     done = 0
   async function run() {
-    while (jobs.length) {
+    while (jobs.length && wanted()) {
       const job = jobs.shift()
       let next
       try {
@@ -54,6 +54,7 @@ export async function sharperPictures(
         continue
       }
       turn = turn.then(async () => {
+        if (!wanted()) return
         for (const texture of job.textures) exchange(texture, next)
         before(job)
         for (const texture of job.textures) show(texture)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
-import { evening } from '../src/squareShow.js'
+import { daylight, evening } from '../src/squareShow.js'
 import { lampHeads, streetHalos, updateLights, lightsChanged } from '../src/streetLighting.js'
 import { lanterns } from '../src/oldStreet.js'
 import { sarmenKerb } from '../src/sarmenKerb.js'
@@ -63,4 +63,13 @@ test('Street glow reuses one geometry, fades in at night and clears stale tiles'
     evening.value = 0
     lightsChanged()
   }
+})
+
+test('A page that opens anew goes on at the same time of day, with its light', () => {
+  const before = daylight.minutes
+  daylight.resume(21 * 60 + 12)
+  assert.deepEqual([daylight.minutes, daylight.index, evening.value], [21 * 60 + 12, 3, 1])
+  daylight.resume(9 * 60)
+  assert.deepEqual([daylight.index, evening.value, daylight.morning], [0, 0, 1])
+  daylight.resume(before)
 })

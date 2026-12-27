@@ -162,7 +162,7 @@ async function init() {
       document.querySelector('#loading').hidden = true
       phoneStart?.opened()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
-      startCounting({ language: document.documentElement.lang || 'en' })
+      startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
       window.cityOpened?.()
       watchPicture(document.querySelector('#game'), {
         tell: (back, seconds) => tally('graphics lost', { back, seconds }),

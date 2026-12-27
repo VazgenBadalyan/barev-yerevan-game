@@ -20,6 +20,14 @@ export const daylight = {
   morning: sky.morning,
   noon: sky.noon,
   skip: () => sky.skip(),
+  // The time it was when the page had to open anew. No slow change from another one.
+  resume(minutes) {
+    sky.minutes = minutes
+    sky.advance(0)
+    evening.value = sky.darkness
+    this.morning = sky.morning
+    this.noon = sky.noon
+  },
   time: (showing) => sky.time(showing),
 }
 export const evening = { value: sky.darkness }
