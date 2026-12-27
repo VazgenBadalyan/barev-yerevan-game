@@ -9,10 +9,12 @@ import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
 import { squareFiles } from '../src/citySquares.js'
 import { prepareRegion } from '../src/cityStream.js'
+import { nextRegion, byteCache } from '../src/nextRegion.js'
 import { routeGraph } from '../src/routeGraph.js'
 
 if (!global.gc || !process.execArgv.includes('--conditions=regional')) throw Error('Use --conditions=regional --expose-gc')
 const root=resolve(process.argv[2])
+const driving=process.argv.includes('--driving')
 const read=name=>readFileSync(resolve(root,name+'.json'))
 const parse=name=>JSON.parse(read(name))
 const samples=[]
@@ -32,31 +34,45 @@ function measure() {
   return (heapUsed+arrayBuffers)/1048576
 }
 const base=measure()
+const cache=byteCache(2*1048576)
+function fileData(file){
+  if(!driving)return parse(file)
+  const bytes=cache.take(file)??read(file)
+  cache.put(file,bytes)
+  return JSON.parse(bytes)
+}
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
 const used=new Set(),asked=new Set(),results=[]
-let previous,live,bytes=0
+let previous,live,central,bytes=0
 function build(row,active) {
   const files=squareFiles(index,active)
-  const batch=new Map(files.map(f=>[f,parse(f)]))
-  const cues=nearCentre(row.x,row.z)?{...shared,...parse('centre')}:shared
+  const batch=new Map(files.map(f=>[f,fileData(f)]))
+  const cues=nearCentre(row.x,row.z)?{...shared,...(central??=parse('centre'))}:shared
   const region=prepareRegion(index,batch,active,graph,cues,row)
-  region.net.addRoofs(Object.assign({},...region.roofs.map(parse)))
+  region.net.addRoofs(Object.assign({},...region.roofs.map(fileData)))
   for(const file of files.concat(region.roofs)) asked.add(file)
   return region
 }
-for(const row of samples) {
-  const {x,z}=row,active=areaAt(index,x,z)
+for(const [i,row] of samples.entries()) {
+  const {x,z}=row
+  const next=samples[i+1]??row,dx=next.x-x,dz=next.z-z
+  const k=34/(Math.hypot(dx,dz)||1)
+  const plan=driving?nextRegion(index,row,{x:dx*k,z:dz*k},samples.slice(i+1,i+16),900):null
+  const active=plan?.active??areaAt(index,x,z)
   for(const file of squareFiles(index,areaAt(index,x,z,484))) {
     used.add(file)
     used.add(file+'-roofs')
   }
-  const id=active.join('/')+nearCentre(x,z)
+  const id=plan?.key??(active.join('/')+nearCentre(x,z))
   if(id===previous)continue
   previous=id
   const then=performance.now()
+  const old=live?.net
   live=build(row,active)
+  old?.forget()
   const ms=performance.now()-then
   const mib=measure()-base
+  if (driving && mib>40)process.exitCode=1
   results.push({...row,ms,mib,blocks:live.net.blocks.length,files:asked.size})
 }
 let unused=0
@@ -66,6 +82,6 @@ for(const file of asked) {
   if(!used.has(file)) unused+=size
 }
 const frames=results.map(q=>q.ms).sort((a,b)=>a-b)
-console.log(JSON.stringify({side:index.side,requests:asked.size,bytes,unused,
+console.log(JSON.stringify({side:index.side,driving,cache:cache.stats(),requests:asked.size,bytes,unused,
   peak:Math.max(...results.map(q=>q.mib)),loads:results.length,
   p95:frames[Math.ceil(.95*frames.length)-1],worst:frames.at(-1),over100:frames.filter(t=>t>100).length,results}))

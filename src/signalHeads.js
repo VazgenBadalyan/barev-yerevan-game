@@ -46,7 +46,7 @@ export function signalHeads(group, lamps, owns) {
       box(s, y, 0.15, 0.482, 1.28, 0.275, 0x161a1b)
       for (let i = -1; i <= 1; i++) box(s, y + i * 0.38 + 0.16, 0.373, 0.343, 0.044, 0.239, 0x222928)
       const [x, z] = point(s, 0.296)
-      heads.push({ a, x, z, y: base + y, yaw })
+      heads.push({ a: { offset: a.offset }, x, z, y: base + y, yaw })
     }
     head(side, 3.49)
     if (tall) {

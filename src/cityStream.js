@@ -162,7 +162,7 @@ export async function loadLocalRoofs(region = current, patience = 8000) {
 }
 
 export async function startCity(phone=false) {
-  cache=byteCache((phone?2:3)*1048576)
+  cache=byteCache((phone?1.5:2)*1048576)
   const spawn=arrivalSite(location,window)
   const controller=new AbortController()
   const manifest=window.cityMap ? window.cityMap.then(res=>res.json()) : mapData('city/index')
