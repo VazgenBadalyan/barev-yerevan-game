@@ -21,12 +21,14 @@ export const treeActive = { value: winter.value }
 const listeners = []
 export const onSeason = (f) => listeners.push(f)
 
-export function changeSeason(p, selected = 1 - winter.value) {
+// A summer mission in winter only borrows the season and does not keep it.
+export function changeSeason(p, selected = 1 - winter.value, keep = true) {
   if (selected === winter.value) return
   winter.value = selected
   for (const f of listeners) f(p)
   // Switching while standing or parked on the oval must leave a way out.
   treeActive.value = winter.value && !atBase(p) ? 1 : 0
+  if (!keep) return
   try {
     localStorage.setItem(key, winter.value ? 'winter' : 'summer')
   } catch {}

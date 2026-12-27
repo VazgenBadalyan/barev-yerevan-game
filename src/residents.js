@@ -5,7 +5,7 @@ import { lookOf, skins } from './peopleLooks.js'
 import { walkPose, restPose, standLegs } from './peopleWalk.js'
 import { winterDyes } from './winterCoats.js'
 import * as T from 'three'
-import { scene, models, faces, arrival, PI, clamp, damp } from './engine.js'
+import { scene, models, faces, arrival, PI, clamp, damp, unseen } from './engine.js'
 import { isHere } from './lateArrivals.js'
 
 // How tall each of the ten figures is, and which faces scenes ask for.
@@ -154,6 +154,7 @@ export function resident(index, blob, custom, seated, outside = !seated, known) 
   body.boundingSphere = new T.Sphere(new T.Vector3(0, 0, 0), 1.66)
   body.outside = outside && !seated?.armen
   body.style = n
+  if (outside) unseen.watch(body)
   root.add(body)
   group.updateMatrixWorld(true)
   body.bind(new T.Skeleton(list))

@@ -203,8 +203,9 @@ function drawFront(face, f, box, sign, ground, height, tint, stores, avenue, cle
   }
   // Tapered tufts that lean out of the pot, some hang over its edge, with small flowers.
   function boxOfFlowers(x, base, l) {
-    block(0xbb784f, x, base, 0.395, l, 0.265, 0.284)
-    const n = Math.min(34, Math.round(l / 0.075)),
+    // It stands against the wall, on the sill.
+    block(0xa9683f, x, base, 0.27, l, 0.2, 0.24)
+    const n = Math.min(44, Math.round(l / 0.036)),
       greens = [0x506835, 0x48612a, 0x5f7a3c, 0x3f5530]
     const stir = (k) => {
       const v = Math.sin((k + x * 3.1 + base) * 91.7) * 43758.5453
@@ -214,12 +215,12 @@ function drawFront(face, f, box, sign, ground, height, tint, stores, avenue, cle
       const u = x + l * ((j + 0.5) / n - 0.5),
         r = stir(j),
         hangs = j % 4 === 3,
-        w = 0.045 + 0.045 * stir(j + 40),
+        w = 0.04 + 0.035 * stir(j + 40),
         side = (stir(j + 80) - 0.5) * 0.24,
-        y0 = base + (hangs ? 0.15 : 0.1),
-        y1 = hangs ? base - 0.06 - 0.22 * r : base + 0.24 + 0.2 * r,
-        z0 = hangs ? 0.52 : 0.34 + 0.1 * r,
-        z1 = z0 + (hangs ? 0.06 : 0.1)
+        y0 = base + (hangs ? 0.12 : 0.08),
+        y1 = hangs ? base - 0.06 - 0.22 * r : base + 0.2 + 0.16 * r,
+        z0 = hangs ? 0.37 : 0.18 + 0.17 * r,
+        z1 = z0 + (hangs ? 0.05 : 0.07)
       const low = [dot(u - w, y0, z0), dot(u + w, y0, z0)],
         high = [dot(u + side + w * 0.35, y1, z1), dot(u + side - w * 0.35, y1, z1)]
       f.quad(hangs ? [high[1], high[0], low[1], low[0]] : [...low, ...high], 21, greens[Math.floor(r * 4)], null, 0.86 + 0.2 * stir(j + 9))

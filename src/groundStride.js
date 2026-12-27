@@ -1,6 +1,8 @@
 // Foot targets are in the vertical plane of the rig. The stance foot travels
 // back by exactly the distance the character covers, then rolls over the toe.
 // Dimensions are the measured joint offsets from the two bind poses, in metres.
+import { gaitStride } from './runMotion.js'
+
 const square = x => x * x
 const clamp = x => Math.max(0, Math.min(1, x))
 const ease = x => x * x * (3 - 2 * x)
@@ -27,10 +29,11 @@ export function groundStride(player, sole, phase = 0, skirt = false) {
     }
     // The scan's depth scale varies even for residents of equal height.
     const v = Math.abs(speed) / depth
-    const length = skirt ? Math.min(1.15, v / (1 + .21 * v))
+    // The hero shares his stride with the recorded gaits that take over from here.
+    const length = player ? gaitStride(Math.abs(speed))
+      : skirt ? Math.min(1.15, v / (1 + .21 * v))
       : v < 2 ? v / (.71 + .195 * v) : Math.min(4.1, 2 / 1.1 + .285 * (v - 2))
     stride = length
-    // W is a relaxed jog. Reserve the longer flight and heel recovery for Shift.
     run = ease(clamp((v - 1.57) / 1.57))
     sprint = player ? ease(clamp((v - 4) / 3.75)) : 0
     contact = mix(.56, player ? .31 - .05 * sprint : .26, run)
@@ -102,6 +105,10 @@ export function groundStride(player, sole, phase = 0, skirt = false) {
   function height() {
     return (motion === 1 ? drop : mix(.412 + .365, drop, motion * motion)) + lift + sole
   }
-  return { advance, pose, height }
+  // Touch down on this foot, so a leap runs straight on into the next step.
+  function land(side) {
+    cycle = side * .5
+  }
+  return { advance, pose, height, land }
 }
 

@@ -15,7 +15,7 @@ import { shineWater } from './waterCover.js'
 
 // Openings in the ground: the metro, the lake, the shops below the avenue and
 // the cutting under the bridge. Kerbs and road paint leave the same holes.
-const holes = (metro) => `
+export const holes = (metro) => `
       ${openings}
       ${metro ? metroOpening : ''}
       if(length(streetUV-vec2(-8080.71,2916.))<14.71)discard;

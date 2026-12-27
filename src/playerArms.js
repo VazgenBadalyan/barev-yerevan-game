@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { panel, section, woven, skinTexture } from './armenShirt.js'
 import { digit } from './armenArms.js'
+import { knitGLSL } from './knit.js'
 
 const { sin, cos, PI } = Math
 const { smoothstep: smooth } = T.MathUtils
@@ -227,6 +228,34 @@ export function jacketSleeves(root, body, bones) {
     pieces.push(g)
   }
   const cloth = new T.MeshStandardMaterial({ map: woven(), vertexColors: true, roughness: 0.88 })
+  cloth.customProgramCacheKey = () => 'varsity-sleeves-1'
+  cloth.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+      .replace('void main() {', knitGLSL + 'void main() {')
+      .replace('#include <color_fragment>', `
+   #include <color_fragment>
+   float relief=0.,close=closeCloth(),along=vMapUv.y/22.,round=vMapUv.x/10.;
+   if(along>.4975){
+     float rib=cos(round*6.28318*62.);
+     diffuseColor.rgb*=1.-(.07+.12*close)*rib;
+     relief-=.0007*rib;
+   }else{
+     // Soft leather creases across the arm, most at the elbow and above the cuff.
+     float bend=.35+.65*max(smoothstep(.1,.28,along)*(1.-smoothstep(.3,.4,along)),smoothstep(.4,.48,along));
+     vec2 p=vec2(round*7.+.35*woolly(vec2(round*9.,along*17.)),along*46.);
+     float crease=1.-abs(2.*woolly(p)-1.),fine=1.-abs(2.*woolly(p*vec2(2.3,3.1)+7.)-1.);
+     relief-=bend*(.0021*pow(crease,5.)+.0009*pow(fine,5.));
+     diffuseColor.rgb*=1.-bend*(.10*pow(crease,6.)+.06*pow(fine,6.));
+     // Seam at the back of the arm.
+     float seam=abs(round-.7)*.44;
+     float line=1.-smoothstep(.0005,.0022,seam);
+     diffuseColor.rgb*=1.-.3*line;relief-=.0012*line;
+     relief+=close*.00022*woolly(vec2(round*300.,along*690.));
+   }
+`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=raised(normal,relief);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(along<.4975)roughnessFactor=.68;')
+  }
   const pair = new T.SkinnedMesh(mergeGeometries(pieces), cloth)
   pair.name = 'Varsity sleeves'
   pair.frustumCulled = false

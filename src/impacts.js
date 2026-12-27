@@ -74,7 +74,7 @@ export function carDeck(v, x, z, margin = 0) {
   if (Math.abs(left) > 0.94 + margin || Math.abs(front) > end + margin) return -Infinity
   const roof = v.roof * v.obj.scale.y
   const hood = ease((front - 0.56) / 0.99)
-  const rear = ease((-front - 1.08) / (v.name === 'SUV' ? 1.49 : 0.93))
+  const rear = ease((-front - 1.08) / (v.name === 'SUV' || (v.half && v.roof > 1.52) ? 1.49 : 0.93))
   const height = roof * (1 - hood * 0.42 - rear * 0.34)
   return v.pos.y + (height - front * Math.sin(v.group.rotation.x) + left * Math.sin(v.group.rotation.z))
 }
@@ -479,7 +479,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       )
         continue
       impacts++
-      knockPerson(actor, shoved(X, Z, q, motion), Math.max(7.9, force * 0.8))
+      knockPerson(actor, shoved(X, Z, q, motion), force)
       impact()
       shake = Math.max(shake, 0.045)
       velocity.multiplyScalar(0.94)
@@ -564,7 +564,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         for (const v of cars) {
           if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(Y - v.pos.y) > 1.65) continue
           const contact = closest(v, at)
-          if (dist(at, contact) >= 1.86) continue
+          if (dist(at, contact) >= (v.girth ?? 0.93) + 0.93) continue
           const normal = contact.clone().sub(at).setY(0).normalize()
           const incoming = fleet.find((entry) => entry.car === v)
           const other =
@@ -576,7 +576,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           }
           if (closing <= 0.08 || v.hit?.time < 0.22) continue
           const impulse = (closing * 1.29 * v.mass) / (car.mass + v.mass)
-          shove(v, normal, clamp((impulse * car.mass) / v.mass, 2.1, 24))
+          // A bus hardly notices.
+          if (!v.bus) shove(v, normal, clamp((impulse * car.mass) / v.mass, 2.1, 24))
           crash(at.clone().addScaledVector(normal, 0.88), closing)
           velocity.addScaledVector(normal, -impulse)
           b.yawRate += clamp((dir.x * normal.z - dir.z * normal.x) * s * impulse * 0.14, -1.45, 1.45)

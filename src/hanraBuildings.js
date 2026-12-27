@@ -2,7 +2,9 @@ import { frame } from './sites.js'
 import { box, cyl, orb, paint, std, decal, PI, TAU, shade } from './engine.js'
 import { Stone } from './stonework.js'
 import { glass, letters, plate } from './stationBuildings.js'
-import { mansionWalls, yardTrees, benches76, board76 } from './hanraPlan.js'
+import { mansionWalls, yardTrees, yard76, benches76, board76 } from './hanraPlan.js'
+import { roomForTree } from './treeSites.js'
+import { streets } from './streets.js'
 
 const both = [-1, 1],
   iron = 0x282528,
@@ -334,6 +336,8 @@ export function furnishGarden() {
   const green = 0x34574b,
     slat = 0xb67448
   for (const [x, z] of yardTrees) {
+    const p = yard76.world(x, z)
+    if (roomForTree(streets, p.x, p.z)) continue
     cyl(0xd8cec0, x, 0.522, z, 0.164, 1.062)
     shade(x, 0.063, z, 4.58, 3.743)
     for (let i = 0; i < 8; i++) {

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { panel, section, woven } from './armenShirt.js'
+import { knitGLSL } from './knit.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { cos, sin, PI, abs } = Math
@@ -101,7 +102,7 @@ export function varsity(root, body, badge) {
   const fasteners = new Float32Array(p.count)
   fasteners.fill(1, parts[0].attributes.position.count)
   g.setAttribute('fastener', new T.BufferAttribute(fasteners, 1))
-  m.customProgramCacheKey = () => 'varsity-knit-1'
+  m.customProgramCacheKey = () => 'varsity-knit-2'
   m.onBeforeCompile = (s) => {
     s.uniforms.badge = { value: badge }
     s.vertexShader =
@@ -113,13 +114,15 @@ export function varsity(root, body, badge) {
     s.fragmentShader =
       'uniform sampler2D badge; varying vec4 pattern;\n' +
       s.fragmentShader
+        .replace('void main() {', knitGLSL + 'void main() {')
         .replace(
           '#include <map_fragment>',
           `
    #include <map_fragment>
    float x=abs(pattern.x),y=pattern.y,z=pattern.z;
-   vec3 wool=vec3(.392,.012,.032), ivory=vec3(.939,.827,.678);
+   vec3 wool=vec3(.352,.011,.029), ivory=vec3(.939,.827,.678);
    vec3 fabric=wool;
+   float relief=0.,close=closeCloth();
    float edge=x-(.064-.042*smoothstep(.02,.473,y)+.014*smoothstep(.53,.658,y));
    float fold=y+.056*pow(max(0.,(z+.033)/.093),2.)*smoothstep(.474,.59,y);
    if(z>-.025 && edge<0.) {
@@ -128,18 +131,25 @@ export function varsity(root, body, badge) {
    } else {
      if(z>.02 && edge<.029) {
        fabric*=.84;
-       if(abs(edge-.004)<.001||abs(edge-.025)<.001)fabric*=1.28;
+       // Two rows of stitches hold the placket down.
+       float row=min(abs(edge-.004),abs(edge-.025));
+       float thread=(1.-smoothstep(.0007,.0013,row))*smoothstep(.1,.3,abs(fract(y*235.)-.5));
+       fabric*=1.+.42*thread;
+       relief-=.0011*(1.-smoothstep(.0004,.0026,row))-.0006*thread;
      }
      float welt=x-(.11+.345*(.218-y));
      if(z>.015&&y>.087&&y<.237&&abs(welt)<.014) {
        fabric=mix(vec3(.136,.005,.012),ivory*.85,smoothstep(.001,.004,abs(welt)));
        if(abs(welt)>.012)fabric=wool*.58;
+       relief+=.0016*(1.-smoothstep(.009,.013,abs(welt)));
      }
      if(y<.025 || fold>.642){
        float dist=y<.025?abs(y-.002):abs(fold-.661);
        float stitch=1.-smoothstep(.003,.0045,abs(dist-.008));
        fabric=mix(wool*.81,ivory,stitch);
-       fabric*=1.-.093*cos(atan(pattern.x,z+.032)*192.);
+       float around=atan(pattern.x,z+.032)*(y<.025?192.:118.),rib=cos(around);
+       fabric*=1.-(.093+.13*close)*rib;
+       relief-=.0008*rib;
      }
      if(z<-.094 && y>.166 && y<.51){
        vec2 p=vec2(.5-pattern.x*3.32,.5+(y-.342)*4.);
@@ -152,10 +162,28 @@ export function varsity(root, body, badge) {
        vec4 ink=texture2D(badge,p);fabric=mix(fabric,ink.rgb,ink.a);
      }
    }
+   // The sleeve is sewn in along the shoulder: a groove with stitches beside it.
+   if(y>.2 && edge>.03){
+     // How far down the sleeve this is, and the sleeve's own width there, see playerArms.js.
+     float down=.534-y-.26*(x-.205),low=max(0.,down);
+     vec2 wide=vec2(.079,.096)*sqrt(max(.02,1.-pow(min(0.,down)/.074,2.)));
+     float hole=(length(vec2(x-.205-.2*low,z+.034+.07*low)/wide)-1.)*.088;
+     // At the tip of the shoulder the vest would show through the sleeve.
+     if(hole<-.018&&y>.55)discard;
+     float groove=1.-smoothstep(.001,.0055,abs(hole-.004));
+     fabric*=1.-.42*groove;
+     relief-=.0016*groove;
+     float sewn=(1.-smoothstep(.0006,.0013,abs(hole-.0115)))*smoothstep(.1,.3,abs(fract((y-z)*235.)-.5));
+     fabric*=1.+.4*sewn;relief+=.0005*sewn;
+   }
+   // Boiled wool, seen from close by.
+   relief+=close*.00042*(woolly(vec2(pattern.x+.4*z,y)*620.)+.6*woolly(vec2(pattern.x-.7*z,y)*1400.));
+   fabric*=1.+close*.11*(woolly(vec2(pattern.x+.4*z,y)*620.)-.5);
    if(z>.02 && edge<0.)fabric*=1.0+.075*cos(125.*x+5.*y);
    diffuseColor.rgb*=mix(fabric,ivory,pattern.w);
    `,
         )
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=mix(raised(normal,relief),normal,pattern.w);')
         .replace(
           '#include <roughnessmap_fragment>',
           '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.3,pattern.w);',

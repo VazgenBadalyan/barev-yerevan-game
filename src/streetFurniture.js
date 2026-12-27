@@ -28,20 +28,16 @@ export function dice(x, z, k = 0) {
 
 // ---------------------------------------------------------------- streets
 
+const wired = new Set(wiredRoads)
+const unknown = { cls: 'D', wired: false }
 const books = new WeakMap()
-const keyOf = (first, last, w) => [round((first.x - east) * 10), round((first.z - south) * 10), round((last.x - east) * 10), round((last.z - south) * 10), w].join()
-// The class of a street and whether trolleybuses run there.
+// The class of a street and whether trolleybuses run there. A street knows its row in
+// the map, as roadRoom.js may have moved it a little or made it narrower.
 export function about(street, net = streets) {
+  if (street.row === undefined) return unknown
   let book = books.get(net)
-  if (!book) {
-    books.set(net, (book = new Map()))
-    const wired = new Set(wiredRoads)
-    net.data.roads.forEach(([, w, , p], k) => {
-      const row = { cls: net.data.roadClass?.[k] ?? 'D', wired: wired.has(k) }
-      book.set([p[0], p[1], p.at(-2), p.at(-1), w].join(), row)
-    })
-  }
-  return book.get(keyOf(street.pts[0], street.pts.at(-1), street.w)) ?? { cls: 'D', wired: false }
+  if (!book) books.set(net, (book = []))
+  return (book[street.row] ??= { cls: net.data.roadClass?.[street.row] ?? 'D', wired: wired.has(street.row) })
 }
 // Metres from here to the edge of the closest road, negative on a road.
 export function roadGap(x, z, net = streets) {

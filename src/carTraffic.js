@@ -17,6 +17,7 @@ import { rnd, V } from './engine.js'
 import { kerbPlan } from './carKerb.js'
 import { boxOf, crossingPlan } from './carCrossings.js'
 import { zoneAt } from './carMix.js'
+import { timetable } from './busLines.js'
 import { allowed, due } from './cyberWatch.js'
 
 const { min, max, abs, hypot, sin, cos, atan2, sqrt } = Math
@@ -117,9 +118,11 @@ export function busStreet(bus, edge) {
 function decide(v, plan, here) {
   const { edge: e, dir } = v
   const node = dir === 1 ? e.b : e.a
-  let best = null,
+  // A bus with a number goes where its route goes.
+  const onward = v.run && v.run.way.legs[(v.leg + 1) % v.run.way.legs.length]
+  let best = (onward && node.links.find((link) => link.edge === onward.edge && link.sign === onward.dir)) ?? null,
     score = -Infinity
-  for (const link of node.links) {
+  for (const link of onward ? [] : node.links) {
     if (link.edge === e || (link.edge.street.one && link.sign < 0) || link.edge.street.type !== 'road') continue
     const next = link.edge
     if (!plan.through(next, link.sign)) continue
@@ -164,6 +167,7 @@ function enter(v, plan) {
   v.ringMetres = circulating(e) ? (v.ringMetres ?? 0) + e.length : 0
   v.edge = next.edge
   v.dir = next.sign
+  if (v.run) v.leg = (v.leg + 1) % v.run.way.legs.length
   const n = plan.count(v.edge, v.dir)
   if (v.bend > 0.5) v.slot = n - 1
   else if (v.bend < -0.5) v.slot = 0
@@ -249,6 +253,9 @@ export const cityKerbs = (garage) => (shared ??= kerbPlan(streets, garage.map((c
 // All entries of the traffic, for tests and for measuring.
 export const drivers = { fleet: [] }
 
+// These two drive the routes of busLines.js, the others wherever their streets go.
+const numbered = (v) => v.bus === 'bus12' || v.bus === 'bus8'
+
 export function localTraffic(fleet, crossers = []) {
   drivers.fleet = fleet
   const roads = neighbourhoodRoads()
@@ -272,7 +279,9 @@ export function localTraffic(fleet, crossers = []) {
     flow = 1,
     now = 0,
     stepping = null
+  let routes = null
   const begin = (garage) => {
+    routes = timetable()
     ways = crossingPlan()
     kerb = cityKerbs(garage)
     plan = lanePlan(garage, kerb)
@@ -326,8 +335,10 @@ export function localTraffic(fleet, crossers = []) {
   // A place on the road for a car that has none.
   function join(v, p) {
     const car = v.car
-    for (let i = 0; i < (v.recycled ? 7 : 28); i++) {
-      let seed = v.bus || v.cyber != null ? null : queue.shift()
+    // The buses with a route come from where they are on it.
+    const due = numbered(v) ? routes.due(v.bus, p, horizon) : null
+    for (let i = 0; i < (due ? due.length : v.recycled ? 7 : 28); i++) {
+      let seed = due ? { ...due[i], slot: plan.count(due[i].edge, due[i].dir) - 1, queued: false } : v.bus || v.cyber != null ? null : queue.shift()
       if (!seed) {
         const edge = roads.pick(p)
         if (!edge) return
@@ -348,20 +359,22 @@ export function localTraffic(fleet, crossers = []) {
       if (d < (seed.queued ? 11 : v.recycled ? 112 : v.bus ? 40 : 24) || d > horizon) continue
       // Who comes from afar mostly drives towards us, or the street runs empty.
       const toward = ((p.x - pos.x) * edge.nx + (p.z - pos.z) * edge.nz) * seed.dir
-      if (v.recycled && !seed.queued && toward < 0 && rnd() < 0.75) continue
+      if (v.recycled && !seed.queued && toward < 0 && (due || rnd() < 0.75)) continue
       if (ways.cuts(edge).some((c) => seed.along * seed.dir + (seed.dir === 1 ? 0 : edge.length) > c.from - 2 && seed.along * seed.dir + (seed.dir === 1 ? 0 : edge.length) < c.to + 2)) continue
       if (alongLanding(pos) != null || !clearOfGate(pos) || !clearOfSpringWalk(edge.street.en, pos)) continue
       const [u, z] = avenueCoords(pos)
       if (abs(u) < 13 && crossings.some(({ v, a }) => abs(z - v - u * Math.tan(a)) < 10)) continue
-      const own = over(v)
+      const own = over(v),
+        aside = (q) => abs((q.x - pos.x) * edge.nz - (q.z - pos.z) * edge.nx)
       if (
-        near.some((c) => distance(c.pos, pos) < 8 + own) ||
+        // Cars at the kerb do not stand in the way of a bus that comes along its lane.
+        near.some((c) => distance(c.pos, pos) < 8 + own && !(due && aside(c.pos) > 2.2)) ||
         movers.some((o) => {
           if (o === v || !o.edge) return false
           const q = o.car.pos,
             extra = own + over(o)
           if (distance(q, pos) > (seed.queued ? 5.99 : 8) + extra) return false
-          return edge !== o.edge || abs((q.x - pos.x) * edge.nz - (q.z - pos.z) * edge.nx) < 2.55
+          return (edge !== o.edge && !due) || aside(q) < 2.55
         })
       )
         continue
@@ -369,6 +382,10 @@ export function localTraffic(fleet, crossers = []) {
       Object.assign(v, seed, { lat, others: null, past: null, turn: null, wait: 0, ringMetres: 0, next: undefined, arc: null, dodge: null, halt: null, served: null, still: 0, patience: 0, dwell: 0, rest: undefined, stopped: false })
       v.hx = edge.nx * v.dir
       v.hz = edge.nz * v.dir
+      if (due) {
+        v.run.driver = v
+        v.board(routes.board(v))
+      }
       v.renew?.(pos.x, pos.z, 'AB'.includes(about(edge.street).cls))
       car.hit = null
       car.pos.copy(pos)
@@ -399,6 +416,7 @@ export function localTraffic(fleet, crossers = []) {
     v.car.signal = 0
   }
   function leave(v) {
+    if (v.run) routes.leave(v)
     leaveRoad(v)
     v.car.signal = 0
     v.arc = v.dodge = v.halt = null
@@ -485,7 +503,8 @@ export function localTraffic(fleet, crossers = []) {
   function halting(v) {
     if (v.halt && v.halt.edge !== v.edge) v.halt = null
     if (!v.halt && !v.arc) {
-      const stop = kerb.busStops(v.edge).find((q) => q.dir === v.dir && q.id !== v.served && q.along > v.along + 3)
+      const stops = v.run ? v.run.way.legs[v.leg].stops : kerb.busStops(v.edge).filter((q) => q.dir === v.dir)
+      const stop = stops.find((q) => q.id !== v.served && q.along > v.along + 3)
       if (stop) {
         const at = min(v.edge.length - 1, max(3, stop.along - v.long / 2 + 0.7))
         if (at > v.along - 1) v.halt = { edge: v.edge, id: stop.id, at }
@@ -499,6 +518,7 @@ export function localTraffic(fleet, crossers = []) {
         v.served = v.halt.id
         v.halt = null
         v.pulling = 3
+        if (v.run) v.board(routes.board(v))
         v.dwell = 0
         return Infinity
       }
@@ -519,6 +539,13 @@ export function localTraffic(fleet, crossers = []) {
     if (v === movers[0]) {
       frame++
       now += dt
+      routes.pass(dt)
+      // They come before the others, who would leave no room for a bus.
+      for (const o of movers) {
+        if (!numbered(o) || o.edge || o.stopped || (o.pause = (o.pause ?? 0) - dt) > 0) continue
+        join(o, p)
+        if (!o.edge) o.pause = 0.35
+      }
       const pace = active || !velocity ? 0 : hypot(velocity.x, velocity.z)
       stepping = null
       if (pace > 0.5) {
@@ -542,6 +569,7 @@ export function localTraffic(fleet, crossers = []) {
     // Where it hardly moves nobody drives in any more, until it does.
     if (!v.edge && v.recycled && flow < 0.55) return
     if (!v.edge) {
+      if (numbered(v)) return
       v.pause = (v.pause ?? 0) - dt
       if (v.cyber != null && !due(v.cyber, streets.signals.time, p)) return
       if (v.pause > 0 || !(v.bus ? daylight.index < 3 || v.order % 4 === 0 : onShift(v.order, daylight.index, car.service))) return
@@ -769,7 +797,7 @@ export function localTraffic(fleet, crossers = []) {
     }
 
     v.rolling = rolling
-    const old = { edge: v.edge, dir: v.dir, slot: v.slot, next: v.next, bend: v.bend, want: v.want, ringMetres: v.ringMetres, arc: v.arc, q: v.arc?.q, over: v.arc?.over, along: v.along, lat: v.lat, hx: dx, hz: dz }
+    const old = { leg: v.leg, edge: v.edge, dir: v.dir, slot: v.slot, next: v.next, bend: v.bend, want: v.want, ringMetres: v.ringMetres, arc: v.arc, q: v.arc?.q, over: v.arc?.over, along: v.along, lat: v.lat, hx: dx, hz: dz }
     if (!advance(v, rolling * dt, side)) {
       // The end of a small street. Out of sight he may drive on somewhere else.
       v.rolling = 0

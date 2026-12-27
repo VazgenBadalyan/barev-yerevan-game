@@ -318,3 +318,54 @@ export function carOn({ car, long = 4.6, edge, hx, hz }, x, z, room = 0.4) {
     w = z - car.pos.z
   return Math.abs(u * hx + w * hz) < long / 2 + room && Math.abs(u * hz - w * hx) < (car.wide ?? 1.8) / 2 + room
 }
+
+// How many cars the streets around somebody carry. An avenue or a wide street has one
+// every 24 m in each lane, a divided street in a quarter of homes such as Adonts one
+// every 75, and a street between houses one every 100.
+const headway = ({ w, one, en }) => (w >= 10 || (one && /avenue/i.test(en)) ? 24 : one ? 75 : w >= 8.5 ? 45 : 100)
+const step = 12
+export function carsAround(edges, p, lanes, reach = 104) {
+  let cars = 0
+  for (const e of edges) {
+    if (!e.street.en || e.street.w < 5.2) continue
+    let metres = 0
+    for (let s = Math.min(step, e.length) / 2; s < e.length; s += step)
+      if (Math.hypot(e.a.x + e.nx * s - p.x, e.a.z + e.nz * s - p.z) < reach) metres += Math.min(step, e.length)
+    const count = e.street.one ? lanes(e, 1) : lanes(e, 1) + lanes(e, -1)
+    cars += (metres * count) / headway(e.street)
+  }
+  return Math.max(3, Math.min(32, Math.round(cars)))
+}
+
+// Many divided streets have two halves that lie closer together than their lanes are
+// wide, so that the inner lanes of both directions cover each other. This gives the
+// offset from the middle of its own half that a car has to keep, to stay on its side.
+const sides = new WeakMap()
+export function ownSide(map, edge, along) {
+  if (!edge.street.one || !edge.street.en) return -Infinity
+  const parts = Math.max(1, Math.ceil(edge.length / 4))
+  let list = sides.get(edge)
+  if (!list) {
+    list = []
+    for (let k = 0; k <= parts; k++) {
+      const m = (edge.length * k) / parts,
+        x = edge.a.x + edge.nx * m,
+        z = edge.a.z + edge.nz * m
+      let apart = 40
+      for (const e of map.near(x, z)) {
+        if (!e.street.one || e.street.en !== edge.street.en || e.nx * edge.nx + e.nz * edge.nz > -0.9) continue
+        const dx = x - e.a.x,
+          dz = z - e.a.z,
+          t = dx * e.nx + dz * e.nz
+        if (t < -6 || t > e.length + 6) continue
+        const left = dx * e.nz - dz * e.nx
+        if (left > -0.5) apart = Math.min(apart, Math.max(0, left))
+      }
+      list.push((2.4 - apart) / 2)
+    }
+    sides.set(edge, list)
+  }
+  const at = Math.max(0, Math.min(parts - 0.001, (along / edge.length) * parts)),
+    i = Math.floor(at)
+  return list[i] + (list[i + 1] - list[i]) * (at - i)
+}

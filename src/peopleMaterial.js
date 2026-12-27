@@ -111,7 +111,7 @@ const pigment = `
 vec4 folds = vec4(.5, .5, 0., 1.);
 bool coated = tailoring.x < -1.5;
 // For the tailors of the wedding and of the photographer, who paint on the cloth.
-vec3 natural = vec3(.4), complexion = vec3(.52, .31, .19) * skinTone;
+vec3 natural = vec3(.4), complexion = vec3(.56, .37, .265) * skinTone;
 if (coated) {
   ${coatGLSL}
 } else {
@@ -122,7 +122,15 @@ if (coated) {
   if (sort < .5 || (sort > 3.5 && sort < 4.5)) tint = mix(tint, vec3(3.1, 3.05, 2.95), silver);
   float dyed = sort > 3.5 && sort < 4.5 ? 1. : smoothstep(.04, .5, folds.b);
   vec3 own = paint.rgb;
-  if (sort < .5) own *= skinTone;
+  // The scans are dark, orange and blotchy. Skin gets lighter, calmer and more
+  // even. Hair, brows, beard and eyes are darker than it and stay as they are.
+  if (sort < .5) {
+    float light = dot(own, vec3(.3, .59, .11));
+    // Lips are redder than the skin around them.
+    float flesh = smoothstep(.055, .2, light) * smoothstep(.0, .06, own.r - own.b) * (1. - .7 * smoothstep(2., 2.7, own.r / max(own.g, .01)));
+    own = mix(vec3(light) * vec3(1.05, .99, .93), own, .8);
+    own = mix(own, vec3(.59, .385, .275) * (.6 + 1.1 * light), .36 * flesh) * (1. + .13 * flesh) * skinTone;
+  }
   // The sky in the eye: a small spot that stays where the light is.
   if (sort > 5.5 && sort < 6.5) own = mix(own, vec3(1.), .85 * smoothstep(.9915, .9965, dot(normalize(vNormal), vec3(-.17, .12, .978))));
   if (print.x > .5 && sort > .5 && sort < 2.5 && (print.y > 2.5 || abs(sort - print.y) < .5)) tint = printed(tint * .274, tailoring * vec2(2.87, 2.66)) / .274;

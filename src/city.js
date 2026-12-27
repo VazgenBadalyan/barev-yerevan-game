@@ -419,7 +419,10 @@ function skyline() {
     vec3 rock=pow(texture2D(panorama,p).rgb,vec3(1./2.2));
     // Snow takes the light of the hour. After sunset the mountain is a dark blue shape.
     float low=smoothstep(0.,.3,dusk), gone=smoothstep(.3,.72,dusk);
-    rock=mix(rock*mix(vec3(1.05,1.02,.98),vec3(1.1,.84,.70),low),sky*.70,gone);
+    // From late afternoon on the haze is golden, and so are the snow and the slopes.
+    float gold=smoothstep(.10,.28,airHaze.r-airHaze.b)*(1.-low);
+    vec3 sunlit=mix(rock*vec3(1.05,1.02,.98),(rock*.82+.18*dot(rock,vec3(.33)))*vec3(1.13,.97,.80),gold);
+    rock=mix(mix(sunlit,rock*vec3(1.1,.84,.70),low),sky*.70,gone);
     // The lowest part of the slopes is lost in the haze of the plain.
     float up=way.y/length(way);
     float foot=smoothstep(.505,.585,p.y)*smoothstep(-.006,.05,up);

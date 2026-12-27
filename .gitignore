@@ -20,3 +20,6 @@ Barev, Yerevan!.html
 .wrangler/
 public/textures/armen.png
 public/textures/street-artist.jpg
+
+# Local-only planning notes
+.local-notes/

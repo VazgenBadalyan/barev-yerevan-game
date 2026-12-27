@@ -28,6 +28,7 @@ import {
   quarter,
 } from './hillsidePlan.js'
 import { proshyanShops } from './proshyanGrill.js'
+import { roomForTree } from './treeSites.js'
 
 const iron = 0x313332,
   brown = 0x4b3830,
@@ -710,12 +711,19 @@ export function hillside(build) {
       112,
     )
   }
+  for (const edge of proshyanEdges) add(edge.site, 'Պռոշյան · բակ', () => proshyanBoundary(edge), 184)
+  const updateLane = laneDetails(build)
+  const shops = proshyanShops(build)
+  // Last, when all the walls beside the trees stand.
   add(
     gardenLane,
     'Ծառուղի',
     () => {
       for (const [u, v, , kind] of trees) {
-        const p = quarter.world(u, v),
+        const p = quarter.world(u, v)
+        // A tree without room is not planted. No painted foot and no trunk either.
+        if (roomForTree(streets, p.x, p.z)) continue
+        const
           { x, z } = gardenLane.local(p.x, p.z),
           y = level(gardenLane, x, z)
         cyl(0xc5c1b6, x, y + 0.417, z, kind === 2 ? 0.118 : 0.183, 0.932)
@@ -724,9 +732,6 @@ export function hillside(build) {
     },
     408,
   )
-  for (const edge of proshyanEdges) add(edge.site, 'Պռոշյան · բակ', () => proshyanBoundary(edge), 184)
-  const updateLane = laneDetails(build)
-  const shops = proshyanShops(build)
   return (p, t) => {
     for (const [o, r] of sites)
       o.visible = Math.abs(o.position.x - p.x) < r && Math.abs(o.position.z - p.z) < r

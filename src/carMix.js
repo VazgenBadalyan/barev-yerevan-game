@@ -50,7 +50,6 @@ export function plateText(k) {
   if (k >= 40) return '00 ' + ['OO', 'AA', 'RR', 'LL', 'OO', 'VV', 'AA', 'TT'][k - 40] + ' ' + ['777', '000', '888', '555', '888', '777', '000', '111'][k - 40]
   return '00 ' + letters[(k * 7) % 24] + ' ' + String((k * 373 + 127) % 1000).padStart(3, '0')
 }
-export const boards = [5, 9, 13, 14, 26, 38, 46, 62]
 
 // Which foil a car wears. 0 none, then what the shader knows by number.
 export const skins = { none: 0, taxi: 1, go: 2, goNight: 3, patrol: 4, matte: 5, steel: 6 }

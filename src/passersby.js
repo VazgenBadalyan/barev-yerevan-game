@@ -189,7 +189,8 @@ export function passersby(locals, net = streets) {
         }
         r.cross.waits = false
         a.role = undefined
-        a.speed = max(1.3, a.gait)
+        // Quicker when the seconds run out.
+        a.speed = max(1.3, a.gait, way.arms.length ? min(2.1, way.length / max(1, go - 0.8)) : 0)
         ahead(a, r.cross.legs.shift())
         a.delay = rnd(0, 0.5)
         return

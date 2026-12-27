@@ -2,6 +2,7 @@
 // game's own collision knows only cars, so unseen cars drive along inside a bus.
 import { CarStand } from './carFleet.js'
 import { hiddenCar } from './carRig.js'
+import { boardSeed } from './busLines.js'
 import { busLook, chance, measures, nameOf } from './carTypes.js'
 
 const { max, min } = Math
@@ -18,10 +19,15 @@ export function busFleet() {
     // The middle of the bus drives like any car of the traffic, the picture follows it.
     const mid = hiddenCar(size.roof)
     const seed = chance(k, 71)
-    const stand = new CarStand(body, busLook(body, k))
+    const stand = new CarStand(body, { ...busLook(body, k), seed: boardSeed(6 + (k % 6), k) })
     if (body === 'trolley') stand.travel[2] = 9
     const half = size.long / 2 - 2.28
     const parts = (size.long > 7 ? [half, 0, -half] : [half, -half]).map((d) => ({ d, car: hiddenCar(size.roof) }))
+    // Another direction, another board, and other people inside.
+    const board = (n) => {
+      stand.traits[0] = boardSeed(n, k)
+      stand.changed = true
+    }
     let tick = 0,
       last = null,
       yaw = null,
@@ -30,7 +36,7 @@ export function busFleet() {
     mid.wide = size.wide
     mid.name = nameOf(body)
     mid.body.clearance = 1
-    const entry = { car: mid, bus: body, central: true, speed: 6.6 + seed, long: size.long, stand, parts, wires: 0 }
+    const entry = { car: mid, bus: body, central: true, speed: 6.6 + seed, long: size.long, stand, parts, board, wires: 0 }
     Object.defineProperty(mid, 'lamps', {
       get: () => size.lamps.map((v, j) => (j % 3 === 1 ? v + (sunk ? depth : 0) : v)),
     })

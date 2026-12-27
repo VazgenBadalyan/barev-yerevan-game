@@ -75,6 +75,8 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
       marked = beaconGlow(service)
       obj.add(marked)
     },
+    // Nothing of it comes later, unlike the red car of the story.
+    async whole() {},
     beacon(on, time) {
       marked?.userData.beacon(on, time)
       // Twice left, twice right, as it flashes.

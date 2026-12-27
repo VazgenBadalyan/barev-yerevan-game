@@ -193,7 +193,9 @@ The underground gallery references [Tashir’s opening description and images](h
 
 ## Characters and models
 
-- Aram and the passers-by are listed under People below.
+- Aram uses [Man in Varsity Jacket](https://mint.gg/free-3d-models/man-in-varsity-jacket) by Mint, CC0. Custom rig, walk and run cycles, poses, hair, shading and Yerevan embroidery.
+- [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) by Quaternius, CC0 1.0. The walk, the easy run and the sprint, refitted to the main character in `src/runClips.json`.
+- The passers-by are listed under People below.
 - [Tevy](https://tevy.dev/models), CC0 1.0. Electric GT (two levels of detail), Reindeer, Roe Deer and Wildflower Patch are in the game. Red Fox, Mountain Hare and Bronze Ribbon Sculpture are in the source folder only. The car, the sculptures and the planting have custom materials, detailing and placement. The trees are drawn by the game itself, and so are the cars, taxis and buses of the streets: `node tools/fleet/bake.mjs` makes `public/models/fleet.glb` and `fleet-near.glb` from the drawings in `tools/fleet/models`. Photographs served only to look at the shapes. Car, bus and taxi firms whose vehicles can be recognised have nothing to do with the game.
 - [Poly Haven](https://polyhaven.com/), CC0 1.0. Concrete Pavement 02, Pavement 04, Asphalt 02, Grass Ground and Leafy Grass. The grain of tuff, concrete, plaster and asphalt in `matter.jpg` (made by `tools/matter.mjs`) comes from Rock Surface, Granular Concrete, Yellow Plaster, Grey Plaster 02, Rough Concrete and Asphalt 02. The clouds in `clouds.jpg` (`tools/clouds.mjs`) come from the sky Kloofendal 38d Partly Cloudy Pure Sky.
 - [ambientCG](https://ambientcg.com/), CC0 1.0. Travertine 009, also in `matter.jpg`.
@@ -202,17 +204,15 @@ The underground gallery references [Tashir’s opening description and images](h
 
 ## People
 
-Aram and the ten kinds of passers-by are built from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, MIT License. They are not meant to show any real person.
+The ten kinds of passers-by are built from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, MIT License. They are not meant to show any real person.
 
 | Used for | Files of the library, folder `Assets` |
 |---|---|
-| Aram | `Avatars/Adults/Male_Adult_17` |
 | Men: `local-12`, `local-15`, `local-21`, `local-40`, `local-41` | bodies and heads of `Avatars/Adults/Male_Adult_13`, `Avatars/Adults/Male_Adult_17` and `Avatars/Professions/Business_Male_05` |
 | Women: `local-20`, `local-23`, `local-30`, `local-34`, `local-43` | bodies and heads of `Avatars/Adults/Female_Adult_17` and `Avatars/Professions/Business_Female_04` |
 | Walking | hip, knee, foot and arm angles of `m_walk_neutral` and `f_walk_neutral` in `Animations/all_animations_max_motextr_xy` |
-| Aram standing, walking and running (`src/heroMotion.json`, made by `tools/motion.mjs`) | `m_idle_neutral_01`, `m_walk_neutral`, `m_run_slow_01`, `m_run_neutral` and `m_run_fast_01` in the same folder |
 
-Changed for the game: other pose and a skeleton of 22 joints, heads and bodies mixed, fewer triangles in three steps, clothes, skin, hair, beards and age painted anew. Part of the hair, skirts, headscarf, hats, cap, work vest, rucksacks, glasses, winter coats and the picture on Aram’s jacket were made for the game, as were the running of passers-by, sitting, dancing, talking and the expressions of the faces.
+Changed for the game: other pose and a skeleton of 22 joints, heads and bodies mixed, fewer triangles in three steps, clothes, skin, hair, beards and age painted anew. Part of the hair, skirts, headscarf, hats, cap, work vest, rucksacks, glasses, and winter coats were made for the game, as were the running of passers-by, sitting, dancing, talking and the expressions of the faces.
 
 > MIT License
 >
@@ -581,3 +581,7 @@ The houses are original geometry with textures drawn in code. Their looks follow
 Mushegh, Hasmik and the hikers use the CC0 models listed above and fictional lines. The mission posters are frames from this game.
 
 The hall and the rest room of the cosmic ray station follow videos of the real rooms, which are not bundled. Pictures, plots and murals on the walls are drawn in code. The counting room, the positions of the detectors and Ashot, the physicist on duty, are invented. So is the diesel generator. The storm mission simplifies real research there: particle showers, and thunderclouds that speed up electrons until lightning ends it ([Cosmic Ray Division](http://crd.yerphi.am/)).
+
+## Bus routes
+
+Bus route 1 follows the streets the [municipality announced in April 2023](https://www.yerevan.am/hy/news/12m-man-maknishi-nor-avtobowsnern-arden-shahagortsvowm-en/), as far as this map reaches. Stops are from OpenStreetMap. Turning places are estimates. Routes 13 and 18 follow the [city's list of routes](https://www.yerevan.am/uploads/media/default/0002/45/b3c45ed0711b4ec4432758ac1b0dea88c49c8a14.pdf), as far as this map reaches.

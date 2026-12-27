@@ -10,7 +10,8 @@ import { legOf, peopleStride } from '../src/peopleStride.js'
 import { restPose, walkPose } from '../src/peopleWalk.js'
 import { peopleMaterial } from '../src/peopleMaterial.js'
 
-const files = ['aram', ...names]
+// Aram has a model of his own, see hero.js. These are the people he meets.
+const files = [...names]
 const path = (name) => new URL(`../public/models/${name}.glb`, import.meta.url)
 const kinds = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
 const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }
@@ -35,7 +36,7 @@ function read(name) {
 }
 const each = (a) => Array.from({ length: a.count }, (_, i) => i)
 
-test('Eleven figures are one mesh each, small enough for the street and for a phone', async () => {
+test('Ten figures are one mesh each, small enough for the street and for a phone', async () => {
   let bytes = 0
   for (const name of files) {
     const { json, g, primitives, pictures } = read(name)
@@ -43,10 +44,10 @@ test('Eleven figures are one mesh each, small enough for the street and for a ph
     assert.equal(json.meshes.length, 1)
     assert.equal(primitives.length, 1, name)
     for (const key of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', '_zone', '_face']) assert.ok(g.attributes[key], name + ' ' + key)
-    // Aram is seen from near all the time. A file of the others holds two people, of whom one is drawn.
-    const drawn = name === 'aram' ? [g.index.count / 3] : [[1, 2], [1, 2, 11]].map((wear) => summerBody('count-' + name, g, wear).userData.levels[0][1] / 3)
-    for (const n of drawn) assert.ok(n < (name === 'aram' ? 25000 : 12800), `${name} ${n}`)
-    assert.ok(g.attributes.position.count < (name === 'aram' ? 14500 : 10500))
+    // A file holds two people, of whom one is drawn.
+    const drawn = [[1, 2], [1, 2, 11]].map((wear) => summerBody('count-' + name, g, wear).userData.levels[0][1] / 3)
+    for (const n of drawn) assert.ok(n < 12800, `${name} ${n}`)
+    assert.ok(g.attributes.position.count < 10500)
     assert.equal(pictures.length, 2)
     // Four bytes to a corner, as in every model here: the release tool narrows them, and its test reads them so.
     assert.ok(g.index.array instanceof Uint32Array, name)

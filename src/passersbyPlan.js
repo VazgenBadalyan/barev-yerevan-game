@@ -7,7 +7,7 @@ import { plazaPoint } from './republicPlan.js'
 import { avenueCoords } from './northPlan.js'
 import { about, cornerGap } from './streetFurniture.js'
 import { join, settle as zebraAt } from './roadPaint.js'
-import { lamp } from './junctions.js'
+import { walkArms, walkTime } from './walkPlan.js'
 import { central, isStreet } from './roadPlan.js'
 import { raisedRoad, roadLevel } from './gorgePlan.js'
 import { streetFloor } from './elevation.js'
@@ -283,7 +283,7 @@ function across(net, fixture) {
   }
   // Half of the street has no stripes: nobody walks there.
   if (bare > 3.2) return null
-  const arms = net.signals.arms.filter((m) => {
+  const arms = walkArms(net).filter((m) => {
     if (abs(m.dx * own.dx + m.dz * own.dz) < 0.8) return false
     return row.some((q) => {
       const u = m.node.x - q.x,
@@ -293,14 +293,9 @@ function across(net, fixture) {
   })
   return { a, b, via, length, arms, row, dx: own.dx, dz: own.dz }
 }
-// Cars have red, and long enough to get to the other side.
-export function mayCross(way, time, pace = 1.35) {
-  return way.arms.every((m) => {
-    if (lamp(m, time) !== 2) return false
-    const tick = (time + m.offset) % 24
-    return tick > 10.9 && tick < max(13, 25 - way.length / pace)
-  })
-}
+// The walk light is on, and long enough to get to the other side. Gives the seconds
+// that are left, see walkPlan.js.
+export const mayCross = (way, time) => walkTime(way.arms, way.length, time)
 
 // ------------------------------------------------------------ paths in the parks
 

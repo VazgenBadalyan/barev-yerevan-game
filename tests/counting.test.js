@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { about, arrival, counter, counting, declined, system, tally, timedId, trouble } from '../src/counting.js'
+import { about, arrival, counter, counting, declined, system, tally, timedId, touchFirst, trouble } from '../src/counting.js'
 import { countingPlace } from '../tools/counting.mjs'
 
 const store = () => {
@@ -196,4 +196,12 @@ test('counting costs the game almost nothing', () => {
   const frame = (performance.now() - from) / 100000
   // A sixtieth of a second is 16.7 ms. This may take a ten-thousandth of it.
   assert.ok(frame < 0.0017, frame + ' ms for each frame')
+})
+
+test('An iPad counts as a touch device, also with a trackpad, and a Mac does not', () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.5 Safari/605.1.15'
+  assert.equal(touchFirst({ userAgent: mac, maxTouchPoints: 5 }, true), true)
+  assert.equal(touchFirst({ userAgent: mac, maxTouchPoints: 5 }, false), true)
+  assert.equal(touchFirst({ userAgent: mac, maxTouchPoints: 0 }, false), false)
+  assert.equal(touchFirst({ userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0', maxTouchPoints: 10 }, false), false)
 })
