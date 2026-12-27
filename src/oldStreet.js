@@ -1,4 +1,4 @@
-// Lamp posts and split granite kerbs are instanced with the street furniture.
+// Lamp posts and split granite kerbs use separate instance pools.
 import { elevation } from './elevation.js'
 
 export function lanterns(boxes, x, z, angle) {
@@ -55,10 +55,10 @@ export function kerbs(boxes, road, a, b, dx, dz, len, owns, crossings) {
       const x = a.x + t * dx - dz * d,
         z = a.z + t * dz + dx * d
       if (
-        !owns(x, z) ||
+        !owns(x, z, step / 2) ||
         crossings.some(
           (p) =>
-            Math.abs((p.x - x) * dx + (p.z - z) * dz) < 2.31 &&
+            Math.abs((p.x - x) * dx + (p.z - z) * dz) < 2.31 + step / 2 &&
             Math.hypot(p.x - x, p.z - z) < road.w * 0.5 + 1.7,
         )
       )
@@ -77,6 +77,7 @@ export function kerbs(boxes, road, a, b, dx, dz, len, owns, crossings) {
         yaw,
         shade[k % shade.length],
         Math.atan2(dy, step),
+        side,
       ])
     }
   }

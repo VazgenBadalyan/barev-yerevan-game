@@ -1,4 +1,5 @@
 import { winter } from './season.js'
+import { pavingReliefGLSL } from './pavingRelief.js'
 import { frost } from './snowfall.js'
 import { phoneDownloads } from './phoneDownloads.js'
 import { dress, fetchAhead, lateArrivals, placeholder, soles } from './lateArrivals.js'
@@ -504,7 +505,9 @@ export async function load(progress) {
     'pavement_04',
     'pavement_04_n',
     'leafy_grass',
+    'leafy_grass_n',
     'grass_ground',
+    'grass_ground_n',
     'asphalt_02',
   ]
   const glbs = [
@@ -699,8 +702,16 @@ export async function load(progress) {
     floor: ground,
     brick: std(0xffffff, { map: textures.pavement_04, normalMap: textures.pavement_04_n }),
     flowerBed: std(0xffffff),
-    grass: std(0x93ac6d, { map: textures.leafy_grass }),
-    slope: std(0xc8c79d, { map: textures.grass_ground }),
+    grass: std(0x93ac6d, {
+      map: textures.leafy_grass,
+      normalMap: textures.leafy_grass_n,
+      normalScale: new T.Vector2(1.1, 1.1),
+    }),
+    slope: std(0xc8c79d, {
+      map: textures.grass_ground,
+      normalMap: textures.grass_ground_n,
+      normalScale: new T.Vector2(0.8, 0.8),
+    }),
     road: std(0x9da3ac, { map: textures.asphalt_02 }),
     plain: std(0xffffff),
     dark: std(0x26282a, { roughness: 0.63, metalness: 0.38 }),
@@ -727,6 +738,14 @@ export async function load(progress) {
     [mat.road, 9],
   ]) {
     m.onBeforeCompile = (s) => {
+      if (m === mat.floor) {
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+           float pavingWeight=1.-smoothstep(8.,20.,length(vViewPosition));
+           ${pavingReliefGLSL}`,
+        )
+      }
       if (m === mat.grass || m === mat.slope) {
         s.uniforms.winter = winter
         s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(

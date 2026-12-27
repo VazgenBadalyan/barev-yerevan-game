@@ -79,7 +79,7 @@ for (const [folder, accepts] of Object.entries({
     const path = base + file
     // Keep the atlas coordinates and portrait dimensions unchanged. Only
     // downsample the large sky, panorama and repeated ground textures.
-    if (folder === 'textures' && /^(armen|republic|shops|tuff|dining|ararat|sky|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass|grass_ground|asphalt_02)\./.test(name)) {
+    if (folder === 'textures' && /^(armen|republic|shops|tuff|dining|ararat|sky|concrete_pavement_02(_n)?|pavement_04(_n)?|leafy_grass(_n)?|grass_ground(_n)?|asphalt_02)\./.test(name)) {
       const small = 'textures/phone/' + name.replace(/\.\w+$/, '.webp')
       const atlas = /^(republic|shops|tuff|dining)\./.test(name)
       const picture = sharp(path)
@@ -129,7 +129,7 @@ for (const [folder, accepts] of Object.entries({
     copy(path,file)
   }
 }
-for (const name of ['armen.png', 'ararat.jpg', 'concrete_pavement_02.jpg', 'concrete_pavement_02_n.jpg', 'pavement_04.jpg', 'pavement_04_n.jpg', 'leafy_grass.jpg', 'grass_ground.jpg', 'asphalt_02.jpg']) {
+for (const name of ['armen.png', 'ararat.jpg', 'concrete_pavement_02.jpg', 'concrete_pavement_02_n.jpg', 'pavement_04.jpg', 'pavement_04_n.jpg', 'leafy_grass.jpg', 'leafy_grass_n.jpg', 'grass_ground.jpg', 'grass_ground_n.jpg', 'asphalt_02.jpg']) {
   const file = 'textures/' + name
   if (phone[file]) sharper[file] = textures[file] || './' + file
 }

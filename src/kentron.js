@@ -26,7 +26,7 @@ import {
 } from './streetLighting.js'
 import { vegetation, treeHeight } from './vegetation.js'
 import { pitGround } from './cascadePitPlan.js'
-import { bindCover, coverGLSL, surfaceGLSL, paintSurfaces } from './groundCover.js'
+import { bindCover, coverGLSL, meadowGLSL, groundPixelGLSL, surfaceGLSL, surfaceNormalsGLSL, paintSurfaces } from './groundCover.js'
 import { ringPaving } from './ringPlan.js'
 import { vinePaving } from './vineCourtPlan.js'
 import { schoolPaving } from './rustaveliPlan.js'
@@ -119,7 +119,10 @@ import { abovyan } from './abovyan.js'
 import { facades, centre, plazaPoint, abovyanHeights } from './republicPlan.js'
 import * as T from 'three'
 import { scene, textures, mat, models, trees, mesh, std, label, paint, camera, V } from './engine.js'
-import { lanterns, kerbs } from './oldStreet.js'
+import { lanterns } from './oldStreet.js'
+import { groundDetail } from './groundDetail.js'
+import { grassCells } from './turf.js'
+import { pavingSlabs, shapeSlabs } from './pavingSlabs.js'
 import { streets, east, south, size, inCentre, distance, historic } from './streets.js'
 import teryanTrees from './teryanTrees.json' with { type: 'json' }
 import { metroTrees } from './metroFronts.js'
@@ -179,6 +182,13 @@ function laneCovers(c, pts) {
 // Rasterize continuous road surfaces in metre coordinates. Neighbouring tiles
 // cover identical margins. Near asphalt and pavement detail remain in world units.
 const border = 2
+// The round pit and the river below Victory Bridge. Grass leaves them out too.
+const groundCuts = `
+      if(length(streetUV-vec2(-8080.71,2916.))<14.71)discard;
+      vec2 bridge=streetUV-vec2(-5070.,711.);
+      float along=dot(bridge,vec2(.591923,-.805994));
+      if(abs(dot(bridge,vec2(.805994,.591923))-1.52)<9.22 && abs(along-1.)>18.46 && abs(along)<105.9)discard;
+`
 function pavement(i, j, items, condition, remote = false, maskOnly = false) {
   const x = i * size,
     z = j * size
@@ -802,38 +812,43 @@ function pavement(i, j, items, condition, remote = false, maskOnly = false) {
           c.stroke()
         }
       }
+    tex.userData.grass = grassCells(c.canvas, border)
   })
   if (maskOnly) return tex
-  const m = std(0xffffff, { map: tex, roughness: 0.94 })
+  const m = std(0xffffff, { map: tex, normalMap: textures.concrete_pavement_02_n, roughness: 0.94 })
   m.onBeforeCompile = (s) => {
     s.uniforms.dusk = evening
     s.uniforms.winter = winter
     s.uniforms.treeActive = treeActive
     bindCover(s, east, south)
     bindLamps(s)
-    for (const key of ['asphalt_02', 'concrete_pavement_02', 'leafy_grass', 'grass_ground'])
+    for (const key of ['asphalt_02', 'concrete_pavement_02', 'leafy_grass', 'grass_ground', 'leafy_grass_n', 'grass_ground_n'])
       s.uniforms[key] = { value: textures[key] }
     s.vertexShader =
       'varying vec2 streetUV;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n streetUV=(modelMatrix*vec4(position,1.)).xz;',
+        '#include <begin_vertex>\n streetUV=(modelMatrix*vec4(transformed,1.)).xz; vNormalMapUv=streetUV*.30;',
       )
+    if (s.defines.PAVING_SLABS) shapeSlabs(s, border)
     s.fragmentShader =
       coverGLSL +
+      meadowGLSL +
+      groundPixelGLSL +
       lightFieldGLSL +
-      'uniform float dusk, winter, treeActive; varying vec2 streetUV; uniform sampler2D asphalt_02,concrete_pavement_02,leafy_grass,grass_ground;\n' +
+      'uniform float dusk, winter, treeActive; varying vec2 streetUV; uniform sampler2D asphalt_02,concrete_pavement_02,leafy_grass,grass_ground,leafy_grass_n,grass_ground_n;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
       ${openings}
       ${Math.hypot(x + size / 2 + 5913.12, z + size / 2 - 3705.82) < size * 0.71 + 65 ? metroOpening : ''}
-      if(length(streetUV-vec2(-8080.71,2916.))<14.71)discard;
-      vec2 bridge=streetUV-vec2(-5070.,711.);
-      float along=dot(bridge,vec2(.591923,-.805994));
-      if(abs(dot(bridge,vec2(.805994,.591923))-1.52)<9.22 && abs(along-1.)>18.46 && abs(along)<105.9)discard;
+      ${groundCuts}
       vec3 base=texture2D(map,vMapUv).rgb;
-      vec3 detail=texture2D(concrete_pavement_02,streetUV*.30).rgb*2.72;
+      #ifdef PAVING_SLABS
+        // Clip the raised layer to warm stone, excluding grass, road paint and asphalt.
+        if(base.r<=base.b || base.g>base.r*1.25 || base.r<.06 || base.r>.72) discard;
+      #endif
+      vec3 detail=texture2D(concrete_pavement_02,vNormalMapUv).rgb*2.72;
       ${surfaceGLSL}
       vec2 local=streetUV-vec2(-6207.,3815.);
       vec2 plaza=vec2(dot(local,vec2(.708,.706)),dot(local,vec2(-.706,.708)));
@@ -860,6 +875,7 @@ function pavement(i, j, items, condition, remote = false, maskOnly = false) {
       }
     `,
       )
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', surfaceNormalsGLSL)
   }
   const byCourt =
     Math.abs(x + size / 2 - court.origin.x) < size / 2 + 46 &&
@@ -1509,13 +1525,6 @@ function treesAndLights(i, j, group, poles) {
       if (len < 1) continue
       const dx = (b.x - a.x) / len,
         dz = (b.z - a.z) / len
-      if (
-        item.w >= 7 &&
-        item.en &&
-        item.en !== 'Republic Square' &&
-        (item.en === 'Komitas Avenue' || Math.hypot(a.x - east, a.z - south) < 1640)
-      )
-        kerbs(lamps, item, a, b, dx, dz, len, owns, crossings)
       if (len < 11) continue
       // Trees line the outside pavements at the villas and on the climb.
       // Work only when the street cell is built. The same crosswalk and
@@ -2000,7 +2009,9 @@ export async function centreWorld(pace) {
     group.add(lids)
   }
   const tiles = new Map(),
-    pool = treePool()
+    pool = treePool(),
+    groundDetails = groundDetail(scene, streets, tiles, border, openings + metroOpening + groundCuts),
+    slabs = pavingSlabs(scene, tiles)
   let firstSquare = !params.get('start')
   let lastSmooth = smoothGraphics,
     lastX = Infinity,
@@ -2104,6 +2115,8 @@ export async function centreWorld(pace) {
       for (const slot of tiles.values()) dispose(slot)
       tiles.clear()
       pool([])
+      groundDetails(null)
+      slabs(null)
       lastX = Infinity
       return
     }
@@ -2146,6 +2159,8 @@ export async function centreWorld(pace) {
       upgrade.remote = false
       previous.dispose()
     }
+    groundDetails(p, smoothGraphics, winter.value, t)
+    slabs(p, smoothGraphics)
     updateLights(p, tiles, halos)
     if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !missing.length && smoothGraphics === lastSmooth) return
     lastSmooth = smoothGraphics
