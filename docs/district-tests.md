@@ -49,7 +49,7 @@ Run `node --test tests/citySquares.test.js tests/cityRecords.test.js` for a roun
 
 `uv run --offline tools/district-map.py` reads the pinned Armenia extract. The overview contains the twelve administrative areas and main roads. The teal playable area follows the actual game outline, including approaches that cross administrative boundaries. `npm run atlas` rebuilds the direction and bridge data and the English and Armenian search files. Search only reads the current initial. No building data is needed to find the correct door. The standalone edition embeds the files and defers decoding.
 
-Run `node tools/road-memory.mjs` with Node 24. Five fresh runs on the two-district graph measured 1.306 MiB median, including 1.186 MiB in typed arrays for 22,993 vertices and 24,910 edges. This excludes temporary decode buffers, which also count towards peak browser memory. Reserve at most **6 MiB of the 40 MiB street-data budget** for the permanent network as it grows. The current road length estimate for twelve districts is about 4.2 times today's. Remeasure and optimize at each addition. No unused allowance is added to the total.
+Run `node tools/road-memory.mjs` with Node 24. Five fresh runs on the original two-district graph measured 1.306 MiB median, including 1.186 MiB in typed arrays for 22,993 vertices and 24,910 edges. This excludes temporary decode buffers, which also count towards peak browser memory. Reserve at most **6 MiB of the 40 MiB street-data budget** for the permanent network as it grows. The current road length estimate for twelve districts is about 4.2 times today's. Remeasure and optimize at each addition. No unused allowance is added to the total.
 
 `node tools/test-city-map.mjs http://127.0.0.1:57462/ output/map` exercises the district view, pan, zoom and address search on desktop and touch devices. Check the network log and compare object counts while paused.
 
@@ -117,6 +117,8 @@ The [2022](https://www.yerevan.am/uploads/media/default/0002/03/e38f73afafd413f7
 
 Keep the full address, expected original tag, source, independent check and decision in `tools/map-source/arabkir-city.csv`. The compiler checks the complete address against a unique outline and rejects stale tags. `apply` requires both references. Use `review` for disagreements and keep the rendered count unchanged. The local `municipal.csv` covers 14 corrections and seven newly checked buildings. Select Conflicting floor counts for the ten open cases in `conflicts.csv`. Aram Khachatryan 8 is also in `pending.csv`. Select Mixed storeys to compare the Adonts wings and their floor labels against the source outline.
 
+The local review can also search the original Armenian street and house number together. Check `Կոմիտասի պողոտա 40` in the conflicts list. The source tag is 12 and the municipal count is 13. Neither is labeled as checked. Use **All open floor checks** or `unresolved.csv` to review each of the 774 distinct open cases once. The original address remains separate from the road used to group unidentified buildings.
+
 Select Checked buildings or open `checked.csv` for the 34 reviewed counts. At [Charagayt](https://www.mlmining.am/en/complex/charagayt), the [handover announcement](https://www.gloopla.com/AM/Yerevan/108523877523750/Ճառագայթ-բնակելի-համալիր---Charagayt-Residential-Complex) and the February 2024 association notice identify the first four houses as the 14-storey A–D group. Check each numbered suffix separately. The remaining three houses have independent counts. At Griboyedov 1/1 the [point](https://www.openstreetmap.org/node/10284330817) and [hotel](https://www.openstreetmap.org/way/558534706) have the same complete address. The point must lie inside the hotel and outside any courtyard. Its `building:levels` gives the building count. The `level` of the apartment is a separate field.
 
 The local review and CSV files offer Yandex Maps links for orientation. All coordinates come from inside the pinned OpenStreetMap outlines, excluding courtyards. A location link cannot verify a floor count. Use a separate permitted project record, survey or matching tag. The audit and game make no Yandex requests.
@@ -137,6 +139,9 @@ The pilot starts at `26adbd9`. The comparison paving revision is `14895fd`. Run 
 | Arabkir pilot | `304bef7` | None. Checked sub-decimetre junctions and roadside signs on the combined map |
 | Adonts wings | `4f8d601` | None |
 | Municipal corrections | `c272e77` | None. Rebuilt and tested the combined map at `cdc1d4b` |
+| Source and route checks | `7a3b370`, `11234c8`, `d2b3777` | None |
+| Tile-owned street signs | `a2a3733`, `ae87a7e` | None. Tested the combined map at `3efde92` |
+| Review labels and arrival notice | `71e079d`, `8e08cdd` | None |
 
 Before any release, finish the building checks and test ten round trips on a physical iPhone. Emulation leaves both device memory pressure and Safari reloads unverified. A later release needs separate approval and monitoring of the iPhone crash share before work advances to another district.
 
@@ -278,3 +283,122 @@ All three made 45 map requests, with 74 additional bytes for the updated map. Th
 For a second diagnostic, twelve starts alternated the two most recent builds using timing marks only in disposable copies. Only Adonts 6 and 6/1 were built before the game hid its loading screen. Of these, only 6/1 changed. Its construction took 5–8 ms before and 6–7 ms after, with medians of 6 and 6.5 ms. The street network took 15–19 ms in the updated build. The largest variations were in the initial file phase (434–616 ms), the interval between graphics readiness and hiding the loading screen (378–564 ms), and the time before the test recorded that change (158–240 ms). The timing marks measure the game’s own reveal separately from the test observation. They do not measure the first touch.
 
 The updated game hid the loading screen in a median of 1,707 ms against 1,816 ms before the changes in that diagnostic. The direction reversed between the two trials, so the timing difference is inconclusive. The measured construction cost of 6/1 does not explain the longer starts. Keep the slower samples in the record and verify on the physical phone.
+
+### Street signs and navigation memory
+
+Build the squares before a browser trial. Run `node --test tests/streetBoards.test.js tests/cityRecords.test.js` for the placement and disposal checks. A sign is part of its street page. Loading the centre should never be necessary to display a sign on Adonts. The board sits above the local terrain with the post ending inside the lower rim. The two faces and any nearby instances of the same street name share a painted texture. Dropping the last tile releases it.
+
+Compare the full sign list on both supported grid sizes. The pilot kept 1,672 original placements, and the paving comparison kept 1,673. During the Adonts → Square → Adonts test the live scene had 2, 95 and 2 signs, respectively. Both Adonts textures and all 18 Square textures were disposed on departure. Check the text close up from each side.
+
+Each navigation index chooses 16 or 32 bits independently. The linked list sentinel is twice the edge count and can require 32 bits even with fewer than 65,536 vertices. Typed array bytes fell from 1,243,544 to 933,816. The median for five fresh processes fell from 1.272 MiB to 0.977 MiB. An offline capacity trial used 2,781 km of roads clipped to the 12 district outlines, preserving junctions while simplifying intermediate points by 0.22 m. Its graph held 79,805 vertices and 86,704 segments in 4.033 MiB (4.028–4.039). This tests storage only. The trial used placeholder costs and widths and never enters a game package. Keep the graph inside its existing 6 MiB allowance.
+
+### Latest local measurements
+
+At `ae87a7e` the pilot passed all 1,839 tests. The isolated combined build passed all 1,943. All 6,219 linked street and courtyard views passed the streamed terrain and collision check. The later review and CSS changes leave the compiled city data unchanged. For the Adonts welcome message, compare the desktop mission panel and notification rectangles at 768, 1024, 1280, 1440 and 1920 pixels. Check long guidance text too. Touch at 915 × 412 retains the separate phone positioning.
+
+Five fresh Node 24.9.0 processes per start or driving mode. These figures include the road graph and delayed roofs. The limit is 40 MiB. The import cost is separate.
+
+| Retained street data | Median and range, MiB |
+| --- | ---: |
+| Republic Square | 21.565 (21.539–21.568) |
+| Adonts | 11.339 (11.337–11.341) |
+| Yeraz | 9.007 (9.007–9.037) |
+| Komitas | 13.562 (13.562–14.099) |
+| Drive · desktop | 34.088 (34.088–34.089) |
+| Drive · touch | 33.617 (33.616–33.617) |
+| Imports across starts | 9.921 (9.918–9.921) |
+
+At the busiest point, the median fell from 34.484 to 34.088 MiB on desktop and from 33.999 to 33.617 MiB on touch versus the previous building pass. One loading replay with paving peaked at 34.884 MiB. The longest individual step in these ten pilot replays took 59.22 ms. An earlier run recorded 168 ms and 547 ms while local file access was also stalling. The cause is unresolved. These are Node load timings, separate from gameplay frame times.
+
+### Forty packaged cold starts
+
+Fresh browser contexts, five per place per display, Sharp preset. Each value shows the median and full range. RSS includes the browser, renderer and GPU processes and can count shared pages more than once. The heap column is sampled before requesting collection. Map bytes are browser transfer sizes including request overhead.
+
+| Start | To control, ms | Peak RSS MiB | Settled RSS MiB | JS heap MiB | Map bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop · Republic Square | 2421 (2169–2897) | 2394 (2343–3085) | 2256 (2161–3085) | 453 (448–456) | 938,819 |
+| Desktop · Adonts | 1788 (1658–1859) | 2294 (2282–2788) | 1907 (1716–2772) | 228 (221–233) | 512,969 |
+| Desktop · Yeraz | 1687 (1588–1839) | 2315 (2069–2780) | 2070 (1939–2765) | 225 (223–230) | 486,350 |
+| Desktop · Komitas | 1744 (1570–2693) | 2235 (2080–2540) | 1948 (1611–2085) | 208 (207–209) | 616,678 |
+| Touch · Republic Square | 2182 (2028–2440) | 2890 (2699–2909) | 2890 (2297–2909) | 486 (278–493) | 938,819 |
+| Touch · Adonts | 1691 (1598–2048) | 2584 (2237–2592) | 2582 (2211–2592) | 183 (180–186) | 512,969 |
+| Touch · Yeraz | 1604 (1591–1787) | 2557 (2514–2560) | 2557 (2514–2560) | 185 (184–188) | 486,350 |
+| Touch · Komitas | 1621 (1556–1643) | 2547 (2524–2566) | 2547 (2524–2566) | 236 (230–247) | 616,678 |
+
+All 40 starts fetched only their own district's detailed building pages. Only the Square needed the centre file. No WebGL context was lost. Relative to the original, median desktop control time fell from 3.03 to 2.42 seconds at the Square and 2.91 to 1.79 seconds at Adonts. Touch control times fell from 2.65 to 2.18 seconds and 2.54 to 1.69 seconds. All four maximum RSS readings stayed below the original maxima. The other two starts have no identical pre-pilot baseline.
+
+#### Alternating old and new sign builds
+
+Five fresh pairs per test alternated which build ran first. This diagnostic isolates the street sign change by comparing the same buildings and graph at `d2b3777` and `ae87a7e`. Collection was requested **after** the usual control and settled measurements. Each measurement is a median with its range. The last column shows the median difference within pairs.
+
+| Place and build | Control ms | Peak RSS MiB | Heap before GC MiB | Heap after GC MiB | Paired time ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop · Square before | 2447 (2041–2906) | 2794 (2493–3097) | 458.9 (457.9–476.6) | 360.0 (359.9–360.5) | — |
+| Desktop · Square after | 2399 (2065–2543) | 2605 (2515–3112) | 438.9 (434.5–456.4) | 353.4 (352.3–353.5) | -195 |
+| Desktop · Komitas before | 1630 (1458–1975) | 2584 (2258–2761) | 208.7 (207.1–210.7) | 191.2 (191.1–191.2) | — |
+| Desktop · Komitas after | 1620 (1488–1767) | 2645 (2537–2759) | 209.3 (205.4–212.2) | 191.5 (191.3–192.0) | -10 |
+| Touch · Square before | 2293 (2005–2410) | 2985 (2583–3102) | 307.7 (277.4–323.7) | 275.3 (273.2–275.6) | — |
+| Touch · Square after | 2241 (2056–2598) | 2915 (2651–2980) | 482.2 (282.2–492.3) | 267.5 (267.4–268.5) | -52 |
+
+The peak spread is too large to claim a browser-wide saving. The after-build showed a higher median peak at Komitas (+61 MiB) and a slightly higher maximum at the desktop Square (+15 MiB). Median control times were slightly lower at all three starts. This test did not reproduce a consistent slowdown from the sign change.
+
+At the touch Square the pre-collection heap increased substantially, yet after collection it fell from 275.3 to 267.5 MiB. The desktop Square also fell from 360.0 to 353.4 MiB. Komitas increased by 0.3 MiB with its local signs available. The map transfer fell by 46,123 bytes at the Square and rose by 11,687 at Komitas. Do not count temporary allocations as retained data or dismiss them when evaluating memory pressure on a phone.
+
+### Drawing and fast driving
+
+Five runs of the project’s drawing test at the Square, Sharp at 1280 × 720. Lower values cost less. Each cell is a median with its range.
+
+| Build | Frame cost ms | Draw calls | Triangles |
+| --- | ---: | ---: | ---: |
+| Original · moving | 12.2 (11.0–13.1) | 893 (893–895) | 2583787 (2580180–2598703) |
+| Original · still | 11.0 (10.2–12.5) | 738 (738–738) | 1480225 (1480225–1480225) |
+| Pilot · moving | 10.7 (10.7–11.6) | 894 (893–894) | 2588117 (2582300–2591641) |
+| Pilot · still | 9.8 (9.7–10.9) | 738 (737–739) | 1523228 (1503388–1523230) |
+
+One 148 m/s replay per configuration gave the following results. These single passes supplement the earlier repeated drives.
+
+| Build | Outbound p95 ms | Return p95 ms | Bridge p95 ms | Worst ms | Over 100 ms | Blocked frames | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 16.7 | 16.7 | 16.7 | 33.4 | 0 | 0 | 2915 |
+| Touch | 16.7 | 16.7 | 16.8 | 33.3 | 0 | 0 | 3503 |
+| Desktop with paving | 16.8 | 16.8 | 16.7 | 149.9 | 1 | 0 | 3363 |
+
+### Repeated map travel
+
+The first ten round trips warmed both endpoints. These are the ranges for trips 11–20 with natural garbage collection. Renderer memory counts and estimated buffer sizes describe different parts of memory. Neither measures physical GPU allocation.
+
+| Endpoint | Active squares | Sites | Scene objects | Geometries | Textures | Heap MiB | Geometry MiB | Texture estimate MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop · Adonts | 10 | 12 | 12049–12050 | 522–528 | 343 | 491.7–999.5 | 171.7 | 1315.1 |
+| Desktop · Square | 9 | 12 | 12205–12206 | 532–539 | 350 | 439.3–925.7 | 201.1 | 1387.6 |
+| Touch · Adonts | 10 | 11 | 11074–11092 | 481–482 | 350–351 | 390.3–732.6 | 83.7 | 809.3 |
+| Touch · Square | 9 | 11 | 11293–11311 | 502–504 | 361–362 | 346.6–706.3 | 109.1–110.1 | 818.8 |
+
+All 80 arrivals kept a WebGL context and stayed within the file-cache limit. The active tile sets kept the same size and the number of collision registrations was stable at each endpoint. The desktop object count varied by one. On touch, one increase of 18 objects and one texture was followed by stable totals. That pattern resembles an earlier character load, though this run did not trace the individual objects.
+
+RSS samples call for caution. From trips 11–15 to 16–20, median endpoint RSS increased by 78 MiB at Adonts and 45 MiB at the Square on desktop. On touch the increases were 154 MiB and 119 MiB. Texture storage is an estimate based on scene images, including full mip chains where applicable. Driver allocation and the timing of garbage collection can both vary.
+
+#### Extended touch retention check
+
+The second touch session requested garbage collection after each arrival for 36 round trips. The first ten warmed the endpoints. RSS is the latest process-tree reading at each stop. The tests used local Chromium on the development Mac.
+
+| Place | Trips | Scene objects | Geometries | Textures | Heap MiB | RSS MiB | GPU process MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Adonts | 11–20 | 11072–11091 | 481–485 | 350–351 | 302.0 (301.6–303.4) | 1123 (946–1271) | 344 (321–357) |
+| Adonts | 21–28 | 11092 | 485–487 | 351 | 301.9 (300.7–315.9) | 984 (788–1031) | 326 (283–334) |
+| Adonts | 29–36 | 11092 | 487–488 | 351 | 302.2 (301.8–302.4) | 1072 (1023–1110) | 302 (292–305) |
+| Square | 11–20 | 11291–11310 | 503–507 | 361–362 | 336.2 (335.1–336.4) | 1206 (1023–1333) | 346 (314–364) |
+| Square | 21–28 | 11311 | 508–509 | 362 | 335.0 (334.6–335.5) | 1072 (865–1141) | 336 (298–346) |
+| Square | 29–36 | 11311 | 508–510 | 362 | 336.2 (334.5–337.0) | 1138 (1037–1171) | 307 (298–310) |
+
+By trip 21 each end held exactly the same number of scene objects and textures for 16 more round trips. The change from trip 11 to 36 comprised 14 bones, a skinned mesh, three meshes and two groups at each end. Every visit to each endpoint used the same set of squares. The cache stayed within its cap, and all 72 arrivals retained their WebGL context. Median heap after collection varied by 0.3 MiB across the three intervals at Adonts and 1.2 MiB at the Square.
+
+The start of this session overlapped a low-priority test rerun, stopped at 18:39:19 local time. System load and memory pressure varied. The table is useful for live counts and heap after collection. Do not treat these RSS values as proof of a saving. Renderer geometry counts still fluctuated. The earlier geometry trace above covers a different build. Keep peak memory and the physical phone check open.
+
+#### Return to Baghramyan
+
+One frame took 149.9 ms on the integrated stress drive, roughly 106 m before the end of the 3,414 m return leg, at game coordinates (−6393.5, 2291.4). The closest recorded region swaps bracketed the frame by 18 and 27 frames. The road remained ready. An earlier normal-speed touch trial also recorded a long frame within 55 m of the finish.
+
+On the final layout, five repetitions of the last 958 m at 148 m/s were run in each checkout. In the combined version the median p95 was 16.8 ms and the median worst frame was 50.0 ms. With only the paving work the medians were also 16.8 and 50.0 ms. Both peaked at 66.6 ms. No sample exceeded 100 ms and no road was unavailable. This short replay did not reproduce the long frame. Keep it flagged until longer tests can establish a cause.
+
+After the desktop message adjustment at `8e08cdd`, the comparison checkout at `4418219` added the CSS and local review changes. The rebuilt package matched all 731 previous map files byte for byte. The site and offline file completed the apartment and travel checks again on desktop and touch.
