@@ -50,34 +50,30 @@ PROJECTS = {
 # Match the full street and number, including the Armenian letter suffix.
 SCHEDULE_70='https://www.yerevan.am/uploads/media/default/0002/03/e38f73afafd413f7352118eab6bf8b534e4fe077.pdf#page=70'
 SCHEDULE_76='https://www.yerevan.am/uploads/media/default/0002/17/54dbd58451be7e945ad00ba8dd2f22a3b3f9627d.pdf#page=76'
-SCHEDULES={
-    168360056:('Նիկողայոս Ադոնցի փողոց','17/4',9,SCHEDULE_76),
-    82690532:('Շահսուվարյան փողոց','8Ա',9,SCHEDULE_76),
-    168360034:('Աղբյուր Սերոբի փողոց','11/3',16,SCHEDULE_70),
-    82681408:('Գյուլբենկյան փողոց','19/1',14,SCHEDULE_70),
-    82690537:('Մամիկոնյանց փողոց','23/1',14,SCHEDULE_70),
-    48561244:('Մամիկոնյանց փողոց','47/1',14,SCHEDULE_70),
-    48561247:('Վրացական փողոց 4-րդ նրբանցք','5',14,SCHEDULE_70),
-    82681503:('Օրբելի եղբայրների փողոց','16',9,SCHEDULE_76),
-}
-# Corrections require both the schedule and independent evidence for the
-# same address. Keep the source values in the audit and the unmodified PBF.
-ORIGINAL={168360034:14,82681408:9,82690537:9,48561244:16,48561247:16,82681503:5}
-CORROBORATION={
-    168360056:'https://www.list.am/en/item/23966163',
-    82690532:'https://www.senyak.am/en/2-senyakanoc-bnakarani-vacharq-arabkirum--ql22',
-    168360034:'https://www.estate.am/2-սենյականոց-բնակարանի-վաճառք-արաբկիրում-երևան-d28389',
-    82681408:'https://www.list.am/ru/item/24252958',
-    82690537:'https://indoors.am/listing/MH071',
-    48561244:'https://www.list.am/en/item/23431569',
-    48561247:'https://www.list.am/item/995314935',
-    82681503:'https://www.list.am/en/item/24036976',
-}
-# Keep the map count if we cannot identify the same building independently.
-CONFLICTS={
-    117953332:('Կիևյան փողոց','4/4',9,SCHEDULE_76),
-    48719562:('Կոմիտասի պողոտա','40',13,SCHEDULE_76),
-}
+def city_records():
+    accepted,open_items,original,cross_check,locations={},{},{},{},{}
+    path=ROOT/'tools/map-source/arabkir-city.csv'
+    with path.open(encoding='utf-8',newline='') as f:
+        for row in csv.DictReader(f):
+            k=int(row['id'])
+            floors=int(row['municipal'])
+            apply=row['decision']=='apply'
+            if k in locations or row['decision'] not in {'review','apply'} or floors<1:
+                raise ValueError(f'Invalid or repeated municipal record {k}')
+            link=row['source']
+            check=row['cross_check']
+            if not link.startswith(('https://www.yerevan.am/','https://armeps.am/')) or (
+                    (apply or check) and (not check.startswith('https://') or check==link)):
+                raise ValueError(f'Check municipal evidence for {k}')
+            target=accepted if apply else open_items
+            target[k]=(row['street'],row['number'],floors,link)
+            if row['original']:original[k]=int(row['original'])
+            cross_check[k]=check
+            locations[k]=row['location']
+    return accepted,open_items,original,cross_check,locations
+
+SCHEDULES,CONFLICTS,TAGGED,CORROBORATION,LOCATIONS=city_records()
+ORIGINAL={k:v for k,v in TAGGED.items() if k in SCHEDULES}
 # An internal POI can say which floor it occupies (level) as well as
 # how many storeys the building has (building:levels). Only use the latter.
 POINTS = {558534706: ('Գրիբոյեդով փողոց', '1/1', 5, 10284330817)}
@@ -285,8 +281,6 @@ def inputs(rows,parts,points):
     ring=[round(n*10) for p in shop['ring'][:-1] for n in p]
     assert ring==[-15300,-15535,-15283,-15503,-15239,-15526,-15256,-15558]
     ring[5]-=1
-    if SCHEDULES.keys()!=CORROBORATION.keys() or not ORIGINAL.keys()<=SCHEDULES.keys():
-        raise ValueError('Check sources for every municipal correction')
     by_address=defaultdict(list)
     for k,r in rows.items():
         by_address[r['tags'].get('addr:street'),r['tags'].get('addr:housenumber')].append(k)
@@ -295,14 +289,8 @@ def inputs(rows,parts,points):
         r=rows[k]
         if by_address[street,number]!=[k]:
             raise ValueError(f'Recheck municipal address {street} {number} against {source}')
-        if k in CONFLICTS:
-            if not r['levels'] or r['levels']==floors:
-                raise ValueError(f'Review the evidence conflict for {k}')
-        elif k in ORIGINAL:
-            if r['levels']!=ORIGINAL[k] or r['height'] or r['levels']==floors:
-                raise ValueError(f'Recheck source levels for {k}')
-        elif r['levels'] or r['height'] or r['kind']!='yes':
-            raise ValueError(f'Recheck {k} before applying municipal floor count')
+        if r['levels']!=TAGGED.get(k) or r['height'] or r['levels']==floors:
+            raise ValueError(f'Recheck the original count for {k}')
     for k,(street,number,floors,source) in PROJECTS.items():
         r=rows[k]
         t=r['tags']
@@ -470,8 +458,9 @@ def audit(folder,rows,excluded,data,port,check_views):
         if key==1492612857:
             notes.append('Park Avenue has four buildings with 12, 14 and 16 floors. Check the outline by section.')
             cross_check='https://promgroup.am/en/project/park-avenue/'
+        if LOCATIONS.get(key):notes.append(LOCATIONS[key])
         if key in CONFLICTS:
-            notes.append(f'Municipal schedule lists {reference[2]} storeys. Check entrances and identity before changing the map tag')
+            notes.append(f'Municipal schedule lists {reference[2]} storeys. Check entrances and identity before applying it.')
         if key in ORIGINAL:notes.append(f"Changed from {r['levels']:g} to {floors} floors.")
         if key in SCHEDULES:notes.append('The city floor count matches an independent address listing.')
         if key in YERAZ:
@@ -565,7 +554,7 @@ def report(folder,summary,records,pending,excluded,problems):
     views='\n\n'.join(f'![{label}]({slug}.png)' for slug,label in [('adonts','Adonts Street'),('yeraz','Yeraz'),('komitas','Komitas Avenue'),('square','Republic Square')] if (folder/(slug+'.png')).exists())
     text=f"""# Arabkir building review
 
-**Local review only.** {len(pending):,} of {large:,} large source footprints lack a checked floor count. Another {len(CONFLICTS)} tagged addresses disagree with city records. {len(problems)} unexplained differences between the map and the game. Keep this district in review.
+**Local review only.** {len(pending):,} of {large:,} large source footprints lack a checked floor count. {len(CONFLICTS)} addresses have conflicting records, including {sum(r['floor_conflict'] for r in pending)} in that queue. {len(problems)} unexplained differences between the map and the game. Keep this district in review.
 
 ## Coverage
 
@@ -584,13 +573,13 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 | Checked from mapped wings | {pct(basis['checked wings'])} | Gevorg Vardanyan 6 and three houses on Adonts Street |
 | Checked against an interior address point | {pct(basis['checked address point'])} | [Griboyedov 1/1](https://www.openstreetmap.org/node/10284330817) has a building floor count of five on the matching point inside the hotel |
 | Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey. The [Malkhasyants 6/1 parking structure]({PROJECTS[1231075952][3]}) has five storeys above ground and one basement. Four houses at Adonts 19/8 have 14 storeys each |
-| Checked against municipal schedules | {pct(basis['checked city record'])} | [Six corrections and two new counts](municipal.csv), including nine storeys each at [Adonts 17/4](https://www.list.am/en/item/23966163) and [Shahsuvaryan 8Ա](https://www.senyak.am/en/2-senyakanoc-bnakarani-vacharq-arabkirum--ql22) |
+| Checked against municipal schedules | {pct(basis['checked city record'])} | [{len(ORIGINAL)} corrections and {len(SCHEDULES)-len(ORIGINAL)} new counts](municipal.csv), including nine storeys each at [Adonts 17/4](https://www.list.am/en/item/23966163) and [Shahsuvaryan 8Ա](https://www.senyak.am/en/2-senyakanoc-bnakarani-vacharq-arabkirum--ql22) |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
 
 The [handover notice]({HANDOVER}) names the four 14-storey houses in the first phase of [Charagayt]({DEVELOPER}). The counts for 19/8-5 through 19/8-7 remain 18, 16 and 14. See [checked buildings](checked.csv) for the sources. At [Park Avenue](https://promgroup.am/en/project/park-avenue/) one outline spans different heights. It stays in review.
 
-The [first municipal schedule]({SCHEDULE_70}) and [second schedule]({SCHEDULE_76}) distinguish building floors from elevator stops. Use the floor column and check every address suffix. Six changes to existing map counts have a matching independent address record. The [municipal review](municipal.csv) gives the original tag, applied count and both references for every correction. The game retains its original counts at [Kievyan 4/4 and Komitas 40](conflicts.csv) pending further evidence about the entrances and heights.
+The [2022]({SCHEDULE_70}) and [2023]({SCHEDULE_76}) municipal schedules and the [2024]({SCHEDULES[48473167][3]}), [2025]({SCHEDULES[52345376][3]}) and [2026]({SCHEDULES[440311043][3]}) tender documents list floor counts. Open the Armenian invitation and find the Arabkir tables. Use the building floor count, excluding elevator stops and any totals over multiple lifts. The [municipal review](municipal.csv) lists each applied change, its original tag where present and a separate address reference. [Unresolved disagreements](conflicts.csv) keep their original tag or provisional estimate. Aram Khachatryan 8 belongs to both the missing and disputed lists.
 
 The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) matches the ramp-bearing section of the developer’s parking plan. The plan continues beyond this outline. Keep the extent open for inspection. The game already estimated five floors. The [nearby apartment block](https://www.openstreetmap.org/way/1147936319) has a different address in the snapshot. The [tower description](https://cbs-construction.am/en/նախագծեր/malkhasyants-6-1/) cannot settle its identity. Keep its estimate open.
 

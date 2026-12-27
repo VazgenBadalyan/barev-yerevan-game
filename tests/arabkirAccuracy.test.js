@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4473)
+  assert.equal(assumptions.size,4468)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -143,9 +143,11 @@ test('municipal floor records apply only to the matching houses and keep the tag
   }
 })
 
-test('six independently corroborated corrections retain their source counts in the audit', () => {
+test('independently corroborated corrections retain their source counts in the audit', () => {
   const changes = [[168360034, 14, 16], [82681408, 9, 14], [82690537, 9, 14],
-    [48561244, 16, 14], [48561247, 16, 14], [82681503, 5, 9]]
+    [48561244, 16, 14], [48561247, 16, 14], [82681503, 5, 9],
+    [136323012, 16, 9], [50931380, 10, 9], [223145465, 5, 9], [83704777, 12, 9],
+    [83704766, 12, 9], [114397458, 9, 7], [82681453, 12, 10], [48483758, 10, 9]]
   assert.equal(Object.keys(pilot.original).length, changes.length)
   for (const [id, from, to] of changes) {
     assert.equal(pilot.original[id], from)
@@ -185,4 +187,33 @@ test('Griboyedov 1/1 uses the building count on the address point, leaving Park 
   assert.equal(park.profile.number, '48/6')
   assert.equal(park.profile.floors, 0)
   assert.ok(pilot.estimates[park.id])
+})
+
+test('The 2024–26 records cover both pieces of Komitas 45/1 and distinguish entrance suffixes', () => {
+  for (const [id, number, floors] of [
+    [56995031, '45/1', 9], [48473167, '26/1', 9], [440311043, '4', 9],
+    [52345376, '16', 6], [117953345, '3Ա', 9]
+  ]) {
+    const parts = net.blocks.filter(b => b.id === id)
+    assert.equal(parts.length, id === 56995031 ? 2 : 1)
+    for (const { profile, h } of parts) {
+      assert.equal(profile.number, number)
+      assert.equal(profile.floors, floors)
+      assert.equal(profile.estimate, 0)
+      assert.equal(h, +(3.24 * floors + 0.85).toFixed(2))
+    }
+    assert.ok(!pilot.estimates[id])
+  }
+})
+
+test('Disputed city records retain the prior source count or an explicit estimate', () => {
+  for (const [id, floors] of [
+    [50897609, 0], [173647574, 7], [117960765, 7], [117960769, 10], [117960777, 10],
+    [50931378, 10], [55728481, 9], [50003564, 12]
+  ]) {
+    const { profile } = net.blocks.find(b => b.id === id)
+    assert.equal(profile.floors, floors)
+    assert.ok(!pilot.checked[id])
+    if (!floors) assert.equal(profile.estimate, 7)
+  }
 })
