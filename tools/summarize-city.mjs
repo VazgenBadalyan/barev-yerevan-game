@@ -12,7 +12,7 @@ for(const folder of process.argv.slice(2)) {
   const read=name=>readFileSync(resolve(folder,name),'utf8')
   const rss=read('browser-rss.jsonl').trim().split('\n').filter(Boolean).map(row=>JSON.parse(row))
   const tests={}
-  for(const name of readdirSync(folder).filter(f=>/^(drive|pilot|quick|cold|jumps|repeat)-.*-\d+.json$/.test(f))) {
+  for(const name of readdirSync(folder).filter(f=>/^(drive|pilot|quick|cold|jumps|repeat|retained|komitas)-.*-\d+.json$/.test(f))) {
     const data=JSON.parse(read(name))
     const {start,settled,trips,travel}=data
     const end=travel.at(-1)??trips.at(-1)?.end??settled

@@ -303,7 +303,8 @@ def audit(folder,rows,excluded,data,port):
             entrance='mapped' if marked else 'model' if door else 'unknown',
             entrance_in_game=int(door),roof=roof or 'unknown',facade=facade,
             material=tags.get('building:material',''),needs_floor_check=int(large and not floors),
-            plots=' | '.join(p['plot'] for p in parts)))
+            plots=' | '.join(p['plot'] for p in parts),
+            street_views=' | '.join(p['plot'] for p in parts if p['visit'])))
     records.sort(key=lambda r:(r['street'],r['number'],r['id']))
     pending=[r for r in records if r['needs_floor_check']]
     save_csv(folder/'buildings.csv',records,records[0].keys())
@@ -329,6 +330,7 @@ def audit(folder,rows,excluded,data,port):
 def report(folder,summary,records,pending,excluded,problems):
     n=len(records)
     basis=Counter(r['floor_basis'] for r in records)
+    views_ready=sum(bool(r['street_views']) for r in records)
     models=Counter(r['model'] for r in records)
     count=lambda name:sum(r[name] for r in summary)
     split=sum(r['pieces']>1 for r in records)
@@ -368,6 +370,8 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 | Street or nearest named road | Buildings | Assigned by distance | Need floors | Large |
 | --- | ---: | ---: | ---: | ---: |
 {table}
+
+The review includes street views for {views_ready:,} IDs with a clear camera position on the full map. It lists all pieces of split structures with a view. An interior building without a clear approach keeps its outline and source link.
 
 The nearest named road groups fieldwork only. It never supplies a missing address in the game. Each row links to the source object and lists all in-game plot keys. Use `npm run building -- ID` for local inspection. Retain a permitted reference and the count for each checked building. Keep estimates separate.
 

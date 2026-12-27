@@ -158,6 +158,12 @@ export async function measureCity(page, options) {
           return !t.travel?.busy && !t.streamStats?.().loading && (k==='h'?z<50:z>3500)
         },key,{timeout:25000})
         await wait(phone ? 75 : 150)
+        // A separate diagnostic, never part of the normal timing run.
+        // Compare live objects across collections after warming both ends.
+        if(options.collect) {
+          await game.requestGC()
+          await wait(2)
+        }
         travel.push({key,...await record()})
       }
     }

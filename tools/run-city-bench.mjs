@@ -10,10 +10,11 @@ if(!base || !folder || !process.env.PWCLI) throw Error('Set PWCLI and supply the
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
 const course = ['drive','quick'].includes(variant) ? (await import('./district-route.mjs')).districtCourse() : undefined
-const starts = variant === 'pilot' ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
+const starts = variant === 'komitas' ? ['komitas'] : variant === 'pilot' ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
-  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps:variant==='repeat'?20:variant==='jumps'?10:0,
+  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps:['repeat','retained'].includes(variant)?20:variant==='jumps'?10:0,
+    collect:variant==='retained',
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'
   writeFileSync(file,'async page => ('+measureCity.toString()+')(page,'+JSON.stringify(options)+')')
@@ -21,6 +22,16 @@ for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=
   const line=result.split('### Result')[1]?.trim().split('\n')[0]
   if(!line) throw Error(result.slice(0,420))
   const data=JSON.parse(line)
+  if(variant==='pilot'||variant==='komitas') {
+    const all=data.settled.maps
+    const square=place==='square'
+    const foreign=square?'-d13404297':'-d13404218'
+    const own=square?'-d13404218':'-d13404297'
+    if(all.some(k=>k.includes(foreign)||k.endsWith('/kentron.json')||k.endsWith('/roofs.json')) ||
+        !all.some(k=>k.includes(own)) || all.includes('/map/city/centre.json')!==square)
+      data.errors.push('Unexpected city files at '+place)
+  }
+  if(data.trips.some(t=>t.blocked))data.errors.push('Unprepared road on recorded drive')
   writeFileSync(out+'/'+name+'.json',JSON.stringify(data,null,2)+'\n')
   console.log(name,data.start.ms,data.settled.heap,data.trips.map(t=>[t.name,t.frames,t.p95]),data.errors)
   if(data.errors.length || [data.start,data.settled,...data.trips.map(t=>t.end),...data.travel].some(r=>r.lost))

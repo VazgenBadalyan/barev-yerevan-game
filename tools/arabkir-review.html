@@ -57,7 +57,7 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <small id="source"></small><h2 id="address"></h2>
 <p id="alert"></p>
 <dl id="facts"></dl>
-<div class="links"><a id="inspect" class="action" target="_blank" rel="noopener">Visit in game ↗</a><a id="reference" target="_blank" rel="noopener" hidden>Floor reference ↗</a><a id="original" target="_blank" rel="noopener">OpenStreetMap ↗</a></div>
+<div class="links"><span id="visits" class="links"></span><a id="reference" target="_blank" rel="noopener" hidden>Floor reference ↗</a><a id="original" target="_blank" rel="noopener">OpenStreetMap ↗</a></div>
 </section>
 </article>
 <footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL 1.0 · 16 December 2026. Review outlines are north up. A nearby road groups unaddressed buildings. The game link needs the local site and a safe viewpoint. A modelled door or roof is not a verified street view.</footer>
@@ -117,8 +117,20 @@ function show(){
   el('reference').hidden=!r.reference
   if(r.reference)el('reference').href=r.reference
   el('original').href=r.source
-  el('inspect').href='__GAME__?start=plot&plot='+encodeURIComponent(r.plots.split(' | ')[0])
-  el('inspect').hidden=r.model==='alias'||!r.plots
+  const visits=el('visits')
+  visits.replaceChildren()
+  const spots=r.street_views.split(' | ').filter(Boolean)
+  if(!spots.length) visits.textContent=r.model==='alias'?'Shared with the main outline':'No clear street view'
+  for (const [i,key] of spots.entries()) {
+    const a=document.createElement('a')
+    if(!i)a.id='inspect'
+    a.className='action'
+    a.target='_blank'
+    a.rel='noopener'
+    a.href='__GAME__?start=plot&plot='+encodeURIComponent(key)
+    a.textContent=spots.length===1?'Visit in game ↗':'View '+(i+1)+' ↗'
+    visits.append(a)
+  }
 }
 for(const id of ['query','filter','street'])el(id).addEventListener('input',search)
 el('prev').onclick=()=>{if(index>0){index--;show()}}
