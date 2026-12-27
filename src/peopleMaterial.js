@@ -144,18 +144,21 @@ const tailored = `
 #include <color_fragment>
 if (sort < .5 || (sort > 3.5 && sort < 8.5) || sort > 9.5) diffuseColor.rgb = before;
 `
+// With hairApart the answer is the firm surface, and userData.strands the one of the
+// loose hair, which shares all its colours. PersonBody draws both.
 export function peopleMaterial(source, look) {
-  const m = new T.MeshStandardMaterial({ map: source.map, normalMap: source.normalMap, roughness: 1, metalness: 0 })
-  const loose = !!look.looseHair
-  if (loose) {
-    m.side = T.DoubleSide
-    m.alphaToCoverage = true
-    // The thinness of a strand goes into the samples of the pixel, never into the picture.
-    Object.assign(m, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })
-  }
-  const silver = (m.userData.silver = { value: look.silver ?? 0 })
+  const own = shared(look)
+  if (!look.hairApart) return surfaceOf(source, own, !!look.looseHair, !!look.looseHair)
+  const m = surfaceOf(source, own, false, true)
+  const strands = surfaceOf(source, own, true, true)
+  // A copy of a material takes its userData along as text, and a surface is no text.
+  Object.defineProperty(m.userData, 'strands', { value: strands })
+  m.addEventListener('dispose', () => strands.dispose())
+  return m
+}
+function shared(look) {
   const colour = (c) => (c?.isColor ? c : new T.Color(c ?? 0xffffff))
-  const own = {
+  return {
     expression: { value: look.expression },
     dyes: { value: [look.hair, look.top, look.bottom, look.shoes, look.scarf, look.bag, look.shirt].map(colour) },
     skinTone: { value: colour(look.skin) },
@@ -165,8 +168,18 @@ export function peopleMaterial(source, look) {
     print: { value: new T.Vector2(...(look.print ?? [0, 0])) },
     coat: look.coat, scarf: look.muffler, dye: { value: colour(look.top) },
     tile: { value: new T.Vector4(look.serial ?? 0, 0, 0, 0) },
-    outfit: { value: look.mission ? -1 : 0 }, style: { value: look.style ?? 0 }, silver, winter,
+    outfit: { value: look.mission ? -1 : 0 }, style: { value: look.style ?? 0 }, silver: { value: look.silver ?? 0 }, winter,
   }
+}
+function surfaceOf(source, own, loose, bothSides) {
+  const m = new T.MeshStandardMaterial({ map: source.map, normalMap: source.normalMap, roughness: 1, metalness: 0 })
+  if (bothSides) m.side = T.DoubleSide
+  if (loose) {
+    m.alphaToCoverage = true
+    // The thinness of a strand goes into the samples of the pixel, never into the picture.
+    Object.assign(m, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })
+  }
+  m.userData.silver = own.silver
   m.userData.dyes = own.dyes
   m.customProgramCacheKey = () => (loose ? 'people-loose' : 'people')
   m.onBeforeCompile = (s) => {

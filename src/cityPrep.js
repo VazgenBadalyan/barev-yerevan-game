@@ -1,3 +1,5 @@
+import { hairOf } from './peopleHair.js'
+
 // Every kind of surface needs its own small graphics program, and the browser
 // makes it when the surface is first drawn. The game used to stand still for
 // that on a first visit, for seconds at places like Swan Lake. Once the city is
@@ -65,6 +67,8 @@ export function cityPrep(renderer, scene, { now = () => performance.now(), cores
     if (!q.material || !q.geometry || !(q.isMesh || q.isPoints || q.isLine || q.isSprite)) return
     // Most of the city is settled after the first walk through it.
     if (settled.has(q)) return
+    const hair = hairOf(q)
+    if (hair) look(hair, x, z, hidden)
     const shape = shapeKind(q)
     let waiting = false
     for (const m of [q.material].flat()) {

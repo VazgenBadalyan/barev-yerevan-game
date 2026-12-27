@@ -2,6 +2,7 @@ import { BackSide, Camera, DoubleSide, FrontSide, InstancedMesh, Mesh, MeshBasic
 import { spare } from './mirrorReach.js'
 import { soon } from './finer.js'
 import { pictured } from './paintLater.js'
+import { hairOf } from './peopleHair.js'
 
 // The first view needs many small graphics programs and large textures. Drawing
 // asks for them one after another, and the page stands still until the last one
@@ -104,7 +105,9 @@ export function openingView(renderer, scene, now = () => performance.now()) {
         front = away < camera.far + spare && shown.some((see) => see(ball))
         if (!front && away > near) return
       }
-      ;(front ? first : later).push(q)
+      const list = front ? first : later, hair = hairOf(q)
+      list.push(q)
+      if (hair) list.push(hair)
       if (q.getRenderTarget && q.camera) mirrors.push(q)
     })
     return { first, later, mirrors }

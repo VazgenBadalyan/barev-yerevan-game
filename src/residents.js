@@ -5,8 +5,9 @@ import { lookOf, skins } from './peopleLooks.js'
 import { walkPose, restPose, standLegs } from './peopleWalk.js'
 import { winterDyes } from './winterCoats.js'
 import * as T from 'three'
-import { scene, models, faces, arrival, PI, clamp, damp, unseen } from './engine.js'
+import { scene, camera, models, faces, arrival, PI, clamp, damp, unseen } from './engine.js'
 import { isHere } from './lateArrivals.js'
+import { Joint } from './joint.js'
 
 // How tall each of the ten figures is, and which faces scenes ask for.
 const height = [0.886, 0.969, 0.904, 0.977, 0.925, 0.88, 0.935, 0.862, 0.958, 0.91]
@@ -30,10 +31,37 @@ const choices = [
 const counts = choices.map(() => 0)
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b)
 
-// Nobody looks at the joints of somebody who is not there.
+// Nobody looks at the joints of somebody who is not there. And of somebody far away and
+// behind the camera, whom only a distant reflection could show, every fourth picture is
+// enough. Whoever comes into view, or is put somewhere else, is looked at right away.
+const resting = 45, turns = 4
+let people = 0
 class Someone extends T.Group {
+  constructor() {
+    super()
+    this.turn = this.pose = people++ % turns
+    this.lastX = this.lastZ = NaN
+  }
+  get away() {
+    // Whoever sits in something goes where that goes.
+    if (this.parent !== scene) return false
+    const e = camera.matrixWorld.elements, { x, y, z } = this.position
+    const dx = x - e[12], dy = y - e[13], dz = z - e[14], far = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    return far > resting && -(dx * e[8] + dy * e[9] + dz * e[10]) < 0.3 * far
+  }
+  // Whether the joints can stay as they are in this picture.
+  rests() {
+    this.pose = (this.pose + 1) % turns
+    return this.pose !== 0 && this.away
+  }
   updateMatrixWorld(force) {
-    if (this.visible) super.updateMatrixWorld(force)
+    if (!this.visible) return
+    const { x, z } = this.position
+    this.turn = (this.turn + 1) % turns
+    if (!force && this.turn && Math.abs(x - this.lastX) + Math.abs(z - this.lastZ) < 1 && this.away) return
+    this.lastX = x
+    this.lastZ = z
+    super.updateMatrixWorld(force)
   }
 }
 
@@ -103,7 +131,7 @@ export function resident(index, blob, custom, seated, outside = !seated, known) 
   obj.add(root)
   const above = { Hips: null, Spine: 'Hips', Chest: 'Spine', Head: 'Chest', UpperArm: 'Chest', LowerArm: 'UpperArm', Hand: 'LowerArm', Fingers: 'Hand', Tips: 'Fingers', UpperLeg: 'Hips', LowerLeg: 'UpperLeg', Foot: 'LowerLeg', Toes: 'Foot' }
   for (const [name, at] of Object.entries(own.joints)) {
-    const b = new T.Bone(), side = name.at(-2) === '_' ? name.slice(-2) : ''
+    const b = new Joint(), side = name.at(-2) === '_' ? name.slice(-2) : ''
     b.name = name
     b.position.fromArray(at)
     list.push(b)
@@ -140,7 +168,7 @@ export function resident(index, blob, custom, seated, outside = !seated, known) 
       look.print = undefined
     }
     return peopleMaterial(model.material, {
-      ...look, expression, eye: own.eye, jaw: own.jaw, twin, looseHair: true, skin: skins[(serial + face) % skins.length],
+      ...look, expression, eye: own.eye, jaw: own.jaw, twin, hairApart: true, skin: skins[(serial + face) % skins.length],
       serial: face, style: n, mission: shirt !== undefined, coat: dyes.coat, muffler: dyes.scarf,
     })
   }
@@ -178,11 +206,16 @@ export function resident(index, blob, custom, seated, outside = !seated, known) 
     arrival(faces[n], () => (obj.visible = shadow.visible = true))
   }
   const step = peopleStride(legOf(own.joints), { floor: own.sole, skirt: skirted.includes(n), phase: (serial * 0.387) % 1 })
-  let time = index * 3.19 + serial,
+  let owed = 0, // time that has passed since the last pose
+    time = index * 3.19 + serial,
     amount = 0,
     speakingTime = 0,
     idleSmile = 0
   function move(dt, velocity, jump = 0, wave = false, slope = 0, near = true) {
+    owed += dt
+    if (group.rests?.()) return
+    dt = owed
+    owed = 0
     time += dt
     const speaking = group.userData.talking ? 1 : 0
     speakingTime = speaking ? speakingTime + dt : 0

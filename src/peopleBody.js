@@ -49,6 +49,17 @@ export function thin(at, index, size = 0.04) {
   }
   return out
 }
+// Loose hair lets the light through between its strands, and that makes a surface slow to
+// draw. So the hair comes last at every distance, and only the hair is drawn that way.
+const HAIR = 4
+export function hairLast(zone, list) {
+  const firm = [], hair = []
+  for (let i = 0; i < list.length; i += 3) {
+    const t = [list[i], list[i + 1], list[i + 2]], kinds = t.map((c) => zone.getX(c))
+    ;(Math.max(...kinds) > HAIR - 0.5 && Math.min(...kinds) < HAIR + 0.5 ? hair : firm).push(...t)
+  }
+  return [firm, hair]
+}
 // near, middle and far, one after the other in a single index
 function levels(g, index) {
   const { _zone: zone } = g.attributes
@@ -62,9 +73,17 @@ function levels(g, index) {
   for (let i = 0; i < 4 && far.length > 12000; i++) far = thin(g.attributes, calm, size *= 1.1)
   if (fine) calm = thin(g.attributes, calm, 0.026)
   const all = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(index.length + calm.length + far.length)
-  all.set(index); all.set(calm, index.length); all.set(far, index.length + calm.length)
+  const steps = []
+  let at = 0
+  for (const list of [index, calm, far]) {
+    const [firm, hair] = hairLast(zone, list)
+    all.set(firm, at); all.set(hair, at + firm.length)
+    // Where it begins, how long it is, and how much of that is not hair.
+    steps.push([at, list.length, firm.length])
+    at += list.length
+  }
   g.setIndex(new T.BufferAttribute(all, 1))
-  g.userData.levels = [[0, index.length], [index.length, calm.length], [index.length + calm.length, far.length]]
+  g.userData.levels = steps
   g.userData.of = g.index
   g.setDrawRange(0, index.length)
   return g
@@ -158,12 +177,27 @@ function level(body, camera, less) {
   const steps = g.userData.levels
   const d = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(own.setFromMatrixPosition(body.matrixWorld)) * (camera.fov ? camera.fov / 60 : 1)
   const k = Math.min(2, (d < near ? 0 : d < middle ? 1 : 2) + less)
-  g.setDrawRange(...steps[k])
+  g.setDrawRange(steps[k][0], steps[k][1])
+  return steps[k]
 }
 // The geometry is shared, so the detail is chosen right before each drawing.
 export class PersonBody extends T.SkinnedMesh {
   constructor(...all) { super(...all); this.first = this.geometry }
-  onBeforeRender(renderer, scene, camera) { level(this, camera, 0) }
+  onBeforeRender(renderer, scene, camera, geometry, material = this.material) {
+    const step = (this.step = level(this, camera, 0))
+    if (step && material.userData.strands) this.geometry.setDrawRange(step[0], step[2])
+  }
+  // The hair follows right away, with its own surface.
+  onAfterRender(renderer, scene, camera, geometry, material = this.material) {
+    const { step } = this, { strands } = material.userData
+    if (!step || !strands) return
+    const [start, count, firm] = step
+    if (count > firm) {
+      this.geometry.setDrawRange(start + firm, count - firm)
+      renderer.renderBufferDirect(camera, scene, this.geometry, strands, this, null)
+    }
+    this.geometry.setDrawRange(start, count)
+  }
   onBeforeShadow(renderer, object, camera) { level(this, camera, 1) }
   updateMatrixWorld(force) {
     if (this.outside && this.season !== winter.value) {
