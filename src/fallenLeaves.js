@@ -190,9 +190,9 @@ export function fallenLeaves(scene, tiles) {
     awake.length = leaving.length = free.length = 0
     state.fill(0)
     at.fill(0)
-    for (let i = (small ? capacity.compact : capacity.full) - 1; i >= 0; i--) free.push(i)
-    geometry.instanceCount = most
-    // On a phone the unused ones collapse into nothing and take no pixels.
+    // The first places are for leaves on their way down. The lowest free one goes next.
+    for (let i = falling + (small ? capacity.compact : capacity.full) - 1; i >= falling; i--) free.push(i)
+    geometry.instanceCount = falling
     low = 0
     high = most - 1
     lastX = Infinity
@@ -247,6 +247,10 @@ export function fallenLeaves(scene, tiles) {
       tile.leaves ??= leafPlaces(tile, streets.features(tile.i, tile.j))
       open(key, tile)
     }
+    // Few places on Republic Square are taken. Do not draw the empty ones behind them.
+    let top = most
+    while (top > falling && !state[top - 1]) top--
+    geometry.instanceCount = top
   }
   function wake(i) {
     if (state[i] === 1) {
@@ -262,7 +266,7 @@ export function fallenLeaves(scene, tiles) {
     const trees = tile?.wood.filter((t) => t[3] !== 3 && Math.hypot(t[0] - p.x, t[1] - p.z) < 26)
     if (!trees?.length) return
     const [x, z, h] = trees[Math.floor(Math.random() * trees.length)]
-    const i = capacity.full + drop++ % falling, a = Math.random() * 7, r = Math.random() * h * 0.34
+    const i = drop++ % falling, a = Math.random() * 7, r = Math.random() * h * 0.34
     const y = surfaceHeight(tile.ground, x, z) + h * (0.42 + 0.22 * Math.random())
     at.set([x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0.02], i * 4)
     turn.set([a, 0, Math.random(), 0], i * 4)
@@ -303,7 +307,7 @@ export function fallenLeaves(scene, tiles) {
       if (state[i] !== 1) continue
       // The wind only blows one way and would leave the street bare. A few of those
       // that came far fade out, and lie below their tree again.
-      if (i < capacity.full && Math.random() < 0.02 && Math.hypot(at[i * 4] - home[i * 2], at[i * 4 + 2] - home[i * 2 + 1]) > 4) {
+      if (i >= falling && Math.random() < 0.02 && Math.hypot(at[i * 4] - home[i * 2], at[i * 4 + 2] - home[i * 2 + 1]) > 4) {
         state[i] = 3
         leaving.push(i)
         continue
