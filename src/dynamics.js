@@ -17,6 +17,9 @@ export function chassis() {
     hang: 0,
     lastFlight: 0,
     clearance: 0,
+    // See landedAmong() in impacts.js.
+    jumped: false,
+    among: false,
   }
 }
 
@@ -165,4 +168,38 @@ export function suspension(car, yaw, velocity, h, sample) {
     b.hang = 0
   }
   return shock
+}
+
+// On a slope the hill presses a car against the wall beside it, and it could not move in any
+// direction. A slow car with the gas on slides along the wall instead and can turn away from it.
+// touches(x, z, s) gives the ways out of everything the circle s metres ahead of the middle is
+// in. Returns where the car gets to, or nothing if it would end up deeper in a wall.
+export function slideAlong(p, velocity, dir, before, h, probes, radius, touches) {
+  let x = p.x + velocity.x * h,
+    z = p.z + velocity.z * h
+  const deep = (x, z, d, push) => {
+    let most = 0
+    for (const s of probes)
+      for (const wall of touches(x + d.x * s, z + d.z * s, s)) {
+        if (!wall) continue
+        const far = Math.hypot(wall.x, wall.z)
+        most = Math.max(most, radius - far)
+        // Out of a wall it goes two centimetres at a time, so that it does not jump.
+        if (far > 0) push?.((wall.x / far) * Math.min(radius - far + 0.001, 0.02), (wall.z / far) * Math.min(radius - far + 0.001, 0.02))
+      }
+    return most
+  }
+  for (let round = 0; round < 4; round++) {
+    let a = 0,
+      b = 0
+    const most = deep(x, z, dir, (dx, dz) => {
+      a += dx
+      b += dz
+    })
+    if (!most) break
+    x += a
+    z += b
+  }
+  if (deep(x, z, dir) > Math.max(0, deep(p.x, p.z, before) - 0.0005)) return null
+  return { x, z }
 }

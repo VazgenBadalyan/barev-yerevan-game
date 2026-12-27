@@ -108,6 +108,7 @@ import { narDos } from './narDosPlan.js'
 import { atChamber, chimes } from './isahakyanPlan.js'
 import { atSchool, kogh } from './koghPlan.js'
 import { bankStart, courtStart } from './aramCourts.js'
+import { carWall } from './carWalls.js'
 import { summerView, insideSummer, summerLook } from './summerPlan.js'
 import { movieNight, atCinema } from './cinemaPlan.js'
 import { cinemaVisit } from './cinemaVisit.js'
@@ -1719,7 +1720,7 @@ export function game(world, home) {
         [-1.35, 0, 1.35].some((s) => {
           const X = q.x + dx * s,
             Z = q.z + dz * s
-          return !onMap(X, Z, 0.94) || blocked(X, Z, 0.94, q.y)
+          return !onMap(X, Z, 0.94) || blocked(X, Z, 0.94, q.y) || carWall(X, Z, 0.94, q.y)
         })
       )
         continue
