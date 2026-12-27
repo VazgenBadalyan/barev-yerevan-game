@@ -7,8 +7,9 @@ export const pavingReliefGLSL = `
  if(jointStrength>0.){
    vec2 px=fract(vNormalMapUv)*1024.;
    vec2 index=round(px*(6./1024.));
-   const float rows[7]=float[7](0.,168.,335.5,501.5,675.5,849.,1024.);
-   vec2 joint=vec2(index.x*(1024./6.)-1.5,rows[int(index.y)]);
+   // The rows lie at 0, 168, 335.5, 501.5, 675.5, 849 and 1024.
+   float row=dot(step(vec4(.5,1.5,2.5,3.5),vec4(index.y)),vec4(168.,167.5,166.,174.))+dot(step(vec2(4.5,5.5),vec2(index.y)),vec2(173.5,175.));
+   vec2 joint=vec2(index.x*(1024./6.)-1.5,row);
    vec2 offset=px-joint;
    if(min(abs(offset.x),abs(offset.y))<5.){
      // Intersect the eye ray with the two bevels and the recessed bed.

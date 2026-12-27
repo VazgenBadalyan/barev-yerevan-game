@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Color } from 'three'
-import { footOf, topOf, wallGLSL } from '../src/wallStone.js'
+import { footOf, topOf, wallFaces, wallGLSL } from '../src/wallStone.js'
 import { PanelWriter } from '../src/panelWriter.js'
 
 test('only tall stone walls carry their height, and keep their kind', () => {
@@ -26,7 +26,7 @@ test('a panel is one number all over unless it is told otherwise', () => {
 })
 
 test('every stone face lies inside its own patch of the picture', () => {
-  const faces = [...wallGLSL().match(/wallFaces\[48\]=[^;]*/)[0].matchAll(/vec4\(([^)]*)\)/g)].map((m) => m[1].split(',').map(Number)).slice(0)
+  const faces = wallFaces
   assert.equal(faces.length, 48)
   faces.forEach(([x, y, w, h], i) => {
     const left = i < 24 ? 0 : 0.5

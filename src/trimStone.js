@@ -45,11 +45,11 @@ export function trimStone(phone = false) {
             vec2 piece=side.y>.5?vec2(size.x>1.7?1.05:0.,0.):pier?vec2(0.,.46):vec2(size.x>1.7?1.05:0.,0.);
             vec3 cut=dressedFace(p,size,piece,px,trimSeed,stone,${!phone});
             // Dust lies on top, and rain leaves the front darker towards its lower edge.
-            float cloud=wallNoise(trimAt.xz*vec2(3.1,2.3)+trimSeed*40.).x;
-            if(trimSide.y>.5)cut.x*=1.-stone*(.10+.16*cloud);
+            if(stone<=0.);
+            else if(trimSide.y>.5)cut.x*=1.-stone*(.10+.16*wallValue(trimAt.xz*vec2(3.1,2.3)+trimSeed*40.));
             else if(trimSide.y<-.5)cut.x*=1.-.16*stone;
             else if(!pier){
-              float run=wallNoise(vec2(p.x*9.+trimSeed*31.,p.y*1.3)).x;
+              float run=wallValue(vec2(p.x*9.+trimSeed*31.,p.y*1.3));
               cut.x*=1.-stone*(.06+.26*smoothstep(.45,.85,run))*(1.-p.y/size.y*.7);
             }
             float fade=1.-smoothstep(.12,.4,px);
