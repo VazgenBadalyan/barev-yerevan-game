@@ -59,6 +59,13 @@ test('Labels face both ways and their last tile releases the shared texture and 
   assert.equal(letters.material, b.children[2].material)
   assert.equal(letters.count, 2)
   const mat = new Matrix4()
+  pole.getMatrixAt(0, mat)
+  const poleHalf = pole.geometry.parameters.height / 2
+  assert.ok(Math.abs(mat.elements[13] - poleHalf + 0.1) < 1e-6)
+  const top = mat.elements[13] + poleHalf
+  board.getMatrixAt(0, mat)
+  assert.ok(top >= mat.elements[13] - board.geometry.parameters.height / 2)
+  assert.ok(top < mat.elements[13] - letters.geometry.parameters.height / 2)
   for (let i=0; i<2; i++) {
     letters.getMatrixAt(i, mat)
     const side = i ? 1 : -1

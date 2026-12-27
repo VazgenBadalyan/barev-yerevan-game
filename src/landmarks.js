@@ -1,9 +1,11 @@
 import { BoxGeometry, Color, CylinderGeometry, InstancedMesh, Object3D, PlaneGeometry } from 'three'
 
-// Keep the original board, pole and lettering dimensions. Each tile owns
-// its instance buffers. Neighbouring tiles can share one painted street name.
-const pole = new CylinderGeometry(0.055, 0.055, 3.4, 12)
+// The pole is wider than the board. End it inside the lower rim to keep
+// it from cutting through the lettering on either side.
+const boardY = 3.17
 const board = new BoxGeometry(2.5, 0.54, 0.09)
+const poleHeight = boardY - board.parameters.height / 2 + 0.01
+const pole = new CylinderGeometry(0.055, 0.055, poleHeight, 12)
 const face = new PlaneGeometry(2.41, 0.47)
 const steel = new Color(0x374048), frame = new Color(0x253841)
 
@@ -31,11 +33,11 @@ export function streetBoards(plain, makeLabel, elevation) {
     const names = new Map()
     for (const [i, [en, hy, x, z, a]] of rows.entries()) {
       const y = elevation(x, z)
-      place(poles, i, x, y + 1.7, z, 0, steel)
-      place(boards, i, x, y + 3.17, z, a, frame)
+      place(poles, i, x, y + poleHeight / 2, z, 0, steel)
+      place(boards, i, x, y + boardY, z, a, frame)
       const name = hy || en
       if (!names.has(name)) names.set(name, [])
-      names.get(name).push([x, y + 3.17, z, a])
+      names.get(name).push([x, y + boardY, z, a])
     }
     for (const [name, positions] of names) {
       let label = labels.get(name)
