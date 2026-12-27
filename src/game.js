@@ -2849,7 +2849,7 @@ export function game(world, home) {
               ? shift
                 ? 3.8
                 : 2.31
-              : (shift ? 7.5 : 2.2) * (fast > 0 ? 1.44 : 1)
+              : (shift ? 7.5 : 3.86) * (fast > 0 ? 1.44 : 1)
     const wet = wading(p)
     const l = Math.max(1, Math.hypot(u, v)) * (wet ? 1.52 : 1)
     const manual =

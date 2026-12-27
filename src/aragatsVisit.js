@@ -787,7 +787,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     return ['Արագած', ground.wayAt(p.x, p.z) ? 'Peak track' : 'Aragats']
   }
   function walk(dt, u, v, shift) {
-    const speed = focus.aiming ? (shift ? 3.39 : 2.19) : shift ? 7.5 : 2.2, l = max(1, hypot(u, v))
+    const speed = focus.aiming ? (shift ? 3.39 : 2.19) : shift ? 7.5 : 3.86, l = max(1, hypot(u, v))
     const x = ((sin(yaw) * v + cos(yaw) * u) * speed) / l, z = ((sin(yaw) * u - cos(yaw) * v) * speed) / l
     const slip = air ? 2.35 : !inside() && surfaceAt(world.ground, p.x, p.z) === 'snow' ? 4.5 : u || v ? 10 : 15
     velocity.x = damp(velocity.x, x, slip, dt)

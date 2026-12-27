@@ -34,13 +34,11 @@ test('he lands once, bends his knees and stands up again', () => {
     assert.ok(frames.at(-1).sink < 0.01 && frames.at(-1).weight === 0)
   }
 })
-test('a jump stays within human reach and still gets him onto a car', () => {
-  const air = fly({ hz: 120 }).filter((f) => f.flying)
+test('a jump gets him onto the roof of a saloon', () => {
+  const air = fly({ hz: 120, after: 1.4 }).filter((f) => f.flying)
   const top = Math.max(...air.map((f) => f.y))
-  assert.ok(top > 0.55 && top < 0.75)
-  assert.ok(air.length / 120 < 0.75)
-  // A step up onto a deck forgives 32 cm. Hoods are about 85 cm high.
-  assert.ok(top + 0.32 > 0.9)
+  assert.ok(top > 1.15 && top < 1.25)
+  assert.ok(air.length / 120 < 0.95)
 })
 test('standing jumps use both feet, running jumps lead with the free leg', () => {
   assert.equal(fly({ speed: 0 })[0].leap, 0)

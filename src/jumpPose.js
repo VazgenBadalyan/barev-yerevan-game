@@ -4,10 +4,11 @@
 // radians. A negative thigh or shoulder reaches forwards. The foot pitch is
 // measured against the ground, positive with the toes pointing down.
 
-// He rises 65 cm and is back down after two thirds of a second, about what a
-// fit person manages. The pull is a little above 9.81 so that it feels brisk.
+// He rises 1.2 m: lower than a superman, high enough for the roof of a saloon,
+// because a step up onto a car forgives another 32 cm. The pull is a little above
+// 9.81 so that it feels brisk.
 export const pull = 12
-export const push = Math.sqrt(2 * pull * 0.65)
+export const push = Math.sqrt(2 * pull * 1.2)
 // Both legs push off together, tuck, and reach for the ground.
 const legs = [
   { thigh: [0.12, -0.5, -0.98, -0.72, -0.3], knee: [0.06, 0.75, 1.42, 1, 0.38], foot: [0.95, 0.8, 0.5, 0.15, -0.04] },
