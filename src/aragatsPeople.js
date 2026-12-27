@@ -278,8 +278,8 @@ export function aragatsPeople(world, phone) {
         if (d < w + r) visit(dx / (d || 1), dz / (d || 1), w + r - d)
       }
     },
-    // Water in reply goes through toss; floor says where a chase may run.
-    update(dt, t, p, driving, greet, toss, floor) {
+    // Water in reply goes through toss; chaseFloor says where a chase may run.
+    update(dt, t, p, driving, greet, toss, chaseFloor) {
       const here = nearest(p)
       // After a jump along the track people are already spread out around you.
       if (abs(here.s - was) > 120) {
@@ -313,7 +313,7 @@ export function aragatsPeople(world, phone) {
         let speed = 0
         if (person.hit || person.chase) {
           person.shown = group.visible = hypot(pos.x - p.x, pos.z - p.z) < (phone ? 95 : 190)
-          if (person.hit || pursue(person, dt, p, floor, toss, driving)) continue
+          if (person.hit || pursue(person, dt, p, chaseFloor, toss, driving)) continue
         }
         const wet = person.wet > 0
         if (person.group && !waits(person.group)) {
