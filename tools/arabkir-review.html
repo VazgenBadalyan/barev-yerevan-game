@@ -77,7 +77,7 @@ function search(){
   const mode=el('filter').value,street=el('street').value,term=el('query').value.trim().toLowerCase()
   list=records.filter(r=>(!street||street===r.street)&&
     [r.street,r.number,r.id].join(' ').toLowerCase().includes(term)&&
-    (mode==='all'||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis==='mixed wings')||
+    (mode==='all'||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis.endsWith('wings'))||
       (mode==='clip'&&r.notes.includes('clipped'))||(mode==='changed'&&r.notes)))
   index=0
   show()
@@ -105,7 +105,7 @@ function show(){
   el('source').textContent=r.kind+' · '+r.id+' · '+r.area_m2+' m²'
   el('address').textContent=(r.grouping==='nearest road'?'Near ':'')+r.street+(r.number?' '+r.number:'')
   el('alert').textContent=[r.needs_floor_check?'Needs a verified floor count.':'',r.notes].filter(Boolean).join(' ')
-  const data=[['Evidence',r.floor_basis],['Checked floors',r.floors||'Unknown'],['Parts',r.part_tags],
+  const data=[['Evidence',r.floor_basis],[r.floor_basis==='checked wings'?'Highest section':'Checked floors',r.floors||'Unknown'],['Parts',r.part_tags],
     ['Provisional floors',r.provisional_floors],['Game height',r.rendered_m+' m'],['Outline retained',r.retained_pct+'%'],
     ['Pieces',r.pieces],['Address',r.address],['Entrance',r.entrance],['Roof',r.roof],['Façade',r.facade]]
   el('facts').replaceChildren()

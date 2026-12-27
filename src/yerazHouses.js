@@ -2,7 +2,7 @@ import { ShapeUtils, Vector2 } from 'three'
 import { phone, label, mat } from './engine.js'
 import { Stone, masonry } from './stonework.js'
 import { deck } from './yerazGround.js'
-import { level, lobby, venues, signs } from './yerazPlan.js'
+import { level, lobby, venues, signs, storey, eaves } from './yerazPlan.js'
 import { topped, frame, scaffold } from './yerazShells.js'
 
 // The ring houses of Yeraz. Pink-brown tuff over a grey stone base, white
@@ -10,9 +10,8 @@ import { topped, frame, scaffold } from './yerazShells.js'
 // to every garden. Each house is one mesh, in metres in the Adonts frame,
 // with heights above the courtyard deck.
 export const base = 4.25,
-  storey = 3.12,
   storeys = 8
-const roof = 30.01
+export { storey }
 const trim = 0xf6e3d2,
   ivory = 0xfff3e2,
   basalt = 0xc9c3ba,
@@ -137,6 +136,7 @@ export function side(b, q, a, c, inner) {
     .map(([, x, z, name, bg, fg, width, kind]) => ({ ...along([x, z]), name, bg, fg, w: width, kind }))
     .filter((v) => Math.abs(v.d) < 1.8 && Math.abs(v.x) < w / 2)
   return {
+    storeys, roof: eaves,
     f, w, n, pitch, gaps, at, inner, fronts, names, kinds: bays(n), south: nz > 0.7, normal: [nx, nz],
     grade: (x) => {
       const [u, v] = f.point(x, 0.6)
@@ -204,7 +204,7 @@ export function groundFloor(s, q) {
 function opening(s, x, y, kind, j, tone) {
   const { f } = s
   if (kind === 'f') {
-    if (j === storeys - 1) arched(f, x, y + 0.16, y + 1.72, 0.86, 0.045, pane(f, x, y), glass, trim)
+    if (j === s.storeys - 1) arched(f, x, y + 0.16, y + 1.72, 0.86, 0.045, pane(f, x, y), glass, trim)
     else {
       f.panel(x, y + 0.1, y + 2.86, 0.025, 2.3, trim, 1)
       f.panel(x, y + 0.14, y + 2.62, 0.05, 1.94, glass, pane(f, x, y), 0.84)
@@ -247,7 +247,7 @@ function loggia(s, x, y, half, tone, stair) {
   f.panel(x, y - 0.12, y + 0.1, 0.06, half * 2 + 0.1, trim, 21)
   balusters(f, x, y + 0.1, y + 1.02, 0.02, half * 2)
 }
-export function upperFloors(s, q, from = 0, to = storeys) {
+export function upperFloors(s, q, from = 0, to = s.storeys) {
   const { f, w, n, pitch, kinds } = s,
     [tone, band] = tones[q.number],
     B = q.base - deck + base
@@ -285,12 +285,12 @@ export function upperFloors(s, q, from = 0, to = storeys) {
     let end = i
     while (kinds[end + 1] === 'f') end++
     for (let k = i; k <= end + 1; k++) block(f, k * pitch - w / 2, lo, hi, 0.2, 0.52, trim, 1)
-    if (to === storeys) gable(s, (i * pitch + (end + 1) * pitch) / 2 - w / 2, (end + 1 - i) * pitch + 0.56, q, tone)
+    if (to === s.storeys) gable(s, (i * pitch + (end + 1) * pitch) / 2 - w / 2, (end + 1 - i) * pitch + 0.56, q, tone)
   }
 }
 function gable(s, x, w, q, tone) {
   const { f } = s,
-    y = q.base - deck + roof,
+    y = q.base - deck + s.roof,
     h = Math.min(1.9, w * 0.2),
     l = x - w / 2,
     r = x + w / 2,
@@ -306,17 +306,31 @@ function gable(s, x, w, q, tone) {
   f.quad([[l, y + 0.86, back], [r, y + 0.86, back], [x, y + 0.86 + h, back], [x, y + 0.86 + h, back]], 21, 0xb79c8c)
 }
 function skyline(b, q, sides) {
-  const y = q.base - deck + roof,
-    [tone] = tones[q.number]
-  for (const { f, w } of sides) {
+  const [tone] = tones[q.number]
+  for (const { f, w, roof } of sides) {
+    const y = q.base - deck + roof
     f.panel(0, y - 0.8, y - 0.02, 0.05, w, 0xf3dfcd, 4)
     block(f, 0, y - 0.02, y + 0.2, 0.42, w + 0.5, trim, 21, -0.2)
     f.panel(0, y + 0.2, y + 0.72, 0, w, tone, 1)
   }
-  flat(b, q.outer, q.garden, y + 0.02, slate)
+  if (q.roof) {
+    for (const { ring, h } of q.roof.sections) {
+      flat(b, ring, null, q.base - deck + h + 0.02, slate)
+      // Internal edges face the lower roof. Close only the exposed step.
+      if (h === q.cornice) continue
+      ring.forEach((a, i) => {
+        const c = ring[(i + 1) % ring.length]
+        if (!q.roof.sections.some(s => s.h < h && follows(s.ring, c, a))) return
+        const f = b.edge(a, c)
+        f.panel(0, q.top - deck, q.base - deck + h + 0.72, 0, f.width, tone, 1)
+        block(f, 0, q.base - deck + h - 0.02, q.base - deck + h + 0.2, 0.42, f.width, trim, 21, -0.2)
+      })
+    }
+  } else flat(b, q.outer, q.garden, q.top - deck + 0.02, slate)
   // Higher corner rooms and the stepped roof between them.
-  const ring = q.outer
+  const ring = q.roof?.outer ?? q.outer
   for (let i = 0; i < ring.length; i++) {
+    const y = q.base - deck + sides[i].roof
     const p = ring[i],
       a = ring[(i + ring.length - 1) % ring.length],
       c = ring[(i + 1) % ring.length]
@@ -410,6 +424,21 @@ export function ringSides(b, q) {
   const inner = (q.garden ?? []).map((a, i) => side(b, q, a, q.garden[(i + 1) % q.garden.length], true))
   return { outer, inner, all: [...outer, ...inner] }
 }
+function follows(ring, a, c) {
+  const i = ring.indexOf(a)
+  return i >= 0 && ring[(i + 1) % ring.length] === c
+}
+function steppedSides(b, q) {
+  const faces = (ring, inner) => ring.map((a, i) => {
+    const c = ring[(i + 1) % ring.length]
+    const section = q.roof.sections.find(s => follows(s.ring, a, c))
+    const s = side(b, q, a, c, inner)
+    s.storeys = section.floors - 1
+    s.roof = section.h
+    return s
+  })
+  return [...faces(q.roof.outer, false), ...faces(q.roof.garden, true)]
+}
 function finished(b, q) {
   const { all } = ringSides(b, q)
   for (const s of all) {
@@ -419,9 +448,11 @@ function finished(b, q) {
       s.flat24 = (x, j) => j === 4 && Math.abs(x + o - lobby.x) < 7.2
     }
     groundFloor(s, q)
-    upperFloors(s, q)
+    if (!q.roof) upperFloors(s, q)
   }
-  skyline(b, q, all)
+  const upper = q.roof ? steppedSides(b, q) : all
+  if (q.roof) for (const s of upper) upperFloors(s, q)
+  skyline(b, q, upper)
   passages(b, q)
   // The last front still waits for its scaffolding to come down.
   if (q.stage === 'new') scaffold(all.find((s) => !s.inner && s.normal[0] > 0.9), q, -30, 6, 26)

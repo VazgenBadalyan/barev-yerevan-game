@@ -23,14 +23,14 @@ SKIP = {'roof', 'carport', 'shed', 'construction', 'ruins', 'greenhouse'}
 HOUSE = {'house','detached','semidetached_house','terrace','residential'}
 TAGS = {'building','building:part','height','building:levels','addr:street','addr:street:en',
         'addr:housenumber','roof:shape','roof:levels','building:material','entrance'}
-# The ten Yeraz ring buildings share a ground floor and eight upper storeys.
-# The surveyed type is defined by yerazPlan and yerazHouses. Adjacent rings
-# 10790277, 151533341 and the five eastern blocks all have nine tagged levels.
-YERAZ = {16234424,16234425,1201358637}
+# Each of these three hand-built houses has at least two tagged heights.
+# Reconcile all the wings with the parent and its courtyard before assigning
+# the maximum to the parent record. The renderer uses each individual count.
+YERAZ={16234424:{579131187:10,1174149791:8},16234425:{952750298:8,1174146621:10},
+       1201358637:{822961824:8,822961827:8,952750299:9,952750300:9,1174146636:8}}
+LEVELS=ROOT/'src/yerazLevels.json'
 # Duplicate exterior ways of two tagged 9-storey relations, see yerazPlan.
 ALIAS = {1451403212:19850174,1451403214:19850175}
-# Three other Yeraz houses have a common model, but their mapped wings
-# have different levels. Keep them on the review list.
 VARDANYAN = 1518979268
 # A count belongs to a particular building. Store the address, including
 # the suffix, so a new extract cannot silently move it to a neighbour.
@@ -40,7 +40,7 @@ PROJECTS = {
     # below street level. Do not assign the residential tower's 14 floors.
     1231075952: ('Մալխասյանց փողոց', '6/1', 5, 'https://cbs-construction.am/նախագծեր/ավտոկայանատեղի/'),
 }
-CHECKED = {**{k:9 for k in ALIAS},VARDANYAN:3,**{k:d[2] for k,d in PROJECTS.items()}}
+CHECKED = {**{k:max(v.values()) for k,v in YERAZ.items()},**{k:9 for k in ALIAS},VARDANYAN:3,**{k:d[2] for k,d in PROJECTS.items()}}
 
 def xy(n):
     return [(n.lon-44.515)*85160, (40.185-n.lat)*111040]
@@ -142,9 +142,63 @@ def nearby(rows):
         if not levels:raise ValueError(f'No local examples for {k}')
         r['estimate']=max(1,round(statistics.median(levels)))
         if kind in {'garage','garages','kiosk','service','guardhouse','gazebo'}:r['estimate']=1
-        if k in YERAZ:r['estimate']=9
         r['samples']=len(levels)
         r['radius']=radius
+
+def yeraz_levels(rows,parts):
+    """Retain the existing courtyard plans, including their simplified
+    exterior walls. Only add points where mapped wings meet a wall."""
+    blocks=json.loads((ROOT/'src/yerazBlocks.json').read_text())
+    wanted={k for wings in YERAZ.values() for k in wings}
+    source={k:(sh.Polygon(ring,holes),positive(tags.get('building:levels')))
+            for k,_,tags,ring,holes,_ in parts if k in wanted}
+    c,s=math.cos(.519),math.sin(.519)
+    def local(p):
+        x,z=p[0]-737.4,p[1]+3074.4
+        return (round(208+x*c+z*s,2),round(52-x*s+z*c,2))
+    plans={}
+    for key,ids in YERAZ.items():
+        r=rows[key]
+        parent=sh.Polygon(r['ring'],r['holes'])
+        pieces=[source[k][0] for k in ids]
+        union=sh.union_all(pieces)
+        if (parent.symmetric_difference(union).area>.01 or
+                sum(p.area for p in pieces)-union.area>.01 or r['levels'] or r['height']):
+            raise ValueError(f'Incomplete or overlapping floor tags at {key}')
+        block=blocks[str(key)]
+        outer,garden=block['outer'],block.get('garden',[])
+        outline=sh.Polygon(outer,[garden] if garden else [])
+        vertices=list(map(tuple,outer+garden))
+        walls=[(i+offset,sh.LineString([a,ring[(i+1)%len(ring)]]))
+               for offset,ring in [(0,outer),(len(outer),garden)] for i,a in enumerate(ring)]
+        rings=[[local(p) for p in sh.orient_polygons(poly,exterior_cw=True).exterior.coords[:-1]] for poly in pieces]
+        lookup={p:i for i,p in enumerate(vertices)}
+        cuts=[]
+        for p,n in Counter(p for ring in rings for p in ring).items():
+            if n<2 or p in lookup:continue
+            point=sh.Point(p)
+            i,line=min(walls,key=lambda pair:pair[1].distance(point))
+            t=line.project(point,normalized=True)
+            if line.distance(point)>.25 or not 0<t<1:
+                raise ValueError(f'Review seam {p} at {key}')
+            lookup[p]=len(vertices)
+            cuts.append([i,round(t,6)])
+            vertices.append(tuple(line.interpolate(round(t,6),normalized=True).coords[0]))
+        sections=[]
+        fitted=[]
+        for k,ring in zip(ids,rings):
+            indices=[lookup[p] for p in ring if p in lookup]
+            poly=sh.Polygon([vertices[i] for i in indices])
+            if (not poly.is_valid or poly.exterior.is_ccw or
+                    poly.hausdorff_distance(sh.Polygon(ring))>.26 or source[k][1]!=ids[k]):
+                raise ValueError(f'Review wing {k}')
+            fitted.append(poly)
+            sections.append([k,int(source[k][1]),indices])
+        if (sh.union_all(fitted).symmetric_difference(outline).area>.001 or
+                abs(sum(p.area for p in fitted)-outline.area)>.001):
+            raise ValueError(f'Broken roof at {key}')
+        plans[key]=dict(cuts=cuts,sections=sections)
+    return plans
 
 def upper_floor(rows,parts):
     # No. 6, Gevorg Vardanyan Street. The two tagged parts exactly cover
@@ -284,7 +338,7 @@ def audit(folder,rows,excluded,data,port,check_views):
         group=street or label
         floors=r['levels'] or CHECKED.get(key)
         large=r['area']>=290
-        status='source floors' if r['levels'] else 'checked wings' if key==VARDANYAN else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
+        status='source floors' if r['levels'] else 'checked wings' if key==VARDANYAN or key in YERAZ else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
         if key in PROJECTS:status='checked project'
         if status=='estimate' and large and wings[key]:status='mixed wings'
         if r['levels'] and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
@@ -298,6 +352,11 @@ def audit(folder,rows,excluded,data,port,check_views):
         visible=sh.union_all(shapes)
         coverage=origin.intersection(visible).area/origin.area
         notes=[]
+        if key in YERAZ:
+            notes.append('separate heights by wing, floors reports the highest section')
+            applied={i:n for i,n,h in largest.get('sections',[])}
+            if applied!=YERAZ[key] or abs(largest['height']-max(h for i,n,h in largest['sections']))>.01:
+                problems.append(f'Stale Yeraz wings {key}')
         if key==VARDANYAN:notes.append('two-storey base with surveyed third floor')
         if key==1231075952:notes.append('parking ramp, five floors above ground and one basement. Check the extension beyond the mapped outline')
         if key==1147936319:notes.append('conflicting tower addresses and floor counts, confirm the original plan')
@@ -323,7 +382,8 @@ def audit(folder,rows,excluded,data,port,check_views):
             retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
             floors=floors,reference=PROJECTS[key][3] if key in PROJECTS else '',part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
             provisional_floors=estimate if not floors and not r['height'] else '',
-            rendered_m=' / '.join(str(round(p['height'],2)) for p in parts),
+            rendered_m=' / '.join(str(h) for h in sorted({h for _,_,h in largest['sections']})) if key in YERAZ
+                else ' / '.join(str(round(p['height'],2)) for p in parts),
             address='complete' if street and number else 'incomplete',
             entrance='mapped' if marked else 'model' if door else 'unknown',
             entrance_in_game=int(door),roof=roof or 'unknown',facade=facade,
@@ -392,14 +452,16 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 | --- | ---: | --- |
 | Tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
-| Checked from mapped wings | {pct(basis['checked wings'])} | Separate two- and three-storey volumes at Gevorg Vardanyan 6 |
+| Checked from mapped wings | {pct(basis['checked wings'])} | Gevorg Vardanyan 6 and three houses on Adonts Street |
 | Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey. The [Malkhasyants 6/1 parking structure]({PROJECTS[1231075952][3]}) has five storeys above ground and one basement |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
 
 The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) matches the ramp-bearing section of the developer’s parking plan. The plan continues beyond this outline. Keep the extent open for inspection. The game already estimated five floors. The [nearby apartment block](https://www.openstreetmap.org/way/1147936319) has a different address in the snapshot. The [tower description](https://cbs-construction.am/en/նախագծեր/malkhasyants-6-1/) cannot settle its identity. Keep its estimate open.
 
-{basis['mixed wings']} other large buildings have partial floor tags on separate wings. Their individual observations are in the part_tags column. A single average would hide those differences. Keep each open until the visible parts are reconciled. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
+The nine tagged wings at [Adonts 6/1](https://www.openstreetmap.org/relation/16234424), [4](https://www.openstreetmap.org/relation/16234425) and [4/3](https://www.openstreetmap.org/way/1201358637) cover their parents exactly after removing the courtyards. The first two houses have eight and ten storeys. The third has eight and nine. For stepped buildings the floors column gives the maximum and part_tags gives each source count. Height in metres follows the model’s storey spacing.
+
+Large buildings with incomplete wing evidence remaining in review total {basis['mixed wings']}. The tagged portions at [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378) leave about 684 m² uncovered. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 
@@ -437,11 +499,13 @@ def main():
     rows,excluded=select(data)
     nearby(rows)
     plan=inputs(rows,data[3])
+    levels=json.dumps(yeraz_levels(rows,data[3]),separators=(',',':'))+'\n'
     if args.prepare:
+        LEVELS.write_text(levels)
         PLAN.write_text(json.dumps(plan,separators=(',',':'))+'\n')
         print('Prepared',len(plan['estimates']),'fallbacks. Run npm run map before the audit.')
         return
-    if PLAN.read_text()!=json.dumps(plan,separators=(',',':'))+'\n':
+    if LEVELS.read_text()!=levels or PLAN.read_text()!=json.dumps(plan,separators=(',',':'))+'\n':
         raise ValueError('Rebuild Arabkir inputs with --prepare and run npm run map')
     audit(args.output,rows,excluded,data,args.port,args.check_views)
 

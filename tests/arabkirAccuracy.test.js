@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4483)
+  assert.equal(assumptions.size,4480)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)

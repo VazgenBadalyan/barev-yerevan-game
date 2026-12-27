@@ -2,7 +2,7 @@ import { finishProfile } from './finishedProfile.js'
 import { plotId } from './plotVisit.js'
 import { ysu, universityStop, hallBarriers } from './ysuCourt.js'
 import { curbSites, stopId } from './curbSites.js'
-import { houses, houseAt, doubled, overhead, eaves, yerazWalls, yerazTrees, chalet, sail } from './yerazPlan.js'
+import { houses, houseAt, doubled, overhead, yerazWalls, yerazTrees, chalet, sail } from './yerazPlan.js'
 import { lake as lakeRing } from './yerazGround.js'
 import { pyunik, pyunikWalls, clay, clayWalls, lawns, smallGoals } from './pyunikPlan.js'
 import { training, trainingWalls } from './academyPlan.js'
@@ -602,13 +602,17 @@ export function makeNetwork(data) {
   }
   const inYard = (ring) => ring.map(([x, z]) => yard.world(x, z))
   for (const q of houses) {
+    // Stepped houses use a fixed grade including the passage spans.
+    // A site marks an absolute wall height in contact() and rayDistance().
+    const site = q.roof
+    const h = q.roof ? q.top : q.cornice
     for (const pts of q.wings.map(inYard)) {
-      addTo(features, size, pts, 6, { type: 'block', pts, h: eaves, custom: true })
-      addTo(buildings, 32, pts, 0, { pts })
+      addTo(features, size, pts, 6, { type: 'block', pts, h: q.cornice, custom: true })
+      addTo(buildings, 32, pts, 0, { pts, h, site })
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i],
           b = pts[(i + 1) % pts.length]
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: eaves })
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site })
       }
     }
   }

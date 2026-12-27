@@ -206,3 +206,78 @@ test('ways outside the paved streets are still drawn', () => {
   assert.ok(yardLane(line([82, 96], [82, 81])) && yardLane(line([421, 25], [434, 53])))
   assert.ok(onPaving(line([140, 90], [140, 40])))
 })
+
+test('the nine surveyed Adonts wings have separate visible and solid heights', () => {
+  // Interior points, one per tagged part, well clear of the through passages.
+  const samples = [
+    [16234424, 579131187, 10, 110, 90], [16234424, 1174149791, 8, 49, 60],
+    [16234425, 952750298, 8, 310, 87], [16234425, 1174146621, 10, 380, 86],
+    [1201358637, 822961824, 8, 226, -40], [1201358637, 822961827, 8, 288, -14],
+    [1201358637, 952750299, 9, 300, -65], [1201358637, 952750300, 9, 331, -19],
+    [1201358637, 1174146636, 8, 319, -42],
+  ]
+  assert.equal(houses.filter(q => q.roof).length, 3)
+  for (const [house, part, floors, u, v] of samples) {
+    const q = ring(house)
+    const { sections, outer, garden } = q.roof
+    const s = sections.find(w => w.id === part)
+    assert.equal(s.floors, floors)
+    const b = net.blocks.find(p => p.id === house)
+    assert.equal(b.profile.floors, Math.max(...sections.map(w => w.floors)))
+    assert.equal(b.profile.estimate, 0)
+    assert.equal(b.h, Math.max(...sections.map(w => w.h)))
+    const { x, z } = yard.world(u, v)
+    const y = q.base + ({ 8: 26.89, 9: 30.01, 10: 33.13 })[floors]
+    assert.ok(net.solid(x, z, y - 0.1), 'missing wall ' + part)
+    assert.ok(!net.solid(x, z, y + 0.1), 'phantom floor ' + part)
+    // Every outside edge must belong to exactly one drawn section. The
+    // reverse of each internal edge must be present on the other roof.
+    const uses = (a, c) => sections.filter(({ ring }) =>
+      ring.some((p, i) => p === a && ring[(i + 1) % ring.length] === c)).length
+    for (const edge of [outer, garden])
+      edge.forEach((p, i) => assert.equal(uses(p, edge[(i + 1) % edge.length]), 1))
+    s.ring.forEach((p, i) => {
+      const c = s.ring[(i + 1) % s.ring.length]
+      const exterior = [outer, garden].some(r => r.some((a, j) => a === p && r[(j + 1) % r.length] === c))
+      assert.equal(uses(c, p), exterior ? 0 : 1)
+    })
+  }
+})
+
+test('stepped wings do not block a car or the camera in the Adonts passages', () => {
+  const changed = houses.filter(q => q.roof)
+  assert.equal(changed.flatMap(q => q.portals).length, 7)
+  for (const q of changed) {
+    for (const { a, b } of q.portals)
+      for (let t = 0; t <= 40; t++)
+        assert.ok(free(a[0] + (b[0] - a[0]) * t / 40, a[1] + (b[1] - a[1]) * t / 40, 1.1), q.number)
+    if (!q.garden) continue
+    const { x, z } = yard.world(q.x, q.z)
+    assert.equal(net.rayDistance({ x, z, y: q.base + 2 }, { x: 0, y: 1, z: 0 }, 45), 45)
+    assert.ok(!net.solid(x, z, q.base + 28))
+  }
+})
+
+test('camera rays clear the lower terrace but meet the raised wing along every roof step', () => {
+  let steps = 0
+  for (const q of houses.filter(q => q.roof)) {
+    for (const { ring, h } of q.roof.sections) {
+      if (h === q.cornice) continue
+      ring.forEach((a, i) => {
+        const c = ring[(i + 1) % ring.length]
+        if (!q.roof.sections.some(s => s.h < h && s.ring.some((v, j) => v === c && s.ring[(j + 1) % s.ring.length] === a))) return
+        steps++
+        const dx = c[0] - a[0], dz = c[1] - a[1], length = Math.hypot(dx, dz)
+        const u = (a[0] + c[0]) / 2, v = (a[1] + c[1]) / 2
+        const p = yard.world(u - dz / length, v + dx / length)
+        const target = yard.world(u, v)
+        const dir = { x: target.x - p.x, z: target.z - p.z, y: 0 }
+        const ray = y => net.rayDistance({ ...p, y }, dir, 2)
+        assert.ok(!net.solid(p.x, p.z, q.top + 1))
+        assert.ok(Math.abs(ray(q.top + 1) - 1) < 0.01)
+        assert.equal(ray(q.base + h + 1), 2)
+      })
+    }
+  }
+  assert.equal(steps, 8)
+})

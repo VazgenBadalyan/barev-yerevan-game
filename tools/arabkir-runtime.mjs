@@ -15,6 +15,7 @@ const records = city.blocks.filter(b=>ids.has(b.id)).map(b=>{
   const plot=plotId(b,east,south)
   const visit=!doubled.has(b.id) && !!(courtVisit(b,plot,east,south) ?? plotVisit(city,b))
   return {
+    sections:house?.roof?.sections?.map(s=>[s.id,s.floors,s.h]),
     study:p.court?.floors, id:b.id, plot, visit, height:b.h, floors:p.floors, estimate:p.estimate,
     street:p.en || p.hy, number:p.number, entrance:!!(p.pin || p.entrances?.length || house?.portals.length),
     roof:p.roof || (b.earlierRoof || b.roofSurvey ? 'survey' : ''),

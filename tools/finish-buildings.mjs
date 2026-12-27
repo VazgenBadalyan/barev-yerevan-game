@@ -1,4 +1,4 @@
-import { chalet } from '../src/yerazPlan.js'
+import { chalet, houseAt } from '../src/yerazPlan.js'
 import arabkir from './map-source/arabkir.json' with { type: 'json' }
 import innerCourtPlans from '../src/innerCourtPlans.json' with { type: 'json' }
 import earlierRoofs from '../src/earlierRoofs.json' with { type: 'json' }
@@ -286,7 +286,9 @@ export function finishBuildings(data) {
     // across Aygestan 9th Street. The small footprint alone suggested two floors.
     // Pak Shuka's tall arch spans the front hall. The rear wing stays low.
     const abovyanEnd = id === squareHospital && pts.length === 19
+    const house = checked && houseAt.get(id)
     const actual =
+      house?.roof?.sections ? Math.max(...house.roof.sections.map(s => s.h)) :
       // At 43 the street eave meets the dish just above the raised pipe.
       // Retain the mapped level count in the address data.
       id === writersId && !profile.measured && !profile.floors ? 10.66 :
