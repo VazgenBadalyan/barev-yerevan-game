@@ -42,6 +42,7 @@
       "default": "./src/activeObstacles.js"
     },
     "#city-terrain": {
+      "expanded": "./src/expandedTerrain.js",
       "regional": "./src/localTerrain.js",
       "node": "./src/surveyedTerrain.js",
       "default": "./src/localTerrain.js"

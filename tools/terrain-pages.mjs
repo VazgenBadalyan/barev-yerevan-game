@@ -1,9 +1,11 @@
+import { signedPages } from './signed-pages.mjs'
 import { writeFileSync } from 'node:fs'
 import { terrain, gorgeSample } from '../src/surveyedTerrain.js'
 
 // The backdrop uses a sparse grid. Local squares include every original
 // height, plus enough neighbours for interpolation, normals and tyre probes.
-export function terrainPages({index,files},save,write=true) {
+export function terrainPages({index,files},save,write=true,grid) {
+  if (grid) signedPages({index,files},grid)
   const overview={}
   save('river',terrain.grade)
   for (const [name,source] of Object.entries(terrain)) {
@@ -19,6 +21,7 @@ export function terrainPages({index,files},save,write=true) {
     overview[name]={...info,height,width,step,rough}
     const {side}=index
     for(const [key,entry] of Object.entries(index.squares)) {
+      if (grid && files.get(key)?.ground?.signed?.[3]) continue
       const [x,z]=key.split('_').map(Number).map(v=>v*side)
       // The base grid extends by clamping its outermost row or column.
       const clip=(v,n)=>name==='base'?Math.max(0,Math.min(n-1,v)):v

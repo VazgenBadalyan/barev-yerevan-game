@@ -1,0 +1,62 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { signedPages } from '../tools/signed-pages.mjs'
+import { extendedElevation, installTerrain, stageTerrain, signedBytes } from '../src/expandedTerrain.js'
+
+const fallback=(x,z,wheel)=>{
+  if (wheel) wheel.gradeX=wheel.grade=0
+  return 4
+}
+const height=(x,z,wheel)=>extendedElevation(x,z,wheel,fallback)
+function fixture(side,blend=false) {
+  const n=side/12, width=2*n+5, height=n+5
+  const bytes=Buffer.alloc(width*height*3)
+  for(let row=0;row<height;row++) for(let col=0;col<width;col++) {
+    const k=row*width+col
+    bytes.writeInt16LE(-1300+(col-2-n)*3+(row-2)*5,2*k)
+    bytes[2*width*height+k]=blend ? Math.min(255,Math.max(0,(col-2-n)*20)):255
+  }
+  const city={index:{side,squares:{'-1_0':{},'0_0':{}}},files:new Map()}
+  signedPages(city,{x0:-side-24,z0:-24,step:12,pad:2,width,height,bytes})
+  return [...city.files.values()].map(file=>file.ground)
+}
+for(const side of [288,576]) {
+  test('Signed terrain uses only selected pages and supports rollback at '+side+' m',()=>{
+    const [west,east]=fixture(side)
+    const stage=stageTerrain([west])
+    assert.equal(signedBytes(),0)
+    assert.equal(height(-2,0),4)
+    const remove=stage()
+    assert.equal(signedBytes(),2*(side/12+5)**2)
+    const edge=height(1,8)
+    assert.ok(edge<0)
+    const restore=stageTerrain([east])()
+    assert.equal(height(-42,0),4)
+    assert.equal(height(1,8),edge)
+    const wheel={}
+    assert.equal(height(0,0,wheel),-130)
+    assert.equal(wheel.gradeX,-3/120)
+    assert.equal(wheel.grade,-5/120)
+    assert.throws(()=>stageTerrain([east,east]))
+    assert.throws(()=>stageTerrain([{signed:[0,0,side,true,'AA==']}]))
+    assert.equal(height(0,0),-130)
+    restore()
+    assert.equal(height(42,0),4)
+    remove()
+    assert.equal(signedBytes(),0)
+    assert.equal(height(-1,0),4)
+  })
+  test('Signed terrain differentiates the blend at '+side+' m',()=>{
+    installTerrain(fixture(side,true))
+    try {
+      assert.equal(height(-2,3),4)
+      const wheel={}
+      const x=50.5,z=11.5,d=.001
+      const h=height(x,z,wheel)
+      assert.ok(h<0 && h>-130)
+      assert.ok(Math.abs((height(x-d,z)-height(x+d,z))/(2*d)-wheel.gradeX)<1e-8)
+      assert.ok(Math.abs((height(x,z-d)-height(x,z+d))/(2*d)-wheel.grade)<1e-8)
+    } finally { installTerrain([]) }
+    assert.equal(signedBytes(),0)
+  })
+}

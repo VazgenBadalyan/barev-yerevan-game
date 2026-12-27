@@ -56,3 +56,5 @@ export const gorgeSample=(j,i)=>{
 }
 export const installTerrain = () => {}
 export const stageTerrain = () => () => () => {}
+
+export const extendedElevation = null

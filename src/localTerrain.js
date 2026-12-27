@@ -50,3 +50,5 @@ export function gorgeSample(j,i) {
   const row=grade.rows?.[j]
   return row ? row[i] || 0 : background(grade,j,i)
 }
+
+export const extendedElevation = null

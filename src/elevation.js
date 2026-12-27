@@ -1,4 +1,4 @@
-import { ridge, nork, kond, northern, base, sample } from '#city-terrain'
+import { ridge, nork, kond, northern, base, sample, extendedElevation } from '#city-terrain'
 import { inCentre } from './sites.js'
 import { davtashenDeck, deckGrade } from './davtashenPlan.js'
 import { onKievyan, deckY, belowDeck } from './kievyanPlan.js'
@@ -53,6 +53,10 @@ const joinZ = northZ + northern.cell * ((northern.height ?? northern.rows.length
 // Smoothed Skadi elevation samples on a 12 m grid. Return the downhill
 // components, in metres per metre, for the four independent suspension probes.
 export function elevation(x, z, wheel) {
+  if (extendedElevation) return extendedElevation(x, z, wheel, pilotElevation)
+  return pilotElevation(x, z, wheel)
+}
+function pilotElevation(x, z, wheel) {
   if (courtBounds(x, z)) return cathedralGrade(x, z, wheel)
   if (inGorge(x, z)) return gorgeHeight(x, z, wheel)
   if (touchesKond(x, z)) return gridFloor(x, z, wheel, kond, west, north)
