@@ -246,6 +246,7 @@
   border-radius: 7px;
   width: 27px;
   height: 28px;
+  padding: 0;
   font: 800 15px/28px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   text-align: center;
 }

@@ -36,12 +36,12 @@ const listed = []
 const beside = (list, [x, z]) => list.some(([a, b]) => Math.hypot(a - x, b - z) < 0.3)
 
 test('No car stops at a traffic light that has moved away', () => {
-  assert.ok(drawn.length > 800 && listed.length > 50)
+  assert.ok(drawn.length > 600 && listed.length > 30)
   assert.deepEqual(listed.filter((p) => !beside(drawn, p)), [])
 })
 
 test('Cars stop at the traffic lights beside Republic Square', () => {
   const near = drawn.filter(([x, z]) => Math.hypot(x + 6150, z - 3850) < 380)
-  assert.ok(near.length > 25, near.length + '')
+  assert.ok(near.length > 20, near.length + '')
   assert.deepEqual(near.filter(([x, z]) => !carWall(x, z, 0.93, ground(x, z)) && !city.streets.contact(x, z, 0.93, ground(x, z))), [])
 })

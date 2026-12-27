@@ -49,3 +49,16 @@ test('People set off only when they can finish, over every carriageway', () => {
   assert.ok(walkTime([a], 12, 24 + 12 - a.offset) > 8)
   assert.equal(walkTime([a], 12, 24 + 3 - a.offset), 0)
 })
+
+test('No walk light stands on the asphalt, also not between two carriageways', () => {
+  let alone = 0
+  for (const c of crossings) for (const [k, post] of c.posts.entries()) {
+    const side = k ? 1 : -1
+    // Three metres of ground behind the kerb, otherwise it is only a gap between lanes.
+    const room = [0.6, 1.2, 1.8, 2.4].every((s) => offRoad(map, c.at(side * (c.kerbs[k] + s), 0), 0, false))
+    if (post) assert.ok(room, `${Math.round(post.x)}, ${Math.round(post.z)}`)
+    else alone++
+  }
+  assert.ok(alone > 0 && alone < crossings.length / 2)
+  assert.ok(crossings.every((c) => c.posts.some(Boolean)), 'every crossing has a light somebody can see')
+})

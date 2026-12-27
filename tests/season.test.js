@@ -187,3 +187,23 @@ for (const phone of [false, true])
       assert.equal(scene.getObjectByName('Republic Square • winter').visible, Boolean(winter.value))
     }
   })
+
+test('a summer mission borrows the season and does not lose the winter somebody chose', async () => {
+  const kept = new Map()
+  const before = globalThis.localStorage
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
+  try {
+    const season = await import('../src/season.js?borrowed')
+    const p = { x: 9e3, z: 9e3 }
+    season.changeSeason(p, 1)
+    assert.equal(season.initialSeason(), 1)
+    season.changeSeason(p, 0, false)
+    assert.equal(season.winter.value, 0)
+    assert.equal(season.initialSeason(), 1, 'after a reload it is winter again')
+    season.changeSeason(p, 1, false)
+    assert.equal(season.winter.value, 1)
+  } finally {
+    if (before === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = before
+  }
+})
