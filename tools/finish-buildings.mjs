@@ -174,7 +174,11 @@ export function finishBuildings(data) {
       fitDowntown(profile, id, c, pts) ??
       fitSouthwest(profile, id, c, pts)
     const fractionalHeight = fitReviewedStoreys(profile, id, c) ?? fitRecordedLevels(profile, id, c)
-    const checked = !profile?.floors && !profile?.measured && arabkir.checked[id]
+    // Apply a documented correction only to the exact pinned level count.
+    const original = arabkir.original[id]
+    if (original && (original !== profile?.floors || profile.measured))
+      throw Error('Review the municipal record for ' + id)
+    const checked = (original || !profile?.floors) && !profile?.measured && arabkir.checked[id]
     if (checked) {
       profile.floors = checked
       profile.estimate = 0

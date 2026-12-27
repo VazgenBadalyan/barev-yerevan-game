@@ -40,7 +40,43 @@ PROJECTS = {
     # below street level. Do not assign the residential tower's 14 floors.
     1231075952: ('Մալխասյանց փողոց', '6/1', 5, 'https://cbs-construction.am/նախագծեր/ավտոկայանատեղի/'),
 }
-CHECKED = {**{k:max(v.values()) for k,v in YERAZ.items()},**{k:9 for k in ALIAS},VARDANYAN:3,**{k:d[2] for k,d in PROJECTS.items()}}
+# The city lists storeys and stops in different columns. Use storeys.
+# Match the full street and number, including the Armenian letter suffix.
+SCHEDULE_70='https://www.yerevan.am/uploads/media/default/0002/03/e38f73afafd413f7352118eab6bf8b534e4fe077.pdf#page=70'
+SCHEDULE_76='https://www.yerevan.am/uploads/media/default/0002/17/54dbd58451be7e945ad00ba8dd2f22a3b3f9627d.pdf#page=76'
+SCHEDULES={
+    168360056:('Նիկողայոս Ադոնցի փողոց','17/4',9,SCHEDULE_76),
+    82690532:('Շահսուվարյան փողոց','8Ա',9,SCHEDULE_76),
+    168360034:('Աղբյուր Սերոբի փողոց','11/3',16,SCHEDULE_70),
+    82681408:('Գյուլբենկյան փողոց','19/1',14,SCHEDULE_70),
+    82690537:('Մամիկոնյանց փողոց','23/1',14,SCHEDULE_70),
+    48561244:('Մամիկոնյանց փողոց','47/1',14,SCHEDULE_70),
+    48561247:('Վրացական փողոց 4-րդ նրբանցք','5',14,SCHEDULE_70),
+    82681503:('Օրբելի եղբայրների փողոց','16',9,SCHEDULE_76),
+}
+# Corrections require both the schedule and independent evidence for the
+# same address. Keep the source values in the audit and the unmodified PBF.
+ORIGINAL={168360034:14,82681408:9,82690537:9,48561244:16,48561247:16,82681503:5}
+CORROBORATION={
+    168360056:'https://www.list.am/en/item/23966163',
+    82690532:'https://www.senyak.am/en/2-senyakanoc-bnakarani-vacharq-arabkirum--ql22',
+    168360034:'https://www.estate.am/2-սենյականոց-բնակարանի-վաճառք-արաբկիրում-երևան-d28389',
+    82681408:'https://www.list.am/ru/item/24252958',
+    82690537:'https://indoors.am/listing/MH071',
+    48561244:'https://www.list.am/en/item/23431569',
+    48561247:'https://www.list.am/item/995314935',
+    82681503:'https://www.list.am/en/item/24036976',
+}
+# Keep the map count if we cannot identify the same building independently.
+CONFLICTS={
+    117953332:('Կիևյան փողոց','4/4',9,SCHEDULE_76),
+    48719562:('Կոմիտասի պողոտա','40',13,SCHEDULE_76),
+}
+CHECKED = {
+    **{k:d[2] for k,d in (SCHEDULES | PROJECTS).items()},
+    **{k:max(v.values()) for k,v in YERAZ.items()},
+    **{k:9 for k in ALIAS},VARDANYAN:3,
+}
 
 def xy(n):
     return [(n.lon-44.515)*85160, (40.185-n.lat)*111040]
@@ -227,6 +263,23 @@ def inputs(rows,parts):
     ring=[round(n*10) for p in shop['ring'][:-1] for n in p]
     assert ring==[-15300,-15535,-15283,-15503,-15239,-15526,-15256,-15558]
     ring[5]-=1
+    if SCHEDULES.keys()!=CORROBORATION.keys() or not ORIGINAL.keys()<=SCHEDULES.keys():
+        raise ValueError('Check sources for every municipal correction')
+    by_address=defaultdict(list)
+    for k,r in rows.items():
+        by_address[r['tags'].get('addr:street'),r['tags'].get('addr:housenumber')].append(k)
+    for k,(street,number,floors,source) in (SCHEDULES | CONFLICTS).items():
+        r=rows[k]
+        if by_address[street,number]!=[k]:
+            raise ValueError(f'Recheck municipal address {street} {number} against {source}')
+        if k in CONFLICTS:
+            if not r['levels'] or r['levels']==floors:
+                raise ValueError(f'Review the evidence conflict for {k}')
+        elif k in ORIGINAL:
+            if r['levels']!=ORIGINAL[k] or r['height'] or r['levels']==floors:
+                raise ValueError(f'Recheck source levels for {k}')
+        elif r['levels'] or r['height'] or r['kind']!='yes':
+            raise ValueError(f'Recheck {k} before applying municipal floor count')
     for k,(street,number,floors,source) in PROJECTS.items():
         r=rows[k]
         t=r['tags']
@@ -244,7 +297,8 @@ def inputs(rows,parts):
         a=sh.Polygon(rows[alias]['ring'])
         b=sh.Polygon(rows[owner]['ring'])
         assert rows[owner]['levels']==9 and a.intersection(b).area/a.area>.95
-    return dict(timestamp=STAMP,sha256=DIGEST,shop=[1320818609,ring],checked=CHECKED,wings=upper_floor(rows,parts),
+    return dict(timestamp=STAMP,sha256=DIGEST,shop=[1320818609,ring],checked=CHECKED,original=ORIGINAL,
+                wings=upper_floor(rows,parts),
                 estimates={k:r['estimate'] for k,r in sorted(rows.items()) if r.get('estimate')})
 
 def coordinates(ring):
@@ -336,12 +390,13 @@ def audit(folder,rows,excluded,data,port,check_views):
         street=largest.get('street') or tags.get('addr:street:en') or tags.get('addr:street')
         number=largest.get('number') or tags.get('addr:housenumber','')
         group=street or label
-        floors=r['levels'] or CHECKED.get(key)
+        floors=CHECKED.get(key) or r['levels']
         large=r['area']>=290
         status='source floors' if r['levels'] else 'checked wings' if key==VARDANYAN or key in YERAZ else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
+        if key in SCHEDULES:status='checked city record'
         if key in PROJECTS:status='checked project'
         if status=='estimate' and large and wings[key]:status='mixed wings'
-        if r['levels'] and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
+        if r['levels'] and key not in ORIGINAL and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
         if key in CHECKED and any(p.get('floors')!=CHECKED[key] for p in parts):problems.append(f'Stale checked floor count {key}')
         if model=='absent':problems.append(f'Missing {key}')
         shapes=[sh.Polygon(p['points']).buffer(0) for p in parts]
@@ -352,6 +407,11 @@ def audit(folder,rows,excluded,data,port,check_views):
         visible=sh.union_all(shapes)
         coverage=origin.intersection(visible).area/origin.area
         notes=[]
+        reference=PROJECTS.get(key) or SCHEDULES.get(key) or CONFLICTS.get(key)
+        if key in CONFLICTS:
+            notes.append(f'Municipal schedule lists {reference[2]} storeys. Check entrances and identity before changing the map tag')
+        if key in ORIGINAL:notes.append(f"game correction from {r['levels']:g} to {floors} floors")
+        if key in SCHEDULES:notes.append('municipal floor column, cross-checked against an independent address listing')
         if key in YERAZ:
             notes.append('separate heights by wing, floors reports the highest section')
             applied={i:n for i,n,h in largest.get('sections',[])}
@@ -380,7 +440,9 @@ def audit(folder,rows,excluded,data,port,check_views):
             id=key,source=f"https://www.openstreetmap.org/{r['source']}/{key}",kind=r['kind'],
             area_m2=round(r['area'],2),large=int(large),model=model,pieces=len(parts),
             retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
-            floors=floors,reference=PROJECTS[key][3] if key in PROJECTS else '',part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
+            floors=floors,source_floors=r['levels'],cross_check=CORROBORATION.get(key,''),
+            reference=reference[3] if reference else '',floor_conflict=int(key in CONFLICTS),
+            part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
             provisional_floors=estimate if not floors and not r['height'] else '',
             rendered_m=' / '.join(str(h) for h in sorted({h for _,_,h in largest['sections']})) if key in YERAZ
                 else ' / '.join(str(round(p['height'],2)) for p in parts),
@@ -395,6 +457,8 @@ def audit(folder,rows,excluded,data,port,check_views):
     pending=[r for r in records if r['needs_floor_check']]
     save_csv(folder/'buildings.csv',records,records[0].keys())
     save_csv(folder/'pending.csv',pending,records[0].keys())
+    save_csv(folder/'municipal.csv',[r for r in records if r['id'] in SCHEDULES],records[0].keys())
+    save_csv(folder/'conflicts.csv',[r for r in records if r['floor_conflict']],records[0].keys())
     save_csv(folder/'exceptions.csv',[r for r in records if r['notes']],records[0].keys())
     fields=['source','id','area_m2','reason']
     save_csv(folder/'excluded.csv',[dict(zip(fields,row)) for row in excluded],fields)
@@ -404,6 +468,7 @@ def audit(folder,rows,excluded,data,port,check_views):
     for street,group in groups.items():
         summary.append(dict(street=street,buildings=len(group),nearest_only=sum(r['grouping']=='nearest road' for r in group),
             large=sum(r['large'] for r in group),pending=sum(r['needs_floor_check'] for r in group),
+            floor_conflicts=sum(r['floor_conflict'] for r in group),
             address_missing=sum(r['address']!='complete' for r in group),entrance_unknown=sum(r['entrance']=='unknown' for r in group),
             roof_unknown=sum(r['roof']=='unknown' for r in group),facade_unverified=sum(r['facade']=='unverified' for r in group),
             missing_floors=sum(not r['floors'] for r in group)))
@@ -436,7 +501,7 @@ def report(folder,summary,records,pending,excluded,problems):
     views='\n\n'.join(f'![{label}]({slug}.png)' for slug,label in [('adonts','Adonts Street'),('yeraz','Yeraz'),('komitas','Komitas Avenue'),('square','Republic Square')] if (folder/(slug+'.png')).exists())
     text=f"""# Arabkir building review
 
-**Local review only.** {len(pending):,} of {large:,} large source footprints still need a checked floor count. {len(problems)} unexplained map or tag mismatches. Keep this district in review.
+**Local review only.** {len(pending):,} of {large:,} large source footprints lack a checked floor count. Another {len(CONFLICTS)} tagged addresses disagree with city records. {len(problems)} unexplained differences between the map and the game. Keep this district in review.
 
 ## Coverage
 
@@ -444,18 +509,21 @@ The [pinned OpenStreetMap snapshot](https://www.openstreetmap.org/copyright) has
 
 The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint had missed the 18 m² threshold. The back now clears the adjacent wall. The front faces the lane.
 
-[Compare the outlines](review.html) · [All buildings](buildings.csv) · [Street totals](streets.csv) · [Floor checks](pending.csv) · [Splits, clipping and corrections](exceptions.csv) · [{len(excluded)} exclusions](excluded.csv)
+[Compare the outlines](review.html) · [All buildings](buildings.csv) · [Street totals](streets.csv) · [Floor checks](pending.csv) · [Conflicting records](conflicts.csv) · [Splits, clipping and corrections](exceptions.csv) · [{len(excluded)} exclusions](excluded.csv)
 
 ## Height evidence
 
 | Evidence | Eligible IDs | Interpretation |
 | --- | ---: | --- |
-| Tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
+| Unchanged tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
 | Checked from mapped wings | {pct(basis['checked wings'])} | Gevorg Vardanyan 6 and three houses on Adonts Street |
 | Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey. The [Malkhasyants 6/1 parking structure]({PROJECTS[1231075952][3]}) has five storeys above ground and one basement |
+| Checked against municipal schedules | {pct(basis['checked city record'])} | [Six corrections and two new counts](municipal.csv), including nine storeys each at [Adonts 17/4](https://www.list.am/en/item/23966163) and [Shahsuvaryan 8Ա](https://www.senyak.am/en/2-senyakanoc-bnakarani-vacharq-arabkirum--ql22) |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
+
+The [first municipal schedule]({SCHEDULE_70}) and [second schedule]({SCHEDULE_76}) distinguish building floors from elevator stops. Use the floor column and check every address suffix. Six changes to existing map counts have a matching independent address record. The [municipal review](municipal.csv) gives the original tag, applied count and both references for every correction. The game retains its original counts at [Kievyan 4/4 and Komitas 40](conflicts.csv) pending further evidence about the entrances and heights.
 
 The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) matches the ramp-bearing section of the developer’s parking plan. The plan continues beyond this outline. Keep the extent open for inspection. The game already estimated five floors. The [nearby apartment block](https://www.openstreetmap.org/way/1147936319) has a different address in the snapshot. The [tower description](https://cbs-construction.am/en/նախագծեր/malkhasyants-6-1/) cannot settle its identity. Keep its estimate open.
 

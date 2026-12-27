@@ -41,7 +41,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4480)
+  assert.equal(assumptions.size,4478)
   for (const {id,profile:p,curb} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -124,4 +124,34 @@ test('The Malkhasyants car park excludes its basement and the nearby tower stays
   assert.equal(tower.profile.number,'12/2')
   assert.ok(pilot.estimates[tower.id])
   assert.equal(tower.profile.floors,0)
+})
+
+test('municipal floor records apply only to the matching houses and keep the tagged neighbours', () => {
+  for (const [id, number] of [[168360056, '17/4'], [82690532, '8Ա']]) {
+    const blocks = net.blocks.filter(b => b.id === id)
+    assert.equal(blocks.length, 1)
+    const [{ profile, h }] = blocks
+    assert.equal(profile.number, number)
+    assert.equal(profile.floors, 9)
+    assert.equal(profile.estimate, 0)
+    assert.equal(h, 30.01)
+    assert.ok(!pilot.estimates[id])
+  }
+  for (const [id, floors] of [[82690517, 3], [117953332, 16], [48719562, 12]]) {
+    assert.ok(!pilot.checked[id])
+    assert.equal(net.blocks.find(b => b.id === id).profile.floors, floors)
+  }
+})
+
+test('six independently corroborated corrections retain their source counts in the audit', () => {
+  const changes = [[168360034, 14, 16], [82681408, 9, 14], [82690537, 9, 14],
+    [48561244, 16, 14], [48561247, 16, 14], [82681503, 5, 9]]
+  assert.equal(Object.keys(pilot.original).length, changes.length)
+  for (const [id, from, to] of changes) {
+    assert.equal(pilot.original[id], from)
+    const b = net.blocks.find(b => b.id === id)
+    assert.equal(b.profile.floors, to)
+    assert.equal(b.profile.estimate, 0)
+    assert.equal(b.h, +(3.24 * to + 0.85).toFixed(2))
+  }
 })
