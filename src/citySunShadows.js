@@ -1,4 +1,4 @@
-import { Box3, Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three'
+import { Box3, Frustum, Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three'
 import { CSM } from 'three/addons/csm/CSM.js'
 import { addSunShadowHistory } from './sunShadowHistory.js'
 
@@ -9,6 +9,8 @@ const updateIntervals = [72, 108]
 // For walking, for driving fast, and for the few wider views. A wider lens draws
 // more of the city into the maps, so take the smallest that holds the picture.
 const lenses = [64, 76, 90]
+// Metres around the view that the near map still holds while the camera turns slowly.
+const turnRoom = 8
 // The far map covers a little more than the picture, so it lasts while people move.
 const spare = 1.1
 
@@ -32,6 +34,8 @@ export class CitySunShadows extends CSM {
     this.previousMaps = this.lights.map(() => null)
     this.blends = this.lights.map(() => 1)
     this.setMapSizes(false)
+    // The near map is drawn on every step. Leave out what cannot shade anything in view.
+    this.lights[0].shadow.getFrustum = () => this.casters
     // The split distances are fixed. Every shader can use the same uniforms
     // without a registry that keeps streamed materials and their textures alive.
     this.uniforms = {
@@ -95,12 +99,13 @@ export class CitySunShadows extends CSM {
     }))
   }
 
-  positionLight(index, light) {
+  positionLight(index, light, view) {
     const { near, far } = this.frustums[index].vertices
     this.bounds.makeEmpty()
     for (const corners of [near, far]) {
       for (const corner of corners) this.bounds.expandByPoint(this.corner.copy(corner).applyMatrix4(this.viewToLight))
     }
+    if (index === 0) this.findCasters(view)
     this.bounds.getCenter(light.position)
     // Keep a continuous light space origin. Snapping a rotating grid can
     // move a shadow edge backwards even when the sun only moves forward.
@@ -164,10 +169,39 @@ export class CitySunShadows extends CSM {
         this.blends[index] = 1
       }
       history.lastCapture = now
-      this.positionLight(index, light)
+      this.positionLight(index, light, view)
     }
   }
 
+  // The map is a square that holds the view from any side, so much of it is out of sight.
+  // Seen from the sun, only what stands over the view itself throws a shadow into it.
+  findCasters(view) {
+    const [across, along, sun] = this.axes
+    sun.setFromMatrixColumn(this.lightToWorld, 2)
+    // A box that turns with the view holds it closely.
+    across.setFromMatrixColumn(view.matrixWorld, 0).addScaledVector(sun, -across.dot(sun))
+    if (across.lengthSq() < 0.01) across.setFromMatrixColumn(this.lightToWorld, 0)
+    across.normalize()
+    along.crossVectors(sun, across)
+    const { near, far } = this.frustums[0].vertices
+    for (const [i, axis] of this.axes.entries()) {
+      let low = Infinity, high = -Infinity
+      for (const corners of [near, far])
+        for (const corner of corners) {
+          const at = this.corner.copy(corner).applyMatrix4(view.matrixWorld).dot(axis)
+          low = Math.min(low, at)
+          high = Math.max(high, at)
+        }
+      const [under, over] = this.casters.planes.slice(i * 2, i * 2 + 2)
+      under.normal.copy(axis)
+      under.constant = turnRoom - low
+      over.normal.copy(axis).negate()
+      over.constant = high + (axis === sun ? this.lightMargin : turnRoom)
+    }
+  }
+
+  casters = new Frustum()
+  axes = [new Vector3(), new Vector3(), new Vector3()]
   origin = new Vector3()
   up = new Vector3(0, 1, 0)
   lightToWorld = new Matrix4()

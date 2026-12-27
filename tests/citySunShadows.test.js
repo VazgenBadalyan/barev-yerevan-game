@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PerspectiveCamera, Scene, ShaderLib, Vector3, WebGLRenderTarget } from 'three'
+import { PerspectiveCamera, Scene, ShaderLib, Sphere, Vector3, WebGLRenderTarget } from 'three'
 import { CitySunShadows } from '../src/citySunShadows.js'
 
 test('City sun shadow cameras track subtexel movement and have current world matrices', () => {
@@ -128,6 +128,39 @@ test('A slow walk counts as moving, so nobody walks through their own old shadow
   // 1.5 metres a second at 60 pictures a second.
   for (let frame = 0; frame < 30; frame++) assert.ok(step(frame, 0.025), `picture ${frame}`)
   assert.equal(step(30, 0), false)
+})
+
+test('The near map leaves out what cannot shade the view, and nothing else', () => {
+  const view = new PerspectiveCamera(54, 1.6, 0.065, 1700)
+  const shadows = new CitySunShadows(view, new Scene())
+  const drawn = (x, y, z) => shadows.lights[0].shadow.getFrustum().intersectsSphere(new Sphere(new Vector3(x, y, z), 0.3))
+  // A point you see, and something between it and the sun.
+  const shades = (x, y, depth, height) => {
+    const half = Math.tan((view.fov * Math.PI) / 360) * depth
+    const p = view.localToWorld(new Vector3(x * half * view.aspect, y * half, -depth)).addScaledVector(shadows.lightDirection, -height)
+    return drawn(p.x, p.y, p.z)
+  }
+  let left = 0
+  for (const sun of [[-0.3, -0.85, -0.42], [0.95, -0.12, 0.2], [0, -1, 0.001], [-0.6, -0.3, 0.7]])
+    for (let turn = 0; turn < 6; turn += 0.7) {
+      shadows.lightDirection.set(...sun).normalize()
+      view.position.set(-6157, 1.7, 3774)
+      view.rotation.set(-0.1, turn, 0, 'YXZ')
+      view.updateMatrixWorld()
+      shadows.lastView = null
+      shadows.prepare(view, turn * 1e5, 1)
+      // The map is still in use while the camera turns a little.
+      for (const more of [0, 0.12, -0.12]) {
+        view.rotation.y = turn + more
+        view.updateMatrixWorld()
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const depth of [0.5, 15, 43]) for (const height of [0, 5, 60]) assert.ok(shades(x, y, depth, height), [sun, turn, more, x, y, depth, height].join(' '))
+      }
+      view.rotation.y = turn
+      view.updateMatrixWorld()
+      const behind = view.localToWorld(new Vector3(0, 0, 48))
+      if (!drawn(behind.x, behind.y, behind.z)) left++
+    }
+  assert.ok(left > 18, `${left} of 36`)
 })
 
 test('Wider views get a wider lens and do not flicker back at its edge', () => {
