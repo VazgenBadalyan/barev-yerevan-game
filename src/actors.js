@@ -829,6 +829,9 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     wheels,
     pos: group.position,
     detail(distanceSquared, smooth = false, player = null) {
+      // The lights bring them in bunches, and up close each is heavy. Their plain
+      // models hold up well, so the full ones wait until about 16 m, 13 on a phone.
+      if (local && !local.bus) distanceSquared *= phone ? 2.4 : 1.6
       if(service && !marked){
         marked=serviceBody(service,paint,axles,wheels,brake,headlamps)
         if(custom){
