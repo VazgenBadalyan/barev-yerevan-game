@@ -911,6 +911,8 @@ export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = t
   let inst = plant(model, h)
   if (type === 0 && model !== small) {
     const near = inst
+    // tools/car-walls.js knows by this name that a hidden trunk still stops a car.
+    near.traverse((o) => { if (o.isMesh) o.name += '_lod0' })
     inst = new T.LOD().addLevel(near, 0).addLevel(plant(small, h), planeNear, 0.08)
   }
   inst.position.set(x, y, z)
