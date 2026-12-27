@@ -26,6 +26,7 @@ export function parkingGuy({ vehicle, player, money, began, score, cars = olderC
   panel.innerHTML = `
     <div class="card"><b></b><span></span><i><em></em></i></div>
     <div class="score"><b></b><span></span></div>
+    <button class="quit">Leave<kbd>Esc</kbd></button>
     <p class="talk" hidden></p>
     <div class="hands">
       <button data-hand="left"><b>◀</b>Left<kbd>A</kbd></button>
@@ -36,6 +37,7 @@ export function parkingGuy({ vehicle, player, money, began, score, cars = olderC
     <div class="end" hidden></div>`
   document.body.append(panel)
   const q = (s) => panel.querySelector(s)
+  q('.quit').onclick = stop
   for (const b of panel.querySelectorAll('[data-hand]')) {
     const hand = b.dataset.hand
     b.onpointerdown = (e) => {
@@ -170,7 +172,7 @@ export function parkingGuy({ vehicle, player, money, began, score, cars = olderC
     down.clear()
     panel.hidden = false
     q('.end').hidden = true
-    q('.hands').hidden = q('.card').hidden = false
+    q('.hands').hidden = q('.card').hidden = q('.quit').hidden = false
     document.body.classList.add('parking')
     bring()
   }
@@ -192,7 +194,7 @@ export function parkingGuy({ vehicle, player, money, began, score, cars = olderC
     // Three stars take the whole row.
     const rank = all ? Math.max(1, Math.min(all === spaces ? 3 : 2, Math.round(stars / spaces))) : 0
     if (rank) score?.(rank)
-    q('.hands').hidden = q('.card').hidden = q('.talk').hidden = true
+    q('.hands').hidden = q('.card').hidden = q('.talk').hidden = q('.quit').hidden = true
     const title = scratches === 0 && all === spaces ? 'Not a scratch. Legend!' : all === spaces ? 'Full house' : all ? 'The row has gaps' : 'They all went home'
     q('.end').hidden = false
     q('.end').innerHTML = `<h2></h2><p class="stars"></p><p class="sum"></p><button data-do="again">Again<kbd>R</kbd></button><button data-do="leave">Leave<kbd>Esc</kbd></button>`
