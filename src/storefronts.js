@@ -4,7 +4,9 @@ import { streetSigns, streetExtras, archedDress } from './shopPlan.js'
 import { paintInteriors, shopColor, drawShop } from './dailyShops.js'
 import { elevation } from './elevation.js'
 import * as T from 'three'
-import { paintNow, std, textures } from './engine.js'
+import { paintNow, phone, std, textures } from './engine.js'
+import { roomFront, shopRooms, signBox } from './shopRooms.js'
+import { venue } from './diningRooms.js'
 import { east, south, streets, size } from './streets.js'
 // One atlas and one batch per street tile. Passing shops are scenery, while
 // the larger terraces with tables and menus are built separately.
@@ -111,7 +113,7 @@ export function shopBatches() {
       if (!byTile.has(key)) byTile.set(key, [])
       byTile
         .get(key)
-        .push({ x, z, nx, nz, w, d, kind, u, v, accent, seed, role, node, dress: archedDress(id, name) })
+        .push({ x, z, nx, nz, w, d, kind, u, v, accent, seed, role, node, dress: archedDress(id, name), name })
     })
   })
   const material = std(0xffffff, {
@@ -122,14 +124,18 @@ export function shopBatches() {
     emissiveMap: labels,
     emissive: 0x45362c,
   })
+  shopRooms(material, new T.Vector4(1323 / width, 1 - 413 / height, 142 / width, 48 / height), phone)
   return (i, j, group) => {
     const shops = byTile.get(i * 2000 + j)
     if (!shops) return
     const position = [],
       uv = [],
       color = [],
+      room = [],
       rgb = new T.Color()
-    for (const { x, z, nx, nz, w, d, kind, u, v, accent, seed, role, node, dress } of shops) {
+    // Set while a shop lays the glass of its room.
+    let view = null
+    for (const { x, z, nx, nz, w, d, kind, u, v, accent, seed, role, node, dress, name } of shops) {
       function face(
         l,
         r,
@@ -158,6 +164,8 @@ export function shopBatches() {
           )
           uv.push((pix + (right ? sw : 0)) / width, 1 - (row + (high ? 0 : sh)) / height)
           color.push(rgb.r, rgb.g, rgb.b)
+          if (view) room.push(a, high ? h : y, w / 2, view)
+          else room.push(0, 0, 0, 0)
         }
       }
       if (node === 10781766406) {
@@ -185,15 +193,24 @@ export function shopBatches() {
           )
         continue
       }
-      if (role) {
+      const place = w < 3.4 ? -1 : venue(kind, name, role)
+      if (role && place < 0) {
         drawShop(face, role, w, u, v, accent, seed, node)
         continue
       }
       const half = w * 0.5
       const joinery = seed % 3 === 0 ? '#815739' : seed % 4 === 2 ? '#d4c2a6' : '#282929'
       const brass = seed % 2 ? '#c7a778' : '#dbd4c7'
-      face(-half, half, -0.12, 3.24, 0.068, joinery)
-      const bays = w > 7 ? 3 : 2
+      const rooms = place >= 0
+      if (rooms) {
+        const pane = (l, r, y, h, offset, code) => {
+          view = code
+          face(l, r, y, h, offset, accent)
+          view = null
+        }
+        roomFront({ face, pane }, w, seed, { joinery, brass, accent, kind: place })
+      } else face(-half, half, -0.12, 3.24, 0.068, joinery)
+      const bays = rooms ? 0 : w > 7 ? 3 : 2
       for (let b = 0; b < bays; b++) {
         const left = -half + (w * b) / bays,
           right = left + w / bays,
@@ -213,15 +230,18 @@ export function shopBatches() {
           face(left + 0.083, right - 0.081, 0.118, 0.41, 0.133, joinery)
         }
       }
-      face(-half, half, 2.55, 3.211, 0.167, accent)
       const span = Math.min(w - 0.17, 4.75) / 2
-      face(-span, span, 2.55, 3.19, 0.183, '#ffffff', u + 2, v + 2, 188, 28)
-      face(-half, half, 3.18, 3.225, 0.204, brass)
-      face(-half, half, 2.526, 2.563, 0.196, brass)
+      if (rooms) face(-span, span, 2.565, 3.178, signBox, '#ffffff', u + 2, v + 2, 188, 28)
+      else {
+        face(-half, half, 2.55, 3.211, 0.167, accent)
+        face(-span, span, 2.55, 3.19, 0.183, '#ffffff', u + 2, v + 2, 188, 28)
+        face(-half, half, 3.18, 3.225, 0.204, brass)
+        face(-half, half, 2.526, 2.563, 0.196, brass)
+      }
       function blade(x, lo, hi, start, end, tint, pix = 3042, row = 3, sw = 1, sh = 1) {
         face(x, x, lo, hi, start, tint, pix, row, sw, sh, start, end)
       }
-      for (const x of [-half, half]) blade(x, 2.55, 3.21, 0, 0.17, accent)
+      if (!rooms) for (const x of [-half, half]) blade(x, 2.55, 3.21, 0, 0.17, accent)
       if (d > 0.71 && (kind <= 14 || seed % 5 === 1)) {
         const stripes = seed % 3 === 2,
           n = stripes ? Math.floor(w / 0.38) * 2 + 1 : 1
@@ -264,6 +284,7 @@ export function shopBatches() {
       ['position', position, 3],
       ['uv', uv, 2],
       ['color', color, 3],
+      ...(room.some(Boolean) ? [['room', room, 4]] : []),
     ])
       geo.setAttribute(name, new T.Float32BufferAttribute(a, n))
     geo.computeVertexNormals()

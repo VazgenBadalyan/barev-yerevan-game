@@ -5,6 +5,7 @@ import { evening } from './squareShow.js'
 import * as T from 'three'
 import { PI, box, cyl, decal, mesh, std, textures, phone } from './engine.js'
 import { smallNumbers, handOver } from './smallNumbers.js'
+import { addPanes, takePanes } from './windowRooms.js'
 import { angle, cityPoint } from './republicPlan.js'
 
 // Stone, limestone, four relief bands, and six panes of glazing. Keep each
@@ -237,7 +238,9 @@ export class Stone {
   finish(name) {
     const geo = new T.BufferGeometry()
     const b = this.writer ?? this
-    const count = this.vertexCount
+    // Shop windows leave the wall and get a room behind them.
+    const { panes, count } = takePanes(b, this.vertexCount, this.indexed ? 4 : 6)
+    if (this.writer) b.count = count
     for (const [key, data, n] of [
       ['position', b.pos, 3],
       ['uv', b.tex, 2],
@@ -256,6 +259,7 @@ export class Stone {
     if (phone) handOver(smallNumbers(geo))
     const part = mesh(geo, this.map, 0, 0, 0, true)
     part.name = name
+    addPanes(part, panes, phone)
     return part
   }
 }
