@@ -1394,7 +1394,7 @@ export function homes(group, trim) {
               }
             }
           }
-          if (stony && !retail && id % 7 > 2 && bay - pane > 0.68) stoneFrame(f, x, lo - 0.114, hi + 0.126, pane + 0.23, cut)
+          if (stony && !retail && id % 7 > 2 && bay - pane > 0.68) stoneFrame(f, x, lo - 0.114, hi + 0.126, pane + 0.23, cut, floors > 5)
           if (!side && j > 0) f.panel(x, lo, hi, 0.034, pane, 0xbac2c8, 6 + (seed % 6), 0.84)
           else {
             f.panel(x, lo - 0.114, hi + 0.126, 0.026, pane + 0.23, 0x50493f, 21)

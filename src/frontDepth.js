@@ -55,9 +55,10 @@ export function frontDepth(add, { w, top, ground, foot, rise, floors, step, clea
 }
 
 // A flat stone frame around a window: four strips that meet the dark border
-// without lying over it, so nothing flickers from afar.
-export function stoneFrame(f, x, lo, hi, w, tone, wide = 0.18) {
-  for (const s of [-1, 1]) f.panel(x + s * (w + wide) * 0.5, lo, hi, 0.032, wide, tone, 21)
+// without lying over it, so nothing flickers from afar. A plain one has only the
+// lintel and the sill, as on blocks with hundreds of windows.
+export function stoneFrame(f, x, lo, hi, w, tone, plain = false, wide = 0.18) {
+  if (!plain) for (const s of [-1, 1]) f.panel(x + s * (w + wide) * 0.5, lo, hi, 0.032, wide, tone, 21)
   f.panel(x, hi, hi + 0.24, 0.032, w + wide * 2, tone, 21)
   f.panel(x, lo - 0.17, lo, 0.032, w + wide * 2, tone, 21)
 }

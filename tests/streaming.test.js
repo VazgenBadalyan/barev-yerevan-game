@@ -201,12 +201,12 @@ test('far blocks leave room for a few frames, but never wait long', () => {
   assert.equal(blockRest(0, 900), 1060)
 })
 
-test('the nearest four plane trees get detailed branches across both planting IDs', () => {
+test('the nearest two plane trees get detailed branches across both planting IDs', () => {
   const points = [1, 3, 1, 0, 4, 2, 1, 0, 1].map((kind, d) => [d, 0, 10, kind, d, { id: d }])
   selectPlaneDetail(points)
-  assert.deepEqual(points.map(p => p[3]), [0, 3, 0, 0, 4, 2, 0, 1, 1])
+  assert.deepEqual(points.map(p => p[3]), [0, 3, 0, 1, 4, 2, 1, 1, 1])
   points.reverse()
   selectPlaneDetail(points)
-  assert.deepEqual(points.map(p => p[3]), [0, 0, 0, 2, 4, 0, 1, 3, 1])
+  assert.deepEqual(points.map(p => p[3]), [0, 0, 1, 2, 4, 1, 1, 3, 1])
   for (const p of points) assert.equal(p[0], p[5].id)
 })

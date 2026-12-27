@@ -10,7 +10,7 @@ import { winter } from './season.js'
 // The painted tile decides: trees in grass or open soil have no bed, and a bed
 // that reaches a lawn or the road ends there.
 const range = { full: 110, compact: 60 }
-const sides = 24
+const sides = 16
 const edge = 0.1
 
 // The roots spread to 3.6% of the height in the widest of the tree models.
