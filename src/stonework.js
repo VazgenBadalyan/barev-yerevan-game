@@ -6,7 +6,7 @@ import * as T from 'three'
 import { PI, box, cyl, decal, mesh, std, textures, phone } from './engine.js'
 import { smallNumbers, handOver } from './smallNumbers.js'
 import { addPanes, takePanes } from './windowRooms.js'
-import { footOf, topOf, wallGLSL } from './wallStone.js'
+import { footOf, topOf, wallGLSL, wallOwnGLSL, wallUniforms } from './wallStone.js'
 import { angle, cityPoint } from './republicPlan.js'
 
 // Stone, limestone, four relief bands, and six panes of glazing. Keep each
@@ -24,13 +24,14 @@ export function masonry() {
   })
   material.onBeforeCompile = (s) => {
     s.uniforms.dusk = evening
+    Object.assign(s.uniforms, wallUniforms)
     s.uniforms.kondStone = { value: oldMasonry() }
     s.uniforms.retail = { value: textures.shops }
     s.vertexShader =
-      'varying vec3 civic; attribute float patchID; varying float surfaceType; flat varying vec3 wallTint;\n' +
+      'varying vec3 civic; attribute float patchID; varying float surfaceType; flat varying vec3 wallTint;\n' + wallOwnGLSL +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nsurfaceType=patchID;civic=position;wallTint=color.rgb;',
+        '#include <begin_vertex>\nsurfaceType=patchID;civic=position;wallTint=color.rgb;wallOwn=wallMason(color.rgb);',
       )
     s.fragmentShader =
       'uniform sampler2D kondStone, retail; uniform float dusk; varying vec3 civic; varying float surfaceType;\n' +
