@@ -30,10 +30,10 @@ export const furGLSL = /* glsl */ `
   // legs. Cats have their own bands (animalStripes.js).
   float brindle(vec3 at,float big,float small,float lock,float grain){
     float leg=smoothstep(.60,.48,at.y/beast6.w);
-    vec3 bent=at+vec3(0.,(big-.5)*.05,(big-.5)*.07+abs(at.y-.8*beast6.w)*.25);
-    float body=beastCloud(bent*vec3(15.,15.,112.)+7.), low=beastCloud(bent*vec3(24.,96.,24.)+3.);
-    float streak=mix(body,low,leg)+(lock-.5)*.34+(small-.5)*.50;
-    return mix(smoothstep(.42,.74,streak),.40,smoothstep(.25,.6,grain*56.));
+    vec3 bent=at+vec3(0.,(big-.5)*.05,(big-.5)*.05+abs(at.y-.8*beast6.w)*.25);
+    float body=beastCloud(bent*vec3(13.,13.,190.)+7.), low=beastCloud(bent*vec3(26.,150.,26.)+3.);
+    float streak=mix(body,low,leg)+(lock-.5)*.46+(small-.5)*.62;
+    return mix(smoothstep(.36,.86,streak),.42,smoothstep(.25,.6,grain*95.));
   }
   vec3 furTone(vec3 at,vec3 flow,vec4 zone,float along,float longFur,float away,float facing,out float height){
     float own=beast5.x*61.;

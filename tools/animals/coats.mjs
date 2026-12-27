@@ -26,7 +26,7 @@ export function looksOf(body, { coat, pattern, ears, tail }, dice) {
     const [dark, white] = light(back) > light(side) ? [side, back] : [back, side]
     Object.assign(look, { base: dark, patch: white, white: light(belly) > 0.6 ? belly : white, patches: 0.44, whites: 0.56, pale: 0 })
   }
-  if (pattern === 'brindle') Object.assign(look, { dark: shade(back, 0.55), stripes: 0.7, saddle: 0.3, mask: 0.36, pale: 0.35 })
+  if (pattern === 'brindle') Object.assign(look, { base: mixed(back, side, 0.45), dark: shade(back, 0.5), stripes: 0.62, saddle: 0.3, mask: 0.36, pale: 0.22 })
   if (pattern === 'spots') Object.assign(look, { base: back, dark: side, patches: 0.36, mask: 0.55, whites: 0.3 })
   return { look, ears: earsAs[ears], tail: tailAs[tail] }
 }
