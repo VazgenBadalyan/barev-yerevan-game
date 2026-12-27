@@ -109,7 +109,11 @@ Run `uv run tools/arabkir.py --output work/kentron/arabkir-report` with the pinn
 
 Start a checked change with the source ID, street, house number including any suffix and the permitted reference. Preserve mixed floors by wing and keep partial evidence in the queue. For a new checked project, update the matching record in `tools/arabkir.py`, run the script with `--prepare`, then `npm run map`, the audit and `npm test`. Inspect the changes to the prepared map and the source estimates. The pinned extract, local observations and imagery stay out of the game package. The separate compiled data for attribution stays available.
 
-The current audit counts 6,401 source IDs. It explains 46 split outlines, three suppressed overlaps, two hand-built roadside models and the small Gyulbenkyan shop that fell below 18 m² on rounding. The checked changes include the separate roof heights at Gevorg Vardanyan 6 and [the developer’s floor count for Malkhasyants 4](https://cbs-construction.am/նախագծեր/մալխասյանց-4/). The [garage plan at Malkhasyants 6/1](https://cbs-construction.am/նախագծեր/ավտոկայանատեղի/) confirms five levels above ground. It extends beyond the mapped ramp section. Check the full extent and the neighbouring tower separately. Of 1,825 large footprints, 779 still need checked floor counts. Visual estimates cannot count toward completion.
+The current audit counts 6,401 source IDs. It explains 46 split outlines, three suppressed overlaps, two hand-built roadside models and the small Gyulbenkyan shop that fell below 18 m² on rounding. The checked changes include the separate roof heights at Gevorg Vardanyan 6 and [the developer’s floor count for Malkhasyants 4](https://cbs-construction.am/նախագծեր/մալխասյանց-4/). The [garage plan at Malkhasyants 6/1](https://cbs-construction.am/նախագծեր/ավտոկայանատեղի/) confirms five levels above ground. It extends beyond the mapped ramp section. Check the full extent and the neighbouring tower separately. Of 1,825 large footprints, 774 still need checked floor counts. Two additional addresses have conflicting evidence. Visual estimates cannot count toward completion.
+
+For [Adonts 6/1](https://www.openstreetmap.org/relation/16234424), [4](https://www.openstreetmap.org/relation/16234425) and [4/3](https://www.openstreetmap.org/way/1201358637), the compiler checks that nine mapped parts cover the three parents exactly, excluding courtyards. It fits the shared edges to the existing plans and writes `src/yerazLevels.json`. The street floor and the seven passage cutouts keep their original plans. The façades, roof planes and eight height transitions use the individual counts. Run `node --test tests/yeraz.test.js tests/arabkirAccuracy.test.js` for the levels, ray and clearance checks.
+
+The [first municipal schedule](https://www.yerevan.am/uploads/media/default/0002/03/e38f73afafd413f7352118eab6bf8b534e4fe077.pdf#page=70) and [second schedule](https://www.yerevan.am/uploads/media/default/0002/17/54dbd58451be7e945ad00ba8dd2f22a3b3f9627d.pdf#page=76) list building floors separately from the number of elevator stops. The compiler checks each complete address and its original tag against the snapshot. The local `municipal.csv` records both sources and the original and applied counts for six corrections and two newly verified buildings. Keep the map values for the two unresolved addresses in `conflicts.csv`. Select Conflicting floor counts to see these two addresses. Select Mixed storeys to compare the Adonts wings and their floor labels against the source outline.
 
 The local review and CSV files offer Yandex Maps links for orientation. All coordinates come from inside the pinned OpenStreetMap outlines, excluding courtyards. A location link cannot verify a floor count. Use a separate permitted project record, survey or matching tag. The audit and game make no Yandex requests.
 
@@ -127,6 +131,8 @@ The pilot starts at `26adbd9`. The comparison paving revision is `14895fd`. Run 
 | Driving | `8cf8dbe` | None. Combined tests also caught a shop lookup used by both renderers |
 | Travel | `510baf2` | None |
 | Arabkir pilot | `304bef7` | None. Checked sub-decimetre junctions and roadside signs on the combined map |
+| Adonts wings | `4f8d601` | None |
+| Municipal corrections | `c272e77` | None. Rebuilt and tested the combined map at `cdc1d4b` |
 
 Before any release, finish the building checks and test ten round trips on a physical iPhone. Emulation leaves both device memory pressure and Safari reloads unverified. A later release needs separate approval and monitoring of the iPhone crash share before work advances to another district.
 
@@ -216,3 +222,55 @@ The updated local game completed 20 desktop and 40 touch round trips between the
 All 120 arrivals kept a working WebGL context and stayed under the raw cache limits. The active square count and site count at each end held steady. Desktop scene object and texture totals were flat after warm-up. On touch the final increase of 18 objects comprised two groups, 14 bones, one mesh and one skinned mesh. This is consistent with the game creating a pedestrian model on first sight. The object and texture counts at each endpoint were constant for the final 20 touch round trips. The heap did not show sustained growth across those trips.
 
 Renderer geometry counts still varied. Desktop Adonts went from 517 on trip 11 to 527 on trip 20 despite constant scene geometry bytes. Renderer counts alone cannot distinguish a newly drawn resource from one retained after disposal. The test does not establish that all previously visited landmarks release their GPU resources. Keep this under review and repeat the physical iPhone trial before release.
+
+### Following individual geometries
+
+At `b292f79` a separate development run recorded geometry IDs when Three.js first drew and released them. It also took a set of IDs from the scene at each arrival, without holding references to the objects. The tracked count matched the renderer at all 144 arrivals. No WebGL context was lost. The first ten round trips set a reference for each endpoint.
+
+| Route end | Return trips | Geometries registered at trip 10 → last | Already in scene at trip 10, first drawn later | Net change from other IDs |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop · Adonts | 32 | 519 → 539 | 19 | +1 |
+| Desktop · Square | 32 | 533 → 554 | 16 | +5 |
+| Touch · Adonts | 40 | 485 → 493 | 5 | +3 |
+| Touch · Square | 40 | 508 → 513 | 3 | +2 |
+
+From trip 10 on, each endpoint had the same 23 renderer geometries outside the scene, with identical IDs and attribute buffer totals of 987,292 bytes on desktop and 103,744 on touch. The largest increase came from drawing objects already present at warm-up. Releases and replacements also changed the totals. This rules out a growing set of detached geometries during the sampled returns. It leaves texture lifetimes, actual driver allocation and other routes open. This diagnostic preceded the Adonts roof and municipal corrections.
+
+### Arabkir building corrections
+
+In five new loading runs per device at `c272e77`, retained street data on the driving course peaked at a median of 34.484 MiB on desktop (34.481–34.485) and 33.999 MiB on touch (33.998–34.034). The paving comparison peaked at 35.335 MiB in one run. The largest individual loading step across the ten pilot runs took 59.93 ms. These are loading times in Node. They do not measure display frames.
+
+Five independent processes per start retained medians of 22.114 MiB at the Square, 11.606 at Adonts, 9.285 at Yeraz and 13.783 at Komitas. Compared with the earlier pilot, the two Yeraz starts added about 0.022 MiB each after adding the stepped building sections and their camera walls. Imports measured another 9.918 MiB, up about 0.04 MiB. The 40 MiB limit includes the shared route graph and excludes imports.
+
+### Packaged starts after the building corrections
+
+At `c272e77` the local Vite preview completed 40 Sharp starts with a fresh browser context each time. The four places drew only the intended district’s detailed building pages. Only the Square loaded central landmarks. No WebGL context was lost. The table reports medians with the full range over five starts. Peak and settled figures are process-tree RSS, which counts some shared memory more than once. Map bytes use the browser’s response sizes.
+
+| Start | To control, ms | Peak MiB | Settled MiB | Heap MiB | Map bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop · Square | 2128 (2081–2582) | 3032 (2583–3046) | 3032 (2389–3046) | 468 (446–477) | 984,942 |
+| Desktop · Adonts | 1680 (1559–2330) | 2691 (2081–2711) | 2677 (1787–2711) | 231 (229–235) | 508,767 |
+| Desktop · Yeraz | 1613 (1540–1917) | 2683 (2222–2714) | 2673 (2154–2714) | 231 (227–232) | 483,986 |
+| Desktop · Komitas | 1541 (1473–1664) | 2671 (2297–2697) | 2659 (2060–2691) | 211 (209–214) | 604,854 |
+| Touch · Square | 2088 (2029–2213) | 2928 (2886–2972) | 2928 (2886–2972) | 291 (277–316) | 984,942 |
+| Touch · Adonts | 1671 (1603–1712) | 2646 (2638–2657) | 2646 (2638–2650) | 186 (183–188) | 508,767 |
+| Touch · Yeraz | 1695 (1607–1761) | 2615 (2607–2638) | 2615 (2607–2638) | 187 (186–189) | 483,986 |
+| Touch · Komitas | 1577 (1553–1633) | 2609 (2603–2612) | 2609 (2603–2612) | 231 (230–236) | 604,854 |
+
+The original and current games both have measurements at the Square and Adonts. On desktop, median time to control fell from 3.03 to 2.13 seconds at the Square and from 2.91 to 1.68 seconds at Adonts. On touch, those times fell from 2.65 to 2.09 seconds and from 2.54 to 1.67 seconds. Median and highest process-tree peaks at all four of these comparisons were lower than the original. The earlier streaming pilot was faster at the median on all eight starts. The largest relative difference was on touch at Yeraz, up 5.5% from 1,607 to 1,695 ms.
+
+#### Additional Yeraz timing checks
+
+A separate test used each of the six possible orders for three fresh Vite builds. Each revision occupied each position twice. The original five-run results above remain the comparison for the plan.
+
+| Revision | Six starts, median and range in ms | Peak process RSS, median MiB | Settled heap, median MiB |
+| --- | ---: | ---: | ---: |
+| First pilot `9c3b2d6` | 1,664 (1,605–2,103) | 2,626 | 185.9 |
+| Before the building changes `b292f79` | 1,737 (1,587–2,065) | 2,585 | 186.5 |
+| Updated game `c272e77` | 1,860 (1,635–2,046) | 2,580 | 184.9 |
+
+All three made 45 map requests, with 74 additional bytes for the updated map. The median of the six within-round time differences was +49.5 ms against the first pilot and +24 ms against the build before the building changes. The updated build took 258 ms longer than its immediate predecessor in one round and 133 ms longer in another. Keep the variation visible when evaluating later builds.
+
+For a second diagnostic, twelve starts alternated the two most recent builds using timing marks only in disposable copies. Only Adonts 6 and 6/1 were built before the game hid its loading screen. Of these, only 6/1 changed. Its construction took 5–8 ms before and 6–7 ms after, with medians of 6 and 6.5 ms. The street network took 15–19 ms in the updated build. The largest variations were in the initial file phase (434–616 ms), the interval between graphics readiness and hiding the loading screen (378–564 ms), and the time before the test recorded that change (158–240 ms). The timing marks measure the game’s own reveal separately from the test observation. They do not measure the first touch.
+
+The updated game hid the loading screen in a median of 1,707 ms against 1,816 ms before the changes in that diagnostic. The direction reversed between the two trials, so the timing difference is inconclusive. The measured construction cost of 6/1 does not explain the longer starts. Keep the slower samples in the record and verify on the physical phone.
