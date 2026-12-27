@@ -378,13 +378,17 @@ export function hero() {
       root.position.y -= root.scale.y * (tall - soleReach())
     }
     if (tuck > 0) {
-      const tall = soleReach(), bend = Math.acos(1 - tuck / root.scale.y / 0.775)
-      for (const l of [10, 13]) {
-        bones[l].rotateX(-bend)
-        bones[l + 1].rotateX(2 * bend)
-        bones[l + 2].rotateX(-bend)
+      // The hips stay where they were, and the knees bend as far as that needs.
+      root.position.y -= tuck
+      const room = root.position.y / root.scale.y
+      for (let i = 0, bend = 0.6; i < 8 && (i || soleReach() > room); i++, bend /= 2) {
+        const more = soleReach() > room ? bend : -bend
+        for (const l of [10, 13]) {
+          bones[l].rotateX(-more)
+          bones[l + 1].rotateX(2 * more)
+          bones[l + 2].rotateX(-more)
+        }
       }
-      root.position.y -= root.scale.y * (tall - soleReach())
     }
     // `jump` is twice the height above the ground until it reaches one.
     if (jump < 1 && (reach > 0 || walking > 0.01)) root.position.y = Math.max(root.position.y, root.scale.y * soleReach() - jump / 2)
