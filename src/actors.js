@@ -724,8 +724,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   scene.add(group)
   group.add(obj)
   group.visible = false
-  // On a phone the detailed car follows later. Until then the one for distant
-  // traffic is good enough.
+  // On a phone every detailed car follows later, on a computer the local ones do.
+  // Until then the one for distant traffic is good enough.
   const here = () => models[closeAutos[i]]?.scene
   if (!commonAxles.has(i)) commonAxles.set(i, here() ? axleLayout(here()) : axlesOf(closeAutos[i]))
   const custom = service?.plate
@@ -846,7 +846,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
         return
       }
       let high = !!here() && detailedCar(obj.children[0] === near && !!near, distanceSquared, smooth)
-      if (high && phone && !near) {
+      // A detailed car that came after the opening brings programs of its own.
+      if (high && (phone || local) && !near) {
         if (!coming) {
           const next = buildNear()
           coming = warmUp(next).catch(() => {}).then(() => {

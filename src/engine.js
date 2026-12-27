@@ -355,11 +355,12 @@ export const autos = [
 export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6], ...localNames.map((name) => 'local-car-' + name)]
 export const trees = ['plane-tree0', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
 // Nothing here is in the first view on Republic Square. A phone gets it after
-// the city has opened, in the order people come across it.
+// the city has opened, in the order people come across it. A computer opens with
+// all of it but the detailed cars of Yerevan, which are only drawn from close by.
 const lean = phone && !!window.phoneTextures && !window.bundleFiles
 const late = lean
   ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'family-sedan1', 'suv', 'electric-gt1', ...closeAutos.slice(firstLocal), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
-  : []
+  : closeAutos.slice(firstLocal)
 const expected = new Map(late.map((name) => [name, []]))
 // Hands over a model: right away, or as soon as it is here.
 export function arrival(name, use) {
@@ -622,6 +623,22 @@ export async function load(progress) {
     }
   }
   let rest
+  const others = late.map((name) => {
+    const path = './models/' + name + '.glb'
+    return {
+      async fetch() {
+        const response = await fetch(manager.resolveURL(path))
+        if (!response.ok) throw missing(path, response.status)
+        return response.arrayBuffer()
+      },
+      async show(bytes) {
+        const gltf = await loader.parseAsync(bytes, './models/')
+        if (recovery) await lighten(gltf.scene)
+        arrived(name, gltf)
+        if (lean) letPicturesGo(picturesOf(gltf.scene))
+      },
+    }
+  })
   if (lean) {
     jobs.sort((a, b) => early.has(b.name) - early.has(a.name))
     let left = jobs.filter((q) => early.has(q.name)).length
@@ -638,27 +655,14 @@ export async function load(progress) {
     await Promise.race([buildable, rest])
     models[trees[0]] = models[trees[1]]
     for (const name of late) if (soles[name]) models[name] = { scene: new T.Group().add(placeholder(name, figure('aram'))), animations: [] }
-    const others = late.map((name) => {
-      const path = './models/' + name + '.glb'
-      return {
-        async fetch() {
-          const response = await fetch(manager.resolveURL(path))
-          if (!response.ok) throw missing(path, response.status)
-          return response.arrayBuffer()
-        },
-        async show(bytes) {
-          const gltf = await loader.parseAsync(bytes, './models/')
-          if (recovery) await lighten(gltf.scene)
-          arrived(name, gltf)
-          letPicturesGo(picturesOf(gltf.scene))
-        },
-      }
-    })
     // The line is free while the city is being built. After an interrupted
     // launch memory comes first, so then they wait until it has opened.
     if (!recovery) rest.then(() => fetchAhead(others), () => {})
     bringLate = () => lateArrivals(others).finally(() => basis.dispose())
-  } else await download()
+  } else {
+    await download()
+    bringLate = () => lateArrivals(others)
+  }
   // Tevy's two plane meshes share UV layouts. Keep the full bark and leaf
   // maps when the branches simplify. Lean mode aliases both to the small tree.
   const planeMaterials = new Map()
