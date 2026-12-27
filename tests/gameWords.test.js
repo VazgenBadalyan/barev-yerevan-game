@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs'
 import { translator } from '../src/words.js'
 import { challenges } from '../src/missionBook.js'
 import { drivers } from '../src/parkingGuyPlan.js'
+import { stations } from '../src/liveStations.js'
 import { bumped, fleet, lines, passers } from '../src/toyCarsPlan.js'
 
-// What the page shows, spelled the way the two games put it there.
+// What the page shows, spelled the way it is put there.
 const parking = readFileSync('src/parkingGuy.js', 'utf8')
 const scolds = parking.match(/const scolds = \[(.+)\]/)[1].split(/',\s*'/).map((q) => q.replace(/^'|'$/g, ''))
 const said = [
@@ -18,10 +19,12 @@ const said = [
   '4 of 5 parked  ·  1 scratch  ·  + ֏1,240  ·  New best!', '5 of 5 parked  ·  0 scratches  ·  + ֏900  ·  Best ֏1,240',
   ...Object.values(lines).flat(), ...[...passers, ...bumped].map((q) => q.en), 'Valod', 'Talk to Valod',
   ...fleet.map((q) => 'Ride the ' + q.name + ' · ֏500'), 'Toy cars at the Opera', 'Turbo', 'Horn', 'Drive', 'Get off', 'Move away from the wall first',
+  'Live radio', 'Next station', 'LIVE', 'Tuning…', 'No signal', ...stations.map((q) => q.info),
+  'Each car remembers its song. Press N to skip or choose a track for the car or home stereo. F changes the live station while you drive.',
   ...Object.values(JSON.parse(readFileSync('src/localCars.json', 'utf8'))).filter((q) => !q.bus).map((q) => 'Drive the ' + q.name),
 ]
 for (const lang of ['ru', 'hy'])
-  test('The parking guy and the toy cars speak ' + lang, () => {
+  test('The parking guy, the toy cars and the live radio speak ' + lang, () => {
     const t = translator(Object.assign({}, ...JSON.parse(readFileSync(`public/words/${lang}.json`, 'utf8')).parts.map((q) => q.lines)))
     for (const line of said) {
       const to = t(line)
