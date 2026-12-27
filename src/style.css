@@ -981,6 +981,13 @@ article p {
 .atlasHead input::placeholder {
   color: #c0cbd2;
 }
+@media (max-width: 949px) and (orientation: landscape) {
+  .atlas .mapSurface {
+    max-width: 172dvh;
+    margin-inline: auto;
+  }
+  .atlas #districtNote { max-width: 31%; font-size: 11px; }
+}
 #atlas {
   display: block;
   width: 100%;
@@ -1572,12 +1579,4 @@ article p {
   line-height:1.35;
   color:#edf8f7;
   pointer-events:none;
-}
-
-@media (max-width: 949px) and (orientation: landscape) {
-  .atlas .mapSurface {
-    max-width: 172dvh;
-    margin-inline: auto;
-  }
-  .atlas #districtNote { max-width: 31%; font-size: 11px; }
 }
