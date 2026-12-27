@@ -59,6 +59,7 @@ import { pail } from './waterKit.js'
 import { komitasWalks } from './komitasPlan.js'
 import { pavement } from './pavement.js'
 import { passersby } from './passersby.js'
+import { most } from './passersbyPlan.js'
 import { localTraffic, horizon } from './carTraffic.js'
 import { busFleet } from './carBuses.js'
 import { parkedAlongKerbs } from './carPark.js'
@@ -527,7 +528,9 @@ export function population() {
   const start = crowd.length
   // On a summer day there are more shirts and dresses than jackets.
   const mix = [0, 2, 5, 3, 6, 2, 3, 1, 5, 6, 4, 2, 3, 0, 6, 5, 3]
-  for (let i = 0; i < (phone ? 34 : 110); i++) add(mix[i % mix.length], -9000, 6900, -9001, 6900, 0)
+  // Those who can be out at once are there from the beginning, the others when their turn comes.
+  for (let i = 0; i < (phone ? 34 : 110); i++)
+    add(mix[i % mix.length], -9000, 6900, -9001, 6900, 0, 0, undefined, undefined, phone || i >= most)
   const passage = pavement()
   const populate = passersby(crowd.slice(start))
   neighbours.forEach((a, n) => marketPerson(a, n + marketWalks.length, true))

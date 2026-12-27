@@ -10,9 +10,9 @@ import { camera, rnd } from './engine.js'
 import { drivers } from './carTraffic.js'
 import { carOn, onZebras } from './trafficFlow.js'
 import { central } from './roadPlan.js'
-import { byHour, clearSpot, crowdOf, ease, enter, inner, kerbField, mayCross, nextOnPath, openLeg, outer, pathsOf, walkOn, wayAcross } from './passersbyPlan.js'
+import { ahead as inView, aside, clearSpot, crowdOf, ease, enter, goesHome, howMany, inner, kerbField, mayCross, nextOnPath, nextUp, openLeg, outer, pathsOf, walkOn, wayAcross } from './passersbyPlan.js'
 
-const { min, max, abs, hypot, atan2, sin, cos, floor, round } = Math
+const { min, max, abs, hypot, atan2, sin, cos, floor } = Math
 const sight = 101, // actors.js draws them up to here
   gone = 118
 const clamp = (v, lo, hi) => max(lo, min(hi, v))
@@ -96,8 +96,11 @@ export function passersby(locals, net = streets) {
     field = {}
   let last = null,
     fresh = 0, // frames in which people may appear anywhere, after a jump
-    rest = 0
+    rest = 0,
+    turns = 0,
+    full = false // enough people where the camera does not look
   for (const a of locals) {
+    a.turn = 0
     a.home = a.body.pos.clone()
     a.gait = a.index === 4 ? rnd(0.86, 1.1) : rnd(1.04, 1.52)
     a.speed = 0
@@ -106,6 +109,7 @@ export function passersby(locals, net = streets) {
   const free = (a) => !a.route && !a.hit && !a.chase
   function retire(a) {
     a.route = null
+    a.turn = ++turns
     a.role = undefined
     a.speed = a.wet = a.elapsed = a.delay = 0
     a.start.copy(a.home)
@@ -116,16 +120,15 @@ export function passersby(locals, net = streets) {
   const ray = { x: 0, y: 0, z: 0 }
   function unseen(x, z, p) {
     const d = hypot(x - p.x, z - p.z)
+    const eye = camera.position,
+      beside = !inView(x, z, eye, camera.matrixWorld.elements)
+    if (beside && full) return false
     if (fresh > 0) return d > 6
     if (d < 24) return false
-    if (d > 86) return true
-    const eye = camera.position,
-      m = camera.matrixWorld.elements,
-      u = x - eye.x,
+    if (d > 86 || beside) return true
+    const u = x - eye.x,
       v = z - eye.z,
-      l = hypot(u, v),
-      f = hypot(m[8], m[10]) || 1
-    if ((-m[8] * u - m[10] * v) / (l * f) < 0.45) return true
+      l = hypot(u, v)
     const y = streetFloor(x, z) + 1.7
     ray.x = u / l
     ray.z = v / l
@@ -389,7 +392,7 @@ export function passersby(locals, net = streets) {
     return doors.get(key).some((d) => hypot(d.x - x, d.z - z) < 2.6)
   }
 
-  return (p) => {
+  return (p, dt = 1 / 60) => {
     if (!inCentre(p.x)) {
       last = null
       return
@@ -399,7 +402,10 @@ export function passersby(locals, net = streets) {
     last = { x: p.x, z: p.z }
     const sites = around(p)
     let busy = 0,
-      work = 3
+      work = 3,
+      besides = 0
+    const out = [],
+      m = camera.matrixWorld.elements
     for (const a of locals) {
       const r = a.route
       if (!r) continue
@@ -413,6 +419,10 @@ export function passersby(locals, net = streets) {
         continue
       }
       busy++
+      out.push(a)
+      r.far = distance(a.body.pos, p) > 45
+      r.aside = inView(a.body.pos.x, a.body.pos.z, camera.position, m) ? 0 : (r.aside ?? 0) + dt
+      if (r.aside) besides++
       if (r.stands) continue
       if (r.path) {
         if (!a.toEnd) back(a)
@@ -447,26 +457,40 @@ export function passersby(locals, net = streets) {
         }
       }
     }
-    const want = min(locals.length, round(sites.people * 2 * byHour[daylight.index]))
-    if (busy >= want || !sites.list.length) return
+    const want = min(locals.length, howMany(sites.people, daylight.index))
+    // After a jump the camera needs a moment to look the right way.
+    if (fresh > 43) return
     if (rest-- > 0 && !fresh) return
-    const idle = locals.filter(free)
-    let tries = fresh ? 60 : 5
+    rest = 6
+    if (busy >= want) {
+      // Somebody behind the player makes room for somebody new further on.
+      const a = goesHome(out, want)
+      if (a) for (const who of [a.route.mate, a]) if (who?.route) retire(who)
+      return
+    }
+    if (!sites.list.length) return
+    let idle = locals.filter(free)
+    // Many at once: only those who are made already.
+    if (fresh) idle = idle.filter((a) => a.body.figure)
+    let tries = fresh ? 160 : 5
     while (idle.length && busy < want && tries-- > 0) {
+      full = besides >= want * aside
       const dice = rnd(),
-        two = idle.length > 1
-      // Partners of different looks: take them from different places of the row.
-      const a = idle[floor(rnd(0, idle.length))],
-        b = two ? idle[(idle.indexOf(a) + 1 + floor(rnd(0, idle.length - 1))) % idle.length] : null
+        a = nextUp(idle, out, rnd),
+        b = idle.length > 1 ? nextUp(idle.filter((o) => o !== a), [...out, a], rnd) : null
       const n =
         dice < 0.16 ? wait([a], p, sites)
-        : two && dice < 0.27 && locals.filter((o) => o.role === 'chat').length < want * 0.09 ? chat([a, b], p, sites)
-        : stroll(two && dice < 0.42 ? [a, b] : [a], p, sites)
+        : b && dice < 0.27 && locals.filter((o) => o.role === 'chat').length < want * 0.09 ? chat([a, b], p, sites)
+        : stroll(b && dice < 0.42 ? [a, b] : [a], p, sites)
       if (!n) continue
       busy += n
-      for (const who of [a, b]) if (who?.route) idle.splice(idle.indexOf(who), 1)
+      for (const who of [a, b])
+        if (who?.route) {
+          idle.splice(idle.indexOf(who), 1)
+          out.push(who)
+          if (!inView(who.body.pos.x, who.body.pos.z, camera.position, m)) besides++
+        }
       if (!fresh) break
     }
-    rest = 6
   }
 }

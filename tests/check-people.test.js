@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { makeNetwork } from '../src/streets.js'
 import { streetFloor } from '../src/elevation.js'
-import { byHour, crowdOf, ease, enter, inner, kerbField, mayCross, nextOnPath, openLeg, outer, pathKey, pathsOf, wayAcross } from '../src/passersbyPlan.js'
+import { ahead, aside, byHour, crowdOf, ease, enter, goesHome, howMany, inner, kerbField, mayCross, most, nextOnPath, nextUp, openLeg, outer, pathKey, pathsOf, wayAcross } from '../src/passersbyPlan.js'
 
 // The people in the streets walk where people walk: on the pavements, over the
 // zebras and on the paths of the parks.
@@ -126,4 +126,42 @@ test('the reach of the view is for the city only, rooms are drawn whole', () => 
   assert.match(air, /!sights\.inCity/)
   assert.match(draw, /onBeforeRender = function[\s\S]*?sights\.inCity = true/)
   assert.match(draw, /onAfterRender = function[\s\S]*?sights\.inCity = false/)
+})
+
+test('a crowded avenue is thinned out, a quiet lane keeps its people', () => {
+  // As many people on the streets around as they were counted on the map.
+  const noon = (n) => howMany(n, 1)
+  assert(noon(95) >= 50 && noon(95) <= most, 'Mashtots ' + noon(95))
+  assert(noon(61) >= 42 && noon(61) < noon(95), 'Abovyan ' + noon(61))
+  assert(noon(6) >= 8 && noon(6) <= 11, 'a lane ' + noon(6))
+  assert.equal(noon(0), 0)
+  assert(howMany(95, 3) < noon(95), 'fewer at night')
+})
+
+test('whoever comes next has not been seen for long and looks different', () => {
+  const rnd = dice(5)
+  const pool = Array.from({ length: 40 }, (_, i) => ({ index: i % 7, turn: i }))
+  const out = pool.filter((a) => a.index < 6 && a.turn > 20)
+  const idle = pool.filter((a) => !out.includes(a))
+  const next = nextUp(idle, out, rnd)
+  assert.equal(next.index, 6, 'the kind that is missing')
+  assert(next.turn < 21, 'one of those who have been away the longest')
+  assert.equal(nextUp([], out, rnd), null)
+})
+
+test('people go home behind the player only, not close by, and not all of them', () => {
+  // The camera at the origin looks along negative z.
+  const m = new Array(16).fill(0)
+  m[10] = 1
+  const eye = { x: 0, z: 0 }
+  assert(ahead(3, -40, eye, m) && ahead(30, -30, eye, m))
+  assert(!ahead(0, 40, eye, m) && !ahead(40, 0, eye, m))
+  const one = (time, far) => ({ route: { aside: time, far } })
+  const inView = Array.from({ length: 6 }, () => one(0, true))
+  const old = one(20, true)
+  const behind = [one(9, true), old, one(30, false), one(2, true), one(8, true)]
+  assert.equal(goesHome([...inView, ...behind], 11), old)
+  // Few enough behind: they stay, the street must not be empty when one turns round.
+  assert.equal(goesHome([...inView, ...behind.slice(0, 2)], Math.ceil(2 / aside)), null)
+  assert.equal(goesHome([...inView, one(30, false), one(40, false), one(3, true), one(2, true)], 8), null)
 })
