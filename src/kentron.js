@@ -1963,7 +1963,9 @@ function lookout(material, roofs) {
 // pace(part): lets the page breathe, and says how much of the centre stands.
 export async function centreWorld(pace) {
   const northBridge = makeDavtashen(buildPlace)
-  let landmarks
+  const idle=()=>{}
+  let landmarks={underground:idle, updatePlanters:idle, updateDining:idle, updatePlaces:idle,
+    water:idle, lake:idle, lights:idle, details:idle}
   if (streets.cues?.water) landmarks = await (await import('./centrePlaces.js')).buildCentre(pace)
   const material = facadeMaterial(),
     roofs = roofCover()
@@ -2054,8 +2056,17 @@ export async function centreWorld(pace) {
       )
   }
   return (p, t) => {
+    const { underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = landmarks
+    underground(p, t)
+    updatePlanters(p)
+    updateDining(p, t)
+    updatePlaces(p, t, lakeSurface)
+    water(p, t)
+    lake(p, t)
+    const nearbySquare = distance(p, centre) < 430
+    lights(t, p, nearbySquare)
+    if (nearbySquare) details(t)
     northBridge(p)
-    landmarks?.(p, t)
     const active = inCentre(p.x)
     halos.visible = active
     base.visible = active
