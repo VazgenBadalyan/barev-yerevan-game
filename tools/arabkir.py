@@ -220,6 +220,18 @@ def part_counts(rows,parts):
                 evidence[keys[j]].append(f'{kind}/{key}={levels:g}')
     return evidence
 
+def external_map(row):
+    # Use only the pinned OSM footprint. A centroid can fall outside an L
+    # or inside a courtyard. Keep the link separate from floor evidence.
+    shape=sh.Polygon(row['ring'],row['holes'])
+    if not shape.is_valid:shape=shape.buffer(0)
+    point=shape.centroid
+    if not shape.contains(point):point=shape.representative_point()
+    lon=44.515+point.x/85160
+    lat=40.185-point.y/111040
+    pos=f'{lon:.7f}%2C{lat:.7f}'
+    return f'https://yandex.com/maps/?ll={pos}&z=19&pt={pos}'
+
 def review_page(folder,records,rows,recorded,port):
     # Static, self-contained fieldwork aid. Nothing in this page or the CSVs
     # is served with the game. Escape source-provided names before embedding.
@@ -304,7 +316,8 @@ def audit(folder,rows,excluded,data,port,check_views):
             entrance_in_game=int(door),roof=roof or 'unknown',facade=facade,
             material=tags.get('building:material',''),needs_floor_check=int(large and not floors),
             plots=' | '.join(p['plot'] for p in parts),
-            street_views=' | '.join(p['plot'] for p in parts if p['visit'])))
+            street_views=' | '.join(p['plot'] for p in parts if p['visit']),
+            yandex_map=external_map(r)))
     records.sort(key=lambda r:(r['street'],r['number'],r['id']))
     pending=[r for r in records if r['needs_floor_check']]
     save_csv(folder/'buildings.csv',records,records[0].keys())
@@ -384,6 +397,8 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 The review includes street views for {views_ready:,} IDs with a clear camera position on the full map. It lists all pieces of split structures with a view. An interior building without a clear approach keeps its outline and source link.
 
 The nearest named road groups fieldwork only. It never supplies a missing address in the game. Each row links to the source object and lists all in-game plot keys. Use `npm run building -- ID` for local inspection. Retain a permitted reference and the count for each checked building. Keep estimates separate.
+
+The review and building lists include Yandex Maps links centred on a point inside each original OpenStreetMap outline. Open a link to check for a nearby panorama. Coverage varies. A map link is a location aid only. Keep an independent, permitted source for each floor count. The audit never requests or copies imagery or map data from Yandex. See [Yandex Maps terms, section 5.7](https://yandex.com/legal/maps_termsofuse/en/).
 
 ## Method
 
