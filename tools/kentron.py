@@ -3,17 +3,20 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [path/to/armenia-latest.osm.pbf]
+Usage: uv run tools/kentron.py [path/to/armenia.osm.pbf]
 """
 from pathlib import Path
 from collections import Counter
-import json,sys,osmium,shapely as sh,networkx as nx,subprocess,re
+import json,sys,osmium,shapely as sh,networkx as nx,hashlib,re
 root=Path(__file__).resolve().parents[1]
 work=root/'work'/'kentron'
 work.mkdir(parents=True,exist_ok=True)
 source=Path(sys.argv[1]) if len(sys.argv)>1 else work/'armenia.osm.pbf'
 if not source.exists():
-    subprocess.run(['curl','-fSL','--retry','2','https://download.geofabrik.de/asia/armenia-latest.osm.pbf','-o',str(source)],check=True)
+    raise SystemExit('Pass the pinned Armenia extract from 16 December 2026. No automatic map updates.')
+with source.open('rb') as extract_file:
+    if hashlib.file_digest(extract_file, 'sha256').hexdigest() != 'e325de476948c39fcce8fd33e1fb1322626698c2977e6e125f852d5f372019c1':
+        raise SystemExit('Wrong OpenStreetMap snapshot. Use the original 16 December 2026 extract.')
 def local(lon,lat):
     return (round((lon-44.515)*85160,1),round((40.185-lat)*111040,1))
 def dump(p,stuff):
@@ -52,6 +55,8 @@ cache=work/'raw-districts.json'
 if not cache.exists() or cache.stat().st_mtime<source.stat().st_mtime:
     dump(cache,extract())
 stamp,boundary,roads,buildings,green,arabkir_boundary=json.loads(cache.read_text())
+if stamp != '2026-12-16T21:21:18Z':
+    raise SystemExit('Wrong district cache. Rebuild from the pinned extract.')
 (root/'tools/kentron-boundary.json').write_text(json.dumps(dict(
     source='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/relation/13404218',
     timestamp=stamp,ring=boundary),ensure_ascii=False,separators=(',',':'))+'\n')
@@ -279,7 +284,7 @@ for kind,ps in green:
     if not sh.intersects(scenery,poly) or poly.area<22:continue
     for piece in polygons(poly.buffer(0).intersection(scenery)):
         parks.append([kind,flatten(points(piece.simplify(.65).exterior)[:-1])])
-out=root/'public'/'map'
+out=root/'tools'/'map-source'
 out.mkdir(parents=True,exist_ok=True)
 data=dict(credit='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright',timestamp=stamp,origin=[44.515,40.185],projection=[85160,-111040],units='decimetres east and south from origin; widths and heights in metres',km=round(road_length/1000,1),streetCount=len(usednames),boundary=flatten(points(world.exterior)[:-1]),names=names,roads=roads_out,paths=paths,blocks=structures,parks=parks)
 data['markings']=markings

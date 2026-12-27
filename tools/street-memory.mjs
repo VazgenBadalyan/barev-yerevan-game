@@ -24,7 +24,7 @@ if (sample) {
     const data = JSON.parse(read(map))
     const city = makeNetwork(data)
     city.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
-    for (const key of ['blocks', 'profiles', 'roads', 'paths', 'parks', 'markings', 'roadClass']) delete data[key]
+    for (const key of ['blocks', 'supplements', 'details', 'layouts', 'profiles', 'roads', 'paths', 'parks', 'markings', 'roadClass']) delete data[key]
     return city
   }
   const city = build()

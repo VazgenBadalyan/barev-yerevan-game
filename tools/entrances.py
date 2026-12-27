@@ -15,7 +15,7 @@ import shapely as sh
 
 root = Path(__file__).resolve().parents[1]
 source = root/'work/kentron'
-data = json.loads((root/'public/map/kentron.json').read_text())
+data = json.loads((root/'tools/map-source/kentron.json').read_text())
 district = sh.Polygon(json.loads((root/'tools/kentron-boundary.json').read_text())['ring'])
 tags = {i:t for i,t,_ in json.loads((source/'raw-districts.json').read_text())[3]}
 

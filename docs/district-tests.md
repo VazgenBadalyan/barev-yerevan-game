@@ -21,3 +21,18 @@ Run `python3 tools/browser-memory.py PID > output/browser.jsonl` in another term
 Every cold start has a new context, a fixed viewport and Sharp graphics. Compare desktop and touch configurations separately. The development server sends uncompressed modules. Measure transfer size on the packaged site as well. The heap shown by Chromium is approximate. Check the process and GPU counters alongside it.
 
 The directed drive follows the same road centreline at 34 m/s on every checkout. A temporary browser-only pose hook steers the car for repeatable scenery loads. Use manual driving and collision tests for vehicle physics. The results retain frame intervals, stalls over 100 ms, resource timing and scene counts. Check both ends of each jump and the game screenshots before accepting the results. Touch emulation leaves the physical iPhone test outstanding.
+
+## Building data
+
+The raw input is `tools/map-source/kentron.json`. It retains the original outlines, street names and address tags. Use the pinned local Armenia PBF for any extraction. The script checks the checksum and cache date and never downloads a replacement. After editing a survey, run `npm run map`. Commit the resulting `public/map/kentron.json` together with its inputs. The game reads this file without loading the build-time survey modules. A façade layout lists its attribute names once, including any undefined fields. Each matching building stores only values. Details follow the order of the drawn blocks, then the additional heritage buildings. Original first corners remain the keys for links, roofs and addresses.
+
+Run `node --test tests/preparedMap.test.js` to check for missing survey targets and stale outputs. For a change to the data format, run `node tools/compare-map.mjs /path/to/original/checkout` before accepting it. This compares each finished building, the grids in their actual order (including shared records), paths and the late roof pass. Roof tests compare values recursively because the shipped map and the source surveys are parsed separately.
+
+The first comparison against 26adbd9 on Node 24.9.0 matched all 29,312 buildings and all six spatial indexes at both stages. Five fresh processes gave these median heap increases in MiB.
+
+| Build | Imports | Network | With roofs | Imports and roofed network |
+| --- | ---: | ---: | ---: | ---: |
+| 26adbd9 | 18.635 | 121.288 | 125.074 | 143.708 |
+| Prepared buildings | 13.608 | 117.473 | 123.994 | 137.602 |
+
+The compressed entry script plus map changed from 5,224,870 to 5,210,197 bytes. Neither result meets the goal for isolated starts yet. Both still load the entire city.

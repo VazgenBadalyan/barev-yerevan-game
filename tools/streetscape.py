@@ -54,7 +54,7 @@ def streetscape(source, data):
 
 if __name__=='__main__':
     root=Path(__file__).resolve().parents[1]
-    out=root/'public/map/kentron.json'
+    out=root/'tools/map-source/kentron.json'
     data=json.loads(out.read_text())
     data['fixtures']=streetscape(root/'work/kentron/armenia.osm.pbf',data)
     out.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))

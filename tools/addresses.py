@@ -165,7 +165,7 @@ def enrich(data, buildings, source, district=None):
 if __name__ == '__main__':
     root = Path(__file__).resolve().parents[1]
     cache = root / 'work/kentron'
-    out = root / 'public/map/kentron.json'
+    out = root / 'tools/map-source/kentron.json'
     data = json.loads(out.read_text())
     stamp, _, _, buildings, _, ring = json.loads((cache/'raw-districts.json').read_text())
     assert stamp == data['timestamp']

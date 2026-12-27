@@ -9,7 +9,8 @@ import { prospectKey } from '../src/prospectPlan.js'
 import { ground } from '../src/terrain.js'
 import { sheetRoof } from '../src/noragyugh.js'
 import { noragyughWall } from '../src/noragyughWalls.js'
-import { isakovSigns, isakovStops, hasNoragyugh } from '../src/noragyughPlan.js'
+import { isakovSigns, isakovStops } from '../src/noragyughPlan.js'
+import { hasNoragyugh } from '../tools/surveys/noragyughPlan.js'
 import trees from '../src/noragyughTrees.json' with { type: 'json' }
 import extra from '../src/noragyughInfill.json' with { type: 'json' }
 

@@ -11,7 +11,8 @@ import { prospectKey } from '../src/prospectPlan.js'
 import { ground } from '../src/terrain.js'
 import { sheetRoof } from '../src/noragyugh.js'
 import { downtownWall } from '../src/downtownWalls.js'
-import { hasDowntown, downtownSigns, downtownStops } from '../src/downtownPlan.js'
+import { downtownSigns, downtownStops } from '../src/downtownPlan.js'
+import { hasDowntown } from '../tools/surveys/downtownPlan.js'
 
 const net = makeNetwork(data)
 const plots = net.blocks.filter((b) => b.profile?.downtown)

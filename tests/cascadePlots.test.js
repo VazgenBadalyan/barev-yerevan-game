@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork, artsWalk } from '../src/streets.js'
 import { elevation } from '../src/elevation.js'
-import { cascadePlots, hillWalk, hillCards, hillTitles } from '../src/cascadePlots.js'
+import { hillWalk, hillCards, hillTitles } from '../src/cascadePlots.js'
+import { cascadePlots } from '../tools/surveys/cascadePlots.js'
 import { cascadeWall } from '../src/cascadeWalls.js'
 const net = makeNetwork(data)
 const plots = net.blocks.filter((b) => b.profile?.cascade)

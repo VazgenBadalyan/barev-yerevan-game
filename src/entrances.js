@@ -1,15 +1,6 @@
-import survey from './entranceSurvey.json' with { type: 'json' }
-
-// Key by the mapped ID and first point. A single ID can have several rings.
-// Distances in the extract follow the original edge, before reversing it to
-// face the pavement. Keep both world coordinates and facade-local offsets.
-export function attachSurvey(profile, id, c, pts) {
-  const record = survey[[id, c[0], c[1]]]
-  if (!profile || !record || pts.length * 2 !== c.length) return
-  const [entries, wall, roof] = record
-  if (wall != null) profile.wallColor = wall
-  if (roof != null) profile.roofColor = roof
-  if (!entries.length) return
+// Positions are stored as centimetres along a surveyed edge. Project them
+// into world coordinates using the same edge as the visible façade.
+export function placeEntries(profile, pts, entries) {
   const s = profile.sign
   profile.entrances = entries.map(([edge, cm, type]) => {
     const a = pts[edge],
