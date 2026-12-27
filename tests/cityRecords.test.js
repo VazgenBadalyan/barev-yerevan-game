@@ -27,10 +27,18 @@ test('Lightweight positions for signs, walks, shops and the street atlas survive
   }
   const cues = cityCues(net)
   assert.doesNotThrow(() => JSON.stringify(cues))
+  // The pavement survey moves a junction, leaving space for one more
+  // post. Identify that layout from the actual lane coordinates.
+  const paving = [...net.vertices.values()].some(({x,z}) =>
+    Math.abs(x*10-Math.round(x*10))>1e-6 || Math.abs(z*10-Math.round(z*10))>1e-6)
+  for(const [,,x,z] of cues.posts) {
+    assert.ok(!net.solid(x,z))
+    assert.ok(net.nearest(x,z).d>=3.4)
+  }
   net.forget()
   assert.equal(cues.walks.length,34)
   assert.equal(cues.assembly.length,4)
-  assert.equal(cues.posts.length,1672)
+  assert.equal(cues.posts.length,paving?1673:1672)
   assert.equal(cues.lines.length,58)
   assert.equal(cues.rails.length,175)
   assert.equal(cues.shops.signs.length,cues.shops.offsets.length)

@@ -5,10 +5,15 @@ import { onVictory } from './gorgePlan.js'
 // City-wide connectivity, including alleys and separate bridge levels. No
 // meshes, building profiles, street markings or links into a resident square.
 // Node numbers come from the original projection so route ties stay stable.
-export function routeGraph({ names, points, ways, count }) {
+export function routeGraph({ names, points, ways, count, adjusted=[] }) {
   const nodes = points.length / 2
   const xy = new Float64Array(points.length)
   for (let i=0; i<points.length; ++i) xy[i] = (i%2 ? 3000 : -6000) + points[i] * .1
+  for(let k=0;k<adjusted.length;k+=3) {
+    const i=2*adjusted[k]
+    xy[i]=adjusted[k+1]
+    xy[i+1]=adjusted[k+2]
+  }
   const first = new Int32Array(nodes).fill(-1)
   const ends = new Uint32Array(2*count), next = new Int32Array(2*count)
   const way = new Uint32Array(count)

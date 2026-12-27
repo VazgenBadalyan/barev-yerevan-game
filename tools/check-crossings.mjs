@@ -19,6 +19,8 @@ const {routeGraph}=await load(combined,'routeGraph')
 const graph=routeGraph(read(combined,'public/map/routes.json'))
 const page=name=>read(combined,'public/map/city/'+name+'.json')
 const index=page('index'),common=page('shared'),centre=page('centre')
+const {signPosts}=await load(combined,'cityCues')
+assert.deepEqual(centre.posts,signPosts(original),'Sign positions differ from the full paving survey')
 const routes=read(other,'src/busRoutes.json')
 const key=({a,b,street})=>[a.x,a.z,b.x,b.z,street.w,street.one,street.en,street.marking]
 const result={regions:0,roads:0,crossings:0,lanes:0,floors:0,walls:0,busSegments:0,borders:0}

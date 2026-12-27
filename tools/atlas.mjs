@@ -11,10 +11,13 @@ import { fileURLToPath } from 'node:url'
 // Build from the same aligned streets as the simulation. Parallel lanes,
 // grade separation and route weights must survive removal of distant geometry.
 export function graphData(net) {
-  const names=[], titles=new Map(), points=[], ways=[]
+  const names=[], titles=new Map(), points=[], ways=[], adjusted=[]
+  // Most points are integer decimetres. A kerb alignment can move a
+  // junction off that grid. Keep its exact position for snapping and A*.
   for (const {x,z,id} of net.vertices.values()) {
     points[2*id]=Math.round((x-east)*10)
     points[2*id+1]=Math.round((z-south)*10)
+    if (east+points[2*id]*.1!==x || south+points[2*id+1]*.1!==z) adjusted.push(id,x,z)
   }
   let prior
   for (const {street} of net.edges) {
@@ -26,7 +29,7 @@ export function graphData(net) {
     const bits=(one?1:0) | (roadLevel(street)===-Infinity?2:0)
     ways.push([titles.get(k),w,bits,cost,pts.map(p=>p.id)])
   }
-  return { names,points,ways,count:net.edges.length }
+  return { names,points,ways,count:net.edges.length,...(adjusted.length && {adjusted}) }
 }
 
 // Search must be able to find a safe door without fetching the 3D buildings

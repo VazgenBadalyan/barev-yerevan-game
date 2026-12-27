@@ -51,3 +51,13 @@ test('Upper and lower roads snap to the same lane around all three bridges',()=>
     }
   }
 })
+
+test('A pavement shift smaller than half a decimetre survives atlas packing exactly',()=>{
+  const a={x:-6271.034,z:3421.012,id:0}, b={x:-6235,z:3446,id:1}
+  const street={en:'',hy:'',w:7,one:0,cost:1,pts:[a,b]}
+  const data=graphData({vertices:new Map([[0,a],[1,b]]),edges:[{street}]})
+  assert.deepEqual(data.adjusted,[0,a.x,a.z])
+  const local=routeGraph(JSON.parse(JSON.stringify(data)))
+  const [lane]=local.roads(-Infinity,-Infinity,Infinity,Infinity)
+  assert.deepEqual(lane.pts,[a,b])
+})
