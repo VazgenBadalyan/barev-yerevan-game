@@ -2,7 +2,30 @@ import * as T from 'three'
 import { elevation } from './elevation.js'
 import { lamp } from './junctions.js'
 import { streets, east, south } from './streets.js'
-import { crossingsOf } from './walkPlan.js'
+import { offCorner } from './streetFurniture.js'
+
+// Where the mast of one approach stands, in metres to the right of the axis, and
+// how far it moves back so that it does not stand in front of a round kerb stone.
+export function mastOf(a, net = streets) {
+  const curb = a.edge.street.w / 2 + 0.74
+  const point = (side) => [a.x - a.dz * side, a.z + a.dx * side]
+  // At King Pap 8 the western mast would be in front of the shared
+  // arch. Put the signal on the opposite pavement of this approach.
+  const arch = Math.hypot(a.x - east + 493.285, a.z - south - 550.721) < 0.36
+  for (const side of arch ? [-curb, curb] : [curb, -curb]) {
+    const [u, v] = point(side),
+      { x, z } = offCorner({ x: u, z: v }, 0.74, net)
+    if (net.solid(x, z) || net.contact(x, z, 0.24)) continue
+    const road = net.near(x, z).some((e) => {
+      const u = x - e.a.x,
+        v = z - e.a.z,
+        t = Math.max(0, Math.min(e.length, e.nx * u + e.nz * v))
+      return Math.hypot(u - t * e.nx, v - t * e.nz) < e.street.w * 0.5 + 0.15
+    })
+    if (!road) return { side, x, z, shift: [x - u, z - v] }
+  }
+  return null
+}
 
 const lens = new T.CircleGeometry(0.139, 14),
   glass = new T.MeshBasicMaterial({ toneMapped: false })
@@ -13,32 +36,16 @@ const colors = [0x39ffac, 0xffbe24, 0xff3121].map((v) => new T.Color(v)),
 // over the traffic so it can be seen past a queue or the plane trees.
 export function signalHeads(group, lamps, owns) {
   const heads = []
-  // The mast stands where the cars stop, before the stripes.
-  crossingsOf(streets)
   for (const a of streets.signals.arms) {
     if (!owns(a.x, a.z)) continue
     const { dx, dz } = a,
       width = a.edge.street.w / 2,
       yaw = Math.atan2(-dx, -dz)
-    const point = (side, upstream = 0) => [
-      a.x - dz * side - dx * (upstream + (a.hold ?? 0)),
-      a.z + dx * side - dz * (upstream + (a.hold ?? 0)),
-    ]
-    const curb = width + 0.74
-    // At King Pap 8 the western mast would be in front of the shared
-    // arch. Put the signal on the opposite pavement of this approach.
-    const arch = Math.hypot(a.x - east + 493.285, a.z - south - 550.721) < 0.36
-    const side = (arch ? [-curb, curb] : [curb, -curb]).find((s) => {
-      const [x, z] = point(s)
-      if (streets.solid(x, z) || streets.contact(x, z, 0.24)) return false
-      return !streets.near(x, z).some((e) => {
-        const u = x - e.a.x,
-          v = z - e.a.z,
-          t = Math.max(0, Math.min(e.length, e.nx * u + e.nz * v))
-        return Math.hypot(u - t * e.nx, v - t * e.nz) < e.street.w * 0.5 + 0.15
-      })
-    })
-    if (!side) continue
+    const mast = mastOf(a)
+    if (!mast) continue
+    const { side, shift } = mast
+    // The arm reaches as far over the road as before, only from further back.
+    const point = (s, upstream = 0) => [a.x - dz * s - dx * upstream + shift[0], a.z + dx * s - dz * upstream + shift[1]]
     const tall = width >= 5,
       h = tall ? 6.26 : 4.17,
       base = elevation(...point(side))

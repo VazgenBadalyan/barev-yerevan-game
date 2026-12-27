@@ -140,7 +140,10 @@ function station(f, outline, q, t) {
 // Two opposing suspended slabs share a ridge, but have different spans.
 // Build the underside too, since players see the ribs from the pavement.
 function rossia(f, outline, q, t) {
-  const stripes = [0x433d40, 0x9a9c9d, 0xb62936, 0x42444a, 0x676569, 0xe8e1d7, 0x555961, 0x242931]
+  // Muted strips of glass and panels in three rows on the wings, dark slats with red ones
+  // only on the tower, after "Rossia Mall, Yerevan.jpg" (Armineaghayan, CC BY-SA 4.0, 2016).
+  const strips = [0x4c5459, 0x8f989a, 0x30373b, 0xadb1ae, 0x5d676b, 0x747c7e, 0x39434a, 0xa98a7e, 0x868e8d, 0x434c51, 0xb9bab4]
+  const slats = [0x26282b, 0x7f2b30, 0x34373a, 0x26282b, 0x77797a, 0x2d3033, 0x8d2f34]
   outline(7.46, 0xb0a18b, (e, w) => {
     if (w < 1.99) return
     const n = Math.max(1, Math.round(w / 5.2))
@@ -154,23 +157,33 @@ function rossia(f, outline, q, t) {
       const m = Math.ceil(w / 0.995)
       for (let i = 0; i < m; i++) {
         const x = middle(i, m, w)
-        e.box(stripes[(i * 5 + Math.floor(i / 7)) % 8], x, 14.126, 0.018, w / m - 0.025, 19.81, 0.231)
+        for (let j = 0; j < 3; j++) e.box(strips[(i * 5 + j * 4 + Math.floor(i / 7)) % 11], x + (j % 2) * 0.35, 7.05 + j * 5.72, 0.018, w / m - 0.025, 5.6, 0.231 + ((i + j) % 3) * 0.02)
         if (i % 8 === 3) glass(e, x, 5.02, w / m - 0.096, 17.556, 0.152, 8, 1)
       }
-      for (const y of [9.57, 14.63, 19.77, 24.18]) e.box(slate, 0, y, 0.142, w, 0.119, 0.16)
+      e.box(0xa9adab, 0, 22.75, 0.09, w, 2.75, 0.26)
+      for (const y of [9.91, 15.63]) e.box(slate, 0, y, 0.142, w, 0.119, 0.16)
       e.box(0xb5b9b8, 0, 24.316, 0.161, w, 0.728, 0.332)
     }
   })
   // Street elevation of the adjoining retail block, set back along Tigran Mets.
   const g = f.shift(-15.843, -93.25, PI / 2 - 0.007)
-  for (let k = -6; k <= 6; k++) g.box(stripes[(k + 8) % 8], k * 1.02, 15.621, 0.431, 1.027, 21.237, 0.945)
-  g.box(iron, 0, 14.113, 1.012, 13.518, 6.408, 0.617)
-  plate(g, 0, 14.116, 1.428, 12.676, 5.931, 'Ռ Ո Ս Ս Ի Ա', '#852025')
-  plate(g, 0, 23.46, 1.241, 13.411, 1.619, 'ROSSIA    MALL', '#af1e31', '#fffef6')
+  // The tower stands taller than the wings and in front of them.
+  g.box(0x2b2d30, 0, 17.2, -1.6, 11.6, 27.6, 5.2)
+  g.box(0x1f2123, 0, 31.15, -1.6, 12, 0.34, 5.6)
+  for (let k = -11; k <= 11; k++) g.box(slats[(k + 77) % 7], k * 0.51, 17.3, 1.06, k % 3 ? 0.2 : 0.3, 27.2, 0.22)
+  for (const s of sides) for (let k = -4; k <= 4; k++) g.box(slats[(k + 14) % 7], s * 5.86, 17.3, -1.6 + k * 0.55, 0.16, 27.2, 0.24)
+  plate(g, 0, 24.9, 1.4, 9.2, 2.1, 'ROSSIA    MALL', '#8f2730', '#f4efe6')
+  g.box(0x1d1f21, 0, 16.4, 1.22, 8.6, 4.6, 0.2)
+  plate(g, 0, 16.4, 1.42, 7.4, 1.75, 'ՌՈՍՍԻԱ', '#1d1f21', '#d9d4ca')
+  // The entrance to the right of it: a pale frame around dark glass
+  for (const x of [8.6, 22.1]) g.box(0xa9aaa5, x, 6.3, 3.4, 1.1, 12, 6.4)
+  g.box(0xa9aaa5, 15.35, 12.35, 3.4, 14.6, 1.5, 6.4)
+  glass(g, 15.35, 6.1, 12.4, 5.5, 5.2, 9, 6)
+  for (const x of [9.6, 10.2, 10.9]) g.box(x > 10 ? 0x7f2b30 : 0xc9c6be, x, 8.8, 5.6, 0.42, 5.6, 0.3)
   for (const s of sides) {
     const x = 15.31 * s
-    g.box(0xc7cbc8, x, 5.057, 2.17, 14.01, 0.718, 5.839)
-    g.box(0x992a32, x, 4.761, 4.977, 14.206, 0.411, 0.422)
+    g.box(0xb3b4ae, x, 5.057, 2.17, 14.01, 0.718, 5.839)
+    g.box(0x8a8c88, x, 4.761, 4.977, 14.206, 0.411, 0.422)
     for (let j = -7; j <= 7; j++) g.box(0xbfc0c2, x + j * 0.861, 5.622, 3.238, 0.351, 0.886, 6.432)
     glass(g, x, 0.18, 11.41, 4.361, 0.395, 15, 8)
   }
@@ -189,7 +202,7 @@ function rossia(f, outline, q, t) {
         b = (j + 1) / 25
       for (const k of [0, 1]) {
         const strip = [point(a, k, 0), point(b, k, 0), point(b, k, 1), point(a, k, 1)]
-        f.quad(strip, 1, j % 2 ? 0xccb8a0 : 0xc4b29c, null, 0.915)
+        f.quad(strip, 21, j % 2 ? 0xcdc6ba : 0xc5beb2, null, 0.915)
         const first = strip[0],
           end = strip[3],
           dy = end[1] - first[1]
@@ -198,7 +211,7 @@ function rossia(f, outline, q, t) {
           const [x, y, z] = point(a, k, n),
             [X, Y] = point(b, k, n)
           f.box(
-            0xe1c8a2,
+            0xd8d2c6,
             (x + X) / 2,
             (y + Y) / 2,
             z,
@@ -212,14 +225,14 @@ function rossia(f, outline, q, t) {
       for (const level of [0, 1])
         f.quad(
           [point(a, 0, level), point(b, 0, level), point(b, 1, level), point(a, 1, level)],
-          1,
-          level ? 0x948d85 : 0x6d6358,
+          21,
+          level ? (j % 2 ? 0x9fa4a7 : 0x999ea1) : 0xd6d8d8,
         )
       const [x, y] = point(a, 0, 0),
         [X, Y] = point(b, 0, 0)
       for (let k = 0; k <= 16; k++)
         f.box(
-          0x938473,
+          0xd0d1ce,
           (x + X) / 2,
           (y + Y) / 2 - 0.257,
           4.162 - 4.087 * k,
@@ -230,7 +243,7 @@ function rossia(f, outline, q, t) {
         )
     }
     for (const u of [0, 1]) {
-      f.quad([point(u, 0, 0), point(u, 0, 1), point(u, 1, 1), point(u, 1, 0)], 1, 0xb59f86)
+      f.quad([point(u, 0, 0), point(u, 0, 1), point(u, 1, 1), point(u, 1, 0)], 21, 0xc2bbaf)
       const [x, y, z] = point(u, 0, 0)
       f.box(0xa38c73, x, y - 0.147, z - 32.81, 0.34, 0.723, 65.91)
     }
@@ -260,8 +273,61 @@ function fruit(f, x, z, colour, extra) {
   for (const s of sides) f.box(iron, x + s * 1.427, 1.756, z - 0.443, 0.056, 1.853, 0.069)
   solid(x, z, 3, 1.056, 0, 1.284)
 }
+// What stands on the large flat roof of the market hall: rows of ridge lights, vents and
+// the huts over the stairs. No open photo shows the roof, their number is a guess.
+function hallRoof(f, ring, y) {
+  let area = 0,
+    best = [0, null]
+  ring.forEach(([x, z], i) => {
+    const [u, v] = ring[(i + 1) % ring.length],
+      l = Math.hypot(u - x, v - z)
+    area += x * v - u * z
+    if (l > best[0]) best = [l, [x, z, (u - x) / l, (v - z) / l]]
+  })
+  const [length, [x0, z0, dx, dz]] = best,
+    s = area > 0 ? 1 : -1
+  // u runs along the longest side, v away from it into the house.
+  const at = (u, v) => [x0 + dx * u - s * dz * v, z0 + dz * u + s * dx * v]
+  const inside = (u, v) => {
+    const [x, z] = at(u, v)
+    let hit = false
+    ring.forEach(([a, b], i) => {
+      const [c, d] = ring[(i + 1) % ring.length]
+      if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit
+    })
+    return hit
+  }
+  const fits = (u, v, a, b) => [-a, 0, a].every((i) => [-b, b].every((j) => inside(u + i, v + j)))
+  const q = (points, tint, shade = 1) =>
+    f.quad(points.map(([u, h, v]) => { const [x, z] = at(u, v); return [x, y + h, z] }), 21, tint, null, shade)
+  const block = (u, v, a, b, h, tint, lid) => {
+    const c = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([i, j]) => [u + i, v + j])
+    c.forEach((p, i) => { const r = c[(i + 1) % 4]; q([[p[0], 0, p[1]], [r[0], 0, r[1]], [r[0], h, r[1]], [p[0], h, p[1]]], tint, i % 2 ? 0.86 : 1) })
+    q(c.map(([i, j]) => [i, h, j]), lid)
+  }
+  const step = 19
+  for (let row = 0, v = 11; v < 90; v += 13, row++)
+    for (let i = 0; (i + 1) * step < length; i++) {
+      const u = (i + 0.5) * step + (length % step) / 2
+      if (!fits(u, v, 7.6, 3)) continue
+      if ((i * 5 + row * 3) % 11 === 4) {
+        block(u, v, 2.1, 1.7, 2.5, 0xa49a8c, 0x6d6a66)
+        continue
+      }
+      // Two panes that lean against each other on a low curb
+      for (const k of [-1, 1]) {
+        q([[u - 7, 0, v + k * 1.6], [u + 7, 0, v + k * 1.6], [u + 7, 0.5, v + k * 1.6], [u - 7, 0.5, v + k * 1.6]], 0xa9a49b)
+        q([[u - 7, 0.5, v + k * 1.6], [u + 7, 0.5, v + k * 1.6], [u + 7, 1.45, v], [u - 7, 1.45, v]], (i + row) % 3 ? 0x8fa3ab : 0x7d939d)
+        q([[u + 7 * k, 0, v - 1.6], [u + 7 * k, 0, v + 1.6], [u + 7 * k, 0.5, v + 1.6], [u + 7 * k, 0.5, v - 1.6]], 0xa9a49b)
+        q([[u + 7 * k, 0.5, v - 1.6], [u + 7 * k, 0.5, v + 1.6], [u + 7 * k, 1.45, v], [u + 7 * k, 1.45, v]], 0x8b8a86)
+      }
+      if (fits(u, v + 5.5, 2, 1)) block(u + ((i * 7) % 5) - 2, v + 5.4, 0.55, 0.55, 0.9, 0xb2b0aa, 0x8a8c8c)
+    }
+}
 function gum(f, outline, q, t) {
+  const ring = []
   outline(9.48, 0x93826c, (e, w) => {
+    ring.push(e.point(-w / 2, 0))
     const n = Math.round(w / 5.1)
     for (let i = 0; i < n; i++) {
       const x = middle(i, n, w)
@@ -273,6 +339,7 @@ function gum(f, outline, q, t) {
       e.box(j % 2 ? 0x4c5153 : 0x676665, 0, 8.657 + j * 0.137, 1.23, w, 0.153, 3.492)
     e.box(iron, 0, 8.434, 1.356, w, 0.292, 3.712)
   })
+  if (ring.length > 2) hallRoof(f, ring, 9.5)
   // A shallow blue elliptical canopy over the main doors.
   const path = (a, y, d = 1) => [7.414 * Math.cos(a) * d, y, 0.34 + 4.541 * Math.sin(a) * d]
   for (let j = 0; j < 28; j++) {

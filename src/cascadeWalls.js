@@ -3,6 +3,7 @@
 // batches, including the intrados, rails and glazing.
 import { eminFront } from './eminHouse.js'
 import { wallEntries, drawEntries } from './entrances.js'
+import { dressWall } from './frontDress.js'
 const iron = 0x403d3b,
   glass = 0xadc3cf,
   recess = 0x443b36
@@ -238,7 +239,10 @@ function gable(f, add, x, y, w) {
     add(x + (s * w) / 4, y + 0.64, 0.24, Math.hypot(w / 2, 1.2) + 0.17, 0.144, 0.6, 0x935344, -s * a)
 }
 
-export function cascadeWall(q, p, k, f, add, plate, top, ground, grade, occupied) {
+export function cascadeWall(...args) {
+  return dressWall(drawCascadeWall, args)
+}
+function drawCascadeWall(q, p, k, f, add, plate, top, ground, grade, occupied) {
   const { sides, feature, floors } = q
   const plan = sides[k],
     w = f.width

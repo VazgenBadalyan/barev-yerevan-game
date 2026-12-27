@@ -222,8 +222,15 @@ function actors(f, outline, level, { height: h }, { arch, rail }) {
     basalt = 0x645f59
   outline(h, 0xf4d7b7, (e, w) => {
     e.cornice(w, h - 0.239, 0.774, lintel)
-    e.panel(0, -4, 4.13, 0.033, w, basalt, 1)
-    if (main(e)) return
+    // Dark basalt below. Above it pale yellow tuff at the corners, cream wings and a
+    // rosy middle, as on the photo of 2025.
+    e.panel(0, -4, 4.13, 0.05, w, 0x6b6863, 40)
+    if (main(e)) {
+      for (const [x, width, tone] of [[0, 25.5, 0xc9a391], [-25.5, 25.5, 0xe0d3bd], [25.5, 25.5, 0xe0d3bd], [-41.4, 6.2, 0xdfc79b], [41.4, 6.2, 0xdfc79b]])
+        e.panel(x, 4.13, h, 0.05, width, tone, 32)
+      return
+    }
+    e.panel(0, 4.13, h, 0.03, w, 0xdfc79b, 32)
     const n = Math.floor(w / 3.4)
     for (let i = 0; i < n; i++) {
       const x = centre(i, n, w)
@@ -240,7 +247,7 @@ function actors(f, outline, level, { height: h }, { arch, rail }) {
   })
   teeth(f, 89, h - 1.03, 0.294, cream)
   f.box(lintel, 0, 4.258, 0.22, 89, 0.246, 0.596)
-  f.panel(0, 4.31, 16.72, 0.08, 19.11, 0xe6bba5, 1, 0.838)
+  f.panel(0, 4.31, 16.72, 0.08, 19.11, 0xbf9888, 32, 0.94)
   const step = 3.65
   for (let i = -11; i <= 11; i++) {
     const x = i * step,

@@ -207,3 +207,24 @@ function makeTrim(key) {
   g.computeBoundingSphere()
   return g
 }
+
+// The six fins under the tail of the red car hang 13 cm below its floor and look
+// like a comb from behind, where the player sees the car. Leave them 3 cm.
+const tucked = new WeakSet()
+export function tuckFins(body) {
+  const at = body.geometry.getAttribute('position')
+  if (tucked.has(at)) return
+  tucked.add(at)
+  const p = new T.Vector3(),
+    back = body.matrixWorld.clone().invert()
+  for (let k = 0; k < at.count; k++) {
+    p.fromBufferAttribute(at, k).applyMatrix4(body.matrixWorld)
+    if (p.z > -1.62 || Math.abs(p.x) > 0.55) continue
+    const floor = 0.13 - (p.z + 1.62) * 0.28
+    if (p.y >= floor) continue
+    p.y = floor
+    p.applyMatrix4(back)
+    at.setY(k, p.y)
+  }
+  at.needsUpdate = true
+}

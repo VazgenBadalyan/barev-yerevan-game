@@ -1,5 +1,6 @@
 import { trafficModels, serviceBody, serviceAxles } from './serviceFleet.js'
-import { carPreset } from './sound.js'
+import { carPreset, streetMusic, streetReach } from './sound.js'
+import { loudest } from './carFleet.js'
 import { deckHeight } from './monumentWalk.js'
 import { ringWalkers } from './ringPlan.js'
 import { charentsWalkers } from './charentsPlan.js'
@@ -43,24 +44,34 @@ import { upperWalks } from './upperPlan.js'
 import { alignToRoad } from './elevation.js'
 import { aniAtGarden } from './cascadeRoute.js'
 import { hill, yard, onSteps } from './sites.js'
-import { registration, taxi, trafficCar, tintedGlass, bodyFinish, cityReflection } from './vehicles.js'
+import { registration, trafficCar, tintedGlass, bodyFinish, cityReflection } from './vehicles.js'
 import { shineOf } from './carFinish.js'
+import { tuckFins } from './coachwork.js'
 import { axleLayout, axlesOf, wheelMount, detailedCar } from './trafficGeometry.js'
+import { cityCar } from './carRig.js'
+import { chance, dutyLook, placed } from './carTypes.js'
+import { pickCab, pickCar, zoneAt } from './carMix.js'
+import { roundLook } from './cyberWatch.js'
 import { avenuePoint, avenueAngle } from './northPlan.js'
 import { cityPoint, angle as squareAngle } from './republicPlan.js'
 import { lilit, fountainWelcome } from './fountainWelcome.js'
 import { pail } from './waterKit.js'
 import { komitasWalks } from './komitasPlan.js'
 import { pavement } from './pavement.js'
-import { sidewalks, localTraffic } from './streetLife.js'
-import { cityBuses } from './cityBuses.js'
+import { passersby } from './passersby.js'
+import { most } from './passersbyPlan.js'
+import { localTraffic, horizon } from './carTraffic.js'
+import { busFleet } from './carBuses.js'
+import { parkedAlongKerbs } from './carPark.js'
 import { east, south, inCentre, streets } from './streets.js'
 import { drenched, splashed } from './splashed.js'
 import { resident, residentWhenSeen } from './residents.js'
+import { winter } from './season.js'
+import { fairPeople, oval, skaterLine, skaters } from './winterPeople.js'
+import { iceLevel } from './winterPlan.js'
 import { chassis } from './dynamics.js'
 import * as T from 'three'
-import { firstLocal, localCar, yerevanMix } from './yerevanMix.js'
-import { paint, models, mat, scene, mesh, std, V, PI, closeAutos, damp, rnd, pick, phone, warmUp } from './engine.js'
+import { paint, models, camera, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 export const point = (x, z, level) => V(x, ground(x, z, level), z)
@@ -105,9 +116,10 @@ export const kentronTalks = [
 ]
 export function population() {
   const crowd = []
-  const { lines, splash, pursue } = splashed()
-  function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit) {
-    const body = phone ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
+  const { lines, splash, pursue } = splashed(true)
+  // late: made when first seen, also on a computer.
+  function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit, late = phone) {
+    const body = late ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
     body.pos.copy(point(x, z))
     body.group.rotation.y = heading
     crowd.push({
@@ -514,10 +526,32 @@ export function population() {
     Object.assign(walker.body.group.userData, { localName: name, marketLine: line })
   }
   const start = crowd.length
-  for (let i = 0; i < 30; i++) add(i % 7, -9000, 6900, -9001, 6900, rnd(0.87, 1.48))
+  // On a summer day there are more shirts and dresses than jackets.
+  const mix = [0, 2, 5, 3, 6, 2, 3, 1, 5, 6, 4, 2, 3, 0, 6, 5, 3]
+  // Those who can be out at once are there from the beginning, the others when their turn comes.
+  for (let i = 0; i < (phone ? 34 : 110); i++)
+    add(mix[i % mix.length], -9000, 6900, -9001, 6900, 0, 0, undefined, undefined, phone || i >= most)
   const passage = pavement()
-  const populate = sidewalks(crowd.slice(start))
+  const populate = passersby(crowd.slice(start))
   neighbours.forEach((a, n) => marketPerson(a, n + marketWalks.length, true))
+  // Only in winter: the fairs and the rink.
+  for (const [n, q] of fairPeople.entries()) {
+    add(q.i, q.x, q.z, q.x, q.z, 0, q.yaw, undefined, undefined, true)
+    const person = crowd.at(-1)
+    localRole(person, q.role, n)
+    person.season = true
+    person.body.group.userData.marketLine = q.line
+  }
+  const rink = []
+  for (const q of skaters) {
+    const at = oval(q.k, q.angle)
+    add(q.i, at.x, at.z, at.x, at.z, q.speed, at.yaw, undefined, undefined, true)
+    const person = crowd.at(-1)
+    localRole(person, 'skate', q.k)
+    Object.assign(person, { season: true, glide: { ...q }, pace: q.speed })
+    person.body.group.userData.marketLine = skaterLine(q.k)
+    rink.push(person)
+  }
   return {
     crowd,
     welcome,
@@ -571,19 +605,25 @@ export function population() {
       for (const person of crowd) {
         const { body, start, end, speed } = person
         let away = dist(body.pos, p)
-        const range = person.dinner ? 44 : person.extra ? 49 : 101
+        const range = person.dinner ? 44 : person.extra ? 49 : person.season ? (person.glide ? 90 : 58) : 101
         person.inactive = person.dinner
           ? (!body.terrace.table.current && evening.value < person.dinner) || away > range
           : body.counter
             ? away >= range || counterClosed(body, daylight.index)
-            : person.extra && (daylight.index === 3 || (daylight.index === 0 && person.index % 3 === 0))
+            : person.season
+              ? !winter.value
+              : // Vardavar is in July. In winter the basin beside Lilit is dry.
+                (person === welcome.host && !!winter.value) ||
+                (person.extra && (daylight.index === 3 || (daylight.index === 0 && person.index % 3 === 0)))
         body.group.visible = away < range && !person.inactive
+        // Farther off the dark spot under the feet is all one sees of a shadow.
+        if (body.figure) body.figure.castShadow = away < 52
         if (body.closeUp) {
           person.detailed = body.group.visible && (person === first || person === second || !!body.terrace?.table.current)
           body.portrait(person.detailed || !!body.group.userData.talking, body.group.visible && away < 35)
         }
         if (person.chase && !person.hit && pursue(person, dt, p, floorAt, toss, interrupt)) continue
-        if ((person.extra || person.dinner || body.counter) && !body.group.visible && !person.hit) continue
+        if ((person.extra || person.dinner || body.counter || person.season) && !body.group.visible && !person.hit) continue
         if (person === welcome.host) welcome.bucket.visible = !person.hit
         if (person.hit) continue
         let target = person.toEnd ? end : start,
@@ -609,6 +649,22 @@ export function population() {
         ) {
           angle = Math.atan2(p.x - body.pos.x, p.z - body.pos.z)
           go = 0
+        } else if (person.glide) {
+          // Round the ice. Whoever comes up behind somebody waits a moment.
+          const g = person.glide,
+            here = oval(g.k, g.angle)
+          const ahead = (p.x - body.pos.x) * Math.sin(here.yaw) + (p.z - body.pos.z) * Math.cos(here.yaw)
+          const near = rink.some((q) => {
+            if (q === person || (q.glide.k - g.k) % 4) return false
+            const x = q.body.pos.x - body.pos.x,
+              z = q.body.pos.z - body.pos.z
+            return Math.hypot(x, z) < 2.1 && x * Math.sin(here.yaw) + z * Math.cos(here.yaw) > 0
+          })
+          go = damp(person.pace || 0, near || (away < 2.6 && ahead > 0) ? 0.25 : speed, 1.8, dt)
+          g.angle += go * here.rate * dt
+          const next = oval(g.k, g.angle)
+          body.pos.set(next.x, iceLevel, next.z)
+          angle = next.yaw
         } else if (speed > 0) {
           if (len < 0.25) {
             person.toEnd = !person.toEnd
@@ -657,7 +713,7 @@ export function population() {
         if (away < 102 && person.elapsed > (away < 30 ? 0 : 0.07)) {
           body.move(
             person.elapsed,
-            go,
+            person.glide ? 0 : go,
             0,
             false,
             (person.stair && body.pos.y > 0) ||
@@ -704,7 +760,6 @@ export function population() {
   }
 }
 shineOf(cityReflection, evening)
-const commonAxles = new Map()
 // A long drive should not keep a detailed rig and canvas for every car
 // ever passed. Evict at most two inactive rigs in a single frame.
 const rigs = new Set()
@@ -718,18 +773,30 @@ export function trimVehicleRigs() {
   }
 }
 let plateSerial = 0
+// Lists of cars ask for a brighter white than any lacquer has in the sun.
+const lacquer = (hex) => (Math.min(hex >> 16, (hex >> 8) & 255, hex & 255) > 0xdc ? 0xdcddda : hex)
+// Nearly every car is drawn by carFleet.js. A model of its own have only the red
+// car of the story and the fire engine.
 export function vehicle(i, x, z, angle, paintColor, cab = false, service = null) {
+  const look = service ? (service.kind === 'fire' ? null : dutyLook(service.kind, plateSerial)) : placed(i, plateSerial, x, z, { cab, color: paintColor && lacquer(paintColor) })
+  if (look) {
+    const serial = plateSerial++
+    const car = cityCar(service?.kind ?? look.body, { model: i, serial, look, service, preset: carPreset(i, cab, serial) })
+    car.pos.set(x, inCentre(x) ? ground(x, z) + 0.008 : 0.005, z)
+    car.group.rotation.set(0, angle, 0, 'YXZ')
+    if (inCentre(x)) alignToRoad(car)
+    return car
+  }
   const group = new T.Group(),
     obj = new T.Group()
   scene.add(group)
   group.add(obj)
   group.visible = false
-  // On a phone every detailed car follows later, on a computer the local ones do.
-  // Until then the one for distant traffic is good enough.
-  const here = () => models[closeAutos[i]]?.scene
-  if (!commonAxles.has(i)) commonAxles.set(i, here() ? axleLayout(here()) : axlesOf(closeAutos[i]))
+  // On a phone the detailed car follows later. Until then the one for distant
+  // traffic is good enough.
+  const here = () => models[autos[0]]?.scene
   const custom = service?.plate
-  const axles = custom ? serviceAxles(service) : commonAxles.get(i).map((a) => ({ ...a }))
+  const axles = custom ? serviceAxles(service) : here() ? axleLayout(here()) : axlesOf(autos[0])
   const wheels = [],
     steer = [],
     brake = [],
@@ -755,6 +822,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       if (/^steer_/.test(o.name)) steer.push(o)
       if (!o.isMesh) return
       const m = o.material
+      if (/^trim_matte/.test(m.name)) tuckFins(o)
       if (/^(interior|leather|screen|fabric|belt|plate$)/.test(m.name) || o.name === 'taillamp_internals') {
         o.visible = false
         return
@@ -783,7 +851,6 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       o.castShadow = /^(paint|tire|trim_matte|glass)/.test(m.name)
       o.receiveShadow = true
     })
-    if (cab) taxi(detail, i)
     const freePlate = registration(detail, i, plateId)
     rigs.add(() => {
       if (coming || (group.visible && detail.parent === obj)) return false
@@ -807,31 +874,24 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   group.rotation.set(0, angle, 0, 'YXZ')
   if (inCentre(x)) alignToRoad({ pos: group.position, group })
   const shadow = blob(group, 3.8, 6)
-  const local = localCar(i)
-  const name = ['electric GT', 'sedan', 'hatchback', 'electric GT', 'SUV', 'SUV', 'electric GT'][i] ?? local.name
-  const roof = [1.405, 1.51, 1.48, 1.405, 1.78, 1.78, 1.405][i] ?? local.roof
+  const name = ['electric GT', 'sedan', 'hatchback', 'electric GT', 'SUV', 'SUV', 'electric GT'][i]
+  const roof = [1.405, 1.51, 1.48, 1.405, 1.78, 1.78, 1.405][i]
   return {
     obj,
     group,
     modelIndex: i,
     service: service?.kind,
-    lamps: service?.lamps ?? local?.lamps,
-    half: local?.half,
-    // How far a long vehicle reaches from its middle, for whoever runs into it.
-    ...(local?.bus && { bus: true, reach: local.half - 1.15, girth: 1.3 }),
-    name: service ? service.name : cab ? 'taxi' : name,
-    preset: carPreset(i, cab, plateId),
+    lamps: service?.lamps,
+    name: service ? service.name : name,
+    preset: carPreset(i, false, plateId),
     roof: service?.roof ?? roof,
     shadow,
     axles,
     body: chassis(),
-    mass: service ? service.mass : local ? local.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
+    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
     wheels,
     pos: group.position,
     detail(distanceSquared, smooth = false, player = null) {
-      // The lights bring them in bunches, and up close each is heavy. Their plain
-      // models hold up well, so the full ones wait until about 16 m, 13 on a phone.
-      if (local && !local.bus) distanceSquared *= phone ? 2.4 : 1.6
       if(service && !marked){
         marked=serviceBody(service,paint,axles,wheels,brake,headlamps)
         if(custom){
@@ -849,8 +909,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
         return
       }
       let high = !!here() && detailedCar(obj.children[0] === near && !!near, distanceSquared, smooth)
-      // A detailed car that came after the opening brings programs of its own.
-      if (high && (phone || local) && !near) {
+      if (high && phone && !near) {
         if (!coming) {
           const next = buildNear()
           coming = warmUp(next).catch(() => {}).then(() => {
@@ -860,7 +919,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
         }
         high = false
       }
-      const next = high ? (near ??= buildNear()) : (far ??= trafficCar(i, paintColor, cab, brake, headlamps))
+      const next = high ? (near ??= buildNear()) : (far ??= trafficCar(paintColor, brake, headlamps))
       if (obj.children[0] === next) return
       // Detach hidden hierarchies so Three doesn't walk their matrices.
       obj.clear().add(next)
@@ -901,44 +960,65 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     },
   }
 }
+// One of the usual cars, or a taxi.
+function someCar(i, cab) {
+  const look = cab ? pickCab(i) : pickCar(i, 'centre')
+  return cityCar(look.body, { model: 1, serial: plateSerial++, look, preset: carPreset(1, !!look.cab, i) })
+}
+// Whoever comes back onto the road is somebody else: one of those who drive there.
+let comers = 7000
+function renew(x, z, avenue) {
+  const look = pickCar(comers++, zoneAt(x, z), { avenue })
+  this.car.become(look.body, look)
+  this.long = this.car.long
+}
 export function traffic(crossers) {
-  const fleet = [],
-    everyday = yerevanMix(vehicle)
+  const fleet = []
   for (let i = 0; i < 14; i++) {
     let horiz = i < 6,
       s = i % 2 ? -1 : 1,
       a = horiz ? [11, 102, 162][i >> 1] : [-98, -44, 44, 98][(i - 6) >> 1],
       b = rnd(19, 157)
-    const car = everyday(
+    const car = vehicle(
       [3, 4, 2, 3, 4, 1, 3, 1, 3, 4, 3, 2, 1, 4][i],
       horiz ? rnd(-95, 95) : a + s * 2.33,
       horiz ? a + s * 2.36 : b,
       horiz ? (s * PI) / 2 : s === 1 ? PI : 0,
       pick([0xf7f8f9, 0xd0dae0, 0xeef3fa, 0x2a333f, 0x54787c, 0x1c2231]),
     )
-    if (i % 3 === 1 && car.modelIndex < firstLocal) {
+    if (i % 3 === 1) {
       car.obj.scale.y = 1.13
       for (const axle of car.axles) axle.scale = car.obj.scale.y
     }
     fleet.push({ car, horiz, sign: s, speed: rnd(4, 7.1), lane: car.pos[horiz ? 'z' : 'x'] })
   }
-  for (let i = 0; i < 32; i++) {
-    const service = trafficModels[i]
-    const car = everyday(
-      service?.model ?? [4, 1, 6, 2, 1, 3, 5, 1, 2, 1, 4, 6, 1, 2, 1][i % 15],
-      -9100 - i * 10,
-      6900,
-      0,
-      service || i % 5 === 4 ? 0xf2f0ea : pick([0x20242a, 0x47586c, 0xe5e4df, 0xbdbab1, 0x73262e]),
-      i % 5 === 4,
-      service,
-    )
+  // The first 32 are the ones the city always had: police, ambulance and fire
+  // engine, taxis. More of all kinds follow, for the avenues.
+  for (let i = 0; i < 58; i++) {
+    const service = trafficModels[i],
+      cab = i % 5 === 4
+    if (i < 32 && !service && !cab) rnd()
+    const car = service ? vehicle(service.model, 0, 0, 0, 0xf2f0ea, false, service) : someCar(i, cab)
+    car.pos.set(-9100 - i * 10, 0.005, 6900)
     car.local = true
-    fleet.push({ car, central: true, speed: rnd(5.6, 9) })
+    const speed = i < 32 ? rnd(5.6, 9) : 5.6 + 3.4 * chance(i, 67)
+    fleet.push({ car, central: true, speed, long: car.long ?? 7, renew: service ? null : renew })
   }
-  const follow = localTraffic(fleet, crossers),
-    buses = cityBuses(vehicle)
-  fleet.push(...buses.entries)
+  // Two of the four steel pickups drive around the centre, see cyberWatch.js.
+  for (let k = 0; k < 2; k++) {
+    const look = roundLook(k),
+      car = cityCar(look.body, { model: 5, serial: plateSerial++, look, preset: carPreset(3, false, k) })
+    car.pos.set(-9100 - k * 10, 0.005, 6880)
+    car.local = true
+    fleet.push({ car, central: true, speed: 6.4, long: car.long, cyber: k })
+  }
+  for (const [k, entry] of busFleet().entries()) {
+    entry.car.pos.set(-9100 - k * 16, 0.005, 7000)
+    fleet.push(entry)
+  }
+  const buses = fleet.filter((v) => v.bus)
+  const parked = parkedAlongKerbs(fleet)
+  const follow = localTraffic(fleet, crossers)
   return {
     fleet,
     // Remove the same vehicle from autonomous traffic as soon as the player enters.
@@ -946,20 +1026,22 @@ export function traffic(crossers) {
       const i = fleet.findIndex((v) => v.car === car)
       if (i < 0) return 0
       const [entry] = fleet.splice(i, 1)
+      entry.wake?.()
+      car.signal = 0
       if (car.service) car.beacon(false,0)
       car.local = false
       garage.push(car)
       return entry.rolling ?? entry.speed
     },
     update(dt, p, active, garage, velocity) {
-      if (inCentre(p.x)) streets.signals.time += dt
+      const centre = inCentre(p.x)
+      if (centre) streets.signals.time += dt
+      for (const v of buses) v.rise()
       for (const entry of fleet) {
-        if (entry.bus) {
-          buses.drive(entry, dt, p, active, garage, fleet)
-          continue
-        }
+        // Parked cars and the unseen insides of a bus do not drive.
+        if (entry.kerb || entry.part) continue
         const { car, horiz, sign, speed, lane } = entry
-        car.group.visible = dist(car.pos, p) < 95
+        car.group.visible = dist(car.pos, p) < (entry.central ? horizon + 22 : 95)
         if (car.hit) {
           if (car.service) car.beacon(false,0)
           continue
@@ -993,6 +1075,14 @@ export function traffic(crossers) {
         if (!horiz && (pos.z < 6 || pos.z > 170)) pos.z = k > 0 ? 6 : 170
         if (car.group.visible) car.update(dt, entry.rolling, 0, close)
       }
+      for (const v of buses) v.settle(!!v.edge && centre, p, active)
+      parked.update(dt, p, active, garage, velocity)
+      // A Niva with music somewhere near.
+      const loud = loudest(p, streetReach, active?.group)
+      if (loud) {
+        const e = camera.matrixWorld.elements
+        streetMusic(loud.number, loud.away, ((loud.x - p.x) * e[0] + (loud.z - p.z) * e[2]) / Math.max(4, loud.away))
+      } else streetMusic(0)
     },
   }
 }

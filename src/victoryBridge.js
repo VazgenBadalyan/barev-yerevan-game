@@ -2,11 +2,13 @@ import { frame } from './sites.js'
 import * as T from 'three'
 import { victory, arches, halfDeck, shore, slope, stepDepth, stepCount, stepRise } from './gorgePlan.js'
 import { box, cyl, mesh, mat, orb, std, PI, tree, vegetation } from './engine.js'
+import { deckRoad } from './deckRoad.js'
 import { Stone, masonry } from './stonework.js'
 import { elevation } from './elevation.js'
+import { streamMaterial } from './riverBanks.js'
 const sides = [-1, 1],
-  ash = 0x766d66,
-  rim = 0xb89d85,
+  ash = 0x6e6b67,
+  rim = 0xa09a91,
   iron = 0x3a3e41
 const frameStone = () => new Stone(masonry(), false, 0, (x, z) => ({ x, z }))
 
@@ -27,21 +29,21 @@ function bridge() {
     for (let i = 0; i < n; i++) {
       const a = at(i, 0, -edge),
         d = at(i + 1, 0, -edge)
-      f.quad([a, d, at(i + 1, 0, edge), at(i, 0, edge)], 1, 0x675c55)
+      f.quad([a, d, at(i + 1, 0, edge), at(i, 0, edge)], 38, 0x63605c)
       for (const s of sides) {
         const k = edge * s,
           front = k + 0.134 * s
         const p = at(i, 0, k),
           q = at(i + 1, 0, k)
-        f.quad([p, [p[0], -0.85, k], [q[0], -0.85, k], q], 1, ash, null, 0.88)
+        f.quad([p, [p[0], -0.85, k], [q[0], -0.85, k], q], 38, ash, null, 0.88)
         const c = at(i + 0.019, 0.08, front),
           e = at(i + 0.981, 0.08, front)
         f.quad(
           [c, e, at(i + 0.981, 0.96, front), at(i + 0.019, 0.96, front)],
-          1,
-          i % 3 === 1 ? 0xa9937e : rim,
+          37,
+          i % 3 === 1 ? 0x958f87 : rim,
         )
-        f.quad([p, q, e, c], 1, 0x766656)
+        f.quad([p, q, e, c], 38, 0x6d6a64)
       }
     }
     if (r > 12)
@@ -60,16 +62,16 @@ function bridge() {
       r = i < arches.length ? arches[i][0] - arches[i][1] : 95
     const w = r - l,
       x = (l + r) * 0.5
-    box(mat.wall, x, -17.5, 0, w, 33, edge * 2, 0x746961)
+    box(mat.wall, x, -17.5, 0, w, 33, edge * 2, 0x6e6c69)
     for (const s of sides) {
-      f.panel(x, -33, -0.86, s * (edge + 0.02), w + 0.056, 0x847469, 1)
+      f.panel(x, -33, -0.86, s * (edge + 0.02), w + 0.056, 0x77736d, 38)
       if (i >= 2 && i <= 5) {
         const base = i === 2 || i === 5 ? -13.68 : -21.96
-        box(mat.wall, x, (base - 32) / 2, s * edge, w + 0.72, base + 32, 1.15, 0x726961)
-        box(mat.wall, x, base, s * edge, w + 1.05, 0.548, 1.724, 0x988371)
+        box(mat.wall, x, (base - 32) / 2, s * edge, w + 0.72, base + 32, 1.15, 0x6c6a67)
+        box(mat.wall, x, base, s * edge, w + 1.05, 0.548, 1.724, 0x8a8680)
         for (let j = -1; j <= 1; j++) {
           const u = x + j * w * 0.256
-          box(mat.wall, u, (base - 1) / 2, s * (edge + 0.285), w * 0.19, -base - 1, 0.78, 0x978374)
+          box(mat.wall, u, (base - 1) / 2, s * (edge + 0.285), w * 0.19, -base - 1, 0.78, 0x87837d)
           box(rim, u, -1.32, s * (edge + 0.29), w * 0.24, 0.53, 1.102)
         }
       }
@@ -77,9 +79,9 @@ function bridge() {
   }
   b.finish('Հաղթանակի կամուրջ · seven spans')
   box(ash, 0, -0.798, 0, 190, 1.18, 2 * halfDeck)
-  box(mat.road, 0, -0.11, 0, 190, 0.221, 21.69, 0xe3e6eb)
+  box(deckRoad(), 0, -0.11, 0, 190, 0.221, 21.69)
   for (const s of sides) {
-    box(mat.floor, 0, -0.083, s * 12.655, 190, 0.344, 3.617, 0xe1ddd5)
+    box(mat.floor, 0, -0.083, s * 12.655, 190, 0.344, 3.617, 0xcfccc6)
     box(rim, 0, -0.424, s * halfDeck, 190, 0.474, 0.695)
     box(0x584d4b, 0, -0.918, s * halfDeck, 190, 0.256, 0.305)
     box(0xfff3c8, 0, 0.014, s * 0.137, 189, 0.018, 0.098)
@@ -89,8 +91,8 @@ function bridge() {
     const z = s * (halfDeck - 0.26)
     for (let j = -18; j <= 18; j++) {
       const x = 5.17 * j
-      box(mat.wall, x, 0.632, z, 0.577, 1.126, 0.588, 0x987f70)
-      box(0x8c786b, x, 1.226, z, 0.674, 0.136, 0.68)
+      box(mat.wall, x, 0.632, z, 0.577, 1.126, 0.588, 0x84807a)
+      box(0x7d7973, x, 1.226, z, 0.674, 0.136, 0.68)
       if (j < 18) {
         for (let i = 1; i < 16; i++) box(iron, x + i * 0.322, 0.677, z, 0.035, 0.756, 0.057)
         for (const y of [0.323, 0.983, 1.107]) box(iron, x + 2.585, y, z, 5.17, 0.069, 0.079)
@@ -112,7 +114,7 @@ function bridge() {
   }
 }
 
-function waterway(clock) {
+function waterway() {
   const pos = [],
     uv = [],
     faces = []
@@ -136,28 +138,7 @@ function waterway(clock) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setIndex(faces)
   geo.computeVertexNormals()
-  const water = std(0x4c9289, { roughness: 0.257, metalness: 0.27, side: T.DoubleSide })
-  water.onBeforeCompile = (shader) => {
-    shader.uniforms.flow = clock
-    shader.vertexShader =
-      'varying vec2 current;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ncurrent=uv;')
-    shader.fragmentShader =
-      'varying vec2 current; uniform float flow;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-   #include <color_fragment>
-   float x=current.x, v=current.y;
-   float r=sin(47.*v-4.*flow+sin(17.*x+v*8.1)+.91*cos(24.*x));
-   float t=sin(v*22.-flow*1.9+sin(9.*x-flow)+sin(11.*v+6.*x));
-   diffuseColor.rgb *= (.8+.123*t+.108*r);
-   diffuseColor.rgb += vec3(.42,.53,.57)*smoothstep(1.56,2.,r+t);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.38,.275),smoothstep(.67,1.,abs(x)));
-   `,
-      )
-  }
-  mesh(geo, water, 0, 0, 0, false).name = 'Հրազդան'
+  mesh(geo, streamMaterial(), 0, 0, 0, false).name = 'Հրազդան'
   // Rocks interrupt the margins. Large willow and plane crowns frame the
   // view, with openings kept along the two roads beneath the deck.
   for (const [i, p] of shore.entries()) {
@@ -227,12 +208,10 @@ function flights() {
 }
 
 export function victoryBridge(build) {
-  const clock = { value: 0 }
   const deck = build(victory, 'Հաղթանակի կամուրջ', bridge, 0)
-  const stream = build(frame(victory.origin.x, victory.origin.z, 0), 'Հրազդան', () => waterway(clock), 0)
+  const stream = build(frame(victory.origin.x, victory.origin.z, 0), 'Հրազդան', () => waterway(), 0)
   const steps = build(slope, 'Արարատ', flights, 0)
-  return (p, t) => {
-    clock.value = t
+  return (p) => {
     const d = Math.hypot(p.x - deck.position.x, p.z - deck.position.z)
     deck.visible = d < 620
     stream.visible = d < 737

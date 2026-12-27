@@ -1,7 +1,7 @@
 import { mat, box, cyl, label, decal, withSeed } from './engine.js'
 import { Stone, masonry } from './stonework.js'
 import { deck } from './yerazGround.js'
-import { block, cover, flat } from './yerazHouses.js'
+import { block, cast, cover, flat } from './yerazHouses.js'
 import { fence, gates, cranes, footings, cabins, stacks, stairs, podium, level } from './yerazPlan.js'
 
 // Everything between the houses under construction: the green fence, tower
@@ -17,7 +17,7 @@ function tower(b, q) {
   for (const [w, lo, hi] of [[5, -0.8, 0.9], [4.2, 0.9, 1.9], [3.4, 1.9, 2.8]]) {
     for (const k of [-1, 1]) {
       const s = f.shift(0, (k * w) / 2, k > 0 ? 0 : Math.PI)
-      block(s, 0, g + lo, g + hi, 0, w, 0xc4c0b8, 33, -w)
+      block(s, 0, g + lo, g + hi, 0, w, 0xc4c0b8, cast, -w)
     }
     for (const k of [-1, 1]) f.quad([[(k * w) / 2, g + lo, -w / 2], [(k * w) / 2, g + lo, w / 2], [(k * w) / 2, g + hi, w / 2], [(k * w) / 2, g + hi, -w / 2]], 21, 0xb9b4aa)
   }
@@ -59,7 +59,7 @@ export function buildSite() {
       const g = y(x, z),
         f = b.frame(x, z, d > w ? Math.PI / 2 : 0),
         long = Math.max(w, d)
-      for (const k of [-1, 1]) f.shift(0, k * 0.2, k > 0 ? 0 : Math.PI).panel(0, g - 1.4, g + h, 0, long, 0xe2ded5, 33)
+      for (const k of [-1, 1]) f.shift(0, k * 0.2, k > 0 ? 0 : Math.PI).panel(0, g - 1.4, g + h, 0, long, 0xe2ded5, cast)
       cover(f, [[-long / 2, g + h, -0.2], [long / 2, g + h, -0.2], [long / 2, g + h, 0.2], [-long / 2, g + h, 0.2]], 0xeeeae1)
       for (const k of [-1, 1]) f.quad([[(k * long) / 2, g - 1.4, -0.2], [(k * long) / 2, g - 1.4, 0.2], [(k * long) / 2, g + h, 0.2], [(k * long) / 2, g + h, -0.2]], 21, 0xd8d3c8)
       for (let i = 0; i < long / 0.8; i++) f.panel(i * 0.8 - long / 2 + 0.3, g + h, g + h + 0.75, (i % 2) * 0.2 - 0.1, 0.035, 0x7a4630, 21)
@@ -70,13 +70,13 @@ export function buildSite() {
       for (let j = 0; j < 4; j++) {
         const [l, r] = [x - w / 2 + (w * i) / 10, x - w / 2 + (w * (i + 1)) / 10],
           [t, e] = [z - d / 2 + (d * j) / 4, z - d / 2 + (d * (j + 1)) / 4]
-        flat(b, [[l, t], [r, t], [r, e], [l, e]], null, ([u, v]) => y(u, v) + 0.07, (i + j) % 2 ? 0xe3dfd6 : 0xdcd8ce, 33)
+        flat(b, [[l, t], [r, t], [r, e], [l, e]], null, ([u, v]) => y(u, v) + 0.07, (i + j) % 2 ? 0xe3dfd6 : 0xdcd8ce, cast)
       }
     for (const [u, v, m, k] of stairs) {
       const g = y(u, v)
       for (const [dx, dz, turn, len] of [[0, k / 2, 0, m], [0, -k / 2, Math.PI, m], [m / 2, 0, -Math.PI / 2, k], [-m / 2, 0, Math.PI / 2, k]]) {
         const f = b.frame(u + dx, v + dz, turn)
-        f.panel(0, g - 1.2, g + 3.1, 0, len, 0xe6e2d9, 33)
+        f.panel(0, g - 1.2, g + 3.1, 0, len, 0xe6e2d9, cast)
         f.panel(0, g + 1.9, g + 2.7, 0.03, len - 1.2, 0x4d5557, 30)
         block(f, 0, g + 3.05, g + 3.25, 0.25, len + 0.5, 0xf0ede5, 21, -len / 2)
       }

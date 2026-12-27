@@ -39,7 +39,8 @@ export function treeHeight(index, h, kind, draw) {
   if (kind === 'measured' || kind === 'garden') return h
   const growth = clip((index - 0.11) / 0.45, 1)
   if (kind === 'mapped') return h * (0.54 + 0.46 * growth)
-  if (kind === 'designed') return h * (0.78 + 0.22 * growth)
+  // Rows along the streets and private gardens are thinned out by their own plan.
+  if (kind === 'designed' || kind === 'row' || kind === 'garden') return h * (0.78 + 0.22 * growth)
   const street = kind === 'street',
     park = kind === 'park'
   const probability = street

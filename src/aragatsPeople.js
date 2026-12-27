@@ -132,7 +132,7 @@ export function aragatsPeople(world, phone) {
   const { length, spot, nearest } = trail(track)
 
   function add(look, serial, more) {
-    const [style, tile, shirt, color] = looks[look % looks.length]
+    const [usual, tile, shirt, color] = looks[look % looks.length], style = more.style ?? usual
     const body = resident(look % 7, blob, style, { parent: scene, serial, shirt, tile })
     const person = { body, style, look, speed: more.fixed ? 0 : 1.2, wave: 0, said: -99, shown: true, ...more }
     body.expression.w = 0.4
@@ -189,7 +189,7 @@ export function aragatsPeople(world, phone) {
   stay(5, 61, tx - 5.2, tz + 1.05, PI * 0.85, 'sit', { pack: false })
   stay(3, 62, tx - 3.9, tz + 2.45, -PI * 0.7, 'sit', { pack: false })
   stay(8, 63, tx + 4.6, tz - 0.6, PI * 0.95, 'photo')
-  const guide = stay(4, 71, tx + 0.1, tz - 1.5, 0.2, 'stand', { pack: false, name: 'Mushegh', line: 0 })
+  const guide = stay(4, 71, tx + 0.1, tz - 1.5, 0.2, 'stand', { pack: false, name: 'Mushegh', line: 0, style: 3 })
   mushegh(guide.body, (use) => arrival(faces[guide.style], use))
   guide.body.group.scale.setScalar(0.985)
   // She cooks the khash overnight, and stands by the tables of the restaurant.

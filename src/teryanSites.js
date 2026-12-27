@@ -473,6 +473,39 @@ function polytechnic(f, outline, level, arch) {
   f.sign(label('Հ Ա Պ Հ   ·   IX', '#372a23', '#fbd39a', 5), 0, 3.76, 1.212, 2.858, 0.541)
 }
 
+// The district office at Teryan Street and Sayat-Nova Avenue: brown tuff piers, between them
+// fields painted red, and on the corner a round tower with one more floor and a flat cone.
+// Followed "Sayat Nova Avenue, Yerevan 02" to "06" (23artashes, 2019, CC BY-SA 4.0).
+const officeBrown = 0xa67d60,
+  officeRed = 0x99574d
+function cornerDrum(f, h) {
+  const [cx, cz] = [-27.8, -8.09],
+    n = 16,
+    R = 6.4,
+    w = 2 * R * Math.tan(PI / n) + 0.02,
+    crown = h + 4.5
+  for (let i = 0; i < n; i++) {
+    const a = (tau * i) / n,
+      e = f.shift(cx - Math.sin(a) * R, cz + Math.cos(a) * R, a)
+    const seen = -Math.sin(a) * -0.73 + Math.cos(a) * 0.68 > -0.3
+    e.panel(0, seen ? h - 0.9 : h - 0.2, crown, 0, w, officeBrown, 34)
+    e.box(0x8a6650, 0, crown - 0.3, 0.12, w + 0.1, 0.26, 0.5, 0, false)
+    e.box(basalt, 0, crown + 0.02, 0.24, w + 0.2, 0.2, 0.8, 0, false)
+    const [y, u] = [crown + 0.1, w / 2]
+    e.quad([[-u, y, 0.6], [u, y, 0.6], [0, y + 0.9, -R], [0, y + 0.9, -R]], 21, 0x6b5a56)
+    if (i % 2 === 0) e.panel(0, h + 1.5, h + 3.5, 0.03, 1.15, 0x5b4238, 49)
+    if (!seen) continue
+    e.panel(0, -0.4, 4.4, 0, w, 0x8f6d56, 40)
+    e.panel(0, 4.4, h - 0.8, 0, w, i % 2 ? officeBrown : officeRed, i % 2 ? 34 : 36)
+    e.box(0x8a6650, 0, 4.55, 0.3, w + 0.14, 0.7, 1, 0, false)
+    e.box(0x8a6650, 0, h - 0.7, 0.1, w + 0.08, 0.36, 0.4, 0, false)
+    if (i % 2) e.box(0xc4b39c, 0, h - 1.4, 0.14, w * 0.7, 0.8, 0.3, 0, false)
+    else {
+      e.panel(0, 0.9, 3.2, 0.03, 1.5, 0x5b4238, 49)
+      for (const y of [5.4, 9]) e.panel(0, y, y + 2.3, 0.03, 1.9, 0x5b4238, 49)
+    }
+  }
+}
 // School, administration and university wings share the area's masonry.
 // The primary face, door rhythm and courtyard returns vary with each plan.
 function institution(id) {
@@ -484,8 +517,8 @@ function institution(id) {
       old = id === 49173261
     const h = teryanHeights.get(id),
       floors = campus || faculty ? 4 : 3
-    const stone = school ? 0xe5b164 : office ? 0xc47d68 : faculty ? 0xbbb4aa : old ? 0xc99076 : 0xe6b991
-    const trim = school ? 0xa55640 : office ? 0xa35e4a : faculty ? 0xd4cbc1 : 0xf2c99f
+    const stone = school ? 0xe5b164 : office ? officeBrown : faculty ? 0xbbb4aa : old ? 0xc99076 : 0xe6b991
+    const trim = school ? 0xa55640 : office ? 0x8a6650 : faculty ? 0xd4cbc1 : 0xf2c99f
     const gap = (h - 1.32) / floors
     outline(h, stone, (e, w) => {
       const main = front(e)
@@ -493,6 +526,12 @@ function institution(id) {
       const bayWidth = w / length
       e.panel(0, Math.min(level(e.x, e.z) - 0.5, -0.4), 0.717, 0.021, w, basalt, 1)
       trimRoof(e, w, h, trim)
+      if (office) {
+        e.panel(0, -0.4, gap + 0.4, 0.045, w, 0x8f6d56, 40)
+        e.panel(0, gap + 0.4, h - 0.3, 0.026, w, officeBrown, 34)
+        // Six small facets lie behind the round tower.
+        if (w < 4) return
+      }
       if (w < 2.019) return
       if (old) {
         // The corner closest to the construction gate has three tiers of
@@ -544,6 +583,7 @@ function institution(id) {
       for (let i = 0; i < length; i++) {
         const u = bay(i, length, w),
           wid = Math.min(bayWidth * (school ? 0.714 : 0.553), 2.623)
+        if (office && w > 5) e.panel(u, gap + 0.7, h - 1.1, 0.07, bayWidth * 0.76, officeRed, 36)
         for (let k = 0; k < floors; k++) {
           const y = 0.72 + k * gap
           const central = main && Math.abs(u) < bayWidth * 0.47
@@ -597,6 +637,7 @@ function institution(id) {
     if (!campus)
       door(f, 0, 0.054, school ? 0.516 : 0.242, school ? 2.34 : 2.661, hDoor, school ? 0x673d31 : oak)
     if (office) {
+      cornerDrum(f, h)
       f.box(basalt, 0, 3.626, 0.801, 5.372, 0.233, 1.89)
       f.sign(label('ԿԵՆՏՐՈՆ   ՎԱՐՉԱԿԱՆ   ՇՐՋԱՆ', '#564031', '#fbdc98', 11), 0, 3.683, 1.767, 5.381, 0.489)
       for (const s of pair) {

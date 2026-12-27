@@ -50,7 +50,8 @@
   color: #d7e3ed;
   font-size: 13px;
 }
-#streetTalk button:first-of-type {
+#streetTalk article:not(:has(.print)) button:first-of-type,
+#streetTalk article:has(.print) button:nth-of-type(2) {
   color: #171720;
   background: #ffce55;
 }

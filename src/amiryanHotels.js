@@ -28,13 +28,14 @@ function roof(f, x, y, w, z) {
   )
 }
 export function hrip(f) {
-  const brown = 0xa89480,
-    russet = 0x937d6c,
-    stone = 0xd6bfa1,
-    beam = 0xbda17d
-  f.panel(0, -0.7, 8.751, 0.132, 46.26, stone, 1)
-  f.panel(0, -0.4, 4.067, 0.159, 46.284, russet, 27)
-  for (let i = 0; i < 9; i++) band(f, 0, 0.447 + i * 0.407, 0.19, 46.269, 0.049, 0x584336)
+  // Greenish grey plaster, all of it: "Amiryan 28, Hripsime's School for Girls" (Armenian World, 2025, CC BY-SA 4.0).
+  const brown = 0x858883,
+    russet = 0x8c8f8a,
+    stone = 0x9a9d97,
+    beam = 0x7f827d
+  f.panel(0, -0.7, 8.751, 0.132, 46.26, stone, 36)
+  f.panel(0, -0.4, 4.067, 0.159, 46.284, russet, 36)
+  for (let i = 0; i < 9; i++) band(f, 0, 0.447 + i * 0.407, 0.19, 46.269, 0.049, 0x6d716b)
   for (const s of sides) {
     const x = s * 14.446
     roof(f, x, 8.721, 17.451, 0.486)
@@ -50,10 +51,10 @@ export function hrip(f) {
           ledge(f, v, 7.684, 0.418, 2.025, 0.136, 0.361, brown)
           ledge(f, v, 4.524, 0.45, 1.988, 0.161, 0.386, beam)
         }
-        ledge(f, u, 6.016, 0.382, 0.389, 3.885, 0.32, stone, 1)
-        opening(f, u, 8.717, 9.431, 0.591, 0.589, 0.489, 0.128, 0x938268, 0.233, iron)
-        band(f, u, 9.256, 0.347, 0.063, 1.096, 0x958369)
-        ledge(f, u - 1.878, 9.612, -1.775, 0.713, 0.868, 0.726, brown, 1)
+        ledge(f, u, 6.016, 0.382, 0.389, 3.885, 0.32, stone, 36)
+        opening(f, u, 8.717, 9.431, 0.591, 0.589, 0.489, 0.128, 0x8f938c, 0.233, iron)
+        band(f, u, 9.256, 0.347, 0.063, 1.096, 0x8f938c)
+        ledge(f, u - 1.878, 9.612, -1.775, 0.713, 0.868, 0.726, brown, 36)
         ledge(f, u - 1.878, 10.076, -1.735, 0.898, 0.175, 0.806, russet)
       },
       x,
@@ -70,7 +71,7 @@ export function hrip(f) {
         i === 0 ? brown : stone,
       )
   }
-  ledge(f, 0, 5.192, 0.612, 11.645, 10.38, 1.386, brown, 1)
+  ledge(f, 0, 5.192, 0.612, 11.645, 10.38, 1.386, russet, 36)
   row(3, 10.39, (u, j) => {
     if (j === 1) {
       f.panel(0, 0.099, 3.428, 0.711, 2.36, 0x44302b, 21)
@@ -86,7 +87,7 @@ export function hrip(f) {
     row(12, 2.49, (a) => band(f, a, 4.674, 1.162, 0.047, 0.958, iron), u)
     band(f, u, 5.122, 1.17, 2.517, 0.083, iron)
   })
-  for (const s of sides) ledge(f, s * 5.333, 6.66, 1.008, 0.697, 5.353, 0.61, stone, 1)
+  for (const s of sides) ledge(f, s * 5.333, 6.66, 1.008, 0.697, 5.353, 0.61, stone, 36)
   for (const [y, w, d] of [
     [0.302, 46.296, 0.785],
     [3.788, 46.374, 0.836],
@@ -95,9 +96,9 @@ export function hrip(f) {
     [9.644, 11.849, 1.169],
     [10.294, 11.72, 1.079],
   ])
-    ledge(f, 0, y, d, w, y === 0.302 ? 0.64 : 0.189, d, y === 0.302 ? 0x615854 : brown, 1)
+    ledge(f, 0, y, d, w, y === 0.302 ? 0.64 : 0.189, d, y === 0.302 ? 0x6b6c69 : brown, 36)
   roof(f, 0, 10.347, 11.787, 1.034)
-  row(3, 10.493, (u) => ledge(f, u, 10.609, 1.057, 0.689, 0.546, 0.651, stone, 1))
+  row(3, 10.493, (u) => ledge(f, u, 10.609, 1.057, 0.689, 0.546, 0.651, stone, 36))
 }
 
 // No. 2. Set the preserved ashlar wall in front of the glass, including

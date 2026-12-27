@@ -257,7 +257,8 @@ function works(b, k, f, w, h, g) {
     ledge(f, x0, h / 2, 0.578, 0.426, h, 0.556, 0xa9a293)
     for (let j = 0; j < 5; j++) {
       const y = j * step
-      band(f, x, y + step / 2, 0.084, span - 0.224, step - 0.166, 0x302d2c)
+      // Bare rooms behind the scaffold: grey and dim, but one sees that there is a room.
+      f.panel(x, y + 0.083, y + step - 0.083, 0.084, span - 0.224, 0x77706a, 21, 0.6)
       band(f, x, y + step * 0.38, 0.151, span * 0.184, step * 0.724, 0x5c5550)
       band(f, x, y + step * 0.78, 0.183, span, 0.245, 0x524a42)
       if (j < 3 && (seed + j) % 3) {

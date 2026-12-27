@@ -50,6 +50,8 @@ import { wineKiosk } from './sarianCourts.js'
 import { wineWall, wineFront } from './saryanFronts.js'
 import { streetWall, nalbandyanWall } from './nalbandyanCourt.js'
 import { ac } from './amiryanWest.js'
+import { dress } from './frontDress.js'
+import { fillPlain, plainWall } from './plainWalls.js'
 const grey = 0x817a6c,
   bone = 0xead8bc,
   bronze = 0x624839,
@@ -199,23 +201,17 @@ function service(q, k, f, w, h, grade, seed, busy) {
       })
   }
 }
+// The windows of a house nobody uses: old wooden frames gone grey, dusty panes.
+// Now and then boards or blocks instead of the glass.
 function shut(f, x, y, w, h, seed) {
-  f.panel(x, y - 0.061, y + h + 0.076, 0.078, w + 0.192, 0x5e5143, 22)
-  f.panel(x, y, y + h, 0.098, w, 0x2c2521, 21, 0.37)
-  if (seed % 3) {
-    const tone = seed % 2 ? 0x886246 : 0x827570
-    const count = Math.max(3, Math.round(w / 0.231))
-    row(
-      count,
-      w - 0.133,
-      (u) => f.panel(u, y + 0.035, y + h - 0.048, 0.119, (w - 0.14) / count - 0.015, tone, 21, 0.69),
-      x,
-    )
-    for (const t of [0.183, 0.765]) band(f, x, y + h * t, 0.141, w - 0.028, 0.097, 0x493d36)
-  } else {
-    f.panel(x - 0.092, y, y + h, 0.107, 0.059, grey, 21)
-    band(f, x, y + h * 0.62, 0.109, w, 0.049, grey)
-  }
+  const n = Math.imul((seed ^ (seed >>> 7)) + 13, 0x2c1b3c6d) >>> 8,
+    kind = n % 11
+  if (kind < 2) {
+    f.panel(x, y - 0.061, y + h + 0.076, 0.03, w + 0.12, 0x5e5143, 21)
+    f.panel(x, y, y + h, 0.052, w, [0x7d6c5b, 0x8c8073, 0x6f6257][(n >>> 5) % 3], 43)
+    for (const t of [0.2, 0.78]) band(f, x, y + h * t, 0.075, w - 0.028, 0.1, 0x5c5148)
+  } else if (kind === 2) f.panel(x, y, y + h, 0.052, w, 0x9c958b, 39)
+  else f.panel(x, y, y + h, 0.057, w, [0x8d8172, 0x6f5a49, 0xa79f90, 0x7f8582][(n >>> 5) & 3], kind < 5 ? 52 : 49)
   ledge(f, x, y - 0.069, 0.165, w + 0.245, 0.093, 0.164, grey)
 }
 function vacant(q, k, f, w, h, seed, grade) {
@@ -242,7 +238,7 @@ function vacant(q, k, f, w, h, seed, grade) {
       const door = hero && i === Math.floor(n * 0.44) && j === 0
       const l = Math.min((w / n) * 0.647, door ? 2.112 : 1.713)
       if (door) metal(f, x, g, l, Math.min(step - g - 0.52, 2.361), ironwork[seed % 5], seed, false)
-      else shut(f, x, y + 0.726, l, Math.min(step - 0.991, 2.04), i + seed + 3 * j)
+      else shut(f, x, y + 0.726, l, Math.min(step - 0.991, 2.04), i * 97 + seed * 31 + 389 * j)
     }
   })
   ledge(f, 0, h - 0.233, 0.263, w, 0.22, 0.256, 0x8d715d, 22)
@@ -269,8 +265,8 @@ function khanjyan(f, k, w, h) {
     const r = span * (strip ? 0.291 : 0.41)
     if (front) {
       f.panel(x, 0.05, 2.94, 0.072, r * 1.91, dark, 21)
-      opening(f, x, 3.234, 5.118, r, 1.213, 0.318, 0.217, ochre, 0.208, 0x392d29)
-      f.panel(x - 0.064, 3.232, 4.286, 0.123, 1.85 * r, 0x392f2e, 27)
+      opening(f, x, 3.234, 5.118, r, 1.213, 0.318, 0.217, ochre, 0.208, 0x6e5a50)
+      f.panel(x - 0.064, 3.232, 5.118, 0.123, 1.85 * r, 0x5a4a40, 50)
       if (i !== 0) band(f, x, 4.334, 0.13, r * 1.77, 0.119, 0x645245)
       if (i === 0 || i === 3)
         for (const s of sides) {
@@ -281,9 +277,12 @@ function khanjyan(f, k, w, h) {
     }
     for (let j = front ? 2 : 0; j < 14; j++) {
       const y = (j * h) / 14
-      f.panel(x, y + 0.126, y + 3.04, 0.071, strip ? 0.822 : 2 * r, 0x211f21, 21, 0.57)
+      // The narrow strips are stairs behind glass, and below the roof nothing stands open.
+      if (strip) f.panel(x, y + 0.126, y + 3.04, 0.071, 0.822, 0x4d4f50, 50)
+      else if (j === 13) f.panel(x, y + 0.126, h - 0.42, 0.071, 2 * r, 0xdcd9d0, 53)
+      else f.panel(x, y + 0.126, y + 3.04, 0.071, 2 * r, 0x211f21, 21, 0.57)
       f.panel(x, y + 0.158, y + 0.462, 0.082, strip ? 0.837 : 2 * r, 0x4e3b35, 21)
-      if ((i === 1 && j === 2) || (3 * j + i * 7 + k) % 23 === 0) {
+      if (j < 13 && !strip && ((i === 1 && j === 2) || (3 * j + i * 7 + k) % 23 === 0)) {
         f.panel(x, y + 0.522, y + 2.986, 0.107, 1.86 * r, 0x849794, 21)
         band(f, x, y + 2.392, 0.113, 1.91 * r, 0.072, bronze)
       }
@@ -426,6 +425,16 @@ export function studyFace(b, k) {
   )
 }
 export function yardFacade(b, k, wall, w, base, h, grade, busy) {
+  const { front, floors } = b.profile
+  const house = { id: b.id, front: k === front, floors, grade }
+  if (studyFace(b, k)?.whole) return drawYard(b, k, wall, w, base, h, grade, busy)
+  return dress(wall, null, house, () => {
+    const drawn = drawYard(b, k, wall, w, base, h, grade, busy)
+    if (drawn && wall.b?.notes?.base?.f === wall && plainWall(b, k)) fillPlain(wall, b.id, k, floors || Math.max(1, Math.round(h / 3.4)), base, base + h, grade, busy)
+    return drawn
+  })
+}
+function drawYard(b, k, wall, w, base, h, grade, busy) {
   const { id, yardUse: q } = b
   // Keep the existing study of the scientists' house.
   const court = studyFace(b, k)

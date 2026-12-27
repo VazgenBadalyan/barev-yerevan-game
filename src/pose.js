@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { V, clamp, mesh, std } from './engine.js'
 import { blaster } from './waterKit.js'
+import { ball, snowSkin } from './snowballs.js'
 
 function makeSprayer(parent) {
   const unit = new T.Group()
@@ -25,6 +26,9 @@ function makeSprayer(parent) {
 // an outward/downward pole, preserving both limb lengths through the transition.
 export function aimRig(root, bones) {
   const { unit, tip } = makeSprayer(root)
+  const muzzle = tip.position.clone(),
+    prop = tip.parent
+  let snowball = null
   const torsoPose = new T.Quaternion(),
     torsoOffset = V(),
     q = new T.Quaternion(),
@@ -33,7 +37,7 @@ export function aimRig(root, bones) {
     pole = V(),
     local = V(),
     elbow = V()
-  function reach(b, goal, weight, side, tilt) {
+  function reach(b, goal, weight, side, tilt, out = null) {
     const upper = bones[b],
       lower = bones[b + 1],
       hand = bones[b + 2]
@@ -44,7 +48,8 @@ export function aimRig(root, bones) {
     const d = clamp(axis.length(), 0.08, a + c - 0.001)
     axis.normalize()
     const along = (a * a - c * c + d * d) / (2 * d)
-    pole.set(side * 0.67, -1, -0.08)
+    if (out) pole.copy(out)
+    else pole.set(side * 0.67, -1, -0.08)
     pole.addScaledVector(axis, -axis.dot(pole)).normalize()
     elbow
       .copy(origin)
@@ -63,7 +68,64 @@ export function aimRig(root, bones) {
     hand.quaternion.slerp(q, weight)
   }
   const matrix = new T.Matrix4()
+  // Winter. The right hand holds a snowball beside the ear, the left one points at
+  // the target. `swing` 1 is the end of the throw, `lowering` presses a new ball.
+  const goal = V(),
+    bow = V(),
+    high = V(-1, -0.25, -0.45),
+    low = V(1, -0.9, -0.1)
+  function toss(amount, tilt, swing, lowering, fresh) {
+    unit.visible = false
+    if (!snowball) {
+      snowball = mesh(ball(0.047, 2), snowSkin(), 0, 0, 0, true, root)
+      snowball.visible = false
+    }
+    if (tip.parent !== snowball) {
+      snowball.add(tip)
+      tip.position.set(0, 0, 0)
+    }
+    if (amount <= 0.035) return (snowball.visible = false)
+    matrix.identity()
+    for (let i = 0; i <= 2; i++) {
+      bones[i].updateMatrix()
+      matrix.multiply(bones[i].matrix)
+    }
+    torsoPose.setFromRotationMatrix(matrix)
+    torsoOffset.setFromMatrixPosition(matrix)
+    const angle = clamp(tilt, -0.8, 0.8) * 0.8,
+      c = Math.cos(angle),
+      s = Math.sin(angle)
+    const from = (b, x, y, z, l) =>
+      goal
+        .copy(bones[b].position)
+        .applyQuaternion(torsoPose)
+        .add(torsoOffset)
+        .add(bow.set(x * l, (y * c + z * s) * l, (z * c - y * s) * l))
+    const l = bones[8].position.length() + bones[9].position.length(),
+      u = swing,
+      v = 1 - u,
+      w = lowering,
+      k = 1 - w
+    // Over the shoulder and down across the body.
+    const x = v * v * -0.32 + 2 * u * v * -0.12 + u * u * 0.34,
+      y = v * v * 0.44 + 2 * u * v * 0.95 + u * u * -0.2,
+      z = v * v * -0.2 + 2 * u * v * 0.5 + u * u * 0.88
+    reach(7, from(7, x * k + 0.26 * w, y * k - 0.5 * w, z * k + 0.52 * w, l), amount, -1, angle, high)
+    reach(4, from(4, -0.12 * v * k + 0.2 * u * k - 0.26 * w, -0.04 * v * k - 0.62 * u * k - 0.5 * w, 0.82 * v * k + 0.16 * u * k + 0.55 * w, l), amount, 1, angle, low)
+    for (let i = 7; i <= 9; i++) {
+      bones[i].updateMatrix()
+      matrix.multiply(bones[i].matrix)
+    }
+    snowball.position.set(-0.012, -0.088, 0.045).applyMatrix4(matrix)
+    snowball.visible = fresh
+    snowball.scale.setScalar(w ? 0.4 + 0.6 * Math.min(1, 1.6 * (1 - w) + 0.3) : 1)
+  }
   function pose(amount, tilt, kick, lowering, side) {
+    if (tip.parent !== prop) {
+      prop.add(tip)
+      tip.position.copy(muzzle)
+      snowball.visible = false
+    }
     unit.visible = amount > 0.035
     if (!unit.visible) return
     matrix.identity()
@@ -105,5 +167,5 @@ export function aimRig(root, bones) {
       reach(side > 0 ? 4 : 7, goal, weight, side, 0.42 + 0.36 * lift)
     }
   }
-  return { pose, tip, shoot }
+  return { pose, tip, shoot, toss }
 }

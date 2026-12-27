@@ -2,9 +2,11 @@ import { PI, paintNow, std, orb, solid, box } from './engine.js'
 import { sculptures } from './mashtotsMonument.js'
 import { halfWidth, wallLine, stairs, streetLevel, landing, parapets } from './matenadaranPlan.js'
 
-const gray = 0xabb7c5,
-  granite = 0x8999ad,
-  trim = 0xb1ada6,
+// The walls, the frames and the recesses are all the same grey basalt. The
+// terrace below is a little darker, the paving paler.
+const gray = 0xb3b3ac,
+  granite = 0x92938e,
+  trim = 0xb0b0a8,
   sides = [-1, 1]
 
 function forecourt(f, flight) {
@@ -15,14 +17,14 @@ function forecourt(f, flight) {
     length = -halfWidth - start
   for (let i = 0; i < 23; i++) {
     const u = start + ((i + 0.5) * length) / 23
-    f.box([0xb6aca0, 0xbeb6ac, 0xb9afa3][i % 3], u, landing - 0.044, 4.54, length / 23 - 0.012, 0.078, 2.76)
+    f.box([0x9b9b98, 0xa3a3a0, 0x969693][i % 3], u, landing - 0.044, 4.54, length / 23 - 0.012, 0.078, 2.76)
     for (const s of sides)
-      f.box(0x938c84, u, landing - 0.021, 4.54 + s * 1.448, length / 23 - 0.008, 0.095, 0.128)
+      f.box(0x7d7d7b, u, landing - 0.021, 4.54 + s * 1.448, length / 23 - 0.008, 0.095, 0.128)
   }
   f.box(granite, (start - halfWidth) * 0.5, landing - 0.442, 4.54, length + 0.018, 0.811, 2.97)
   f.box(0x999692, 0, (y + landing) * 0.5, wallLine * 0.5, halfWidth * 2, landing - y, wallLine)
   // Top paving and parapet. Leave the width of both side flights open.
-  for (let i = -8; i <= 8; i++) f.box(0xbab5a9, i * 1.933, landing - 0.034, 7, 1.914, 0.082, 13.947)
+  for (let i = -8; i <= 8; i++) f.box(i % 2 ? 0xa2a29f : 0x9a9a97, i * 1.933, landing - 0.034, 7, 1.914, 0.082, 13.947)
   for (let i = 1; i < 7; i++) f.box(0x898373, 0, landing + 0.007, i * 2, 32.86, 0.009, 0.031)
   f.panel(0, y - 0.33, 0.916, 14.064, 19.71, granite, 1, 0.817)
   f.box(0x968e82, 0, 0.592, 13.73, 19.68, 0.844, 0.533)
@@ -85,21 +87,7 @@ function forecourt(f, flight) {
     }
   }
   for (const [x, w, start, base, top, count, step] of stairs)
-    flight(f.shift(x, 0), w, start, base, top, count, step, 0xb3afa8)
-  // Inlaid eight-pointed star on the level pavement under the monument.
-  const corner = (k, r) => [Math.cos((k * PI) / 4) * r, y + 0.012, 23.917 + Math.sin((k * PI) / 4) * r]
-  for (let j = 0; j < 8; j++) {
-    const p = corner(j, 4.855),
-      q = corner(j + 0.5, 2.133),
-      r = corner(j - 0.5, 2.133),
-      o = corner(j, 0)
-    f.quad([r, p, o, o], 21, 0xada99e)
-    f.quad([o, p, q, o], 21, 0x716e69)
-  }
-  for (let j = 0; j < 24; j++) {
-    const point = (k, r) => corner(k / 3, r)
-    f.quad([point(j, 4.96), point(j + 1, 4.96), point(j + 1, 5.156), point(j, 5.156)], 21, 0x858180)
-  }
+    flight(f.shift(x, 0), w, start, base, top, count, step, 0x8d8e8c)
   sculptures(f)
 }
 
@@ -116,7 +104,7 @@ function centralArch(f) {
         for (let j = -1; j < 14; j++) {
           const x = 41 + i * 80,
             y = 28 + j * 80
-          c.strokeStyle = '#9e845d'
+          c.strokeStyle = '#6b6f72'
           c.lineWidth = 3
           c.beginPath()
           c.moveTo(x - 42, y)
@@ -127,7 +115,7 @@ function centralArch(f) {
           c.stroke()
           c.beginPath()
           c.arc(x, y, 26, 0, PI * 2)
-          c.fillStyle = (i + j) % 2 ? '#3f4446' : '#808079'
+          c.fillStyle = (i + j) % 2 ? '#343b40' : '#54595b'
           c.fill()
           c.stroke()
           for (let k = 0; k < 6; k++) {
@@ -263,7 +251,7 @@ export function repository(f, outline, { arch, flight }) {
   f.box(0x666365, -27.63, head + 0.065, 4.54, 4.964, 0.13, 2.862)
   f.box(0x999593, 0, 15.936, -3.87, 50.21, 18.267, 7.743)
   f.box(granite, 1.99, 14.834, -22.56, 37.072, 14.582, 30.54)
-  f.panel(0, 0.064, 24.99, 0.069, 50.314, 0xa8bdd3, 1)
+  f.panel(0, 0.064, 24.99, 0.069, 50.314, 0xb3b3ac, 1)
   f.cornice(50.36, 25.036, 0.962, gray)
   f.box(granite, 0, 23.762, 0.219, 49.99, 0.217, 0.469)
   f.box(trim, 0, 22.719, 0.212, 41.74, 0.448, 0.468)
@@ -272,15 +260,15 @@ export function repository(f, outline, { arch, flight }) {
     f.box(granite, 22.884 * s, 1.174, 0.144, 4.282, 2.303, 0.384)
     for (const x of [10.113, 15.784]) {
       const u = x * s
-      f.panel(u, 2.09, 20.903, 0.141, 3.751, 0x9b9996, 1)
+      f.panel(u, 2.09, 20.903, 0.141, 3.751, 0x8e8e88, 1)
       for (let j = 0; j < 12; j++) {
         const at = (k, y) => [u + 1.78 * Math.cos((k * PI) / 12), y, 0.669 - 0.495 * Math.sin((k * PI) / 12)]
         f.quad(
           [at(j, 2.12), at(j + 1, 2.12), at(j + 1, 19.144), at(j, 19.144)],
           1,
-          j < 6 ? 0xbcb8ac : 0x939290,
+          j < 6 ? 0x9d9d97 : 0x8a8a85,
         )
-        f.quad([at(j, 19.144), at(j + 1, 19.144), [u, 20.842, 0.668], [u, 20.842, 0.668]], 1, 0xaaa69e)
+        f.quad([at(j, 19.144), at(j + 1, 19.144), [u, 20.842, 0.668], [u, 20.842, 0.668]], 1, 0x94948e)
       }
       for (const k of sides) f.box(gray, u + k * 1.852, 11.39, 0.428, 0.193, 19.159, 0.533)
     }

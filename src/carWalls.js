@@ -3,8 +3,9 @@ import data from './carWalls.json' with { type: 'json' }
 // Things only a car can hit: parapets, flower beds, columns, steps. Buildings and fences are
 // in streets.js, and stop people and cars alike. What is drawn there and what is solid there
 // can differ. tools/car-walls.js looks for every place in the city where a car could drive
-// into something you see, and writes these. Lamps, traffic lights, benches and trees are not
-// in the list, they come with their block of the city, see standing.js. People walk as before.
+// into something you see, and writes these. Traffic lights, benches and bins are not in the
+// list, they come with their block of the city, see standing.js. So do lamps and trees, see
+// posts.js. People walk as before.
 // Lengths are in centimetres and angles in tenths of a degree. Each kind is a list of
 // columns, and x, z and bottom hold only the step from the one before, to keep the file small.
 // boxes: x, z, half width, half depth, angle, bottom, height. posts: x, z, bottom, height.
@@ -65,8 +66,8 @@ export function carWalls({ boxes, posts }) {
     return found
   }
   contact.standsIn = (x, z, r, y) => (cells.get(cell(x, z)) || []).some((o) => inTheWay(o, y) && deep(o, x, z, r))
-  // Lamps, benches, trees and the like come with their block of the city and go with it, see
-  // standing.js. So the list holds only what no block brings along.
+  // Traffic lights, benches and the like come with their block of the city and go with it,
+  // see standing.js. So the list holds only what no block brings along.
   contact.bring = (block, items) => {
     contact.take(block)
     blocks.set(block, items)

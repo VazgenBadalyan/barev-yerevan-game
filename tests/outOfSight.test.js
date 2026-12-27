@@ -184,3 +184,15 @@ test('a chip that lost the picture is asked with new questions', () => {
   assert.deepEqual(picture(), [])
   assert.ok(gl.made > made)
 })
+
+test('somebody who picks their own detail before each picture still does', () => {
+  const { scene, camera, unseen } = street()
+  let picked = 0
+  class Figure extends T.Mesh {
+    onBeforeRender(_renderer, _scene, view) { assert.equal(this, one); assert.equal(view, camera); picked++ }
+  }
+  const one = new Figure()
+  unseen.watch(one)
+  one.onBeforeRender(null, scene, camera)
+  assert.equal(picked, 1)
+})

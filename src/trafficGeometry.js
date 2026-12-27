@@ -1,8 +1,6 @@
-// Use the existing lighter variant of each body at street distance.
-// Keep the wheel positions of the original asset for physics at all distances.
+// The red car of the story: a lighter model at street distance. The wheel
+// positions of the original asset serve the physics at all distances.
 import * as T from 'three'
-import { firstLocal, localCar, localNames } from './yerevanMix.js'
-export const trafficModel = [3, 1, 2, 3, 4, 4, 3, ...localNames.map((_, i) => firstLocal + i)]
 
 export function wheelMount(wheel) {
   return wheel.parent.name.startsWith('steer_') ? wheel.parent : wheel
@@ -22,10 +20,6 @@ export function axleLayout(model) {
 // hub, the front and the rear axle. A phone opens before these cars are here.
 const stance = {
   'electric-gt': [0.8, 0.35, 1.41, -1.44],
-  'electric-gt1': [0.8, 0.35, 1.41, -1.44],
-  'family-sedan1': [0.795, 0.334, 1.475, -1.355],
-  suv: [0.81, 0.355, 1.385, -1.365],
-  ...Object.fromEntries(localNames.map((name, i) => ['local-car-' + name, localCar(firstLocal + i).stance])),
 }
 export function axlesOf(name) {
   const [side, rest, front, rear] = stance[name]

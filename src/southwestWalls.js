@@ -2,6 +2,7 @@ import { drawEntries, wallEntries } from './entrances.js'
 import { coreWall, loggia } from './coreWalls.js'
 import { aircon, arch, sash } from './prospectWalls.js'
 import { yardGate } from './southWalls.js'
+import { dressWall } from './frontDress.js'
 
 const dark = 0x393433,
   plaster = 0xd3c1a4,
@@ -350,7 +351,10 @@ function workshop(q, k, f, add, sign, base, top, grade, entries, occupied) {
   if (q.kind === 'surmalu' && k === q.front) sign(2, 0, top - 0.97, 0.242, 12.44, 1.83)
 }
 
-export function southwestWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function southwestWall(...args) {
+  return dressWall(drawSouthwestWall, args)
+}
+function drawSouthwestWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const side = q.sides[k]
   if (!side || !side.replaceAll('-', '')) return
   const kind = q.kind

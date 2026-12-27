@@ -1,0 +1,9 @@
+{
+  "type": "module",
+  "imports": {
+    "#streets": {
+      "production": "./all.js",
+      "default": "./each.js"
+    }
+  }
+}

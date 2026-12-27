@@ -201,11 +201,11 @@ export function bikeScene(player) {
   const left = arm(bones, 6, 'L'),
     right = arm(bones, 6, 'R')
   const helmet = batch(bones.Head, ({ oval, rod }) => {
-    oval(lemon, [0, 0.237, 0.003], 0.108, 0.095, 0.137)
-    oval(ink, [0, 0.219, 0.102], 0.094, 0.011, 0.078)
+    oval(lemon, [0, 0.205, 0.003], 0.108, 0.095, 0.137)
+    oval(ink, [0, 0.187, 0.102], 0.094, 0.011, 0.078)
     for (let j = -1; j < 2; j++)
-      oval(ink, [0.046 * j, 0.329 - 0.011 * Math.abs(j), 0.017], 0.011, 0.005, 0.058)
-    for (const s of [-1, 1]) rod(ink, [s * 0.102, 0.232, 0.02], [s * 0.039, 0.055, 0.034], 0.004)
+      oval(ink, [0.046 * j, 0.297 - 0.011 * Math.abs(j), 0.017], 0.011, 0.005, 0.058)
+    for (const s of [-1, 1]) rod(ink, [s * 0.102, 0.2, 0.02], [s * 0.039, 0.055, 0.034], 0.004)
   })
   helmet.name = 'Suren’s helmet'
   const { bike, spin } = bicycle(stage)

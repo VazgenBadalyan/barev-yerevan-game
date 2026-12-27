@@ -304,7 +304,7 @@ function panels(f, w, h, k, id) {
     base = tall ? 3.69 : 3.85,
     step = (h - base) / (n - 1)
   f.panel(0, -0.68, base, 0.037, w, 0x726358, 27)
-  const fill = blind ? (tall ? 0xe9bb89 : 0xb39478) : tall ? 0xdf8784 : 0xbf8065
+  const fill = blind ? (tall ? 0xe9bb89 : 0xb39478) : tall ? 0xe3c6bd : 0xbf8065
   f.panel(0, base - 0.041, h, 0.037, w, fill, tall && !blind ? 21 : 1, 0.952)
   if (blind) {
     const m = Math.ceil(w / 3.41)

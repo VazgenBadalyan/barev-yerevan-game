@@ -60,7 +60,10 @@ function bronzeScreen() {
   })
   return std(0xffffff, { map, alphaTest: 0.49, roughness: 0.68 })
 }
-const rose = 0xecd0bc
+// Grey-rose tuff in sawn blocks, as in the photo of 2023: File:Yerevan Central Covered
+// Market known as Pak Shuka.jpg by Poshotenk, CC BY-SA 4.0. Mouldings a shade darker.
+const rose = 0xa88c82,
+  tuff = 32
 function shell(f) {
   const R = spanRadius,
     z = porchDepth
@@ -72,23 +75,23 @@ function shell(f) {
       b = (Math.PI * (i + 1)) / slabs
     const p = curve(a, R + 0.78, z),
       q = curve(b, R + 0.78, z)
-    f.quad([p, [p[0], 21.43, z], [q[0], 21.43, z], q], 0, rose)
+    f.quad([p, [p[0], 21.43, z], [q[0], 21.43, z], q], tuff, rose)
     for (const [r, t, d, c] of [
-      [R, 0.22, z + 0.11, 0x735043],
-      [R + 0.22, 0.146, z + 0.052, 0xd5ae96],
-      [R + 0.366, 0.268, z + 0.109, 0x805549],
-      [R + 0.634, 0.17, z + 0.177, 0xcea18d],
+      [R, 0.22, z + 0.11, 0x6f5a52],
+      [R + 0.22, 0.146, z + 0.052, 0xb0968b],
+      [R + 0.366, 0.268, z + 0.109, 0x7a6259],
+      [R + 0.634, 0.17, z + 0.177, 0xa58a80],
     ]) {
       f.quad(
         [curve(a, r, d), curve(a, r + t, d), curve(b, r + t, d), curve(b, r, d)],
-        1,
+        36,
         c,
         null,
         i % 3 === 0 ? 0.73 : 0.94,
       )
       f.quad(
         [curve(a, r, d), curve(b, r, d), curve(b, r, z - 0.044), curve(a, r, z - 0.044)],
-        1,
+        36,
         c,
         null,
         0.52,
@@ -97,7 +100,7 @@ function shell(f) {
     for (let j = 0; j < 3; j++) {
       const d = screenZ + ((z - screenZ) * j) / 3,
         e = screenZ + ((z - screenZ) * (j + 1)) / 3
-      f.quad([curve(a, R, d), curve(a, R, e), curve(b, R, e), curve(b, R, d)], 1, j % 2 ? 0x845d4f : 0x925d54)
+      f.quad([curve(a, R, d), curve(a, R, e), curve(b, R, e), curve(b, R, d)], 36, j % 2 ? 0x7c645b : 0x876d63)
       const t = (a + b) * 0.5,
         mid = (d + e) * 0.5
       f.quad(
@@ -107,8 +110,8 @@ function shell(f) {
           curve(b - 0.007, R - 0.017, mid),
           curve(t, R - 0.017, e - 0.058),
         ],
-        1,
-        0x533730,
+        36,
+        0x57443d,
       )
     }
   }
@@ -124,8 +127,8 @@ function shell(f) {
   )
   for (const { x, w } of stonePiers) {
     const s = Math.sign(x)
-    f.panel(s * (halfWidth + R + 0.78) * 0.5, -0.093, 21.43, z, halfWidth - R - 0.78, rose, 0)
-    f.panel(x, -0.088, spring, z + 0.019, 2 * w, 0x674739, 1)
+    f.panel(s * (halfWidth + R + 0.78) * 0.5, -0.093, 21.43, z, halfWidth - R - 0.78, rose, tuff)
+    f.panel(x, -0.088, spring, z + 0.019, 2 * w, 0x8a7067, tuff)
     for (const u of [s * halfWidth, s * R]) {
       const top = Math.abs(u) === halfWidth ? 21.43 : spring
       f.quad(
@@ -135,7 +138,7 @@ function shell(f) {
           [u, top, z],
           [u, -0.098, z],
         ],
-        0,
+        tuff,
         rose,
       )
     }
@@ -144,17 +147,17 @@ function shell(f) {
     for (let j = 1; j <= 8; j++) band(f, s * 18.88, 3.061 + j * 0.441, z + 0.067, 1.575, 0.038, 0xbb9267)
   }
   for (const [y, w, d, h, c] of [
-    [20.644, 43.89, z + 0.302, 0.18, 0xcb927e],
-    [20.994, 44.01, z + 0.54, 0.435, 0x784d40],
-    [21.32, 44.281, z + 0.798, 0.218, 0xa97869],
+    [20.644, 43.89, z + 0.302, 0.18, 0xa58a80],
+    [20.994, 44.01, z + 0.54, 0.435, 0x74605a],
+    [21.32, 44.281, z + 0.798, 0.218, 0x937a71],
   ]) {
-    ledge(f, 0, y, d, w, h, d - 0.058, c, 1)
+    ledge(f, 0, y, d, w, h, d - 0.058, c, 36)
   }
   row(15, 41.41, (x, i) => {
     const u = 2.765,
-      tint = i % 2 ? 0xa07062 : 0x875c4f
-    f.panel(x, 17.958, 20.562, z + 0.043, u, tint, 0, 0.78)
-    ledge(f, x + u * 0.5, 20.121, z + 0.192, 0.181, 1.001, 0.189, 0x7e5246)
+      tint = i % 2 ? 0xa0867c : 0x94796f
+    f.panel(x, 17.958, 20.562, z + 0.043, u, tint, tuff, 0.92)
+    ledge(f, x + u * 0.5, 20.121, z + 0.192, 0.181, 1.001, 0.189, 0x7a645b)
     const r = 0.468
     for (let j = 0; j < 9; j++) {
       const a = (j * Math.PI) / 9,
@@ -254,7 +257,7 @@ function garland(f) {
   }
 }
 export function coveredMarket(f, outline, arch) {
-  outline(21.42, 0xd19d8c, (e, w) => {
+  outline(21.42, 0xcbaea4, (e, w) => {
     if (e.z > -2 && w > 32) return
     e.cornice(w, 21.4, 0.46, 0x655046)
     row(Math.floor(w / 4.3), w, (x, i) => {
@@ -272,10 +275,10 @@ export function coveredMarket(f, outline, arch) {
 function flanks(f) {
   for (const { x, w, z, d, ceiling, top } of galleries) {
     const width = w * 2
-    ledge(f, x, (ceiling + top) / 2, z + d - 0.938, width, top - ceiling, 2 * d - 1.022, 0xebbaa3, 0)
+    ledge(f, x, (ceiling + top) / 2, z + d - 0.938, width, top - ceiling, 2 * d - 1.022, rose, tuff)
     for (const y of [ceiling + 0.252, top - 0.22])
-      ledge(f, x, y, z + d, width + 0.271, 0.455, 1.486, 0x9e6754, 1)
-    ledge(f, x, top + 0.128, z + d + 0.318, width + 0.399, 0.259, 1.746, 0xcf9c7a)
+      ledge(f, x, y, z + d, width + 0.271, 0.455, 1.486, 0x7f685f, 36)
+    ledge(f, x, top + 0.128, z + d + 0.318, width + 0.399, 0.259, 1.746, 0x9c8379)
     const n = 3,
       span = width / n
     row(
@@ -294,14 +297,14 @@ function flanks(f) {
       4 * span,
       (u) => {
         const topY = top - 1.423
-        ledge(f, u, (topY + ceiling) / 2, z + d - 0.039, 0.867, topY - ceiling, 1.134, 0xe5b293, 0)
-        ledge(f, u, topY, z + d + 0.073, 1.072, 0.297, 1.083, 0xcc9678, 1)
+        ledge(f, u, (topY + ceiling) / 2, z + d - 0.039, 0.867, topY - ceiling, 1.134, 0xa88c82, tuff)
+        ledge(f, u, topY, z + d + 0.073, 1.072, 0.297, 1.083, 0x957c72, 36)
       },
       x,
     )
-    ledge(f, x, top - 0.874, z + d - 0.115, width, 0.949, 1.122, 0xbe856c, 0)
+    ledge(f, x, top - 0.874, z + d - 0.115, width, 0.949, 1.122, 0x9f847a, tuff)
   }
-  for (const { x, w, d, z, top } of columns) ledge(f, x, top * 0.5, z + d, w * 2, top, d * 2, 0xa66f59, 0)
+  for (const { x, w, d, z, top } of columns) ledge(f, x, top * 0.5, z + d, w * 2, top, d * 2, 0x947a70, tuff)
 }
 // Roof silhouettes in the 2024 street view. Wheat sheaves and fruit.
 function crown(f) {

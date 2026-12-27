@@ -1,4 +1,4 @@
-// The yellow taxi that picks you up anywhere in the centre for the trip to Aragats.
+// The taxi that picks you up anywhere in the centre for the trip to Aragats.
 import { damp } from './engine.js'
 import { alignToRoad } from './elevation.js'
 import { delta, vehicle } from './actors.js'

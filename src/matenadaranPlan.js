@@ -18,6 +18,8 @@ export const wallLine = 14,
   streetLevel = -6.32,
   landing = 0.21,
   halfWidth = 16.64
+// The low stage of pale granite under Mashtots and Koryun, one step high.
+export const stage = { half: 7.2, front: 18.9, rise: 0.24 }
 export const stairs = [
   // centre, width, start, base, top, step count and depth
   [0, 8.28, 0.45, landing, 3.16, 16, 0.407],
@@ -100,5 +102,6 @@ export function courtHeight(x, z) {
     const k = Math.max(0, Math.floor((p.z - start) / step))
     if (k < count) return top - ((top - base) * k) / count
   }
-  return p.z <= wallLine ? landing : null
+  if (p.z <= wallLine) return landing
+  return Math.abs(p.x) < stage.half && p.z < stage.front ? streetLevel + stage.rise : null
 }

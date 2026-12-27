@@ -14,12 +14,23 @@ export function focusHud() {
   const ticks = Array.from({ length: capacity }, () => el('cellBar').appendChild(document.createElement('i')))
   // The buttons at the top take one row, or several when the window is narrow.
   const top = el('status')
+  let snow = false
+  // The same meter counts snowballs in winter.
+  function name(focus) {
+    snow = !!focus.snow
+    for (const [i, tick] of ticks.entries()) tick.style.display = i < focus.size ? '' : 'none'
+    count.nextElementSibling.textContent = ' / ' + focus.size
+    const button = el('spray')
+    button.lastChild.data = snow ? 'Throw' : 'Spray'
+    button.title = snow ? 'Snowballs · Hold K or click to throw' : 'Vardavar · Hold K or click to spray water'
+  }
   const place = () => {
     const under = Math.max(...Array.from(top.children, (q) => q.getBoundingClientRect().bottom))
     if (under > 0) meter.style.setProperty('--under', Math.round(under) + 'px')
   }
   window.addEventListener('resize', place)
   return function display(focus, sight, speed, enabled, driving) {
+    if (snow !== !!focus.snow) name(focus)
     const visible = enabled && focus.active
     const aiming = enabled && focus.aiming
     reticle.hidden = !aiming
@@ -48,14 +59,14 @@ export function focusHud() {
       reticle.classList.toggle('refill', focus.recharge > 0)
     }
     const charging = focus.recharge > 0
-    const progress = charging ? 1 - focus.recharge / rechargeTime : focus.remaining / capacity
+    const progress = charging ? 1 - focus.recharge / rechargeTime : focus.remaining / (focus.size ?? capacity)
     count.textContent = String(focus.remaining).padStart(2, '0')
-    meter.classList.toggle('low', focus.remaining <= 3)
+    meter.classList.toggle('low', focus.remaining <= (snow ? 1 : 3))
     meter.classList.toggle('charging', charging)
-    label.textContent = charging ? 'Refilling…' : 'Vardavar'
+    label.textContent = charging ? (snow ? 'Making snowballs…' : 'Refilling…') : snow ? 'Snowballs' : 'Vardavar'
     action.hidden = !aiming || charging
     action.textContent =
-      focus.remaining < capacity ? 'R  Refill water' : driving ? 'Aim  /  Drive' : 'C  Switch shoulder'
-    for (const [i, tick] of ticks.entries()) tick.classList.toggle('lit', i < Math.round(progress * capacity))
+      focus.remaining < (focus.size ?? capacity) ? (snow ? 'R  Make snowballs' : 'R  Refill water') : driving ? 'Aim  /  Drive' : 'C  Switch shoulder'
+    for (const [i, tick] of ticks.entries()) tick.classList.toggle('lit', i < Math.round(progress * (focus.size ?? capacity)))
   }
 }

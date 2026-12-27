@@ -113,7 +113,9 @@ function box(b, reach) {
 }
 const hex = (r, g, b) => [r, g, b].map((v) => Math.round(255 * Math.sqrt(Math.min(1, v))).toString(16).padStart(2, '0')).join('')
 const colour = (o, i) => { const a = o.instanceColor?.array, m = o.material.color || { r: 1, g: 1, b: 1 }; return a ? hex(a[i * 3] * m.r, a[i * 3 + 1] * m.g, a[i * 3 + 2] * m.b) : hex(m.r, m.g, m.b) }
-const name = (o) => [o.name, o.material?.name, o.material?.color?.getHexString?.(), o.geometry.type].filter(Boolean).join('/')
+const name = (o) => [o.name, o.material?.name, o.material?.color?.getHexString?.(), o.geometry?.type].filter(Boolean).join('/')
+// Cars, trees and the sky are not part of the list. Trunks and lamp posts are in posts.js.
+const passing = /^(cars|Traffic|Trees nearby|Trees far|Grass|Petunias|Sky|Wide shadows|Snowfall|Far )/
 function things(root) {
   const { test } = window, skip = new Set()
   for (const list of [test.vehicles, test.cars?.fleet, test.garage, test.people?.crowd]) for (const v of Array.isArray(list) ? list : []) skip.add(v.group || v.body?.group || v.car?.group)
@@ -121,9 +123,9 @@ function things(root) {
   const boxes = [], others = []
   root.updateMatrixWorld(true)
   const walk = (o) => {
-    if (skip.has(o) || o.isBone) return
-    // The boxes that ask the graphics card what is hidden are never drawn. Lamps, benches
-    // and the like stop cars by themselves, see src/standing.js.
+    if (skip.has(o) || o.isBone || passing.test(name(o))) return
+    // The boxes that ask the graphics card what is hidden are never drawn. Traffic lights,
+    // bins and the like stop cars by themselves, see src/standing.js.
     if (o.isMesh && !o.isSkinnedMesh && !o.userData.stopsCars && [o.material].flat()[0].colorWrite !== false) {
       if (o.isInstancedMesh && /Box|Cylinder/.test(o.geometry.type)) {
         // Most of them are a metre wide and get their size from the matrix. Some do not.
@@ -157,7 +159,8 @@ async function scanShapes(others, reach) {
   let a = 0
   for (const o of others) {
     const g = o.geometry, pos = g.attributes.position, index = g.index
-    if (!pos) continue
+    // The walls of the houses are only on the graphics card. The street network has them.
+    if (!pos || pos.array === null || index?.array === null) continue
     if (!g.boundingSphere) g.computeBoundingSphere()
     const copies = o.isInstancedMesh ? o.count : 1
     if (/Plane|Circle|Ring|Shape/.test(g.type) || /leaves|flower|grass/i.test(name(o))) continue

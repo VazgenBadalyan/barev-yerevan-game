@@ -1,11 +1,11 @@
 import * as T from 'three'
-import { meadowGLSL } from './groundCover.js'
+import { meadowGLSL } from './meadow.js'
 
 // One wind for the whole city. The lawns and the trees read the same gusts at
 // the same place, so a gust that crosses a lawn reaches the trees behind it.
 export const breeze = { value: 0 }
 
-// Needs meadowNoise from groundCover.js. Returns the push along x and z in the
+// Needs meadowNoise from meadow.js. Returns the push along x and z in the
 // first two places and the strength of the gust in the last.
 export const gustGLSL = `
   vec3 windAt(vec2 p){

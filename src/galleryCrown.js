@@ -30,7 +30,7 @@ export function course(r, cut, y) {
 function belt(root, lower, upper, tint, shade = 1) {
   for (let i = 0; i < 8; i++) {
     const next = (i + 1) % 8
-    root.quad([lower[i], lower[next], upper[next], upper[i]], 1, tint, null, shade)
+    root.quad([lower[i], lower[next], upper[next], upper[i]], 34, tint, null, shade)
   }
 }
 function drum(root, r, cut, lo, hi, tint) {
@@ -38,23 +38,26 @@ function drum(root, r, cut, lo, hi, tint) {
   belt(root, course(r, cut, lo), rim, tint, 0.87)
   for (let i = 0; i < 8; i++) root.quad([rim[i], rim[(i + 1) % 8], [0, hi, 0], [0, hi, 0]], 21, 0x998e85)
 }
-const limestone = 0xfff6e8
+// Pale yellow like the rest of the museum ("Nalbandyan street, Yerevan 01", 23artashes, 2019, CC BY-SA 4.0).
+const limestone = 0xe2d8bc
 export function galleryCrown(b, block) {
   const root = b.frame(...galleryAxes(block.pts))
   const seat = block.h
-  drum(root, 18.9, 2.53, seat - 0.28, seat + 0.68, 0xe7d4bd)
-  drum(root, 19.05, 2.6, seat + 0.68, seat + 0.92, 0xffecce)
-  drum(root, 16.24, 5.12, seat + 0.9, seat + 1.57, 0xd4bda1)
+  drum(root, 18.9, 2.53, seat - 0.28, seat + 0.68, 0xd8cdb0)
+  drum(root, 19.05, 2.6, seat + 0.68, seat + 0.92, 0xdfd5b8)
+  drum(root, 16.24, 2.6, seat + 0.9, seat + 1.57, 0xc9bea2)
   const floor = seat + 1.57,
-    top = floor + 9.27,
+    // Measured from the basin: the cornice stands 36 m above the square and the
+    // corners are narrow. Three rows of windows, the lowest behind the front.
+    top = floor + 14.1,
     radius = 15.76,
-    clip = 5.28
+    clip = 2.5
   drum(root, radius, clip, floor, top, limestone)
   for (const [y, over, thickness, tint] of [
-    [floor, 0.31, 0.16, 0xe2c8a9],
-    [top - 0.52, 0.24, 0.18, 0x876e5a],
-    [top - 0.34, 0.57, 0.34, 0xffeaca],
-    [top, 0.68, 0.14, 0x7c695b],
+    [floor, 0.31, 0.16, 0xd8cdb0],
+    [top - 0.52, 0.24, 0.18, 0x9a917d],
+    [top - 0.34, 0.57, 0.34, 0xe2d8bc],
+    [top, 0.68, 0.14, 0x8f8775],
   ]) {
     const rim = course(radius + over, clip + over * 0.58, y)
     belt(root, course(radius, clip, y), rim, 0x75614e)
@@ -63,19 +66,19 @@ export function galleryCrown(b, block) {
       root,
       course(radius + over, clip + over * 0.58, y + thickness),
       course(radius, clip, y + thickness),
-      0xb8a387,
+      0xc4baa0,
     )
   }
   for (let k = 0; k < 4; k++) {
     const side = root.shift(0, 0, (-k * Math.PI) / 2)
     const front = side.shift(0, radius)
     for (const s of [-1, 1]) {
-      front.panel(s * 10.22, floor, top - 0.52, 0.045, 0.33, 0xf3dabc, 1)
-      front.panel(s * 9.94, floor, top - 0.52, 0.053, 0.08, 0xa08369, 21)
+      front.panel(s * (radius - clip - 0.26), floor, top - 0.52, 0.045, 0.33, 0xdfd5b8, 34)
+      front.panel(s * (radius - clip - 0.54), floor, top - 0.52, 0.053, 0.08, 0xa08369, 21)
     }
     for (let i = -3; i <= 3; i++) {
-      const x = i * 2.66
-      for (const y of [floor + 0.29, floor + 4.61]) {
+      const x = i * 2.93
+      for (const y of [floor + 0.25, floor + 4.4, floor + 8.55]) {
         front.panel(x, y, y + 3.42, 0.04, 2.04, 0x533f33, 21)
         front.panel(x, y + 0.14, y + 3.27, 0.06, 1.74, 0xb3bfd2, 6 + ((k * 3 + i + 6) % 6), 0.74)
         front.panel(x, y + 0.1, y + 3.29, 0.09, 0.089, 0x675751, 21)

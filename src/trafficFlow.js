@@ -44,7 +44,9 @@ export function responding(kind, seconds) {
   return t >= 0 && t < 14
 }
 
-export function lanePlan(garage) {
+// "kerb" is the plan of carKerb.js: which lanes the parked cars leave free.
+export function lanePlan(garage, kerb = null) {
+  const tracks = (edge, dir) => kerb?.open(edge, dir) ?? lanes(edge.street, dir)
   const reductions = [new WeakMap(), new WeakMap()]
   const approaches = [new WeakMap(), new WeakMap()]
   const junctions = [new WeakMap(), new WeakMap()]
@@ -86,7 +88,7 @@ export function lanePlan(garage) {
   function count(edge, dir) {
     const cache = capacity[dir > 0 ? 1 : 0]
     if (cache.has(edge)) return cache.get(edge)
-    const offsets = lanes(edge.street, dir)
+    const offsets = tracks(edge, dir)
     let n = offsets.length
     if (circulating(edge)) n = 1
     if (n > 1) {
@@ -128,7 +130,7 @@ export function lanePlan(garage) {
       if (!best) break
       const nextCount = count(best.edge, best.sign)
       if (nextCount < width) {
-        const through = lanes(best.edge.street, best.sign)
+        const through = tracks(best.edge, best.sign)
         // At Northern Avenue the left lane of Pushkin becomes oncoming
         // traffic. Finish the merge a car length before the junction and
         // give the queue the same earlier point to start taking turns.
@@ -172,7 +174,7 @@ export function lanePlan(garage) {
     const blend = Math.max(0, 1 - Math.max(0, remaining + loss.distance) / 10)
     return offset + (target - offset) * blend
   }
-  return { count, mergeDistance, driveway, shift, through }
+  return { count, mergeDistance, driveway, shift, through, tracks }
 }
 
 export function bumperGap(a, b) {
@@ -181,6 +183,9 @@ export function bumperGap(a, b) {
     5.85 + (a === 'fire' || a === 'ambulance' ? 0.42 : 0) + (b === 'fire' || b === 'ambulance' ? 0.42 : 0)
   )
 }
+
+// Buses are longer than the car the numbers here were made for.
+const longer = (v) => Math.max(0, ((v.long ?? 4.6) - 4.6) / 2)
 
 export function trafficRoom(v, other, dx, dz, merge, room) {
   if (v === other || !other.edge) return room
@@ -191,10 +196,13 @@ export function trafficRoom(v, other, dx, dz, merge, room) {
   if (Math.abs(x) > 26 || Math.abs(z) > 26 || Math.abs(q.y - p.y) > 2.35) return room
   const ahead = dx * x + dz * z,
     side = dx * z - dz * x
-  const ox = other.edge.nx * other.dir,
-    oz = other.edge.nz * other.dir
+  // In a turn a car looks another way than its street.
+  const ox = other.hx ?? other.edge.nx * other.dir,
+    oz = other.hz ?? other.edge.nz * other.dir
+  const mine = longer(v),
+    theirs = longer(other)
   const alignment = dx * ox + dz * oz,
-    gap = bumperGap(v.car.service, other.car.service) + (other.ends ? other.nose - 2 : 0)
+    gap = bumperGap(v.car.service, other.car.service) + mine + theirs
   if (v.entry && circulating(other.edge)) {
     const x = v.entry.x - q.x,
       z = v.entry.z - q.z
@@ -229,9 +237,20 @@ export function trafficRoom(v, other, dx, dz, merge, room) {
         return Math.min(room, Math.max(0, d - line))
     }
   }
+  // Two in one lane that still drive beside each other, just after a street got
+  // narrower: the one behind waits until there is room.
+  if (parallel && v.edge === other.edge && v.dir === other.dir && v.slot === other.slot && Math.abs(side) >= 2.09 && Math.abs(side) < 4.5 && Math.abs((v.lat ?? 0) - (other.lat ?? 0)) > 1.2) {
+    if (ahead > 0.25 || (ahead >= -0.25 && v.order > other.order)) return Math.min(room, Math.max(0, ahead - gap))
+    return room
+  }
   const zipper = parallel && merge < 20 && Math.abs(side) < 4.5
   if (zipper && Math.abs(side) >= 2.09) {
-    if (ahead > 0.25 || (ahead >= -0.25 && v.order > other.order))
+    // Behind the merge there is only one queue: close up to its end.
+    if (ahead > merge + 1.5) return Math.min(room, Math.max(0, ahead - gap))
+    // Who has been waiting at the merge for long is let in, or a full lane never ends.
+    const waited = (other.wait ?? 0) - (v.wait ?? 0)
+    if (waited < -1.4 && ahead < 4 && v.edge === other.edge) return room
+    if (ahead > 0.25 || (ahead >= -0.25 && v.order > other.order) || (waited > 1.6 && merge > 6.5 && ahead > -2.5 - theirs))
       room = Math.min(room, Math.max(0, ahead - gap, merge - 7))
     return room
   }
@@ -241,22 +260,63 @@ export function trafficRoom(v, other, dx, dz, merge, room) {
     const cross = dx * oz - dz * ox
     const here = (x * oz - z * ox) / cross
     const there = -side / cross
-    const priority = (other.responding ? 6 : 0) - (v.responding ? 6 : 0)
+    // After some seconds somebody lets the one in who waits at the side.
+    const patient = other.cause === 'cross' && other.wait > 6
+    const priority = (other.responding ? 6 : 0) - (v.responding ? 6 : 0) + Math.min(6, (other.wait ?? 0) / 2) - Math.min(6, (v.wait ?? 0) / 2)
     const lead = here - there + priority
     const first = lead > 0.3 || (lead >= -0.3 && v.order > other.order)
     if (
-      here > 3.8 &&
-      here < 23 &&
-      there > -4 &&
+      here > 3.8 + mine &&
+      here < 23 + mine &&
+      there > -4 - theirs &&
       there < 19 &&
-      (there < 4 || (other.rolling > 0.3 && first))
+      (there < 4 || ((other.rolling > 0.3 || patient) && first))
     ) {
-      room = Math.min(room, Math.max(0, here - 5.55))
+      room = Math.min(room, Math.max(0, here - 5.55 - mine))
     }
     if (there < 0) return room
   }
-  if (ahead > 0 && ahead < 25 && Math.abs(side) < 2.09) room = Math.min(room, Math.max(0, ahead - gap))
+  if (ahead > 0 && ahead < 25 + mine + theirs && Math.abs(side) < 2.09) room = Math.min(room, Math.max(0, ahead - gap))
   return room
+}
+
+// People on a zebra or waiting before one. passersby.js puts them in, the drivers look.
+export const onZebras = new Set()
+
+// How far a driver may go before a person who walks, or wants to walk, over the
+// street. `x, z` is where the person is, `to` where they go next, `pace` how quick.
+// Somebody who still waits only stops those who can brake in comfort.
+export function zebraRoom(v, person, dx, dz, mine = 0) {
+  const { x, z, to, pace, waits } = person
+  const px = x - v.car.pos.x,
+    pz = z - v.car.pos.z,
+    ahead = dx * px + dz * pz - mine
+  // Beside the doors nobody is in the way any more.
+  if (ahead < 2.4 || ahead > 26) return Infinity
+  const side = dx * pz - dz * px
+  if (Math.abs(side) > 15) return Infinity
+  const room = Math.max(0, ahead - 4.3)
+  let ux = to.x - x,
+    uz = to.z - z
+  const l = Math.hypot(ux, uz) || 1
+  ux /= l
+  uz /= l
+  // Someone who walks along the street, not over it, is no reason to stop.
+  const over = dx * uz - dz * ux
+  if (Math.abs(over) < 0.5) return Math.abs(side) < 1.7 ? room : Infinity
+  if (waits) return side * over < 0 && room > (v.rolling * v.rolling) / 5 + 0.5 ? room : Infinity
+  // Where they are when the car gets there: in front of it, or past it.
+  const later = side + over * Math.min(l, pace * (ahead / Math.max(v.rolling, 3.5) + 0.8))
+  return Math.min(side, later) < 1.9 && Math.max(side, later) > -1.9 ? room : Infinity
+}
+
+// Is there a car on this spot? For people who walk over the street between cars that
+// stand in a queue.
+export function carOn({ car, long = 4.6, edge, hx, hz }, x, z, room = 0.4) {
+  if (!edge || hx === undefined) return false
+  const u = x - car.pos.x,
+    w = z - car.pos.z
+  return Math.abs(u * hx + w * hz) < long / 2 + room && Math.abs(u * hz - w * hx) < (car.wide ?? 1.8) / 2 + room
 }
 
 // How many cars the streets around somebody carry. An avenue or a wide street has one

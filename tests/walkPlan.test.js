@@ -3,16 +3,15 @@ import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork } from '../src/streets.js'
 import { lamp, stopDistance } from '../src/junctions.js'
-import { crossingsOf, giveWay, walkLight } from '../src/walkPlan.js'
+import { crossingsOf, offRoad, walkLight, walkTime } from '../src/walkPlan.js'
 
 const map = makeNetwork(data)
 const crossings = crossingsOf(map)
 
 test('Signalled crossings all over the city get lights and room to wait', () => {
   assert.ok(crossings.length > 150, `${crossings.length} crossings`)
-  assert.ok(crossings.filter((c) => c.walkable).length > 90)
   assert.ok(crossings.filter((c) => c.posts.every(Boolean)).length > crossings.length * 0.5)
-  for (const c of crossings) for (const q of c.posts) if (q) assert.ok(!map.solid(q.x, q.z))
+  for (const c of crossings) for (const q of c.posts) if (q) assert.ok(!map.solid(q.x, q.z) && offRoad(map, q, 0.12))
 })
 
 test('Nobody walks while the cars across the stripes have green or amber', () => {
@@ -38,19 +37,28 @@ test('Cars wait behind the stripes, not on them', () => {
   }
 })
 
-test('A turning car gives way to people in front of it, then goes', () => {
-  const c = crossings.find((c) => c.wide > 4)
-  const car = { x: c.x - c.nx * 12 + c.ax * 2, z: c.z - c.nz * 12 + c.az * 2 }
-  const room = (feet) => giveWay([{ ...c, feet: feet.map((f) => ({ ...f, ...c.at(f.across, 0) })) }], car, c.nx, c.nz, Infinity)
-  assert.equal(room([]), Infinity)
-  assert.ok(room([{ across: -1, way: 1 }]) < 8)
-  assert.equal(room([{ across: 4, way: 1 }]), Infinity, 'already past the lane')
-  assert.ok(room([{ across: 4, way: -1 }]) < 8, 'comes from the other side')
+test('People set off only when they can finish, over every carriageway', () => {
+  const [a, b] = [crossings.find((c) => !c.arm.exit).arm, crossings.findLast((c) => !c.arm.exit).arm]
+  let walks = 0
+  for (let time = 0; time < 48; time += 0.1) {
+    const left = walkTime([a, b], 12, time)
+    if (!left) continue
+    walks++
+    for (let t = 0; t < Math.min(left, 12 / 1.45); t += 0.2) for (const arm of [a, b]) assert.equal(lamp(arm, time + t), 2)
+  }
+  assert.ok(walkTime([a], 12, 24 + 12 - a.offset) > 8)
+  assert.equal(walkTime([a], 12, 24 + 3 - a.offset), 0)
 })
 
-test('A driver in the middle of a turn stops for whoever is in front', () => {
-  const c = crossings[0], foot = c.at(0, 0)
-  const car = { x: foot.x - c.ax * 6, z: foot.z - c.az * 6 }
-  const room = giveWay([{ ...c, feet: [{ ...foot, across: 0, way: 1 }] }], car, c.ax, c.az, Infinity)
-  assert.ok(room < 3)
+test('No walk light stands on the asphalt, also not between two carriageways', () => {
+  let alone = 0
+  for (const c of crossings) for (const [k, post] of c.posts.entries()) {
+    const side = k ? 1 : -1
+    // Three metres of ground behind the kerb, otherwise it is only a gap between lanes.
+    const room = [0.6, 1.2, 1.8, 2.4].every((s) => offRoad(map, c.at(side * (c.kerbs[k] + s), 0), 0, false))
+    if (post) assert.ok(room, `${Math.round(post.x)}, ${Math.round(post.z)}`)
+    else alone++
+  }
+  assert.ok(alone > 0 && alone < crossings.length / 2)
+  assert.ok(crossings.every((c) => c.posts.some(Boolean)), 'every crossing has a light somebody can see')
 })

@@ -108,7 +108,14 @@ function gateHouse(b, k, f, w, h, grade, busy) {
     if (!busy(x, 1.309)) {
       if (i === 4 || i === 5) {
         f.panel(x, grade(x), 3.642, 0.094, bay, 0x42342f, 21)
-        band(f, x, 1.622, 0.119, bay - 0.312, 3.201, 0x251f20)
+        // Two iron leaves under a row of bars. One black square looked like a hole.
+        band(f, x, 2.96, 0.119, bay - 0.312, 0.52, 0x251f20)
+        for (const s of sides) {
+          const u = x + s * (bay - 0.29) * 0.25
+          band(f, u, 1.35, 0.119, bay * 0.44, 2.62, 0x6b716c)
+          for (const [v, tall] of [[0.68, 0.86], [1.87, 1.24]]) band(f, u, v, 0.131, bay * 0.36, tall, 0x565c58)
+          for (const q of [-0.28, 0, 0.28]) band(f, u + q * bay * 0.44, 2.96, 0.133, 0.045, 0.52, 0x6b716c)
+        }
       } else if (i === 1 || i === 7) arch(f, x, grade(x), 1.286, 3.621, 0xb5876d, 0x956341)
       else store(f, x, grade(x), 2.389, 3.084, i, mahogany)
     }

@@ -15,6 +15,8 @@ function post(c, k) {
   return { x, z, fx: -c.ax * (k ? 1 : -1), fz: -c.az * (k ? 1 : -1) }
 }
 
+export const walkPosts = (owns) => crossingsOf(streets).flatMap((c) => c.posts.filter((q) => q && owns(q.x, q.z)))
+
 // Poles and housings join the street furniture of their tile.
 export function signalPosts(lamps, owns) {
   for (const c of crossingsOf(streets)) for (let k = 0; k < 2; k++) {

@@ -11,16 +11,17 @@ import {
   doorSteps,
 } from './cathedralPlan.js'
 import { elevation } from './elevation.js'
+import { gallery, sideChapel, vessel, tuff, bright, shaded } from './sightsouthDome.js'
 const both = [-1, 1],
-  cream = 0xefd29e,
-  light = 0xffdfad,
-  trim = 0xd4b684,
+  cream = 0xdfbd93,
+  light = 0xe8c9a2,
+  trim = 0xc9a67d,
   brass = 0xcca359,
   shadow = 0x937857,
   dark = 0x393233
 function stone(f, x, lo, hi, z, w, d, t = cream) {
   f.box(t, x, (lo + hi) * 0.5, z, w, hi - lo, d)
-  f.panel(x, lo, hi, z + d / 2 + 0.006, w, t, 1, 0.97)
+  f.panel(x, lo, hi, z + d / 2 + 0.006, w, t, 32, 0.97)
 }
 // Open arches have a curved inner surface and matching front and back.
 // Separate reveals give the portal a series of deep stepped shadows.
@@ -37,127 +38,22 @@ function vault(f, x, z, base, spring, top, r, depth, width, tint = cream) {
     for (const d of [0, depth]) {
       const p = curve(a, d),
         q = curve(b, d)
-      f.quad([p, [p[0], top, p[2]], [q[0], top, q[2]], q], 1, tint)
+      f.quad([p, [p[0], top, p[2]], [q[0], top, q[2]], q], 32, tint)
     }
-    f.quad([curve(a, 0), curve(b, 0), curve(b, depth), curve(a, depth)], 1, shadow, null, 0.56)
+    f.quad([curve(a, 0), curve(b, 0), curve(b, depth), curve(a, depth)], 32, shadow, null, 0.7)
   }
 }
-function gable(f, height, width, rise, length) {
-  for (const side of both) {
-    const x = side * width * 0.5
-    f.quad(
-      [
-        [x, height, 0.15],
-        [x, height, -length],
-        [0, height + rise, -length],
-        [0, height + rise, 0.15],
-      ],
-      1,
-      trim,
-    )
-    f.box(cream, x, height, -length * 0.5, 0.54, 0.52, length + 0.6)
-  }
-  for (const e of [f, f.shift(0, -length, PI)]) {
-    e.quad(
-      [
-        [-width / 2, height - 0.05, 0],
-        [width / 2, height - 0.05, 0],
-        [0, height + rise, 0],
-        [0, height + rise, 0],
-      ],
-      1,
-      cream,
-    )
-    for (const s of both)
-      e.box(
-        light,
-        (s * width) / 4,
-        height + rise * 0.5,
-        0.067,
-        Math.hypot(width / 2, rise),
-        0.265,
-        0.379,
-        -s * Math.atan2(rise, width / 2),
-      )
-  }
-}
-function lantern(f, n, r, base, lights, cap, cross) {
-  const width = 2 * r * Math.tan(PI / n),
-    h = base + lights
-  for (let k = 0; k < n; k++) {
-    const a = ((2 * k + 1) * PI) / n,
-      e = f.shift(-Math.sin(a) * r, Math.cos(a) * r, a)
-    stone(e, 0, base - 3.75, base, 0, width, 0.49)
-    e.panel(0, base, h, -0.92, width * 1.36, 0x483927, 21)
-    for (const side of both) {
-      const x = side * width * 0.5
-      stone(e, x * 0.68, base, h, -0.24, width * 0.33, 1.01)
-      e.box(light, x * 0.455, (base + h) * 0.5, 0.28, width * 0.09, lights, 0.21)
-      const pts = [
-        [0, h + width * 0.47, 0.02],
-        [x, h, 0.02],
-        [0, h + cap, -r],
-      ]
-      e.quad([pts[0], pts[1], pts[2], pts[2]], 1, side < 0 ? cream : trim)
-      for (let j = 0; j < 3; j++)
-        e.box(
-          j === 1 ? trim : light,
-          x / 2,
-          h + width * 0.235 - j * 0.175,
-          0.18 - j * 0.089,
-          width * 0.71,
-          0.18,
-          0.51,
-          -side * 0.759,
-        )
-    }
-    e.quad(
-      [
-        [-width / 2, h, 0],
-        [width / 2, h, 0],
-        [0, h + width * 0.47, 0],
-        [0, h + width * 0.47, 0],
-      ],
-      1,
-      cream,
-    )
-    e.box(trim, 0, h - 0.378, -0.11, width + 0.2, 0.77, 1.17)
-    e.box(light, 0, base, -0.2, width + 0.09, 0.23, 0.93)
-  }
-  cross(f, h + cap - 0.12, r > 9 ? 3.3 : 2.13)
-}
-function facade(f, { cross, arch, portal }) {
+function facade(f, tools) {
+  const { arch } = tools
   for (const s of both) {
     const x = s * 7.47
-    vault(f, x, 0.035, floor, 5.61, 8.21, 1.985, 9.61, 5.79)
-    vault(f, x, 0.035, 8.21, 16.03, 19.97, 2.126, 9.61, 5.79)
-    f.box(cream, x, 8.58, -3.74, 5.78, 0.79, 7.542)
-    f.box(0xb38f65, x, 8.92, -0.214, 5.79, 0.157, 0.56)
-    stone(f, x, 8.86, 18.4, -7.96, 5.46, 0.56, trim)
+    vault(f, x, 0.035, floor, 4.7, 8.21, 1.985, 9.61, 5.79, tuff)
+    vault(f, x, 0.035, 8.21, 14.1, 19.97, 2.126, 9.61, 5.79, tuff)
+    f.box(tuff, x, 8.58, -3.74, 5.78, 0.79, 7.542)
+    f.box(0x8c663f, x, 8.92, -0.214, 5.79, 0.157, 0.56)
+    stone(f, x, 8.86, 18.4, -7.96, 5.46, 0.56, shaded)
     arch(f, x, 9.11, 14.85, 1.367, -7.639, shadow)
-    // Chapels and their projecting cross-shaped windows
-    const e = f.shift(s * 19.53, -10.66)
-    stone(e, 0, -1.8, 15.48, -12, 18.53, 22.84)
-    stone(e, 0, -1.35, 18.95, 0.16, 6.56, 2.05)
-    gable(e.shift(0, -0.52), 15.49, 18.9, 4.58, 23.17)
-    lantern(e.shift(0, -10.5), 8, 5.3, 18.96, 5.13, 5.24, cross)
-    arch(e, 0, 0.22, 2.76, 1.54, 1.215, light)
-    portal(e, 0, 0.17, 2.63, 1.27, 1.29)
-    for (let i = 0; i < 3; i++) e.box(trim, 0, 0.15 - i * 0.055, 1.5 + i * 0.32, 4, 0.14, 0.45)
-    e.panel(0, 4.92, 11.72, 1.22, 1.09, 0x403530, 21)
-    for (const k of both) {
-      e.box(light, k * 1.129, 10.41, 1.363, 1.21, 6.18, 0.44)
-      e.box(trim, k * 2.079, 12.02, 1.3, 1.09, 1.72, 0.239)
-      for (let j = 0; j < 2; j++) {
-        const u = k * (4.59 + j * 2.22)
-        arch(e, u, 1.33, 4.68, 0.555, -0.49, trim)
-        arch(e, u, 8.83, 12.75, 0.616, -0.49, trim)
-      }
-    }
-    e.box(cream, 0, 13.71, 1.39, 2.94, 2.38, 0.51)
-    const wall = e.shift(s * 9.33, -11.98, (-s * PI) / 2)
-    wall.panel(0, 0, 15.5, 0, 22.68, cream)
-    for (const u of [-8, -4, 0, 4, 8]) arch(wall, u, 3.67, 11.11, 1.17, 0.076, trim)
+    sideChapel(f, s, tools)
   }
   // Three nested archivolts and the twin bell openings.
   for (let j = 0; j < 4; j++)
@@ -171,45 +67,39 @@ function facade(f, { cross, arch, portal }) {
       4.124 - 0.497 * j,
       j === 3 ? 8.86 : 0.556,
       9.21,
-      j % 2 ? 0xeaca94 : light,
+      j % 2 ? 0xbc8a58 : bright,
     )
-  stone(f, 0, 18.96, 22.48, -3.8, 7.32, 7.69)
+  stone(f, 0, 18.96, 22.48, -3.8, 7.32, 7.69, tuff)
   for (const s of both) {
-    vault(f, s * 1.057, 0.112, 22.44, 25.42, 27.08, 0.717, 7.83, 2.109)
-    stone(f, s * 2.87, 22.45, 27.09, -3.77, 1.528, 7.754)
+    vault(f, s * 1.057, 0.112, 22.44, 25.42, 27.08, 0.717, 7.83, 2.109, tuff)
+    stone(f, s * 2.87, 22.45, 27.09, -3.77, 1.528, 7.754, tuff)
     cyl(0x4c463e, s * 1.057, 24.28, -0.53, 0.39, 0.913)
     cyl(0x504439, s * 1.057, 23.77, -0.53, 0.52, 0.15)
     cyl(dark, s * 1.057, 25.07, -0.53, 0.046, 0.983)
     for (let j = 0; j < 4; j++)
-      f.box(trim, s * (1.38 + 0.509 * j), 19.597 + j * 0.449, 0.91, 0.16, 2.45, 0.21)
+      f.box(shaded, s * (1.38 + 0.509 * j), 19.597 + j * 0.449, 0.91, 0.16, 2.45, 0.21)
   }
-  f.box(light, 0, 28.372, -1.25, 0.69, 2.77, 0.84)
-  f.box(light, 0, 28.935, -1.25, 2.139, 0.612, 0.84)
+  // The stone cross stands on two carved wings.
+  f.box(shaded, 0, 27.3, -1.6, 3.3, 0.42, 1.3)
+  f.box(bright, 0, 29.75, -1.25, 0.86, 4.5, 0.84)
+  f.box(bright, 0, 30.55, -1.25, 2.75, 0.86, 0.84)
+  for (const s of both) {
+    f.box(shaded, s * 0.86, 28.05, -1.25, 0.86, 1.1, 0.7, -s * 0.35)
+    f.box(shaded, s * 1.28, 28.5, -1.25, 0.24, 0.9, 0.7, -s * 0.12)
+  }
 }
 // The central vessel and its lower side aisles share a clear central walk.
-function shell(f, { arch, cross }) {
+function shell(f, tools) {
   const east = f.shift(0, -91.06, PI)
-  stone(east, 0, -2, 23.82, -0.39, 50.54, 1.24)
-  stone(east, 0, -2, 19.43, 3.13, 17.57, 6.76)
-  for (const x of [-20, -15, -10, 10, 15, 20]) arch(east, x, 7.24, 18.15, 1.37, 0.33)
-  cross(east.shift(0, 6.72), 7.86, 7)
+  // Inner walls, the outside stands around them.
+  stone(east, 0, -2, 20.9, -0.39, 50.54, 1.24)
   for (const s of both) {
-    stone(f, s * 17.89, -1, 23.8, -37.55, 15.47, 1.27)
-    const e = f.shift(s * 25.4, -64, (-s * PI) / 2)
-    stone(e, 0, -2.48, 23.8, -0.15, 54, 0.99)
-    stone(e, 0, -2, 24.08, 2.72, 17.97, 5.58)
-    gable(e.shift(0, 5.47), 24.09, 18.16, 7.15, 11.39)
-    for (const x of [-23, -18, -13, 13, 18, 23]) arch(e, x, 6.23, 17.2, 1.63, 0.397, trim)
-    for (const x of [-5.63, -3, 0, 3, 5.63]) arch(e, x, 5.22, 16.53, 0.78, 5.582)
-    const n = f.shift(s * 10.02, -23.25, (-s * PI) / 2)
-    stone(n, 0, -1, 19.94, 0, 28.17, 0.76)
-    for (let j = -2; j <= 2; j++) arch(n, j * 4.92, 4.96, 14.62, 1.13, 0.398)
+    stone(f, s * 17.89, -1, 20.9, -37.55, 15.47, 1.27)
+    stone(f.shift(s * 25.4, -64, (-s * PI) / 2), 0, -2.48, 20.9, -0.15, 54, 0.99)
+    stone(f.shift(s * 10.02, -23.25, (-s * PI) / 2), 0, -1, 19.94, 0, 28.17, 0.76)
   }
-  gable(f.shift(0, -9.1), 19.93, 20.86, 2.61, 28.27)
-  gable(f.shift(0, -36.96), 23.76, 51.16, 7.61, 54.16)
-  // Roof panels leave the interior lantern and high crossing visible below.
-  for (const s of both) f.box(cream, s * 12.88, 23.69, -64, 25.69, 0.4, 54.32)
-  lantern(f.shift(0, -63.94), 12, 12.13, 34.17, 7.7, 13.34, cross)
+  gallery(f)
+  vessel(f, tools)
 }
 const votives = []
 export function candleAt(p) {
@@ -489,13 +379,16 @@ function sanctuary(f, { arch, rosette }) {
   }
 }
 function approach() {
-  const base = 0x958778,
-    rim = 0xc0b8a6,
-    black = 0x393634
+  // Grey basalt, worn lighter where people walk, and iron painted dark green.
+  const base = 0x5c5a58,
+    rim = 0x85827e,
+    black = 0x22302b,
+    gilt = 0xd9bb62
   for (let i = 0; i < doorSteps.count; i++) {
     const d = doorSteps.depth,
       y = floor - i * 0.16
-    box(mat.floor, 0, y / 2 - 0.11, doorSteps.from + d * (i + 0.5), 20.46, y + 0.22, d + 0.006, 0xd1c6b3)
+    box(mat.floor, 0, y / 2 - 0.11, doorSteps.from + d * (i + 0.5), 20.46, y + 0.22, d + 0.006, 0xbccadf)
+    box(base, 0, y - 0.025, doorSteps.from + d * (i + 1) - 0.022, 20.44, 0.052, 0.062)
     for (const s of both)
       box(base, s * 10.08, y * 0.5, doorSteps.from + d * (i + 0.5), 0.36, y + 0.67, d + 0.009)
   }
@@ -512,10 +405,17 @@ function approach() {
     const z = (q.from + q.to) / 2,
       y = q.y - hilltop,
       d = q.to - q.from
-    box(mat.floor, 0, y - 0.354, z, 11.11, 0.724, d + 0.008, 0xbdb7ab)
+    box(mat.floor, 0, y - 0.354, z, 11.11, 0.724, d + 0.008, q.landing ? 0xa8b4c6 : 0xc6d3e6)
     if (!q.landing) box(base, 0, y - 0.022, q.to - 0.038, 11.14, 0.043, 0.093)
     for (const s of both) box(base, s * 5.52, y - 0.091, z, 0.319, 1.001, d + 0.016)
   }
+  // A sloping border of basalt between the steps and the asphalt ramps.
+  const drop = Math.atan2(hilltop, 146.6)
+  for (const s of both)
+    for (let k = 0; k < 8; k++) {
+      const z = 29 + 18.325 * (k + 0.5)
+      box(mat.floor, s * 6.2, -((z - 29) * hilltop) / 146.6 - 0.12, z, 1.1, 0.32, 18.36, 0x8693a6, drop)
+    }
   for (const s of both) {
     for (let j = 0; j <= 14; j++) {
       const z = 31.526 + 9.93 * j,
@@ -524,13 +424,21 @@ function approach() {
         h = elevation(p.x, p.z) - hilltop
       cyl(black, x, h + 2.49, z, 0.071, 5.17)
       cyl(black, x, h + 0.142, z, 0.196, 0.871)
-      for (const k of [-1, 1])
-        box(black, x + k * 0.339, h + 4.44, z, 0.062, 1.04, 0.065, null, 0, 0, -k * 0.67)
-      for (const k of [-1, 0, 1]) {
-        const u = x + k * 0.643
-        cyl(black, u, h + 4.893, z, 0.06, k ? 0.264 : 0.793)
-        orb(mat.bulb, u, h + (k ? 5.151 : 5.493), z, 0.455)
+      // Four white globes on curved arms and a gilded cross on top.
+      for (const k of both) {
+        box(black, x + k * 0.27, h + 3.93, z, 0.5, 0.062, 0.05, null, 0, 0, k * 0.2)
+        box(black, x + k * 0.66, h + 4.17, z, 0.5, 0.062, 0.05, null, 0, 0, k * 0.95)
+        box(black, x + k * 0.24, h + 4.37, z, 0.42, 0.052, 0.05, null, 0, 0, k * 0.12)
+        cyl(black, x + k * 0.31, h + 3.71, z, 0.11, 0.045, PI / 2)
+        for (const [u, v] of [[0.8, 4.56], [0.45, 4.42]]) {
+          cyl(black, x + k * u, h + v, z, 0.045, 0.3)
+          orb(mat.bulb, x + k * u, h + v + 0.29, z, 0.32)
+        }
       }
+      cyl(black, x, h + 5.04, z, 0.045, 0.3)
+      box(gilt, x, h + 5.62, z, 0.12, 1, 0.06)
+      box(gilt, x, h + 5.78, z, 0.72, 0.12, 0.062)
+      for (const [u, v] of [[-0.36, 5.78], [0.36, 5.78], [0, 6.13]]) orb(gilt, x + u, h + v, z, 0.21, 0.21, 0.07)
     }
     for (let k = 0; k < 10; k++) {
       const z = 36.18 + k * 14.52,

@@ -13,6 +13,7 @@ import { facades, abovyanHeights } from './republicPlan.js'
 import { northBuildings } from './northPlan.js'
 
 import extras from './dailyShops.json' with { type: 'json' }
+import openPlaces from './openPlaces.json' with { type: 'json' }
 
 export const archedDress = (id, name) => id === 473403654 && name === 'Asantore Dress'
 
@@ -61,4 +62,6 @@ export function streetSigns(shops) {
 }
 
 // Always reserve the same walls in the door and shop passes.
-export const streetExtras = streetSigns(extras)
+export const dailySigns = streetSigns(extras)
+// More real shops, from Overture Maps. Same rows, see tools/openPlaces.py.
+export const streetExtras = dailySigns.concat(streetSigns(openPlaces))

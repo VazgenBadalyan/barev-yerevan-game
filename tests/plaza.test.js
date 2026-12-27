@@ -33,7 +33,7 @@ test('Plaza plans bind to exact rings, align gates and keep all source levels ex
     60,
   )
   const source = new Map(data.blocks.map(([id, h, c]) => [prospectKey(id, c), h]))
-  for (const { id, h, profile: p, pts } of plots) {
+  for (const { id, h, profile: p, pts, fact } of plots) {
     const key = prospectKey(id, [Math.round((pts[0].x + 6000) * 10), Math.round((pts[0].z - 3000) * 10)])
     const q = p.plaza,
       record = rows.get(key)
@@ -51,9 +51,10 @@ test('Plaza plans bind to exact rings, align gates and keep all source levels ex
       assert.equal(record[13], 'front')
       continue
     }
-    if (p.floors) assert.equal(q.floors, p.floors)
-    if (p.measured || p.floors) assert.equal(h, source.get(key), key)
-    assert.equal(h, +record[12], key)
+    // The table was measured from the air. A fact from a photo (src/houseFacts) knows better.
+    if (p.floors) assert.equal(fact?.floors ?? q.floors, p.floors)
+    if (p.measured || p.floors) assert.equal(h, fact?.height ?? source.get(key), key)
+    assert.equal(h, fact?.height ?? +record[12], key)
     if (p.gate) {
       const bays = q.sides[q.front],
         i = bays.indexOf('g')

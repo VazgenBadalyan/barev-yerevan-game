@@ -1,6 +1,6 @@
 import { deck } from './yerazGround.js'
 import { level } from './yerazPlan.js'
-import { base, storey, storeys, block, cover, flat, groundFloor, passages, ringSides, upperFloors } from './yerazHouses.js'
+import { base, storey, storeys, block, blockwork, cast, cover, flat, groundFloor, passages, ringSides, upperFloors } from './yerazHouses.js'
 
 // 2/7 has its roof and part of its stone. 2/3 is still a concrete frame with
 // block walls downstairs and orange formwork on its last wing.
@@ -31,8 +31,8 @@ export function scaffold(s, q, from, to, up) {
 function pillar(b, x, z, lo, hi, w, tint, d = w) {
   const f = b.frame(x, z)
   for (const k of [-1, 1]) {
-    f.panel(0, lo, hi, (k * d) / 2, w, tint, 33)
-    f.quad([[(k * w) / 2, lo, -d / 2], [(k * w) / 2, lo, d / 2], [(k * w) / 2, hi, d / 2], [(k * w) / 2, hi, -d / 2]], 33, tint, [[0, lo / 4.8], [d / 4.8, lo / 4.8], [d / 4.8, hi / 4.8], [0, hi / 4.8]], 0.9)
+    f.panel(0, lo, hi, (k * d) / 2, w, tint, cast)
+    f.quad([[(k * w) / 2, lo, -d / 2], [(k * w) / 2, lo, d / 2], [(k * w) / 2, hi, d / 2], [(k * w) / 2, hi, -d / 2]], cast, tint, [[0, lo / 6.1], [d / 6.9, lo / 6.1], [d / 6.9, hi / 6.1], [0, hi / 6.1]], 0.9)
   }
 }
 function rebar(b, x, z, y) {
@@ -44,7 +44,7 @@ function raw(s, q, from, to) {
   const { f, w, kinds } = s,
     B = q.base - deck + base
   if (from >= to) return
-  f.panel(0, B + from * storey, B + to * storey, 0, w, blocks, 34)
+  f.panel(0, B + from * storey, B + to * storey, 0, w, blocks, blockwork)
   for (let j = from; j <= to; j++) f.panel(0, B + j * storey - 0.26, B + j * storey, 0.03, w, concrete, 21)
   if (w < 2.6) return
   for (const [i, x] of s.at.entries())
@@ -60,7 +60,7 @@ function rawGround(s, q) {
     top = q.base - deck + base,
     low = q.low - deck - 0.6
   let from = -w / 2
-  const span = (l, r, lo) => r - l > 0.02 && f.panel((l + r) / 2, lo, top, 0, r - l, blocks, 34)
+  const span = (l, r, lo) => r - l > 0.02 && f.panel((l + r) / 2, lo, top, 0, r - l, blocks, blockwork)
   for (const g of s.gaps) {
     span(from, g.x - g.r, low)
     span(g.x - g.r, g.x + g.r, g.top)
@@ -73,7 +73,7 @@ function rawGround(s, q) {
     if (s.gaps.some((g) => Math.abs(g.x - x) < g.r + 1.4) || i % 4 === 3) continue
     const y = q.base - deck
     f.panel(x, y + 0.9, y + 3.2, 0.02, 2.1, shadow, 21)
-    f.panel(x - s.pitch / 2, y - 0.4, top, 0.05, 0.45, concrete, 33)
+    f.panel(x - s.pitch / 2, y - 0.4, top, 0.05, 0.45, concrete, cast)
   }
 }
 export function topped(b, q) {
@@ -91,8 +91,8 @@ export function topped(b, q) {
     rawGround(s, q)
     raw(s, q, 0, storeys)
   }
-  flat(b, q.outer, q.garden, y + 0.02, 0xa39f97, 33)
-  for (const { f, w } of all) block(f, 0, y - 0.05, y + 0.95, 0.02, w, concrete, 33, -0.2)
+  flat(b, q.outer, q.garden, y + 0.02, 0xa39f97, cast)
+  for (const { f, w } of all) block(f, 0, y - 0.05, y + 0.95, 0.02, w, concrete, cast, -0.2)
   for (const s of outer)
     for (let k = 0; k < 5; k++) {
       const [x, z] = s.f.point((k / 4 - 0.5) * (s.w - 10), -7.5)
@@ -124,11 +124,11 @@ export function frame(b, q) {
   for (let j = 0; j <= storeys; j++) {
     const y = B + j * storey
     if (j <= low) {
-      flat(b, q.outer, q.garden, y, 0xa8a49c, 33)
-      flat(b, q.outer, q.garden, y - 0.26, 0xa09c95, 33)
+      flat(b, q.outer, q.garden, y, 0xa8a49c, cast)
+      flat(b, q.outer, q.garden, y - 0.26, 0xa09c95, cast)
     } else {
-      flat(b, part, null, y, 0xa8a49c, 33)
-      flat(b, part, null, y - 0.26, 0xa09c95, 33)
+      flat(b, part, null, y, 0xa8a49c, cast)
+      flat(b, part, null, y - 0.26, 0xa09c95, cast)
     }
   }
   for (const s of all) {
@@ -147,11 +147,11 @@ export function frame(b, q) {
       }
       for (let j = 0; j <= top; j++) {
         const y = B + j * storey
-        f.panel(m, y - 0.27, y, 0.015, k + 0.02, 0xc3bfb6, 33)
+        f.panel(m, y - 0.27, y, 0.015, k + 0.02, 0xc3bfb6, cast)
         if (j === top) continue
         // Block walls follow the frame upwards, floor by floor.
         if (j < 3 && (i * 5 + j * 3) % 7 < 5 - j) {
-          f.panel(m, y, y + storey - 0.27, -0.3, k - 0.5, blocks, 34)
+          f.panel(m, y, y + storey - 0.27, -0.3, k - 0.5, blocks, blockwork)
           f.panel(m, y + 0.85, y + 2.5, -0.27, 1.7, shadow, 21)
         } else for (const h of [0.55, 1.05]) f.panel(m, y + h, y + h + 0.045, -0.12, k, orange, 21)
       }

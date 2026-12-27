@@ -1,6 +1,7 @@
 import { drawEntries, wallEntries } from './entrances.js'
 import { sash, rail, aircon, arch } from './prospectWalls.js'
 import { noragyughWall } from './noragyughWalls.js'
+import { dressWall } from './frontDress.js'
 
 const ash = 0x554e45,
   charcoal = 0x2a3031,
@@ -213,7 +214,10 @@ function footing(f, add, x, foot, base, bay, kind, gate) {
   } else if (!gate && rise > 1.4) f.panel(x, base - 0.84, base - 0.36, 0.069, bay * 0.53, ash, 8)
 }
 
-export function aygestanWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function aygestanWall(...args) {
+  return dressWall(drawAygestanWall, args)
+}
+function drawAygestanWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const { kind, front, floors } = q,
     side = q.sides[k]
   if (!side || !side.match(/[^-]/)) return

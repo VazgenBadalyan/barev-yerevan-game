@@ -93,11 +93,12 @@ test('The rooftop attachment stays inside a triangle of an L-shaped block', () =
   ])
   assert.ok(q.r >= 1.15 && (q.x + q.r <= 6 || q.z + q.r <= 6))
 })
-test('Swan Lake ships a compressed casting with authored vertex shading', () => {
+test('Swan Lake ships a compressed casting with authored vertex shading, close and light', () => {
   const bytes = readFileSync(new URL('../public/models/babajanyan.glb', import.meta.url))
   const doc = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
   assert.ok(doc.extensionsRequired.includes('EXT_meshopt_compression'))
-  const mesh = doc.meshes[0].primitives[0]
-  assert.ok(doc.accessors[mesh.indices].count > 300000)
-  assert.ok(doc.accessors[mesh.attributes.COLOR_0])
+  const count = (name) => doc.accessors[doc.meshes.find((m) => m.name === name).primitives[0].indices].count / 3
+  assert.ok(count('figure-near') > 45000 && count('figure-near') + count('stone-near') <= 60000)
+  assert.ok(count('figure-far') + count('stone-far') < 7000)
+  for (const mesh of doc.meshes) assert.ok(doc.accessors[mesh.primitives[0].attributes.COLOR_0])
 })

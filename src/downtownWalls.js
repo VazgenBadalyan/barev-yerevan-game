@@ -2,6 +2,7 @@ import { folkArtsWall, amarWall, rescueWall } from './squareMuseum.js'
 import { coreWall } from './coreWalls.js'
 import { wallEntries, drawEntries } from './entrances.js'
 import { sash } from './prospectWalls.js'
+import { dressWall } from './frontDress.js'
 
 const bronze = 0x4a382d,
   stone = 0x8a8076,
@@ -156,7 +157,10 @@ function laneFront(q, k, f, add, base, top, grade, occupied) {
   }
 }
 
-export function downtownWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function downtownWall(...args) {
+  return dressWall(drawDowntownWall, args)
+}
+function drawDowntownWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const side = q.sides[k]
   if (!side || !side.replaceAll('-', '')) return
   const main = k === q.front

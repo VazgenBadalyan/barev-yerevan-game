@@ -1,3 +1,4 @@
+import { keys } from '../src/groundCover.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ends, pitGround, pitWalls } from '../src/cascadePitPlan.js'
@@ -55,5 +56,5 @@ test('Open hillsides are painted as soil, not as paving', () => {
   const canvas = { save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill: () => used.push(canvas.fillStyle) }
   const pts = [{ x: 0, z: 0 }, { x: 9, z: 0 }, { x: 9, z: 9 }]
   paintSurfaces(canvas, [{ type: 'surface', kind: 'gravel', pts, rings: [pts] }], false)
-  assert.deepEqual(used, ['#169f68'])
+  assert.deepEqual(used, [keys.yard])
 })

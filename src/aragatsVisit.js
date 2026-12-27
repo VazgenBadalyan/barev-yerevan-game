@@ -6,6 +6,7 @@ import { crowdReply } from './crowdReply.js'
 import { hints, icon, key as keyCap, marker } from './hud.js'
 import { mountainHud } from './aragatsHud.js'
 import { carDeck } from './impacts.js'
+import { fleetGoes } from './carFleet.js'
 import { pull, push, thud } from './jumpPose.js'
 import { knockPerson, shoved } from './knocked.js'
 import { aragatsWater } from './aragatsWater.js'
@@ -197,6 +198,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     cab.hit = null
     boost = 1
     world.scene.add(player.group, car.group, cab.group)
+    fleetGoes(world.scene, camera)
     player.group.visible = !ride
     driving = false
     car.detail(0)
@@ -488,6 +490,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     ui.hidden = true
     ui.classList.remove('waiting', 'photo')
     hud.hidden = false
+    fleetGoes()
     home.parent.add(player.group)
     p.copy(home.at)
     player.group.rotation.y = home.turn
@@ -499,7 +502,10 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
   async function dispose() {
     renderer.domElement.removeEventListener('webglcontextrestored', pictureBack)
     ui.remove()
-    for (const v of [car, cab]) v?.group.removeFromParent()
+    for (const v of [car, cab]) {
+      v?.group.removeFromParent()
+      v?.stand?.show(false)
+    }
     // Programs that are still being made cannot be thrown away yet.
     await compiling?.catch(() => {})
     for (const target of glass) target.dispose()

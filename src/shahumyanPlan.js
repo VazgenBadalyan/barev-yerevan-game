@@ -1,4 +1,5 @@
 import { frame } from './sites.js'
+import { winter } from './season.js'
 // Local x runs from the Shahumyan monument towards Republic Square.
 // OSM garden 31621517. The five long pools and the transverse basin
 // are independent, so the four paved cross paths remain usable.
@@ -84,7 +85,7 @@ export function gardenStops() {
 }
 // Fade the sound toward the kerbs and through the gaps in the pools.
 export function waterLevel(p) {
-  if (!inShahumyan(p)) return 0
+  if (winter.value || !inShahumyan(p)) return 0
   const { x, z } = garden.local(p.x, p.z)
   let nearest = 18
   for (const q of pools) {

@@ -1,5 +1,6 @@
 // The promenade keeps its own masonry batch and shop lettering. Dimensions
 // in local metres. Only the observed sides use these elevation drawings.
+import { granite } from './avenueStone.js'
 import { band, ledge, row, opening, sides, iron, linen } from './amiryanStone.js'
 const cream = 0xe2bf94,
   pumice = 0xc6ae93,
@@ -48,7 +49,7 @@ function nord(f, h, w) {
     right = w * 0.5
   const a = cut - left,
     b = right - cut
-  f.panel(0, 6.18, h, 0.052, w, rose, 27.33)
+  f.panel(0, 6.18, h, 0.052, w, granite, 27.33)
   for (let j = 0; j < 7; j++) {
     const y = 6.18 + rh * j
     f.panel(left + a / 2, y, y + rh, 0.094, a, 0x37302f, 21)
@@ -60,13 +61,13 @@ function nord(f, h, w) {
         y + rh - 0.1,
         0.141,
         (a - 0.236) / 15 - 0.052,
-        0x627779,
+        0x465057,
         29.18,
         0.79 + 0.11 * Math.cos(i + j),
       )
       band(f, u, y + rh * 0.427, 0.192, a / 15, 0.068, 0x282521)
     })
-    ledge(f, left + a * 0.5, y + 0.183, 0.319, a, 0.476, 0.229, rose, 27.42)
+    ledge(f, left + a * 0.5, y + 0.183, 0.319, a, 0.476, 0.229, granite, 27.42)
     const side = cut + b * 0.5
     for (const d of sides) {
       const x = side + d * b * 0.397
@@ -86,14 +87,14 @@ function nord(f, h, w) {
       for (let i = 0; i < 2; i++)
         pane(f, x, y + height * 0.5 * i + 0.477, span - 0.697, height * 0.5 - 0.846, k + i, 0.194, 0x646463)
       for (const s of sides)
-        ledge(f, x + s * span * 0.5, y + height / 2, 0.914, 0.404, height, 0.843, rose, 27.32)
-      ledge(f, x, y + 0.136, 0.949, span, 0.395, 0.829, blush, 27.32)
-      ledge(f, x, y + height, 0.953, span, 0.349, 0.847, rose, 27.23)
+        ledge(f, x + s * span * 0.5, y + height / 2, 0.914, 0.404, height, 0.843, granite, 27.32)
+      ledge(f, x, y + 0.136, 0.949, span, 0.395, 0.829, granite, 27.32)
+      ledge(f, x, y + height, 0.953, span, 0.349, 0.847, granite, 27.23)
       band(f, x, y + 1.133, 0.844, span, 0.088, iron)
     }
   }
-  ledge(f, cut + b * 0.5, h + 0.286, 0.482, b, 0.686, 0.59, rose, 27.3)
-  finish(f, w, h, blush)
+  ledge(f, cut + b * 0.5, h + 0.286, 0.482, b, 0.686, 0.59, granite, 27.3)
+  finish(f, w, h, granite)
 }
 function arches(f, h, w) {
   const n = 12

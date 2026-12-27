@@ -148,7 +148,10 @@
     top: 46%;
   }
 
-  /* By your thumbs */
+  /* By your thumbs. Somebody's message in the city never lies over the buttons. */
+  #hud > :is(#touch, #actions, #prompt) {
+    z-index: 3;
+  }
   #touch {
     left: var(--edge);
     right: var(--edge);

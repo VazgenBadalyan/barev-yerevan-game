@@ -1,6 +1,6 @@
 import * as T from 'three'
 import './parkingGuy.css'
-import { arriving, behind, carOf, curb, deep, drive, drivers, grade, lot, middle, olderCars, sizeIn, space, spaces, tip, toWorld } from './parkingGuyPlan.js'
+import { arriving, behind, curb, deep, drive, drivers, grade, lot, middle, sizeOf, space, spaces, tip, toWorld } from './parkingGuyPlan.js'
 import { alignToRoad, elevation } from './elevation.js'
 import { camera, label, mesh, paint, scene, std } from './engine.js'
 import { chime, impact, sensor, whistle, honk } from './sound.js'
@@ -14,8 +14,7 @@ const read = () => {
   try { return +localStorage.getItem('yvn-parking') || 0 } catch { return 0 }
 }
 
-export function parkingGuy({ vehicle, player, money, began, score, cars = olderCars, indexOf = (name) => cars[name].index }) {
-  const sizeOf = (name) => sizeIn(cars, name)
+export function parkingGuy({ vehicle, player, money, began, score }) {
   let made = null, active = false, phase = '', car = null, row = [], next = 0
   let earned = 0, stars = 0, scratches = 0, all = 0, age = 0, shake = 0, order = 'wait', sent = 0, line = '', lineFor = 0
   let beep = 0, touched = 0, honked = 0, arms = { l: 0, r: 0, beat: 0, come: 0, stop: 0 }
@@ -78,12 +77,12 @@ export function parkingGuy({ vehicle, player, money, began, score, cars = olderC
   }
   function make() {
     const build = (name, color, cab) => {
-      const view = vehicle(indexOf(carOf(cars, name)), post.x, post.z, 0, color, !!cab)
+      const view = vehicle(name, post.x, post.z, 0, color, !!cab)
       view.group.visible = false
       return view
     }
     made = {
-      ends: ['hatchback', 'saloon'].map((name, i) => ({ u: (i ? 1 : -1) * (half + 1.08), v: 0.15 + sizeOf(name).half, h: i ? 0.02 : -0.015, speed: 0, steer: 0, ...sizeOf(name), view: build(name, i ? 0x34507a : 0x8c2f2b) })),
+      ends: ['tiida', 'elantra'].map((name, i) => ({ u: (i ? 1 : -1) * (half + 1.08), v: 0.15 + sizeOf(name).half, h: i ? 0.02 : -0.015, speed: 0, steer: 0, ...sizeOf(name), view: build(name, i ? 0x34507a : 0x8c2f2b) })),
       cars: drivers.map((d) => build(d.car, d.color, d.cab)),
       props: new T.Group(),
     }

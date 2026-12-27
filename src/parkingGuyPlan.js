@@ -1,3 +1,5 @@
+import { measures } from './carTypes.js'
+
 // The parking guy: five cars, one row, no paint on the bumpers. Everything here is
 // plain numbers in the frame of the lot, so the tests can park cars too.
 //
@@ -8,17 +10,10 @@ const cos = Math.cos(lot.angle), sin = Math.sin(lot.angle)
 export const toWorld = (u, v) => ({ x: lot.x + cos * u - sin * v, z: lot.z + sin * u + cos * v })
 export const toLot = (x, z) => ({ u: cos * (x - lot.x) + sin * (z - lot.z), v: cos * (z - lot.z) - sin * (x - lot.x) })
 
-// The older models in engine.js by the names used here. game.js can hand in others.
-const older = (index, half, side) => ({ index, half, stance: [side] })
-export const olderCars = {
-  sedan: older(1, 2.42, 0.79), saloon: older(1, 2.42, 0.79), hatchback: older(2, 2.06, 0.74), 'old-saloon': older(2, 2.06, 0.74),
-  'electric-suv': older(4, 2.32, 0.8), 'electric-saloon': older(0, 2.31, 0.82), 'off-roader': older(5, 2.32, 0.8),
-}
-// The fleet still changes. A driver whose model is gone comes in another car.
-export const carOf = (cars, name) => (cars[name] ? name : Object.keys(cars).find((n) => !cars[n].bus))
-export const sizeIn = (cars, name) => {
-  const { half, stance } = cars[carOf(cars, name)]
-  return { half, wide: stance[0] + 0.14 }
+// Half the length and half the width of a car from carBodies.js, by the name it has there.
+export const sizeOf = (body) => {
+  const { long, wide } = measures(body)
+  return { half: long / 2, wide: wide / 2 }
 }
 
 export const space = 2.5, spaces = 5, deep = 5.3
@@ -27,15 +22,15 @@ export const curb = -0.35
 
 // slow: seconds until a driver does what he is told. pace: how fast he backs up.
 export const drivers = [
-  { car: 'sedan', color: 0xe5e4df, who: 'Karen', slow: 0.18, pace: 1.35, wait: 34, pay: 200, off: 0.5,
+  { car: 'camry', color: 0xdcddda, who: 'Karen', slow: 0.18, pace: 1.35, wait: 34, pay: 200, off: 0.5,
     hello: 'Ախպե՛րս, is there room for me?', thanks: 'Ապրե՛ս։ Like a glove.' },
-  { car: 'old-saloon', color: 0xd9d2bd, who: 'Hamlet papik', slow: 0.42, pace: 1, wait: 40, pay: 100, off: -0.9,
+  { car: 'lada07', color: 0xd9d2bd, who: 'Hamlet papik', slow: 0.42, pace: 1, wait: 40, pay: 100, off: -0.9,
     hello: 'I parked here before you were born, son.', thanks: 'In my day we did it without a guy.' },
-  { car: 'electric-suv', color: 0xf2f0ea, who: 'Taxi', slow: 0.28, pace: 1.5, wait: 28, pay: 200, off: 1.1, cab: true,
+  { car: 'hongqi', color: 0xdcddda, who: 'Taxi', slow: 0.28, pace: 1.5, wait: 28, pay: 200, off: 1.1, cab: true,
     hello: 'Two minutes only! I’m on the phone.', thanks: 'Yes, yes… no, not you. Մերսի՛։' },
-  { car: 'electric-saloon', color: 0xb9bec4, who: 'Lilit', slow: 0.12, pace: 1.7, wait: 26, pay: 300, off: -1.2,
+  { car: 'model3', color: 0xb9bec4, who: 'Lilit', slow: 0.12, pace: 1.7, wait: 26, pay: 300, off: -1.2,
     hello: 'It parks itself. In theory.', thanks: 'Better than the computer!' },
-  { car: 'off-roader', color: 0x17191c, who: 'Samvel', slow: 0.22, pace: 1.75, wait: 26, pay: 500, off: 1.1,
+  { car: 'gclass', color: 0x17191c, who: 'Samvel', slow: 0.22, pace: 1.75, wait: 26, pay: 500, off: 1.1,
     hello: 'Careful. This car costs more than the building.', thanks: 'Respect. Keep the change.' },
 ]
 

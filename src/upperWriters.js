@@ -1,7 +1,29 @@
 import { label, orb, cyl, solid } from './engine.js'
 import { sculptor } from './mashtotsMonument.js'
+import { figure, granite, plinth } from './sightcentreMonuments.js'
 
+// Khachatur Abovyan on a tall shaft of pale tuff in the middle of the round garden.
+function abovyan(f) {
+  const [x, z] = f.point ? f.point(0, 0) : [0, 0], yaw = f.yaw || 0
+  const tuff = 0xd2b397
+  const top = plinth(
+    [
+      [granite(0x9c958b, 1), 0.28, 3.9, 3.86],
+      [granite(tuff, 1), 0.3, 2.9, 2.74],
+      [granite(tuff, 1), 0.34, 2.36, 2.12],
+      [granite(tuff, 6), 3.96, 2.02, 1.8],
+      [granite(tuff, 1), 0.14, 2.2, 1.98],
+      [granite(tuff, 0), 0.2, 2.34, 2.12],
+    ],
+    x, 0, z, yaw,
+  )
+  f.sign(label('ԽԱՉԱՏՈՒՐ', '#0000', '#5d432f', 6), 0, 3.5, 0.915, 1.44, 0.24)
+  f.sign(label('ԱԲՈՎՅԱՆ', '#0000', '#5d432f', 6), 0, 3.2, 0.915, 1.44, 0.24)
+  solid(0, 0, 2.81, 2.66, 0, top)
+  figure('abovyan', x, top, z, { scale: 2.72, yaw, title: 'ԽԱՉԱՏՈՒՐ ԱԲՈՎՅԱՆ' })
+}
 export function streetWriter(f, author) {
+  if (author) return abovyan(f)
   const stone = 0x68695a,
     patina = 0x4a5044,
     light = 0x847b64

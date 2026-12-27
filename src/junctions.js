@@ -86,8 +86,8 @@ export function junctions(points, near, crossings = []) {
     const offset = (group.offset + (Math.abs(group.axis.nx * edge.nx + group.axis.nz * edge.nz) > 0.7 ? 0 : 12)) % 24
     for (const dir of edge.street.one ? [1] : [1, -1]) {
       const dx = edge.nx * dir, dz = edge.nz * dir, back = 4.5
-      // Stands for the junction, just after the stripes.
-      const node = { x: at.x + dx * 6, z: at.z + dz * 6, links: [] }
+      // Stands for the junction. The stripes stay where they are, see settle() in roadPaint.js.
+      const node = { x: at.x + dx * (back - 1.6), z: at.z + dz * (back - 1.6), links: [] }
       arms.push({ node, edge, dir, dx, dz, x: node.x - dx * back, z: node.z - dz * back, back, offset, group, midway: true })
     }
   }
@@ -116,8 +116,7 @@ export function stopDistance(arms, time, car, dx, dz, speed) {
     if (a.dx * dx + a.dz * dz < 0.89) continue
     const x = a.x - car.x,
       z = a.z - car.z
-    // Stay behind the stripes where people cross, see walkPlan.js.
-    const gap = x * a.dx + z * a.dz - 2.5 - (a.hold ?? 0)
+    const gap = x * a.dx + z * a.dz - 2.5
     if (gap < -0.15 || gap > 32 || Math.abs(x * a.dz - z * a.dx) > a.edge.street.w * 0.5 + 0.3) continue
     const signal = lamp(a, time)
     if (signal === 2 || (signal === 1 && gap >= (speed * speed) / 11 - 0.1))

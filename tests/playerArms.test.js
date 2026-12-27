@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { hands, jacketSleeves } from '../src/playerArms.js'
 import { varsity } from '../src/varsity.js'
-import { portraitDetail } from '../src/portraitDetail.js'
 
 function check(g) {
   const count = g.attributes.position.count
@@ -52,24 +51,4 @@ test('The jacket follows both elbows throughout the bend', () => {
     assert.ok(Math.abs(bones[16].rotation.x - a / 2) < 1e-6)
     assert.ok(Math.abs(bones[17].rotation.x + a / 2) < 1e-6)
   }
-})
-test('Detailed heads are shared only on demand and switching back restores the scan', () => {
-  const g = new T.SphereGeometry(0.087, 36, 32).translate(0, 0.76, 0.05)
-  const head = new T.Group(),
-    a = new T.Mesh(g),
-    b = new T.Mesh(g)
-  const show = (body) => portraitDetail(body, head, 3, [0.765, 0.143], [0.035, 0.092])
-  const first = show(a),
-    second = show(b)
-  first(true)
-  check(a.geometry)
-  assert.ok(a.geometry.index.count > g.index.count)
-  assert.equal(b.geometry, g)
-  second(true)
-  assert.equal(b.geometry, a.geometry)
-  first(false)
-  assert.equal(a.geometry, g)
-  assert.notEqual(b.geometry, g)
-  second(false)
-  assert.equal(b.geometry, g)
 })

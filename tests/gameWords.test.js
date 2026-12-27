@@ -21,7 +21,6 @@ const said = [
   ...fleet.map((q) => 'Ride the ' + q.name + ' · ֏500'), 'Toy cars at the Opera', 'Turbo', 'Horn', 'Drive', 'Get off', 'Move away from the wall first',
   'Live radio', 'Next station', 'LIVE', 'Tuning…', 'No signal', ...stations.map((q) => q.info),
   'Each car remembers its song. Press N to skip or choose a track for the car or home stereo. F changes the live station while you drive.',
-  ...Object.values(JSON.parse(readFileSync('src/localCars.json', 'utf8'))).filter((q) => !q.bus).map((q) => 'Drive the ' + q.name),
 ]
 for (const lang of ['ru', 'hy'])
   test('The parking guy, the toy cars and the live radio speak ' + lang, () => {

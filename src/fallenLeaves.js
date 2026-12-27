@@ -2,12 +2,13 @@ import * as T from 'three'
 import { size, streets } from './streets.js'
 import { surfaceHeight } from './surfaceHeight.js'
 import { bindLamps, lightFieldGLSL } from './streetLighting.js'
-import { meadowGLSL } from './groundCover.js'
+import { meadowGLSL } from './meadow.js'
 import { breeze, gustAt, gustGLSL, windWay } from './wind.js'
 import { evening } from './squareShow.js'
 import { raisedRoad } from './gorgePlan.js'
 import { winter } from './season.js'
 import { movers } from './stir.js'
+import { kinds } from './treeShapes.js'
 
 // Leaves on the ground below the trees and along the gutters, in one draw call.
 // Every leaf has a place of its own in the city, so the same ones lie there when
@@ -16,6 +17,8 @@ import { movers } from './stir.js'
 const range = { full: 46, compact: 27 }
 const capacity = { full: 2600, compact: 900 }
 const cell = 8, across = size / cell
+// These keep their needles.
+const evergreen = new Set([kinds.spruce, kinds.pine, kinds.thuja])
 // These keep coming down from the crowns.
 const falling = 36
 
@@ -35,8 +38,7 @@ export function leafPlaces(slot, features) {
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key).push(x, z, random(x * 3.17 + z * 7.31 + n++))
   }
-  // Spruces keep their needles.
-  const trees = slot.wood.filter((t) => t[3] !== 3)
+  const trees = slot.wood.filter((t) => !evergreen.has(t[3]))
   for (const [x, z, h] of trees) {
     const seed = x * 0.731 + z * 1.297
     // Some trees have been swept under this morning.
@@ -263,7 +265,7 @@ export function fallenLeaves(scene, tiles) {
   // One leaf lets go of a crown nearby.
   function shed(p) {
     const tile = tileAt(p.x, p.z)
-    const trees = tile?.wood.filter((t) => t[3] !== 3 && Math.hypot(t[0] - p.x, t[1] - p.z) < 26)
+    const trees = tile?.wood.filter((t) => !evergreen.has(t[3]) && Math.hypot(t[0] - p.x, t[1] - p.z) < 26)
     if (!trees?.length) return
     const [x, z, h] = trees[Math.floor(Math.random() * trees.length)]
     const i = drop++ % falling, a = Math.random() * 7, r = Math.random() * h * 0.34

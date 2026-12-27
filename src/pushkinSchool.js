@@ -90,7 +90,7 @@ export function schoolElevation(b, k, f, w, h, g, busy) {
   const front = k === 8,
     show = k >= 6 && k <= 10,
     count = windows[k]
-  wall(f, w, h, g, 0xbc6845)
+  wall(f, w, h, g, 0x90402a)
   // Dark, scattered blocks mark the stonework around the blank returns.
   if (show) {
     for (let j = 0; j < 31; j++) {
@@ -119,7 +119,7 @@ export function schoolElevation(b, k, f, w, h, g, busy) {
   // The inner ends of the wings have memorial plaques but no windows.
   if (!count) return
   row(count, w, (x, i) => {
-    if (front) f.panel(x, 4.938, 12.348, 0.126, w / count - 0.67, 0xffc9be, 27.32)
+    if (front) f.panel(x, 4.938, 12.348, 0.126, w / count - 0.67, 0xe59d8a, 27.32)
     for (let j = 0; j < 4; j++) {
       if (front && j === 0 && i >= 3 && i <= 5) doubleLeaf(f, x)
       else if (j > 0 || !busy(x, 0.89)) pane(f, x, j, i, front)

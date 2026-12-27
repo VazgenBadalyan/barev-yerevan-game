@@ -29,7 +29,7 @@ export function roomForTree(streets, x, z) {
   if (near.some((q) => q.gap < kerb)) return 'road'
   if (betweenRoads(streets, x, z) < strip) return 'strip'
   // Its own trunk may already be solid. That is no wall.
-  if (streets.solid(x, z, 0, true) || streets.contact(x, z, wall, 0, true)) return 'wall'
+  if (streets.solid(x, z, 0, false, true) || streets.contact(x, z, wall, 0, false, true)) return 'wall'
   const i = Math.floor(x / size), j = Math.floor(z / size)
   for (let u = i - 1; u <= i + 1; u++) for (let v = j - 1; v <= j + 1; v++) for (const c of streets.fixtures(u, v)) {
     if (c.kind !== 'crossing') continue

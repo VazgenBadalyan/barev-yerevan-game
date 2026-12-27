@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { size, east, south } from './streets.js'
-import { bindCover, coverGLSL, meadowGLSL, groundPixelGLSL } from './groundCover.js'
+import { bindCover, coverGLSL } from './groundCover.js'
+import { meadowGLSL } from './meadow.js'
 import { bindLamps, lightFieldGLSL } from './streetLighting.js'
 import { evening } from './squareShow.js'
 import { elevation } from './elevation.js'
@@ -8,8 +9,8 @@ import { surfaceHeight } from './surfaceHeight.js'
 import { breeze, gustGLSL } from './wind.js'
 
 // Grass belongs to its street tile and never moves with the player. It fills a
-// thin volume over the painted lawns, a few centimetres deep, and deeper in
-// stretches of open land that nobody mows.
+// thin volume over the watered lawns and parks, a few centimetres deep. Open land and
+// slopes that nobody planted keep the ground of openLandGround.js and hillCover.js.
 //
 // It keeps one density over the whole range and ends where it is about a pixel
 // tall, in the same color as the ground, so nothing grows on approach.
@@ -35,7 +36,7 @@ export function greenCells(data, n, border) {
   const cells = new Uint8Array(grid * grid)
   for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
     const k = (v * n + u) * 4
-    if (data[k + 1] < data[k] * 1.02 || data[k + 1] < data[k + 2] * 1.02) continue
+    if (data[k + 1] < data[k] * 1.02 || data[k + 1] < data[k + 2] * 1.02 || data[k + 2] < data[k] * 0.9) continue
     // A pixel on the rim of a cell also counts for its neighbor.
     for (const dv of [-1, 1]) for (const du of [-1, 1]) {
       const i = Math.floor((u + du - border) / cell), j = Math.floor((v + dv - border) / cell)
@@ -45,6 +46,44 @@ export function greenCells(data, n, border) {
   return cells
 }
 
+// The kinds of ground as groundCover.js reads them from the painted colours, and the
+// colour it gives a lawn.
+const lawnGLSL = `
+  // The share of a pixel that is a lawn or a park.
+  float lawnPaint(vec3 base){
+    float whole=base.r+base.g+base.b+.0001, marker=base.b/max(base.r,.001);
+    float green=smoothstep(.027,.033,(base.g-max(base.r*1.2,base.b*1.1))/whole);
+    float field=smoothstep(2.4,3.4,marker);
+    float tended=smoothstep(1.65,1.95,marker)*(1.-smoothstep(2.5,2.9,marker));
+    return green*max(smoothstep(.74,1.10,marker)*(1.-field),tended);
+  }
+  bool grassPaint(vec3 base){ return lawnPaint(base)>.5; }
+  float lawnIndex(vec3 base,float ndvi){
+    float marker=base.b/max(base.r,.001);
+    return mix(ndvi,.50,.8*smoothstep(1.65,1.95,marker)*(1.-smoothstep(2.5,2.9,marker)));
+  }
+  // How much of it stands, thin where the satellite sees little.
+  float lawnGrowth(vec3 base,float ndvi,vec2 gp){
+    float patchy=(texture2D(groundNoise,gp*.043).g-.46)*.20+(texture2D(groundNoise,gp*.71).g-.46)*.10;
+    return lawnPaint(base)*smoothstep(.285,.43,ndvi+patchy+.075);
+  }
+  vec3 lawnColor(vec3 base,float ndvi){
+    float whole=base.r+base.g+base.b;
+    return clamp(whole/.56,.45,1.)*mix(vec3(.205,.212,.082),vec3(.108,.162,.056),smoothstep(.34,.62,ndvi));
+  }
+  // Where clover has spread through the lawn, in patches of a step or two.
+  float cloverPatch(vec2 p){
+    return smoothstep(.46,.78,.62*meadowNoise(p*.62+71.)+.38*meadowNoise(p*1.9+23.));
+  }
+  // Clumps keep a size of several pixels at any distance. They double from one
+  // whole number to the next, and two sizes blend at any time.
+  float clumpSize(float span){ return max(0.,log2(span*4.2/.034)); }
+  // Seen along the ground a pixel is far longer than it is wide.
+  float groundPixel(vec2 p){
+    float a=length(dFdx(p)), b=length(dFdy(p));
+    return pow(max(a,b),.3)*pow(min(a,b),.7);
+  }
+`
 const maskGLSL = `
   uniform sampler2D groundMask;
   uniform vec3 patchFrame, focus;
@@ -142,9 +181,7 @@ function turfMaterial(uniforms, holes) {
       streetUV=(modelMatrix*vec4(position,1.)).xz;
       // Vegetation and gusts change over many metres. Per vertex is enough.
       turfIndex=summerIndex(streetUV);
-      float wild=openGrass(paintedGround(streetUV))*meadowGrowth(turfIndex,0.);
-      wild*=smoothstep(.35,.75,meadowNoise(streetUV*.085+5.));
-      turfHeight=mix(.06,.13,wild);
+      turfHeight=mix(.05,.075,smoothstep(.35,.75,meadowNoise(streetUV*.085+5.)));
       turfWind=windAt(streetUV);
       vec3 transformed=position+vec3(0.,turfHeight,0.);
     `)
@@ -154,7 +191,7 @@ function turfMaterial(uniforms, holes) {
       varying float turfIndex, turfHeight;
       varying vec2 turfLocal, streetUV;
       varying vec3 turfUp, turfWind;
-    ` + coverGLSL + meadowGLSL + groundPixelGLSL + lightFieldGLSL + maskGLSL + `
+    ` + coverGLSL + meadowGLSL + lawnGLSL + lightFieldGLSL + maskGLSL + `
       // Tone and cover of the blades in front, the depth of the first one, and
       // how much of the cover is dry straw.
       // Heights fall from the top of the grass. "slide" is how far the view
@@ -261,7 +298,6 @@ function turfMaterial(uniforms, holes) {
         return vec4(kind<.6 ? daisy : dandelion,cover);
       }
     ` + s.fragmentShader.replace('#include <map_fragment>', `
-      float turfSpan=max(length(dFdx(turfLocal)),length(dFdy(turfLocal)));
       float turfPixel=min(length(dFdx(turfLocal)),length(dFdy(turfLocal)));
       float size=clumpSize(groundPixel(turfLocal));
       float turfFade=smoothstep(.35,.92,distance(streetUV,focus.xy)/focus.z);
@@ -278,8 +314,10 @@ function turfMaterial(uniforms, holes) {
       if(!grassHere&&!grassThere)discard;
       ${holes}
       if(!grassHere)paint=beyond;
-      float ndvi=turfIndex;
-      float growth=grassGrowth(paint,ndvi);
+      float ndvi=lawnIndex(paint,turfIndex);
+      // Steep ground is wild ground, see groundCover.js.
+      float growth=lawnGrowth(paint,ndvi,streetUV-coverFrame.xy)*smoothstep(.93,.985,upward.y);
+      if(growth<.02)discard;
       // Neighbors lean together, in directions that wander over metres and swirl
       // within a step. Whole waves fit the tile, so the next one continues them.
       const float wave=6.2831853/${size}.;
@@ -324,8 +362,10 @@ function turfMaterial(uniforms, holes) {
       // Single tips would sparkle in the distance. Soft clumps take over, and
       // the tone of the bare ground before the volume ends.
       float calm=max(turfFade,.72*smoothstep(.6,3.2,size));
-      float bare=meadowBare(normalize(vViewPosition),normalize(vNormal),streetUV,size);
-      diffuseColor.rgb=meadowColor(streetUV,ndvi,openGrass(paint),turfSpan)*mix(shade*1.10,bare,calm);
+      vec3 lawn=lawnColor(paint,ndvi)*mix(vec3(1.),vec3(.84,.97,.90),.7*clover);
+      // Soft changes of tone over some steps.
+      lawn*=1.+.16*(meadowNoise(streetUV*.47+31.)-.5);
+      diffuseColor.rgb=lawn*mix(shade*1.14,1.,calm);
       diffuseColor.rgb*=mix(vec3(1.),vec3(1.62,1.20,1.30),seen.w*.62*(1.-calm));
       // A leaf shows wherever no blade stands above it.
       float herbs=(1.-smoothstep(1.2,2.7,size))*growth;
@@ -345,7 +385,8 @@ function turfMaterial(uniforms, holes) {
         vec4 bloom=blossom(turfLocal-lean*turfHeight,streetUV,turfPixel);
         diffuseColor.rgb=mix(diffuseColor.rgb,bloom.rgb,bloom.a*growth*(1.-turfFade));
       }
-      diffuseColor.a=turfAlpha*(1.-smoothstep(.9,1.,turfFade));
+      // The ground below has the same colour, so it can take over slowly.
+      diffuseColor.a=turfAlpha*(1.-smoothstep(.25,1.,turfFade));
       // Shoes, wheels and trunks stand between the blades.
       float depth=min(seen.z,turfHeight*.9);
       vec4 clip=projectionMatrix*vec4(-vViewPosition+(viewMatrix*vec4(sight,0.)).xyz*depth/fall*(1.-turfFade),1.);

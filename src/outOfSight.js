@@ -89,7 +89,10 @@ export class OutOfSight {
     this.pool = []
   }
   watch(mesh) {
-    mesh.onBeforeRender = (_renderer, scene, camera) => {
+    // Figures choose how detailed they are right before they are drawn.
+    const own = mesh.onBeforeRender
+    mesh.onBeforeRender = (renderer, scene, camera, ...rest) => {
+      own.call(mesh, renderer, scene, camera, ...rest)
       if (scene !== this.scene || camera !== this.camera) return
       let it = this.things.get(mesh)
       if (!it) {

@@ -1,4 +1,5 @@
-// What a car can hit on one block of the city: lamps, traffic lights, benches, bins, trees.
+// What a car can hit on one block of the city: traffic lights, benches, bins, low walls.
+// Trees and lamp posts stop people as well, see posts.js.
 // It comes from the very numbers that draw them, so a car stops at what you see and never
 // beside it.
 // A box is x, y, z, width, height, depth, angle, colour and tilt, with y above the ground.
@@ -32,17 +33,6 @@ export function standing(boxes, ground) {
     if (!same) found.push(item)
   }
   return found
-}
-// Trunks of plane, small plane, poplar, spruce and maple at the height of a bumper, as a
-// share of the height of the tree. Measured in the models, see trees in engine.js.
-const trunk = [0.0225, 0.021, 0.015, 0.011, 0.018]
-// A tree is x, z, height, kind. Its card knows how much wider than the model it is drawn.
-export function trunks(trees, ground) {
-  return trees.map(({ 0: x, 1: z, 2: h, 3: kind, card }) => {
-    // A square with the area of the round trunk.
-    const half = h * (card?.width ?? 1) * trunk[kind] * 0.886, low = ground(x, z)
-    return { x, z, w: half, d: half, c: 1, s: 0, low, top: low + h / 2 }
-  })
 }
 function covers(a, b) {
   const x = b.x - a.x, z = b.z - a.z

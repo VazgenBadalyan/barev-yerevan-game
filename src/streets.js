@@ -29,6 +29,8 @@ import { eminWalls } from './eminStreet.js'
 import { sarmenSite, courtScreens } from './sarmenKerb.js'
 import { fitCascade, hillWalk } from './cascadePlots.js'
 import { attachSurvey } from './entrances.js'
+import { attachFact, factOf, fitFact } from './houseFacts/index.js'
+import { fenceHeight, missingProfile, missingRows, missingSites } from './missingHouses.js'
 import { loadBasin } from './basin.js'
 import { missing, steady } from './steady.js'
 import surfaces from './hardscape.json' with { type: 'json' }
@@ -139,8 +141,9 @@ import { cathedralStops, kocharHeights } from './kocharPlan.js'
 import { church, churchId, cathedralWalls, statueBase, forecourt } from './cathedralPlan.js'
 import { gorgeStops, riverHeights, diningHeights } from './argishtiPlan.js'
 import { barriers, banks, victory, riverFrame, onVictory, roadLevel } from './gorgePlan.js'
+import { reachWater, reachBridges, bridgeRails } from './hrazdanReach.js'
 import { monuments, museumHeights, museumStops } from './museumPlan.js'
-import { projects, westWing } from './kentronWorksPlan.js'
+import { khanjyan, projects, westWing } from './kentronWorksPlan.js'
 import { gallery, galleryWalls } from './gallerySteps.js'
 import { squarePatio, patioWalls } from './squarePatioPlan.js'
 import { hotelWing } from './kingPapPlan.js'
@@ -192,7 +195,8 @@ import {
   yard,
 } from './sites.js'
 import { lakeCentre, avenueObstacles, northBuildings, avenueCoords, swanWalk } from './northPlan.js'
-import { treeContact } from './season.js'
+import { treeContact, winter } from './season.js'
+import { board, rinkGate, winterContact } from './winterPlan.js'
 import { basin, facades, abovyanHeights } from './republicPlan.js'
 // Coordinates are in metres, east and south. The detailed street map is
 // separated from the compressed story locations so either can be revisited.
@@ -361,7 +365,7 @@ export function makeNetwork(data, room = roadRoom) {
     const made = makeRoom(expand(coords), mapped, room)
     const [en, hy] = data.names[n],
       pts = made.pts.map(vertex), w = made.width
-    const street = { type: 'road', en, hy, pts, w, one, marking: layout(w, one, data.markings?.[index], mapped) }
+    const street = { type: 'road', en, hy, pts, w, one, row: index, marking: layout(w, one, data.markings?.[index], mapped) }
     street.cost = arabkirArea(pts[0]) ? (travel[data.roadClass?.[index]] ?? 1) : 1
     // Underground parking aisles at Freedom Square belong below the promenade.
     // Retain their connectivity for free driving, hide the surface markings.
@@ -452,6 +456,8 @@ export function makeNetwork(data, room = roadRoom) {
       addTo(features, size, pts, 8, { type, w, pts })
     }
   }
+  // Fewer stones and reeds than along the wide river: here are banks on both sides at once.
+  for (const pts of reachWater) addTo(features, size, pts, 8, { type: 'park', w: 2, pts, gap: 2 })
   // Put the missing historic frontage in the same collision, address,
   // landmark and streaming indexes as its neighbours. Preserve the input map.
   const footways = pedestrianRoutes(east, south)
@@ -459,12 +465,14 @@ export function makeNetwork(data, room = roadRoom) {
     [[manukyanId, aramHeights.get(manukyanId), manukyanFootprint]],
     southInfill,
     noragyughInfill,
+    missingRows(data.blocks),
   )
   for (const [index, [id, height, c]] of withHeritage.entries()) {
     const originalRing = expand(c)
     const pts = mosquePassage(id, originalRing, east, south)
+    const built = index > data.blocks.length ? missingProfile(id, pts) : undefined
     const profile =
-      id === manukyanId
+      built ? built : id === manukyanId
         ? {
             en: 'Aram Street',
             hy: 'Արամի փողոց',
@@ -628,7 +636,7 @@ export function makeNetwork(data, room = roadRoom) {
     // across Aygestan 9th Street. The small footprint alone suggested two floors.
     // Pak Shuka's tall arch spans the front hall. The rear wing stays low.
     const abovyanEnd = id === squareHospital && pts.length === 19
-    const actual =
+    const known =
       // At 43 the street eave meets the dish just above the raised pipe.
       // Retain the mapped level count in the address data.
       id === writersId && !profile.measured && !profile.floors ? 10.66 :
@@ -644,6 +652,9 @@ export function makeNetwork(data, room = roadRoom) {
           : small && id === 1384565857 && yardRecord?.[0] === 'utility'
             ? 3.86
             : h
+    // What somebody has seen on a photo of this very house wins over all tables.
+    const fact = profile ? factOf(id, c) : undefined
+    const actual = fact ? fitFact(fact, profile, known) : known
     fitCampus(profile, id, c, pts, actual)
     const building = { id, h: actual, pts, profile, type: 'block' }
     const siteKey = id + ',' + c[0] + ',' + c[1]
@@ -669,6 +680,7 @@ export function makeNetwork(data, room = roadRoom) {
       if (earlier) building.earlierRoof = earlier
       else roofless.push([siteKey, building])
     }
+    if (fact) attachFact(building, fact)
     if (pts[0] !== originalRing[0]) building.plotOrigin = originalRing[0]
     if (id === 473409342 && pts.length === 8) {
       // The mapped five levels apply to the central watch tower only.
@@ -822,7 +834,9 @@ export function makeNetwork(data, room = roadRoom) {
         if (q.kind === 'bus_stop' && Math.hypot(q.x - x, q.z - z) < 0.35) q.shelter = b.id
     }
   }
-  for (const { id, top, pts } of projects) {
+  // Khanjyan 9/3 has an address, so the search needs it among the blocks.
+  blocks.push(khanjyan.block)
+  for (const { id, top, pts } of [...projects, khanjyan]) {
     if (id === westWing) continue
     const site = { top, y: 0, workSite: id }
     addTo(features, size, pts, 0, { type: 'block', pts, h: top, custom: true })
@@ -831,6 +845,23 @@ export function makeNetwork(data, room = roadRoom) {
       const a = pts[i],
         b = pts[(i + 1) % pts.length]
       addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: top, site })
+    }
+  }
+  // The building sites of today: a frame behind a fence, nobody can enter either.
+  for (const { id, rings, yards, top, profile } of missingSites(blocks)) {
+    const enclose = (pts, h, wall) => {
+      addTo(buildings, 32, pts, 0, { pts, h, site: wall.site ?? { top: h, y: 0, workSite: id } })
+      for (const [i, a] of pts.entries()) {
+        const b = pts[(i + 1) % pts.length]
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), ...wall })
+      }
+    }
+    for (const q of rings) enclose(q.pts, q.top, { h: q.top, site: { top: q.top, y: 0, workSite: id } })
+    for (const { pts, gate } of yards) {
+      addTo(features, size, pts, 0, { type: 'block', pts, h: top, custom: true })
+      // The address belongs to the fence. That low, the far city draws no house there.
+      if (gate >= 0) blocks.push({ id, pts, h: fenceHeight, profile, type: 'block', custom: true })
+      enclose(pts, Math.max(...pts.map((p) => elevation(p.x, p.z))) + fenceHeight, { h: fenceHeight })
     }
   }
   function suspend(pts, h, site) {
@@ -1019,6 +1050,7 @@ export function makeNetwork(data, room = roadRoom) {
   registerSite(forecourt, statueBase)
   registerSite(victory, barriers)
   registerSite(riverFrame, banks)
+  for (const q of reachBridges) registerSite(q.site, bridgeRails(q))
   registerSite(courtSite, undergroundWalls)
   for (const [site, walls] of siteWalls) registerSite(site, walls)
   registerSite(stadiumSite, stadiumWalls)
@@ -1132,9 +1164,12 @@ export function makeNetwork(data, room = roadRoom) {
   }
   // own: leave out a post that stands right here, for a tree with a solid trunk.
   const itself = (q, x, z) => q.post && Math.hypot(q.post.x - x, q.post.z - z) < 0.3
-  function contact(x, z, r, y = 0, own = false) {
-    const fir = treeContact(x, z, r, y)
+  // moving: the player, a car or something thrown. Only they meet the stalls of the
+  // winter fair and may walk on the ice. Whoever plants trees sees the city as it is.
+  function contact(x, z, r, y = 0, moving = false, own = false) {
+    const fir = treeContact(x, z, r, y) || (moving && winterContact(x, z, r, y))
     if (fir) return fir
+    const skating = moving && winter.value
     let found = null,
       best = r * r
     for (const edge of query(walls, x, z, 24)) {
@@ -1143,7 +1178,12 @@ export function makeNetwork(data, room = roadRoom) {
       if (beneath(edge.site, x, z, y)) continue
       if ((edge.site?.carsOnly && r < 0.63) || (edge.site?.ledge && y > edge.h - 0.37)) continue
       if (edge.garden && r < 0.63 && gardenWalk(x, z) != null) continue
-      if (y > edge.h + (edge.site ? 0 : elevation(x, z)) || (edge.lake && r < 0.63 && swanWalk(x, z) != null))
+      // In winter the fence of the rink stands on the rim of the pond.
+      const top = edge.lake && skating ? board : edge.h
+      if (
+        y > top + (edge.site ? 0 : elevation(x, z)) ||
+        (edge.lake && r < 0.63 && (swanWalk(x, z) != null || (skating && rinkGate(x, z))))
+      )
         continue
       const t = fraction(edge, x, z)
       const dx = x - edge.a.x - edge.dx * t,
@@ -1156,7 +1196,7 @@ export function makeNetwork(data, room = roadRoom) {
     }
     return found
   }
-  function solid(x, z, y = 0, own = false) {
+  function solid(x, z, y = 0, moving = false, own = false) {
     return query(buildings, x, z, 32).some(
       (b) =>
         !(own && itself(b, x, z)) &&
@@ -1165,7 +1205,7 @@ export function makeNetwork(data, room = roadRoom) {
             (!b.site.deck || y > b.h - 3.5) &&
             y < b.h - (b.site.ledge ? 0.37 : 0.04))) &&
         (b.pts !== lovers || gardenWalk(x, z) == null) &&
-        (b.pts !== lake || swanWalk(x, z) == null) &&
+        (b.pts !== lake || (!(moving && winter.value) && swanWalk(x, z) == null)) &&
         insidePolygon(b.pts, x, z) &&
         !b.courts?.some((c) => insidePolygon(c.pts, x, z)),
     )
@@ -1271,7 +1311,11 @@ export function makeNetwork(data, room = roadRoom) {
     roofed: false,
     awaited: true,
     addRoofs(more) {
-      for (const [key, building] of roofless) if (more[key]) building.earlierRoof = more[key]
+      for (const [key, building] of roofless) {
+        if (!more[key]) continue
+        building.earlierRoof = more[key]
+        if (building.fact) attachFact(building, building.fact)
+      }
       roofless.length = 0
     },
     data,
@@ -1339,8 +1383,9 @@ export async function loadStreets() {
   streets = makeNetwork(data)
   streets.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
   // The streets are made from the raw map, and nobody reads it again except for the
-  // shops and the street furniture. A phone needs that memory for the walls.
-  for (const part of ['blocks', 'profiles', 'roads', 'paths', 'parks', 'markings', 'roadClass']) delete data[part]
+  // shops and the street furniture, which also asks for the roads and their class.
+  // A phone needs that memory for the walls.
+  for (const part of ['blocks', 'profiles', 'paths', 'parks', 'markings']) delete data[part]
   loadBasin(streets.pool)
   // Somebody who arrives in another part of the city sees those roofs first.
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadRoofs()

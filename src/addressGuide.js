@@ -93,7 +93,11 @@ export function addressGuide(blocks, shops = [], storiesOnly = false) {
           en && en.toLowerCase() !== name.toLowerCase()
             ? name
             : [p?.hy, p?.number].filter(Boolean).join(' ') || 'ԵՐԵՎԱՆ',
-        story: facts.filter(Boolean).join('  ·  ') + '. Map data © OpenStreetMap contributors.',
+        // Names from Overture Maps carry a text as their record, those from OpenStreetMap a number.
+        story:
+          facts.filter(Boolean).join('  ·  ') +
+          (typeof node === 'string' ? '. Name: Overture Maps Foundation. Map' : '. Map') +
+          ' data © OpenStreetMap contributors.',
       })
     }
     const site = named[id]

@@ -4,7 +4,7 @@ import { gaitHeight, gaitMix, gaitPose } from './runMotion.js'
 import { complexionMaterial } from './complexion.js'
 import { nivaSeat } from './nivaSeat.js'
 import { playerHair } from './playerHair.js'
-import { varsity } from './varsity.js'
+import { underJacket, varsity } from './varsity.js'
 import { hands, jacketSleeves } from './playerArms.js'
 import { greetingRig } from './greeting.js'
 import { aimRig } from './pose.js'
@@ -73,6 +73,9 @@ function skin(g) {
         p.setX(j, u * squeeze)
         p.setZ(j, z * squeeze - 0.034)
       } else if (h < 0.004) {
+        const under = underJacket(a, h)
+        p.setX(j, u * under)
+        p.setZ(j, (p.getZ(j) + 0.027) * under - 0.027)
         if (h > -0.24) {
           idx = 0
           idx2 = leg
@@ -168,6 +171,10 @@ export function hero() {
     bone('ankle' + s, bones.length - 1, s * 0.119, -0.85, -0.051)
   }
   for (const side of [1, -1]) bone('bend' + side, side > 0 ? 4 : 7, side * 0.262, 0.248, -0.054)
+  // Skating and others know the joints by the names of the people in the streets.
+  const named = {}
+  for (const [i, name] of ['Hips', 'Spine', 'Chest', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R',
+    'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'].entries()) named[name] = bones[i]
   const model = models.aram.scene.getObjectByProperty('isMesh', true)
   const expression = new T.Vector4(0, 0, 0, 0)
   const body = new T.SkinnedMesh(
@@ -272,10 +279,13 @@ export function hero() {
       (0.17 + 0.07 * pace) * swing,
       0.034 * swing,
     )
-    chest.rotation.set(0.014 * Math.sin(t * 3) + (0.05 * pace + 0.05 * sprint) * f + 0.012 * load, (0.074 + 0.05 * pace) * swing + 0.125 * ready, 0.01 * Math.sin(t * 1.6))
+    // To throw, the right shoulder goes back and comes round with the arm.
+    const snow = !!focus?.snow && ready > 0,
+      twist = snow ? (-0.42 + 0.95 * focus.swing) * (1 - focus.lowering) : 0.125
+    chest.rotation.set(0.014 * Math.sin(t * 3) + (0.05 * pace + 0.05 * sprint) * f + 0.012 * load, (0.074 + 0.05 * pace) * swing + twist * ready, 0.01 * Math.sin(t * 1.6))
     head.rotation.set(
       -(0.13 * pace + 0.12 * sprint) * f - 0.02 * load - 0.5 * jumpLean(s) * aloft - 0.2 * sink - 0.015 * Math.sin(t * 2.8) - ready * (tilt * 0.59 + 0.048),
-      0.106 * Math.sin(t * 1.29) * (1 - f) - (0.1 + 0.09 * pace) * swing,
+      0.106 * Math.sin(t * 1.29) * (1 - f) - (0.1 + 0.09 * pace) * swing - (snow ? twist * 0.8 * ready : 0),
       0.011 * Math.cos(t * 1.32),
     )
     const windup = kickPhase < 0.35 ? Math.sin((PI * kickPhase) / 0.35) ** 2 : 0
@@ -359,7 +369,8 @@ export function hero() {
       -0.25 * Math.sin(t * 1.29) * (1 - f),
       0.095 + greeting * 0.83,
     )
-    rig.pose(ready, tilt, focus?.kick || 0, focus?.lowering || 0, focus?.shoulder ?? 1)
+    if (focus?.snow) rig.toss(ready, tilt, focus.swing, focus.lowering, focus.since > 0.24)
+    else rig.pose(ready, tilt, focus?.kick || 0, focus?.lowering || 0, focus?.shoulder ?? 1)
     updateArms()
     root.position.y =
       root.scale.y * mix(mix(clamp(0.175 - floor, 0.87 - 0.32 * crouch, 0.968), 0.945, aloft) +
@@ -406,6 +417,7 @@ export function hero() {
     group,
     obj,
     bones,
+    named,
     expression,
     pos: group.position,
     move,

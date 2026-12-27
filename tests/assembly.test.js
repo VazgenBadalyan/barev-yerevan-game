@@ -1,3 +1,4 @@
+import { isMissing } from '../src/missingHouses.js'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -81,7 +82,7 @@ test('Central aisle, two side aisles and the gallery path avoid desks and dais',
   for (let [, a, k] of questions) assert.ok(a[k] && a.length === 3)
 })
 test('Each mapped piece on the eight approaches has a selected design or a dedicated model', () => {
-  const list = net.blocks.filter((b) =>
+  const list = net.blocks.filter((b) => !isMissing(b.id) &&
     /^(Frik|Ler Kamsari|Gevorg Emin|Hovhannes Kozerni|Sose|Leonid Azgaldyan|India|8 of March) Street( 2nd lane)?$/.test(
       b.profile.en,
     ),

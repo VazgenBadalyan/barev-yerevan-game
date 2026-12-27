@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork, pins, distance, east, south } from '../src/streets.js'
 import { ground } from '../src/terrain.js'
-import { streetExtras } from '../src/shopPlan.js'
+import { dailySigns as streetExtras } from '../src/shopPlan.js'
 import { neighborhoodCars } from '../src/parkingPlan.js'
 import { addressGuide } from '../src/addressGuide.js'
 import shopWalks from '../src/shopWalks.json' with { type: 'json' }
 import { eminCars, eminKerb, eminWalls } from '../src/eminStreet.js'
-import { shopColor, drawShop } from '../src/dailyShops.js'
+import { shopColor } from '../src/dailyShops.js'
+import { drawFront } from '../src/shopFronts.js'
+import { makers } from '../src/shopSheet.js'
 
 const net = makeNetwork(data)
 const shops = new Map(streetExtras.map((row) => [row[10], row]))
@@ -56,24 +58,23 @@ test('Daily shops have unique sources, correct-facing wall coordinates, valid at
     for (const d of p.entrances || []) assert.ok(Math.hypot(x - d.x, z - d.z) > w / 2 + 1.05, name)
     const accent = shopColor(role, name)
     let count = 0
-    drawShop(
-      (l, r, lo, hi, depth, color, x = 3042, y = 3, width = 1, height = 1) => {
+    const spot = { left: 0, right: 0.1, top: 1, bottom: 0.99, long: 5 }
+    const seed = 2,
+      shop = { w, d: 0.4, kind: 15, role, name, node, seed, accent }
+    drawFront(
+      makers((corners, look, at) => {
         count++
-        assert.ok([l, r, lo, hi, depth, x, y, width, height].every(Number.isFinite))
-        assert.ok(l >= -w / 2 - 0.001 && r <= w / 2 + 0.001 && hi > lo && r >= l)
-        assert.ok(x >= 0 && y >= 0 && x + width <= 3072 && y + height <= 528)
-        assert.match(color, /^#[a-f0-9]{6}$/i)
-      },
-      role,
-      w,
-      0,
-      496,
-      accent,
-      2,
-      node,
+        assert.ok(corners.flat().concat(at.flat(), look.front).every(Number.isFinite))
+        for (const [a, h] of corners) assert.ok(a >= -w / 2 - 0.001 && a <= w / 2 + 0.001 && h > -0.13 && h < 2.89, name)
+        // Letters and papers lie within their pictures.
+        if (look.at && look.front[0] >= 64 && !(look.front[0] >= 192 && look.front[0] < 384) && look.front[0] < 512)
+          assert.ok(at.flat().every((v) => v >= 0 && v <= 1), name)
+        assert.match(look.tint, /^#[a-f0-9]{6}$/i)
+      }),
+      shop,
+      () => spot,
     )
-    if (role === 'atm') assert.equal(count, 8)
-    else assert.ok(count >= 12)
+    assert.ok(count >= 12)
   }
 })
 test('Shop visits face the mapped wall and connect to an unobstructed approach from a drivable road', () => {

@@ -4,6 +4,7 @@ import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork } from '../src/streets.js'
 import { fountainNiva, nivaBay, parkedBays, plazaPoint } from '../src/republicPlan.js'
 import { neighborhoodCars } from '../src/parkingPlan.js'
+import { bodies } from '../src/carBodies.js'
 import { services, trafficModels, niva, serviceAxles, serviceBody } from '../src/serviceFleet.js'
 test('only three non-taxi slots are marked', () => {
   assert.equal(Object.keys(services).length, 3)
@@ -33,12 +34,21 @@ test('Four uncommon white Nivas are parked in different places, one facing the s
   assert.ok(!parkedBays[0].includes(nivaBay) && parkedBays[0].includes(nivaBay + 1))
   assert.ok(Math.abs(plazaPoint(fountainNiva)[1] + 37) < 1e-6)
 })
-for (const spec of Object.values(trafficModels))
+test('police and ambulance are cars of the fleet, with their light in the middle of the bar on the roof', () => {
+  for (const spec of Object.values(services).filter((s) => s.bar)) {
+    const body = bodies[spec.kind]
+    assert.ok(body, spec.kind)
+    assert.ok(spec.bar.y > body.top - 0.12 && spec.bar.y < body.top + body.cap, `${spec.kind}: ${spec.bar.y} at ${body.top}`)
+    assert.ok(spec.bar.half < body.wide / 2)
+    assert.equal(spec.bar.tones.length, 2)
+  }
+})
+for (const spec of Object.values(trafficModels).filter((s) => !s.bar))
   test(spec.name + ' builds when first in range', () => {
     const wheels = [],
       brakes = [],
       lights = [],
-      axles = spec.plate ? serviceAxles(spec) : []
+      axles = serviceAxles(spec)
     const group = serviceBody(spec, () => null, axles, wheels, brakes, lights)
     let tris = 0
     group.traverse((o) => {
@@ -48,7 +58,6 @@ for (const spec of Object.values(trafficModels))
       tris += (o.geometry.index?.count ?? a.count) / 3
     })
     assert.ok(tris > 0 && tris < 24000, String(tris))
-    if (!spec.plate) return
     assert.equal(wheels.length, 4)
     assert.equal(lights.length, 1)
     assert.equal(brakes.length, 1)

@@ -8,6 +8,7 @@ import { makeNetwork, east, south } from '../src/streets.js'
 import { prospectKey } from '../src/prospectPlan.js'
 import { ground } from '../src/terrain.js'
 import { sheetRoof } from '../src/noragyugh.js'
+import { roofKind } from '../src/tinRoof.js'
 import { aygestanWall } from '../src/aygestanWalls.js'
 import { gardenSigns, gardenStops, hasAygestan } from '../src/aygestanPlan.js'
 import { eastGardens } from '../src/norkPlan.js'
@@ -88,7 +89,7 @@ test('Hipped, gabled and lean-to roofs cover each building once, including reces
         assert.ok(points.flat().every(Number.isFinite))
         if (!uv) return
         assert.equal(color, q.roof)
-        assert.equal(kind, 25)
+        assert.equal(kind, roofKind(color))
         assert.ok(uv.flat().every(Number.isFinite))
         assert.ok(points.every(([, y]) => y > b.h && y < b.h + 2.62))
         area += Math.abs(ShapeUtils.area(points.map(([x, , z]) => new Vector2(x, z))))

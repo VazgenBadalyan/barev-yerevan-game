@@ -8,6 +8,11 @@ const sides = [-1, 1],
   peach = 0xd99f77,
   dark = 0x473837,
   brass = 0xe0bc80
+// Government House 3 is grey-brown, not peach: "Nalbandyan street, Yerevan 46" and "48",
+// 23artashes, 2019, CC BY-SA 4.0.
+const umber = 0xaaa59f,
+  umberDark = 0x8c857e,
+  umberPale = 0xc0bab2
 const span = (i, n, width) => width * ((i + 0.5) / n - 0.5)
 
 function entrance(f, width, height, z, base = 0) {
@@ -23,26 +28,26 @@ function ministry(f, t) {
   f.panel(0, -0.5, 1.155, 0.043, w, 0x725e54, 22)
   for (let j = 0; j < 13; j++) {
     const x = span(j, 13, w)
-    t.arch(f, x, 0.67, 23.46, 1.584, 0.159, 0xd59069, 0x524947)
+    t.arch(f, x, 0.67, 23.46, 1.584, 0.159, umberPale, 0x524947)
     for (let k = 0; k < 6; k++) {
       const y = 1.32 + k * 3.74
       glass(f, x, y, 2.96, 2.988, 0.213, 7 + (k % 3), 3)
       f.box(dark, x, y - 0.421, 0.237, 3.062, 0.717, 0.21)
     }
     for (const d of sides) {
-      stoneBox(f, x + d * 2.248, 0.233, 0.588, 1.073, 25.496, 1.28, peach)
-      f.box(0xa4684c, x + d * 1.649, 12.26, 0.904, 0.092, 24.56, 0.731)
+      stoneBox(f, x + d * 2.248, 0.233, 0.588, 1.073, 25.496, 1.28, umber)
+      f.box(umberDark, x + d * 1.649, 12.26, 0.904, 0.092, 24.56, 0.731)
     }
     if (j === 0 || j === 12 || j === 6) {
       const e = f.shift(x, 1.04)
       entrance(e, 3.645, 3.734, 0.158, 0.59)
-      e.box(rose, 0, 4.769, 0.621, 5.919, 1.388, 2.62)
-      e.box(cream, 0, 5.517, 0.637, 6, 0.165, 2.771)
+      e.box(umberDark, 0, 4.769, 0.621, 5.919, 1.388, 2.62)
+      e.box(umberPale, 0, 5.517, 0.637, 6, 0.165, 2.771)
       t.flight(e, 5.37, 0.12, 0, 0.59, 4)
     }
   }
-  f.panel(0, 25.31, 28.5, 1.261, w, peach)
-  f.box(cream, 0, 28.31, 0.717, w + 0.34, 0.423, 1.695)
+  f.panel(0, 25.31, 28.5, 1.261, w, umber)
+  f.box(umberPale, 0, 28.31, 0.717, w + 0.34, 0.423, 1.695)
   letters(f, 0, 26.864, 1.322, 29.77, 1.143, 'ՀԱՅԱՍՏԱՆԻ ՀԱՆՐԱՊԵՏՈՒԹՅՈՒՆ')
   t.tricolor(f, 0, 33.7, -0.54, 4.05)
 }
@@ -334,7 +339,7 @@ export const eastDraw = (q, t) => (f, outline) => {
       university: rose,
       ani: peach,
       messier: slate,
-      gov: peach,
+      gov: umber,
       europe: 0xe9aaa2,
       school: 0xdac6a4,
       71: 0xc18369,
@@ -348,16 +353,16 @@ export const eastDraw = (q, t) => (f, outline) => {
         pitch = w / n
       for (let j = 0; j < n; j++) {
         const x = span(j, n, w)
-        t.arch(e, x, 0.74, 23.69, pitch * 0.33, 0.095, 0xc0805a, 0x453c39)
+        t.arch(e, x, 0.74, 23.69, pitch * 0.33, 0.095, umberPale, 0x453c39)
         for (let k = 0; k < 6; k++)
           glass(e, x, 1.23 + k * 3.736, pitch * 0.597, 2.884, 0.146, 7 + ((j + k) % 3), 3)
         for (let s of sides) {
-          stoneBox(e, x + s * pitch * 0.436, 0.18, 0.358, pitch * 0.148, 25.402, 0.831, peach)
-          e.box(0xbd835f, x + s * pitch * 0.349, 12.132, 0.46, 0.098, 23.842, 0.657)
+          stoneBox(e, x + s * pitch * 0.436, 0.18, 0.358, pitch * 0.148, 25.402, 0.831, umber)
+          e.box(umberDark, x + s * pitch * 0.349, 12.132, 0.46, 0.098, 23.842, 0.657)
         }
       }
-      e.panel(0, 25.411, h, 0.841, w, peach)
-      e.box(cream, 0, h - 0.18, 0.561, w, 0.377, 1.38)
+      e.panel(0, 25.411, h, 0.841, w, umber)
+      e.box(umberPale, 0, h - 0.18, 0.561, w, 0.377, 1.38)
       return
     }
     windows(e, w, h, Math.round(h / 3.878), trim)

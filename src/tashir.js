@@ -1,8 +1,11 @@
 import { displayObjects } from './galleryExhibits.js'
 import { goods } from './vernissageArt.js'
+import { shopPicture } from './shopPictures.js'
+import { cellOf } from './shopKinds.js'
+import { across, cell } from './shopCodes.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { scene, paint, paintNow, textures, flat, std, withSeed, rnd, PI } from './engine.js'
+import { scene, paint, paintNow, flat, std, withSeed, rnd, PI } from './engine.js'
 import { avenueAngle, avenuePoint, avenueCoords } from './northPlan.js'
 import {
   floorY,
@@ -29,6 +32,8 @@ const sides = [-1, 1],
   tar = 0x212329,
   wood = 0x7e4a32,
   basalt = 0x41302d
+// Their windows, fields of the picture that all shops of the city share.
+const trades = ['coffee', 'bakery', 'restaurant', 'menswear', 'clothes', 'bags', 'books', 'jewellery', 'phones'].map(cellOf)
 const shopNames = [
   ['ԲՈՒՅՐ   /   BUYR', 'A R A M   •   B R E W', 'ՄՈԿԱ', 'COFFEE HOUSE'],
   ['ՓՈՒՌ', 'G A T A', 'Brioche', 'ԱՐԵՎ'],
@@ -166,10 +171,11 @@ function showcase() {
     flat(0xffffff, {
       toneMapped: false,
       map: paint(512, 512, (c) => {
-        const pic = textures.shops.image,
-          w = pic.width / 3,
-          h = pic.height / 3
-        c.drawImage(pic, (index % 3) * w, Math.floor(index / 3) * h, w, h, 0, 0, 512, 512)
+        // The room, and in front of it what lies in the window.
+        const pic = shopPicture().image,
+          n = trades[index]
+        for (const [row, y, size] of [[0, 0, 512], [3, 512 * 0.31, 512 * 0.69]])
+          for (const x of row ? [0, size] : [0]) c.drawImage(pic, (n % across) * cell + 1, (Math.floor(n / across) + row) * cell + 1, cell - 2, cell - 2, x, y, size, size)
       }),
     }),
   )

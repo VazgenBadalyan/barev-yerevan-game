@@ -1,16 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
-import { existsSync, readFileSync } from 'node:fs'
 import { makeNetwork } from '../src/streets.js'
 import { offRoad } from '../src/walkPlan.js'
-import { arriving, drive, drivers, grade, middle, olderCars, overlap, sizeIn, space, spaces, tip, toLot, toWorld } from '../src/parkingGuyPlan.js'
+import { arriving, drive, drivers, grade, middle, overlap, sizeOf, space, spaces, tip, toLot, toWorld } from '../src/parkingGuyPlan.js'
 
-// The local cars when they are here, else the older models.
-const local = new URL('../src/localCars.json', import.meta.url)
-const cars = existsSync(local) ? JSON.parse(readFileSync(local, 'utf8')) : olderCars
-const size = (name) => sizeIn(cars, name)
-const ends = [-1, 1].map((k) => ({ u: k * ((spaces * space) / 2 + 1.05), v: 2.6, h: 0, ...size('sedan') }))
+const size = sizeOf
+const ends = [-1, 1].map((k) => ({ u: k * ((spaces * space) / 2 + 1.05), v: 2.6, h: 0, ...size('tiida') }))
 
 test('The lot is open, off the road, and clear of walls', () => {
   const map = makeNetwork(data)
@@ -21,8 +17,11 @@ test('The lot is open, off the road, and clear of walls', () => {
   }
 })
 
-test('A driver whose car left the fleet comes in another one', () => {
-  assert.ok(size('no-such-car').half > 1.5 && size('no-such-car').half < 3)
+test('Every driver comes in a car of the city that fits between two others', () => {
+  for (const { car } of drivers) {
+    const { half, wide } = size(car)
+    assert.ok(half > 1.5 && half < 2.7 && wide * 2 < space - 0.3, `${car} ${half} ${wide}`)
+  }
 })
 
 // A careful guy who only has the three hands the player has.
@@ -49,11 +48,11 @@ test('All five cars fit in a row without a scratch', () => {
   }
 })
 test('A driver who is only waved closer reaches the barrier, and one who sees nothing leaves', () => {
-  const car = arriving(drivers[0], 0, size('sedan'))
+  const car = arriving(drivers[0], 0, size('tiida'))
   let bumps = 0
   for (let k = 0; k < 900; k++) if (['edge', 'scratch'].includes(drive(car, 'come', 0, 0.02, ends))) bumps++
   assert.ok(bumps >= 1)
-  const alone = arriving(drivers[1], 1, size('old-saloon'))
+  const alone = arriving(drivers[1], 1, size(drivers[1].car))
   let end
   for (let k = 0; k < 3000 && !end; k++) end = drive(alone, 'stop', 0, 0.02, ends)
   assert.equal(end, 'gone')

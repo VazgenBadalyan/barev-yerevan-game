@@ -7,7 +7,7 @@ import { carWall, carWalls } from '../src/carWalls.js'
 import { elevation } from '../src/elevation.js'
 import { crossingsOf } from '../src/walkPlan.js'
 import { signalHeads } from '../src/signalHeads.js'
-import { standing, trunks } from '../src/standing.js'
+import { standing } from '../src/standing.js'
 import * as city from '../src/streets.js'
 import { ground } from '../src/terrain.js'
 
@@ -43,21 +43,6 @@ test('What is turned stops a car where it is drawn', () => {
   const end = new T.Vector3(1.8, 0, 0).applyAxisAngle(new T.Vector3(0, 1, 0), a)
   assert.ok(hit(end.x, end.z, 0.3, 0))
   assert.equal(hit(end.x, -end.z, 0.3, 0), null)
-})
-
-test('A trunk stops a car, as thick as the tree is drawn', () => {
-  const tree = (x, z, h, kind, width) => Object.assign([x, z, h, kind], width && { card: { width } })
-  const hit = empty()
-  hit.bring(1, trunks([tree(0, 0, 14, 1), tree(20, 0, 2, 2)], () => 12))
-  // About 30 cm around the middle of a plane of 14 metres, and nothing up in its crown.
-  assert.ok(hit(1.15, 0, 0.93, 12))
-  assert.equal(hit(1.3, 0, 0.93, 12), null)
-  assert.ok(hit(20.9, 0, 0.93, 12), 'a young poplar')
-  assert.equal(hit(20, 0, 0.93, 30), null)
-  // The card of a tree in the street says how much wider it is drawn.
-  const [thin, wide] = trunks([tree(0, 0, 10, 1, 0.84), tree(0, 0, 10, 1, 1.14)], () => 0)
-  assert.ok(thin.w < 0.16 && wide.w > 0.2)
-  for (const kind of [0, 1, 2, 3, 4]) assert.ok(trunks([tree(0, 0, 10, kind)], () => 0)[0].w > 0.09)
 })
 
 test('Things come with their block of the city and go with it', () => {

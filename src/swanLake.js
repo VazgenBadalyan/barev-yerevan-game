@@ -8,7 +8,10 @@ import { avenuePoint as point, avenueAngle, avenueCoords, lakeCentre, swanWalk }
 import { PI, TAU, box, cyl, mat, std, mesh, tree, scene, V, flat } from './engine.js'
 import { reflectingSurface } from './squareWater.js'
 import { slab, pole } from './northStreet.js'
+import { pavingMesh } from './sightcentrePaving.js'
+import { lakeFloor } from './sightcentrePlan.js'
 import { streets, distance } from './streets.js'
+import { winter } from './season.js'
 
 function footbridge() {
   const q = point(82.12, 29.67)
@@ -77,7 +80,15 @@ function footbridge() {
   willow.setAttribute('position', new T.Float32BufferAttribute(leaves, 3))
   willow.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   willow.computeVertexNormals()
-  mesh(willow, std(0xffffff, { vertexColors: true, side: T.DoubleSide }), q.x + 1.53, 0.27, q.z - 0.78, false)
+  const bough = std(0xffffff, { vertexColors: true, side: T.DoubleSide })
+  // In winter only the twigs of the tree itself are left.
+  bough.onBeforeCompile = (s) => {
+    s.uniforms.winter = winter
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float winter;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(winter>.5)discard;')
+  }
+  mesh(willow, bough, q.x + 1.53, 0.27, q.z - 0.78, false)
 }
 function swan(i) {
   const flock = new T.Group()
@@ -137,31 +148,7 @@ export function swanLake() {
   const memorial = pianoMemorial()
   scene.add(memorial)
   const swans = [swan(0), swan(1)]
-  const rim = streets.lake
-  for (let i = 0; i < rim.length; i++) {
-    const a = rim[i],
-      b = rim[(i + 1) % rim.length],
-      L = distance(a, b)
-    if (L < 0.07) continue
-    const n = Math.ceil(L / 1.55)
-    for (let j = 0; j < n; j++) {
-      const r = (j + 0.5) / n,
-        x = a.x + r * (b.x - a.x),
-        z = a.z + r * (b.z - a.z)
-      box(
-        j % 2 ? 0xb0aaa1 : 0xaaa398,
-        x,
-        0.115,
-        z,
-        L / n + 0.006,
-        0.243,
-        0.581,
-        null,
-        0,
-        -Math.atan2(b.z - a.z, b.x - a.x),
-      )
-    }
-  }
+  pavingMesh('Walk around Swan Lake', lakeFloor(streets.lake, lakeCentre))
   footbridge()
   // Frame the theatre in trees, with sight lines down the centre.
   for (let j = 0; j < 68; j++) {
@@ -212,7 +199,8 @@ export function swanLake() {
     const d = distance(p, lakeCentre)
     warmVehicles(d, t)
     warmSurface(d)
-    water.visible = d < 131
+    // In winter the pond is a rink, the swans are away. The ice is in winterCity.js.
+    water.visible = d < 131 && !winter.value
     for (const animate of swans) animate(t, water.visible)
   }
   return { water, update }

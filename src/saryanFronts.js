@@ -420,8 +420,9 @@ export function wineFront(b, k, f, w, h, grade, busy) {
     row(5, w, (x, i) => {
       if (!busy(x, w * 0.095)) casement(f, x, grade(x) + 0.544, 1.979, 2.118, 0.107, i, 0xb2a387)
       casement(f, x, 4.294, 1.951, 1.866, 0.099, i + 4, 0xe7d9c9)
-      if (i === 2 || i === 4) ac(f, x - 1.041, 3.848)
-      if (i !== 0) apron(f, x, 3.125, w / 5 - 0.174, 0x273737)
+      if (i === 2 || i === 4) ac(f, x - 1.041, 3.938)
+      // High enough to leave the name of the restaurant free.
+      if (i !== 0) apron(f, x, 3.625, w / 5 - 0.174, 0x273737)
     })
     ledge(f, 0, h - 0.169, 0.286, w + 0.187, 0.197, 0.278, 0x61342c)
     return

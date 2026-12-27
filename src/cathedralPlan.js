@@ -21,9 +21,9 @@ function land(x, z) {
   const width = 61 - 40 * smooth((p.z - 35) / 98)
   const side = smooth((boundary + width - Math.abs(p.x)) / width)
   const ramp = hilltop * saturate((175.6 - p.z) / 146.6)
-  const cut =
-    smooth((5.47 - Math.abs(p.x)) / 1.78) * smooth((p.z - 29.1) / 4.35) * smooth((175.6 - p.z) / 3.41)
-  return east * side * ramp - cut * 0.52
+  // Below the steps the hill is cut away, or it shows through the landings.
+  const cut = smooth(6.5 - Math.abs(p.x)) * smooth((p.z - 29.1) / 4.35) * smooth((175.6 - p.z) / 3.41)
+  return east * side * ramp - cut * 0.66
 }
 export function cathedralGrade(x, z, wheel) {
   const y = land(x, z)
@@ -74,7 +74,7 @@ export function churchFloor(x, z) {
     return floorLevel - 0.16 * Math.max(0, Math.floor((v - doorSteps.from) / doorSteps.depth))
   if (u > 7.3 || v < 29 || v >= 175.6) return -Infinity
   const h = hilltop * saturate((175.6 - v) / 146.6)
-  const bevel = (height) => height + (h - height) * smooth((u - 5.55) / 1.75)
+  const bevel = (height) => height + (h - height) * smooth((u - 5.55) / 0.6)
   if (v < first) return bevel(hilltop)
   if (v >= last) return bevel(0)
   const index = Math.floor((v - first) / pitch),
@@ -99,7 +99,14 @@ for (const s of [-1, 1]) {
   wall(s * 9.796, -4.72, 1.16, 9.46)
   wall(s * 6.36, -9.92, 8.04, 1.12)
   wall(s * 10.03, -24.1, 0.78, 28.2)
-  wall(s * 19.56, -22.66, 18.3, 23.99)
+  // The chapels beside the tower have cut corners, the bays behind them too.
+  wall(s * 19.53, -22.08, 18.5, 13.2)
+  wall(s * 19.53, -22.08, 13.6, 18)
+  wall(s * 19.53, -21.7, 8.8, 23.6)
+  for (const k of [-1, 1]) {
+    wall(s * 27.3, -64 - k * 17.4, 3.4, 16)
+    wall(s * 29.4, -64 - k * 18.4, 1.8, 7.4)
+  }
   wall(s * 17.8, -37.4, 15.6, 1.2)
   wall(s * 25.27, -63.8, 1.01, 54)
   wall(s * 28.23, -63.8, 5.27, 17)

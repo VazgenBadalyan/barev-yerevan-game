@@ -4,7 +4,6 @@ import * as T from 'three'
 import {
   scene,
   withSeed,
-  arrival,
   mat,
   box,
   orb,
@@ -14,16 +13,15 @@ import {
   beginProp,
   endProp,
   tree,
-  vegetation,
   mesh,
   std,
   cone,
   clamp,
   PI,
-  TAU,
   rnd,
   pick,
 } from './engine.js'
+import { flowerBed } from './sightcentreSquare.js'
 
 import { levels, rise, run, summit } from './terrain.js'
 export { levels, rise, run, summit, ground } from './terrain.js'
@@ -115,27 +113,15 @@ export function fountains(start = 0) {
     time.value = t
   }
 }
+// Beds of petunias on the terraces. "thick" thins out the wild patches of the story.
 export function flowers(x, y, z, w, d, petal = 0xe52437, thick = 1) {
-  box(mat.grass, x, y + 0.025, z, w, 0.05, d, 0x738153)
-  if (y < 1 && z > 0 && z < 53) {
-    for (let j = 0; j < w * 0.85; j++)
-      for (let k = 0; k < d * 0.96; k++) {
-        const flower = new T.Group()
-        flower.position.set(x - w / 2 + 0.5 + j, y + 0.05, z - d / 2 + 0.5 + k)
-        flower.rotation.y = rnd(0, TAU)
-        flower.scale.set(1.65, 0.9, 1.65)
-        arrival('wildflower-patch', ({ scene }) => {
-          const blooms = scene.clone()
-          blooms.traverse((o) => {
-            if (o.isMesh) o.receiveShadow = o.castShadow = true
-          })
-          flower.add(blooms)
-        })
-        flower.userData.flowerPatch = true
-        scene.add(flower)
-        vegetation.push(flower)
-      }
+  if (thick === 1) {
+    // This material turns white in winter, when the flowers are gone.
+    box(mat.flowerBed, x, y + 0.02, z, w, 0.05, d, 0x4a3a2c)
+    flowerBed([[x, z, w, d]], (a, b) => ({ x: a, y: y + 0.03, z: b }), 0.42, 0.33, 0.27)
+    return
   }
+  box(mat.grass, x, y + 0.025, z, w, 0.05, d, 0x738153)
   for (let i = 0; i < Math.min(168, w * d * 12 * thick); i++) {
     let a = x + rnd(-0.47, 0.47) * w,
       b = z + rnd(-0.47, 0.47) * d
@@ -277,10 +263,10 @@ function terrace(y, z, i) {
         const w = 0.85 * row + 0.66
         const x = s * (7.66 - w * 0.5),
           v = z + k * (1.66 + row * 0.9)
-        box(mat.grass, x, y + 0.14, v, w, 0.29, 0.94, 0x637332)
+        box(mat.grass, x, y + 0.14, v, w, 0.29, 0.94, 0x93bd62)
         for (let col = 0; col <= row; col++) {
           const u = s * (7.39 - col * 0.853)
-          orb(mat.grass, u, y + 0.28, v, 0.93, 0.47, 0.81, 0x627831)
+          orb(mat.grass, u, y + 0.28, v, 0.93, 0.47, 0.81, 0x90c862)
           for (let b = -1; b <= 1; b++)
             orb(
               mat.plain,
@@ -413,15 +399,15 @@ export function cascade(mapped = false) {
         // Curbed lawns along the arcade walls leave the walking line open.
         const length = len - 14
         const z = mid + 3
-        box(mat.grass, k * 13.3, y + 0.06, z, 4.55, 0.128, length, 0x9abc6d)
+        box(mat.grass, k * 13.3, y + 0.06, z, 4.55, 0.128, length, 0xc4f09a)
         for (const n of [11.13, 15.5]) box(travertine(), k * n, y + 0.093, z, 0.166, 0.194, length)
         // People may cross the lawn, cars would drive through its hedges.
         if (mapped) solid(k * 13.315, z, 4.55, length, y, 0.5).carsOnly = true
         for (let j = 0; j < 7; j++) {
           const a = z + length * (j / 7 - 0.423)
-          box(mat.grass, k * 13.18, y + 0.286, a, 3.25, 0.42, 0.466, 0x617932)
+          box(mat.grass, k * 13.18, y + 0.286, a, 3.25, 0.42, 0.466, 0x8fc765)
           for (const s of [-1, 1])
-            box(mat.grass, k * 13.24 + s * 1.16, y + 0.248, a + 0.468, 0.41, 0.41, 1.257, 0x56743c)
+            box(mat.grass, k * 13.24 + s * 1.16, y + 0.248, a + 0.468, 0.41, 0.41, 1.257, 0x86c06c)
         }
         for (const j of [0.31, 0.5, 0.69]) {
           const a = -s - j * len
@@ -436,7 +422,7 @@ export function cascade(mapped = false) {
               1.44 - 0.23 * d,
               1.757,
               1.41 - 0.23 * d,
-              0x4e662a,
+              0x7aa852,
             )
           solid(k * 13.89, a, 0.42, 0.42, y, 3.7)
         }
@@ -487,7 +473,7 @@ export function cascade(mapped = false) {
           width - 0.28,
           0.157,
           n * run - 0.258,
-          0x96a252,
+          0xc0e286,
         )
         for (const u of [-1, 1])
           box(
@@ -499,7 +485,7 @@ export function cascade(mapped = false) {
             0.247,
             0.175,
           )
-        box(mat.grass, left + sign * width * 0.5, h + 0.454, z, width - 0.41, 0.372, n * run - 0.42, 0x637239)
+        box(mat.grass, left + sign * width * 0.5, h + 0.454, z, width - 0.41, 0.372, n * run - 0.42, 0x93bd62)
         for (let d = 0; d < 9; d++) {
           const f = Math.sin(j * 37 + sign + d * 2.73)
           orb(
@@ -510,7 +496,7 @@ export function cascade(mapped = false) {
             0.951,
             0.507 + 0.173 * f,
             n * run * 0.71,
-            0x6a8934,
+            0x98cc60,
             0,
             0,
             0,

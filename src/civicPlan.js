@@ -1,3 +1,4 @@
+import { sightReserve } from './sightcentreReserve.js'
 import { ai9ID, campusClear } from './campusNinePlan.js'
 import { seating } from './medicalPlan.js'
 import { ringTrees, ringReserve } from './ringPlan.js'
@@ -31,6 +32,7 @@ import { terminal, terminalId, alexId } from './kilikiaPlan.js'
 import { cinemaSteps } from './aznavourPlan.js'
 import { kocharSites, kocharClear } from './kocharPlan.js'
 import { church, churchId, reservedChurch } from './cathedralPlan.js'
+import { eastChurches } from './eastsideChurches.js'
 import { riverSites, riverWings, diningHeights, diningClear } from './argishtiPlan.js'
 import { gorgeClear } from './gorgePlan.js'
 import { museumSites, museumClear } from './museumPlan.js'
@@ -271,6 +273,7 @@ export const civicIds = new Set([
   33045820,
   260281399,
   32804173,
+  ...eastChurches.map((q) => q.id),
 ])
 
 export function civicPins(east, south) {
@@ -318,7 +321,8 @@ export function reserve(x, z) {
     (x > -880 && x < -733 && z > -617 && z < -314) ||
     hillsideClear(x, z) ||
     kozernClear(x, z) ||
-    diningClear(x, z)
+    diningClear(x, z) ||
+    sightReserve(x, z)
   )
     return true
   if (westOpen(x, z) || clearFront(x, z) || printingCourt(x, z)) return true
@@ -454,9 +458,10 @@ for (const side of [-1, 1]) {
       13.5 - 1.1 * j + Math.sin(j) * 2,
     ])
   }
-  for (let j = 0; j < 27; j++) {
-    const p = church.world(side * 11.26, 31.12 + j * 5.27)
-    gardenTrees.push([p.x + 6000, p.z - 3000, 4.39 + Math.sin(j * 5.67) * 0.32, 3])
+  // Pointed thujas close to each other, outside the lamps.
+  for (let j = 0; j < 64; j++) {
+    const p = church.world(side * 11.05, 30.6 + j * 2.25)
+    gardenTrees.push([p.x + 6000, p.z - 3000, 4.5 + Math.sin(j * 5.67) * 0.45 + Math.sin(j * 0.31) * 0.35, 8])
   }
   for (let j = 0; j < 5; j++) gardenTrees.push([-803.5 + side * 12.61, 776.4 - 8 * j, 4.19 + j * 0.61])
 }

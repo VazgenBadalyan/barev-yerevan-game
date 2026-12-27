@@ -20,7 +20,8 @@ export function roofSpace(pts, triangles) {
   }
   return best
 }
-export function rooftop(pts, triangles, id, top, add, f) {
+// h is the height of the house: below five floors nobody built a lift.
+export function rooftop(pts, triangles, id, top, add, f, h = 30) {
   const site = roofSpace(pts, triangles)
   if (!site) return
   const { x, z, r, angle } = site
@@ -45,7 +46,7 @@ export function rooftop(pts, triangles, id, top, add, f) {
     }
     add(x, top + 1.27, z - 0.85, 3.36, 0.33, 0.37, 0, 0xc9c9bd)
     add(x, top + 0.19, z + 0.855, 3.33, 0.083, 0.093, 0, dark)
-  } else if (r > 2.73 && id % 3 === 0) {
+  } else if (r > 2.73 && id % 3 === 0 && h > 13.5) {
     unit(1.03, 3.48, 2.08, 3.12, 0x968474)
     unit(2.11, 3.68, 0.148, 3.29, dark)
     unit(2.42, 0.69, 0.51, 0.64, trim)

@@ -404,6 +404,18 @@ h1 {
   gap: 8px;
   margin-top: 18px;
 }
+/* The list of keys is longer than the screen of a laptop: its buttons stay in sight. */
+@media (pointer: fine) and (min-width: 671px) {
+  .pauseMenu .actions {
+    --side: clamp(18px, 3vw, 38px);
+    position: sticky;
+    bottom: -20px;
+    margin: 0 calc(-1 * var(--side)) calc(-1 * var(--side));
+    padding: 16px var(--side) 20px;
+    border-radius: 0 0 20px 20px;
+    background: linear-gradient(#10192300, #101923 14px);
+  }
+}
 article button {
   font-size: 13px;
   font-weight: 750;

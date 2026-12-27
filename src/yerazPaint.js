@@ -1,7 +1,12 @@
 import { yard } from './sites.js'
 import { houses, siteGround, paved, podium } from './yerazPlan.js'
 import { lawns } from './yerazYards.js'
+import { keys } from './groundCover.js'
 
+const finished = (h) => h.garden && (h.stage === 'home' || h.stage === 'new')
+// Slabs of pale tuff, and the white podium. The sun of this city makes them lighter.
+const slabs = '#b0a292',
+  white = '#beb6aa'
 // Ground of the Yeraz quarter on the pavement tiles: paved streets round the
 // finished houses, their gardens, and bare earth behind the site fence.
 export function paintYeraz(c, x, z, size) {
@@ -18,17 +23,17 @@ export function paintYeraz(c, x, z, size) {
   c.save()
   c.translate(yard.origin.x, yard.origin.z)
   c.rotate(yard.angle)
-  for (const ring of paved) fill(ring, '#beb7ad')
-  fill(siteGround, '#04a030')
+  for (const ring of paved) fill(ring, slabs)
+  fill(siteGround, keys.yard)
   // The truck road is packed grit.
-  c.strokeStyle = '#a4978a'
+  c.strokeStyle = keys.lane
   c.lineWidth = 7
   c.lineJoin = 'round'
   c.beginPath()
   for (const [u, v] of [[645.5, 97], [640.5, 84], [640, 4], [684, -6], [684, -108], [655, -126], [645.5, -140]]) c.lineTo(u, v)
   c.stroke()
-  fill([[podium.x - podium.w / 2, podium.z - podium.d / 2], [podium.x + podium.w / 2, podium.z - podium.d / 2], [podium.x + podium.w / 2, podium.z + podium.d / 2], [podium.x - podium.w / 2, podium.z + podium.d / 2]], '#d9d5cc')
-  for (const h of houses) if (h.garden) fill(h.garden, h.stage === 'home' || h.stage === 'new' ? '#beb7ad' : '#04a030')
-  for (const ring of lawns) fill(ring, '#6a987b')
+  fill([[podium.x - podium.w / 2, podium.z - podium.d / 2], [podium.x + podium.w / 2, podium.z - podium.d / 2], [podium.x + podium.w / 2, podium.z + podium.d / 2], [podium.x - podium.w / 2, podium.z + podium.d / 2]], white)
+  for (const h of houses) if (h.garden) fill(h.garden, finished(h) ? slabs : keys.yard)
+  for (const ring of lawns) fill(ring, keys.lawn)
   c.restore()
 }

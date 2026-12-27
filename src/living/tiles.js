@@ -1,0 +1,168 @@
+// Turns the places of one city tile into meshes, a little at a time, and lets
+// go of them again when the tile is left behind.
+import * as T from 'three'
+import { scene } from '../engine.js'
+import { size, streets } from '../streets.js'
+import { materials, paintSigns, signMaterial } from './materials.js'
+import { fillIndex, layoutTexts, Pen, stateAt } from './pen.js'
+import { newKit, run } from './plan.js'
+
+const sheets = ['stone', 'glass', 'sign', 'leaf']
+export class LivingTile {
+  constructor(key, pieces) {
+    this.j = ((key % 2000) + 2000) % 2000
+    if (this.j > 1000) this.j -= 2000
+    this.i = Math.round((key - this.j) / 2000)
+    this.waiting = [...pieces]
+    this.pen = new Pen()
+    this.parts = []
+    this.meshes = []
+    this.ready = false
+  }
+  // How far the tile is from the player, along the ground.
+  away(p) {
+    const gap = (v, i) => Math.max(0, i * size - v, v - (i + 1) * size)
+    return Math.hypot(gap(p.x, this.i), gap(p.z, this.j))
+  }
+  // One place, or the meshes at the end.
+  step() {
+    const piece = this.waiting.shift()
+    if (!piece) return this.finish()
+    const { pen } = this
+    const first = sheets.map((s) => [pen[s].count, pen[s].levels.length])
+    try {
+      run(piece.module, piece.place, newKit(streets, pen))
+    } catch (e) {
+      // The walls are already missing from the houses. Put up plain ones.
+      console.error('Living street "' + piece.name + '", place ' + (piece.place.name ?? '') + ' is drawn plain:', e)
+      for (const [n, s] of sheets.entries()) {
+        pen[s].count = first[n][0]
+        pen[s].levels.length = first[n][1]
+      }
+      const kit = newKit(streets, pen)
+      for (const [id, k] of piece.walls) kit.wall(id, k).stone()
+      kit.finish()
+    }
+    const part = { state: undefined, lo: [Infinity, Infinity], hi: [-Infinity, -Infinity] }
+    for (const [n, s] of sheets.entries()) {
+      const sheet = pen[s]
+      part[s] = { first: first[n][0], levels: Uint8Array.from(sheet.levels.slice(first[n][1])) }
+      for (let v = first[n][0]; v < sheet.count; v++)
+        for (const k of [0, 1]) {
+          const q = sheet.pos[v * 3 + k * 2]
+          part.lo[k] = Math.min(part.lo[k], q)
+          part.hi[k] = Math.max(part.hi[k], q)
+        }
+    }
+    this.parts.push(part)
+  }
+  finish() {
+    this.ready = true
+    const { pen } = this,
+      shared = materials()
+    this.group = new T.Group()
+    this.group.name = 'Living streets'
+    for (const s of sheets) {
+      const sheet = pen[s],
+        n = sheet.count
+      if (!n) continue
+      let material = shared[s]
+      if (s === 'sign') {
+        this.map = this.signs(sheet, n)
+        material = this.signMaterial = signMaterial(this.map)
+      }
+      const g = new T.BufferGeometry()
+      const put = (name, data, width, whole) => g.setAttribute(name, new T.BufferAttribute(data.slice(0, n * width), width, whole))
+      put('position', sheet.pos, 3)
+      put('normal', sheet.normal, 4, true)
+      put('uv', sheet.uv, 2)
+      put(s === 'glass' ? 'room' : 'kind', sheet.kind, sheet.extra)
+      if (s === 'stone' || s === 'leaf') put('color', sheet.color, 4, true)
+      const index = new T.BufferAttribute(new (n > 65535 ? Uint32Array : Uint16Array)((n / 4) * 6), 1)
+      index.setUsage(T.DynamicDrawUsage)
+      g.setIndex(index)
+      g.computeBoundingSphere()
+      const mesh = new T.Mesh(g, material)
+      mesh.name = 'Living ' + s
+      mesh.castShadow = s !== 'sign'
+      mesh.receiveShadow = s !== 'glass'
+      if (s === 'leaf') mesh.customDepthMaterial = shared.leafShade
+      mesh.matrixAutoUpdate = false
+      const drawn = { mesh, sheet: s, count: 0, shadow: 0 }
+      // Bars, handles and twigs throw no shadow of their own.
+      mesh.onBeforeShadow = () => g.setDrawRange(0, drawn.shadow)
+      mesh.onAfterShadow = () => g.setDrawRange(0, drawn.count)
+      this.group.add(mesh)
+      this.meshes.push(drawn)
+    }
+    this.pen = null
+    scene.add(this.group)
+  }
+  signs(sheet, n) {
+    const { texts } = this.pen
+    const { width, height } = layoutTexts(texts)
+    for (let v = 0; v < n; v++) {
+      const code = sheet.kind[v],
+        i = Math.floor(code),
+        { px, py, pw, ph } = texts[i]
+      // Half a dot in from the edge, so that no neighbour shines through.
+      sheet.uv[v * 2] = (px + 0.5 + sheet.uv[v * 2] * (pw - 1)) / width
+      sheet.uv[v * 2 + 1] = 1 - (py + 0.5 + (1 - sheet.uv[v * 2 + 1]) * (ph - 1)) / height
+      sheet.kind[v] = code - i > 0.25 ? 1 : 0
+    }
+    return paintSigns(texts, width, height)
+  }
+  // Fine parts near the player, plain ones further away.
+  look(p, scale) {
+    let changed = false
+    for (const part of this.parts) {
+      const x = Math.max(0, part.lo[0] - p.x, p.x - part.hi[0]),
+        z = Math.max(0, part.lo[1] - p.z, p.z - part.hi[1])
+      const state = stateAt(Math.hypot(x, z), part.state, scale)
+      if (state === part.state) continue
+      part.state = state
+      changed = true
+    }
+    if (!changed) return
+    for (const drawn of this.meshes) {
+      const { mesh, sheet } = drawn,
+        { index } = mesh.geometry
+      const { count, shadow } = fillIndex(
+        index.array,
+        this.parts.map((part) => ({ ...part[sheet], state: part.state })),
+      )
+      drawn.count = count
+      drawn.shadow = shadow
+      index.clearUpdateRanges()
+      index.addUpdateRange(0, count)
+      index.needsUpdate = true
+      mesh.geometry.setDrawRange(0, count)
+      mesh.visible = count > 0
+    }
+  }
+  dispose() {
+    if (!this.group) return
+    scene.remove(this.group)
+    for (const { mesh } of this.meshes) mesh.geometry.dispose()
+    this.signMaterial?.dispose()
+    if (this.map) {
+      this.map.dispose()
+      this.map.image.width = this.map.image.height = 1
+    }
+  }
+}
+
+// Has the graphics card prepare the materials while the game still loads.
+export function sample() {
+  const group = new T.Group(),
+    shared = materials()
+  const map = new T.DataTexture(new Uint8Array(4).fill(255), 1, 1)
+  for (const s of sheets) {
+    const g = new T.BufferGeometry()
+    for (const [name, width] of [['position', 3], ['normal', 4], ['uv', 2], ['kind', 1], ['room', 4], ['color', 4]]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(width * 3), width))
+    const mesh = new T.Mesh(g, s === 'sign' ? signMaterial(map) : shared[s])
+    mesh.receiveShadow = s !== 'glass'
+    group.add(mesh)
+  }
+  return group
+}

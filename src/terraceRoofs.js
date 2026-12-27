@@ -1,3 +1,4 @@
+import { roofKind, sheetUv } from './tinRoof.js'
 // A single terrace polygon can span an entire street. Work in the same
 // metre coordinate for the roofs, end walls and changes of render below.
 export function terraceAxis(pts, edge, tones, sign) {
@@ -14,7 +15,7 @@ export function terraceAxis(pts, edge, tones, sign) {
     const w = at[(i + 1) % at.length]
     return [(v + w) * 0.5, (w - v) * sign]
   })
-  return { tones, span, faces, at }
+  return { tones, span, faces, at, dx, dz }
 }
 function lerp(a, b, u) {
   const t = (u - a.u) / (b.u - a.u)
@@ -33,7 +34,7 @@ function clip(poly, bound, side) {
 // Clip the existing triangulation to each half of each folded metal
 // sheet. Both houses meet at the same eave, including on concave plots.
 export function terraceRoofs(b, q, top, triangles, f) {
-  const { tones, at, span } = q.row
+  const { tones, at, span, dx, dz } = q.row
   const pts = b.pts.map(({ x, z }, i) => ({ x, z, u: at[i] }))
   const height = (u) => {
     const slot = Math.min(tones.length - 1, Math.max(0, Math.floor(u)))
@@ -47,12 +48,13 @@ export function terraceRoofs(b, q, top, triangles, f) {
     for (let j = start; j < end; j++) {
       const polygon = clip(clip(face, j * 0.5, 1), (j + 1) * 0.5, -1)
       for (let k = 2; k < polygon.length; k++) {
-        const slice = [polygon[0], polygon[k - 1], polygon[k], polygon[k]]
+        const slice = [polygon[0], polygon[k - 1], polygon[k], polygon[k]],
+          kind = roofKind(tones[j >> 1])
         f.quad(
           slice.map((p) => [p.x, height(p.u), p.z]),
-          25,
+          kind,
           tones[j >> 1],
-          slice.map((p) => [p.x / 5, p.z / 4]),
+          slice.map((p) => (kind > 42 ? sheetUv(p.z * dx - p.x * dz, p.u * span) : [p.x / 5, p.z / 4])),
           j % 2 ? 0.84 : 1,
         )
       }
