@@ -5,6 +5,7 @@ import { delta, vehicle } from './actors.js'
 import { crowdReply } from './crowdReply.js'
 import { icon, key as keyCap, marker } from './hud.js'
 import { carDeck } from './impacts.js'
+import { pull, push } from './jumpPose.js'
 import { knockPerson, shoved } from './knocked.js'
 import { aragatsWater } from './aragatsWater.js'
 import { aragatsKhash } from './aragatsKhash.js'
@@ -56,7 +57,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
   let people, world, water, chart, state = '', home, driving = false, compiling = null
   const p = player.pos, velocity = new T.Vector3(), motion = new T.Vector3()
   let yaw = 0, pitch = 0, carYaw = 0, carSpeed = 0, wheel = 0, t = 0, wave = 0, rear = 0, viewKick = 0, footSpeed = 0, rise = 0, jump = 0, air = 0, touched = -9, shake = 0
-  let boost = 1, squat = 0, lean = 0, landing = 0, landingText = '', bumped = null
+  let boost = 1, lean = 0, landing = 0, landingText = '', bumped = null
   // The taxi: how you came, where it waits, and the last metres of its way.
   let cabYaw = 0, ride = null, lane = null, driven = 0
   let label = '', keys = '', note = '', noteTime = 0, been = false, leaving = 0, tilt = 0, failed = false
@@ -609,7 +610,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       return shuttle()
     }
     if (k === 'Space' && !driving && air <= 0) {
-      jump = 5.84
+      jump = push
       air = 0.015
     }
   }
@@ -699,7 +700,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     return ['Արագած', ground.wayAt(p.x, p.z) ? 'Peak track' : 'Aragats']
   }
   function walk(dt, u, v, shift) {
-    const speed = focus.aiming ? (shift ? 3.39 : 2.19) : shift ? 7.5 : 3.86, l = max(1, hypot(u, v))
+    const speed = focus.aiming ? (shift ? 3.39 : 2.19) : shift ? 7.5 : 2.2, l = max(1, hypot(u, v))
     const x = ((sin(yaw) * v + cos(yaw) * u) * speed) / l, z = ((sin(yaw) * u - cos(yaw) * v) * speed) / l
     const slip = air ? 2.35 : !inside() && surfaceAt(world.ground, p.x, p.z) === 'snow' ? 4.5 : u || v ? 10 : 15
     velocity.x = damp(velocity.x, x, slip, dt)
@@ -709,7 +710,6 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
       wave = 0
     } else if (hypot(x, z) > 0.2) player.group.rotation.y += delta(player.group.rotation.y, Math.atan2(x, z)) * (1 - exp(-dt * 13))
     if (air || (shift && (u || v))) wave = 0
-    squat = max(0, squat - dt)
     const ox = p.x, oz = p.z
     walkOn(stage.ground, p, velocity, dt, body)
     let floor = stage.ground.height(p.x, p.z), roof = null
@@ -719,12 +719,11 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
     }
     if (!air && p.y - floor > 0.36) air = p.y - floor
     if (air > 0) {
-      p.y = max(floor, p.y + jump * dt - 4.905 * dt * dt)
-      jump -= 9.81 * dt
+      p.y = max(floor, p.y + jump * dt - (pull / 2) * dt * dt)
+      jump -= pull * dt
       air = p.y - floor
       if (!air) {
-        if (jump < -2.8) squat = 0.285
-        if (jump < -4.8) impact()
+        if (jump < -3.5) impact()
       }
     }
     if (air <= 0) {
@@ -752,7 +751,7 @@ export function aragatsVisit({ player, held: steer, leave, clear, focus, input, 
         focus.ready = max(0.88, focus.ready)
       }
       const l = max(1, hypot(u, v)), lift = sight ? Math.asin(clamp(sight.dir.y, -1, 1)) : camera.rotation.x
-      player.move(dt, footSpeed, min(1, air * 2), wave > 0, rise > 0.42 ? 0.3 : 0, focus, lift, u / l, v / l, undefined, sin((PI * squat) / 0.285) ** 2)
+      player.move(dt, footSpeed, min(1, air * 2), wave > 0, rise > 0.42 ? 0.3 : 0, focus, lift, u / l, v / l)
     }
     const nozzle = water.swivel(own, sight, enabled && (focus.active || !!shot))
     if (shot && sight) {

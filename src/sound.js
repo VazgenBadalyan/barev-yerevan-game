@@ -146,7 +146,7 @@ export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
   if (!driving && grounded && speed > 0.32) {
     pace -= dt
     if (pace < 0) {
-      pace = 0.46 - Math.min(speed, 7) * 0.036
+      pace = 0.42 - Math.min(speed, 7.5) * 0.0147
       tone(gallery ? 215 : 135, 0.124, 0.17, 'triangle', 0, 44)
       if (gallery) tone(198, 0.127, 0.046, 'triangle', 0.069, 68)
       let s = ctx.createBufferSource(),

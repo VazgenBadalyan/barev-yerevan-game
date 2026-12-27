@@ -194,6 +194,7 @@ import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { activities, stops, vendors } from './avenue.js'
 import { hero } from './hero.js'
 import * as T from 'three'
+import { pull, push } from './jumpPose.js'
 import {
   camera,
   phone,
@@ -394,8 +395,7 @@ export function game(world, home) {
   let car = garage[0],
     driving = false
   const wakeWater = waterSteps(scene)
-  let compression = 0,
-    p = player.pos,
+  let p = player.pos,
     velocity = V(),
     jumpV = 0,
     air = 0,
@@ -2437,7 +2437,7 @@ export function game(world, home) {
     if (k === 'KeyV') el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
     if (k === 'Space' && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
       roof = null
-      jumpV = 5.84
+      jumpV = push
       air = 0.015
     }
   }
@@ -2714,8 +2714,7 @@ export function game(world, home) {
               ? shift
                 ? 3.8
                 : 2.31
-              : (shift ? 7.5 : 3.86) * (fast > 0 ? 1.44 : 1)
-    compression = Math.max(0, compression - dt)
+              : (shift ? 7.5 : 2.2) * (fast > 0 ? 1.44 : 1)
     const wet = wading(p)
     const l = Math.max(1, Math.hypot(u, v)) * (wet ? 1.52 : 1)
     const manual =
@@ -2797,14 +2796,13 @@ export function game(world, home) {
       }
     }
     const onSurface = air === 0 && Math.abs(p.y - support) < 0.36
-    const height = onSurface ? support : p.y + jumpV * dt - 4.905 * dt * dt
-    jumpV -= 9.81 * dt
+    const height = onSurface ? support : p.y + jumpV * dt - (pull / 2) * dt * dt
+    jumpV -= pull * dt
     p.y = Math.max(support, height)
     air = p.y - support
     roof = air === 0 ? vehicleBelow : null
     if (air === 0) {
-      if (jumpV < -2.8) compression = 0.285
-      if (jumpV < -4.8 && !wading(p)) {
+      if (jumpV < -3.5 && !wading(p)) {
         impact()
         if (roof) {
           roof.body.vertical = -Math.min(0.84, -jumpV * 0.072)
@@ -2875,7 +2873,6 @@ export function game(world, home) {
         u / length,
         v / length,
         penalties.swing,
-        Math.sin((PI * compression) / 0.285) ** 2,
       )
     }
     const nozzle = contacts.swivel(own, sight, enabled && (focus.active || !!shot))

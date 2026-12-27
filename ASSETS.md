@@ -11,6 +11,7 @@ The [MIT licence](LICENSE) covers the program code only. Everything else in the 
 | Music | `public/music/` | Mostly [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), including four dance recordings by T. Madoyan and Avetisyan Ani. The kanun and Kochari recordings are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The 1912 recording is in the public domain. The credits list each track. |
 | Voices | `public/voice/` | Synthesized speech with fictional lines, made for the game |
 | People, cars, animals and trees | `public/models/` | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from [Mint](https://mint.gg/free-3d-models) and [Tevy](https://tevy.dev/models) |
+| Walking and running | `src/runClips.json` | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from Quaternius’ [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) |
 | Sky, paving and grass | `public/textures/` | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from [Poly Haven](https://polyhaven.com/) |
 | Ararat on the horizon | `public/textures/ararat.jpg` and the pictures that show it | © 2016 Serouj Ourishian, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed for the game |
 | Photographs on the 2026 highlights | `public/photos/` | Each has its own free licence. The photographer, licence and original page are in the matching file in `public/cards/`. |
