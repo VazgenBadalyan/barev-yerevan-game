@@ -18,6 +18,7 @@ const types = {
   glb: 'model/gltf-binary',
   jpg: 'image/jpeg',
   png: 'image/png',
+  webp: 'image/webp',
   json: 'application/json',
   wasm: 'application/wasm',
   js: 'text/javascript',
