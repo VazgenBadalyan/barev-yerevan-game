@@ -907,13 +907,15 @@ export function makeNetwork(data, room = roadRoom) {
         [-1, 1],
       ].map(([a, b]) => frame.world(o.x + a * o.w * c - b * o.d * s, o.z + a * o.w * s + b * o.d * c))
       const h = o.top + (frame === yard ? elevation(pts[0].x, pts[0].z) : 0)
-      if (!o.carsOnly) addTo(buildings, 32, pts, 0, { pts, h, site: o })
+      // As thin as a trunk. See roomForTree in treeSites.js.
+      const post = Math.max(o.w, o.d) < 0.36 ? frame.world(o.x, o.z) : null
+      if (!o.carsOnly) addTo(buildings, 32, pts, 0, { pts, h, site: o, post })
       if (o.w > 2 && o.d > 2 && o.top > 4 && o.y < 1)
         addTo(features, size, pts, 0, { pts, h, type: 'block', custom: true })
       for (let j = 0; j < 4; j++) {
         const a = pts[j],
           b = pts[(j + 1) % 4]
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site: o })
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site: o, post })
       }
     }
   }
@@ -1128,12 +1130,15 @@ export function makeNetwork(data, room = roadRoom) {
     }
     if (clear) addTo(features, size, pts, 4, { type: 'driveway', w: Math.min(w * 0.86, 2.81), pts })
   }
-  function contact(x, z, r, y = 0) {
+  // own: leave out a post that stands right here, for a tree with a solid trunk.
+  const itself = (q, x, z) => q.post && Math.hypot(q.post.x - x, q.post.z - z) < 0.3
+  function contact(x, z, r, y = 0, own = false) {
     const fir = treeContact(x, z, r, y)
     if (fir) return fir
     let found = null,
       best = r * r
     for (const edge of query(walls, x, z, 24)) {
+      if (own && itself(edge, x, z)) continue
       if (edge.site?.deck && y < edge.h - 3.5) continue
       if (beneath(edge.site, x, z, y)) continue
       if ((edge.site?.carsOnly && r < 0.63) || (edge.site?.ledge && y > edge.h - 0.37)) continue
@@ -1151,9 +1156,10 @@ export function makeNetwork(data, room = roadRoom) {
     }
     return found
   }
-  function solid(x, z, y = 0) {
+  function solid(x, z, y = 0, own = false) {
     return query(buildings, x, z, 32).some(
       (b) =>
+        !(own && itself(b, x, z)) &&
         (!b.site ||
           (!beneath(b.site, x, z, y) &&
             (!b.site.deck || y > b.h - 3.5) &&
