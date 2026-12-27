@@ -2,6 +2,7 @@
 // custom roadside buildings and suppressed duplicate outlines.
 import { readFileSync } from 'node:fs'
 import { makeNetwork, east, south } from '../src/streets.js'
+import { yard } from '../src/sites.js'
 import { doubled, houseAt } from '../src/yerazPlan.js'
 import { courtVisit } from '../src/courtAccess.js'
 import { plotId, plotVisit } from '../src/plotVisit.js'
@@ -9,12 +10,17 @@ const map = name => JSON.parse(readFileSync(new URL('../public/map/'+name+'.json
 const city = makeNetwork(map('kentron'))
 city.addRoofs(map('roofs'))
 const ids = new Set(JSON.parse(readFileSync(0)))
+const localRing = ring => ring.map(([u,v]) => {
+  const p = yard.world(u,v)
+  return [+(p.x-east).toFixed(3), +(p.z-south).toFixed(3)]
+})
 const records = city.blocks.filter(b=>ids.has(b.id)).map(b=>{
   const p=b.profile ?? {}
   const house=houseAt.get(b.id)
   const plot=plotId(b,east,south)
   const visit=!doubled.has(b.id) && !!(courtVisit(b,plot,east,south) ?? plotVisit(city,b))
   return {
+    roofRings:house?.roof?.sections.map(s=>localRing(s.ring)),
     sections:house?.roof?.sections?.map(s=>[s.id,s.floors,s.h]),
     study:p.court?.floors, id:b.id, plot, visit, height:b.h, floors:p.floors, estimate:p.estimate,
     street:p.en || p.hy, number:p.number, entrance:!!(p.pin || p.entrances?.length || house?.portals.length),

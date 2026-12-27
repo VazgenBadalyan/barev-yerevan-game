@@ -49,6 +49,7 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <rect width="530" height="400" fill="url(#grid)"/>
 <path id="osm" stroke="#196760" fill="#31807822" fill-rule="evenodd"/>
 <path id="game" stroke="#a04320" stroke-dasharray="7 4" fill="#df8b371a" fill-rule="evenodd"/>
+<g id="wings" fill="#123f3a" text-anchor="middle" font-size="15" font-weight="700"></g>
 <text fill="#466562" x="22" y="31">↑ N</text>
 <path id="scale" stroke="#466562" fill="none"/><text id="unit" x="22" y="374" font-size="13" fill="#466562"></text>
 </svg>
@@ -86,8 +87,26 @@ function draw(r){
   const xy=[...r.sourceRings,...r.drawn].flat(),xs=xy.map(p=>p[0]),zs=xy.map(p=>p[1])
   const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs)
   const scale=Math.min(460/(right-left),314/(bottom-top))
-  const d=rings=>rings.map(ring=>'M'+ring.map(([x,z])=>
-    (265+(x-(left+right)/2)*scale).toFixed(2)+','+(200+(z-(top+bottom)/2)*scale).toFixed(2)).join('L')+'Z').join(' ')
+  const project=([x,z])=>[(265+(x-(left+right)/2)*scale).toFixed(2),(200+(z-(top+bottom)/2)*scale).toFixed(2)]
+  const d=rings=>rings.map(ring=>'M'+ring.map(project).join('L')+'Z').join(' ')
+  const layer=el('wings')
+  layer.replaceChildren()
+  for(const [x,z,floors,id] of r.labels||[]){
+    const [u,v]=project([x,z])
+    const group=document.createElementNS(layer.namespaceURI,'g')
+    group.setAttribute('transform','translate('+u+' '+v+')')
+    const title=document.createElementNS(layer.namespaceURI,'title')
+    title.textContent='OSM way '+id+' · '+floors+' floors'
+    const dot=document.createElementNS(layer.namespaceURI,'circle')
+    dot.setAttribute('r',13)
+    dot.setAttribute('fill','#fffdf7')
+    dot.setAttribute('stroke','#196760')
+    const text=document.createElementNS(layer.namespaceURI,'text')
+    text.setAttribute('y',5)
+    text.textContent=floors
+    group.append(title,dot,text)
+    layer.append(group)
+  }
   el('osm').setAttribute('d',d(r.sourceRings))
   el('game').setAttribute('d',d(r.drawn))
   const units=[100,50,20,10,5,2,1,.5].find(dist=>dist*scale<117)||.5

@@ -359,7 +359,18 @@ def review_page(folder,records,rows,recorded,port):
         q=rows[r['id']]
         rings=[q['ring'],*q['holes']]
         coords=[[[round(x,2),round(z,2)] for x,z in ring] for ring in rings]
-        compact.append(dict(r,sourceRings=coords,drawn=[p['points'] for p in recorded[r['id']]]))
+        parts=recorded[r['id']]
+        item=dict(r,sourceRings=coords,drawn=[p['points'] for p in parts])
+        if r['id'] in YERAZ:
+            # Place labels inside the actual roof sections. A centroid can
+            # fall in a garden, especially on the longer C-shaped wings.
+            building,=parts
+            item['drawn']=building['roofRings']
+            item['labels']=[]
+            for poly,(part,floors,_) in zip(item['drawn'],building['sections'],strict=True):
+                centre=sh.maximum_inscribed_circle(sh.Polygon(poly),tolerance=.05).coords[0]
+                item['labels'].append([*centre,floors,part])
+        compact.append(item)
     text=json.dumps(compact,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
     page=(ROOT/'tools/arabkir-review.html').read_text()
     if not 1<=port<=65535:raise ValueError('Expected a local port')
@@ -378,6 +389,8 @@ def audit(folder,rows,excluded,data,port,check_views):
     for b in game:recorded[b['id']].append(b)
     entrances=set(data[2])
     wings=part_counts(rows,data[3])
+    wing_ids={i for ids in YERAZ.values() for i in ids}
+    survey={k:sh.Polygon(ring,holes) for k,_,_,ring,holes,_ in data[3] if k in wing_ids}
     records=[]
     problems=[]
     for key,r in rows.items():
@@ -392,10 +405,14 @@ def audit(folder,rows,excluded,data,port,check_views):
         group=street or label
         floors=CHECKED.get(key) or r['levels']
         large=r['area']>=290
-        status='source floors' if r['levels'] else 'checked wings' if key==VARDANYAN or key in YERAZ else 'checked duplicate' if key in CHECKED else 'height only' if r['height'] else 'estimate'
         if key in SCHEDULES:status='checked city record'
-        if key in PROJECTS:status='checked project'
-        if status=='estimate' and large and wings[key]:status='mixed wings'
+        elif key in PROJECTS:status='checked project'
+        elif key==VARDANYAN or key in YERAZ:status='checked wings'
+        elif key in ALIAS:status='checked duplicate'
+        elif r['levels']:status='source floors'
+        elif r['height']:status='height only'
+        elif large and wings[key]:status='mixed wings'
+        else:status='estimate'
         if r['levels'] and key not in ORIGINAL and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
         if key in CHECKED and any(p.get('floors')!=CHECKED[key] for p in parts):problems.append(f'Stale checked floor count {key}')
         if model=='absent':problems.append(f'Missing {key}')
@@ -405,15 +422,25 @@ def audit(folder,rows,excluded,data,port,check_views):
                 if p.intersection(q).area>.5:problems.append(f'Duplicated part {key}')
         origin=sh.Polygon(r['ring']).buffer(0)
         visible=sh.union_all(shapes)
+        if key in YERAZ:
+            origin=sh.Polygon(r['ring'],r['holes'])
+            roofs=[sh.Polygon(ring) for ring in largest['roofRings']]
+            visible=sh.union_all(roofs)
+            for roof,(part,_,_) in zip(roofs,largest['sections'],strict=True):
+                if not roof.is_valid or roof.hausdorff_distance(survey[part])>.27:
+                    problems.append(f'Misaligned wing {part} at {key}')
+            if (not isinstance(visible,sh.Polygon) or len(visible.interiors)!=len(r['holes'])
+                    or abs(sum(p.area for p in roofs)-visible.area)>.01):
+                problems.append(f'Overlapping wings or missing courtyard at {key}')
         coverage=origin.intersection(visible).area/origin.area
         notes=[]
         reference=PROJECTS.get(key) or SCHEDULES.get(key) or CONFLICTS.get(key)
         if key in CONFLICTS:
             notes.append(f'Municipal schedule lists {reference[2]} storeys. Check entrances and identity before changing the map tag')
-        if key in ORIGINAL:notes.append(f"game correction from {r['levels']:g} to {floors} floors")
-        if key in SCHEDULES:notes.append('municipal floor column, cross-checked against an independent address listing')
+        if key in ORIGINAL:notes.append(f"Changed from {r['levels']:g} to {floors} floors.")
+        if key in SCHEDULES:notes.append('The city floor count matches an independent address listing.')
         if key in YERAZ:
-            notes.append('separate heights by wing, floors reports the highest section')
+            notes.append('Numbers on the plan show the floor count of each wing.')
             applied={i:n for i,n,h in largest.get('sections',[])}
             if applied!=YERAZ[key] or abs(largest['height']-max(h for i,n,h in largest['sections']))>.01:
                 problems.append(f'Stale Yeraz wings {key}')
@@ -425,7 +452,7 @@ def audit(folder,rows,excluded,data,port,check_views):
             if owner not in recorded:problems.append(f'No owner for {key}')
             notes.append(f'suppressed in favour of {owner}')
         if model=='kerb site':notes.append('hand-built beside the road')
-        if model=='Yeraz':notes.append('hand-built wings and passages')
+        if model=='Yeraz' and key not in YERAZ:notes.append('hand-built Yeraz house')
         if len(parts)>1:notes.append('separate pieces after road clearance')
         if key==1320818609:notes.append('restored before rounding, rear vertex adjusted 0.1 m')
         if coverage<.85:notes.append('review clipped footprint')
@@ -527,9 +554,9 @@ The [first municipal schedule]({SCHEDULE_70}) and [second schedule]({SCHEDULE_76
 
 The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) matches the ramp-bearing section of the developer’s parking plan. The plan continues beyond this outline. Keep the extent open for inspection. The game already estimated five floors. The [nearby apartment block](https://www.openstreetmap.org/way/1147936319) has a different address in the snapshot. The [tower description](https://cbs-construction.am/en/նախագծեր/malkhasyants-6-1/) cannot settle its identity. Keep its estimate open.
 
-The nine tagged wings at [Adonts 6/1](https://www.openstreetmap.org/relation/16234424), [4](https://www.openstreetmap.org/relation/16234425) and [4/3](https://www.openstreetmap.org/way/1201358637) cover their parents exactly after removing the courtyards. The first two houses have eight and ten storeys. The third has eight and nine. For stepped buildings the floors column gives the maximum and part_tags gives each source count. Height in metres follows the model’s storey spacing.
+The nine tagged wings at [Adonts 6/1](https://www.openstreetmap.org/relation/16234424), [4](https://www.openstreetmap.org/relation/16234425) and [4/3](https://www.openstreetmap.org/way/1201358637) cover their parents exactly after removing the courtyards. The first two houses have eight and ten storeys. The third has eight and nine. Select Mixed storeys in the review page to see the game’s roof sections and their floor counts. For stepped buildings the floors column gives the maximum and part_tags gives each source count. Height in metres follows the model’s storey spacing.
 
-Large buildings with incomplete wing evidence remaining in review total {basis['mixed wings']}. The tagged portions at [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378) leave about 684 m² uncovered. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
+The last large building with partial wing evidence still needs a floor check. The tagged portions at [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378) leave about 684 m² uncovered. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 
