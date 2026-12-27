@@ -1,0 +1,23 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {arrivalSite} from '../src/arrival.js'
+import {keptSpot} from '../src/sameSpot.js'
+import {overlook} from '../src/republicPlan.js'
+import pins from '../src/cardPins.json' with {type:'json'}
+test('choose local geometry for a message or plot before building the city',()=>{
+  const arrive=search=>arrivalSite({search},{})
+  assert.deepEqual(arrive('?start=wish&at=-5293.4,-20.5,15,0'),{x:-5293.4,z:-20.5})
+  assert.deepEqual(arrive('?start=plot&plot=123,7066,-30205'),{x:-5293.4,z:-20.5})
+  assert.deepEqual(arrive('?start=wish&at=-34000,-30000,0,0'),overlook)
+  assert.deepEqual(arrive('?start=wish&at=invalid'),overlook)
+  const [id,x,z]=pins.find(([,x,z])=>x<-1250 && x>-10000)
+  assert.deepEqual(arrive('?start=card&card='+id),{x,z})
+})
+test('a phone return from Aragats uses the saved district once and keeps the game state',()=>{
+  const value={x:-5293,z:-20,kept:Date.now(),from:'aragats',cash:2356}
+  let data=JSON.stringify(value)
+  const page={sessionStorage:{getItem:()=>data,removeItem:()=>{data=null}}}
+  assert.deepEqual(arrivalSite({search:'?start=square'},page),{x:value.x,z:value.z})
+  assert.deepEqual(keptSpot(page),value)
+  assert.equal(keptSpot(page),null)
+})

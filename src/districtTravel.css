@@ -1,0 +1,31 @@
+#districtTravel:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  background: #08121b66;
+  color: white;
+  text-align: center;
+  font-family: Inter, 'Noto Sans Armenian', sans-serif;
+}
+#districtTravel > div {
+  width: min(22rem,85vw);
+  box-sizing: border-box;
+  padding: 1.6rem;
+  border: 1px solid #ffffff24;
+  border-radius: 1.2rem;
+  background: #121d2af5;
+  box-shadow: 0 10px 40px #0004;
+}
+#districtTravel small { color: #ffcc59; letter-spacing: .18em; font-weight: 750; }
+#districtTravel strong { display: block; margin: .55rem 0; font-size: 1.35rem; overflow-wrap: anywhere; }
+#districtTravel progress { width: 100%; height: .55rem; accent-color: #ffcc59; }
+#districtTravel span { display: block; margin-top: .55rem; font-size: .87rem; }
+#districtTravel nav:not([hidden]) { display: flex; gap: .65rem; margin-top: 1rem; }
+#districtTravel button { flex: 1; min-height: 44px; border-radius: 1rem; color: white; background: #314052; }
+#districtTravel button:first-child { color: #121d2a; background: #ffcc59; }
+
+.going #districtTravel:not([hidden]) { view-transition-name: travel-progress; }
+.going::view-transition-group(travel-progress) { z-index: 3; }
+.going::view-transition-new(travel-progress) { animation: none; }

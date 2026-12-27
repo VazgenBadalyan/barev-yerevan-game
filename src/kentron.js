@@ -1,4 +1,4 @@
-import { setCentreBuilder } from './cityStream.js'
+import { setCentreBuilder, setSurfaceBuilder } from './cityStream.js'
 import { farCity } from './farCity.js'
 import { buildPlace } from './buildPlace.js'
 import { makeDavtashen } from './davtashenBridge.js'
@@ -2010,6 +2010,11 @@ export async function centreWorld(pace) {
     scene.add(group)
     tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, remote })
   }
+  setSurfaceBuilder(p=>{
+    const missing=nextBlocks(p.x,p.z,size,tiles,0,0,252,true)
+    for(const m of missing) if(m.urgent && streets.resident((m.i+.5)*size,(m.j+.5)*size))
+      create(m.i,m.j,false)
+  })
   function dispose(slot) {
     lightsChanged()
     scene.remove(slot.group)

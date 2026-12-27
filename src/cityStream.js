@@ -1,7 +1,9 @@
 import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
+import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
 import { nextRegion, hasRoad, byteCache, nextFrame, buildInFrames } from './nextRegion.js'
+import { nearCentre } from './region.js'
 import { inCentre } from './sites.js'
 import { joinSquares, squareAt, squareFiles, wallColumns } from './citySquares.js'
 import { mapData } from './mapData.js'
@@ -94,7 +96,7 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   return {net,walls,roofs,activate}
 }
 
-let current, pending, shared, central, prepareCentre, last, failure
+let current, pending, shared, central, prepareCentre, prepareSurface, last, failure
 let latency=900, swaps=0, cancelled=0
 const scenery=new Map()
 const still={x:0,z:0}
@@ -128,6 +130,7 @@ function install(region) {
   failure=undefined
 }
 
+export function setSurfaceBuilder(build) { prepareSurface=build }
 export function setCentreBuilder(build) { prepareCentre=build }
 export function streamStats() {
   return {cache:cache?.stats(),latency,swaps,cancelled,sites:scenery.size,loading:!!pending,
@@ -138,7 +141,7 @@ export function stopStreaming() {
   current?.controller.abort()
   cache?.clear()
   scenery.clear()
-  current=shared=central=prepareCentre=last=failure=undefined
+  current=shared=central=prepareCentre=prepareSurface=last=failure=undefined
   stageTerrain([])()
   useCarWalls(null)
 }
@@ -164,11 +167,16 @@ export async function loadLocalRoofs(region = current, patience = 8000) {
 
 export async function startCity(phone=false) {
   cache=byteCache((phone?1.5:2)*1048576)
-  const spawn=arrivalSite(location,window)
+  let spawn=arrivalSite(location,window)
   const controller=new AbortController()
   const manifest=window.cityMap ? window.cityMap.then(res=>res.json()) : mapData('city/index')
   window.cityMap=null
-  const request=manifest.then(index=>nextRegion(index,spawn,still))
+  const request=manifest.then(index=>{
+    // A broken old link can point beyond every file. Always start on
+    // drawable ground while the normal link validation runs in game().
+    if (!index.squares[squareAt(spawn.x,spawn.z,index.side)]) spawn=overlook
+    return nextRegion(index,spawn,still)
+  })
   const [index,plan,graph,cues,extra,files]=await Promise.all([
     manifest,request,mapData('routes').then(routeGraph),mapData('city/shared'),
     request.then(plan=>plan.centre?mapData('city/centre'):null),
@@ -191,6 +199,7 @@ async function replace(plan,spawn,progress,fast) {
   const {index}=current
   const job={controller,key:plan.key,spawn,fast}
   pending=job
+  const timeout=setTimeout(()=>controller.abort(new Error('The road took too long to load')),15000)
   try {
     const [files,extra]=await Promise.all([
       readPages(plan.files,signal,fast?6:4,(n,total)=>progress?.(.6*n/total),!fast),
@@ -217,11 +226,13 @@ async function replace(plan,spawn,progress,fast) {
     progress?.(1)
     return true
   } catch(error) {
-    if(signal.aborted)return false
+    if(signal.aborted && pending!==job)return false
+    if(signal.aborted)error=signal.reason
     controller.abort()
     if(!fast) failure={key:plan.key,spawn,error}
     throw error
   } finally {
+    clearTimeout(timeout)
     if(pending===job) pending=null
   }
 }
@@ -243,11 +254,21 @@ export function followRoad(p,motion=still,route) {
   replace(plan,{x:p.x,z:p.z},null,false).catch(()=>{})
 }
 export function readyAt(p,pad=35) {
-  return !current || !inCentre(p.x) || hasRoad(current.index,streets.activeSquares,p,pad)
+  if(!current || !inCentre(p.x))return true
+  if(pad>100 && nearCentre(p.x,p.z) && (!streets.cues.water || prepareCentre))return false
+  return hasRoad(current.index,streets.activeSquares,p,pad)
 }
 export async function travelTo(p,progress) {
   if(!current || !inCentre(p.x)) { cancelRegion();return true }
   const plan=nextRegion(current.index,p,still)
-  if(plan.key===current.key) { cancelRegion();return true }
-  return replace(plan,{x:p.x,z:p.z},progress,true)
+  if(plan.key===current.key) {
+    cancelRegion()
+    if(plan.centre && prepareCentre)await prepareCentre()
+  } else if(!await replace(plan,{x:p.x,z:p.z},amount=>progress?.(.91*amount),true)) return false
+  const active=current
+  if(active.key!==plan.key)return false
+  // Make the ground and touching seams drawable before moving the player.
+  prepareSurface?.(p)
+  progress?.(1)
+  return true
 }

@@ -7,7 +7,9 @@ import { yardNardi, startNardi } from './courtyardNardi.js'
 import { arabkirArea, arabkirNote } from './sites.js'
 import { pageTitle } from './pageTitle.js'
 import './roofView.css'
-import { followRoad, readyAt, stopStreaming, streamStats, travelTo } from './cityStream.js'
+import { districtTravel, travelView } from './districtTravel.js'
+import './districtTravel.css'
+import { cancelRegion, followRoad, readyAt, stopStreaming, streamStats, travelTo } from './cityStream.js'
 import { openRoofView } from './roofView.js'
 import { pondView, hideVapour } from './pondTerrace.js'
 import { homecoming } from './homecoming.js'
@@ -698,7 +700,18 @@ export function game(world, home) {
   let runIndex = 0,
     runStart = 0
   const canRun = () => !driving && !runIndex && dist(p, promenade[0]) < 5.8
+  let safeRoad
+  const travel=districtTravel({
+    view:travelView(),ready:readyAt,load:travelTo,cancel:cancelRegion,
+    here:()=>spot.here(),
+    reset(){ input.reset();keys.clear();stick.x=stick.y=0 },
+    restore(q) {
+      if(driving) placeVehicle(car,q.x,q.z,q.yaw,streets.nearest(q.x,q.z,false,q.y)?.edge?.street)
+      else spot.travel(q)
+    },
+  })
   function visitAvenue() {
+    if(travel.request(promenade[0],'Northern Avenue',visitAvenue))return
     leaveStory()
     arcade.finish()
     home.resetVisit()
@@ -854,6 +867,7 @@ export function game(world, home) {
     },
   })
   function visitAragats(byTaxi = false, mission = null, at = null) {
+    if(travel.request(cityPoint(8,-70),'Mount Aragats',()=>visitAragats(byTaxi,mission,at)))return
     leaveStory()
     arcade.finish()
     home.resetVisit()
@@ -1218,6 +1232,8 @@ export function game(world, home) {
   }
   const inYeraz = () => p.x >= 127 && (free || (stage !== 3 && stage !== 5))
   function visitSite(site, u, v, heading = 0) {
+    const dest=site.world(u,v)
+    if(travel.request(dest,site===yard?'Adonts · Yeraz':'Cascade',()=>visitSite(site,u,v,heading)))return
     leaveStory()
     arcade.finish()
     home.resetVisit()
@@ -1238,6 +1254,7 @@ export function game(world, home) {
     mission()
   }
   function visitSquare(holiday = false) {
+    if(travel.request(overlook,'Republic Square',()=>visitSquare(holiday)))return
     leaveStory()
     arcade.finish()
     home.resetVisit()
@@ -1259,6 +1276,9 @@ export function game(world, home) {
     centreTravel(streets.nearest(q.x, q.z, true))
   }
   function centreTravel(location) {
+    const dest=location??{x:east+2,z:south-24}
+    const name=location?.name || nav.name || location?.edge?.street?.en || (location?'Yerevan':'Opera')
+    if(travel.request(dest,name,()=>centreTravel(location)))return
     leaveStory()
     arcade.finish()
     home.resetVisit()
@@ -1758,6 +1778,7 @@ export function game(world, home) {
     mission(0)
   }
   function beginStory() {
+    if(travel.request(start,'Cascade',beginStory))return
     arcade.finish()
     home.resetVisit()
     nav.select(null, '')
@@ -2375,6 +2396,10 @@ export function game(world, home) {
   }
   let going = false
   function action(k) {
+    if(travel.busy) {
+      if(k==='Escape')return travel.back()
+      if(!/^Key[CHGTULI]$/.test(k))return
+    }
     if (metro.active && k !== 'KeyV') return metro.press(k)
     if (aragats.active && !paused && k !== 'KeyV') return aragats.press(k)
     if (roofView) return roofView.action(k)
@@ -2452,6 +2477,7 @@ export function game(world, home) {
       return
     }
     if (k === 'KeyL' && !arcade.type) {
+      if(travel.request(lavash.world(0,6.51),'Lavash',()=>action(k)))return
       leaveStory()
       arcade.finish()
       nav.select(null, '')
@@ -3986,6 +4012,7 @@ export function game(world, home) {
         return true
       }
       if (!onMap(q.x, q.z)) return false
+      if(travel.request(q,q.place||q.name||'Saved place',()=>spot.travel(q)))return true
       const road = streets.nearest(q.x, q.z)
       if (!road || road.d > 400) return false
       nav.select(null, '')
@@ -4445,7 +4472,7 @@ export function game(world, home) {
     )
   function frame(now) {
     requestAnimationFrame(frame)
-    if (opening.waiting) {
+    if (opening.waiting || travel.busy) {
       last = now
       return
     }
@@ -4471,7 +4498,13 @@ export function game(world, home) {
     if (paused || document.hidden || cake.paused) return quality.reset()
     if (!aragats.active) {
       followRoad(p,driving?hSpeed:velocity,nav.route)
-      if(!readyAt(p)) return quality.reset()
+      if(!readyAt(p)) {
+        travel.barrier(p,safeRoad)
+        return quality.reset()
+      }
+      if(!safeRoad || dist(safeRoad,p)>28) {
+        if(readyAt(p,105)) safeRoad={x:p.x,y:p.y,z:p.z,yaw:driving?rideYaw:yaw,pitch}
+      }
     }
     animateVotives(now * 0.001)
     flicker(now * 0.001)
@@ -4762,7 +4795,7 @@ export function game(world, home) {
       records,
       invitations,
       taps,
-      streamStats, travelTo, readyAt,
+      streamStats, travelTo, readyAt, travel, visitAragats,
       guide,
       ensemble,
       chimes,
@@ -4863,7 +4896,7 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
-    spot: () => ({ ...spot.here(), ...pockets() }),
+    spot: () => ({ ...(travel.origin??spot.here()), ...pockets() }),
     back: back && (back.from ?? 'here'),
   }
 }

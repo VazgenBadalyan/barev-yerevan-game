@@ -67,3 +67,26 @@ Use `node tools/region-memory.mjs public/map/city` and `node --conditions=region
 These are the packaging trial results in MiB, before predictive loading. The first four columns are medians of five processes. Imports added 9.82 MiB. The smaller option saves 112 KB across the drive but more than doubles request count and rebuilds. Use 576 m for the driving trial. Keep the comparison setting for reproducing the experiment. Neither trial had a synchronous replacement over 100 ms. Real drives must also account for rendering, GC and uploads.
 
 Each local terrain slice includes the original measured cells plus a two-cell overlap for seams and suspension. The backdrop uses a sparse grid. Test every survey cell and both sides of each border with `node --test tests/localTerrain.test.js`. The skyline file contains outlines and heights for the extended view from the elevated lookouts and is requested only from those views.
+
+### Packaged comparison
+
+Five cold contexts per starting point on the same testing Chromium, at Sharp. Each RSS figure below is a median of the maximum process-tree RSS readings over the boot and settling interval, in MiB. These figures include the browser, renderer and GPU processes and can double count shared pages. Use the original rows as fixed ceilings for these local comparisons. They do not estimate the amount of physical RAM available to Safari on a phone.
+
+| View | Place | Original ms | 576 m ms | 288 m ms | Original peak | 576 m peak | 288 m peak |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desktop | Square | 3029 | 2208 | 2266 | 3547 | 3137 | 3246 |
+| Desktop | Adonts | 2905 | 1756 | 1768 | 3450 | 2850 | 2939 |
+| Touch | Square | 2648 | 2304 | 2431 | 3322 | 3007 | 2672 |
+| Touch | Adonts | 2542 | 1820 | 1816 | 3195 | 2766 | 2687 |
+
+The 576 m format needed 37 map requests at Adonts and 68 at the Square. The 288 m variant needed 75 and 126. Smaller squares were slightly quicker in some contexts but did not deliver a consistent speed advantage. Package only the 576 m set. The trials include transfer sizes and process samples. Run `node tools/summarize-city.mjs /path/to/results` to see median, minimum and maximum. Keep startup comparisons separate from in-game comparisons.
+
+### Streaming
+
+Run `node --expose-gc --conditions=regional tools/load-course.mjs public/map/city --driving`. The driving version extends the forward edge at 34 m/s and includes a 2 MiB cache of raw bytes. The touch allocation is 1.5 MiB. The measured peak across five drives was 34.96 MiB (range 34.961 to 34.965). This is retained data after collection. The pending window is temporary and counts in the browser peak.
+
+For a combined test, create two disposable checkouts, one at the paving revision and one with the merge. Regenerate the routing atlas and squares in the combined checkout, since the paving work moves road vertices. Run `node --conditions=regional tools/check-crossings.mjs /combined /paving`. The first trial compared 14 crossings in both directions of travel, including the bridge approach. It made 243,360 collision comparisons and checked 12,249 scheduled bus segments across the sampled regions. Probes repeat where areas overlap. The stock bus, pavement, crossing and traffic tests must pass as well.
+
+### Travel and recovery
+
+Run `node tools/test-district-travel.mjs http://127.0.0.1:57462/ output/travel` with the development server and an open testing CLI session. The test interrupts the first district request, selects Return, repeats the failure, retries, switches destinations while the files are delayed, and reloads with a saved northern position. It then visits Mount Aragats and comes back via the normal return code. The phone configuration is emulated. Test the physical device separately before release. The saved record carries the player's position and persistent state across a page reload. In-flight geometry and addresses never enter it.

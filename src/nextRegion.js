@@ -43,7 +43,7 @@ export function nextRegion(index,p,motion,route,latency=900) {
 export function hasRoad(index,squares,p,pad=30) {
   const {x,z}=p
   const here=squareAt(x,z,index.side)
-  if (!index.squares[here]) return true
+  if (!index.squares[here]) return false
   return squares.includes(here) && areaAt(index,x,z,pad).every(id=>squares.includes(id))
 }
 
