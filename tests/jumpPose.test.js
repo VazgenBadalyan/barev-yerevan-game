@@ -34,11 +34,11 @@ test('he lands once, bends his knees and stands up again', () => {
     assert.ok(frames.at(-1).sink < 0.01 && frames.at(-1).weight === 0)
   }
 })
-test('a jump is as high and as long as players know it', () => {
-  const air = fly({ hz: 120 }).filter((f) => f.flying)
+test('a jump gets him onto the roof of a saloon', () => {
+  const air = fly({ hz: 120, after: 1.4 }).filter((f) => f.flying)
   const top = Math.max(...air.map((f) => f.y))
-  assert.ok(top > 1.7 && top < 1.75)
-  assert.ok(air.length / 120 > 1.15 && air.length / 120 < 1.22)
+  assert.ok(top > 1.15 && top < 1.25)
+  assert.ok(air.length / 120 < 0.95)
 })
 test('an ordinary jump is no fall: he only flails on a longer drop, but lands with a thud', () => {
   const fall = Math.max(...fly({}).map((f) => f.fall))
@@ -49,6 +49,17 @@ test('standing jumps use both feet, running jumps lead with the free leg', () =>
   assert.equal(fly({ speed: 7.5 })[0].leap, 1)
   assert.equal(fly({ speed: 7.5, cycle: 0.1 })[0].lead, 1)
   assert.equal(fly({ speed: 7.5, cycle: 0.6 })[0].lead, 0)
+})
+test('a roof he only just reaches does not throw his body up', () => {
+  for (const hz of [30, 60, 120]) {
+    const arc = jumpArc(), dt = 1 / hz
+    arc.step(dt, 1.1, 1, 3.86, 0)
+    arc.step(dt, 1.1, 1, 3.86, 0)
+    assert.ok(Math.abs(arc.step(dt, 1.4, 0, 3.86, 0).tuck - 0.3) < 1e-6)
+    for (let i = 0; i < hz * 0.4; i++) arc.step(dt, 1.4, 0, 3.86, 0)
+    assert.ok(arc.tuck < 0.01)
+  }
+  assert.ok(fly({}).every((f) => f.tuck === 0))
 })
 test('a short drop barely bends the knees, and a teleport is not a fall', () => {
   assert.ok(Math.max(...fly({ from: 0.15, v: 0 }).map((f) => f.sink)) < 0.45)

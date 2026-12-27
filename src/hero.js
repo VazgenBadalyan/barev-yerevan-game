@@ -244,7 +244,7 @@ export function hero() {
     sprint = damp(sprint, clamp((speed - 4) / 3.4, 0, 1), 10, dt)
     // The height comes from the character itself, so every place that can
     // jump gets the whole arc.
-    const { flying, landed, weight: aloft, arms: reach, leap, lead, s, fall, sink } =
+    const { flying, landed, weight: aloft, arms: reach, leap, lead, s, fall, sink, tuck } =
       arc.step(dt, group.position.y, jump, speed, a)
     if (landed && leap > 0.2) step.land(lead)
     a = step.advance(flying ? 0 : dt, speed, root.scale.z)
@@ -255,6 +255,7 @@ export function hero() {
     const free = (1 - ready) * (1 - Math.min(1, 3 * slope)) * (kickPhase > 0 ? 0 : 1),
       taken = gaitMix(speedNow),
       walking = taken.walk * free,
+      striding = taken.brisk * free,
       running = taken.jog * free,
       flat = taken.sprint * free
     const f = weight * (1 - aloft),
@@ -329,6 +330,7 @@ export function hero() {
       bones[b + 2].rotation.set(0.058 * Math.sin(t * 1.5), 0, 0.045 * k)
     }
     gaitPose('walk', bones, a, walking)
+    gaitPose('brisk', bones, a, striding)
     gaitPose('jog', bones, a, running)
     gaitPose('sprint', bones, a, flat)
     if (reach > 0) {
@@ -362,12 +364,21 @@ export function hero() {
     root.position.y =
       root.scale.y * mix(mix(clamp(0.175 - floor, 0.87 - 0.32 * crouch, 0.968), 0.945, aloft) +
         0.005 * Math.sin(t * 2.17), step.height(), planted)
-    for (const [name, amount] of [['walk', walking], ['jog', running], ['sprint', flat]])
+    for (const [name, amount] of [['walk', walking], ['brisk', striding], ['jog', running], ['sprint', flat]])
       if (amount > 0.001)
         root.position.y = mix(root.position.y, root.scale.y * gaitHeight(name, a), amount * (1 - aloft))
     if (sink > 0.01 && walking > 0) {
       // Take the landing in the knees and carry on.
       const tall = soleReach(), bend = 0.36 * sink * walking
+      for (const l of [10, 13]) {
+        bones[l].rotateX(-bend)
+        bones[l + 1].rotateX(2 * bend)
+        bones[l + 2].rotateX(-bend)
+      }
+      root.position.y -= root.scale.y * (tall - soleReach())
+    }
+    if (tuck > 0) {
+      const tall = soleReach(), bend = Math.acos(1 - tuck / root.scale.y / 0.775)
       for (const l of [10, 13]) {
         bones[l].rotateX(-bend)
         bones[l + 1].rotateX(2 * bend)

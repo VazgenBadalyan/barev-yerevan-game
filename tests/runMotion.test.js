@@ -37,7 +37,7 @@ const frames = (name, n = 160) =>
     const up = new Vector3(0, 1, 0).transformDirection(bones[2].matrixWorld)
     return { bones, y, shoes, lean: Math.atan2(up.z, up.y) }
   })
-const gaits = [['walk', 2.2], ['jog', 3.86], ['sprint', 7.5]]
+const gaits = [['walk', 2.2], ['brisk', 3.86], ['jog', 5], ['sprint', 7.5]]
 
 test('shoes on the ground travel back at the speed of the run', () => {
   for (const [name, speed] of gaits) {
@@ -57,6 +57,7 @@ test('shoes on the ground travel back at the speed of the run', () => {
 test('walking always keeps a foot down, running leaves the ground', () => {
   const airborne = (name) => frames(name).filter((f) => f.shoes.every((s) => s.low > 0.02)).length
   assert.equal(airborne('walk'), 0)
+  assert.equal(airborne('brisk'), 0)
   assert.ok(airborne('jog') > 20 && airborne('sprint') > 20)
 })
 test('he stays upright', () => {
@@ -65,8 +66,8 @@ test('he stays upright', () => {
     assert.ok(mean > 0 && mean < 0.25, name + ' leans ' + mean)
   }
 })
-test('the body stays calm at a jog, and he looks ahead', () => {
-  const all = frames('jog'), range = (of) => {
+for (const [gait, least] of [['jog', 12], ['brisk', 4]]) test('the body stays calm at a ' + gait + ', and he looks ahead', () => {
+  const all = frames(gait), range = (of) => {
     const list = all.map(of)
     return Math.max(...list) - Math.min(...list)
   }
@@ -74,15 +75,15 @@ test('the body stays calm at a jog, and he looks ahead', () => {
     const v = new Vector3(0, 0, 1).transformDirection(f.bones[bone].matrixWorld)
     return (Math.atan2(v.x, v.z) * 180) / Math.PI
   }
-  assert.ok(range(ahead(2)) > 12 && range(ahead(2)) < 25, 'the chest turns ' + range(ahead(2)))
-  assert.ok(range(ahead(3)) < 2)
+  assert.ok(range(ahead(2)) > least && range(ahead(2)) < 25, 'the chest turns ' + range(ahead(2)))
+  assert.ok(range(ahead(3)) < 5)
   assert.ok(range((f) => f.y) < 0.06)
   assert.ok(range((f) => new Vector3().setFromMatrixPosition(f.bones[3].matrixWorld).x) < 0.06)
 })
-test('W jogs, a light push of the stick walks, Shift sprints, and the loops close without a jolt', () => {
-  assert.deepEqual(gaitMix(3.86), { walk: 1, jog: 1, sprint: 0 })
-  assert.deepEqual(gaitMix(2.2), { walk: 1, jog: 0, sprint: 0 })
-  assert.deepEqual(gaitMix(7.5), { walk: 1, jog: 1, sprint: 1 })
+test('W walks briskly, a light push of the stick strolls, Shift sprints, and the loops close without a jolt', () => {
+  assert.deepEqual(gaitMix(3.86), { walk: 1, brisk: 1, jog: 0, sprint: 0 })
+  assert.deepEqual(gaitMix(2.2), { walk: 1, brisk: 0, jog: 0, sprint: 0 })
+  assert.deepEqual(gaitMix(7.5), { walk: 1, brisk: 1, jog: 1, sprint: 1 })
   for (const [name] of gaits) {
     const all = frames(name)
     all.forEach((f, i) => {

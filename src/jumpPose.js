@@ -4,10 +4,11 @@
 // radians. A negative thigh or shoulder reaches forwards. The foot pitch is
 // measured against the ground, positive with the toes pointing down.
 
-// He rises 1.74 m, far more than a person could. That is how players get onto
-// cars, walls and roofs, so the height is part of the game. The poses follow it.
-export const pull = 9.81
-export const push = 5.84
+// He rises 1.2 m: lower than a superman, high enough for the roof of a saloon,
+// because a step up onto a car forgives another 32 cm. The pull is a little above
+// 9.81 so that it feels brisk.
+export const pull = 12
+export const push = Math.sqrt(2 * pull * 1.2)
 // Landing faster than this can be heard. A small step down cannot.
 export const thud = 4.8
 // Both legs push off together, tuck, and reach for the ground.
@@ -45,13 +46,14 @@ export const leapPhase = (s, lead) => lead * 0.5 - 0.115 * (1 + Math.min(1, Math
 // Follows one jump from takeoff until the knees have absorbed the landing.
 // `clearance` is 0 on the ground and 1 from half a metre up.
 export function jumpArc() {
-  const arc = { flying: false, landed: false, weight: 0, arms: 0, leap: 0, lead: 0, s: 1, fall: 0, sink: 0 }
+  const arc = { flying: false, landed: false, weight: 0, arms: 0, leap: 0, lead: 0, s: 1, fall: 0, sink: 0, tuck: 0 }
   let last, hit = 9, force = 0
   arc.step = (dt, y, clearance, speed, cycle) => {
     const v = dt > 0 && last !== undefined ? (y - last) / dt : 0
     last = y
     const stride = Math.min(1, Math.max(0, (speed - 1.1) / 2.4))
     arc.landed = false
+    arc.tuck = arc.tuck < 0.002 ? 0 : arc.tuck * Math.exp(-9 * dt)
     if (clearance > 0) {
       if (!arc.flying) {
         arc.flying = true
@@ -72,6 +74,10 @@ export function jumpArc() {
       arc.flying = false
       arc.landed = true
       force = Math.min(1, arc.fall / (push * 1.3))
+      // A roof he only just reaches is under his feet at once, up to 32 cm higher. His
+      // body does not jump up there: he lands with his knees pulled up, then stands up.
+      const up = v * dt
+      if (up > 0.05 && up < 0.4) arc.tuck = up
       hit = 0
     }
     const on = arc.flying ? 1 : 0
