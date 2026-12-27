@@ -486,8 +486,13 @@ export function homes(group, trim) {
         const face = b.edge([a.x,a.z],[d.x,d.z])
         face.panel(0, top-0.02, top+rise, 0, face.width, 0xcba984, 1)
         const n = Math.floor(face.width/2.8)
-        for (let j=0;j<n;j++)
-          face.panel(((j+0.5)/n-0.5)*face.width, top+0.8, top+rise-0.6, 0.03, 1.28, 0x4e5257, 21)
+        const tiers = Math.max(1, Math.round(rise / 3.24))
+        const step = rise / tiers
+        for (let level = 0; level < tiers; level++) {
+          const base = top + level * step
+          for (let j=0;j<n;j++)
+            face.panel(((j+0.5)/n-0.5)*face.width, base+0.8, base+step-0.6, 0.03, 1.28, 0x4e5257, 21)
+        }
       }
       return
     }
@@ -503,6 +508,9 @@ export function homes(group, trim) {
     }
     if (building.roofSurvey) return surveyedRoof(building.roofSurvey, pts[0], top, b.frame(0, 0))
     if (building.earlierRoof) return surveyedRoof(building.earlierRoof, pts[0], top, b.frame(0, 0))
+    // The deck already has an open inner ring. A procedural ridge or
+    // rooftop prop based only on the outer vertices would close the well.
+    if (building.courts) return
     if (building.watch) return watchStoreys(b, building.watch, top)
     if (id === 401842306) return // Flat roof above the glass showroom at Komitas 47.
     if (id === 1195288868) return // Low metal covering built from the street side.
@@ -1219,8 +1227,9 @@ export function homes(group, trim) {
     // Hand-composed landmarks and shop windows retain their own openings.
     const exact =
       !face && !util && !planned && !tamanyan && !customStores.has(id) && !lane && !style.yard && !style.kogh
-    const doors = exact ? wallEntries(p, k, occupied) : []
-    const reserves = (x, r) => occupied(x, r) || doors.some((q) => Math.abs(q.offset - x) < r + 0.741)
+    const mappedGarage = util && p.entrances?.some(q => q.type === 6)
+    const doors = exact || mappedGarage ? wallEntries(p, k, occupied) : []
+    const reserves = (x, r) => occupied(x, r) || doors.some((q) => Math.abs(q.offset - x) < r + (q.type === 6 ? 1.6 : 0.741))
     if (doors.length) drawEntries(doors, f, add, (x) => elevation(...f.point(x, 0)), top)
     if (face || avenue) {
       const sign = (i, u, y, d, l, t) =>
@@ -1316,7 +1325,7 @@ export function homes(group, trim) {
     const store = occupied(doorX, 1.11) || doors.length > 0
     const shade = kond ? pick([0x287570, 0x765039, 0x505850, 0x3d6865], id) : pick(ink, id)
     if (util) {
-      if (primary || w > 4.5) {
+      if (!mappedGarage && (primary || w > 4.5)) {
         const n = Math.max(1, Math.floor(w / 3.29))
         for (let j = 0; j < n; j++) {
           const x = ((j + 0.5) * w) / n - w / 2

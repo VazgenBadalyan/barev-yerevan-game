@@ -32,6 +32,8 @@ LEVELS=ROOT/'src/yerazLevels.json'
 # Duplicate exterior ways of two tagged 9-storey relations, see yerazPlan.
 ALIAS = {1451403212:19850174,1451403214:19850175}
 VARDANYAN = 1518979268
+KHACHATRYAN = 52345378
+PARTIAL = {1286844373:10,1286844374:10,1286844375:14}
 # A count belongs to a particular building. Store the address, including
 # the suffix, so a new extract cannot silently move it to a neighbour.
 # The first four houses are the A–D group in the October 2023 handover.
@@ -93,18 +95,18 @@ def extract():
     with PBF.open('rb') as f:
         if hashlib.file_digest(f,'sha256').hexdigest()!=DIGEST:
             raise ValueError('Expected the pinned Armenia file from 16 December 2026')
-    cache=WORK/('arabkir-v2-'+DIGEST[:12]+'.json')
+    cache=WORK/('arabkir-v3-'+DIGEST[:12]+'.json')
     if cache.exists():return json.loads(cache.read_text())
     reader=osmium.FileProcessor(PBF).with_areas().with_filter(
         osmium.filter.EntityFilter(osmium.osm.AREA|osmium.osm.NODE))
-    buildings,entrances,parts,points=[],set(),[],[]
+    buildings,entrances,parts,points=[],[],[],[]
     outline=None
     for obj in reader:
         if obj.is_node():
             if obj.tags.get('building:levels') and extent(obj):
                 points.append([obj.id,xy(obj),{k:v for k,v in obj.tags if k in TAGS}])
             if obj.tags.get('entrance') and obj.tags.get('entrance')!='no' and extent(obj):
-                entrances.add(obj.id)
+                entrances.append([obj.id,obj.tags.get('entrance')])
             continue
         key=obj.orig_id()
         admin=not obj.from_way() and key==13404297
@@ -124,7 +126,7 @@ def extract():
             if tags.get('building:part'):parts.append(row)
     if not outline or reader.header.get('osmosis_replication_timestamp')!=STAMP:
         raise ValueError('Unexpected source or missing municipal boundary')
-    result=[outline,buildings,list(entrances),parts,points]
+    result=[outline,buildings,entrances,parts,points]
     cache.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':')))
     return result
 
@@ -185,6 +187,8 @@ def nearby(rows):
         if not levels:raise ValueError(f'No local examples for {k}')
         r['estimate']=max(1,round(statistics.median(levels)))
         if kind in {'garage','garages','kiosk','service','guardhouse','gazebo'}:r['estimate']=1
+        # Keep the untagged remainder provisional at the adjoining eaves.
+        if k==KHACHATRYAN:r['estimate']=min(PARTIAL.values())
         r['samples']=len(levels)
         r['radius']=radius
 
@@ -243,7 +247,7 @@ def yeraz_levels(rows,parts):
         plans[key]=dict(cuts=cuts,sections=sections)
     return plans
 
-def upper_floor(rows,parts):
+def upper_floor(rows,parts,base):
     # No. 6, Gevorg Vardanyan Street. The two tagged parts exactly cover
     # the parent. Use the game's existing exterior and the interior seam.
     mapped={k:(sh.Polygon(ring),positive(tags.get('building:levels')))
@@ -253,14 +257,56 @@ def upper_floor(rows,parts):
     parent=sh.Polygon(rows[VARDANYAN]['ring'])
     if (three,two)!=(3,2) or high.intersection(low).area>.01 or high.union(low).symmetric_difference(parent).area>.01:
         raise ValueError('Recheck Vardanyan 6 before applying the stepped roof')
-    base=json.loads((ROOT/'tools/map-source/kentron.json').read_text())
     ring,=[c for key,_,c in base['blocks'] if key==VARDANYAN]
     outline=sh.Polygon(coordinates(ring))
     assert ring[12:14]==[-2096,-18609] and ring[32:34]==[-2064,-18692]
     raised=ring[:14]+[-2087,-18617,-2080,-18639,-2078,-18664,-2066,-18664]+ring[32:]
     shape=sh.Polygon(coordinates(raised))
     assert outline.covers(shape) and shape.symmetric_difference(high).area/high.area<.02
-    return {VARDANYAN:dict(ring=raised,floors=2)}
+    # Aram Khachatryan 3. The two low wings and the tower meet on the
+    # east side. Fit the tower just inside the exported street wall. Do
+    # not undo the road cut on the west, or count the remainder as checked.
+    measured={k:sh.Polygon(c,holes) for k,kind,t,c,holes,_ in parts
+              if k in PARTIAL and kind=='way' and positive(t.get('building:levels'))==PARTIAL[k]}
+    parent=sh.Polygon(rows[KHACHATRYAN]['ring'])
+    surveyed=sh.union_all(list(measured.values()))
+    if (measured.keys()!=PARTIAL.keys() or not parent.covers(surveyed)
+            or abs(sum(p.area for p in measured.values())-surveyed.area)>.01
+            or not 684<parent.area-surveyed.area<685):
+        raise ValueError('Recheck the three wings of Aram Khachatryan 3')
+    base_ring,=[c for key,_,c in base['blocks'] if key==KHACHATRYAN]
+    footprint=sh.Polygon(coordinates(base_ring))
+    tower=[-19893,-20245,-19783,-20039,-19618,-20122,-19724,-20332]
+    upper=sh.Polygon(coordinates(tower))
+    if (not footprint.contains(upper) or upper.hausdorff_distance(measured[1286844375])>.26
+            or any(footprint.intersection(p).area<.96*p.area for p in measured.values())):
+        raise ValueError('Tower no longer fits the road-cleared footprint')
+    return {VARDANYAN:dict(ring=raised,floors=2),
+            KHACHATRYAN:dict(ring=tower,floors=min(PARTIAL.values()),peak=max(PARTIAL.values()))}
+
+# The other eight inner rings belong to the dedicated Yeraz models.
+# Compile the wells against the exact road-clipped walls used at runtime.
+COURTS={1178508,1901777,2048732,3800328,2896865,3508050}
+def court_plans(rows,raw):
+    plans={}
+    for key,_,outline in raw['blocks']:
+        if key not in COURTS:continue
+        outer=sh.Polygon(coordinates(outline))
+        inner,=rows[key]['holes']
+        ring=sh.orient_polygons(sh.Polygon([(round(x,1),round(z,1)) for x,z in inner]))
+        if (not ring.is_valid or not outer.contains(ring) or ring.distance(outer.exterior)<2
+                or ring.hausdorff_distance(sh.Polygon(inner))>.08):
+            raise ValueError(f'Review courtyard walls at {key}')
+        # Match the winding and decimetre grid of innerCourtPlans. Round
+        # the camera first, then take a conservative radius to its wall.
+        centre=sh.maximum_inscribed_circle(ring,tolerance=.01).coords[0]
+        x,z=[round(v*10) for v in centre]
+        radius=math.floor(sh.Point(x/10,z/10).distance(ring.exterior)*10)
+        if radius<27:raise ValueError(f'Recheck camera clearance at {key}')
+        plan=[round(v*10) for point in ring.exterior.coords[:-1] for v in point]
+        plans[f'{key},{outline[0]},{outline[1]}']=[[x,z,radius,plan]]
+    if len(plans)!=len(COURTS):raise ValueError('Missing or split Arabkir courtyard')
+    return plans
 
 def check_points(rows,points,by_address):
     for k,(street,number,floors,node) in POINTS.items():
@@ -273,7 +319,40 @@ def check_points(rows,points,by_address):
                 or r['levels'] or r['height'] or r['kind']!='hotel'):
             raise ValueError(f'Recheck the floor count on node {node} inside {k}')
 
-def inputs(rows,parts,points):
+def extra_entries(rows,types,raw):
+    # The original city survey handles yes/main/staircase/shop/service/
+    # secondary. These additional tags occur on actual perimeter nodes.
+    # Require a clear approach and a unique wall on the same building.
+    kinds={'home':0,'office':3,'garage':6}
+    candidates={}
+    for key,r in rows.items():
+        for node,xy_node in zip(r['nodes'][:-1],r['ring'][:-1],strict=True):
+            if types.get(node) in kinds:
+                candidates.setdefault(key,[]).append((*xy_node,kinds[types[node]]))
+    walls=sh.STRtree([sh.Polygon(coordinates(c)).buffer(0) for _,_,c in raw['blocks']])
+    observed={}
+    for i,(key,_,c) in enumerate(raw['blocks']):
+        if key not in candidates:continue
+        ring=coordinates(c)
+        sign=raw['profiles'][i][8]
+        entries=[]
+        for x,z,kind in candidates[key]:
+            options=[]
+            clearance=1.15 if kind==6 else .76
+            for k,((a,b),(u,v)) in enumerate(zip(ring,ring[1:]+ring[:1])):
+                length=math.hypot(u-a,v-b)
+                if length<2*clearance:continue
+                dx,dz=(u-a)/length,(v-b)/length
+                along=dx*(x-a)+dz*(z-b)
+                if min(along,length-along)<clearance or abs(dx*(z-b)-dz*(x-a))>.3:continue
+                exit_point=sh.Point(a+dx*along-dz*sign*1.1,b+dz*along+dx*sign*1.1)
+                if len(walls.query(exit_point,predicate='dwithin',distance=.4)):continue
+                options.append([k,round(along*100),kind])
+            if len(options)==1:entries.extend(options)
+        if entries:observed[f'{key},{c[0]},{c[1]}']=sorted(entries)
+    return observed
+
+def inputs(rows,parts,points,types):
     # The butcher shop misses the threshold if rounded to decimetres before
     # measuring (17.99 vs 18.064 m²). Fit the back to the existing neighbour.
     shop=rows[1320818609]
@@ -310,8 +389,10 @@ def inputs(rows,parts,points):
         a=sh.Polygon(rows[alias]['ring'])
         b=sh.Polygon(rows[owner]['ring'])
         assert rows[owner]['levels']==9 and a.intersection(b).area/a.area>.95
+    raw=json.loads((ROOT/'tools/map-source/kentron.json').read_text())
     return dict(timestamp=STAMP,sha256=DIGEST,shop=[1320818609,ring],checked=CHECKED,original=ORIGINAL,
-                wings=upper_floor(rows,parts),
+                wings=upper_floor(rows,parts,raw),courts=court_plans(rows,raw),
+                entries=extra_entries(rows,types,raw),
                 estimates={k:r['estimate'] for k,r in sorted(rows.items()) if r.get('estimate')})
 
 def coordinates(ring):
@@ -364,7 +445,7 @@ def external_map(row):
     pos=f'{lon:.7f}%2C{lat:.7f}'
     return f'https://yandex.com/maps/?ll={pos}&z=19&pt={pos}'
 
-def review_page(folder,records,rows,recorded,port):
+def review_page(folder,records,rows,recorded,port,survey):
     # Static, self-contained fieldwork aid. Nothing in this page or the CSVs
     # is served with the game. Escape source-provided names before embedding.
     compact=[]
@@ -373,7 +454,7 @@ def review_page(folder,records,rows,recorded,port):
         rings=[q['ring'],*q['holes']]
         coords=[[[round(x,2),round(z,2)] for x,z in ring] for ring in rings]
         parts=recorded[r['id']]
-        item=dict(r,sourceRings=coords,drawn=[p['points'] for p in parts])
+        item=dict(r,sourceRings=coords,drawn=[ring for p in parts for ring in [p['points'],*p.get('inner',[])]])
         if r['id'] in YERAZ:
             # Place labels inside the actual roof sections. A centroid can
             # fall in a garden, especially on the longer C-shaped wings.
@@ -383,6 +464,18 @@ def review_page(folder,records,rows,recorded,port):
             for poly,(part,floors,_) in zip(item['drawn'],building['sections'],strict=True):
                 centre=sh.maximum_inscribed_circle(sh.Polygon(poly),tolerance=.05).coords[0]
                 item['labels'].append([*centre,floors,part])
+        if r['id']==KHACHATRYAN:
+            building,=parts
+            item['raised']=building['upper']
+            item['observed']=[]
+            item['labels']=[]
+            for part,floors in PARTIAL.items():
+                polygon=survey[part]
+                item['observed'].append([[round(x,2),round(z,2)] for x,z in polygon.exterior.coords])
+                centre=sh.maximum_inscribed_circle(polygon,tolerance=.05).coords[0]
+                item['labels'].append([*centre,floors,part])
+            rest=sh.Polygon(q['ring']).difference(sh.union_all([survey[k] for k in PARTIAL]))
+            item['labels'].append([*sh.maximum_inscribed_circle(rest,tolerance=.05).coords[0],'?',None])
         compact.append(item)
     text=json.dumps(compact,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
     page=(ROOT/'tools/arabkir-review.html').read_text()
@@ -400,10 +493,10 @@ def audit(folder,rows,excluded,data,port,check_views):
     recorded=defaultdict(list)
     game=json.loads(subprocess.check_output(['node','tools/arabkir-runtime.mjs'],cwd=ROOT,input=json.dumps(list(rows)).encode()))
     for b in game:recorded[b['id']].append(b)
-    entrances=set(data[2])
+    entrances=set(dict(data[2]))
     wings=part_counts(rows,data[3])
     wing_ids={i for ids in YERAZ.values() for i in ids}
-    survey={k:sh.Polygon(ring,holes) for k,_,_,ring,holes,_ in data[3] if k in wing_ids}
+    survey={k:sh.Polygon(ring,holes) for k,_,_,ring,holes,_ in data[3] if k in wing_ids or k in PARTIAL}
     records=[]
     problems=[]
     for key,r in rows.items():
@@ -436,6 +529,15 @@ def audit(folder,rows,excluded,data,port,check_views):
                 if p.intersection(q).area>.5:problems.append(f'Duplicated part {key}')
         origin=sh.Polygon(r['ring']).buffer(0)
         visible=sh.union_all(shapes)
+        if key in COURTS:
+            origin=sh.Polygon(r['ring'],r['holes'])
+            inner=largest.get('inner',[])
+            if (len(parts)!=1 or len(inner)!=1 or largest.get('roof')
+                    or sh.Polygon(inner[0]).hausdorff_distance(sh.Polygon(r['holes'][0]))>.08):
+                problems.append(f'Check courtyard at {key}')
+            else:
+                visible=sh.Polygon(largest['points'],inner)
+                if not visible.is_valid:raise ValueError(f'Courtyard crosses a wall at {key}')
         if key in YERAZ:
             origin=sh.Polygon(r['ring'],r['holes'])
             roofs=[sh.Polygon(ring) for ring in largest['roofRings']]
@@ -458,8 +560,12 @@ def audit(folder,rows,excluded,data,port,check_views):
         if key==1312655673:
             notes.append('Komitas 59 has three buildings above a shared car park. Check each wing before assigning floors to this single outline.')
             cross_check='https://www.capitalbuild.am/en/projects/project/project-1'
-        if key==52345378:
-            notes.append('The permit covers several parcels. The three mapped wings leave about 684 m² without a checked count.')
+        if key==KHACHATRYAN:
+            if (largest.get('base')!=33.25 or largest.get('height')!=46.21 or largest.get('estimate')!=10
+                    or floors or largest.get('floors') or not largest.get('upper')
+                    or sh.Polygon(largest['upper']).hausdorff_distance(survey[1286844375])>.26):
+                problems.append('Incorrect tower or unverified base at Aram Khachatryan 3')
+            notes.append('Two 10-storey wings and a 14-storey tower. The remaining 684 m² (?) use ten floors provisionally.')
             cross_check='https://www.capitalbuild.am/storage/files/aram-khachatryan-shinararvouthyan-thvouyltvvouthyvoun.pdf'
         if key==1492612857:
             notes.append('Park Avenue has four buildings with 12, 14 and 16 floors. Check the outline by section.')
@@ -486,10 +592,12 @@ def audit(folder,rows,excluded,data,port,check_views):
         if len(parts)>1:notes.append('separate pieces after road clearance')
         if key==1320818609:notes.append('restored before rounding, rear vertex adjusted 0.1 m')
         if coverage<.85:notes.append('review clipped footprint')
-        if r['holes'] and not any(p['courts'] for p in parts):notes.append('check inner ring')
+        if r['holes'] and not any(p['courts'] for p in parts):problems.append(f'Missing inner ring at {key}')
+        if key in COURTS:notes.append('mapped courtyard with interior walls and camera')
         if tags.get('building:levels') and not r['levels']:notes.append('invalid floor tag')
         marked=bool(entrances.intersection(r['nodes']))
         door=any(p['entrance'] for p in parts)
+        if marked and not door:notes.append('mapped entrance needs a clear wall and approach')
         roof=next((p['roof'] for p in parts if p['roof']),tags.get('roof:shape',''))
         facade='custom' if model in ('Yeraz','kerb site') else 'owner' if model=='alias' else 'unverified'
         estimate=largest.get('study') or largest.get('estimate') or r.get('estimate')
@@ -505,7 +613,7 @@ def audit(folder,rows,excluded,data,port,check_views):
             part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
             provisional_floors=estimate if not floors and not r['height'] else '',
             rendered_m=' / '.join(str(h) for h in sorted({h for _,_,h in largest['sections']})) if key in YERAZ
-                else ' / '.join(str(round(p['height'],2)) for p in parts),
+                else ' / '.join(str(h) for p in parts for h in (p.get('base'),round(p['height'],2)) if h),
             address='complete' if street and number else 'incomplete',
             entrance='mapped' if marked else 'model' if door else 'unknown',
             entrance_in_game=int(door),roof=roof or 'unknown',facade=facade,
@@ -547,7 +655,7 @@ def audit(folder,rows,excluded,data,port,check_views):
         if counts['checked']!=len(keys) or counts['issues']:
             raise ValueError('Incomplete check of streamed street views')
         print(counts['checked'],'street views checked in',counts['groups'],'distinct regions')
-    review_page(folder,records,rows,recorded,port)
+    review_page(folder,records,rows,recorded,port,survey)
     report(folder,summary,records,pending,excluded,problems)
     if problems:raise ValueError(problems[:8])
 
@@ -555,6 +663,8 @@ def report(folder,summary,records,pending,excluded,problems):
     n=len(records)
     basis=Counter(r['floor_basis'] for r in records)
     views_ready=sum(bool(r['street_views']) for r in records)
+    mapped=sum(r['entrance']=='mapped' for r in records)
+    placed=sum(r['entrance']=='mapped' and r['entrance_in_game'] for r in records)
     models=Counter(r['model'] for r in records)
     count=lambda name:sum(r[name] for r in summary)
     split=sum(r['pieces']>1 for r in records)
@@ -576,6 +686,8 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 [Compare the outlines](review.html) · [All buildings](buildings.csv) · [Street totals](streets.csv) · [Floor checks](pending.csv) · [Conflicting records](conflicts.csv) · [Splits, clipping and corrections](exceptions.csv) · [{len(excluded)} exclusions](excluded.csv)
 
 The [combined review list](unresolved.csv) contains {unresolved:,} distinct buildings. Select **All open floor checks** to review them once each. Search by source ID, English street or the original street and number in Armenian. For buildings without an address, a nearby road only helps locate the outline. In the case of a dispute, compare the source tag and the municipal record separately.
+
+Six more buildings now preserve their mapped inner rings. Open the overhead view and choose **Courtyard** to inspect them. The roof opening and the inside collision walls share the same vertices. Interior finishes are illustrative. No through passage has been assumed.
 
 ## Height evidence
 
@@ -600,7 +712,9 @@ The nine tagged wings at [Adonts 6/1](https://www.openstreetmap.org/relation/162
 
 The [Komitas 59 development](https://www.capitalbuild.am/en/projects/project/project-1) has three buildings above ground. The [permit](https://www.capitalbuild.am/storage/files/kvomitas-59-shinararvouthyan-thvouyltvvouthyvoun.pdf) does not specify the storeys of each. Keep the [single 59/12 footprint](https://www.openstreetmap.org/way/1312655673) open.
 
-The last large building with partial wing evidence still needs a floor check. The tagged portions at [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378) leave about 684 m² uncovered. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
+The last large building with partial wing evidence still needs a floor check. At [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378), two [ten-storey](https://www.openstreetmap.org/way/1286844373) [wings](https://www.openstreetmap.org/way/1286844374) flank the [fourteen-storey tower](https://www.openstreetmap.org/way/1286844375). The game now models both roof levels. The ? on the review drawing marks about 684 m² with no count. It follows the lower roof provisionally. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
+
+{placed} of {mapped} buildings with mapped entrances have an entrance in the game. A match here means that at least one entrance is represented. The [exceptions](exceptions.csv) flag {mapped-placed} without a safe match. A garage door is exterior detail and stays closed.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 
@@ -637,7 +751,7 @@ def main():
     data=extract()
     rows,excluded=select(data)
     nearby(rows)
-    plan=inputs(rows,data[3],data[4])
+    plan=inputs(rows,data[3],data[4],dict(data[2]))
     levels=json.dumps(yeraz_levels(rows,data[3]),separators=(',',':'))+'\n'
     if args.prepare:
         LEVELS.write_text(levels)

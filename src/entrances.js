@@ -35,6 +35,15 @@ export function drawEntries(entries, f, add, grade, top) {
     )
     const height = Math.min(2.48, top - y - 0.27)
     if (room < 0.74 || height < 1.87) continue
+    if (type === 6) {
+      // Double garage leaves, fitted to the measured space either side.
+      const width = Math.min(room * 2 - 0.14, 3.08)
+      f.panel(x, y - 0.18, y + height + 0.13, 0.04, width + 0.12, 0x484542, 21)
+      f.panel(x, y - 0.12, y + height, 0.06, width, 0x59615c, 21)
+      f.panel(x, y, y + height, 0.08, 0.057, 0x241f1d, 21)
+      add(x + 0.15, y + 1.06, 0.11, 0.16, 0.04, 0.065, 0x282526)
+      continue
+    }
     const shop = type === 3,
       service = type === 4 || type === 5
     const w = Math.min(room * 2 - 0.28, shop || type === 1 ? 1.82 : service ? 1.03 : 1.31)

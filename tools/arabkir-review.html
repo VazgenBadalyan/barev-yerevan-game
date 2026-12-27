@@ -49,6 +49,8 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <rect width="530" height="400" fill="url(#grid)"/>
 <path id="osm" stroke="#196760" fill="#31807822" fill-rule="evenodd"/>
 <path id="game" stroke="#a04320" stroke-dasharray="7 4" fill="#df8b371a" fill-rule="evenodd"/>
+<path id="observed" stroke="#196760" fill="none"/>
+<path id="raised" stroke="#a04320" stroke-dasharray="7 4" fill="#df8b372f"/>
 <g id="wings" fill="#123f3a" text-anchor="middle" font-size="15" font-weight="700"></g>
 <text fill="#466562" x="22" y="31">↑ N</text>
 <path id="scale" stroke="#466562" fill="none"/><text id="unit" x="22" y="374" font-size="13" fill="#466562"></text>
@@ -101,7 +103,7 @@ function draw(r){
     const group=document.createElementNS(layer.namespaceURI,'g')
     group.setAttribute('transform','translate('+u+' '+v+')')
     const title=document.createElementNS(layer.namespaceURI,'title')
-    title.textContent='OSM way '+id+' · '+floors+' floors'
+    title.textContent=id?'OSM way '+id+' · '+floors+' floors':'No checked floor count'
     const dot=document.createElementNS(layer.namespaceURI,'circle')
     dot.setAttribute('r',13)
     dot.setAttribute('fill','#fffdf7')
@@ -112,6 +114,8 @@ function draw(r){
     group.append(title,dot,text)
     layer.append(group)
   }
+  el('observed').setAttribute('d',d(r.observed||[]))
+  el('raised').setAttribute('d',d(r.raised?[r.raised]:[]))
   el('osm').setAttribute('d',d(r.sourceRings))
   el('game').setAttribute('d',d(r.drawn))
   const units=[100,50,20,10,5,2,1,.5].find(dist=>dist*scale<117)||.5

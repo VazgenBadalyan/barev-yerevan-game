@@ -217,3 +217,52 @@ test('Disputed city records retain the prior source count or an explicit estimat
     if (!floors) assert.equal(profile.estimate, 7)
   }
 })
+
+test('Aram Khachatryan 3 keeps its open question and only the tower rises above ten floors',()=>{
+  const [b,copy]=net.blocks.filter(b=>b.id===52345378)
+  assert.ok(!copy)
+  assert.equal(b.profile.floors,0)
+  assert.equal(b.profile.estimate,10)
+  assert.equal(b.h,46.21)
+  assert.equal(b.upperWing.base,33.25)
+  const grade=Math.max(...b.pts.map(p=>elevation(p.x,p.z)))
+  for (const a of b.upperWing.pts) {
+    assert.ok(net.contact(a.x,a.z,.1,grade+43))
+    assert.ok(!net.contact(a.x,a.z,.1,grade+47))
+  }
+  // At this altitude a ray traverses the low wing and stops at the tower.
+  const [a,d]=b.upperWing.pts
+  const length=Math.hypot(a.x-d.x,a.z-d.z)
+  const dir={x:(d.z-a.z)/length,y:0,z:(a.x-d.x)/length}
+  const eye={x:(a.x+d.x)/2-6*dir.x,z:(a.z+d.z)/2-6*dir.z,y:grade+40}
+  assert.ok(!net.contact(eye.x,eye.z,1,eye.y))
+  assert.ok(Math.abs(net.rayDistance(eye,dir,10)-6)<.001)
+  assert.equal(net.rayDistance({...eye,y:grade+47},dir,10),10)
+})
+
+test('Mapped home, office and garage entrances fit the exported wall and face clear ground',()=>{
+  const plots=Object.entries(pilot.entries)
+  assert.equal(plots.length,22)
+  assert.equal(plots.flatMap(([,q])=>q).length,29)
+  assert.equal(plots.flatMap(([,q])=>q).filter(q=>q[2]===6).length,15)
+  for (const [key,entries] of plots) {
+    const [id]=key.split(',').map(Number)
+    const b=net.blocks.find(b=>b.id===id)
+    for (const [edge,cm,type] of entries) {
+      const a=b.pts[edge]
+      const q=b.profile.entrances.find(p=>p.edge===edge && p.type===type &&
+        Math.abs(Math.hypot(p.x-a.x,p.z-a.z)*100-cm)<.01)
+      assert.ok(q,key)
+      const {x,z,nx,nz}=q, y=elevation(x,z)
+      assert.ok(net.solid(x-.25*nx,z-.25*nz,y),key)
+      assert.ok(!net.solid(x+nx,z+nz,y),key)
+      assert.ok(!net.contact(x+nx,z+nz,.37,y),key)
+      for (const radius of [.37,.95]) assert.ok(net.contact(x+.2*nx,z+.2*nz,radius,y),key)
+    }
+  }
+  for (const id of [82681401,57872907]) {
+    const p=net.blocks.find(b=>b.id===id).profile
+    assert.ok(p.entrances.some(e=>e.type===0))
+    assert.ok(p.entrances.some(e=>e.type===2||e.type===3))
+  }
+})

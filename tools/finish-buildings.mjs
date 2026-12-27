@@ -189,7 +189,8 @@ export function finishBuildings(data) {
     const local = small && !profile.court && arabkir.estimates[id]
     const low = local && ['house', 'detached', 'semidetached_house', 'terrace',
       'garage', 'garages', 'kiosk', 'guardhouse', 'gazebo', 'service'].includes(profile.use)
-    if (local && (low || !profile.estimate)) profile.estimate = local
+    const wing = arabkir.wings[id]
+    if (local && (low || !profile.estimate || wing?.peak)) profile.estimate = local
     // Five upper tiers are visible above the shops on the two new Leo frontages.
     if (small && (id === 1010865547 || id === 1010866047)) profile.estimate = 6
     if (small && (id === 563571177 || id === 424279797)) profile.estimate = 1
@@ -292,6 +293,7 @@ export function finishBuildings(data) {
     const abovyanEnd = id === squareHospital && pts.length === 19
     const house = checked && houseAt.get(id)
     const actual =
+      wing?.peak ? +(wing.peak * 3.24 + 0.85).toFixed(2) :
       house?.roof?.sections ? Math.max(...house.roof.sections.map(s => s.h)) :
       // At 43 the street eave meets the dish just above the raised pipe.
       // Retain the mapped level count in the address data.
@@ -320,8 +322,7 @@ export function finishBuildings(data) {
       if (profile[key] !== tagged[key]) fields[key] = profile[key]
     }
     const detail = {}
-    const wing = arabkir.wings[id]
-    if (wing) detail.wing = wing
+    if (wing) detail.wing = { ring: wing.ring, floors: wing.floors }
     // Keep the ID once. The remaining attributes have a handful of shared
     // layouts. JSON also needs to distinguish absent fields from null.
     for (const [name, face] of Object.entries(fields)) {
@@ -335,11 +336,17 @@ export function finishBuildings(data) {
       delete fields[name]
     }
     if (Object.keys(fields).length) detail.profile = fields
-    if (entries) detail.entries = entries
+    const extra = arabkir.entries[siteKey]
+    if (extra) {
+      if (pts !== originalRing || extra.some(([edge]) => entries?.some(([k]) => edge === k)))
+        throw Error('Review surveyed entrances at ' + siteKey)
+      detail.entries = entries ? [...entries, ...extra].sort(([a], [b]) => a - b) : extra
+    } else if (entries) detail.entries = entries
     if (pts !== originalRing) detail.outline = pts
     if (pts[0] !== originalRing[0]) detail.plotOrigin = originalRing[0]
     if (yardRecord) detail.yard = yardRecord
-    if (innerCourtPlans[siteKey]) detail.courts = innerCourtPlans[siteKey]
+    const courts = innerCourtPlans[siteKey] ?? arabkir.courts[siteKey]
+    if (courts) detail.courts = courts
     const survey = roofObservation(id, c)
     if (survey) detail.roofSurvey = survey
     else if (earlierRoofs[siteKey]) detail.earlierRoof = earlierRoofs[siteKey]
