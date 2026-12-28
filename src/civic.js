@@ -373,7 +373,7 @@ export async function civicBuildings(build, pace) {
       build(frame(p.x, p.z, hotelWing.angle + angle), name, () => {
         const b = new Stone(stone, false, 0, local)
         draw(b.frame(0, 0))
-        if (b.pos.length) b.finish(name)
+        if (b.vertexCount) b.finish(name)
       }),
     )
   }
@@ -384,7 +384,7 @@ export async function civicBuildings(build, pace) {
       build(site, name, () => {
         const b = new Stone(stone, false, 0, local)
         plazaDraw(b.frame(0, 0), q)
-        if (b.pos.length) b.finish(name)
+        if (b.vertexCount) b.finish(name)
       }),
     )
   }
