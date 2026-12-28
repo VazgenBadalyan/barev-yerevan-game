@@ -259,9 +259,9 @@ test('Aram Khachatryan 3 keeps its open question and only the tower rises above 
 
 test('Mapped home, staircase, office and garage entrances fit the exported wall and face clear ground',()=>{
   const plots=Object.entries(pilot.entries)
-  assert.equal(plots.length,25)
-  assert.equal(plots.flatMap(([,q])=>q).length,34)
-  assert.equal(plots.flatMap(([,q])=>q).filter(q=>q[2]===6).length,15)
+  assert.equal(plots.length,28)
+  assert.equal(plots.flatMap(([,q])=>q).length,37)
+  assert.equal(plots.flatMap(([,q])=>q).filter(q=>q[2]===6).length,16)
   for (const [key,entries] of plots) {
     const [id]=key.split(',').map(Number)
     const b=net.blocks.find(b=>b.id===id)
@@ -282,6 +282,47 @@ test('Mapped home, staircase, office and garage entrances fit the exported wall 
     assert.ok(p.entrances.some(e=>e.type===0))
     assert.ok(p.entrances.some(e=>e.type===2||e.type===3))
   }
+})
+
+test('Cut street corners keep one fitted entrance, clear of the adjacent building and carriageway', () => {
+  for (const [id, type, sourceX, sourceZ, shift] of [
+    [1136634539, 1, -8687.48, 2149.29, 2.44],
+    [1136634542, 0, -8704.95, 2110.81, 4.03],
+    [1295604909, 6, -7871.71, 1008.59, 2.53],
+  ]) {
+    const { profile, pts } = net.blocks.find(b => b.id === id)
+    assert.equal(profile.entrances.length, 1)
+    const [door] = profile.entrances
+    const { edge, x, z, nx, nz } = door
+    assert.equal(door.type, type)
+    assert.equal(edge, profile.front)
+    assert.ok(door.front)
+    assert.ok(Math.abs(Math.hypot(x - sourceX, z - sourceZ) - shift) < .015)
+    const a = pts[edge], b = pts[(edge + 1) % pts.length]
+    const room = Math.min(Math.hypot(x - a.x, z - a.z), Math.hypot(x - b.x, z - b.z))
+    assert.ok(Math.abs(room - (type === 6 ? 1.19 : 1.30)) < .01)
+    for (const d of [.55, 1, 1.25, 1.5, 2]) {
+      const u = x + nx * d, v = z + nz * d
+      assert.ok(!net.contact(u, v, .4, elevation(u, v)))
+      if (type === 6) {
+        if (d >= 1) assert.ok(!net.contact(u, v, .95, elevation(u, v)))
+      } else if (d <= 1.25) {
+        // The southern approach reaches a junction. A farther centreline
+        // can have the closer kerb. Check the full landing against both.
+        for (const { a, dx, dz, street } of net.near(u, v)) {
+          const t = Math.max(0, Math.min(1, ((u - a.x) * dx + (v - a.z) * dz) / (dx * dx + dz * dz)))
+          assert.ok(Math.hypot(u - a.x - t * dx, v - a.z - t * dz) > street.w / 2 + .4)
+        }
+      }
+    }
+  }
+})
+
+test('The Adonts entrance node lies inside the two-storey footprint at street level', () => {
+  const b = net.blocks.find(b => b.id === 403402406)
+  assert.ok(!b.profile.entrances?.length)
+  const x = -5452.92, z = -187.57
+  assert.ok(net.solid(x + 1, z, elevation(x, z)))
 })
 
 test('Setback surveys position existing portals and three separate Kochar staircases', () => {

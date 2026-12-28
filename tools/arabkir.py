@@ -371,6 +371,48 @@ def setback_entries(key,ring,sign,source,types,walls):
         entries.append(entry)
     return entries
 
+# Two original street walls end before their entrance node after the road
+# cut. Move the threshold just inside the surviving end. The closed garage
+# has a new angled face only wide enough for the leaves when centred.
+CUT_FRONTS = {
+    1136634539: (10595627590, 'main', 1),  # Barbyus, end of the wall
+    1136634542: (10908711410, 'yes', 6),   # Barbyus, start of the wall
+    1295604909: (12005712989, 'garage', 2),  # Aram Khachatryan
+}
+
+def fit_cut_front(key,ring,profile,source,types,walls):
+    node,kind,edge=CUT_FRONTS[key]
+    i=source['nodes'].index(node)
+    x,z=source['ring'][i]
+    (a,b),(u,v)=ring[edge],ring[(edge+1)%len(ring)]
+    length=math.hypot(u-a,v-b)
+    dx,dz=(u-a)/length,(v-b)/length
+    along=dx*(x-a)+dz*(z-b)
+    setback=dx*(z-b)-dz*(x-a)
+    if types[node]!=kind or profile[6]!=edge or profile[8]!=1 or profile[9]:
+        raise ValueError(f'Review primary entrance {node}')
+    if kind=='garage':
+        if not (2.35<length<2.4 and abs(along-length/2)<.2 and 2.5<setback<2.55):
+            raise ValueError(f'Review garage frontage at {node}')
+        # The existing single bay already has a fitted gate and wicket.
+        entry=[edge,round(length*50),6,'front']
+    else:
+        before=source['ring'][i-1 if i else -2]
+        after=source['ring'][i+1]
+        span=math.dist(before,after)
+        parallel=abs(dx*(after[0]-before[0])+dz*(after[1]-before[1]))/span
+        overrun=max(-along,along-length)
+        if parallel<.999 or abs(setback)>.06 or not 1.1<overrun<2.75 or length<6:
+            raise ValueError(f'Review clipped corner at {node}')
+        # Leave the corner gas meter, canopy and step clear of one another.
+        cm=130 if along<0 else round(length*100)-130
+        entry=[edge,cm,1 if kind=='main' else 0,'front']
+    centre=entry[1]/100
+    approach=sh.LineString([(a+dx*centre-dz*d,b+dz*centre+dx*d) for d in (.55,2)])
+    if len(walls.query(approach,predicate='dwithin',distance=.4)):
+        raise ValueError(f'Obstructed approach at entrance {node}')
+    return entry
+
 def extra_entries(rows,types,raw):
     # The original city survey handles yes/main/staircase/shop/service/
     # secondary. These additional tags occur on actual perimeter nodes.
@@ -379,15 +421,18 @@ def extra_entries(rows,types,raw):
     candidates={}
     for key,r in rows.items():
         for node,xy_node in zip(r['nodes'][:-1],r['ring'][:-1],strict=True):
+            if key in CUT_FRONTS and node==CUT_FRONTS[key][0]:continue
             if types.get(node) in kinds:
                 candidates.setdefault(key,[]).append((*xy_node,kinds[types[node]]))
     walls=sh.STRtree([sh.Polygon(coordinates(c)).buffer(0) for _,_,c in raw['blocks']])
     observed={}
     for i,(key,_,c) in enumerate(raw['blocks']):
-        if key not in candidates and key not in SHIFTED_DOORS:continue
+        if key not in candidates and key not in SHIFTED_DOORS and key not in CUT_FRONTS:continue
         ring=coordinates(c)
         sign=raw['profiles'][i][8]
         entries=setback_entries(key,ring,sign,rows[key],types,walls) if key in SHIFTED_DOORS else []
+        if key in CUT_FRONTS:
+            entries.append(fit_cut_front(key,ring,raw['profiles'][i],rows[key],types,walls))
         for x,z,kind in candidates.get(key,[]):
             options=[]
             clearance=1.15 if kind==6 else .76
@@ -730,6 +775,10 @@ def audit(folder,rows,excluded,data,port,check_views):
         if tags.get('building:levels') and not r['levels']:notes.append('invalid floor tag')
         marked=bool(entrances.intersection(r['nodes']))
         door=any(p['entrance'] for p in parts)
+        if key in CUT_FRONTS:
+            if not marked or not door:problems.append(f'Missing fitted entrance at {key}')
+            notes.append('approximate entrance on surviving frontage after road clearance')
+        if key==403402406:notes.append('entrance node inside the two-storey footprint 403402409')
         if marked and not door:notes.append('mapped entrance needs a clear wall and approach')
         roof=next((p['roof'] for p in parts if p['roof']),tags.get('roof:shape',''))
         facade='custom' if model in ('Yeraz','kerb site') else 'owner' if model=='alias' else 'unverified'
@@ -862,7 +911,7 @@ The last large building with partial wing evidence still needs a floor check. At
 
 {placed} of {mapped} buildings with mapped entrances have an entrance in the game. A match here means that at least one entrance is represented. The [exceptions](exceptions.csv) flag {mapped-placed} without a safe match. A garage door is exterior detail and stays closed.
 
-Road clearance moved five entrances back with the walls at Komitas 24, Hrachya Kochar 7 and Sose 2. The door at Komitas and the staircase at Sose keep their own façade designs. On Barbyus Street two entrances lost their wall or its corner. A garage on Aram Khachatryan Street lost its frontage, and the opening on Adonts faces another building. These four remain unplaced.
+Road clearance moved five entrances back with the walls at Komitas 24, Hrachya Kochar 7 and Sose 2. The door at Komitas and the staircase at Sose keep their own façade designs. Three more positions are approximate. Two doors near Barbyus Street sit 1.30 m inside the surviving ends of their original walls. The closed garage near Aram Khachatryan Street uses the centre of the remaining front. The node on Adonts lies inside the adjacent two-storey footprint, so there is no exterior door there.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 
