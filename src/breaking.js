@@ -80,6 +80,25 @@ export const all = () => [...tiles.values()].flat()
 // The tree that stands or stood there.
 export const treeAt = (x, z) => cells.get(cell(x, z))?.find(({ q, rule }) => rule.what === 'tree' && hypot(q.x - x, q.z - z) < 0.6)?.q
 
+// The nearest standing thing of this kind within r metres (up to one and a half), and what
+// takes it away for a while: it comes back like everything that fell.
+export function closest(kind, x, z, r, y) {
+  let best = null
+  for (const e of cells.get(cell(x, z)) ?? []) {
+    const far = hypot(e.q.x - x, e.q.z - z)
+    if (e.q.kind !== kind || e.q.down || far >= r || abs(e.q.y - y) > 1) continue
+    best = e
+    r = far
+  }
+  return best
+}
+export function borrow(e) {
+  e.q.down = { body: lies(e), time: 9, still: 0, lane: false, gone: true }
+  lying.push(e)
+  drawn.mark++
+  touched.add(e.q)
+}
+
 const without = (list, e) => {
   const i = list.indexOf(e)
   if (i >= 0) list.splice(i, 1)
