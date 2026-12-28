@@ -20,7 +20,7 @@ import * as kievyan from '../src/living/streets/isakovkievyan.js'
 import * as vines from '../src/living/streets/hillsvines.js'
 import { Pen } from '../src/living/pen.js'
 import { elevation } from '../src/elevation.js'
-import { clear, firm, plant, postAt, trunk } from '../src/posts.js'
+import { clear, firm, plant, postAt, stems, trunk } from '../src/posts.js'
 
 const m = await roads()
 
@@ -196,8 +196,8 @@ test('trunks and posts stop the player, but not on roads, paths and before doors
   const list = rows.map(([x, z, h]) => [x, z, trunk(0, h)])
   assert.ok(list.length > 10 && list.every((q) => q[2] > 0.05 && q[2] < 0.45))
   const [x, z, r] = list[0]
-  assert.equal(firm([[x, z, r]], { net, items, entries: [] }).length, 1)
-  assert.equal(firm([[x, z, r]], { net, items, entries: [{ x: x + 1.5, z, nx: 1, nz: 0 }] }).length, 0, 'before a door')
+  assert.deepEqual(firm([[x, z, r, 'tree']], { net, items, entries: [] }), [[x, z, r, 'tree', false]])
+  assert.deepEqual(firm([[x, z, r]], { net, items, entries: [{ x: x + 1.5, z, nx: 1, nz: 0 }] }), [[x, z, r, undefined, true]], 'before a door only cars')
   const { edge } = net.nearest(x, z)
   assert.equal(firm([[(edge.a.x + edge.b.x) / 2, (edge.a.z + edge.b.z) / 2, 0.2]], { net, items, entries: [] }).length, 0, 'on the road')
   plant('test', [[x, z, r, 50]])
@@ -205,8 +205,22 @@ test('trunks and posts stop the player, but not on roads, paths and before doors
   const push = postAt(x + r + 0.1, z, 0.24, 50)
   assert.ok(push.x > 0.1 && Math.abs(push.z) < 1e-6)
   assert.equal(postAt(x, z, 0.24, 60), null, 'on a bridge above')
+  const tree = {}
+  plant('test', [[x, z, r, 50, tree, true]])
+  assert.equal(postAt(x, z, 0.24, 50), null, 'open for people')
+  assert.ok(postAt(x, z, 0.24, 50, true), 'but not for a car')
+  tree.down = {}
+  assert.equal(postAt(x, z, 0.24, 50, true), null, 'knocked over')
   clear('test')
   assert.equal(postAt(x, z, 0.24, 50), null)
+})
+
+test('a lamp is solid where it stands, not where its light falls', () => {
+  const post = { x: 10, z: 20 },
+    [tree, lamp, mast] = stems([[1, 2, 8, 0]], [{ x: 10.9, z: 22.3, post }, { x: 5, z: 6 }])
+  assert.deepEqual(lamp, [10, 20, 0.12, post])
+  assert.deepEqual(mast.slice(0, 3), [5, 6, 0.12])
+  assert.equal(tree[2], trunk(0, 8))
 })
 
 test('no tree and no bush on the slabs of an old lane or on a drive', () => {

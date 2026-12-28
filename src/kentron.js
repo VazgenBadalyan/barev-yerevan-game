@@ -59,7 +59,7 @@ import { fallenLeaves } from './fallenLeaves.js'
 import { pigeons } from './pigeons.js'
 import { litterBins } from './litterBins.js'
 import { breeze } from './wind.js'
-import { clear as clearPosts, firm, plant, trunk } from './posts.js'
+import { clear as clearPosts, firm, plant, stems } from './posts.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
 import { courtPavers } from './abovyanCourt.js'
@@ -1865,14 +1865,12 @@ function treesAndLights(i, j, group, poles) {
   boxes(group, lamps)
   const wires = tileWires(items, posts, owns, (x, z) => openSite(x, z) && !swept(x, z))
   const heads = lampHeads(lamps, elevation).concat(lightHeads(posts), poles.flatMap((p) => p.bright ?? []))
-  for (const p of poles) if (p.post) Object.assign(p, poolOf(p.post))
   // What the player cannot walk or drive through.
   const masts = streets.signals.arms.filter((a) => owns(a.x, a.z)).flatMap((a) => mastOf(a) ?? [])
-  const solid = [
-    ...treesHere.map(([x, z, h, kind]) => [x, z, trunk(kind, h)]),
-    ...poles.concat(masts, walkPosts(owns)).map(({ x, z }) => [x, z, 0.12]),
-  ]
-  plant(i * 2000 + j, firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r]) => [x, z, r, elevation(x, z)]))
+  const solid = stems(treesHere, poles.concat(masts, walkPosts(owns)))
+  plant(i * 2000 + j, firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r, what, cars]) => [x, z, r, elevation(x, z), what, cars]))
+  // From here on a pole stands for its pool of light, which lies below the lamp.
+  for (const p of poles) if (p.post) Object.assign(p, poolOf(p.post))
   for (const b of items) if (b.curb?.lit) {
     const { x, z } = b.curb.site.origin
     if (owns(x,z)) {

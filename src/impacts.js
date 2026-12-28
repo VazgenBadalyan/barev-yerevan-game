@@ -452,7 +452,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
 
   // postAt() tells how deep a circle is in a trunk. slideAlong() wants what is left of it.
   function trunkAt(x, z, y) {
-    const post = postAt(x, z, radius, y)
+    const post = postAt(x, z, radius, y, true)
     if (!post) return null
     const deep = Math.hypot(post.x, post.z),
       k = Math.max(0.001, radius - deep) / deep
@@ -558,7 +558,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
             into(streets.contact(X, Z, radius, Y, true)) ||
             into(!free && carWall(X, Z, radius, Y, ox, oz)) ||
             normal ||
-            into(postAt(X, Z, radius, Y))
+            into(postAt(X, Z, radius, Y, true))
         } else
           for (const o of obstacles) {
             if (o.down || !near(X, Z, o, radius) || !overlapsHeight(o, Y)) continue
