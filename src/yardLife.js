@@ -27,6 +27,7 @@ function yardMaterial() {
   const sheets = { value: yardSheets() },
     reach = { value: new T.Vector2(90, 45) }
   material.userData.reach = reach.value
+  material.userData.cut = true // see firstSight.js
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { yardSheets: sheets, winter, night: evening, wind, reach })
     s.vertexShader =

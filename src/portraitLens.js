@@ -7,7 +7,7 @@ import { screenLike, softStreet } from './finish.js'
 // has prepared every material a second time. See softStreetGLSL in finish.js.
 export function portraitLens() {
   if (finish) {
-    opening.whole().then(finish.ready)
+    opening.greeted().then(finish.ready).catch(() => {})
     return () => {
       finish.focus = true
       try {
@@ -22,8 +22,17 @@ export function portraitLens() {
     view = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
     target = screenLike(renderer),
     plane = softStreet(target.texture, target.depthTexture, 0.45)
-  opening.whole().then(() => renderer.compile(plane, view))
+  const program = () => renderer.properties.get(plane.material).currentProgram
+  const ask = () => program() || renderer.getContext().isContextLost() || renderer.compile(plane, view)
+  opening.greeted().then(ask).catch(() => {})
+  // So long, and it is drawn whether it says that it is ready or not.
+  const enough = 60000
+  let since = 0
   return () => {
+    ask()
+    since ||= performance.now()
+    // Until then a talk is drawn like the street, instead of stopping the page.
+    if (!program()?.isReady() && performance.now() - since < enough) return renderer.render(scene, camera)
     renderer.getDrawingBufferSize(size)
     target.setSize(size.x, size.y)
     plane.material.uniforms.dot1.value.set(1 / size.x, 1 / size.y)

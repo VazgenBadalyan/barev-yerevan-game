@@ -132,7 +132,8 @@ resize()
 export const shelf = new Shelf()
 let pictures = 0
 export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
-if (finish) opening.needs(finish.prepare)
+if (finish) opening.needs(finish.prepare, finish.trust)
+opening.needs((view) => unseen.prepare(renderer, view), () => unseen.trust())
 for (const name of ['render', 'compile', 'initTexture']) {
   const plain = renderer[name]
   const draw = (...q) => plain.apply(renderer, q)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { BackSide, BoxGeometry, DirectionalLight, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Texture } from 'three'
+import { BackSide, BoxGeometry, DirectionalLight, DoubleSide, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Texture } from 'three'
 import { phoneScenery, reflectedScenery } from '../src/phoneScenery.js'
 import { openingView } from '../src/opening.js'
 import { soon } from '../src/finer.js'
@@ -301,8 +301,8 @@ test('A phone clears up before the pictures of the first view are sent, and goes
 })
 
 // A graphics chip that knows which things show, and how far the program of each is.
-function chip({ hidden = [], tiny = [] } = {}) {
-  const q = stage()
+function chip({ hidden = [], tiny = [], tidy = null } = {}) {
+  const q = stage(), canvas = (q.renderer.domElement = new EventTarget())
   const { renderer, scene, camera } = q, programs = q.programs, by = new Map(), drawn = []
   const wants = (m) => by.get(m) ?? (by.set(m, { ready: false, isReady() { return this.ready } }), programs.push(by.get(m)), by.get(m))
   const own = (thing) => (Object.hasOwn(thing, 'material') && Object.getPrototypeOf(thing) instanceof Mesh ? Object.getPrototypeOf(thing) : thing)
@@ -329,7 +329,7 @@ function chip({ hidden = [], tiny = [] } = {}) {
       thing.onAfterRender()
     }
   }
-  const opening = openingView(renderer, scene, () => q.now())
+  const opening = openingView(renderer, scene, () => q.now(), tidy)
   const add = (name, x, z) => {
     const thing = Object.assign(wall(x, z, 2), { name })
     scene.add(thing)
@@ -346,7 +346,7 @@ function chip({ hidden = [], tiny = [] } = {}) {
   for (const m of programs) m.isReady = () => true
   // Nothing here leaves out what stands beyond the view, as the renderer does.
   scene.remove(scene.children.find((x) => x.position.z === 5000))
-  return { ...q, opening, add, picture, ready, wait, wants, asked: (x) => by.has(x.material) }
+  return { ...q, opening, add, picture, ready, wait, wants, canvas, properties, asked: (x) => by.has(x.material) }
 }
 
 test('The city opens with what shows, and what stands behind a house follows without a stop', () => {
@@ -471,4 +471,135 @@ test('When nobody can tell what shows, everything ahead is waited for', () => {
     console.warn = warn
   }
   assert.equal(q.asked(yard), true)
+})
+
+test('Whoever was on the mountain first still gets into the city, with everything prepared', () => {
+  const q = chip()
+  // The mountain is drawn for three minutes.
+  q.opening.drew()
+  q.tick(180000)
+  q.opening.fill(q.camera)
+  assert.equal(q.opening.ready, false)
+  let greeted = false
+  q.opening.greeted().then(() => (greeted = true))
+  q.ready(q.seen)
+  assert.equal(q.opening.hold(q.camera), true, 'the city is prepared like any other first picture')
+  q.wait()
+  assert.equal(q.opening.ready, true)
+  q.opening.hold(q.camera)
+  q.opening.drew()
+  q.opening.fill(q.camera)
+  q.add('late', 0, -10)
+  assert.deepEqual(q.picture(), [], 'and what turns up now does not stop the page')
+  return Promise.resolve().then(() => assert.equal(greeted, true))
+})
+
+test('A surface that single things and many copies share is asked about for each of them', () => {
+  const q = chip({ hidden: ['copies'] }), house = q.add('house', 0, -20)
+  const own = new Map(), programs = q.programs
+  // As in the library: another program for copies, and only the last one is known.
+  q.renderer.compile = (things) => things.traverse((x) => {
+    const key = x.material.uuid + !!x.isInstancedMesh, p = q.renderer.properties.get(x.material)
+    if (!own.has(key)) programs.push((own.set(key, { ready: !x.isInstancedMesh, isReady() { return this.ready } }), own.get(key)))
+    Object.assign(p, { currentProgram: own.get(key), instancing: !!x.isInstancedMesh })
+  })
+  const copies = Object.assign(new InstancedMesh(new BoxGeometry(2, 2, 2), house.material, 1), { name: 'copies' })
+  copies.position.set(0, 0, -40)
+  q.scene.add(copies)
+  q.opening.hold(q.camera)
+  q.wait()
+  q.opening.hold(q.camera)
+  assert.deepEqual(q.picture(), ['house'])
+  q.opening.drew()
+  for (let i = 0; i < 3; i++) q.opening.fill(q.camera)
+  assert.equal(own.size, 3, 'the copies are asked for')
+  assert.deepEqual(q.picture(), ['house'], 'and the house stays where it is')
+  own.get(house.material.uuid + true).ready = true
+  for (let i = 0; i < 3; i++) q.opening.fill(q.camera)
+  assert.deepEqual(q.picture(), ['house', 'copies'])
+  // The other way round: a new single thing with a surface that only copies had so far.
+  const other = Object.assign(new InstancedMesh(new BoxGeometry(2, 2, 2), new MeshBasicMaterial(), 1), { name: 'other copies' })
+  q.scene.add(other)
+  q.picture()
+  for (let i = 0; i < 2; i++) q.opening.fill(q.camera)
+  own.get(other.material.uuid + true).ready = true
+  for (let i = 0; i < 3; i++) q.opening.fill(q.camera)
+  const single = q.add('single', 0, -12)
+  single.material = other.material
+  assert.deepEqual(q.picture(), ['house', 'copies', 'other copies'], 'it has no program yet')
+})
+
+test('In a browser that never says when a program is ready the whole city is drawn', () => {
+  const q = chip(), told = []
+  q.add('house', 0, -20)
+  q.opening.needs(() => [], () => told.push('no waiting'))
+  for (const one of q.programs) one.isReady = () => false
+  q.opening.hold(q.camera)
+  q.wait()
+  q.tick(26000)
+  assert.equal(q.opening.waiting, false)
+  assert.deepEqual(q.picture(), ['house'])
+  assert.deepEqual(told, ['no waiting'])
+})
+
+test('When the graphics come back the city comes back at once', () => {
+  const q = chip({ hidden: ['yard'] }), house = q.add('house', 0, -20)
+  q.add('yard', 0, -40)
+  q.ready(q.seen, house)
+  q.opening.hold(q.camera)
+  q.wait()
+  q.opening.drew()
+  assert.deepEqual(q.picture(), ['house'])
+  q.properties.clear()
+  q.canvas.dispatchEvent(new Event('webglcontextrestored'))
+  assert.deepEqual(q.picture(), ['house', 'yard'])
+  let whole = false
+  q.opening.whole().then(() => (whole = true))
+  q.opening.fill(q.camera)
+  return Promise.resolve().then(() => assert.equal(whole, true))
+})
+
+test('A pigeon that is late does not keep the grass out of the first picture', () => {
+  const q = chip({ tiny: ['pigeon'] })
+  q.add('pigeon', 3, -20)
+  q.ready(q.seen)
+  q.opening.hold(q.camera)
+  q.wait()
+  q.tick(9000)
+  assert.equal(q.opening.waiting, false)
+  const grass = q.add('grass', 0, -10)
+  assert.equal(q.opening.hold(q.camera), true, 'one more look')
+  q.wait()
+  assert.equal(q.opening.waiting, true)
+  q.ready(grass)
+  q.wait()
+  assert.equal(q.opening.waiting, false)
+  assert.equal(q.opening.hold(q.camera), false)
+  assert.deepEqual(q.picture(), ['grass'])
+})
+
+test('The programs are asked for while a phone clears up, and only the pictures wait', async () => {
+  let done = null
+  const q = chip({ tidy: () => new Promise((ok) => (done = ok)) }), house = q.add('house', 0, -20)
+  q.ready(q.seen, house)
+  q.opening.hold(q.camera)
+  q.wait()
+  assert.equal(q.asked(house), true)
+  assert.equal(q.opening.waiting, true)
+  assert.deepEqual(q.sent, [])
+  done()
+  await new Promise((ok) => setTimeout(ok))
+  q.wait()
+  assert.equal(q.opening.waiting, false)
+  assert.ok(q.sent.includes(q.map))
+})
+
+test('A box that asks what shows is never left out', () => {
+  const q = chip()
+  q.ready(q.seen)
+  q.opening.hold(q.camera)
+  q.wait()
+  q.opening.drew()
+  q.add('question', 0, -10).asks = true
+  assert.deepEqual(q.picture(), ['question'])
 })

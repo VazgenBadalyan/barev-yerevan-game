@@ -87,6 +87,26 @@ export class OutOfSight {
     this.boxes.visible = false
     scene.add(this.boxes)
     this.pool = []
+    this.trusted = false
+    this.ready = null // the program of the boxes, once it is there
+  }
+  // Asks for the program of the boxes, and gives it back. A box that is not drawn would
+  // say that a house in plain sight does not show.
+  prepare(renderer, camera = this.camera) {
+    const before = renderer.info.programs.length
+    renderer.compile(new Mesh(this.cube, this.ghost), camera, this.scene)
+    return renderer.info.programs.slice(before)
+  }
+  // Nobody can tell when a program is ready, so there is no point in waiting.
+  trust() {
+    this.trusted = true
+  }
+  prepared(renderer) {
+    if (this.trusted || !renderer.properties) return true
+    const program = renderer.properties.get(this.ghost).currentProgram
+    if (!program) this.prepare(renderer)
+    else if (program === this.ready || program.isReady()) this.ready = program
+    return !!program && program === this.ready
   }
   watch(mesh) {
     // Figures choose how detailed they are right before they are drawn.
@@ -111,6 +131,7 @@ export class OutOfSight {
     if (!gl.createQuery || gl.isContextLost()) return
     if (!this.gl) renderer.domElement.addEventListener('webglcontextrestored', () => this.forget())
     this.gl = gl
+    if (!this.prepared(renderer)) return
     const now = ++this.picture, e = camera.matrixWorld.elements
     const step = Math.hypot(this.eye.x - e[12], this.eye.y - e[13], this.eye.z - e[14])
     this.eye.set(e[12], e[13], e[14])
@@ -168,6 +189,7 @@ export class OutOfSight {
   }
   box() {
     const box = new Mesh(this.cube, this.ghost)
+    box.asks = true // see opening.js
     box.matrixAutoUpdate = box.matrixWorldAutoUpdate = false
     // After everything solid.
     box.renderOrder = 1000

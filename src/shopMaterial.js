@@ -13,6 +13,7 @@ import { breeze } from './wind.js'
 
 export function shopMaterial(letters) {
   const material = std(0xffffff, { vertexColors: true, side: T.DoubleSide, roughness: 0.75 })
+  material.userData.cut = true // see firstSight.js
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       dusk: evening,

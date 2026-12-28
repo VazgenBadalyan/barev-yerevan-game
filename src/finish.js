@@ -219,7 +219,8 @@ export function finishing(renderer, dusk) {
   // once that looks as if the light in every step and doorway was switched, so it fades.
   let strength = null,
     before = 0,
-    coming = []
+    coming = [],
+    trusted = false
   function faded(deep) {
     const now = performance.now(),
       step = Math.min(0.1, (now - before) / 1000) / 2.4
@@ -230,7 +231,18 @@ export function finishing(renderer, dusk) {
   return {
     // A conversation: with the street behind it out of focus.
     focus: false,
-    ready: () => renderer.compile(blurred, view),
+    // Asks for the soft street early, and says whether it is there. Until then a talk is
+    // drawn like the street, instead of stopping the page.
+    ready() {
+      const program = () => renderer.properties.get(blurred.material).currentProgram
+      if (!program() && !gl.isContextLost()) renderer.compile(blurred, view)
+      return !!program() && (trusted || program().isReady())
+    },
+    // Nobody can tell when a program is ready, so there is no point in waiting.
+    trust() {
+      trusted = true
+      coming = []
+    },
     // Asks for the programs of the last step, and gives them back. Their loops take some
     // computers seconds. If the city has to open without them, it is drawn plainly.
     prepare() {
@@ -241,7 +253,9 @@ export function finishing(renderer, dusk) {
         renderer.compile(step, view)
       }
       renderer.setRenderTarget(target)
-      return (coming = renderer.info.programs.slice(before))
+      const asked = renderer.info.programs.slice(before)
+      if (!trusted) coming = asked
+      return asked
     },
     // Rooms that draw in several steps or only a part of the screen do it themselves.
     wanted: (camera) => !(coming.length && (coming = coming.filter((q) => !q.isReady())).length) && camera.isPerspectiveCamera && renderer.getRenderTarget() === null && renderer.autoClear && !renderer.getScissorTest(),
@@ -275,7 +289,7 @@ export function finishing(renderer, dusk) {
         draw(even, view)
         renderer.setRenderTarget(null)
       }
-      if (this.focus) {
+      if (this.focus && this.ready()) {
         sharp.setSize(size.x, size.y)
         renderer.setRenderTarget(sharp)
         draw(last, view)

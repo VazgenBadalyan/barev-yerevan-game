@@ -64,6 +64,7 @@ export function groundMaterial(map, { x, z, span, designed, metro }) {
     frame.needsUpdate = true
   }
   m.userData.street = { uniforms, metro, lay }
+  m.userData.cut = holes(metro) // see firstSight.js
   m.customProgramCacheKey = () => 'ground' + metro
   m.onBeforeCompile = (s) => dressGround(s, uniforms, metro, false)
   return m
@@ -166,6 +167,7 @@ export function kerbMaterial(ground) {
   const m = std(0xffffff, { roughness: 0.9 })
   // A tile gets a sharper picture when the player comes near.
   const own = { ...uniforms, streetMap: { get value() { return ground.map } } }
+  m.userData.cut = holes(metro)
   m.customProgramCacheKey = () => 'kerb' + metro
   m.onBeforeCompile = (s) => dressGround(s, own, metro, true)
   return m

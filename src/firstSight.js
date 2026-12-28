@@ -1,4 +1,4 @@
-import { BackSide, BufferGeometry, DoubleSide, FrontSide, InstancedMesh, Mesh, Scene, ShaderMaterial, WebGLRenderTarget } from 'three'
+import { BackSide, BufferGeometry, Camera, DoubleSide, FrontSide, InstancedMesh, Mesh, Scene, ShaderMaterial, WebGLRenderTarget } from 'three'
 
 // Most of what lies ahead when the city opens stands behind the first row of houses.
 // Every kind of surface needs a graphics program, and some computers take half a second
@@ -21,6 +21,16 @@ const vertexShader = `void main() {
 }`
 const fragmentShader = 'void main() { gl_FragColor = vec4(1.); }'
 export const plain = (more) => new ShaderMaterial({ name: 'Plain shape', vertexShader, fragmentShader, colorWrite: false, ...more })
+// The ground has openings, for the metro and the shops below the avenue, and one looks
+// into them. userData.cut is the piece of its shader that leaves them open. A surface that
+// cuts itself out in another way says "true" there, and then it hides nothing.
+const cutOf = (q) => surfaces(q).map((m) => m.userData?.cut).find(Boolean)
+const withHoles = (cut, more) =>
+  plain({
+    ...more,
+    vertexShader: 'varying vec2 streetUV;\n' + vertexShader.replace(/}$/, '  streetUV = (modelMatrix * at).xz;\n}'),
+    fragmentShader: 'varying vec2 streetUV;\nvoid main() {' + cut + 'gl_FragColor = vec4(1.); }',
+  })
 
 const surfaces = (q) => [q.material].flat()
 // Shapes that this can draw where they really stand.
@@ -28,7 +38,7 @@ export const drawable = (q) => q.isMesh && !q.isSkinnedMesh && !q.isBatchedMesh 
 // Small programs, and whatever says itself where it is, are not worth a question.
 export const worthAsking = (q) => drawable(q) && !surfaces(q).some((m) => m.isShaderMaterial || !m.depthTest)
 // Nobody sees through these.
-export const solid = (q) => surfaces(q).every((m) => !m.transparent && !m.alphaTest && !m.alphaHash && !m.alphaToCoverage && !m.alphaMap && !(m.transmission > 0) && m.depthWrite)
+export const solid = (q) => surfaces(q).every((m) => !m.transparent && !m.alphaTest && !m.alphaHash && !m.alphaToCoverage && !m.alphaMap && !(m.transmission > 0) && m.depthWrite && m.userData?.cut !== true)
 const side = (q) => {
   const sides = surfaces(q).map((m) => m.side)
   return sides.every((s) => s === sides[0]) ? sides[0] : DoubleSide
@@ -36,10 +46,17 @@ const side = (q) => {
 
 export function firstSight(renderer, now = () => performance.now()) {
   // The side is part of the program, so there is one paper for each.
-  const papers = (more) => Object.fromEntries([FrontSide, BackSide, DoubleSide].map((s) => [s, plain({ side: s, forceSinglePass: true, ...more })]))
+  const papers = (more, cut) => Object.fromEntries([FrontSide, BackSide, DoubleSide].map((s) => [s, (cut ? withHoles.bind(null, cut) : plain)({ side: s, forceSinglePass: true, ...more })]))
   const walls = papers({}),
     // A little nearer than it is. Paint lies on the road, and it shows.
     asked = papers({ depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
+  const open = new Map()
+  const wall = (q) => {
+    const cut = cutOf(q)
+    if (!cut) return walls
+    if (!open.has(cut)) open.set(cut, papers({}, cut))
+    return open.get(cut)
+  }
   const stage = new Scene(),
     gl = renderer.getContext?.()
   stage.matrixWorldAutoUpdate = false
@@ -73,6 +90,23 @@ export function firstSight(renderer, now = () => performance.now()) {
     },
     // One of each kind that it draws with, to have their programs made early.
     samples: () => [FrontSide, DoubleSide].flatMap((s) => [new Mesh(new BufferGeometry(), walls[s]), new InstancedMesh(new BufferGeometry(), walls[s], 1)]),
+    // Asks for the programs of whatever has openings among these things, and gives them back.
+    prepare(all) {
+      const target = renderer.getRenderTarget(),
+        before = renderer.info.programs.length
+      const kinds = new Map(all.filter((q) => solid(q) && cutOf(q)).map((q) => [cutOf(q) + side(q) + !!q.isInstancedMesh, like(q, wall(q))]))
+      if (!kinds.size) return []
+      sheet ??= new WebGLRenderTarget(1, 1)
+      renderer.setRenderTarget(sheet)
+      try {
+        renderer.compile({ traverse: (use) => kinds.forEach(use), traverseVisible() {} }, new Camera(), stage)
+      } finally {
+        renderer.setRenderTarget(target)
+        sheet.dispose()
+        sheet = null
+      }
+      return renderer.info.programs.slice(before)
+    },
     // Which of these things show from there, with "all" around them, and which of those
     // are large. Works for "share" milliseconds at a time. sent hears of every shape
     // that has reached the graphics chip on the way.
@@ -103,7 +137,7 @@ export function firstSight(renderer, now = () => performance.now()) {
           renderer.setRenderTarget(sheet)
           renderer.clear()
           renderer.setRenderTarget(target)
-          for (const [list, use] of [[all.filter(solid), (q) => like(q, walls)], [things, (q) => ask(q, found)]])
+          for (const [list, use] of [[all.filter(solid), (q) => like(q, wall(q))], [things, (q) => ask(q, found)]])
             for (let i = 0; i < list.length; i += 8) {
               const some = list.slice(i, i + 8)
               draw(some.map(use), camera)
