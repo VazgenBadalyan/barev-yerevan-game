@@ -84,6 +84,9 @@ POINTS = {558534706: ('Գրիբոյեդով փողոց', '1/1', 5, 10284330817)}
 # Retain suffixes. In particular Mamikonyants 49/1 is a different tower.
 KOCHAR='Հրաչյա Քոչար փողոց'
 STREET_CHECKS = {
+    82669130: (KOCHAR,'14/1',5,
+        'https://www.list.am/item/16584255',
+        'https://www.list.am/item/995299372'),
     82669095: (KOCHAR,'14/2',5,
         'https://www.senyak.am/vardzov-5-senyakanoc-bnakaran-arabkirum--sv8',
         'https://wse.am/en/kupit/3-komn-arabkir-grachya-kochara-14-2-15202'),
@@ -100,7 +103,6 @@ STREET_CHECKS = {
 # Keep single-source corrections provisional, even when another listing
 # appears to advertise the same apartment. Never propagate to neighbours.
 SINGLE_UNITS = {
-    82669130: (KOCHAR,'14/1',5,'https://www.list.am/item/16584255'),
     82669109: (KOCHAR,'14/3',5,'https://www.list.am/en/item/21670374'),
 }
 CHECKED = {
@@ -211,6 +213,9 @@ def nearby(rows):
         if not levels:raise ValueError(f'No local examples for {k}')
         r['estimate']=max(1,round(statistics.median(levels)))
         if kind in {'garage','garages','kiosk','service','guardhouse','gazebo'}:r['estimate']=1
+        # Both source doors on this small unclassified block are garages.
+        # Preserve the one-storey silhouette of the paired bays on main.
+        if k==1296646242:r['estimate']=1
         # Keep the untagged remainder provisional at the adjoining eaves.
         if k==KHACHATRYAN:r['estimate']=min(PARTIAL.values())
         if k in SINGLE_UNITS:r['estimate']=SINGLE_UNITS[k][2]
@@ -381,11 +386,20 @@ def setback_entries(key,ring,sign,source,types,walls):
         if (types[node]!=kind or min(sides)>-.8 or max(sides)<.8 or
                 not .55<setback<2.4 or min(along,length-along)<.8):
             raise ValueError(f'Review setback at entrance {node}')
+        # The two closest existing glass doors at Komitas 48A already
+        # belong to shop windows. Register their actual centres. A new
+        # doorway on the raw projection would erase the shops and signs.
+        if key==56995024:
+            measured,door={7816845129:(9.02,10.33),7816845128:(22.36,23.46)}[node]
+            if abs(along-measured)>.01 or abs(length-101.378)>.01:
+                raise ValueError(f'Recheck shop bays at {node}')
+            along=door
         approach=sh.LineString([(a+dx*along-dz*sign*d,b+dz*along+dx*sign*d) for d in (.55,1.6)])
         if len(walls.query(approach,predicate='dwithin',distance=.4)):
             raise ValueError(f'Obstructed approach at entrance {node}')
         entry=[edge,round(along*100),2 if kind=='staircase' else 0]
         # Keep the existing front door design and its address plates.
+        if key==56995024:entry.append('shop')
         if key in (49774743,117953326):entry.append('front')
         entries.append(entry)
     return entries
@@ -436,7 +450,7 @@ def fit_cut_front(key,ring,profile,source,types,walls):
         # Leave the corner gas meter, canopy and step clear of one another.
         cm=130 if along<0 else round(length*100)-130
         entry=[edge,cm,{'yes':0,'main':1,'staircase':2}[kind]]
-        if key in (1136634539,1136634542):entry.append('front')
+        if key in (1136634539,1136634542,117953300):entry.append('front')
     centre=entry[1]/100
     approach=sh.LineString([(a+dx*centre-dz*d,b+dz*centre+dx*d) for d in (.55,2)])
     if len(walls.query(approach,predicate='dwithin',distance=.4)):
@@ -809,7 +823,8 @@ def audit(folder,rows,excluded,data,port,check_views):
             notes.append('Komitas 12. Four residential levels above the bank. Two address listings agree on five floors. Original map tag 6. Do not transfer to 12/1.')
         if key in STREET_CHECKS:
             cross_check=reference[4]
-            if key==82669095:notes.append('Kochar 14/2. Third and fourth floor apartments independently specify five storeys. Checked 28 December 2026.')
+            if key==82669130:notes.append('Kochar 14/1. A 70 m² second-floor flat and a 78 m² third-floor flat both give five storeys. Checked 28 December 2026.')
+            elif key==82669095:notes.append('Kochar 14/2. Third and fourth floor apartments independently specify five storeys. Checked 28 December 2026.')
             elif key==82669135:notes.append('Kochar 22. A lower-level office and a third-floor apartment agree on five storeys. Checked 28 December 2026.')
             else:notes.append('Two apartment records at the exact street number agree on total storeys. Checked 27 December 2026.')
         if key in SINGLE_UNITS:
@@ -871,6 +886,7 @@ def audit(folder,rows,excluded,data,port,check_views):
         if key in CUT_FRONTS:
             if not marked or not door:problems.append(f'Missing fitted entrance at {key}')
             notes.append('approximate entrance on surviving frontage after road clearance')
+        if key==56995024:notes.append('two approximate matches to the existing glass shop doors')
         if key==403402406:notes.append('entrance node inside the two-storey footprint 403402409')
         if marked and not door:notes.append('mapped entrance needs a clear wall and approach')
         roof=next((p['roof'] for p in parts if p['roof']),tags.get('roof:shape',''))
@@ -991,7 +1007,7 @@ At Northern Ray 17 and 18 the [project lender]({RAY_FLOORS}) counts two commerci
 
 At [Komitas 12]({BANK_ADDRESS}) the Ameriabank address identifies the bank in the [junction photograph by Zyzzzzzy]({BANK_PHOTO}). Four residential floors stand over the shops. The [first listing]({BANK_FLATS[0]}) and [second listing]({BANK_FLATS[1]}) at number 12 both describe five floors. Keep the existing five-storey façade. Preserve the original six-storey tag in the source column. The tower at 12/1 remains disputed.
 
-At Hrachya Kochar [14/2]({STREET_CHECKS[82669095][3]}) the fourth-floor and [third-floor]({STREET_CHECKS[82669095][4]}) apartments both give five storeys. At [22]({STREET_CHECKS[82669135][3]}) the office and [apartment]({STREET_CHECKS[82669135][4]}) records agree on five. At [14/1]({SINGLE_UNITS[82669130][3]}) and [14/3]({SINGLE_UNITS[82669109][3]}) keep five as a provisional count only. Each still needs a second independent check.
+At Hrachya Kochar [14/2]({STREET_CHECKS[82669095][3]}) the fourth-floor and [third-floor]({STREET_CHECKS[82669095][4]}) apartments both give five storeys. At [22]({STREET_CHECKS[82669135][3]}) the office and [apartment]({STREET_CHECKS[82669135][4]}) records agree on five. At [14/1]({STREET_CHECKS[82669130][3]}) the 70 m² second-floor apartment and a [78 m² third-floor apartment]({STREET_CHECKS[82669130][4]}) also give five floors. At [14/3]({SINGLE_UNITS[82669109][3]}) both listings describe three rooms on the fourth floor, with areas of 77 and [78 m²](https://t.me/s/Arenda_kvartir_yerevan/156231). They may describe the same flat. Keep the five-storey count provisional.
 
 The [handover notice]({HANDOVER}) names the four 14-storey houses in the first phase of [Charagayt]({DEVELOPER}). The counts for 19/8-5 through 19/8-7 remain 18, 16 and 14. See [checked buildings](checked.csv) for the sources. At [Park Avenue](https://promgroup.am/en/project/park-avenue/) one outline spans different heights. It stays in review.
 
@@ -1009,7 +1025,7 @@ The last large building with partial wing evidence still needs a floor check. At
 
 The [entrance table](entrances.csv) matches {nodes-unmatched} of {nodes} source nodes to distinct registered positions on the same building. Select **Entrances needing review** to inspect the [remaining {unmatched} nodes](open-entrances.csv), including those on buildings with another door. Circles mark the original points and squares show game positions. The distances are horizontal metres. The game records positions before shop openings and custom façades are drawn, so check the actual street view as well.
 
-Road clearance moved twelve entrances back with the walls at Komitas 20, 24 and 48Ա, Hrachya Kochar 7, Sose 2, Baghramyan 2nd lane 10, Tolbukhin 3 and Vagharshyan 14. The door at Komitas and the staircase at Sose keep their own façade designs. Six more positions are approximate. The two doors near Barbyus Street and the openings at Kievyan 1 and 30 sit 1.30 m inside the surviving ends of their original walls. The garage near Aram Khachatryan Street keeps the existing central gate. Near Vagharshyan Street both garage doors fit inside the shared wall. The node on Adonts lies inside the adjacent two-storey footprint, so there is no exterior door there.
+Road clearance moved ten entrances back with the walls at Komitas 20 and 24, Hrachya Kochar 7, Sose 2, Baghramyan 2nd lane 10, Tolbukhin 3 and Vagharshyan 14. The door at Komitas and the staircase at Sose keep their own façade designs. Eight more positions are approximate. At Komitas 48Ա two mapped points use the nearest existing shop doors, 1.31 m and 1.10 m along the wall from their projections. This preserves the lettering, windows and rainwater pipe. The two doors near Barbyus Street and the openings at Kievyan 1 and 30 sit 1.30 m inside the surviving ends of their original walls. The garage near Aram Khachatryan Street keeps the existing central gate. Near Vagharshyan Street both garage doors fit inside the shared wall. The node on Adonts lies inside the adjacent two-storey footprint, so there is no exterior door there.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 

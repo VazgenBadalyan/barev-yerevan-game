@@ -1,3 +1,4 @@
+import { meterPosition } from '../entrances.js'
 // Private houses of one and two floors: 12,700 of them, nearly half of the map.
 // Nine designs, seen on the lanes of Kond, Nork, Kanaker, Arabkir and Sari
 // Tagh. They have to be cheap: a house costs no more triangles than the plain
@@ -97,8 +98,8 @@ function belongings(q, taken) {
     r = (n) => dice(id + k * 7919, n)
   if (front && w > 4.5 && r(30) < 0.62) {
     const y = ground + Math.min(step, 3.62) - 0.27,
-      down = plan.flip * (half - 0.32)
-    gas(f, -half, half, y, down, grade(down) + 0.35, plan.pipe)
+      down = meterPosition(q.building.profile.entrances, k, w, plan.flip * (half - 0.32))
+    if (down != null) gas(f, -half, half, y, down, grade(down) + 0.35, plan.pipe)
   }
   if (r(31) < (front ? 0.6 : 0.3)) gutter(f, -plan.flip * (half - 0.14), grade(-plan.flip * half) + 0.2, top - 0.2)
   if (w > 5 && Math.abs(q.airX) < half && r(32) < (front ? 0.34 : 0.2)) {

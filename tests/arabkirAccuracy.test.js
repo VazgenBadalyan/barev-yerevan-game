@@ -42,7 +42,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4464)
+  assert.equal(assumptions.size,4463)
   for (const {id,profile:p,curb,fact,pts,h} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -343,7 +343,7 @@ test('Fitted doors join the original survey in order on both sides of the buildi
   for (const [id, expected] of [
     [117953371, [[0,130],[0,1268],[0,2697]]],
     [1296646242, [[1,175],[1,398]]],
-    [56995024, [[2,902],[2,2236],[2,4022],[2,5699],[2,7525],[2,9102]]],
+    [56995024, [[2,1033],[2,2346],[2,4022],[2,5699],[2,7525],[2,9102]]],
     [50005042, [[0,1801],[0,3460],[2,941],[2,2538],[5,552],[5,2318],[5,3882]]],
     [82681422, [[2,614],[2,2722]]],
     [151533290, [[5,767],[9,1831]]],
@@ -368,10 +368,10 @@ test('Setback surveys position existing portals and three separate Kochar stairc
   }
 })
 
-test('Kochar 14/2 and 22 have independent records while 14/1 and 14/3 remain provisional', () => {
+test('Kochar 14/1, 14/2 and 22 have independent records while 14/3 remains provisional', () => {
   for (const [id, number, verified] of [
     [82669095, '14/2', true], [82669135, '22', true],
-    [82669130, '14/1', false], [82669109, '14/3', false],
+    [82669130, '14/1', true], [82669109, '14/3', false],
   ]) {
     const [b, other] = net.blocks.filter(b => b.id === id)
     assert.ok(b && !other)
@@ -434,12 +434,31 @@ test('Registered thresholds have a ground-level panel on the actual rendered fro
     const [b,style] = plots.get(key)
     // The stair at Sose 2 is checked above with its custom cliff front.
     if (b.id === 117953326) continue
-    for (const [edge,cm] of entries) {
+    for (const [edge,cm,,design] of entries) {
       const a = b.pts[edge]
       const {x,z,nx,nz} = b.profile.entrances.find(q =>
         q.edge === edge && Math.round(Math.hypot(q.x-a.x,q.z-a.z)*100) === cm)
       const y = elevation(x,z)
       const {panels} = draw(b,style,[edge])
+      if (b.id === 1296646242) {
+        assert.equal(b.profile.estimate, 1)
+        // The 32 cm gas meter is on the free left jamb, outside both gates.
+        const meter = panels.find(({pts}) => {
+          const y = pts.map(p => p[1] - elevation(x,z))
+          return Math.abs(Math.max(...y) - Math.min(...y) - .35) < .01 &&
+            Math.abs(Math.hypot(pts[1][0]-pts[0][0], pts[1][2]-pts[0][2]) - .32) < .01
+        })
+        assert.ok(meter)
+        for (const [u,,v] of meter.pts) assert.ok((u-a.x)*nz-(v-a.z)*nx < .55)
+      }
+      if (design === 'shop') {
+        // Preserve every original shop opening on this section of Komitas.
+        // The four generic doors farther down the same wall still render.
+        const glass = panels.filter(p => p.kind === 51 && Math.min(...p.pts.map(q=>q[1]-y)) < .5)
+        const centres = glass.map(p=>Math.round(25*p.pts.reduce((sum,[u,,v])=>
+          sum+Math.hypot(u-a.x,v-a.z),0))).filter(n=>n<3500).sort((a,b)=>a-b)
+        assert.deepEqual(centres,[470,1033,1220,1783,2346,2910])
+      }
       // A registered point alone cannot catch a shop, trim or a different
       // façade generator suppressing the entire door at render time.
       assert.ok(panels.some(({pts}) => {
