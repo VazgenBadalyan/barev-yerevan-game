@@ -152,11 +152,22 @@ test('municipal floor records apply only to the matching houses and keep the tag
   }
 })
 
+test('the old street name in the three lift records resolves to Davit Hovhannes 6 only', () => {
+  const houses = net.blocks.filter(b => b.id === 49858049)
+  assert.equal(houses.length, 1)
+  assert.equal(houses[0].profile.number, '6')
+  assert.equal(pilot.checked[49858049], 13)
+  assert.equal(net.blocks.find(b => b.id === 49858050).profile.floors, 9)
+  assert.equal(pilot.checked[49858050], undefined) // No. 4
+  assert.equal(pilot.checked[1002676479], undefined) // No. 12
+})
+
 test('independently corroborated corrections retain their source counts in the audit', () => {
   const changes = [[168360034, 14, 16], [82681408, 9, 14], [82690537, 9, 14],
     [48561244, 16, 14], [48561247, 16, 14], [82681503, 5, 9],
     [136323012, 16, 9], [50931380, 10, 9], [223145465, 5, 9], [83704777, 12, 9],
-    [83704766, 12, 9], [114397458, 9, 7], [82681453, 12, 10], [48483758, 10, 9]]
+    [83704766, 12, 9], [114397458, 9, 7], [82681453, 12, 10], [48483758, 10, 9],
+    [49858049, 14, 13]]
   assert.equal(Object.keys(pilot.original).length, changes.length)
   for (const [id, from, to] of changes) {
     assert.equal(pilot.original[id], from)
