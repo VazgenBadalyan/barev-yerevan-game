@@ -55,9 +55,11 @@ export function cliffFront(q, w, h, stores, t) {
   for (let i = 0; i < n; i++) {
     const x = (i + 0.5 - n / 2) * bay
     if (!stores(x, bay * 0.49)) {
-      if (q.primary && i === q.doorBay)
-        door(x, Math.min(1.784, bay * 0.651), Math.min(2.53, dy - 0.14), dark, 0.173, q.grade(x))
-      else sash(x, 0.775, dy - 0.377, bay * 0.538, trim, q.id + i)
+      if (q.primary && i === q.doorBay) {
+        // Move only the threshold. The staircase still owns this whole bay.
+        const at = q.doorX ?? x
+        door(at, Math.min(1.784, bay * 0.651), Math.min(2.53, dy - 0.14), dark, 0.173, q.grade(at))
+      } else sash(x, 0.775, dy - 0.377, bay * 0.538, trim, q.id + i)
     }
     for (let j = 1; j < levels; j++) {
       const y = dy * j,

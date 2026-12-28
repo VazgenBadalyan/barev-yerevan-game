@@ -1275,7 +1275,11 @@ export function homes(group, trim) {
     const exact =
       !face && !util && !planned && !tamanyan && !customStores.has(id) && !lane && !style.yard && !style.kogh
     const mappedGarage = util && p.entrances?.some(q => q.type === 6)
-    const doors = exact || mappedGarage ? wallEntries(p, k, occupied) : []
+    const mapped = exact || mappedGarage ? wallEntries(p, k, occupied) : []
+    // On a surveyed primary entrance keep the building's own portal, trim
+    // and street plate. Only the position comes from the setback survey.
+    const front = primary && mapped.length === 1 && mapped[0].front ? mapped[0] : null
+    const doors = front ? [] : mapped
     const reserves = (x, r) => occupied(x, r) || doors.some((q) => Math.abs(q.offset - x) < r + (q.type === 6 ? 1.6 : 0.741))
     if (doors.length) drawEntries(doors, f, add, (x) => elevation(...f.point(x, 0)), top)
     if (face || avenue) {
@@ -1283,7 +1287,8 @@ export function homes(group, trim) {
         plaque(f, u, y, l, t, (i % 4) * 512, signStart + Math.floor(i / 4) * 86, 512, 86, d)
       const base = avenue ? Math.max(ya, yd) : ground
       const area = avenue ? { ...avenue, grade: (x) => elevation(...f.point(x, 0)) - base } : null
-      if (area && exact && p.entrances?.some((q) => q.edge === k)) {
+      if (area && front) area.doorX = front.offset
+      else if (area && exact && p.entrances?.some((q) => q.edge === k)) {
         area.doorBay = -1
         area.hasMappedDoor = true
       }
@@ -1324,8 +1329,8 @@ export function homes(group, trim) {
       }
       return
     }
-    const doorX = Math.max(-w / 2 + 1, Math.min(w / 2 - 1, p.pin ? (p.pin / 100 - 0.5) * p.sign * w : 0))
-    const yDoor = primary ? elevation(p.door.x, p.door.z) : ground
+    const doorX = front?.offset ?? Math.max(-w / 2 + 1, Math.min(w / 2 - 1, p.pin ? (p.pin / 100 - 0.5) * p.sign * w : 0))
+    const yDoor = front ? elevation(front.x, front.z) : primary ? elevation(p.door.x, p.door.z) : ground
     const store = occupied(doorX, 1.11) || doors.length > 0
     const typed = typeWall({
       b,

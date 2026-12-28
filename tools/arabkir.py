@@ -330,6 +330,47 @@ def check_points(rows,points,by_address):
                 or r['levels'] or r['height'] or r['kind']!='hotel'):
             raise ValueError(f'Recheck the floor count on node {node} inside {k}')
 
+# The road clearance pass moved these walls inward. Each source node
+# still projects onto the same wall between its two original neighbours.
+# A corner cut away entirely or facing another house is not a match.
+SHIFTED_DOORS = {
+    49774743: (0, 'yes', {7657965068}),  # Komitas 24
+    82662790: (3, 'staircase', {12471974268, 12471974269, 12471974270}),  # Hrachya Kochar 7
+    117953326: (5, 'staircase', {9771012281}),  # Sose 2
+}
+
+def setback_entries(key,ring,sign,source,types,walls):
+    edge,kind,nodes=SHIFTED_DOORS[key]
+    (a,b),(u,v)=ring[edge],ring[(edge+1)%len(ring)]
+    length=math.hypot(u-a,v-b)
+    dx,dz=(u-a)/length,(v-b)/length
+    entries=[]
+    for node in nodes:
+        i=source['nodes'].index(node)
+        x,z=source['ring'][i]
+        before=source['ring'][i-1 if i else -2]
+        after=source['ring'][i+1]
+        along=dx*(x-a)+dz*(z-b)
+        setback=sign*(dx*(z-b)-dz*(x-a))
+        # The source wall must be parallel and extend on both sides.
+        sides=[]
+        for px,pz in [before,after]:
+            run=dx*(px-x)+dz*(pz-z)
+            if abs(dx*(pz-z)-dz*(px-x)) > .06*abs(run):
+                raise ValueError(f'Review orientation at entrance {node}')
+            sides.append(run)
+        if (types[node]!=kind or min(sides)>-.8 or max(sides)<.8 or
+                not .55<setback<2.4 or min(along,length-along)<.8):
+            raise ValueError(f'Review setback at entrance {node}')
+        approach=sh.LineString([(a+dx*along-dz*sign*d,b+dz*along+dx*sign*d) for d in (.55,1.6)])
+        if len(walls.query(approach,predicate='dwithin',distance=.4)):
+            raise ValueError(f'Obstructed approach at entrance {node}')
+        entry=[edge,round(along*100),2 if kind=='staircase' else 0]
+        # Keep the existing front door design and its address plates.
+        if key in (49774743,117953326):entry.append('front')
+        entries.append(entry)
+    return entries
+
 def extra_entries(rows,types,raw):
     # The original city survey handles yes/main/staircase/shop/service/
     # secondary. These additional tags occur on actual perimeter nodes.
@@ -343,11 +384,11 @@ def extra_entries(rows,types,raw):
     walls=sh.STRtree([sh.Polygon(coordinates(c)).buffer(0) for _,_,c in raw['blocks']])
     observed={}
     for i,(key,_,c) in enumerate(raw['blocks']):
-        if key not in candidates:continue
+        if key not in candidates and key not in SHIFTED_DOORS:continue
         ring=coordinates(c)
         sign=raw['profiles'][i][8]
-        entries=[]
-        for x,z,kind in candidates[key]:
+        entries=setback_entries(key,ring,sign,rows[key],types,walls) if key in SHIFTED_DOORS else []
+        for x,z,kind in candidates.get(key,[]):
             options=[]
             clearance=1.15 if kind==6 else .76
             for k,((a,b),(u,v)) in enumerate(zip(ring,ring[1:]+ring[:1])):
@@ -500,6 +541,14 @@ def review_page(folder,records,rows,recorded,port,survey):
     page=page.replace('__GAME__',local).replace('__RECORDS__',text)
     (folder/'review.html').write_text(page)
 
+# An existing houseFacts correction verified independently. This is an
+# audit of the finished model, not an override of the original source data.
+KOMITAS_12 = 117960825
+BANK_PHOTO = 'https://commons.wikimedia.org/wiki/File:The_crossroads_of_Komitas-Gyulbenkyan-Kasyan_streets.jpg'
+BANK_ADDRESS = 'https://ameriabank.am/Portals/0/IR/annual-reports/annual_report_2014_eng.pdf#page=131'
+BANK_FLATS = ('https://kvartal.am/vardzakalutyun/bnakaranner/arabkir/2-senyakanoc-bnakaran-45-m2-komitasa-22297/',
+              'https://www.list.am/en/item/995497072')
+
 def audit(folder,rows,excluded,data,port,check_views):
     folder.mkdir(parents=True,exist_ok=True)
     city=json.loads((ROOT/'public/map/kentron.json').read_text())
@@ -576,6 +625,17 @@ def audit(folder,rows,excluded,data,port,check_views):
         notes=[]
         reference=PROJECTS.get(key) or SCHEDULES.get(key) or CONFLICTS.get(key) or STREET_CHECKS.get(key)
         cross_check=CORROBORATION.get(key,'')
+        if key==KOMITAS_12:
+            # The tower at 12/1 has its own parcel. Only this corner carries
+            # the bank sign, with four residential rows above the shops.
+            if ((tags.get('addr:street'),tags.get('addr:housenumber'),r['levels'])!=('Կոմիտասի պողոտա','12',6)
+                    or len(parts)!=1 or changed!=parts or largest.get('floors')!=5
+                    or largest.get('plot')!='117960825,-16567,-17932'):
+                problems.append('Recheck Komitas 12 parcel and floor count')
+            floors=5
+            status='checked photo and address'
+            cross_check=BANK_FLATS[0]
+            notes.append('Komitas 12. Four residential levels above the bank. Two address listings agree on five floors. Original map tag 6. Do not transfer to 12/1.')
         if key in STREET_CHECKS:
             cross_check=reference[4]
             notes.append('Two apartment records at the exact street number agree on total storeys. Checked 27 December 2026.')
@@ -633,8 +693,8 @@ def audit(folder,rows,excluded,data,port,check_views):
             area_m2=round(r['area'],2),large=int(large),model=model,pieces=len(parts),
             retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
             floors=floors,source_floors=r['levels'],cross_check=cross_check,
-            reference=f'https://www.openstreetmap.org/node/{POINTS[key][3]}' if key in POINTS else reference[3] if reference else '',
-            floor_conflict=int(key in CONFLICTS or bool(changed)),
+            reference=BANK_PHOTO if key==KOMITAS_12 else f'https://www.openstreetmap.org/node/{POINTS[key][3]}' if key in POINTS else reference[3] if reference else '',
+            floor_conflict=int(key in CONFLICTS or (bool(changed) and key!=KOMITAS_12)),
             visual_sources=' | '.join(f"{plot} {f.get('source','')}" for plot,f in notes_by_plot),
             visual_floors=' | '.join(f"{plot} {f['floors']}" for plot,f in notes_by_plot if f.get('floors')),
             game_floors=' | '.join(str(p.get('floors') or '') for p in parts),
@@ -657,7 +717,7 @@ def audit(folder,rows,excluded,data,port,check_views):
     save_csv(folder/'pending.csv',pending,records[0].keys())
     unresolved=[r for r in records if r['needs_floor_check'] or r['floor_conflict']]
     save_csv(folder/'unresolved.csv',unresolved,records[0].keys())
-    save_csv(folder/'checked.csv',[r for r in records if r['id'] in CHECKED],records[0].keys())
+    save_csv(folder/'checked.csv',[r for r in records if r['floor_basis'].startswith('checked ')],records[0].keys())
     save_csv(folder/'municipal.csv',[r for r in records if r['id'] in SCHEDULES],records[0].keys())
     save_csv(folder/'conflicts.csv',[r for r in records if r['floor_conflict']],records[0].keys())
     save_csv(folder/'exceptions.csv',[r for r in records if r['notes']],records[0].keys())
@@ -725,7 +785,8 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 
 | Evidence | Eligible IDs | Interpretation |
 | --- | ---: | --- |
-| Unchanged tagged floor count | {pct(basis['source floors'])} | Includes buildings with both tags |
+| Source floor tag | {pct(basis['source floors'])} | Includes disputes still under review |
+| Checked against a street photograph and an exact address | {pct(basis['checked photo and address'])} | Komitas 12, five above-ground levels |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
 | Checked from mapped wings | {pct(basis['checked wings'])} | Gevorg Vardanyan 6 and three houses on Adonts Street |
 | Checked against an interior address point | {pct(basis['checked address point'])} | [Griboyedov 1/1](https://www.openstreetmap.org/node/10284330817) has a building floor count of five on the matching point inside the hotel |
@@ -734,6 +795,8 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 | Checked against separate address references | {pct(basis['checked street references'])} | [Hovsep Emin 2/1]({STREET_CHECKS[50917396][3]}) has five storeys ([second reference]({STREET_CHECKS[50917396][4]})). [Mamikonyants 49]({STREET_CHECKS[48561253][3]}) has nine ([second reference]({STREET_CHECKS[48561253][4]})). The sixteen-storey building at 49/1 has a separate outline. |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
+
+At [Komitas 12]({BANK_ADDRESS}) the Ameriabank address identifies the bank in the [junction photograph by Zyzzzzzy]({BANK_PHOTO}). Four residential floors stand over the shops. The [first listing]({BANK_FLATS[0]}) and [second listing]({BANK_FLATS[1]}) at number 12 both describe five floors. Keep the existing five-storey façade. Preserve the original six-storey tag in the source column. The tower at 12/1 remains disputed.
 
 The [handover notice]({HANDOVER}) names the four 14-storey houses in the first phase of [Charagayt]({DEVELOPER}). The counts for 19/8-5 through 19/8-7 remain 18, 16 and 14. See [checked buildings](checked.csv) for the sources. At [Park Avenue](https://promgroup.am/en/project/park-avenue/) one outline spans different heights. It stays in review.
 
@@ -748,6 +811,8 @@ The [Komitas 59 development](https://www.capitalbuild.am/en/projects/project/pro
 The last large building with partial wing evidence still needs a floor check. At [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378), two [ten-storey](https://www.openstreetmap.org/way/1286844373) [wings](https://www.openstreetmap.org/way/1286844374) flank the [fourteen-storey tower](https://www.openstreetmap.org/way/1286844375). The game now models both roof levels. The ? on the review drawing marks about 684 m² with no count. It follows the lower roof provisionally. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
 
 {placed} of {mapped} buildings with mapped entrances have an entrance in the game. A match here means that at least one entrance is represented. The [exceptions](exceptions.csv) flag {mapped-placed} without a safe match. A garage door is exterior detail and stays closed.
+
+Road clearance moved five entrances back with the walls at Komitas 24, Hrachya Kochar 7 and Sose 2. The door at Komitas and the staircase at Sose keep their own façade designs. On Barbyus Street two entrances lost their wall or its corner. A garage on Aram Khachatryan Street lost its frontage, and the opening on Adonts faces another building. These four remain unplaced.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 

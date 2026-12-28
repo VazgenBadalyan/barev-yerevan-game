@@ -2,14 +2,16 @@
 // into world coordinates using the same edge as the visible façade.
 export function placeEntries(profile, pts, entries) {
   const s = profile.sign
-  profile.entrances = entries.map(([edge, cm, type]) => {
+  profile.entrances = entries.map(([edge, cm, type, design]) => {
     const a = pts[edge],
       b = pts[(edge + 1) % pts.length],
       w = Math.hypot(b.x - a.x, b.z - a.z)
     const u = cm / 100,
       dx = (b.x - a.x) / w,
       dz = (b.z - a.z) / w
-    return { edge, type, offset: s * (u - w / 2), x: a.x + dx * u, z: a.z + dz * u, nx: -dz * s, nz: dx * s }
+    const door = { edge, type, offset: s * (u - w / 2), x: a.x + dx * u, z: a.z + dz * u, nx: -dz * s, nz: dx * s }
+    if (design === 'front') door.front = true
+    return door
   })
   // These are exterior details. Keep the existing walking targets aligned
   // with the collision openings of enterable buildings.

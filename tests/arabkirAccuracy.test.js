@@ -257,10 +257,10 @@ test('Aram Khachatryan 3 keeps its open question and only the tower rises above 
   assert.equal(net.rayDistance({...eye,y:grade+47},dir,10),10)
 })
 
-test('Mapped home, office and garage entrances fit the exported wall and face clear ground',()=>{
+test('Mapped home, staircase, office and garage entrances fit the exported wall and face clear ground',()=>{
   const plots=Object.entries(pilot.entries)
-  assert.equal(plots.length,22)
-  assert.equal(plots.flatMap(([,q])=>q).length,29)
+  assert.equal(plots.length,25)
+  assert.equal(plots.flatMap(([,q])=>q).length,34)
   assert.equal(plots.flatMap(([,q])=>q).filter(q=>q[2]===6).length,15)
   for (const [key,entries] of plots) {
     const [id]=key.split(',').map(Number)
@@ -284,6 +284,19 @@ test('Mapped home, office and garage entrances fit the exported wall and face cl
   }
 })
 
+test('Setback surveys position existing portals and three separate Kochar staircases', () => {
+  for (const [id, edge, count] of [[49774743,0,1], [117953326,5,1], [82662790,3,3]]) {
+    const { profile } = net.blocks.find(b => b.id === id)
+    assert.equal(profile.entrances.length, count)
+    for (const door of profile.entrances) {
+      assert.equal(door.edge, edge)
+      assert.equal(!!door.front, edge === profile.front)
+      if (door.front) assert.ok(Math.abs(door.offset) < 1.4)
+      else assert.equal(door.type, 2)
+    }
+  }
+})
+
 test('Street references distinguish Mamikonyants 49 from 49/1 and keep the suffix at Hovsep Emin 2/1',()=>{
   for (const [id,number,floors] of [[50917396,'2/1',5],[48561253,'49',9],[48561245,'49/1',16]]) {
     const [b,other]=net.blocks.filter(b=>b.id===id)
@@ -294,4 +307,30 @@ test('Street references distinguish Mamikonyants 49 from 49/1 and keep the suffi
     if (id===48561245) assert.ok(!pilot.checked[id])
     else assert.equal(b.h,+(floors*3.24+.85).toFixed(2))
   }
+})
+
+test('Sose 2 keeps one designed stair door on its own grade without moving the windows above', async () => {
+  const { cliffFront } = await import('../src/cliffHomes.js')
+  const { easternFace } = await import('../src/eastHomes.js')
+  const { gateHomes } = await import('../src/gateHomes.js')
+  const { profile, pts, id, h } = net.blocks.find(b => b.id === 117953326)
+  const [entry] = profile.entrances
+  const a = pts[entry.edge], d = pts[(entry.edge + 1) % pts.length]
+  const w = Math.hypot(d.x - a.x, d.z - a.z)
+  const face = easternFace({ ...gateHomes.get(id), id, floors:profile.floors }, true, w)
+  const paint = doorX => {
+    const doors = [], sashes = []
+    const empty = () => {}
+    cliffFront({ ...face, doorX, grade:x=>x*.01 }, w, h, () => false, {
+      strip:empty, block:empty, panel:empty, boxOfFlowers:empty,
+      sash:(...args)=>sashes.push(args), door:(...args)=>doors.push(args),
+    })
+    return {doors,sashes}
+  }
+  const old = paint(), moved = paint(entry.offset)
+  assert.equal(moved.doors.length, 1)
+  assert.equal(moved.doors[0][0], entry.offset)
+  assert.equal(moved.doors[0].at(-1), entry.offset*.01)
+  assert.deepEqual(old.doors[0].slice(1,-1), moved.doors[0].slice(1,-1))
+  assert.deepEqual(old.sashes, moved.sashes)
 })
