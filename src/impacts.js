@@ -1,3 +1,4 @@
+import { distanceUpTo } from './distance.js'
 import { sprayDuck } from './albaPlan.js'
 import { khorovats, atGrill, brazier, sprayCoals } from './khorovats.js'
 import { sprayNote } from './isahakyanPlan.js'
@@ -473,7 +474,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       const from = V(p.x + before.x * s, y + 0.59, p.z + before.z * s),
         at = V(next.x + dir.x * s, y + 0.59, next.z + dir.z * s)
       for (const v of cars) {
-        if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(y - v.pos.y) > 1.65) continue
+        if (v === car || Math.abs(y - v.pos.y) > 1.65) continue
+        const range = 2 + reach(v)
+        if (distanceUpTo(v.pos, at, range) > range) continue
         const gap = dist(at, closest(v, at))
         if (gap < 1.86 && gap < dist(from, closest(v, from))) return false
       }
@@ -506,7 +509,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         actor.hit?.time < 0.88 ||
         q.y - Y > 1.56 ||
         Y - q.y > 1.48 ||
-        dist(at, q) > 1.25
+        distanceUpTo(at, q, 1.25) > 1.25
       )
         continue
       impacts++
@@ -593,7 +596,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         }
         knockDown(X, Y, Z, motion, force, velocity)
         for (const v of cars) {
-          if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(Y - v.pos.y) > 1.65) continue
+          if (v === car || Math.abs(Y - v.pos.y) > 1.65) continue
+          const range = 2 + reach(v)
+          if (distanceUpTo(v.pos, at, range) > range) continue
           const contact = closest(v, at)
           if (dist(at, contact) >= (v.girth ?? 0.93) + 0.93) continue
           const normal = contact.clone().sub(at).setY(0).normalize()

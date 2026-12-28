@@ -1,3 +1,4 @@
+import { distanceUpTo } from './distance.js'
 import { trafficModels, serviceBody, serviceAxles } from './serviceFleet.js'
 import { carPreset, streetMusic, streetReach } from './sound.js'
 import { loudest } from './carFleet.js'
@@ -581,7 +582,7 @@ export function population() {
             Math.abs(b.pos.x - p.x) < 31 && Math.abs(b.pos.z - p.z) < 31)
           passage.near.push(person)
         if (!b.closeUp || !b.group.visible || Math.abs(b.pos.y - p.y) > 3) continue
-        const d = dist(b.pos, p) - (person.detailed ? 2 : 0)
+        const d = distanceUpTo(b.pos, p, 11) - (person.detailed ? 2 : 0)
         if (d >= 9) continue
         if (d < near) {
           second = first
@@ -595,7 +596,8 @@ export function population() {
       }
       for (const person of crowd) {
         const { body, start, end, speed } = person
-        let away = dist(body.pos, p)
+        // The animation update below has the widest range.
+        const away = distanceUpTo(body.pos, p, 102)
         const range = person.dinner ? 44 : person.extra ? 49 : person.season ? (person.glide ? 90 : 58) : 101
         person.inactive = person.dinner
           ? (!body.terrace.table.current && evening.value < person.dinner) || away > range
@@ -1035,7 +1037,8 @@ export function traffic(crossers) {
         // Parked cars and the unseen insides of a bus do not drive.
         if (entry.kerb || entry.part) continue
         const { car, horiz, sign, speed, lane } = entry
-        car.group.visible = dist(car.pos, p) < (entry.central ? horizon + 22 : 95)
+        const range = entry.central ? horizon + 22 : 95
+        car.group.visible = distanceUpTo(car.pos, p, range) < range
         if (car.hit) {
           if (car.service) car.beacon(false,0)
           continue
