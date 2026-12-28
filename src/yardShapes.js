@@ -546,10 +546,14 @@ export function order(heap) {
   const start = cars.n + far.n,
     most = far.n + near.n + thin.n + tiny.n + cars.n,
     size = start + most + cars.n + far.n + near.n
-  const list = heap.n > 65535 ? new Uint32Array(size) : new Uint16Array(size)
+  const Index = heap.n > 65535 ? Uint32Array : Uint16Array
+  const list = new Index(size)
   list.set(cars.list.subarray(0, cars.n))
   list.set(far.list.subarray(0, far.n), cars.n)
-  const lists = heap.index.map((l) => l.list.slice(0, l.n))
+  // Camera updates need only these item ranges and their finished indices.
+  // Capturing the whole heap here would keep every staging array alive.
+  const items = heap.items
+  const lists = heap.index.map((l) => new Index(l.list.subarray(0, l.n)))
   const out = { list, far: start, close: [start, 0], shadow: [start + most, 0] }
   let end = 0
   const add = (item, cls) => {
@@ -563,8 +567,8 @@ export function order(heap) {
   // far the fleet draws the cars.
   out.dress = (x, z, small, shade, real = 0) => {
     end = start
-    const away = heap.items.map((q) => Math.hypot(q.x - x, q.z - z))
-    heap.items.forEach((q, k) => {
+    const away = items.map((q) => Math.hypot(q.x - x, q.z - z))
+    items.forEach((q, k) => {
       const d = away[k]
       add(q, FAR)
       if (d >= real) add(q, CAR)
@@ -576,7 +580,7 @@ export function order(heap) {
     })
     out.close[1] = end - start
     end = out.shadow[0]
-    heap.items.forEach((q, k) => {
+    items.forEach((q, k) => {
       if (away[k] > shade) return
       if (away[k] >= real) add(q, CAR)
       add(q, FAR)
