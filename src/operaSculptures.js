@@ -4,7 +4,7 @@ import { figure, granite, plinth } from './sightcentreMonuments.js'
 import { lawnGreen } from './cascadeGarden.js'
 import { flowerBed } from './sightcentreSquare.js'
 import { pavingMesh } from './sightcentrePaving.js'
-import { courtBeds, forecourt, philharmonicCourt } from './sightcentrePlan.js'
+import { courtBeds, courtLimes, forecourt, philharmonicCourt } from './sightcentrePlan.js'
 import { tamanyanMonument } from './tamanyanMonument.js'
 const pair = [-1, 1],
   metal = 0x514439
@@ -123,10 +123,7 @@ function seated(artist) {
         bench(x, z, turn)
         solid(x, z, 2.2, 1.4, 0, 0.6)
       }
-    // Young limes and spruces close the view to the avenue on both sides. None on the asphalt:
-    // Mashtots and Sayat-Nova Avenue pass close behind the last ones.
-    for (const [x, z, h, kind] of [[-17.5, 6, 7.5, 0], [17.8, 7, 8, 1], [-15.4, 14.6, 7, 1], [15.2, 15.2, 7.4, 0], [-9, 20.4, 6.6, 0], [9.4, 20.8, 7, 1], [-24, 11, 9, 0], [23.9, 12, 8.6, 0], [-19, 17.7, 8.4, 1], [18, 19.4, 9, 0], [-28, 2, 8, 1], [28.4, 3, 8.4, 1]])
-      tree(x, 0, z, h, kind, h * 3, true)
+    for (const [x, z, h, kind] of courtLimes) tree(x, 0, z, h, kind, h * 3, true)
   }
   figure(artist ? 'saryan' : 'khachaturian', 0, base - 0.01, artist ? -0.35 : -0.4, { scale: artist ? 2.5 : 2.62, title: artist ? 'Մարտիրոս Սարյան' : 'Արամ Խաչատրյան' })
 }

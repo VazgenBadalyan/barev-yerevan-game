@@ -150,7 +150,7 @@ function light(x, z, ring) {
   beginProp()
   pole(0x343432, x, 3.32, z, 0.069, 6.64)
   pole(0x494846, x, 0.37, z, 0.147, 0.74)
-  shape(ring, mat.dark, q.x, 6.59, q.z, PI / 2)
+  shape(ring, mat.dark, q.x, 6.59, q.z, PI / 2, 0, 0, false)
   for (let j = 0; j < 4; j++) {
     const a = (j * PI) / 2
     slab(0x4a4b48, x + 0.31 * Math.cos(a), 6.56, z + 0.31 * Math.sin(a), 0.69, 0.062, 0.052, a)

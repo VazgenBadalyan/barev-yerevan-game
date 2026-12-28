@@ -149,6 +149,11 @@ export function byTrain(x, z, index, r) {
     return Math.abs(u * c + v * s) < 1.165 + r && Math.abs(u * s - v * c) < p.length / 2 + r
   })
 }
+// The same for a car, wherever the train is, see carWalls.js.
+export const trainWalls = (s) => consist.map(([d, length]) => {
+  const { x, z, yaw } = track(s + d)
+  return { x, z, w: 1.165, d: length / 2, c: Math.cos(yaw), s: Math.sin(yaw), low: 0.4, top: 3 }
+})
 export function enterRail(p) {
   for (let i = 0; i < 2; i++) if (gap(p, mouth[i]) < 2.45) return { passage: i }
   for (let [i, b] of stops.entries()) {

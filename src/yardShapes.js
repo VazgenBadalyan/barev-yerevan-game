@@ -906,6 +906,26 @@ const footed = (joint, k) => !k || k === joint.length - 1 || Math.hypot(joint[k]
 // The posts, as things a car can hit, see carWalls.js. The pipe itself hangs higher than a car.
 export const pipePosts = (plan) => plan.pipes.flatMap((p) => joints(p).flatMap(([x, y, z, h], k, all) =>
   footed(all, k) ? [{ x, z, w: 0.04, d: 0.04, c: 1, s: 0, low: y - h - 0.2, top: y }] : []))
+// What people walk through or around in a yard and a car does not: the frame of the swings
+// and the see-saw, the bars for the carpets. Middle, half width, half depth and height.
+const frames = {
+  playground: [[2.3, 0, 1.75, 0.85, 2.25], [-1, 2.5, 1.35, 0.1, 0.75]],
+  beater: [[0, 0, 1.13, 0.04, 1.88]],
+}
+// All that stops only cars in the yards of a tile: these, the pipe posts, and the gate posts
+// with the leaf that stands open beside each.
+export const yardWalls = (plan) => [
+  ...pipePosts(plan),
+  ...plan.things.flatMap(({ kind, x, z, yaw, low, high }) => (frames[kind] ?? []).map(([u, v, w, d, h]) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw)
+    return { x: x + u * c + v * s, z: z - u * s + v * c, w, d, c, s: -s, low: low - 0.2, top: high + h }
+  })),
+  ...plan.fences.flatMap(({ kind, x, z, ox, oz }) => {
+    if (kind !== 'post') return []
+    const y = elevation(x, z)
+    return [{ x: x + ox * 0.575, z: z + oz * 0.575, w: 0.675, d: 0.1, c: ox, s: oz, low: y - 0.2, top: y + 1.9 }]
+  }),
+]
 function pipe(heap, p) {
   const r = 0.045, joint = joints(p)
   const tube = (a, b) => {

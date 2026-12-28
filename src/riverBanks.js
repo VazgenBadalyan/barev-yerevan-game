@@ -4,7 +4,7 @@ import { elevation } from './elevation.js'
 import { groundNoise } from './groundNoise.js'
 import { wind } from './foliage.js'
 import { winter } from './season.js'
-import { bankPlan } from './bankPlan.js'
+import { bankPlan, rockWalls } from './bankPlan.js'
 import { bindCover, coverGLSL } from './groundCover.js'
 import { shineWater, waterGLSL } from './waterCover.js'
 
@@ -116,9 +116,10 @@ export function streamMaterial() {
 }
 
 const standing = new Set()
+// Draws them and returns the rocks a car can hit.
 export function riverBanks(group, items, i, j, net) {
   const waters = items.filter((f) => f.type === 'park' && f.w === 2)
-  if (!waters.length) return
+  if (!waters.length) return []
   const dry = (x, z, r = 0) => {
     const q = net.nearest(x, z)
     return q.d > q.edge.street.w / 2 + 1.9 + 2 * r && !net.solid(x, z)
@@ -166,6 +167,7 @@ export function riverBanks(group, items, i, j, net) {
     t.scale.set(h * 1.2, h, h * 1.2)
     tint.setRGB(0.85 + 0.4 * luck, 0.95 + 0.15 * luck, 0.8 + 0.2 * luck)
   })
+  return rockWalls(stones)
 }
 export function updateBanks(p) {
   for (const mesh of standing) {

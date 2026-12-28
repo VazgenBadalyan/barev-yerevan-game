@@ -12,7 +12,7 @@ import { bodies, simpleOf } from '../src/yardCars.js'
 import { bodies as real } from '../src/carBodies.js'
 import { factor, members, zoneAt } from '../src/carMix.js'
 import { designed, planYard } from '../src/yardPlan.js'
-import { build, carShape, Heap, order, pipePosts, thing, things } from '../src/yardShapes.js'
+import { build, carShape, Heap, order, pipePosts, thing, things, yardWalls } from '../src/yardShapes.js'
 import { carWalls } from '../src/carWalls.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
@@ -244,6 +244,40 @@ test('a car stops at every post of a gas pipe, and drives under the pipe', () =>
     posts += list.length
   }
   assert.ok(posts > 300, String(posts))
+})
+
+test('a car stops at gates, swings, see-saws and carpet bars, wherever they are drawn', () => {
+  const none = { boxes: [[], [], [], [], [], [], []], posts: [[], [], [], []] }, count = { playground: 0, beater: 0, gate: 0 }
+  for (const plan of plans) {
+    const list = yardWalls(plan), walls = carWalls(none), more = carWalls(none)
+    walls.bring('yard', list)
+    more.bring('solids', plan.solids.map((o) => ({ ...o, c: Math.cos(o.angle), s: Math.sin(o.angle), low: elevation(o.x, o.z) - 1 })))
+    for (const { kind, x, z, yaw } of plan.things) {
+      if (!(kind in count)) continue
+      count[kind]++
+      const c = Math.cos(yaw), s = Math.sin(yaw)
+      // At the height of a bumper, along everything that is drawn there.
+      const { pos, index } = thing(kind), corner = (n) => pos.subarray(n * 3, n * 3 + 3)
+      for (const list of index) for (let k = 0; k < list.length; k += 3) for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
+        const a = corner(list[k + m]), b = corner(list[k + n])
+        for (const h of [0.55, 0.9]) {
+          if (a[1] > h === b[1] > h) continue
+          const t = (h - a[1]) / (b[1] - a[1]), u = a[0] + (b[0] - a[0]) * t, v = a[2] + (b[2] - a[2]) * t
+          const X = x + u * c + v * s, Z = z - u * s + v * c, y = elevation(X, Z)
+          assert.ok(walls(X, Z, 0.6, y) || more(X, Z, 0.6, y), `${kind} at ${u.toFixed(1)} ${v.toFixed(1)} ${h}`)
+        }
+      }
+    }
+    for (const f of plan.fences) {
+      if (f.kind !== 'post') continue
+      count.gate++
+      for (const d of [0, 0.6, 1.2]) assert.ok(walls(f.x + f.ox * d, f.z + f.oz * d, 0.3, elevation(f.x, f.z)), 'the post and its leaf')
+      // Across the way to the door stands nothing.
+      const [nx, nz] = [Math.sin(f.yaw), Math.cos(f.yaw)]
+      assert.ok(!list.some((o) => Math.hypot(o.x - f.x - nx * 0.6, o.z - f.z - nz * 0.6) < 0.2))
+    }
+  }
+  assert.ok(count.playground > 5 && count.beater > 5 && count.gate > 100, JSON.stringify(count))
 })
 
 test('a tile is planned and built in a few milliseconds', () => {

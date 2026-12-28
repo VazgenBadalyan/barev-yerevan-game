@@ -13,6 +13,7 @@ import { drawTerrace, planTerraces, solidsOf, standTerraces, wayBeside } from '.
 import { drawStreetName, fallingSign, planStreetNames, plateText, plateWords } from '../src/streetNames.js'
 import { corners, worth } from '../src/breakables.js'
 import { hit, take, bring, update, world } from '../src/breaking.js'
+import walls from '../src/carWalls.json' with { type: 'json' }
 import * as T from 'three'
 import { shopAlignment } from '../src/shopAlignment.js'
 import { archedDress, streetExtras, streetSigns } from '../src/shopPlan.js'
@@ -218,6 +219,11 @@ test('Names of streets hang on a post at the crossing of two streets, Armenian a
   }
 })
 
+test('Nothing invisible stays behind where the sign of a street has fallen', () => {
+  const sum = (steps) => { let v = 0; return steps.map((s) => (v += s) / 100) }
+  const [x, z] = walls.posts.slice(0, 2).map(sum)
+  for (const s of names) for (let i = 0; i < x.length; i++) assert.ok(Math.hypot(x[i] - s.x, z[i] - s.z) > 0.12, `${s.plates[0].en}, ${x[i]} ${z[i]}: a post in carWalls.json`)
+})
 test('A car knocks the sign of a street over instead of standing in it', () => {
   // Where a piece of the sign really is, as storefronts.js draws it.
   const cornersOf = (s) => {

@@ -218,15 +218,28 @@ async function scanBoxes(boxes, reach, points) {
   }
   return hits
 }
+// The game forgets the shape of a house as soon as the graphics card has it, so the search
+// would find only the posts of those that were never in the picture. Keep them meanwhile.
+function keepShapes(o) {
+  let type = o.geometry.attributes.position
+  while (!Object.hasOwn(type, 'onUpload')) type = Object.getPrototypeOf(type)
+  const { onUpload } = type
+  type.onUpload = function () { return this }
+  return () => { type.onUpload = onUpload }
+}
+// A living street lists only the corners it shows at this distance. All of them come in fours.
+const four = [0, 1, 2, 0, 2, 3]
+const allOf = (o, pos) => /^Living /.test(o.name) && { count: (pos.count / 4) * 6, getX: (i) => Math.floor(i / 6) * 4 + four[i % 6] }
 // Everything that is not a plain box: cut its triangles at the height of a bumper.
 async function scanShapes(others, reach, area) {
   const outside = (x, z, r = 0) => area && (Math.abs(x - area.x) > area.wide + r || Math.abs(z - area.z) > area.wide + r)
   const hits = [], seen = new Map()
   let a = 0
   for (const o of others) {
-    const g = o.geometry, pos = g.attributes.position, index = g.index
+    const g = o.geometry, pos = g.attributes.position
     // The walls of the houses are only on the graphics card. The street network has them.
-    if (!pos || pos.array === null || index?.array === null) continue
+    if (!pos?.array?.length || (g.index && !g.index.array?.length)) continue
+    const index = allOf(o, pos) || g.index
     if (!g.boundingSphere) g.computeBoundingSphere()
     const copies = o.isInstancedMesh ? o.count : 1
     if (/Plane|Circle|Ring|Shape/.test(g.type) || /leaves|flower|grass/i.test(name(o))) continue
@@ -486,6 +499,7 @@ export async function alongStreets(part = 0, parts = 1, wide = 216) {
   const { x0, x1, z0, z1 } = bounds(), stops = [], out = { boxes: [], shapes: [] }, { test } = window, V = test.player.group.position.constructor
   for (let x = x0 + wide; x < x1 + wide; x += 2 * wide) for (let z = z0 + wide; z < z1 + wide; z += 2 * wide)
     if (streets.edges.some((e) => Math.abs((e.a.x + e.b.x) / 2 - x) < wide && Math.abs((e.a.z + e.b.z) / 2 - z) < wide)) stops.push([x, z])
+  const forget = keepShapes(root().getObjectByProperty('isMesh', true))
   // A car that only touches a wall is still beside it, as in src/carWalls.js.
   for (const [x, z] of stops.filter((_, i) => i % parts === part)) {
     const at = streets.nearest(x, z, true)
@@ -505,6 +519,7 @@ export async function alongStreets(part = 0, parts = 1, wide = 216) {
     out.boxes.push(...found.boxes)
     out.shapes.push(...found.shapes)
   }
+  forget()
   return out
 }
 function save(made) {

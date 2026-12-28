@@ -13,6 +13,8 @@ export const zoravor = place(-470.5, -123.7, 1.45),
   roundHouse = place(100.3, 546.75, -2.33181),
   pinkHouse = place(119.15, 569.7, -2.38488),
   oldRow = [place(120.9, 543.65, 0.7739), place(104.8, 528.25, 0.75192), place(88.55, 513, 0.76786)]
+// The tree before the house, between its wall and the drive.
+export const dolmamaTree = [7.63, 0.7]
 export const zoravorId = 82681415
 export const pushkinHeights = new Map([
   [zoravorId, 14.14],

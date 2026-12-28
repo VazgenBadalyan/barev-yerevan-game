@@ -295,6 +295,12 @@ export const court = { x: 0, z: 2.2, r: 15.6 }
 export const courtBeds = [-1, 1].flatMap((s) => [
   [s * 6.7, 9.4, 2.2, 7.2],
 ])
+// Young limes and spruces close the view to the avenue on both sides: x, z, height, kind. None
+// on the asphalt: Mashtots and Sayat-Nova Avenue pass close behind the last ones.
+export const courtLimes = [
+  [-17.5, 6, 7.5, 0], [17.8, 7, 8, 1], [-15.4, 14.6, 7, 1], [15.2, 15.2, 7.4, 0], [-9, 20.4, 6.6, 0], [9.4, 20.8, 7, 1],
+  [-24, 11, 9, 0], [23.9, 12, 8.6, 0], [-19, 17.7, 8.4, 1], [18, 19.4, 9, 0], [-28, 2, 8, 1], [28.4, 3, 8.4, 1],
+]
 export function philharmonicCourt() {
   const out = floor(home, 0), { x, z, r } = court
   const ring = [[-r, z - 5.6], ...arc(x, z, r, PI, 0, 22), [r, z - 5.6]]

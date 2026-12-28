@@ -103,7 +103,7 @@ import { gardenPaving } from './gardens.js'
 import { clearGarden } from './gardenPlan.js'
 import { curbDetails } from './curbSites.js'
 import { yardLife } from './yardLife.js'
-import { pipePosts } from './yardShapes.js'
+import { yardWalls } from './yardShapes.js'
 import { openTrees } from './openLandTrees.js'
 import { paintLand } from './openLand.js'
 import { landUse, openSurface } from './openLandMap.js'
@@ -1995,10 +1995,10 @@ export async function centreWorld(pace) {
     const boxes = (group.userData.boxes ?? []).flat()
     delete group.userData.boxes
     ground.userData.dress(wood)
-    riverBanks(group, items, i, j, streets)
+    const rocks = riverBanks(group, items, i, j, streets)
     const { plan } = yardLife(i, j, group, wood, lamps.concat(things))
     // Trunks and lamp posts stop people too, so they are in posts.js.
-    carWall.bring(i * 2000 + j, standing(boxes, elevation).concat(pipePosts(plan)))
+    carWall.bring(i * 2000 + j, standing(boxes, elevation).concat(yardWalls(plan), rocks))
     plotsOn(ground, plan, remote)
     // The weeds along the fences, only for the trees and bushes close by.
     wood.low.push(...plan.plants ?? [])

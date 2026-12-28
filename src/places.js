@@ -35,7 +35,7 @@ import * as T from 'three'
 import { lavash, frame } from './sites.js'
 import { streets, east, south } from './streets.js'
 import { sarian, saryanStair } from './saryanPlan.js'
-import { dolmama } from './pushkinPlan.js'
+import { dolmama, dolmamaTree } from './pushkinPlan.js'
 import { elevation } from './elevation.js'
 import {
   scene,
@@ -232,7 +232,7 @@ export async function places(pace) {
   for (const [site, offset, z, h, kind] of [
     [sarian, -9.45, 3.14, 8.65, 0],
     [sarian, 6.55, 3.24, 9.46, 1],
-    [dolmama, 7.63, 0.7, 7.45, 0],
+    [dolmama, ...dolmamaTree, 7.45, 0],
   ]) {
     const p = site.world(offset, z)
     const y = elevation(p.x, p.z)

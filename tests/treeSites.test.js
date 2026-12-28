@@ -5,8 +5,8 @@ import { makeNetwork, east, south } from '../src/streets.js'
 import { trees, quarter } from '../src/hillsidePlan.js'
 import { roomForTree } from '../src/treeSites.js'
 import { monuments } from '../src/museumPlan.js'
-import { dolmama } from '../src/pushkinPlan.js'
-import { readFileSync } from 'node:fs'
+import { courtLimes } from '../src/sightcentrePlan.js'
+import { dolmama, dolmamaTree } from '../src/pushkinPlan.js'
 
 const place = ([u, v]) => ({ x: east + u, z: south + v })
 test('A tree is not removed because of its own solid trunk', () => {
@@ -29,15 +29,8 @@ test('A tree is not removed because of its own solid trunk', () => {
 // Trees planted by hand at a sight, one by one. The blocks move theirs, see stepAside.test.js.
 test('No tree at a sight stands on a street', () => {
   const map = makeNetwork(data),
-    source = (file) => readFileSync(new URL('../src/' + file, import.meta.url), 'utf8')
-  const spots = []
-  const court = source('operaSculptures.js').match(/for \(const \[x, z, h, kind\] of (\[\[-17\.5.*?\]\])\)/)[1]
-  const aram = monuments.find((m) => m.key === 'aram').site
-  for (const [x, z] of JSON.parse(court)) spots.push(aram.world(x, z))
-  const [, u, v] = source('places.js').match(/\[dolmama, ([\d.]+), ([\d.]+), 7\.45, 0\]/)
-  spots.push(dolmama.world(+u, +v))
-  assert.equal(spots.length, 13)
-  for (const { x, z } of spots) {
+    aram = monuments.find((m) => m.key === 'aram').site
+  for (const { x, z } of [...courtLimes.map(([u, v]) => aram.world(u, v)), dolmama.world(...dolmamaTree)]) {
     const gap = Math.min(...map.near(x, z).map((e) => {
       const t = Math.max(0, Math.min(e.length, (x - e.a.x) * e.nx + (z - e.a.z) * e.nz))
       return Math.hypot(x - e.a.x - t * e.nx, z - e.a.z - t * e.nz) - e.street.w / 2
