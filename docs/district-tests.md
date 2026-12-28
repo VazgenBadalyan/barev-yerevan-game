@@ -16,11 +16,15 @@ node tools/run-city-bench.mjs http://127.0.0.1:57462/ output/base jumps 1
 node tools/run-city-bench.mjs http://127.0.0.1:57462/ output/base drive 5
 ```
 
-Run `python3 tools/browser-memory.py PID > output/browser.jsonl` in another terminal using the daemon PID printed on open. This samples just the test browser tree until the session closes. The aggregate includes shared pages in more than one process. Compare runs on the same machine with the same number of tabs.
+Create `output/base` first. Run `python3 tools/browser-memory.py PID > output/base/browser-rss.jsonl` in another terminal using the daemon PID printed on open. This samples just the test browser tree until the session closes. The aggregate includes shared pages in more than one process. Compare runs on the same machine with the same number of tabs.
 
 Every cold start has a new context, a fixed viewport and Sharp graphics. Compare desktop and touch configurations separately. The development server sends uncompressed modules. Measure transfer size on the packaged site as well. The heap shown by Chromium is approximate. Check the process and GPU counters alongside it.
 
 The directed drive follows the same road centreline at 34 m/s on every checkout. A temporary browser-only pose hook steers the car for repeatable scenery loads. Use manual driving and collision tests for vehicle physics. The results retain frame intervals, stalls over 100 ms, resource timing and scene counts. Check both ends of each jump and the game screenshots before accepting the results. Touch emulation leaves the physical iPhone test outstanding.
+
+Run `node tools/summarize-city.mjs output/base` with the matching `browser-rss.jsonl` in the results folder. Alongside `measurements.json`, `pauses.json` lists every frame over 100 ms by route, distance from the start of that leg, and approximate UTC time. An empty array means that drive stayed under or at the threshold. Compare the same distance in the other runs. The regular drive and Arabkir runs travel at 34 m/s. Quick runs travel at 148 m/s.
+
+The benchmark checks the street version after frame zero, every 15 frames and at the end of a leg. A change anywhere in that window is reported for all its slow frames. A null value means the build supplied no version data. This cannot attribute a pause to a particular operation. The sample gap is the longest interval between browser memory readings overlapping the estimated frame time. The clock uses a reading taken after the leg ended, so a delayed reading can move the interval.
 
 ## Building data
 

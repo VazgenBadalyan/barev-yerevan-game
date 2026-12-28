@@ -2,6 +2,7 @@
 // RSS is a comparison on this machine, not a total of unique physical pages.
 import { readFileSync,readdirSync,writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { drivePauses } from './drive-pauses.mjs'
 const stats=values=>{
   const v=values.filter(Number.isFinite).sort((a,b)=>a-b)
   if(!v.length)return null
@@ -11,8 +12,8 @@ const stats=values=>{
 for(const folder of process.argv.slice(2)) {
   const read=name=>readFileSync(resolve(folder,name),'utf8')
   const rss=read('browser-rss.jsonl').trim().split('\n').filter(Boolean).map(row=>JSON.parse(row))
-  const tests={}
-  for(const name of readdirSync(folder).filter(f=>/^(drive|pilot|quick|cold|jumps|repeat|retained|komitas)-.*-\d+.json$/.test(f))) {
+  const tests={}, pauses={}
+  for(const name of readdirSync(folder).filter(f=>/^(drive|arabkir|pilot|quick|cold|jumps|repeat|retained|komitas)-.*-\d+.json$/.test(f))) {
     const data=JSON.parse(read(name))
     const {start,settled,trips,travel}=data
     const end=travel.at(-1)??trips.at(-1)?.end??settled
@@ -26,6 +27,10 @@ for(const folder of process.argv.slice(2)) {
       geometryMiB:gpu?.geometry/1048576,textureMiB:gpu?.textures/1048576,
       objects:end.objects||undefined,geometries:end.gpu?.geometries,textures:end.gpu?.textures,
       lost:Number(end.lost),errors:data.errors.length
+    }
+    if(trips.length) {
+      const speed=name.startsWith('quick-') ? 148 : 34
+      pauses[name]=trips.flatMap(leg=>drivePauses(leg,speed,samples))
     }
     for(const [i,trip] of trips.entries()){
       metrics['p95ms'+i]=trip.p95
@@ -41,5 +46,6 @@ for(const folder of process.argv.slice(2)) {
     for(const [k,v] of Object.entries(rows))rows[k]=stats(v)
     console.log(key,...['controlsMs','peakMiB','settledMiB','heapMiB','requests','mapBytes','p95ms0','p95ms1','p95ms2'].map(k=>rows[k]?.median?.toFixed(1)??'-'))
   }
+  writeFileSync(resolve(folder,'pauses.json'),JSON.stringify(pauses,null,2)+'\n')
   writeFileSync(resolve(folder,'measurements.json'),JSON.stringify(tests,null,2)+'\n')
 }
