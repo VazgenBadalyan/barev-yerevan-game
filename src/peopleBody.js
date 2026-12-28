@@ -18,31 +18,46 @@ export function thin(at, index, size = 0.04) {
     if (to.has(i)) continue
     to.set(i, i)
     const y = p.getY(i), q = y > 0.63 ? size * 0.7 : y < -0.82 || Math.abs(p.getX(i)) > 0.24 ? size * 0.8 : size
-    const key = [p.getX(i) / q, y / q, p.getZ(i) / q].map(Math.round).join()
+    const key = Math.round(p.getX(i) / q) + ',' + Math.round(y / q) + ',' + Math.round(p.getZ(i) / q)
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key).push(i)
   }
   const island = (i) => zone.getX(i) + '|' + Math.round(uv.getX(i) * 9) + ',' + Math.round(uv.getY(i) * 9)
-  const spot = (i) => [p.getX(i), p.getY(i), p.getZ(i)], gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const seam = (i) => Math.round(p.getX(i) * 5000) + ',' + Math.round(p.getY(i) * 5000) + ',' + Math.round(p.getZ(i) * 5000)
+  const gap = (i, x, y, z) => Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z)
   for (const own of cells.values()) {
     if (own.length < 2) continue
     // All meet at one spot of the cell, best on a seam: else the seams gape.
-    const middle = [0, 1, 2].map((k) => own.reduce((sum, i) => sum + spot(i)[k], 0) / own.length), shared = new Map()
-    for (const i of own) { const key = spot(i).map((v) => Math.round(v * 5000)).join(); shared.set(key, (shared.get(key) ?? 0) + 1) }
+    const shared = new Map()
+    let x = 0, y = 0, z = 0
+    for (const i of own) {
+      x += p.getX(i)
+      y += p.getY(i)
+      z += p.getZ(i)
+      const key = seam(i)
+      shared.set(key, (shared.get(key) ?? 0) + 1)
+    }
+    x /= own.length
+    y /= own.length
+    z /= own.length
     let best = own[0], least = Infinity
     for (const i of own) {
-      const far = gap(spot(i), middle) - (shared.get(spot(i).map((v) => Math.round(v * 5000)).join()) > 1 ? size : 0)
+      const far = gap(i, x, y, z) - (shared.get(seam(i)) > 1 ? size : 0)
       if (far < least) { least = far; best = i }
     }
-    const meet = spot(best), lead = new Map()
-    for (const i of own) { const k = island(i), d = gap(spot(i), meet); if (!lead.has(k) || d < lead.get(k)[1]) lead.set(k, [i, d]) }
+    const lead = new Map()
+    for (const i of own) {
+      const k = island(i), d = gap(i, p.getX(best), p.getY(best), p.getZ(best))
+      if (!lead.has(k) || d < lead.get(k)[1]) lead.set(k, [i, d])
+    }
     for (const i of own) to.set(i, lead.get(island(i))[0])
   }
   const out = [], seen = new Set()
   for (let i = 0; i < index.length; i += 3) {
     const a = to.get(index[i]), b = to.get(index[i + 1]), c = to.get(index[i + 2])
     if (a === b || b === c || a === c) continue
-    const key = [a, b, c].sort((x, y) => x - y).join()
+    const lo = Math.min(a, b, c), hi = Math.max(a, b, c)
+    const key = lo + ',' + (a + b + c - lo - hi) + ',' + hi
     if (seen.has(key)) continue
     seen.add(key)
     out.push(a, b, c)
@@ -55,8 +70,10 @@ const HAIR = 4
 export function hairLast(zone, list) {
   const firm = [], hair = []
   for (let i = 0; i < list.length; i += 3) {
-    const t = [list[i], list[i + 1], list[i + 2]], kinds = t.map((c) => zone.getX(c))
-    ;(Math.max(...kinds) > HAIR - 0.5 && Math.min(...kinds) < HAIR + 0.5 ? hair : firm).push(...t)
+    const a = list[i], b = list[i + 1], c = list[i + 2]
+    const u = zone.getX(a), v = zone.getX(b), w = zone.getX(c)
+    const part = Math.max(u, v, w) > HAIR - 0.5 && Math.min(u, v, w) < HAIR + 0.5 ? hair : firm
+    part.push(a, b, c)
   }
   return [firm, hair]
 }
