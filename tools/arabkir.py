@@ -541,8 +541,8 @@ def review_page(folder,records,rows,recorded,port,survey):
     page=page.replace('__GAME__',local).replace('__RECORDS__',text)
     (folder/'review.html').write_text(page)
 
-# An existing houseFacts correction verified independently. This is an
-# audit of the finished model, not an override of the original source data.
+# Check the finished houseFacts models against independent evidence.
+# Keep the original tags intact for comparison.
 NORTHERN_RAY = {
     168360103: ('17', '168360103,1457,-18474'),
     168360111: ('18', '168360111,791,-18521'),
@@ -552,6 +552,9 @@ RAY_SILHOUETTE = 'https://commons.wikimedia.org/wiki/File:Northern_Ray_residenti
 RAY_PROJECT = 'https://elitegroup.am/en/projects/4/'
 RAY_COUNT = 'https://skyscraperpage.com/b61509/yerevan/northern-ray'
 
+RIO_MALL = 50900022
+RIO_OPENING = 'https://tashir.ru/en/media/news/2017/otkrytie-pervogo-rio-v-armenii.html'
+RIO_FRONT = 'https://commons.wikimedia.org/wiki/File:Rio_Mall_Yerevan_(1).jpg'
 KOMITAS_12 = 117960825
 BANK_PHOTO = 'https://commons.wikimedia.org/wiki/File:The_crossroads_of_Komitas-Gyulbenkyan-Kasyan_streets.jpg'
 BANK_ADDRESS = 'https://ameriabank.am/Portals/0/IR/annual-reports/annual_report_2014_eng.pdf#page=131'
@@ -649,6 +652,16 @@ def audit(folder,rows,excluded,data,port,check_views):
             evidence=RAY_FLOORS
             cross_check=RAY_SILHOUETTE
             notes.append('Northern Ray. Two public floors plus fourteen residential levels. Three underground parking levels excluded. The tower walls follow the map outlines.')
+        if key==RIO_MALL:
+            if ((tags.get('addr:street'),tags.get('addr:housenumber'),r['levels'])!=('Վահրամ Փափազյան փողոց','8',4)
+                    or len(parts)!=1 or changed!=parts or largest.get('floors')!=3
+                    or largest.get('plot')!='50900022,-9214,-18985'):
+                problems.append('Recheck Rio Mall outline and above-ground floors')
+            evidence=RIO_OPENING
+            cross_check=RIO_FRONT
+            floors=3
+            status='checked opening record'
+            notes.append('Rio Mall. Three floors at Papazyan 8 in the opening record. Retain the original four in the source column.')
         if key==KOMITAS_12:
             evidence=BANK_PHOTO
             # The tower at 12/1 has its own parcel. Only this corner carries
@@ -669,6 +682,14 @@ def audit(folder,rows,excluded,data,port,check_views):
             cross_check=DEVELOPER
         if key in POINTS:
             notes.append('The address point inside the hotel lists five storeys. Its own level is zero.')
+        if key==117953330:
+            # The listing may use a nearby address. Verify the parcel before
+            # changing the building facing Barekamutyun Square.
+            if tags.get('addr:housenumber')!='19' or largest.get('plot')!='117953330,-19369,-14167':
+                problems.append('Recheck Kievyan 19 reference')
+            evidence='https://commons.wikimedia.org/wiki/File:Barekamutyun_Square,_Yerevan.jpg'
+            cross_check='https://www.list.am/item/24260667'
+            notes.append('Four levels on the square frontage, five in a listing at number 19. Check the street corner and rear wing before accepting either count.')
         if key==1312655673:
             notes.append('Komitas 59 has three buildings above a shared car park. Check each wing before assigning floors to this single outline.')
             cross_check='https://www.capitalbuild.am/en/projects/project/project-1'
@@ -719,7 +740,7 @@ def audit(folder,rows,excluded,data,port,check_views):
             retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
             floors=floors,source_floors=r['levels'],cross_check=cross_check,
             reference=evidence,
-            floor_conflict=int(key in CONFLICTS or (bool(changed) and key!=KOMITAS_12)),
+            floor_conflict=int(key in CONFLICTS or key==117953330 or (bool(changed) and key not in (KOMITAS_12,RIO_MALL))),
             visual_sources=' | '.join(f"{plot} {f.get('source','')}" for plot,f in notes_by_plot),
             visual_floors=' | '.join(f"{plot} {f['floors']}" for plot,f in notes_by_plot if f.get('floors')),
             game_floors=' | '.join(str(p.get('floors') or '') for p in parts),
@@ -811,6 +832,7 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 | Evidence | Eligible IDs | Interpretation |
 | --- | ---: | --- |
 | Source floor tag | {pct(basis['source floors'])} | Includes disputes still under review |
+| Checked against a completed project | {pct(basis['checked opening record'])} | [Rio Mall at Papazyan 8]({RIO_OPENING}) has three floors in the developer’s opening record. The [façade]({RIO_FRONT}) identifies the mall. Preserve the original four in the source column. |
 | Checked tower pair | {pct(basis['checked tower pair'])} | Northern Ray 17 and 18, 16 above-ground levels each |
 | Checked against a street photograph and an exact address | {pct(basis['checked photo and address'])} | Komitas 12, five above-ground levels |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
