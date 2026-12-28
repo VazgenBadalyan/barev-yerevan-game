@@ -3,7 +3,7 @@ import './parkingGuy.css'
 import { arriving, behind, curb, deep, drive, drivers, grade, lot, middle, sizeOf, space, spaces, tip, toWorld } from './parkingGuyPlan.js'
 import { alignToRoad, elevation } from './elevation.js'
 import { camera, label, mesh, paint, scene, std } from './engine.js'
-import { chime, impact, sensor, whistle, honk } from './sound.js'
+import { chime, impact, sensor, whistle, carHorn, readyHorn } from './sound.js'
 
 // The game around parkingGuyPlan.js: the cars, the guy's arms, the camera and the
 // buttons. The cars are made when somebody comes near, and only once.
@@ -134,6 +134,7 @@ export function parkingGuy({ vehicle, player, money, began, score, makeRoom }) {
     phase = 'drive'
     order = 'wait'
     honked = 0
+    readyHorn(d.car)
     age = 0
     talk(d.who, d.hello)
   }
@@ -255,7 +256,7 @@ export function parkingGuy({ vehicle, player, money, began, score, makeRoom }) {
         made.mark.position.set(x, elevation(x, z) + 0.65, z)
         touched = 1.3
       }
-      if (car.left < 8 && honked < 1 || car.left < 4 && honked < 2) honk(++honked)
+      if (car.left < 8 && honked < 1 || car.left < 4 && honked < 2) carHorn(car.driver.car, ++honked)
       place(car, dt)
       if (event === 'parked') {
         const s = grade(car, car.scratches), coins = tip(car, s)

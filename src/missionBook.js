@@ -33,6 +33,14 @@ export const challenges = [
     'Fill the row straight, without a scratch.',
     '3',
   ],
+  [
+    'narek',
+    'Where is Narek?',
+    'Cascade → Republic Square',
+    'Narek gets married today, but he partied too hard and fell asleep on the roof of his wedding rental car. Now it is being towed away. Wake him up and stop the truck before he misses his wedding.',
+    'Under three minutes, two dents at most.',
+    '4',
+  ],
 ]
 export const encounters = [
   [

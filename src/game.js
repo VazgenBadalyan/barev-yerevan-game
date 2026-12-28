@@ -1,4 +1,4 @@
-import { pinkOne } from './pinkCar.js'
+import { pink, pinkOne } from './pinkCar.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
@@ -23,6 +23,7 @@ import { challenges, scoreBook, mountainMissions } from './missionBook.js'
 import { beat, doing, tally } from './counting.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
+import { narekChase } from './narekChase.js'
 import { discovery } from './discovery.js'
 import { invitations, invitationAt, taps, nearestTap, stampBook } from './invitations.js'
 import { supperConversation } from './terraceTalk.js'
@@ -667,7 +668,7 @@ export function game(world, home) {
     },
   )
   // What a wild drive would cost the city. Missions have their own cards.
-  const onDuty = () => !free || photo || trip.active || festival.active || cake.active || valet.active || toys.active || !!quest?.active || !!arcade.type
+  const onDuty = () => !free || photo || trip.active || festival.active || cake.active || narek.active || valet.active || toys.active || !!quest?.active || !!arcade.type
   const repairs = repairCard(el('hud'))
   // Skating: how far along the stroke he is and how much of it shows.
   let gliding = false,
@@ -1491,6 +1492,7 @@ export function game(world, home) {
       el('hud').hidden = photo
     }
     if (cake.active && name) return cake.press('Escape')
+    if (narek.active && name) return narek.press('Escape')
     // The mountain has a map of its own.
     if (aragats.active && ['map', 'cityMap', 'districts'].includes(name)) {
       if (paused) showScene('')
@@ -2507,7 +2509,7 @@ export function game(world, home) {
   }
   function canAim() {
     if (aragats.active) return aragats.canAim && !paused
-    if (cake.active || valet.active || toys.active || scooter.active || scooter.falling) return false
+    if (cake.active || narek.active || valet.active || toys.active || scooter.active || scooter.falling) return false
     if (ensemble.active || festival.active) return false
     if (
       line.active ||
@@ -2529,6 +2531,7 @@ export function game(world, home) {
     if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
     if (cake.active && k !== 'KeyV') return cake.press(k)
+    if (narek.active && k !== 'KeyV') return narek.press(k)
     if (ensemble.active && ['Escape', 'KeyM'].includes(k)) {
       ensemble.reset()
       if (k === 'Escape') return
@@ -2581,6 +2584,7 @@ export function game(world, home) {
     if (k === 'Digit2' && !photo) return takeInvitation('nardi')
     if (k === 'Digit3' && !photo) return workTheLot()
     if (k === 'Digit5' && !photo) return cake.start()
+    if (k === 'Digit4' && !photo) return narek.start()
     if (k === 'Digit1' && !photo) return festival.start()
     if (!going && ((k === 'KeyC' && !focus.aiming) || (k === 'KeyL' && !arcade.type) || /^Key[HUIBGT]$/.test(k)))
       return softly(() => {
@@ -2662,7 +2666,7 @@ export function game(world, home) {
     if (k === 'KeyF' && driving) nextStation()
     if (k === 'KeyE') interact()
     // An open message gets its heart first, then the dog beside it its food.
-    if (k === 'KeyF' && !driving && !scooter.active && (wishes.heart() || !care.feed())) {
+    if (k === 'KeyF' && !driving && (wishes.heart() || scooter.active || !care.feed())) {
       if (!focus.aiming) focus.linger = 0
       wave = 2.85
       people.greet(p, replies.say)
@@ -2734,6 +2738,7 @@ export function game(world, home) {
     canTurn: () =>
       !paused &&
       !cake.frozen &&
+      !narek.frozen &&
       !home.busy &&
       !concert.active &&
       !festival.frozen,
@@ -2787,6 +2792,45 @@ export function game(world, home) {
     },
   })
   let festivalWinter = false
+  // The groom's wedding rental is the pink one that parks at the Cascade.
+  const narek = narekChase({
+    pink: garage.find((v) => v.stand?.tone === pink),
+    contacts, fleet: cars.fleet, garage,
+    enter(q) {
+      showScene('')
+      flameView = null
+      leaveStory()
+      arcade.finish()
+      home.resetVisit()
+      coffeeShot = roomShot = sip = null
+      nav.select(null, '')
+      warp(point(q.x, q.z), q.yaw)
+      placeVehicle(squareCars[2], q.x, q.z, q.yaw, streets.nearest(q.x, q.z).edge.street)
+      boost = 1
+      return car
+    },
+    clear() {
+      input.reset()
+      keys.clear()
+      stick.x = stick.y = 0
+    },
+    // Back on the road, but not repaired: a wrecked car ends the chase.
+    recover() {
+      const { harm } = car
+      reset()
+      car.harm = harm
+    },
+    slow: (k) => hSpeed.multiplyScalar(k),
+    won(s) {
+      money(500 * s.stars)
+      records.record('narek', s.stars)
+    },
+    exit() {
+      nav.select(null, '')
+      previousMode = ''
+      mission()
+    },
+  })
   const festival = createVardavar({
     record: (stars) => records.record('vardavar', stars),
     player,
@@ -3220,11 +3264,13 @@ export function game(world, home) {
     const before = contacts.impacts
     if (wading(car.pos) && car.body.load > 0.05)
       hSpeed.multiplyScalar(Math.exp(-dt * (0.22 + 0.012 * hSpeed.length())))
+    const was = narek.active && { x: hSpeed.x, z: hSpeed.z }
     const next = contacts.drive(car, dt, hSpeed, rideYaw, steer, v, turbo, drift)
     if (cake.active && before !== contacts.impacts) cake.impact()
+    if (narek.active && before !== contacts.impacts) narek.impact(Math.hypot(hSpeed.x - was.x, hSpeed.z - was.z))
     rideYaw = next.yaw
     carSpeed = next.speed
-    if (dead(car) && stalled !== car)
+    if (dead(car) && stalled !== car && !narek.active)
       toast(matchMedia('(pointer: coarse)').matches ? 'The engine is dead   ·   Take another car' : 'The engine is dead   ·   Take another car or press R', 4.5)
     stalled = dead(car) ? car : null
     if (car.body.over && !car.body.righting && hSpeed.length() < 1.5) {
@@ -3309,6 +3355,7 @@ export function game(world, home) {
       if (english(el('area')) !== district) el('area').textContent = district
       if (
         !cake.active &&
+        !narek.active &&
         !shopping() &&
         nav.destination &&
         (dist(p, nav.destination) <
@@ -4213,6 +4260,7 @@ export function game(world, home) {
     return (
       !festival.active &&
       !cake.active &&
+      !narek.active &&
       !arcade.type &&
       !mall.riding &&
       !dinner &&
@@ -4366,6 +4414,7 @@ export function game(world, home) {
     pageTitle(q.name)
   }
   else if (arrival === 'cake') cake.start()
+  else if (arrival === 'narek') narek.start()
   else if (arrival === 'vardavar') festival.start()
   else if (arrival === 'metro') centreTravel(stations[2].door)
   else if (arrival === 'aragats') visitAragats()
@@ -4729,6 +4778,7 @@ export function game(world, home) {
       bike.active ||
       assembly.active ||
       concert.active ||
+      narek.active ||
       festival.active
     )
   function frame(now) {
@@ -4757,7 +4807,7 @@ export function game(world, home) {
       }
       return quality.reset()
     }
-    if (paused || document.hidden || cake.paused) return quality.reset()
+    if (paused || document.hidden || cake.paused || narek.paused) return quality.reset()
     animateVotives(now * 0.001)
     flicker(now * 0.001)
     if (metro.active) return metro.tick(dt)
@@ -4867,7 +4917,7 @@ export function game(world, home) {
       player.group.rotation.y = PI - yaw
       player.obj.position.y = 0.007
       u = v = 0
-    } else if (cake.frozen) soundscape(dt, 0, true, 0, false)
+    } else if (cake.frozen || narek.frozen) soundscape(dt, 0, true, 0, false)
     else if (driving) drive(dt, u, v, shift)
     else if (scooter.falling) {
       velocity.set(0, 0, 0)
@@ -4959,7 +5009,7 @@ export function game(world, home) {
                   ? 'summerStairs'
                   : 'summerSeats'
                 : yerazPlace(p) || siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
-    if (!mentionedArabkir && inArabkir && !cake.active && !festival.active && !photo && !inside(p)) {
+    if (!mentionedArabkir && inArabkir && !cake.active && !narek.active && !festival.active && !photo && !inside(p)) {
       mentionedArabkir = true
       toast(arabkirNote, 6)
     }
@@ -4977,6 +5027,7 @@ export function game(world, home) {
     }
     cam(dt)
     if (cake.update(dt, p, carSpeed, car.body)) player.obj.visible = false
+    if (narek.update(dt, p, carSpeed)) player.obj.visible = false
     updateAim(dt, u, v)
     // After the walk has moved his arms.
     if (valet.active) valet.pose(dt)
@@ -5076,7 +5127,7 @@ export function game(world, home) {
     rounding(dt)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
     else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
-    wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || !!arcade.type)
+    wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || narek.active || !!arcade.type)
     home.capture(renderer.domElement)
     repairs.tick(dt, renderer.domElement, { driving, speed: driving ? hSpeed.length() : velocity.length(), busy: onDuty() })
     if (!rest.resting && opening.full) prep.step(camera, p)
@@ -5096,6 +5147,7 @@ export function game(world, home) {
       taxi,
       book,
       cake,
+      narek,
       wishes,
       records,
       invitations,
@@ -5182,8 +5234,8 @@ export function game(world, home) {
         (pianoTime && 'piano') ||
         (toys.active && 'toy car') ||
         (photo && 'photo mode') ||
-        (driving && !cake.active && 'driving') ||
-        (focus.aiming && (focus.snow ? 'snowballs' : 'water gun')) ||
+        (driving && !cake.active && !narek.active && 'driving') ||
+        (focus.aiming && 'water gun') ||
         (show.active && 'singing fountains'),
     )
   }, 3000)

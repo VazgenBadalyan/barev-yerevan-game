@@ -1,0 +1,209 @@
+#narekRun {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+#narekRun article,
+#narekRun aside,
+#narekRun .talk {
+  position: absolute;
+  background: #101b25f2;
+  border: 1px solid #ffffff25;
+  border-radius: 18px;
+  box-shadow: 0 6px 26px #0003;
+}
+#narekRun aside {
+  top: var(--pad);
+  left: var(--pad);
+  width: min(300px, 62vw);
+  padding: 15px 19px;
+}
+#narekRun article {
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  width: min(568px, 94vw);
+  padding: 17px 21px;
+  text-align: center;
+  pointer-events: auto;
+}
+#narekRun:not(.running) > :not(article),
+#narekRun.running article,
+#narekRun [hidden] {
+  display: none;
+}
+#narekRun small {
+  color: var(--gold);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-weight: 850;
+}
+#narekRun h2 {
+  font: italic 800 34px/1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+  text-transform: uppercase;
+  margin: 6px 0 10px;
+}
+#narekRun aside h2 {
+  font-size: 26px;
+}
+#narekRun p {
+  line-height: 1.42;
+  margin: 10px 0 16px;
+}
+#narekRun .meter {
+  height: 8px;
+  background: #ffffff30;
+  border-radius: 10px;
+  margin: 8px 0;
+  overflow: hidden;
+}
+#narekRun .meter b {
+  display: block;
+  height: 100%;
+  background: #ff86c6;
+  transform-origin: left;
+}
+#narekRun .awake .meter b {
+  background: #88eec0;
+}
+#narekRun .far {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#narekRun .gap {
+  height: 6px;
+  background: #ffffff30;
+  border-radius: 10px;
+  margin: 5px 0 9px;
+  overflow: hidden;
+}
+#narekRun .gap b {
+  display: block;
+  height: 100%;
+  background: #88eec0;
+  transform-origin: left;
+}
+#narekRun .far-off .gap b {
+  background: #ff6a4d;
+}
+#narekRun .far-off .far strong {
+  color: #ff8a70;
+}
+#narekRun .facts {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#narekRun .talk {
+  bottom: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 15px;
+  max-width: min(480px, 88vw);
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.35;
+}
+#narekRun .talk b {
+  color: #ff86c6;
+  margin-right: 6px;
+}
+#narekRun footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+#narekRun button {
+  background: #fff2;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 750;
+  pointer-events: auto;
+}
+#narekRun footer button:first-child,
+#narekRun footer button:hover {
+  background: var(--gold);
+  color: #18202a;
+}
+#narekRun button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+#narekRun kbd {
+  margin-right: 8px;
+  font-size: 12px;
+  background: #0003;
+  color: inherit;
+}
+#narekRun .keys {
+  position: absolute;
+  right: var(--pad);
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+#narekRun .keys button {
+  background: #101b25dc;
+  font-size: 12px;
+  padding: 6px;
+}
+#narekRun .horn {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  background: #ff86c6;
+  color: #26101c;
+  font-size: 17px;
+  padding: 13px 24px;
+  touch-action: none;
+}
+#narekRun .horn.near {
+  animation: horn 0.5s infinite alternate;
+}
+#narekRun .horn:not(.near) {
+  opacity: 0.55;
+}
+@keyframes horn {
+  to {
+    transform: translateX(-50%) scale(1.07);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #narekRun .horn.near {
+    animation: none;
+  }
+}
+#narekRun .where {
+  position: absolute;
+  width: 0;
+  height: 0;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 5px #000b;
+  white-space: nowrap;
+}
+#narekRun .where i {
+  position: absolute;
+  left: -14px;
+  top: -12px;
+  width: 28px;
+  height: 24px;
+  background: #ff86c6;
+  clip-path: polygon(50% 100%, 0 0, 50% 28%, 100% 0);
+  filter: drop-shadow(0 2px 4px #0008);
+}
+#narekRun .where span {
+  position: absolute;
+  left: 0;
+  top: -34px;
+  transform: translateX(-50%);
+}

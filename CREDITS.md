@@ -247,6 +247,7 @@ The buildings and interiors are original game geometry. Street and landscape ref
 - Three.js, MIT. The offline build includes the Three.js and font license texts.
 - Meshoptimizer © 2016–2024 Arseny Kapoulkine, [MIT](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md). Basis Universal by Binomial, [Apache 2.0](https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE).
 - Inter, Barlow Condensed, Noto Sans Armenian and Yellowtail via Fontsource, SIL Open Font License.
+- The car horns are [honk2](https://freesound.org/people/genel/sounds/178402/) by genel, [120218_01 car horn (2)](https://freesound.org/people/toiletrolltube/sounds/175855/) by toiletrolltube and [car-horn](https://freesound.org/people/krissyeliot/sounds/125520/) by krissyeliot, all released under CC0. They were taken from clips of [ESC-50](https://github.com/karolpiczak/ESC-50), cut and made louder for the game.
 - Web Audio generates footsteps, ambience, impacts and arcade sounds.
 
 ## Yerevan FM

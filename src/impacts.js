@@ -974,6 +974,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     comingThrough: (p, heading) => makeWay(p, { x: Math.sin(heading), z: Math.cos(heading) }, 0, 5, 1.1),
     // The car that has driven into somebody at this place, or nothing.
     ranInto: (p) => cars.find((v) => Math.abs(v.pos.x - p.x) < 4 && Math.abs(v.pos.z - p.z) < 4 && Math.abs(v.pos.y - p.y) < 1.5 && carDeck(v, p.x, p.z, 0.22) > p.y + 0.3),
+    shove,
     sight,
     swivel,
     spray,

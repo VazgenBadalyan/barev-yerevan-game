@@ -1041,8 +1041,9 @@ export function traffic(crossers) {
       if (centre) streets.signals.time += dt
       for (const v of buses) v.rise()
       for (const entry of fleet) {
-        // Parked cars and the unseen insides of a bus do not drive.
-        if (entry.kerb || entry.part) continue
+        // Parked cars and the unseen insides of a bus do not drive,
+        // and the tow truck has a driver of its own, see narekChase.js.
+        if (entry.kerb || entry.part || entry.own) continue
         const { car, horiz, sign, speed, lane } = entry
         car.group.visible = dist(car.pos, p) < (entry.central ? horizon + 22 : 95)
         if (car.hit) {
