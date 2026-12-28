@@ -83,16 +83,6 @@ export function blob(parent, w, h) {
   s.rotation.x = -PI / 2
   return s
 }
-// Skip a walker between the shoulder camera and the player's back.
-export function coversPlayer(body, p, eye) {
-  const dx = eye.x - p.x,
-    dz = eye.z - p.z
-  const u = ((body.x - p.x) * dx + (body.z - p.z) * dz) / (dx * dx + dz * dz || 1)
-  if (u <= 0 || u >= 1) return false
-  const y = p.y + 1.32 + u * (eye.y - p.y - 1.32)
-  if (y < body.y || y > body.y + 1.86) return false
-  return (body.x - p.x - u * dx) ** 2 + (body.z - p.z - u * dz) ** 2 < 0.52 ** 2
-}
 export function character(index = 0) {
   return resident(index, blob)
 }
