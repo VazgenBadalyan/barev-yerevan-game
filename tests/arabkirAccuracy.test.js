@@ -42,7 +42,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4463)
+  assert.equal(assumptions.size,4456)
   for (const {id,profile:p,curb,fact,pts,h} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -473,4 +473,25 @@ test('Registered thresholds have a ground-level panel on the actual rendered fro
       }), key+' edge '+edge+' at '+cm+' cm')
     }
   }
+})
+
+test('Street checks apply to one apartment outline per exact address and survive the build', () => {
+  for (const [id, number, floors] of [
+    [559850683, '30', 6], [1002676434, '9', 8], [685199206, '65', 5], [81647414, '50', 16],
+    [110777283, '54/1', 5], [140419352, '4', 5], [49643679, '40', 5],
+  ]) {
+    const matches = net.blocks.filter(b => b.id === id)
+    assert.equal(matches.length, 1)
+    const [b] = matches
+    assert.equal(b.profile.number, number)
+    assert.equal(b.profile.floors, floors)
+    assert.equal(pilot.checked[id], floors)
+    assert.ok(!b.profile.estimate && !pilot.estimates[id])
+    assert.equal(b.h, +(floors * 3.24 + .85).toFixed(2))
+  }
+  const adjacent = net.blocks.find(b => b.id === 110777281)
+  assert.equal(adjacent.profile.floors, 4)
+  assert.equal(adjacent.profile.number, '54')
+  // 29 has two outlines. Neither may inherit the six storeys from 30.
+  assert.ok(!pilot.checked[559850676] && !pilot.checked[774929012])
 })
