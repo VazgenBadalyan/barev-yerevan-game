@@ -1,0 +1,79 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { bring, hit, moving, take, update, world } from '../src/breaking.js'
+import { hideCard, speedFor, treeRule, treeThings } from '../src/fallenTrees.js'
+import { kinds, species } from '../src/treeShapes.js'
+import { trunk } from '../src/posts.js'
+
+const looks = ([x, z]) => ({ x, y: 0, z, turn: 0.4 })
+const nose = { x: 0, z: 1 }
+const drive = (kmh, tree) => {
+  const list = [tree],
+    cards = { instanceMatrix: { array: new Float32Array(16).fill(0).map((v, i) => (i ? 0 : 5)), addUpdateRange() {} } }
+  treeThings(list, looks, cards)
+  if (!tree.thing) return { fell: false }
+  bring(1, [tree.thing])
+  const lost = hit(tree[0], tree[1] - 0.95, 0.93, 0, 1.32, nose, { x: 0, z: kmh / 3.6 }, 1680)
+  return { fell: !!tree.thing.down, lost, thing: tree.thing, cards }
+}
+
+test('the thicker the trunk, the faster the car must be', () => {
+  assert.equal(speedFor(20), 35)
+  assert.equal(speedFor(30), 85)
+  assert.equal(speedFor(40), 175)
+  assert.equal(speedFor(41), Infinity)
+  for (let cm = 5; cm < 40; cm++) assert.ok(speedFor(cm + 1) > speedFor(cm))
+})
+
+test('an apricot tree never breaks, however fast the car is', () => {
+  for (let h = 2; h < 9; h += 0.5) {
+    assert.equal(treeRule(kinds.fruit, h), null)
+    assert.equal(drive(250, [0, 0, h, kinds.fruit]).fell, false)
+  }
+})
+
+test('a young tree falls at 40, a thick plane tree stands at 200', () => {
+  assert.ok(drive(40, [0, 0, 5, kinds.young]).fell)
+  assert.ok(!drive(25, [0, 0, 5, kinds.young]).fell)
+  assert.ok(!drive(200, [0, 0, 20, kinds.oldPlane]).fell)
+  const cm = trunk(kinds.elm, 7) * 200
+  assert.ok(cm > 20 && cm < 30)
+  assert.ok(!drive(speedFor(Math.round(cm)) - 3, [0, 0, 7, kinds.elm]).fell)
+  assert.ok(drive(speedFor(Math.round(cm)) + 3, [0, 0, 7, kinds.elm]).fell)
+  take(1)
+})
+
+test('it falls the way the car drives, stays at its stump and comes to rest', () => {
+  let landed = 0
+  world.landed = () => landed++
+  const { thing } = drive(90, [3, 4, 7, kinds.elm])
+  for (let k = 0; k < 600 && moving.length; k++) update(1 / 60, { x: 0, z: 0 }, [], () => false)
+  world.landed = () => {}
+  assert.equal(moving.length, 0)
+  assert.equal(landed, 1)
+  const b = thing.down.body
+  assert.ok(b.z > 4.5 + 0.5, 'its middle is ahead')
+  assert.ok(Math.hypot(b.x - 3, b.z - 4) < 7 * 0.45 + 2.2, 'it did not fly away')
+  assert.ok(1 - 2 * (b.qx ** 2 + b.qz ** 2) < 0.45, 'it lies')
+  take(1)
+})
+
+test('a fallen tree has no picture far away until it stands again', () => {
+  const { thing, cards } = drive(90, [0, 0, 7, kinds.elm])
+  const data = cards.instanceMatrix.array
+  hideCard(thing)
+  assert.equal(data[0], 0)
+  hideCard(thing)
+  assert.equal(data[0], 0)
+  take(1)
+  hideCard(thing)
+  assert.equal(data[0], 5)
+  assert.equal(data[7], 0)
+})
+
+test('trees of one size share their rule', () => {
+  const seen = new Set()
+  for (let k = 0; k < 40000; k++) seen.add(treeRule(Math.floor(Math.random() * 13), 3 + Math.random() * 14))
+  assert.ok(seen.size < 600, seen.size + '')
+  assert.ok(Object.keys(species).length)
+})

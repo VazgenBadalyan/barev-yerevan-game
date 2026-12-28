@@ -601,6 +601,7 @@ const ring = {
   wood: [[186, 0.13, 0.32, 'triangle', 92], [430, 0.07, 0.12, 'triangle', 240]],
   plastic: [[262, 0.09, 0.2, 'triangle', 150], [610, 0.06, 0.08, 'triangle', 330]],
   stone: [[118, 0.17, 0.3, 'triangle', 60]],
+  thud: [[88, 0.34, 0.5, 'triangle', 34], [230, 0.12, 0.14, 'triangle', 90]],
   tree: [[142, 0.2, 0.42, 'triangle', 58], [390, 0.08, 0.2, 'square', 130], [270, 0.1, 0.2, 'square', 90]],
 }
 let knocked = []

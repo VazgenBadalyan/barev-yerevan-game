@@ -60,7 +60,7 @@ import { pigeons } from './pigeons.js'
 import { litterBins } from './litterBins.js'
 import { breeze } from './wind.js'
 import { clear as clearPosts, firm, plant, stems } from './posts.js'
-import { bring as bringBreakables, take as takeBreakables, touched, world as crashes } from './breaking.js'
+import { bring as bringBreakables, drawn as broken, take as takeBreakables, touched, world as crashes } from './breaking.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
 import { courtPavers } from './abovyanCourt.js'
@@ -79,7 +79,8 @@ import { printPaving } from './printPlan.js'
 import { paving } from './aznavourPlan.js'
 import { courtBounds, church } from './cathedralPlan.js'
 import { gardenPlanting } from './tamanyanHomes.js'
-import { farTrees, forest, treeRange } from './streetTrees.js'
+import { farTrees, forest, looks, treeRange } from './streetTrees.js'
+import { hideCard, treeThings } from './fallenTrees.js'
 import { paintWatered } from './watered.js'
 import { assign, gardenTrees as fruitTrees, lowPlants, paving as hardGround, wildPlants, streetRows } from './treePlan.js'
 import { davtashen } from './davtashenPlan.js'
@@ -1850,7 +1851,7 @@ function treesAndLights(i, j, group, poles) {
   // Species by place, then the hedges and bushes between the trees.
   assign(treesHere, streets, items)
   treesHere.low = lowPlants(streets, i, j, items, { entries, taken: isTaken, trees: treesHere }).concat(wildPlants(streets, i, j, items, { entries, trees: treesHere })).filter(([x, z]) => openSite(x, z) && !swept(x, z) && !shown(x, z)).concat(southLow.filter(([x, z]) => owns(x, z)))
-  farTrees(group, treesHere.concat(treesHere.low))
+  treeThings(treesHere, looks, farTrees(group, treesHere.concat(treesHere.low)))
   const posts = poles.flatMap((p) => p.post ?? [])
   const things = streetThings({
     i, j, items, crossings, entries: entries.concat(livingDoors(i * 2000 + j)), owns, posts: poles, trees: treesHere, boxes: lamps, recorded: mapped, shopTaken,
@@ -1873,7 +1874,7 @@ function treesAndLights(i, j, group, poles) {
   const heads = lampHeads(lamps, elevation).concat(lightHeads(posts), poles.flatMap((p) => p.bright ?? []))
   // What the player cannot walk or drive through.
   const solid = stems(treesHere, poles.concat(masts, walkPosts(owns)))
-  const planted = firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r, what, cars]) => [x, z, r, elevation(x, z), what, cars])
+  const planted = firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r, what, cars]) => [x, z, r, elevation(x, z), what.thing ?? what, cars])
   // The single lights at small crossings stop only cars.
   for (const q of things) if (q.kind === 'signal') planted.push([q.x, q.z, 0.1, q.y, q, true])
   plant(i * 2000 + j, planted)
@@ -1944,7 +1945,8 @@ export async function centreWorld(pace) {
     tiles,
   )
   let firstSquare = !new URLSearchParams(location.search).get('start')
-  let lastSmooth = smoothGraphics,
+  let lastTrees = 0,
+    lastSmooth = smoothGraphics,
     lastX = Infinity,
     lastZ = Infinity,
     rested = 0
@@ -2119,8 +2121,10 @@ export async function centreWorld(pace) {
     updateLights(p, tiles, halos)
     updateFurniture(p, tiles, smoothGraphics)
     touched.clear()
-    if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !done && smoothGraphics === lastSmooth) return
+    if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !done && smoothGraphics === lastSmooth && broken.trees === lastTrees) return
     lastSmooth = smoothGraphics
+    if (broken.trees !== lastTrees) for (const slot of tiles.values()) for (const t of slot.wood) if (t.thing) hideCard(t.thing)
+    lastTrees = broken.trees
     const seen = treeRange()
     const nearby = []
     for (const [key, slot] of tiles) {

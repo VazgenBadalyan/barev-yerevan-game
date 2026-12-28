@@ -19,6 +19,7 @@ import { winterContact } from './winterPlan.js'
 import { actionSound, impact, knockSound, splashSound } from './sound.js'
 import { parks } from './city.js'
 import { postAt } from './posts.js'
+import { debris, limits } from './debris.js'
 import { hit as breaks, lying, moving, update as updateBroken, world as broken } from './breaking.js'
 import { knockPerson, react, shoved, sparks } from './knocked.js'
 import { overlapOf } from './trafficFlow.js'
@@ -98,7 +99,7 @@ export function pushedInto(car, cars, x, z, turn) {
   })
 }
 
-export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash) {
+export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, onNear = () => {}) {
   const cars = garage.concat(fleet.map((v) => v.car))
   const props = new Set()
   const { effect, spark, tick: tickSparks } = sparks(scene)
@@ -154,9 +155,67 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     fell({ q, rule }, speed, x, z) {
       knockSound(rule.sound, clamp(speed / 20, 0.15, 1) * (rule.tall && rule.mass > 50 ? 1 : 0.7))
       if (speed > 7 && ['metal', 'plate', 'tin'].includes(rule.sound)) spark(V(x, q.y + 0.5, z), clamp(speed / 22, 0.2, 0.9))
+      // The way it goes: a pole that bends has it on its hinge.
+      const { hinge, vx: u, vz: v } = q.down.body,
+        l = Math.hypot(u, v) || 1,
+        way = hinge ?? { x: u / l, z: v / l },
+        [vx, vz] = [way.x * speed * 0.6, way.z * speed * 0.6]
+      if (rule.litter) bits.burst('paper', few(14), x, q.y + 0.6, z, { vx, vz, up: 2.6 })
+      if (rule.rooted) {
+        bits.burst('splinter', few(12), x, q.y + 0.35, z, { vx, vz, up: 2, wide: 0.15 })
+        shed(q, rule, rule.size[1] * 0.6, few(26))
+      } else if (rule.leaves) bits.burst(winter.value ? 'twig' : 'leaf', few(14), x, q.y + 0.8, z, { vx, vz })
+      // Torn off, the top of a lamp comes down where the lamp stood.
+      if (rule.tall && rule.mass > 50) makeWay(q, way, hinge ? 1 : 4, rule.size[1])
       impacts++
     },
+    // The trunk or the pole hits the ground.
+    landed({ q, rule }) {
+      const { x, y, z } = q.down.body,
+        far = Math.hypot(x - camera.position.x, z - camera.position.z)
+      if (far < 60) knockSound(rule.rooted ? 'thud' : rule.sound, clamp(1 - far / 60, 0.1, 1) * clamp(rule.mass / 300, 0.3, 1))
+      if (rule.rooted) shed(q, rule, y - q.y + 0.4, few(30))
+      if (mine && far < 25) shake = Math.max(shake, clamp(rule.mass / 9000, 0.01, 0.05))
+    },
   })
+  const bits = debris(scene, phone ? limits.phone : limits.computer, ground),
+    few = (n) => Math.ceil(phone ? n * 0.45 : n)
+  // What comes down from a crown: leaves, or snow and twigs. The needles of a fir stay on.
+  function shed({ x, y, z, tree }, rule, high, many) {
+    const bare = winter.value > 0.5,
+      b = tree.thing.down.body,
+      out = { wide: rule.more[0] * 1.3, high: rule.more[0] * 1.6, spread: 2, up: 0.8 }
+    if (bare) bits.burst('snow', many, b.x, y + high, b.z, out)
+    bits.burst(bare ? 'twig' : 'leaf', bare ? Math.ceil(many / 3) : many, b.x, y + high, b.z, out)
+  }
+  // Whoever walks where a pole or a tree comes down takes two quick steps to the side.
+  let said = 0
+  function makeWay({ x, z }, { x: nx, z: nz }, behind, high) {
+    for (const actor of people) {
+      if (!actor.route || actor.route.stands || actor.inactive || actor.hit) continue
+      const { pos } = actor.body,
+        ahead = (pos.x - x) * nx + (pos.z - z) * nz,
+        beside = (pos.x - x) * nz - (pos.z - z) * nx
+      if (ahead < -behind || ahead > high + 1.5 || Math.abs(beside) > 2) continue
+      const side = Math.sign(beside) || 1
+      actor.dodge = { x: nz * side, z: -nx * side, left: (2.4 - Math.abs(beside)) / 3.4 }
+      if (performance.now() - said < 9000) continue
+      said = performance.now()
+      onNear(actor)
+    }
+  }
+  function stepAside(actor, dt) {
+    const { dodge } = actor,
+      { pos } = actor.body,
+      way = Math.min(dt, dodge.left) * 3.4,
+      x = pos.x + dodge.x * way,
+      z = pos.z + dodge.z * way
+    dodge.left -= dt
+    if (dodge.left <= 0 || actor.hit) actor.dodge = null
+    if (actor.hit || !inCentre(x) || streets.contact(x, z, 0.3, pos.y)) return
+    pos.set(x, ground(x, z, pos.y), z)
+    actor.body.group.position.copy(pos)
+  }
   // What the car loses when something gives way before it. s: which end of it was hit.
   function breakThrough(car, X, Y, Z, s, dir, velocity) {
     const lost = breaks(X, Z, radius, Y, s, dir, velocity, car.mass)
@@ -731,11 +790,13 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     water.tick(dt)
     for (const actor of people) {
       if (actor.hit) react(actor, dt, slide, ground)
+      if (actor.dodge) stepAside(actor, dt)
       if (actor.wet) actor.wet = Math.max(0, actor.wet - dt)
     }
     for (const v of cars) if (v.hit) coast(v, dt)
     topple(dt, p)
     tickSparks(dt)
+    bits.tick(dt)
   }
   // The camera swings a few times and comes to rest. Who asked the system for less motion
   // sees hardly any of it.

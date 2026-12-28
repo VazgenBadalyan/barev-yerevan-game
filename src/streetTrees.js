@@ -9,6 +9,8 @@ import { east, size as tile, south } from './streets.js'
 import { furnished } from './yardPlan.js'
 import { cinemaFloor } from './sightsouthGround.js'
 import { railFloor } from './railwayPlan.js'
+import { poseOf, touched } from './breaking.js'
+import { stumps } from './fallenTrees.js'
 import { cardGeometry, cardMaterial, foliageMaterial, foliageShadow, leafGeometry, leafPicture, photographer, reach, views, wind } from './foliage.js'
 
 // All trees, hedges and bushes of the city. Those around the player share one
@@ -50,6 +52,8 @@ function shape(i) {
   }
   return s
 }
+// Where a tree stands and how it is turned, for whoever lets it fall.
+export const looks = (t) => plan(t)
 // [x, z, height, kind, limed or angle of a hedge, 1 for a blue spruce]. What a tree needs to be drawn is
 // worked out once and kept with it.
 function plan(t) {
@@ -106,7 +110,8 @@ const at = new T.Vector3(),
   facing = new T.Quaternion(),
   angles = new T.Euler()
 const t = new T.Object3D(),
-  tint = new T.Color()
+  tint = new T.Color(),
+  leaning = new Array(16)
 export function forest() {
   let batch, ids, landmarks, known = 0
   const spots = []
@@ -138,6 +143,20 @@ export function forest() {
     batch.setColorAt(ids[0], tint)
     scene.add(batch)
   }
+  // The matrix of a tree that a car has knocked over or shaken.
+  function lean(q) {
+    const l = plan(q)
+    t.matrix.fromArray(poseOf(q.thing, leaning)).scale(size.set(l.long, l.scale * l.stretch, l.scale))
+  }
+  function fallen() {
+    for (const { tree, ids: places } of touched) {
+      // What stands again is drawn anew with all others.
+      if (!tree || !places || !(tree.thing.down || tree.thing.bent)) continue
+      lean(tree)
+      for (const id of places) batch.setMatrixAt(id, t.matrix)
+    }
+  }
+  const updateStumps = stumps(scene)
   let used = 0
   // Fills the batch anew when the player has walked on.
   function fill(points, p) {
@@ -147,6 +166,7 @@ export function forest() {
       inner = reach.value.z * 0.9 - 8
     const rows = []
     for (const q of points) {
+      if (q.thing) q.thing.ids = undefined
       const d = Math.hypot(q[0] - p.x, q[1] - p.z)
       if (d < far) rows.push([d, q])
     }
@@ -156,11 +176,17 @@ export function forest() {
       if (n === most) return
       const id = ids[n++],
         l = plan(q)
-      t.position.set(l.x, l.y, l.z)
-      t.rotation.y = l.turn
-      t.scale.set(l.long, l.scale * l.stretch, l.scale)
-      t.updateMatrix()
-      if (l.lean) t.matrix.elements[1] = l.lean * l.long
+      if (q.thing?.down || q.thing?.bent) {
+        // A car has hit it. Remember its place in the batch, it may still move.
+        lean(q)
+        ;(q.thing.ids ??= []).push(id)
+      } else {
+        t.position.set(l.x, l.y, l.z)
+        t.rotation.y = l.turn
+        t.scale.set(l.long, l.scale * l.stretch, l.scale)
+        t.updateMatrix()
+        if (l.lean) t.matrix.elements[1] = l.lean * l.long
+      }
       batch.setGeometryIdAt(id, geometry(l.i, middle))
       batch.setMatrixAt(id, t.matrix)
       batch.setColorAt(id, tint.setRGB(l.light, l.warm, (middle ? 1 : 0) + l.lime * 0.5))
@@ -193,13 +219,17 @@ export function forest() {
   }
   const tufts = grass()
   return {
-    fill: (points, p) => fill(points.concat(spots), p),
+    fill(points, p) {
+      fill(points.concat(spots), p)
+      updateStumps()
+    },
     get count() {
       return used
     },
     // "net" is there when the player is in the city, "open" tells which places are free.
     update(p, time, net, open) {
       sights()
+      if (touched.size) fallen()
       wind.value = time
       reach.value.set(p.x, p.z, smoothGraphics ? 20 : 34, smoothGraphics ? 54 : 94)
       if (kit && kit.season !== winter.value) {

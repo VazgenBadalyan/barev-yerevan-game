@@ -9,8 +9,9 @@ import { body, feel, finish, gives, kick, point, speedOf, step, tick, tip } from
 
 const { abs, asin, cos, exp, floor, hypot, max, min, random, sign, sin, sqrt } = Math
 // The city around it: the ground, the way out of a wall like streets.contact(), whether
-// cars drive there, how many things move at once, and who wants to know that one fell.
-export const world = { ground: () => 0, wall: () => null, lane: () => false, most: 24, fell: () => {}, lights: () => {} }
+// cars drive there, how many things move at once, and who wants to know that one fell or
+// that a tall one has come down.
+export const world = { ground: () => 0, wall: () => null, lane: () => false, most: 24, fell: () => {}, landed: () => {}, lights: () => {} }
 
 const clamp = (v, most) => max(-most, min(most, v))
 const size = 8,
@@ -23,8 +24,8 @@ export const moving = [],
   lying = [],
   touched = new Set()
 // mark goes up when a row of posts comes apart or a thing goes away: then all are drawn
-// anew. signals goes up when a traffic light falls or stands again.
-export const drawn = { mark: 0, signals: 0 }
+// anew. signals goes up when a traffic light falls or stands again, trees when a tree does.
+export const drawn = { mark: 0, signals: 0, trees: 0 }
 
 function around({ q, w, d }, use) {
   const far = hypot(w, d) + margin
@@ -93,6 +94,7 @@ function forget(e) {
 function toldLights({ rule }) {
   if (rule.what === 'lamp') world.lights()
   if (rule.what === 'signal') drawn.signals++
+  if (rule.what === 'tree') drawn.trees++
 }
 // It stands again as if nothing had happened.
 function restore(e) {
@@ -202,7 +204,11 @@ function fall(e, nx, nz, speed, x, z, side) {
   nx /= l
   nz /= l
   const high = heightOf(rule)
-  if (rule.tall && speed < (high > 5 ? 11 : 8)) {
+  if (rule.rooted) {
+    // A tree breaks above its roots and falls over, however fast the car is.
+    const way = clearWay(q, nx, nz, high)
+    tip(b, way.x, way.z, { rate: 0.4 + min(0.9, speed * 0.05), slide: min(1.6, speed * 0.1), most: way.most })
+  } else if (rule.tall && speed < (high > 5 ? 11 : 8)) {
     // Slowly: it breaks at the foot, bends forward and the car takes the foot along.
     const way = clearWay(q, nx, nz, high)
     tip(b, way.x, way.z, { rate: 0.42 + speed * 0.1, slide: speed * 0.42, most: way.most })
@@ -252,6 +258,7 @@ const swaying = new Set()
 function shaken(e, nx, nz, speed) {
   const { q } = e
   if (q.bent?.time < 0.25) return
+  if (e.rule.what === 'tree' && !q.bent) drawn.trees++
   const was = q.bent ?? { x: 0, z: 0 },
     more = q.cabled ? 0 : min(0.022, speed * 0.0022),
     x = was.x + nx * more,
@@ -454,6 +461,7 @@ export function update(dt, eye, cars, unseen) {
       const e = moving[k],
         b = e.q.down.body
       feel(b, world.ground)
+      const falling = b.hinge
       if (!b.hinge) {
         walls(b)
         for (const [car, vx, vz] of cars) if (abs(car.pos.x - b.x) < 9 && abs(car.pos.z - b.z) < 9) pushed(e, car, vx, vz)
@@ -462,6 +470,7 @@ export function update(dt, eye, cars, unseen) {
       for (let i = 0; i < steps && !done; i++) done = step(b)
       e.q.down.time += dt
       touched.add(e.q)
+      if (falling && !b.hinge) world.landed(e)
       // Down the gorge or into the river: gone.
       if (b.y < e.q.y - 12) {
         vanish(e)

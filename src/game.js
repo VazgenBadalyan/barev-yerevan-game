@@ -619,6 +619,7 @@ export function game(world, home) {
       if (!driving && poolside(p)) splashResult(pond.splash(i, t))
     },
     (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
+    (person) => replies.say(person, { hy: 'Կամա՛ց, ջան', en: 'Easy, dear!', mood: 'mad' }),
   )
   // Skating: how far along the stroke he is and how much of it shows.
   let gliding = false,
