@@ -227,15 +227,17 @@ export function gardenTrees(net, i, j, items) {
 }
 
 // Is a point nearer than "room" to a line of the map?
-const beside = (pts, x, z, room) =>
-  pts.some((b, k) => {
-    if (!k) return false
-    const a = pts[k - 1],
-      dx = b.x - a.x,
-      dz = b.z - a.z
+function beside(pts, x, z, room) {
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k - 1], b = pts[k]
+    if ((a.x < x - room && b.x < x - room) || (a.x > x + room && b.x > x + room) ||
+        (a.z < z - room && b.z < z - room) || (a.z > z + room && b.z > z + room)) continue
+    const dx = b.x - a.x, dz = b.z - a.z
     const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)))
-    return Math.hypot(x - a.x - t * dx, z - a.z - t * dz) < room
-  })
+    if (Math.hypot(x - a.x - t * dx, z - a.z - t * dz) < room) return true
+  }
+  return false
+}
 // Drives and garden paths of one tile. Not even a street tree stands on them.
 const drives = (items) => {
   const list = items.filter((f) => f.type === 'path' || f.type === 'driveway')
@@ -270,7 +272,13 @@ export function paving(net, i, j, items = net.features(i, j)) {
     const top = stones.find(([pts, [x0, x1, z0, z1]]) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && insidePolygon(pts, x, z))
     return !!top && top[2] !== keys.lawn && !grass(x, z)
   }
-  const hard = (x, z, room = 0) => lines.some(([pts, half]) => beside(pts, x, z, half + room)) || areas.some((pts) => insidePolygon(pts, x, z)) || slab(x, z) || !!middleOf(x, z, net)
+  const hard = (x, z, room = 0) => {
+    for (let k = 0; k < lines.length; k++)
+      if (beside(lines[k][0], x, z, lines[k][1] + room)) return true
+    for (let k = 0; k < areas.length; k++)
+      if (insidePolygon(areas[k], x, z)) return true
+    return slab(x, z) || !!middleOf(x, z, net)
+  }
   hardOf.set(items, hard)
   return hard
 }
@@ -456,7 +464,11 @@ export function lawns(net, open = () => true) {
               q = b.pts[(k + 1) % b.pts.length],
               dx = q.x - p.x,
               dz = q.z - p.z
-            walls.push([p.x, p.z, dx, dz, dx * dx + dz * dz || 1, Math.min(p.x, q.x) - 7, Math.max(p.x, q.x) + 7, Math.min(p.z, q.z) - 7, Math.max(p.z, q.z) + 7])
+            walls.push({
+              x: p.x, z: p.z, dx, dz, length2: dx * dx + dz * dz || 1,
+              x0: Math.min(p.x, q.x) - 2.4, x1: Math.max(p.x, q.x) + 2.4,
+              z0: Math.min(p.z, q.z) - 2.4, z1: Math.max(p.z, q.z) + 2.4,
+            })
           }
       tiles.set(key, (tile = { walls, hard: paving(net, i, j, items), parks: items.filter((f) => f.type === 'park' && f.w !== 2) }))
     }
@@ -480,13 +492,26 @@ export function lawns(net, open = () => true) {
   }
   // Along the walls of a house the ground is trodden. Fences and
   // benches have walls too, but they do not make one.
-  const close = (x, z, tile) =>
-    tile.walls.some(([px, pz, dx, dz, l, x0, x1, z0, z1]) => {
-      if (x < x0 || x > x1 || z < z0 || z > z1) return false
-      const t = Math.max(0, Math.min(1, ((x - px) * dx + (z - pz) * dz) / l))
-      return Math.hypot(px + dx * t - x, pz + dz * t - z) < 2.4
-    })
-  green.yard = (x, z) => close(x, z, at(x, z)) || [[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].some(([a, b]) => at(x + a, z + b) !== at(x, z) && close(x, z, at(x + a, z + b)))
+  // Each patch tests thousands of points. Check bounds before doing
+  // any projection and visit a second tile only within reach of its edge.
+  function close(x, z, tile) {
+    const walls = tile.walls
+    for (let k = 0; k < walls.length; k++) {
+      const w = walls[k]
+      if (x < w.x0 || x > w.x1 || z < w.z0 || z > w.z1) continue
+      const t = Math.max(0, Math.min(1, ((x - w.x) * w.dx + (z - w.z) * w.dz) / w.length2))
+      if (Math.hypot(w.x + w.dx * t - x, w.z + w.dz * t - z) < 2.4) return true
+    }
+    return false
+  }
+  green.yard = (x, z) => {
+    if (close(x, z, at(x, z))) return true
+    const i = Math.floor(x / size), j = Math.floor(z / size)
+    return (Math.floor((x + 2.4) / size) !== i && close(x, z, at(x + 2.4, z))) ||
+      (Math.floor((x - 2.4) / size) !== i && close(x, z, at(x - 2.4, z))) ||
+      (Math.floor((z + 2.4) / size) !== j && close(x, z, at(x, z + 2.4))) ||
+      (Math.floor((z - 2.4) / size) !== j && close(x, z, at(x, z - 2.4)))
+  }
   green.watered = (x, z) => onAlley(x, z) === 'lawn' || onBank(x, z, net.lake) || isWatered(x, z, false) || at(x, z).parks.some((p) => insidePolygon(p.pts, x, z)) && steepness(x, z) < 0.12
   return green
 }
