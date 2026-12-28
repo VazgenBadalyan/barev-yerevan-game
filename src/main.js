@@ -19,6 +19,7 @@ import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
+import { tidyUp } from './tidyUp.js'
 import { watchPicture } from './lostPicture.js'
 import './mapSearch.css'
 import './phone.css'
@@ -57,7 +58,13 @@ async function init() {
   building = true
   // One part at a time. In one go the page would stand still for seconds.
   let rested = 0
+  // Between these parts a phone clears up, see tidyUp.js.
+  const calm = phone ? [0, 0.3, 0.55] : []
   async function pace(part) {
+    if (part >= calm[0]) {
+      calm.shift()
+      await tidyUp()
+    }
     if (performance.now() - rested < 100) return
     show(downloaded + part * (built - downloaded))
     await breath()
@@ -77,6 +84,7 @@ async function init() {
   })
   // A phone is still receiving the last pictures for the first view.
   await files.at(-1).rest
+  if (phone) await tidyUp()
   if (bar.hidden) return
   window.cityStep?.('city built')
   if (!streets.roofed) loadRoofs()

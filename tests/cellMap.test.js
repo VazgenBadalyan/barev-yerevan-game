@@ -26,3 +26,19 @@ test('the small map answers like a real one', () => {
   assert.equal([...ours].length, 0)
   assert.equal(ours.get(0), undefined)
 })
+
+test('trimmed lists hold the same things, without room for more', () => {
+  const map = new CellMap(),
+    lists = []
+  for (let key = -40; key < 40; key++) {
+    const list = Array.from({ length: (key + 41) % 7 }, (_, i) => key * 10 + i)
+    lists.push([key, list])
+    map.set(key, list)
+  }
+  map.trim()
+  for (const [key, list] of lists) {
+    assert.deepEqual(map.get(key), list)
+    assert.notEqual(map.get(key), list)
+  }
+  assert.equal(map.size, 80)
+})

@@ -44,6 +44,11 @@ export class CellMap {
     this.values[i] = value
     return this
   }
+  // Lists grown one by one keep empty places at their end. A copy has none.
+  trim() {
+    const { keys, values } = this
+    for (let k = 0; k < keys.length; k++) if (keys[k] === keys[k]) values[k] = values[k].slice()
+  }
   *[Symbol.iterator]() {
     for (let k = 0; k < this.keys.length; k++) if (this.keys[k] === this.keys[k]) yield [this.keys[k], this.values[k]]
   }
