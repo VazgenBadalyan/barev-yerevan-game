@@ -118,7 +118,8 @@ export function closer(model) {
   for (const [name, b] of Object.entries(bodies)) if (careful(b, nearby) && !shapes.has(name + 0) && !waiting.some(([n, l]) => n === name && !l)) waiting.push([name, 0])
   if (idle) quiet()
 }
-let made = 0
+let made = 0,
+  opened = false // the first picture has every car, however many shapes it takes
 function shapeOf(name, level) {
   const key = name + level
   let id = shapes.get(key)
@@ -134,7 +135,7 @@ function shapeOf(name, level) {
   const g = carGeometry(bodies[name], level, models.fleet, nearby)
   id = batch.addGeometry(g)
   // The lists exist since the first shape. Each remembers what the chip has of it.
-  if (phone && made === 1) for (const q of lists()) q.onUpload(function () { this.sent = this.version })
+  if (phone && shapes.size === 0) for (const q of lists()) q.onUpload(function () { this.sent = this.version })
   g.dispose()
   shapes.set(key, id)
   return id
@@ -261,7 +262,7 @@ function within(s) {
 function sync(camera) {
   // A mirror or a window in the other scene draws what the player's camera chose.
   if (lens && camera !== lens) return
-  made = Math.max(0, made - 2)
+  made = opened ? Math.max(0, made - 2) : -Infinity
   eye.setFromMatrixPosition(camera.matrixWorld)
   const zoom = camera.isPerspectiveCamera ? Math.max(0.6, Math.min(3.2, camera.projectionMatrix.elements[5] / 1.6)) : 1
   const near = reach.near * zoom * (phone ? 0.6 : 1),
@@ -327,6 +328,10 @@ function sync(camera) {
     }
   }
   batch.visible = shown.size > 0
+  if (!opened && shown.size) {
+    opened = true
+    made = 0
+  }
   beam.visible = lit > 0
   if (lit) {
     beam.count = lit

@@ -38,6 +38,7 @@ export function hearts(places) {
   }
   g.setAttribute('color', new T.BufferAttribute(tint, 3))
   const leaf = new T.MeshLambertMaterial({ color: 0xd8e6b4, map: leafPicture(phone), vertexColors: true })
+  leaf.userData.cut = true // see firstSight.js
   leaf.onBeforeCompile = (s) => {
     s.uniforms.winter = winter
     s.fragmentShader = s.fragmentShader

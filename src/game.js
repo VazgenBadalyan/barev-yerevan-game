@@ -4592,6 +4592,7 @@ export function game(world, home) {
     if (quality.mode !== 'Sharp' && rest.skip(now, document.hasFocus(), watching())) return
     play(now)
     opening.drew()
+    opening.fill(camera)
   }
   function play(now) {
     const elapsed = now - last
@@ -4904,7 +4905,7 @@ export function game(world, home) {
     wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || !!arcade.type)
     home.capture(renderer.domElement)
     repairs.tick(dt, renderer.domElement, { driving, speed: driving ? hSpeed.length() : velocity.length(), busy: onDuty() })
-    if (!rest.resting) prep.step(camera, p)
+    if (!rest.resting && opening.full) prep.step(camera, p)
   }
   if (import.meta.env.DEV)
     window.test = {

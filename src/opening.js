@@ -1,17 +1,28 @@
-import { BackSide, Camera, DoubleSide, FrontSide, InstancedMesh, Mesh, MeshBasicMaterial, MeshDepthMaterial, RGBADepthPacking, Scene, Sphere, Vector3, Vector4, WebGLRenderTarget } from 'three'
+import { BackSide, Camera, DoubleSide, FrontSide, InstancedMesh, Mesh, MeshDepthMaterial, RGBADepthPacking, Scene, Sphere, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { spare } from './mirrorReach.js'
 import { soon } from './finer.js'
 import { pictured } from './paintLater.js'
 import { hairOf } from './peopleHair.js'
+import { firstSight, plain, worthAsking } from './firstSight.js'
 
 // The first view needs many small graphics programs and large textures. Drawing
 // asks for them one after another, and the page stands still until the last one
 // is done. Ask for all of the programs at once, so the browser prepares them side
 // by side, and send the textures over a few at a time while they are being made.
-// The city opens as soon as that one picture can be drawn. Everything else, what
-// is behind the player, the first drive, the shadows and the reflections, is
-// prepared in the same way while people already look around.
+// The city opens as soon as that one picture can be drawn, with what shows in it, see
+// firstSight.js. Everything else, what stands behind the houses or behind the player,
+// the first drive, the shadows and the reflections, is prepared in the same way while
+// people already look around.
 const patience = 25000
+// After this long nobody waits for pigeons and flower pots any more. They follow.
+const brief = 8000
+// A very slow computer opens after "patience" with most of the picture. Waiting for a
+// program by drawing with it would stop the whole page.
+const most = 0.75
+const longest = 60000
+// So many programs at once while people play, like in cityPrep.js.
+const cores = globalThis.navigator?.hardwareConcurrency ?? 4
+const atOnce = cores > 4 ? 4 : 2
 const share = 14
 const near = 300
 // While people walk, a frame gives this many milliseconds to what follows.
@@ -22,8 +33,14 @@ const fresh = 2
 const nothing = () => {}
 const eye = new Camera()
 
-// The renderer only reads these two methods from the thing it prepares.
-const group = (list) => ({ list, traverse: (use) => list.forEach(use), traverseVisible() {} })
+// The renderer only reads these two methods from the thing it prepares. done hears of
+// each right after its turn.
+const group = (list, done = nothing) => ({ list, traverse: (use) => list.forEach((q) => (use(q), done(q))), traverseVisible() {} })
+
+// A surface that single things and many copies share has a program for each way of using
+// it. The renderer only tells which one came last.
+const use = (q) => (q.isInstancedMesh ? (q.instanceColor ? 3 : 1) : 0) | (q.isBatchedMesh ? (q.colorTexture ? 12 : 4) : 0) | (q.isSkinnedMesh ? 16 : 0) | (q.morphTargetInfluences ? 32 : 0) | (q.geometry?.attributes?.color?.itemSize === 4 ? 64 : 0)
+const usedLike = (p, q) => !!p.instancing === !!q.isInstancedMesh && !!p.instancingColor === !!(q.isInstancedMesh && q.instanceColor) && !!p.batching === !!q.isBatchedMesh && !!p.skinning === !!q.isSkinnedMesh
 
 // The strip of the city in front of the camera, from left to right. The picture
 // shows it as far as the camera reaches, and so do the reflections in the water.
@@ -69,11 +86,66 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
     since = 0,
     textures = [],
     total = 1,
-    drawn = false,
+    drawn = false, // something, perhaps a room or the mountain
+    begun = false, // the city itself
+    openedAt = 0,
     following = null,
     tidied = null,
     sending = null,
-    needed = new Set()
+    needed = new Set(),
+    little = new Set(), // programs of the first picture that draw only small things
+    beginning = null,
+    filling = null,
+    rounds = 3 // so often it looks for what turned up meanwhile
+  const sight = firstSight(renderer, now),
+    out = new Set(), // things of the city that stay out of its pictures for now
+    needs = new Map(), // which programs a thing of the first picture is drawn with
+    also = [],
+    after = [],
+    greeting = [],
+    // What each surface is drawn with, for every way it is used.
+    looks = new WeakMap()
+  function remember(q, material = q.material) {
+    for (const m of [material].flat()) {
+      const program = m && renderer.properties?.get(m).currentProgram
+      if (!program) continue
+      if (!looks.has(m)) looks.set(m, new Map())
+      looks.get(m).set(use(q), program)
+    }
+  }
+  function programFor(q, material) {
+    const known = looks.get(material)?.get(use(q))
+    if (known) return known
+    const own = renderer.properties?.get(material)
+    return own?.currentProgram && usedLike(own, q) ? own.currentProgram : undefined
+  }
+  // Drawing with a program that is not ready stops the whole page until it is. In the
+  // first moments, while much of the city turns up, such a thing stays out of the
+  // picture and is asked for, see fill. Later everything is prepared ahead of time.
+  let careful = parallel
+  const draw = renderer.renderBufferDirect
+  if (careful && draw)
+    renderer.renderBufferDirect = function (camera, world, geometry, material, thing, group) {
+      if (careful && world === scene && state === 'open') {
+        if (out.has(thing)) return
+        // Without the answer of such a box a house in plain sight would be left out.
+        const program = !thing.asks && programFor(thing, material)
+        if (!thing.asks && (!program || !(known.has(program) || program.isReady()))) return void out.add(thing)
+        draw.call(renderer, camera, world, geometry, material, thing, group)
+        return remember(thing, material)
+      }
+      return draw.call(renderer, camera, world, geometry, material, thing, group)
+    }
+  // Everything may be drawn, whatever it takes.
+  function trust() {
+    careful = false
+    out.clear()
+    filling = null
+    for (const one of also) one.trust?.()
+  }
+  // After the graphics were gone nothing is ready, and waiting for it would leave the
+  // city empty. So it comes back at once, as it always did.
+  renderer.domElement?.addEventListener('webglcontextrestored', trust)
   // One that was thrown away meanwhile would never be ready.
   const programs = () => {
     let missing = 0
@@ -90,12 +162,13 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
 
   // What the first picture shows, and everything else around the player: the first
   // turn needs that a moment later.
-  function gather(camera, views) {
+  function gather(camera, views, hair = true) {
     const first = [],
       later = [],
       mirrors = []
     const eye = camera.position,
       ball = new Sphere(),
+      way = camera.getWorldDirection(new Vector3()),
       shown = views.map(ahead)
     scene.traverseVisible((q) => {
       if (!q.material || !q.layers.test(camera.layers)) return
@@ -105,12 +178,14 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
         if (q.geometry.boundingSphere === null) q.geometry.computeBoundingSphere()
         ball.copy(q.boundingSphere || q.geometry.boundingSphere).applyMatrix4(q.matrixWorld)
         const away = ball.center.distanceTo(eye) - ball.radius
-        front = away < camera.far + spare && shown.some((see) => see(ball))
+        // The picture ends at a plane. The corners of a hillside reach further in.
+        const deep = Math.min(away, ball.center.clone().sub(eye).dot(way) - ball.radius)
+        front = deep < camera.far + spare && shown.some((see) => see(ball))
         if (!front && away > near) return
       }
-      const list = front ? first : later, hair = hairOf(q)
+      const list = front ? first : later, strands = hair && hairOf(q)
       list.push(q)
-      if (hair) list.push(hair)
+      if (strands) list.push(strands)
       if (q.getRenderTarget && q.camera) mirrors.push(q)
     })
     return { first, later, mirrors }
@@ -138,14 +213,55 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
           if (value?.isTexture && !value.isRenderTargetTexture && value.version > 0 && pictured(value)) found.add(value)
     return found
   }
-  function submit(camera) {
-    // Nothing has been drawn yet, so objects do not know where they stand.
-    scene.updateMatrixWorld()
-    camera.updateMatrixWorld()
-    const { first } = gather(camera, [camera])
-    renderer.compile(group(first), camera, scene)
-    needed = new Set(renderer.info.programs)
-    textures = [...pictures(first)]
+  const programsOf = (q) => [q, hairOf(q)].filter(Boolean).flatMap((one) => [one.material].flat().flatMap((m) => (m && programFor(one, m)) ?? []))
+  // Asks for the programs of these things. Each of them belongs to somebody.
+  function ask(things, camera, world = scene) {
+    const before = renderer.info.programs.length
+    renderer.compile(group(things.flatMap((q) => hairOf(q) ?? []).concat(things), (q) => remember(q)), camera, world)
+    return [...renderer.info.programs.slice(before), ...things.flatMap(programsOf)]
+  }
+  // Up to the first picture. A step lasts one picture of the loading screen.
+  function* begin(camera, all, first) {
+    const lights = lamps(), world = lit(lights)
+    const wait = (things, small = false) => {
+      for (const one of ask(things, camera, world)) {
+        if (!small) little.delete(one)
+        else if (!needed.has(one)) little.add(one)
+        needed.add(one)
+      }
+      for (const q of things) needs.set(q, programsOf(q))
+    }
+    for (const one of also) if (!one.asked) for (const program of ((one.asked = true), one.prepare(camera))) needed.add(program)
+    if (sight.can) {
+      const cut = sight.prepare(all.filter(worthAsking))
+      const questions = first.filter(worthAsking), sure = first.filter((q) => !worthAsking(q))
+      wait(sure)
+      yield
+      for (const start = now(); now() - start < 3000 && cut.some((q) => !q.isReady()); ) yield
+      let seen, large
+      try {
+        ;({ seen, large } = yield* sight.look(questions, camera, share, { all: all.filter(worthAsking), sent: (q) => sent.add(q.geometry) }))
+      } catch (error) {
+        console.warn('Nobody knows what shows in the first picture', error)
+        seen = large = new Set(questions)
+      }
+      for (const q of questions) if (!seen.has(q)) out.add(q)
+      first = sure.concat([...seen])
+      // The large things first. The browser works through them in this order.
+      for (const small of [false, true]) {
+        const next = [...seen].filter((q) => large.has(q) !== small)
+        while (next.length) {
+          const start = now()
+          do wait(next.splice(0, 4), small)
+          while (next.length && now() - start < share)
+          yield
+        }
+      }
+    } else {
+      wait(first)
+      yield
+    }
+    textures = [...pictures(first.flatMap((q) => [q, hairOf(q)].filter(Boolean)))]
     total = Math.max(1, programs() + textures.length)
     sending = shapes(first)
   }
@@ -155,11 +271,14 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
   const sent = new WeakSet(),
     bench = new Scene(),
     paper = new WebGLRenderTarget(1, 1),
-    plainly = new MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false }),
+    plainly = plain({ depthTest: false, depthWrite: false }),
     shape = Object.assign(new Mesh(undefined, plainly), { frustumCulled: false })
   bench.matrixWorldAutoUpdate = false
   // Its own programs come first in the queue, or everybody would wait for them.
-  if (parallel) on(paper, () => renderer.compile(group([shape, new InstancedMesh(undefined, plainly, 1)]), eye, bench))
+  if (parallel) {
+    on(paper, () => renderer.compile(group([shape, new InstancedMesh(undefined, plainly, 1), ...(sight.can ? sight.samples() : [])]), eye, bench))
+    needed = new Set(renderer.info.programs)
+  }
   const model = (q) => {
     if (q.isInstancedMesh) return Object.create(q, { material: { value: plainly }, children: { value: [] }, frustumCulled: { value: false }, instanceColor: { value: null }, onBeforeRender: { value: nothing }, onAfterRender: { value: nothing } })
     shape.geometry = q.geometry
@@ -316,15 +435,73 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
   function* pause(time = 700) {
     for (const start = now(); now() - start < time; ) yield
   }
+  // What the pictures go without comes in, nearest first. Every yield is a picture.
+  function* fill(camera) {
+    const coming = new Map(),
+      ball = new Sphere(),
+      world = lit(lamps())
+    let queue = [],
+      last = now()
+    const far = (q) => {
+      const round = q.boundingSphere || q.geometry?.boundingSphere
+      return round ? ball.copy(round).applyMatrix4(q.matrixWorld).center.distanceTo(camera.position) - ball.radius : 0
+    }
+    while (out.size) {
+      const start = now(),
+        there = new Set(renderer.info.programs),
+        making = new Set()
+      for (const [q, list] of coming) {
+        const missing = list.filter((one) => there.has(one) && !one.isReady())
+        if (missing.length && start - last < patience) missing.forEach((one) => making.add(one))
+        else {
+          for (const one of list) if (there.has(one) && !known.has(one)) asked(one)
+          coming.delete(q)
+          out.delete(q)
+          last = start
+        }
+      }
+      if (!queue.length && out.size > coming.size) {
+        const away = new Map([...out].filter((q) => !coming.has(q)).map((q) => [q, far(q)]))
+        queue = [...away.keys()].sort((a, b) => away.get(a) - away.get(b))
+      }
+      while (queue.length && making.size < atOnce && now() - start < spareTime) {
+        const q = queue.shift(),
+          list = ask([q], camera, world)
+        for (const picture of pictures([q, hairOf(q)].filter(Boolean))) renderer.initTexture(picture)
+        for (const one of list) if (!one.isReady()) making.add(one)
+        coming.set(q, list)
+      }
+      yield
+    }
+  }
   function step() {
     const start = now()
+    // The programs are asked for while a phone clears up. Only the pictures wait for that.
+    if (beginning) {
+      if (!beginning.next().done) return
+      beginning = null
+    }
     if (tidied === false) return
     while (textures.length && now() - start < share) renderer.initTexture(textures.pop())
     if (!textures.length && sending?.next().done) sending = null
-    if (now() - since > patience || (!textures.length && !sending && !programs())) {
+    const missing = programs(),
+      time = now() - since
+    const sentAll = !textures.length && !sending,
+      large = () => [...needed].every((q) => known.has(q) || little.has(q) || !renderer.info.programs.includes(q))
+    // A browser that has not told of a single one will not begin to now.
+    const silent = missing === needed.size
+    if (
+      (sentAll && (!missing || (time > brief && large()))) ||
+      (time > patience && (silent || missing <= needed.size * (1 - most))) ||
+      time > longest
+    ) {
       state = 'open'
       textures = []
       sending = null
+      if (missing && silent) trust()
+      else if (missing) for (const [q, list] of needs) if (list.some((one) => !known.has(one))) out.add(q)
+      // What turned up meanwhile, like the grass, still gets its turn after "brief".
+      if (missing && time > patience) rounds = 0
     }
   }
   return {
@@ -334,7 +511,7 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
       return state === 'waiting'
     },
     get done() {
-      return state === 'waiting' ? 1 - (programs() + textures.length) / total : 1
+      return state === 'waiting' ? (beginning ? 0 : 1 - (programs() + textures.length) / total) : 1
     },
     // Nothing holds a picture of the city back any more.
     get ready() {
@@ -342,16 +519,62 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
     },
     // Called in place of the first draw. True when the draw has to wait.
     hold(camera) {
-      if (state !== 'new') return false
+      // Somebody may have been in a room or on the mountain before.
+      if (state === 'waiting' || begun || !parallel || !rounds) return false
+      // Nothing has been drawn yet, so objects do not know where they stand.
+      scene.updateMatrixWorld()
+      camera.updateMatrixWorld()
+      const all = gather(camera, [camera], false).first
+      let added = all.filter((q) => !needs.has(q) && !out.has(q))
+      rounds = added.length ? rounds - 1 : 0
+      if (state === 'new') since = now()
+      else if (!added.length) return false
+      const again = state === 'open'
+      // Most of what turned up meanwhile looks like something that is there already.
+      if (again) {
+        const world = lit(lamps())
+        for (const q of added) needs.set(q, ask([q], camera, world))
+        added = added.filter((q) => needs.get(q).some((one) => !one.isReady()))
+        if (!added.length) return false
+      }
       state = 'waiting'
-      since = now()
-      submit(camera)
+      beginning = begin(camera, all, added)
+      beginning.next()
+      if (again) return true
       if (tidy) {
         tidied = false
         tidy().finally(() => (tidied = true))
       }
       return true
     },
+    // Programs that every picture goes through. prepare(camera) asks for them. trust() hears
+    // that nobody can tell when they are ready, so there is no point in waiting.
+    needs: (prepare, trust) => also.push({ prepare, trust }),
+    // Called after every picture, also in a room or on a trip, because others wait for it.
+    // Brings what stood out of sight in the first one.
+    // Nothing of it moves the picture, so this does not wait for the hello.
+    fill(camera) {
+      if (!drawn) return
+      if (careful && begun && (following?.over || now() - openedAt > longest * 2)) careful = false
+      if (!out.size && !after.length) return
+      try {
+        if (out.size && !(filling ??= fill(camera)).next().done) return
+      } catch (error) {
+        console.warn('The rest of the first picture could not be prepared', error)
+        careful = false
+      }
+      out.clear()
+      filling = null
+      for (const use of after.splice(0)) use()
+    },
+    get full() {
+      return drawn && !out.size
+    },
+    // greeted: resolves with the first picture of the city.
+    // whole: resolves once nothing is missing any more. What only the next minutes need asks
+    // for its programs then, not while people wait for the city.
+    greeted: () => (begun ? Promise.resolve() : new Promise((ok) => greeting.push(ok))),
+    whole: () => (drawn && !out.size && !after.length ? Promise.resolve() : new Promise((ok) => after.push(ok))),
     // Called after every picture. Brings what the first one went without: the
     // first drive, which has cars and a view of its own, the shadows and the
     // reflections. "arrive" is told when each of them can be drawn.
@@ -371,7 +594,13 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
     // Called after every pass of the game. The one that only asked for the
     // programs has not drawn anything yet.
     drew() {
-      if (state !== 'waiting') drawn = true
+      if (state === 'waiting') return
+      drawn = true
+      if (begun || state !== 'open') return
+      begun = true
+      openedAt = now()
+      needs.clear()
+      for (const hello of greeting.splice(0)) hello()
     },
     // There is a picture of the city now, so the loading screen may go.
     get open() {

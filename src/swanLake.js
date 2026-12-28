@@ -82,6 +82,7 @@ function footbridge() {
   willow.computeVertexNormals()
   const bough = std(0xffffff, { vertexColors: true, side: T.DoubleSide })
   // In winter only the twigs of the tree itself are left.
+  bough.userData.cut = true // see firstSight.js
   bough.onBeforeCompile = (s) => {
     s.uniforms.winter = winter
     s.fragmentShader = s.fragmentShader

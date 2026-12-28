@@ -77,9 +77,10 @@ if (phone) {
 }
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
-export const opening = openingView(renderer, scene, undefined, phone ? tidyUp : null)
 renderer.shadowMap.enabled = !recovery
 renderer.shadowMap.type = T.PCFSoftShadowMap
+// After the settings that every program depends on, or its first ones are made twice.
+export const opening = openingView(renderer, scene, undefined, phone ? tidyUp : null)
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.02
 export const clamp = T.MathUtils.clamp,
@@ -131,6 +132,8 @@ resize()
 export const shelf = new Shelf()
 let pictures = 0
 export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
+if (finish) opening.needs(finish.prepare, finish.trust)
+opening.needs((view) => unseen.prepare(renderer, view), () => unseen.trust())
 for (const name of ['render', 'compile', 'initTexture']) {
   const plain = renderer[name]
   const draw = (...q) => plain.apply(renderer, q)
@@ -428,7 +431,10 @@ function arrived(name, { scene, animations }) {
 // Makes the graphics programs for something new on the side, so that a phone
 // does not stand still when it is first drawn.
 // Without graphics there is nothing to prepare, see lostPicture.js.
-export const warmUp = async (thing) => renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
+export const warmUp = async (thing) => {
+  await opening.whole()
+  return renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
+}
 let bringLate = async () => 0
 // Whose turn it is among the things a phone gets after the opening.
 export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce

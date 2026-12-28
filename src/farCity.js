@@ -446,6 +446,7 @@ export function farGround() {
   const base = new T.Group(),
     material = std(0xffffff, { roughness: 0.95 })
   material.name = 'Far ground'
+  material.userData.cut = true // see firstSight.js
   base.position.set(east, -0.08, south)
   base.rotation.x = -Math.PI / 2
   const plan = cityPlan()
