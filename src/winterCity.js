@@ -183,10 +183,26 @@ function drawTile(i, j, slot, shops, strings) {
   o.fine = phone ? 0.45 : 0.8
   o.at(-X, 0, -Z, 0, () => {
     for (const q of strings) drawString(o, q, phone)
-    lampMarks(streets, slot.heads ?? []).forEach((q, k) => drawMark(o, q, k))
+    o.marks = lampMarks(streets, slot.heads ?? []).map((q, k) => {
+      const figures = o.position.length,
+        lights = o.points.length
+      drawMark(o, q, k)
+      return { lamp: q.lamp, off: false, parts: [['figures', figures, o.position.length], ['lights', lights, o.points.length]] }
+    })
     for (const s of shops) o.at(s.x, elevation(s.x, s.z), s.z, Math.atan2(s.nx, s.nz), () => drawShop(o, s, phone))
   })
   return o
+}
+// The ornament of a lamp goes when a car has knocked the lamp over, and comes back with it.
+function markOf(b, mark) {
+  mark.off = !mark.off
+  for (const [part, from, to] of mark.parts) {
+    const position = b.children.find((m) => m.name.endsWith(part))?.geometry.attributes.position
+    if (!position) continue
+    for (let i = from + 1; i < to; i += 3) position.array[i] += mark.off ? -500 : 500
+    position.addUpdateRange(from, to - from)
+    position.needsUpdate = true
+  }
 }
 const group = (list, at) => {
   const map = new Map()
@@ -237,11 +253,14 @@ export function winterCity() {
         if (b) {
           b.position.set(slot.i * tile, 0, slot.j * tile)
           for (const part of b.children) if (part.isMesh) part.castShadow = false
+          b.marks = o.marks
           scene.add(b)
         }
         blocks.set(key, b)
       }
-      if (b) b.visible = near
+      if (!b) continue
+      b.visible = near
+      for (const mark of b.marks) if (!!mark.lamp?.down !== mark.off) markOf(b, mark)
     }
   }
   return (p, t, tiles, shops) => {

@@ -51,7 +51,7 @@ import { phone, renderer, smoothGraphics } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
-import { mastOf, signalHeads } from './signalHeads.js'
+import { signalHeads } from './signalHeads.js'
 import { signalPosts, walkPosts, walkSignals } from './walkSignals.js'
 import { standing } from './standing.js'
 import { carWall } from './carWalls.js'
@@ -60,6 +60,7 @@ import { pigeons } from './pigeons.js'
 import { litterBins } from './litterBins.js'
 import { breeze } from './wind.js'
 import { clear as clearPosts, firm, plant, stems } from './posts.js'
+import { bring as bringBreakables, take as takeBreakables, touched, world as crashes } from './breaking.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
 import { courtPavers } from './abovyanCourt.js'
@@ -1296,13 +1297,18 @@ function boxes(group, list, absolute = false, material = mat.plain) {
   const t = new T.Object3D(),
     color = new T.Color()
   for (let k = 0; k < list.length; k++) {
-    const [x, y, z, w, h, d, angle, rgb, roll = 0] = list[k]
+    const [x, y, z, w, h, d, angle, rgb, roll = 0, of] = list[k]
     t.position.set(x, absolute ? y : y + elevation(x, z), z)
     t.scale.set(w, h, d)
     t.rotation.set(0, angle, roll, 'YXZ')
     t.updateMatrix()
     batch.setMatrixAt(k, t.matrix)
     batch.setColorAt(k, color.setHex(rgb))
+    // A thing that a car can knock over knows its boxes, see breaking.js.
+    if (!of) continue
+    const last = of.parts.at(-1)
+    if (last?.batch === batch && last.from + last.count === k) last.count++
+    else of.parts.push({ batch, from: k, count: 1 })
   }
   batch.castShadow = batch.receiveShadow = true
   group.add(batch)
@@ -1833,7 +1839,7 @@ function treesAndLights(i, j, group, poles) {
   firdusDetail(lamps, treesHere, poles, owns)
   sarmenKerb(lamps, poles, owns)
   eminKerb(lamps, owns)
-  signalHeads(group, lamps, owns)
+  const masts = signalHeads(group, lamps, owns)
   signalPosts(lamps, owns)
   // The strips that the rebuilt streets clear stay clear of the new things too.
   const swept = (x, z) => {
@@ -1852,7 +1858,7 @@ function treesAndLights(i, j, group, poles) {
   })
   // Bins where people sit and wait, when none stands near. Last, so that trees, poles,
   // doors and crossings keep their room.
-  litterBins(lamps, streets, i, j, (x, z) => {
+  const litter = litterBins(lamps, streets, i, j, (x, z) => {
     const [cross, along] = avenueCoords({ x, z }), [u, v] = plazaPoint({ x, z })
     return treesHere.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.2) ||
       things.some((q) => Math.hypot(q.x - x, q.z - z) < (q.kind === 'bin' || q.kind === 'binSteel' ? 14 : 1.1)) ||
@@ -1866,9 +1872,13 @@ function treesAndLights(i, j, group, poles) {
   const wires = tileWires(items, posts, owns, (x, z) => openSite(x, z) && !swept(x, z))
   const heads = lampHeads(lamps, elevation).concat(lightHeads(posts), poles.flatMap((p) => p.bright ?? []))
   // What the player cannot walk or drive through.
-  const masts = streets.signals.arms.filter((a) => owns(a.x, a.z)).flatMap((a) => mastOf(a) ?? [])
   const solid = stems(treesHere, poles.concat(masts, walkPosts(owns)))
-  plant(i * 2000 + j, firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r, what, cars]) => [x, z, r, elevation(x, z), what, cars]))
+  const planted = firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r, what, cars]) => [x, z, r, elevation(x, z), what, cars])
+  // The single lights at small crossings stop only cars.
+  for (const q of things) if (q.kind === 'signal') planted.push([q.x, q.z, 0.1, q.y, q, true])
+  plant(i * 2000 + j, planted)
+  // What a car can knock over. A pole that stops nobody cannot fall either.
+  bringBreakables(i * 2000 + j, planted.flatMap((q) => (q[4].kind && q[4].kind !== 'signal' ? q[4] : [])).concat(things, litter))
   // From here on a pole stands for its pool of light, which lies below the lamp.
   for (const p of poles) if (p.post) Object.assign(p, poolOf(p.post))
   for (const b of items) if (b.curb?.lit) {
@@ -1912,6 +1922,7 @@ export async function centreWorld(pace) {
   const retail = shopBatches()
   const halos = streetHalos(scene)
   const updateFurniture = streetFurniture(scene)
+  crashes.lights = lightsChanged
   const tiles = new Map(),
     woods = forest(),
     walkLights = walkSignals(scene),
@@ -1990,6 +2001,7 @@ export async function centreWorld(pace) {
     perf.changed()
     tileStands(slot.i, slot.j, false)
     clearPosts(slot.i * 2000 + slot.j)
+    takeBreakables(slot.i * 2000 + slot.j)
     scene.remove(slot.group)
     for (const obj of slot.group.children) {
       if (obj.isInstancedMesh) obj.dispose()
@@ -2106,6 +2118,7 @@ export async function centreWorld(pace) {
     birds(p, t, smoothGraphics)
     updateLights(p, tiles, halos)
     updateFurniture(p, tiles, smoothGraphics)
+    touched.clear()
     if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !done && smoothGraphics === lastSmooth) return
     lastSmooth = smoothGraphics
     const seen = treeRange()

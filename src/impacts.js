@@ -7,7 +7,7 @@ import { onSteps } from './sites.js'
 import { inCentre, streets } from './streets.js'
 import { carWall } from './carWalls.js'
 import * as T from 'three'
-import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, std } from './engine.js'
+import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, phone, std } from './engine.js'
 import { ground, tyreSurface } from './terrain.js'
 import { propel, skidOn, stepCount, suspension, slideAlong } from './dynamics.js'
 import { clampTo, meet, strike } from './crash.js'
@@ -16,9 +16,10 @@ import { blaster } from './waterKit.js'
 import { lob, thrownFX } from './snowballs.js'
 import { treeContact, winter } from './season.js'
 import { winterContact } from './winterPlan.js'
-import { actionSound, impact, splashSound } from './sound.js'
+import { actionSound, impact, knockSound, splashSound } from './sound.js'
 import { parks } from './city.js'
 import { postAt } from './posts.js'
+import { hit as breaks, lying, moving, update as updateBroken, world as broken } from './breaking.js'
 import { knockPerson, react, shoved, sparks } from './knocked.js'
 import { overlapOf } from './trafficFlow.js'
 
@@ -124,7 +125,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   }
 
   const flash = document.getElementById('contact')
-  let mine = null, // the car that somebody drives
+  const going = V()
+  let mine = null, // the car that somebody drives, and how fast
     shake = 0,
     swing = 0,
     cooldown = 0,
@@ -138,6 +140,34 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     spark(at, amount * 2.3)
     shake = Math.max(shake, amount * 0.127)
     cooldown = 0.15
+  }
+  // Lamps, signs and bins that a car takes along, see breaking.js.
+  Object.assign(broken, {
+    most: phone ? 12 : 24,
+    ground,
+    wall: (x, z, r, y) => (inCentre(x) ? streets.contact(x, z, r, y, true) : null),
+    lane(x, z) {
+      if (!inCentre(x)) return false
+      const { d, edge } = streets.nearest(x, z)
+      return d < edge.street.w / 2 + 0.3
+    },
+    fell({ q, rule }, speed, x, z) {
+      knockSound(rule.sound, clamp(speed / 20, 0.15, 1) * (rule.tall && rule.mass > 50 ? 1 : 0.7))
+      if (speed > 7 && ['metal', 'plate', 'tin'].includes(rule.sound)) spark(V(x, q.y + 0.5, z), clamp(speed / 22, 0.2, 0.9))
+      impacts++
+    },
+  })
+  // What the car loses when something gives way before it. s: which end of it was hit.
+  function breakThrough(car, X, Y, Z, s, dir, velocity) {
+    const lost = breaks(X, Z, radius, Y, s, dir, velocity, car.mass)
+    if (!lost) return
+    const b = car.body
+    velocity.x += lost.x
+    velocity.z += lost.z
+    b.yawRate = clampTo(b.yawRate + lost.w, 3.4)
+    b.pitchRate += clamp(lost.hard * 0.06, 0, 0.4) * Math.sign(s)
+    skidOn(b, lost.hard)
+    shake = Math.max(shake, clamp(lost.hard * 0.028, 0, 0.13))
   }
   function knockProp(o, dir, force) {
     if (o.down) return
@@ -215,6 +245,13 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     for (const s of probes) {
       const X = x + dir.x * s,
         Z = z + dir.z * s
+      // It takes along what stands in its way, like the player's car.
+      const lost = inCentre(X) && breaks(X, Z, 0.9, p.y, s, dir, own, car.mass)
+      if (lost) {
+        own.x += lost.x
+        own.z += lost.z
+        own.w = clampTo(own.w + lost.w, 3)
+      }
       const into = (wall) => wall && wall.x * h.v.x + wall.z * h.v.z < 0 && Math.hypot(wall.x, wall.z) > 1e-6 && V(wall.x, 0, wall.z).normalize()
       const wall = inCentre(X) && (into(streets.contact(X, Z, 0.9, p.y, true)) || into(carWall(X, Z, 0.9, p.y)) || into(postAt(X, Z, 0.9, p.y, true)))
       if (wall) {
@@ -591,6 +628,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         const Y = p.y - pitch * s
         const ox = p.x + before.x * s,
           oz = p.z + before.z * s
+        // First what gives way, then what stops the car. The other way round it would hit an
+        // invisible wall where the lamp is already falling.
+        if (inCentre(X)) breakThrough(car, X, Y, Z, s, dir, velocity)
         let normal = null
         if (!onMap(X, Z, radius)) {
           normal = V(
@@ -653,10 +693,37 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         velocity.multiplyScalar(1 - clamp((hit - 2.45) * 0.015, 0, 0.36))
       }
     }
+    going.copy(velocity)
     return { speed: velocity.x * Math.sin(yaw) - velocity.z * Math.cos(yaw), yaw, landing, flight }
+  }
+  // What has fallen moves on, and cars push it. The own one comes first, it counts most.
+  const around = []
+  function fallen(dt, p) {
+    around.length = 0
+    if (moving.length || lying.length) {
+      if (mine) around.push([mine, going.x, going.z])
+      for (const v of cars) {
+        if (v === mine || Math.abs(v.pos.x - p.x) > 130 || Math.abs(v.pos.z - p.z) > 130) continue
+        const line = v.hit ? null : fleet.find((q) => q.car === v),
+          speed = line ? (line.rolling ?? line.speed ?? 0) : 0
+        if (v.hit) around.push([v, v.hit.v.x, v.hit.v.z])
+        else if (speed > 0.5) around.push([v, Math.sin(v.group.rotation.y) * speed, Math.cos(v.group.rotation.y) * speed])
+      }
+    }
+    updateBroken(dt, p, around, unseen)
+  }
+  // Is a place out of the picture, with room to spare? Whoever looks down from above sees all.
+  function unseen(x, z) {
+    const e = camera.matrixWorld.elements,
+      flatly = Math.hypot(e[8], e[10])
+    if (flatly < 0.35) return false
+    const u = x - e[12],
+      v = z - e[14]
+    return -(u * e[8] + v * e[10]) < 0.25 * flatly * Math.hypot(u, v)
   }
   function update(dt, p) {
     if (mine?.pos !== p) mine = null
+    fallen(dt, p)
     cooldown -= dt
     shake = damp(shake, 0, 7, dt)
     swing = shake < 0.002 ? 0 : swing + dt

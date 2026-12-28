@@ -25,7 +25,7 @@ export function bounce(speed) {
 
 // How easily the touching point of a body gives way in the direction (x, z).
 const ease = (o, x, z) => o.light * (1 + (o.rx * z - o.rz * x) ** 2 / (o.twist ?? twist))
-function push(o, x, z) {
+export function push(o, x, z) {
   o.x += x * o.light
   o.z += z * o.light
   o.w += ((o.rx * z - o.rz * x) * o.light) / (o.twist ?? twist)

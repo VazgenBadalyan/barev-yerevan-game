@@ -149,8 +149,8 @@ export function streetHalos(scene) {
     fill(tiles, x, z) {
       let n = 0
       for (const tile of tiles.values())
-        for (const [a, y, b] of tile.heads) {
-          if (n === coords.count || Math.abs(a - x) > 273 || Math.abs(b - z) > 273) continue
+        for (const [a, y, b, lamp] of tile.heads) {
+          if (lamp?.down || n === coords.count || Math.abs(a - x) > 273 || Math.abs(b - z) > 273) continue
           coords.setXYZ(n++, a, y, b)
         }
       for (const q of single)
@@ -175,7 +175,7 @@ export function updateLights(p, tiles, halos) {
   field.fill(0)
   for (const q of squareLamps) stamp(q.x, q.z, 29)
   for (const q of single) stamp(q.x, q.z, 20)
-  for (const tile of tiles.values()) for (const q of tile.lamps) stamp(q.x, q.z, 20)
+  for (const tile of tiles.values()) for (const q of tile.lamps) if (!q.post?.down) stamp(q.x, q.z, 20)
   halos?.fill(tiles, x, z)
   texture.needsUpdate = true
 }

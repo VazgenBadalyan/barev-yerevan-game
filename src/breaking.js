@@ -1,0 +1,511 @@
+// Lamps, signs, bins and trees that a car knocks over. breakables.js says what can fall,
+// tumble.js how it moves. The city brings its things tile by tile and takes them back.
+//
+// What has fallen is remembered on the thing itself, as q.down. Whoever draws it or stops at
+// it looks there, so a fallen lamp stays fallen when the pavements are drawn anew. Nothing
+// is kept for later: far away and out of sight a thing simply stands again.
+import { breakables, corners, heightOf, sets, worth } from './breakables.js'
+import { body, feel, finish, gives, kick, point, speedOf, step, tick, tip } from './tumble.js'
+
+const { abs, asin, cos, exp, floor, hypot, max, min, random, sign, sin, sqrt } = Math
+// The city around it: the ground, the way out of a wall like streets.contact(), whether
+// cars drive there, how many things move at once, and who wants to know that one fell.
+export const world = { ground: () => 0, wall: () => null, lane: () => false, most: 24, fell: () => {}, lights: () => {} }
+
+const clamp = (v, most) => max(-most, min(most, v))
+const size = 8,
+  margin = 1.1,
+  cell = (x, z) => floor(x / size) * 65536 + floor(z / size)
+const cells = new Map(),
+  tiles = new Map()
+// Those that move, those that lie, and those whose picture must be set again.
+export const moving = [],
+  lying = [],
+  touched = new Set()
+// mark goes up when a row of posts comes apart or a thing goes away: then all are drawn
+// anew. signals goes up when a traffic light falls or stands again.
+export const drawn = { mark: 0, signals: 0 }
+
+function around({ q, w, d }, use) {
+  const far = hypot(w, d) + margin
+  for (let i = floor((q.x - far) / size); i <= floor((q.x + far) / size); i++) for (let j = floor((q.z - far) / size); j <= floor((q.z + far) / size); j++) use(i * 65536 + j)
+}
+const entry = (q, rule, row) => {
+  const [w, d] = rule.foot
+  q.down = q.bent = q.split = undefined
+  return { q, rule, row, w, d, c: cos(q.angle ?? 0), s: sin(q.angle ?? 0) }
+}
+// A thing is { kind, x, y, z, angle, roll }. rule: when it is not in the table, like a tree.
+// Whatever nothing is known about stays where it is.
+export function bring(key, list) {
+  take(key)
+  const mine = []
+  for (const q of list) {
+    const rule = q.rule ?? breakables[q.kind]
+    if (rule) mine.push(entry(q, rule))
+    else if (sets[q.kind]) {
+      q.split = undefined
+      const c = cos(q.angle),
+        s = sin(q.angle)
+      const parts = sets[q.kind].map(([kind, u, v, turn]) => ({ kind, x: q.x + u * c + v * s, y: q.y, z: q.z - u * s + v * c, angle: q.angle + turn, tint: q.tint }))
+      for (const p of parts) mine.push(entry(p, breakables[p.kind], { q, parts }))
+    }
+  }
+  tiles.set(key, mine)
+  for (const e of mine)
+    around(e, (k) => {
+      if (cells.has(k)) cells.get(k).push(e)
+      else cells.set(k, [e])
+    })
+}
+export function take(key) {
+  const gone = new Set(tiles.get(key)),
+    left = new Set()
+  if (!tiles.delete(key)) return
+  for (const e of gone) {
+    around(e, (k) => left.add(k))
+    if (e.q.down) forget(e)
+    swaying.delete(e)
+    e.q.bent = undefined
+    if (e.row) e.row.q.split = undefined
+  }
+  for (const k of left) {
+    const rest = cells.get(k)?.filter((e) => !gone.has(e))
+    if (rest?.length) cells.set(k, rest)
+    else cells.delete(k)
+  }
+}
+export const all = () => [...tiles.values()].flat()
+
+const without = (list, e) => {
+  const i = list.indexOf(e)
+  if (i >= 0) list.splice(i, 1)
+}
+function forget(e) {
+  const { q } = e
+  without(moving, e)
+  without(lying, e)
+  swaying.delete(e)
+  home(q)
+  q.down = undefined
+  toldLights(e)
+}
+function toldLights({ rule }) {
+  if (rule.what === 'lamp') world.lights()
+  if (rule.what === 'signal') drawn.signals++
+}
+// It stands again as if nothing had happened.
+function restore(e) {
+  forget(e)
+  touched.add(e.q)
+  if (e.row && !e.row.parts.some((p) => p.down)) {
+    e.row.q.split = undefined
+    drawn.mark++
+  }
+}
+
+// ---------------------------------------------------------------- the hit
+
+// How the thing is turned while it stands: around the vertical, and a scooter leans a little.
+function upright(q) {
+  const a = (q.angle ?? 0) / 2,
+    b = (q.roll ?? 0) / 2
+  return [sin(a) * sin(b), sin(a) * cos(b), cos(a) * sin(b), cos(a) * cos(b)]
+}
+const lost = { x: 0, z: 0, w: 0, hard: 0 }
+// A circle of a car, s metres before its middle, wants to be at (X, Z) with its floor at y.
+// Whatever cannot withstand it falls now, before anybody asks what is solid there. Returns
+// what this costs the car: its change of speed and of turning, or nothing.
+export function hit(X, Z, r, y, s, nose, velocity, mass, twist = 2) {
+  const list = cells.get(cell(X, Z))
+  if (!list) return null
+  let any = false
+  // A little more than the solid parts, so that nothing stops a car that should break it.
+  const reach = r + 0.06
+  for (const e of list) {
+    const { q, rule } = e
+    if (q.down || y > q.y + 1.3 || y < q.y - 1.6) continue
+    const dx = X - q.x,
+      dz = Z - q.z
+    if (abs(dx) > 3 || abs(dz) > 3) continue
+    const u = dx * e.c - dz * e.s,
+      v = dx * e.s + dz * e.c,
+      a = max(-e.w, min(e.w, u)),
+      b = max(-e.d, min(e.d, v)),
+      // From the circle to what it touches.
+      ox = (a - u) * e.c + (b - v) * e.s,
+      oz = (b - v) * e.c - (a - u) * e.s,
+      gap = hypot(ox, oz)
+    if (gap >= reach) continue
+    // The front of a car is flat: what is before it is hit with the whole speed.
+    const ahead = velocity.x * nose.x + velocity.z * nose.z,
+      beside = oz * nose.x - ox * nose.z
+    let nx, nz
+    if (s && ahead * s > 0 && (ox * nose.x + oz * nose.z) * s > 0 && abs(beside) < 0.78) {
+      nx = nose.x * sign(s)
+      nz = nose.z * sign(s)
+    } else if (gap > 1e-6) {
+      nx = ox / gap
+      nz = oz / gap
+    } else {
+      const l = hypot(velocity.x, velocity.z) || 1
+      nx = velocity.x / l
+      nz = velocity.z / l
+    }
+    const closing = velocity.x * nx + velocity.z * nz
+    if (closing < 0.5) continue
+    const energy = worth(rule)
+    if (q.cabled || (!rule.soft && mass * closing * closing < 2 * energy)) {
+      if (rule.tall && closing > 1.8) shaken(e, nx, nz, closing)
+      continue
+    }
+    // Part of the energy breaks it, and the rest pushes both on.
+    const spent = min(2 * energy, rule.soft ? 0.3 * mass * closing * closing : Infinity),
+      weight = rule.mass / (rule.tall ? 4 : 1),
+      after = (sqrt(closing * closing - spent / mass) * mass) / (mass + weight),
+      hard = closing - after
+    lost.x = -nx * hard + (any ? lost.x : 0)
+    lost.z = -nz * hard + (any ? lost.z : 0)
+    const rx = nose.x * s + ox,
+      rz = nose.z * s + oz
+    lost.w = (rz * nx - rx * nz) * (hard / twist) + (any ? lost.w : 0)
+    lost.hard = max(hard, any ? lost.hard : 0)
+    any = true
+    fall(e, nx, nz, after, X + ox, Z + oz, { x: -nose.z * sign(-beside), z: nose.x * sign(-beside), much: min(1, abs(beside) / 0.93) })
+    world.fell(e, closing, X + ox, Z + oz)
+  }
+  return any ? lost : null
+}
+const outlines = new Map()
+export function lies(e, at = e.q) {
+  const { q, rule } = e
+  if (!outlines.has(rule)) outlines.set(rule, corners(rule))
+  const b = body({ mass: rule.mass, points: outlines.get(rule), middle: heightOf(rule) * rule.middle, x: at.x, y: at.y, z: at.z, turn: upright(q) })
+  b.floor = at.y
+  feel(b, world.ground)
+  return b
+}
+function fall(e, nx, nz, speed, x, z, side) {
+  const { q, rule } = e,
+    b = lies(e)
+  if (e.row && !e.row.q.split) {
+    e.row.q.split = e.row.parts
+    drawn.mark++
+  }
+  q.down = { body: b, time: 0, still: 0, lane: false, gone: false }
+  q.bent = undefined
+  swaying.delete(e)
+  // Struck beside the middle it goes to that side.
+  nx += side.x * side.much * 0.28
+  nz += side.z * side.much * 0.28
+  const l = hypot(nx, nz)
+  nx /= l
+  nz /= l
+  const high = heightOf(rule)
+  if (rule.tall && speed < (high > 5 ? 11 : 8)) {
+    // Slowly: it breaks at the foot, bends forward and the car takes the foot along.
+    const way = clearWay(q, nx, nz, high)
+    tip(b, way.x, way.z, { rate: 0.42 + speed * 0.1, slide: speed * 0.42, most: way.most })
+  } else {
+    // Fast: it is torn off. The car pushes it low, so the foot shoots ahead and the top
+    // stays behind. Small things fly.
+    const at = min(0.5, high * 0.5),
+      rx = x - b.x,
+      ry = q.y + at - b.y,
+      rz = z - b.z,
+      lift = rule.tall ? 0.04 : min(0.32, 2.4 / speed),
+      // A bit faster than the car, but at 200 km/h it does not fly over the houses.
+      away = 1 / (1 / (speed * 1.2) + 1 / 70),
+      push = away / gives(b, nx, 0, nz, rx, ry, rz)
+    kick(b, nx * push, lift * push, nz * push, rx, ry, rz)
+    b.wy = clamp(b.wy, 6)
+    b.wy += (random() - 0.5) * min(4, speed * 0.25)
+  }
+  keepHome(q)
+  moving.push(e)
+  touched.add(q)
+  toldLights(e)
+  // Not more at once than a phone can take. The oldest is on the ground in this moment.
+  while (moving.length > world.most) {
+    const first = moving[0]
+    finish(first.q.down.body, world.ground)
+    settle(first)
+  }
+}
+// Where there is room for a falling pole: ahead, or a bit to the side. Against a wall it leans.
+function clearWay(q, x, z, high) {
+  let best = { x, z, most: Infinity },
+    far = 0
+  for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+    const a = x * cos(turn) - z * sin(turn),
+      b = x * sin(turn) + z * cos(turn)
+    let k = 1.2
+    while (k < high && !world.wall(q.x + a * k, q.z + b * k, 0.25, q.y + 0.5)) k += 0.6
+    if (k >= high) return { x: a, z: b, most: Infinity }
+    if (k > far) [far, best] = [k, { x: a, z: b, most: asin(min(1, k / high)) }]
+  }
+  return best
+}
+
+// Too slow to break it: the pole swings, and one without cables stays a little crooked.
+const swaying = new Set()
+function shaken(e, nx, nz, speed) {
+  const { q } = e
+  if (q.bent?.time < 0.25) return
+  const was = q.bent ?? { x: 0, z: 0 },
+    more = q.cabled ? 0 : min(0.022, speed * 0.0022),
+    x = was.x + nx * more,
+    z = was.z + nz * more,
+    k = min(1, 0.075 / (hypot(x, z) || 1))
+  q.bent = { x: x * k, z: z * k, time: 0, far: min(0.045, speed * 0.004), nx, nz }
+  swaying.add(e)
+  keepHome(q)
+}
+
+// ---------------------------------------------------------------- where it is now
+
+const quat = [0, 0, 0, 1]
+// The place and turn of a thing that fell or leans, as the 16 numbers of a matrix.
+export function poseOf(q, m) {
+  let x = q.x,
+    y = q.y,
+    z = q.z
+  if (q.down) {
+    const b = q.down.body
+    quat[0] = b.qx
+    quat[1] = b.qy
+    quat[2] = b.qz
+    quat[3] = b.qw
+    // The foot of it, and the picture is drawn from there.
+    x = b.x - 2 * (b.qx * b.qy - b.qw * b.qz) * b.middle
+    y = b.y - (1 - 2 * (b.qx * b.qx + b.qz * b.qz)) * b.middle
+    z = b.z - 2 * (b.qy * b.qz + b.qw * b.qx) * b.middle
+  } else {
+    const [a, b, c, d] = upright(q),
+      { x: u, z: v, time, far, nx, nz } = q.bent,
+      swing = time < 1.6 ? far * exp(-time * 3.2) * sin(time * 13) : 0,
+      // Half the angle around the axis (z, 0, -x), small enough to be its own sine.
+      ax = (v + nz * swing) / 2,
+      az = -(u + nx * swing) / 2,
+      w = sqrt(1 - ax * ax - az * az)
+    quat[0] = w * a + ax * d - az * b
+    quat[1] = w * b + az * a - ax * c
+    quat[2] = w * c + az * d + ax * b
+    quat[3] = w * d - ax * a - az * c
+  }
+  const [a, b, c, d] = quat
+  m[0] = 1 - 2 * (b * b + c * c)
+  m[1] = 2 * (a * b + d * c)
+  m[2] = 2 * (a * c - d * b)
+  m[4] = 2 * (a * b - d * c)
+  m[5] = 1 - 2 * (a * a + c * c)
+  m[6] = 2 * (b * c + d * a)
+  m[8] = 2 * (a * c + d * b)
+  m[9] = 2 * (b * c - d * a)
+  m[10] = 1 - 2 * (a * a + b * b)
+  m[3] = m[7] = m[11] = 0
+  m[12] = x
+  m[13] = y
+  m[14] = z
+  m[15] = 1
+  return m
+}
+
+// Things made of boxes are part of a batch of their block: q.parts is a list of
+// { batch, from, count }. They move together, each box from where it was at home.
+function keepHome(q) {
+  for (const p of q.parts ?? []) p.home ??= p.batch.instanceMatrix.array.slice(p.from * 16, (p.from + p.count) * 16)
+}
+function home(q) {
+  for (const p of q.parts ?? []) {
+    if (!p.home) continue
+    p.batch.instanceMatrix.array.set(p.home, p.from * 16)
+    sent(p)
+    p.home = null
+  }
+}
+function sent(p) {
+  p.batch.instanceMatrix.addUpdateRange(p.from * 16, p.count * 16)
+  p.batch.instanceMatrix.needsUpdate = true
+}
+const pose = new Float32Array(16)
+function carry(q) {
+  poseOf(q, pose)
+  const none = q.down?.gone
+  for (const p of q.parts) {
+    const to = p.batch.instanceMatrix.array
+    for (let i = 0; i < p.count; i++) {
+      const from = i * 16,
+        o = p.from * 16 + from
+      for (let c = 0; c < 16; c += 4) {
+        // The thing stood at q without a turn of its own, see upright().
+        const w = p.home[from + c + 3],
+          x = p.home[from + c] - w * q.x,
+          y = p.home[from + c + 1] - w * q.y,
+          z = p.home[from + c + 2] - w * q.z
+        for (let r = 0; r < 3; r++) to[o + c + r] = none ? 0 : pose[r] * x + pose[4 + r] * y + pose[8 + r] * z + pose[12 + r] * w
+      }
+    }
+    sent(p)
+  }
+}
+
+// ---------------------------------------------------------------- every frame
+
+const at = [0, 0, 0]
+// The sheet metal of a car, seen from the side: its bonnet is lower than its roof.
+const top = (car, f) => car.roof * (abs(f) > 1.15 ? 0.66 : 1)
+// A car pushes away what flies or lies before it. What lands on it slides off, and what is
+// flat on the ground goes under it.
+function pushed(e, car, vx, vz) {
+  const b = e.q.down.body,
+    a = car.group.rotation.y,
+    ux = sin(a),
+    uz = cos(a),
+    long = (car.long ?? 4.6) / 2,
+    wide = (car.wide ?? 1.8) / 2
+  let any = false
+  for (let i = 0; i < b.n; i++) {
+    point(b, i, at)
+    const [rx, ry, rz] = at,
+      x = b.x + rx - car.pos.x,
+      y = b.y + ry - car.pos.y,
+      z = b.z + rz - car.pos.z,
+      f = x * ux + z * uz,
+      l = x * uz - z * ux
+    if (abs(f) >= long || abs(l) >= wide || y < 0.24) continue
+    const roof = top(car, f)
+    if (y >= roof) continue
+    const down = roof - y
+    let nx = 0,
+      ny = 0,
+      nz = 0,
+      deep
+    if (down < 0.4 && b.y > car.pos.y + roof * 0.7) {
+      ny = 1
+      deep = down
+    } else if (long - abs(f) < wide - abs(l) + 0.35) {
+      nx = ux * sign(f)
+      nz = uz * sign(f)
+      deep = long - abs(f)
+    } else {
+      nx = uz * sign(l)
+      nz = -ux * sign(l)
+      deep = wide - abs(l)
+    }
+    const speed = (b.vx + b.wy * rz - b.wz * ry - vx) * nx + (b.vy + b.wz * rx - b.wx * rz) * ny + (b.vz + b.wx * ry - b.wy * rx - vz) * nz
+    any = true
+    if (speed < 0) {
+      const push = (-1.2 * speed) / gives(b, nx, ny, nz, rx, ry, rz)
+      kick(b, nx * push, ny * push + (ny ? 0 : 0.12 * push), nz * push, rx, ry, rz)
+    }
+    const out = min(0.12, deep * 0.5)
+    b.x += nx * out
+    b.y += ny * out
+    b.z += nz * out
+  }
+  return any
+}
+function walls(b) {
+  // The middle and two ends of it, others in the next picture.
+  for (let k = 0; k < 3; k++) {
+    if (k) point(b, (b.look = ((b.look ?? 0) + 3) % b.n), at)
+    else at[0] = at[1] = at[2] = 0
+    const [rx, ry, rz] = at,
+      far = world.wall(b.x + rx, b.z + rz, 0.45, b.y + ry)
+    if (!far) continue
+    const l = hypot(far.x, far.z)
+    if (l < 1e-6) continue
+    const nx = far.x / l,
+      nz = far.z / l,
+      speed = (b.vx + b.wy * rz - b.wz * ry) * nx + (b.vz + b.wx * ry - b.wy * rx) * nz
+    if (speed >= 0) continue
+    const push = (-1.25 * speed) / gives(b, nx, 0, nz, rx, ry, rz)
+    kick(b, nx * push, 0, nz * push, rx, ry, rz)
+  }
+}
+function settle(e) {
+  const { q } = e,
+    { body: b } = q.down
+  without(moving, e)
+  if (!lying.includes(e)) lying.push(e)
+  b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0
+  q.down.time = 9
+  q.down.still = 0
+  q.down.lane = world.lane(b.x, b.z)
+  touched.add(q)
+}
+let left = 0,
+  round = 0
+// cars: [car, speed to x, speed to z] of all cars nearby, the player's own first. unseen(x, z)
+// says whether nobody looks there.
+export function update(dt, eye, cars, unseen) {
+  round++
+  for (const e of swaying) {
+    e.q.bent.time += dt
+    if (e.q.bent.time > 1.6) swaying.delete(e)
+    touched.add(e.q)
+  }
+  if (moving.length) {
+    left = min(0.05, left + dt)
+    const steps = floor(left / tick)
+    left -= steps * tick
+    for (let k = moving.length - 1; k >= 0; k--) {
+      const e = moving[k],
+        b = e.q.down.body
+      feel(b, world.ground)
+      if (!b.hinge) {
+        walls(b)
+        for (const [car, vx, vz] of cars) if (abs(car.pos.x - b.x) < 9 && abs(car.pos.z - b.z) < 9) pushed(e, car, vx, vz)
+      }
+      let done = false
+      for (let i = 0; i < steps && !done; i++) done = step(b)
+      e.q.down.time += dt
+      touched.add(e.q)
+      // Down the gorge or into the river: gone.
+      if (b.y < e.q.y - 12) {
+        vanish(e)
+        done = true
+      }
+      if (done) settle(e)
+    }
+  }
+  for (let k = lying.length - 1; k >= 0; k--) {
+    const e = lying[k],
+      { q } = e,
+      { body: b } = q.down
+    // Three times a second is often enough to look whether somebody still sees it.
+    const looked = floor(q.down.still * 3)
+    q.down.still += dt
+    if (floor(q.down.still * 3) !== looked && tidy(e, eye, unseen)) continue
+    if (q.down.gone) continue
+    for (let i = 0; i < cars.length; i++) {
+      // The other cars take turns, there are many.
+      if (i && (k + i + round) % 3) continue
+      const [car, vx, vz] = cars[i]
+      if (abs(car.pos.x - b.x) > 6.5 || abs(car.pos.z - b.z) > 6.5 || vx * vx + vz * vz < 0.6) continue
+      if (!pushed(e, car, vx, vz) || speedOf(b) < 0.3) continue
+      lying.splice(k, 1)
+      moving.push(e)
+      b.quiet = b.age = 0
+      break
+    }
+  }
+  for (const q of touched) if (q.parts?.[0]?.home) carry(q)
+}
+function vanish(e) {
+  e.q.down.gone = true
+  drawn.mark++
+  touched.add(e.q)
+}
+// Far away and out of sight it stands again. On a lane it is taken away before that.
+function tidy(e, eye, unseen) {
+  const { q } = e,
+    { body: b, still, lane, gone } = q.down
+  if (hypot(q.x - eye.x, q.z - eye.z) > 120 && hypot(b.x - eye.x, b.z - eye.z) > 120 && unseen(q.x, q.z) && unseen(b.x, b.z)) {
+    restore(e)
+    return true
+  }
+  if (lane && !gone && still > 10 && unseen(b.x, b.z)) vanish(e)
+  return false
+}

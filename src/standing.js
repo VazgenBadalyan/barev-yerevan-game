@@ -2,24 +2,26 @@
 // Trees and lamp posts stop people as well, see posts.js.
 // It comes from the very numbers that draw them, so a car stops at what you see and never
 // beside it.
-// A box is x, y, z, width, height, depth, angle, colour and tilt, with y above the ground.
+// A box is x, y, z, width, height, depth, angle, colour, tilt and the thing it is a part of,
+// with y above the ground. What a car has knocked over is no obstacle, so carWalls.js asks
+// the thing.
 const reach = 8
 const grow = 0.05
 
 export function standing(boxes, ground) {
   const found = []
-  for (const [x, y, z, w, h, d, angle = 0, , tilt = 0] of boxes) {
+  for (const [x, y, z, w, h, d, angle = 0, , tilt = 0, of] of boxes) {
     const up = (Math.abs(w * Math.sin(tilt)) + Math.abs(h * Math.cos(tilt))) / 2
     // The wheels take a low kerb, and the roof passes under a lamp's arm.
     if (y + up <= 0.42 || y - up >= 1.15) continue
     const level = y + ground(x, z), wide = tilt ? (Math.abs(w * Math.cos(tilt)) + Math.abs(h * Math.sin(tilt))) / 2 : w / 2
-    const item = { x, z, w: wide, d: d / 2, c: Math.cos(angle), s: -Math.sin(angle), low: level - up, top: level + up }
+    const item = { x, z, w: wide, d: d / 2, c: Math.cos(angle), s: -Math.sin(angle), low: level - up, top: level + up, of }
     // The parts of one thing follow each other. A mast stands in its foot, slats lie on a seat:
     // one box is enough for them, and the car has less to look at.
     let same = false
     for (let i = found.length - 1; i >= 0 && i >= found.length - reach && !same; i--) {
       const o = found[i]
-      if (item.low > o.top + 0.4 || item.top < o.low - 0.4) continue
+      if (o.of !== of || item.low > o.top + 0.4 || item.top < o.low - 0.4) continue
       if (covers(o, item)) same = true
       else if (covers(item, o)) {
         same = true

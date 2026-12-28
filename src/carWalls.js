@@ -45,7 +45,7 @@ export function carWalls({ boxes, posts }) {
     return { x: du * o.c - dv * o.s, z: du * o.s + dv * o.c }
   }
   // The wheels take a low kerb, and the roof passes under what hangs higher than the car.
-  const inTheWay = (o, y) => y <= o.top - 0.2 && y >= o.low - 1.15
+  const inTheWay = (o, y) => y <= o.top - 0.2 && y >= o.low - 1.15 && !o.of?.down
   // Up to a quarter of a metre a car is still beside it, further it stands in it.
   const deep = (o, x, z, r) => {
     const way = out(o, x, z)

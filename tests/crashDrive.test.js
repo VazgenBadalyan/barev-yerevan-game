@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { alone } from './alone.js'
 import * as dynamics from '../src/dynamics.js'
+import * as breaking from '../src/breaking.js'
 import { overlapOf } from '../src/trafficFlow.js'
 
 // drive() of the game on an empty plain, with one long wall and a few posts.
@@ -19,7 +20,8 @@ const contact = (x, z, r) => {
   return Math.abs(far) < r ? { x: wall.nx * far, z: wall.nz * far } : null
 }
 const postAt = (x, z, r) => {
-  for (const [a, b, w] of posts) {
+  for (const [a, b, w, what] of posts) {
+    if (what?.down) continue
     const d = Math.hypot(x - a, z - b)
     if (d < r + w) return { x: ((x - a) / d) * (r + w - d), z: ((z - b) / d) * (r + w - d) }
   }
@@ -27,9 +29,9 @@ const postAt = (x, z, r) => {
 }
 const { interactions } = await alone('impacts.js', {
   albaPlan: {}, khorovats: {}, isahakyanPlan: {}, basin: {}, jet: {}, waterKit: { blaster: () => null },
-  sites: {}, season: { winter: false }, winterPlan: {}, sound: { actionSound: nothing, impact: nothing }, city: { parks: [] },
-  posts: { postAt },
-  streets: { inCentre: () => true, streets: { contact, contains: () => true } },
+  sites: {}, season: { winter: false }, winterPlan: {}, sound: { actionSound: nothing, impact: nothing, knockSound: nothing }, city: { parks: [] },
+  posts: { postAt }, breaking,
+  streets: { inCentre: () => true, streets: { contact, contains: () => true, nearest: () => ({ d: 9, edge: { street: { w: 2 } } }) } },
   carWalls: { carWall: Object.assign(() => null, { standsIn: () => false }) },
   terrain: { ground: () => 0, tyreSurface: (x, z, w) => Object.assign(w, { floor: 0, grade: 0, gradeX: 0 }) },
   dynamics, actors: { dist: (a, b) => a.distanceTo(b) },
@@ -110,4 +112,34 @@ test('no corner of the own car gets into another one, and that one is pushed on'
         })
         if (Math.abs(x) < 1) assert.ok(other.pos.z < -7.2, 'it moved')
       }
+})
+
+test('a car at 94 km/h goes through a lamp and keeps most of its speed, at 30 the lamp stops it', () => {
+  wall = null
+  for (const [kmh, falls] of [[94, true], [60, true], [30, false]]) {
+    const lamp = { kind: 'avenue', x: 0.2, y: 0, z: -10, angle: 1 }
+    breaking.bring(1, [lamp])
+    posts = [[0.2, -10, 0.12, lamp]]
+    const own = car(0, 0)
+    const { v } = run(own, [], kmh / 3.6, 1.2)
+    assert.equal(!!lamp.down, falls, `${kmh} km/h`)
+    if (falls) assert.ok(own.pos.z < -12, 'the car is past it')
+    else assert.ok(own.pos.z > -7.9 && v.length() < 3)
+    // It rolls on without the foot down, 71 right after the lamp.
+    if (kmh === 94) assert.ok(v.length() * 3.6 > 55)
+  }
+  breaking.take(1)
+  posts = []
+})
+
+test('the push of a hard crash carries a parked car through a sign, and the sign falls', () => {
+  wall = null
+  posts = []
+  const sign = { kind: 'crossingSign', x: 0, y: 0, z: -10.6, angle: 0 }
+  breaking.bring(1, [sign])
+  const own = car(0, 0), parked = car(0, -7)
+  run(own, [parked], 25, 1.5)
+  assert.ok(parked.pos.z < -8.5)
+  assert.ok(sign.down)
+  breaking.take(1)
 })
