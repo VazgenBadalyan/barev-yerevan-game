@@ -6,6 +6,7 @@ import { reflectionPrep } from './reflectionPrep.js'
 import { inWater } from './sightcentreMirror.js'
 import { surface } from './basin.js'
 import { mirrored, soon } from './finer.js'
+import { veil } from './veil.js'
 import { evening, pulse } from './squareShow.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -123,7 +124,7 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
     const update = s.matrixWorldAutoUpdate
     try {
       s.matrixWorldAutoUpdate = false
-      inWater(() => within(c, () => reflect.call(this, r, s, view), level))
+      inWater(() => veil.whole(() => within(c, () => reflect.call(this, r, s, view), level)))
     } finally {
       s.matrixWorldAutoUpdate = update
     }

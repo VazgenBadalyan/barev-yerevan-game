@@ -52,6 +52,20 @@ test('People turn see-through slowly and get their own surface back', async () =
   assert.equal(body.material, own)
   assert.equal(asked, 1, 'prepared once')
 })
+test('A mirror shows everybody whole', async () => {
+  const veil = seeThrough(() => true), { group, body, own } = figure(), city = new T.Group()
+  city.add(group)
+  veil.expect(group)
+  await new Promise((ok) => setTimeout(ok))
+  veil.show(group, through, 0.1)
+  const holes = body.material
+  let seen
+  veil.whole(() => (seen = body.material))
+  assert.equal(seen, own)
+  assert.equal(body.material, holes)
+  assert.throws(() => veil.whole(() => { throw new Error('lost') }))
+  assert.equal(body.material, holes)
+})
 test('New clothes put on meanwhile stay on, and where nothing can be prepared nobody vanishes', async () => {
   const veil = seeThrough(() => Promise.resolve(true)), { group, body } = figure()
   veil.expect(group)

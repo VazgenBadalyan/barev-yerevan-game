@@ -48,7 +48,8 @@ export function holed(material, left) {
 // ask(things) has the graphics programs for them made on the side and says when they are
 // there. Until then people stay as they are. Nobody waits for it.
 export function seeThrough(ask) {
-  const known = new WeakMap()
+  const known = new WeakMap(),
+    thin = new Map()
   function about(group) {
     let it = known.get(group)
     if (it) return it
@@ -98,7 +99,21 @@ export function seeThrough(ask) {
       if (Math.abs(target - it.left) < 0.01) it.left = target
       it.value.value = it.left
       dress(group, it, it.left < 1)
+      if (it.left < 1) thin.set(group, it)
+      else thin.delete(group)
       return it.left > 0.02
+    },
+    // Draws something with everybody whole, a mirror for example. It would need graphics
+    // programs of its own for the holes, and stand still for them.
+    whole(draw) {
+      for (const [group] of thin) if (!group.parent) thin.delete(group)
+      const people = [...thin]
+      for (const [group, it] of people) dress(group, it, false)
+      try {
+        draw()
+      } finally {
+        for (const [group, it] of people) dress(group, it, true)
+      }
     },
   }
 }

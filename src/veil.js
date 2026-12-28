@@ -5,5 +5,19 @@ import { seeThrough } from './seeThrough.js'
 // the side would stand still for them, so there people stay solid.
 export const veil = seeThrough((things) => {
   if (!renderer.extensions.has('KHR_parallel_shader_compile')) return false
-  return renderer.compileAsync({ traverse: (use) => things.forEach(use), traverseVisible() {} }, camera, scene).then(() => true)
+  return new Promise((done) => {
+    if (waiting.push({ things, done }) === 1) requestAnimationFrame(next)
+  })
 })
+// One person a picture. Each request looks through the whole city for its lights.
+const waiting = []
+async function next() {
+  const { things, done } = waiting.shift()
+  if (waiting.length) requestAnimationFrame(next)
+  try {
+    await renderer.compileAsync({ traverse: (use) => things.forEach(use), traverseVisible() {} }, camera, scene)
+    done(true)
+  } catch {
+    done(false)
+  }
+}

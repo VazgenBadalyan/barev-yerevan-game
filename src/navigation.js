@@ -1179,6 +1179,8 @@ export function navigation() {
     get('street').onchange = search
     get('street').onkeydown = (e) => {
       e.stopPropagation()
+      // Enter and Escape belong to the keyboard while it still puts a word together.
+      if (e.isComposing || e.keyCode === 229) return
       if (list.key(e)) return
       if (e.key === 'Enter') {
         list.close()

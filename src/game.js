@@ -956,7 +956,8 @@ export function game(world, home) {
     // the field for another button is not a call.
     const street = panel.querySelector('#street')
     const typed = (e) => {
-      const chosen = e.type === 'keydown' ? e.key === 'Enter' : !e.inputType || e.inputType === 'insertReplacementText'
+      // Not when another name in the list is marked, such as Aragats Street.
+      const chosen = e.type === 'keydown' ? e.key === 'Enter' && !street.getAttribute('aria-activedescendant') : !e.inputType || e.inputType === 'insertReplacementText'
       if (!chosen || !/^\s*(mount |mt\.? |լեռ |гора )?(aragats|արագած|арагац)\s*$/i.test(street.value)) return
       e.stopImmediatePropagation()
       go()
@@ -4671,8 +4672,7 @@ export function game(world, home) {
         driving ||
         air ||
         dist(p, speaker.pos) > 3.45 ||
-        held('KeyK') ||
-        speaker.obj.position.y > 0.01)
+        held('KeyK'))
     )
       conversation(null)
     if (!canAim() && (focus.aiming || focus.trigger || focus.pending || focus.linger > 0)) input.reset()
@@ -4818,10 +4818,11 @@ export function game(world, home) {
         (speaker && agent.body !== speaker && dist(pos, camera.position) < 0.84)
       )
         agent.body.group.visible = false
-      if (!agent.body.group.visible || agent.body === speaker) continue
+      if (!agent.body.group.visible) continue
       const near = dist(pos, camera.position)
       if (near < 9) veil.expect(agent.body.group)
-      if (!veil.show(agent.body.group, near < 9 ? toBeSeen(pos, driving || speaker ? null : p, camera.position) : 1, dt))
+      const left = near < 9 && agent.body !== speaker ? toBeSeen(pos, driving || speaker ? null : p, camera.position) : 1
+      if (!veil.show(agent.body.group, left, dt))
         agent.body.group.visible = false
     }
     const hideGuide = !!(

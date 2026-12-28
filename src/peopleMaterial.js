@@ -139,7 +139,7 @@ if (coated) {
     float rosy = (exp(-dot(cheek, cheek)) + .75 * exp(-dot(tip, tip)) + .35 * exp(-dot(chin, chin))) * front + .55 * ear;
     own *= mix(vec3(1.), vec3(1.06, .80, .77), min(1., rosy) * .5 * flesh);
     vec2 mouth = vec2(f.x, f.y + .0745) / vec2(.029, .0125);
-    float lips = smoothstep(1.75, 2.35, paint.r / max(paint.g, .01)) * smoothstep(1.6, .7, dot(mouth, mouth)) * front * smoothstep(.02, .07, light);
+    float lips = smoothstep(1.75, 2.35, paint.r / max(paint.g, .01)) * (1. - smoothstep(.7, 1.6, dot(mouth, mouth))) * front * smoothstep(.02, .07, light);
     own = mix(own, own * vec3(1.62, 1.02, 1.08) + vec3(.020, .004, .005), .42 * lips);
     shine = max((exp(-dot(brow, brow)) * .7 + exp(-dot(tip, tip))) * front, 1.6 * lips);
     skin = flesh;

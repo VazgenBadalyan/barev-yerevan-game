@@ -610,7 +610,9 @@ export function localTraffic(fleet, crossers = []) {
       tail.touch = tail.asked = v
     }
     const wall = stones(v, active).some((q) => overlapOf(mineNext, q) > overlapOf(mineNow, q) + 0.0005)
-    if (far < 0.002 || tail || wall || (!active && behind(p, 1.6))) {
+    // Nor over somebody who crosses the street behind it.
+    const crossing = [...onZebras, ...crossers].some((a) => !a.hit && !a.inactive && behind(a.body.pos, 1.6))
+    if (far < 0.002 || tail || wall || crossing || (!active && behind(p, 1.6))) {
       Object.assign(v, { along, edge, dir, slot, next: onward, bend, want, came, arc })
       if (arc) arc.q = q
       where(v)

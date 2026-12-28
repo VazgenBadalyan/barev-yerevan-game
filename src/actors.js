@@ -702,10 +702,8 @@ export function population() {
         person.elapsed += dt
         if (away < 102 && person.elapsed > (away < 30 ? 0 : 0.07)) {
           // On the steps of the Cascade, not in them. The landings between are flat.
-          if (onSteps(body.pos.x, body.pos.z)) {
-            const climb = Math.abs(ground(body.pos.x, body.pos.z - 0.4) - ground(body.pos.x, body.pos.z + 0.4)) > 0.1
-            body.obj.position.y = damp(body.obj.position.y, climb ? 0.148 : 0, 9, person.elapsed)
-          }
+          const climb = onSteps(body.pos.x, body.pos.z) && Math.abs(ground(body.pos.x, body.pos.z - 0.4) - ground(body.pos.x, body.pos.z + 0.4)) > 0.1
+          if (climb || body.obj.position.y) body.obj.position.y = damp(body.obj.position.y, climb ? 0.148 : 0, 9, person.elapsed)
           body.move(
             person.elapsed,
             person.glide ? 0 : go,
