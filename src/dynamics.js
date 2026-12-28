@@ -17,16 +17,26 @@ export function chassis() {
     hang: 0,
     lastFlight: 0,
     clearance: 0,
+    // After a crash the tyres slide for a moment, 1 is not to hold anything. See skidOn().
+    skid: 0,
     // See landedAmong() in impacts.js.
     jumped: false,
     among: false,
   }
 }
 
+// A hard knock turns a car and throws it aside. For up to a second its tyres hardly hold it.
+export const skidOn = (body, closing) => {
+  body.skid = Math.max(body.skid ?? 0, Math.min(1, (closing - 1.5) / 7))
+}
+
 // Resolve longitudinal speed and side-slip separately. Steering and motor torque
 // require tyre contact. A free vehicle retains its world-space velocity.
 export function propel(body, velocity, yaw, steer, throttle, boost, drift, h, gt = false) {
-  const grip = body.load
+  const grip = body.load,
+    skid = body.skid ?? 0,
+    hold = grip * (1 - 0.86 * skid)
+  if (skid) body.skid = Math.max(0, skid - h)
   if (grip === 0) {
     body.yawRate = approach(body.yawRate, 0, 0.32, h)
     return yaw + body.yawRate * h
@@ -39,7 +49,7 @@ export function propel(body, velocity, yaw, steer, throttle, boost, drift, h, gt
   const steerAngle = (steer * (drift ? 0.73 : 0.57)) / (1 + Math.abs(forward) * 0.084)
   const turning = (forward * Math.tan(steerAngle)) / 2.81
   const target = limit(turning, drift ? 2.45 : 1.86)
-  body.yawRate = approach(body.yawRate, target, grip * (drift ? 6.6 : 10), h)
+  body.yawRate = approach(body.yawRate, target, hold * (drift ? 6.6 : 10), h)
   const next = yaw + body.yawRate * h
   const nx = Math.sin(next),
     nz = -Math.cos(next)
@@ -65,7 +75,7 @@ export function propel(body, velocity, yaw, steer, throttle, boost, drift, h, gt
   // The handbrake lets the rear tyres slide without rotating the velocity instantly.
   const side = parked
     ? 0
-    : approach(lateral + (downhill * nx - lateralGravity * nz) * traction, 0, (drift ? 2.1 : 14) * grip, h)
+    : approach(lateral + (downhill * nx - lateralGravity * nz) * traction, 0, (drift ? 2.1 : 14) * hold, h)
   velocity.x = nx * forward - nz * side
   velocity.z = nz * forward + nx * side
   body.pitchRate -= limit(accel, 16) * 0.27 * traction
@@ -170,17 +180,17 @@ export function suspension(car, yaw, velocity, h, sample) {
   return shock
 }
 
-// On a slope the hill presses a car against the wall beside it, and it could not move in any
-// direction. A slow car with the gas on slides along the wall instead and can turn away from it.
-// touches(x, z, s) gives the ways out of everything the circle s metres ahead of the middle is
-// in. Returns where the car gets to, or nothing if it would end up deeper in a wall.
+// A car that touches a wall slides along it and can turn away from it, also where a hill
+// presses it against the wall. touches(x, z, s, d) gives the ways out of everything the circle
+// s metres ahead of the middle is in, with the nose at d. Returns where the car gets to, or
+// nothing if it would end up deeper in a wall.
 export function slideAlong(p, velocity, dir, before, h, probes, radius, touches) {
   let x = p.x + velocity.x * h,
     z = p.z + velocity.z * h
   const deep = (x, z, d, push) => {
     let most = 0
     for (const s of probes)
-      for (const wall of touches(x + d.x * s, z + d.z * s, s)) {
+      for (const wall of touches(x + d.x * s, z + d.z * s, s, d)) {
         if (!wall) continue
         const far = Math.hypot(wall.x, wall.z)
         most = Math.max(most, radius - far)

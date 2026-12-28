@@ -8,6 +8,7 @@ const nothing = () => {},
   V = (...a) => new T.Vector3(...a),
   drawing = () => ({ tick: nothing, effect: nothing, spark: nothing })
 globalThis.document ??= { querySelector: () => ({}), getElementById: () => ({}), createElement: () => ({ style: {} }), body: { append: nothing } }
+globalThis.matchMedia ??= () => ({ matches: false })
 const { interactions } = await alone('impacts.js', {
   albaPlan: {}, khorovats: {}, isahakyanPlan: {}, basin: {}, jet: {}, waterKit: { blaster: () => null },
   sites: {}, season: { winter: false }, winterPlan: {}, sound: {}, city: { parks: [] }, posts: {},
@@ -27,7 +28,7 @@ const car = (x, z, turn = 0) => {
   const group = new T.Group()
   group.rotation.y = turn
   group.position.set(x, 0, z)
-  return { pos: group.position, group, long: 4.7, wide: 1.85, roof: 1.5, hit: null, body: { load: 1, vertical: 0 }, update: nothing }
+  return { pos: group.position, group, long: 4.7, wide: 1.85, roof: 1.5, mass: 1680, hit: null, body: { load: 1, vertical: 0 }, update: nothing }
 }
 const seen = ({ pos, group: { rotation: { y } }, long, wide }) => ({ ...pos, x: pos.x, y: 0, z: pos.z, ux: Math.sin(y), uz: Math.cos(y), long, wide })
 

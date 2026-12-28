@@ -9,8 +9,9 @@ import { carWall } from './carWalls.js'
 import * as T from 'three'
 import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, std } from './engine.js'
 import { ground, tyreSurface } from './terrain.js'
-import { propel, stepCount, suspension, slideAlong } from './dynamics.js'
-import { dist, delta } from './actors.js'
+import { propel, skidOn, stepCount, suspension, slideAlong } from './dynamics.js'
+import { clampTo, meet, strike } from './crash.js'
+import { dist } from './actors.js'
 import { blaster } from './waterKit.js'
 import { lob, thrownFX } from './snowballs.js'
 import { treeContact, winter } from './season.js'
@@ -80,16 +81,7 @@ export function carDeck(v, x, z, margin = 0) {
   return v.pos.y + (height - front * Math.sin(v.group.rotation.x) + left * Math.sin(v.group.rotation.z))
 }
 
-// Overlapping circles form the footprint on a flat road or on steps.
-function closest(v, point) {
-  const dir = carDir(v),
-    far = reach(v)
-  return v.pos
-    .clone()
-    .addScaledVector(dir, clamp((point.x - v.pos.x) * dir.x + (point.z - v.pos.z) * dir.z, -far, far))
-}
-
-// The body of a car seen from above, for overlapOf.
+// The body of a car seen from above, for overlapOf() and meet().
 const seen = (v, x = v.pos.x, z = v.pos.z, turn = v.group.rotation.y) => ({
   x, y: v.pos.y, z, ux: Math.sin(turn), uz: Math.cos(turn), long: v.long ?? 4.6, wide: v.wide ?? 1.8,
 })
@@ -101,7 +93,7 @@ export function pushedInto(car, cars, x, z, turn) {
     if (v === car || Math.abs(v.pos.x - x) > 14 || Math.abs(v.pos.z - z) > 14) return false
     const other = seen(v),
       deep = overlapOf(then, other)
-    return deep > 0 && deep > overlapOf(now, other) + 0.0005
+    return deep > 0.0005 && deep > overlapOf(now, other) + 1e-7
   })
 }
 
@@ -132,7 +124,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   }
 
   const flash = document.getElementById('contact')
-  let shake = 0,
+  let mine = null, // the car that somebody drives
+    shake = 0,
+    swing = 0,
     cooldown = 0,
     impacts = 0,
     hitTime = 0
@@ -196,7 +190,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     )
       return y
   }
-  function shove(car, dir, strength) {
+  // From now on it slides with this speed (v) and turns (spin) until it comes to rest.
+  function shove(car, v, spin) {
     const line = fleet.find((entry) => entry.car === car)
     // A struck driver stops where the body settles. Pulling it immediately
     // back to the lane can drag it straight through the player's vehicle.
@@ -204,55 +199,62 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       line.stopped = true
       line.rolling = 0
     }
-    const yaw = car.hit?.yaw ?? car.group.rotation.y
-    const v = dir.clone().setY(0).normalize().multiplyScalar(strength)
-    car.hit = { time: 0, yaw, line, v, spin: (Math.random() < 0.5 ? -1 : 1) * strength * 0.18 }
+    if (v.length() > 24) v.setLength(24)
+    car.hit = { time: 0, line, v, spin: clampTo(spin, 3) }
   }
+  const still = { light: 0, x: 0, z: 0, w: 0, rx: 0, rz: 0 }
   function coast(car, dt) {
     const { hit: h, pos: p } = car
     h.time += dt
     const x = p.x + h.v.x * dt,
       z = p.z + h.v.z * dt
     const dir = carDir(car)
-    const danger = probes.some((s) => {
+    // The spin turns the picture, which turns the other way round than yaw.
+    const own = { light: 1 / car.mass, x: h.v.x, z: h.v.z, w: -h.spin, rx: 0, rz: 0 }
+    let danger = false
+    for (const s of probes) {
       const X = x + dir.x * s,
         Z = z + dir.z * s
-      return (
-        !onMap(X, Z, 0.9) ||
-        (inCentre(X) && (streets.contact(X, Z, 0.9, p.y, true) || carWall(X, Z, 0.9, p.y))) ||
-        obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, ground(X, Z, p.y)))
-      )
-    })
-    // It stops at the next car and does not slide through it.
+      const into = (wall) => wall && wall.x * h.v.x + wall.z * h.v.z < 0 && Math.hypot(wall.x, wall.z) > 1e-6 && V(wall.x, 0, wall.z).normalize()
+      const wall = inCentre(X) && (into(streets.contact(X, Z, 0.9, p.y, true)) || into(carWall(X, Z, 0.9, p.y)) || into(postAt(X, Z, 0.9, p.y, true)))
+      if (wall) {
+        own.rx = dir.x * s - wall.x * 0.9
+        own.rz = dir.z * s - wall.z * 0.9
+        strike(own, still, wall.x, wall.z)
+        danger = true
+      } else if (!onMap(X, Z, 0.9) || obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, ground(X, Z, p.y)))) {
+        own.x *= -0.18
+        own.z *= -0.18
+        danger = true
+      }
+      if (danger) break
+    }
+    // It stops at the next car and does not slide through it. A hard one it pushes on.
     const turn = car.group.rotation.y,
       spun = turn + h.spin * dt
     const next = !danger && pushedInto(car, cars, x, z, turn)
-    if (danger) h.v.multiplyScalar(-0.18)
-    else if (next) {
-      const away = V(p.x - next.pos.x, 0, p.z - next.pos.z).normalize(),
-        closing = -h.v.dot(away)
-      if (closing > 0) h.v.addScaledVector(away, closing * 1.15)
-      h.spin = 0
-    } else {
+    if (next) {
+      const place = meet(seen(car, x, z), seen(next)),
+        going = next.hit?.v,
+        other = { light: next.bus || next === mine ? 0 : 1 / next.mass, x: going?.x ?? 0, z: going?.z ?? 0, w: -(next.hit?.spin ?? 0), rx: place.x - next.pos.x, rz: place.z - next.pos.z }
+      own.rx = place.x - p.x
+      own.rz = place.z - p.z
+      if (strike(own, other, place.nx, place.nz) > 1.2 && other.light) shove(next, V(other.x, 0, other.z), -other.w)
+    } else if (!danger) {
       p.x = x
       p.z = z
       if (!pushedInto(car, cars, x, z, spun)) car.group.rotation.y = spun
-      else h.spin = 0
+      else own.w = 0
     }
+    h.v.set(own.x, 0, own.z)
+    h.spin = clampTo(-own.w, 3)
     h.v.multiplyScalar(Math.exp(-dt * 2.5))
     h.spin *= Math.exp(-dt * 2.7)
     car.update(dt, h.v.length(), 0, true)
     const steps = stepCount(dt)
     for (let i = 0; i < steps; i++) suspension(car, PI - car.group.rotation.y, h.v, dt / steps, surface)
-    const straight = (k) => {
-      const back = car.group.rotation.y + delta(car.group.rotation.y, h.yaw) * k
-      if (!pushedInto(car, cars, p.x, p.z, back)) car.group.rotation.y = back
-    }
-    if (h.line && h.time > 0.63) straight(Math.min(1, dt * 4))
-    if (h.time > 1.55 && car.body.load > 0.2 && Math.abs(car.body.vertical) < 0.3) {
-      if (h.line) straight(1)
-      car.hit = null
-    }
+    // It stays the way it came to rest. A driver steers back to the lane when driving on.
+    if (h.time > 1.55 && h.v.length() < 0.3 && car.body.load > 0.2 && Math.abs(car.body.vertical) < 0.3) car.hit = null
   }
 
   // Resolve the nearest contact along the ray, including scenery between the player and an actor.
@@ -458,26 +460,27 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       k = Math.max(0.001, radius - deep) / deep
     return { x: post.x * k, z: post.z * k }
   }
-  function along(car, velocity, dir, before, h, free) {
+  // The other cars that the own one is in, at this place and turned like this. As if each
+  // were a wall, see slideAlong().
+  function bodies(car, near, x, z, d) {
+    if (!near.length) return []
+    const own = seen(car, x, z, Math.atan2(d.x, d.z))
+    return near.map((v) => {
+      const hit = meet(own, seen(v)),
+        far = hit && Math.max(0.001, radius - hit.deep)
+      return hit && { x: hit.nx * far, z: hit.nz * far }
+    })
+  }
+  function along(car, velocity, dir, before, h, free, near) {
     const p = car.pos,
       pitch = Math.sin(car.group.rotation.x)
-    const next = slideAlong(p, velocity, dir, before, h, probes, radius, (x, z, s) => [
+    const next = slideAlong(p, velocity, dir, before, h, probes, radius, (x, z, s, d) => [
       streets.contact(x, z, radius, p.y - pitch * s, true),
       trunkAt(x, z, p.y - pitch * s),
       !free && carWall(x, z, radius, p.y - pitch * s, p.x + before.x * s, p.z + before.z * s),
+      ...(s ? [] : bodies(car, near, x, z, d)),
     ])
     if (!next || probes.some((s) => !onMap(next.x + dir.x * s, next.z + dir.z * s, radius))) return false
-    // Not into another car.
-    for (const s of probes) {
-      const y = p.y - pitch * s
-      const from = V(p.x + before.x * s, y + 0.59, p.z + before.z * s),
-        at = V(next.x + dir.x * s, y + 0.59, next.z + dir.z * s)
-      for (const v of cars) {
-        if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(y - v.pos.y) > 1.65) continue
-        const gap = dist(at, closest(v, at))
-        if (gap < 1.86 && gap < dist(from, closest(v, from))) return false
-      }
-    }
     p.x = next.x
     p.z = next.z
     return true
@@ -517,9 +520,56 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     }
   }
 
+  // Everything the car runs into in this moment pushes back where it touches. That is what
+  // turns the nose along a wall, and swings a car around that is hit at a corner.
+  function push(car, velocity, { x, z, dir, before }, walls, beside) {
+    const b = car.body,
+      own = { light: 1 / car.mass, x: velocity.x, z: velocity.z, w: b.yawRate, rx: 0, rz: 0 }
+    let touched = walls.length > 0,
+      hard = 0
+    const hit = (closing, at, front) => {
+      if (closing > hard) hard = closing
+      if (closing > 0.6) b.pitchRate += clamp(closing * 0.032, 0, 0.65) * front
+      crash(at, closing)
+    }
+    for (const v of beside) {
+      const place = meet(seen(car, x, z, Math.atan2(dir.x, dir.z)), seen(v))
+      if (!place) continue
+      const { nx, nz } = place,
+        entry = fleet.find((q) => q.car === v)
+      const going = v.hit?.v ?? (entry ? carDir(v).multiplyScalar(entry.rolling ?? entry.speed) : V())
+      const other = { light: 1 / v.mass, x: going.x, z: going.z, w: -(v.hit?.spin ?? 0), rx: place.x - v.pos.x, rz: place.z - v.pos.z }
+      own.rx = place.x - x
+      own.rz = place.z - z
+      const closing = strike(own, other, nx, nz)
+      const was = meet(seen(car, car.pos.x, car.pos.z, Math.atan2(before.x, before.z)), seen(v))
+      if (!closing && !(was ? place.deep > was.deep + 0.0005 : place.deep > 0.0005)) continue
+      touched = true
+      if (!closing) continue
+      // A bus hardly notices.
+      if (!v.bus) shove(v, V(other.x, 0, other.z), -other.w)
+      hit(closing, V(place.x, car.pos.y + 0.59, place.z), Math.sign(own.rx * dir.x + own.rz * dir.z))
+    }
+    // Twice, because the push at one end can press the other end against the wall.
+    for (let round = 0; round < 2; round++)
+      for (const { s, normal: n, y } of walls) {
+        own.rx = dir.x * s - n.x * radius
+        own.rz = dir.z * s - n.z * radius
+        const closing = strike(own, { light: 0, x: 0, z: 0, w: 0, rx: 0, rz: 0 }, n.x, n.z)
+        if (closing) hit(closing, V(x + dir.x * s - n.x * 0.8, y + 0.59, z + dir.z * s - n.z * 0.8), Math.sign(s))
+      }
+    if (!touched) return false
+    velocity.x = own.x
+    velocity.z = own.z
+    b.yawRate = clampTo(own.w, 3.4)
+    skidOn(b, hard)
+    return true
+  }
+
   function drive(car, dt, velocity, yaw, steer, throttle, boost, drift) {
     const p = car.pos,
       b = car.body
+    mine = car
     const steps = stepCount(dt),
       h = dt / steps
     let landing = 0,
@@ -532,16 +582,15 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         z = p.z + velocity.z * h
       const motion = velocity.clone().normalize(),
         force = velocity.length()
-      let blocked = false
       const pitch = Math.sin(car.group.rotation.x)
       const free = landedAmong(car, before, pitch)
+      const walls = []
       for (const s of probes) {
         const X = x + dir.x * s,
           Z = z + dir.z * s
         const Y = p.y - pitch * s
         const ox = p.x + before.x * s,
           oz = p.z + before.z * s
-        const at = V(X, Y + 0.59, Z)
         let normal = null
         if (!onMap(X, Z, radius)) {
           normal = V(
@@ -576,45 +625,21 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
               break
             }
           }
-        if (normal) {
-          const closing = Math.max(0, -velocity.dot(normal))
-          crash(at.addScaledVector(normal, -0.8), closing)
-          velocity.addScaledVector(normal, closing * (closing > 3 ? 1.23 : 1))
-          velocity.multiplyScalar(0.965)
-          b.yawRate *= 0.4
-          b.pitchRate += clamp(closing * 0.032, 0, 0.65) * Math.sign(s)
-          blocked = true
-          if (throttle && force < 4 && inCentre(X) && along(car, velocity, dir, before, h, free)) {
-            yaw = a
-            for (const s of probes)
-              knockDown(p.x + dir.x * s, p.y - pitch * s, p.z + dir.z * s, motion, force, velocity)
-          }
-          break
-        }
-        knockDown(X, Y, Z, motion, force, velocity)
-        for (const v of cars) {
-          if (v === car || dist(v.pos, at) > 2 + reach(v) || Math.abs(Y - v.pos.y) > 1.65) continue
-          const contact = closest(v, at)
-          if (dist(at, contact) >= (v.girth ?? 0.93) + 0.93) continue
-          const normal = contact.clone().sub(at).setY(0).normalize()
-          const incoming = fleet.find((entry) => entry.car === v)
-          const other =
-            v.hit?.v ?? (incoming ? carDir(v).multiplyScalar(incoming.rolling ?? incoming.speed) : V())
-          const closing = velocity.clone().sub(other).dot(normal)
-          if (inCentre(X) && (X - ox) * normal.x + (Z - oz) * normal.z > 1e-7) {
-            blocked = true
-            if (v.hit?.time < 0.22) velocity.addScaledVector(normal, -Math.max(0, closing))
-          }
-          if (closing <= 0.08 || v.hit?.time < 0.22) continue
-          const impulse = (closing * 1.29 * v.mass) / (car.mass + v.mass)
-          // A bus hardly notices.
-          if (!v.bus) shove(v, normal, clamp((impulse * car.mass) / v.mass, 2.1, 24))
-          crash(at.clone().addScaledVector(normal, 0.88), closing)
-          velocity.addScaledVector(normal, -impulse)
-          b.yawRate += clamp((dir.x * normal.z - dir.z * normal.x) * s * impulse * 0.14, -1.45, 1.45)
-        }
+        if (normal) walls.push({ s, normal, y: Y })
+        else knockDown(X, Y, Z, motion, force, velocity)
       }
-      if (!blocked) {
+      const beside = cars.filter((v) => v !== car && Math.abs(v.pos.x - x) < 14 && Math.abs(v.pos.z - z) < 14 && Math.abs(v.pos.y - p.y) < 1.65 && Math.hypot(v.pos.x - x, v.pos.z - z) < ((v.long ?? 4.6) + (car.long ?? 4.6)) / 2 + 1)
+      const touched = push(car, velocity, { x, z, dir, before }, walls, beside)
+      if (touched) {
+        // The knock has changed how it moves and turns, so it goes there instead. It turns
+        // along a wall, and only where there is no room at all it stands.
+        const turned = yaw + b.yawRate * h,
+          nose = forward(turned)
+        if (along(car, velocity, nose, before, h, free, beside)) {
+          yaw = turned
+          for (const { s } of walls) knockDown(p.x + nose.x * s, p.y - pitch * s, p.z + nose.z * s, motion, force, velocity)
+        } else b.yawRate *= 0.4
+      } else {
         p.x = x
         p.z = z
         yaw = a
@@ -631,8 +656,10 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     return { speed: velocity.x * Math.sin(yaw) - velocity.z * Math.cos(yaw), yaw, landing, flight }
   }
   function update(dt, p) {
+    if (mine?.pos !== p) mine = null
     cooldown -= dt
-    shake = damp(shake, 0, 12, dt)
+    shake = damp(shake, 0, 7, dt)
+    swing = shake < 0.002 ? 0 : swing + dt
     if (hitTime > 0 && (hitTime -= dt) <= 0) flash.hidden = true
     water.tick(dt)
     for (const actor of people) {
@@ -643,12 +670,15 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     topple(dt, p)
     tickSparks(dt)
   }
+  // The camera swings a few times and comes to rest. Who asked the system for less motion
+  // sees hardly any of it.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
   function jolt() {
-    if (shake > 0.002) {
-      camera.position.x += shake * (Math.random() - 0.5) * 2
-      camera.position.y += shake * (Math.random() - 0.5) * 1.4
-      camera.updateMatrixWorld()
-    }
+    if (shake < 0.002) return
+    const far = shake * (calm.matches ? 0.12 : 1)
+    camera.position.x += far * Math.sin(swing * 47)
+    camera.position.y += far * 0.7 * Math.sin(swing * 61 + 0.6)
+    camera.updateMatrixWorld()
   }
   const leaf = new T.BoxGeometry(0.12, 0.023, 0.077)
   const grass = flat(0x8ba541),
