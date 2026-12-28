@@ -13,8 +13,8 @@ export const passes = ['pass1', 'pass2', 'pass3', 'pass4']
 // seam whatever the decoder adds. Every pass is loudest `peak` seconds in.
 export const seam = 0.5, peak = 4
 
-export function citySound(ctx, out, { small = false, load = null } = {}) {
-  const most = small ? 1 : 2, buffers = new Map()
+export function citySound(ctx, out, { load = null } = {}) {
+  const most = 2, buffers = new Map()
   const get = load ?? (async (name) => ctx.decodeAudioData(await (await fetch(file(name))).arrayBuffer()))
   // Each recording comes when it is first about to be heard: birds in the first park,
   // water at the first fountain, cars with the first one that passes.
@@ -59,7 +59,7 @@ export function citySound(ctx, out, { small = false, load = null } = {}) {
   const motion = new WeakMap(), voices = new Map()
   let turn = Math.floor(Math.random() * 4), pause = 0
   function hear(car, when, level) {
-    for (const name of small ? passes.slice(0, 2) : passes) want(name)
+    for (const name of passes) want(name)
     const list = passes.filter((name) => buffers.has(name))
     if (!list.length) return
     const s = ctx.createBufferSource(), side = ctx.createStereoPanner(), g = gain(side)
@@ -121,11 +121,10 @@ export function citySound(ctx, out, { small = false, load = null } = {}) {
       let trees = 0
       for (const [x, z] of view.trees) trees += loud(place(ears, ahead, { x, y: ears.y, z }).d, 9)
       const park = place(ears, ahead, { ...view.green, y: ears.y })
-      // A phone has little memory: there one hears the street and the cars.
-      if (!small) bed('birds', birdsong(view.hour, view.winter) * chirps(view.green.share, trees), park.pan * min(1, park.d / 30))
+      bed('birds', birdsong(view.hour, view.winter) * chirps(view.green.share, trees), park.pan * min(1, park.d / 30))
       let sum = 0, lean = 0
       for (const q of view.waters) { const at = place(ears, ahead, q), g = (q.size ?? 0.4) * loud(at.d, q.kind === 'fountain' ? 9 : 2.4); sum += g; lean += g * at.pan }
-      if (!small) bed('water', sum < 0.02 ? 0 : 0.6 * min(1, sum), sum ? (lean / sum) * 0.7 : 0)
+      bed('water', sum < 0.02 ? 0 : 0.6 * min(1, sum), sum ? (lean / sum) * 0.7 : 0)
       steer(wall.frequency, view.inside ? 480 : view.own ? 900 : 16000, 0.2)
       // It goes quiet by itself soon after the game stops asking for it: in the
       // metro, in the menu, on the mountain.

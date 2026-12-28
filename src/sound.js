@@ -66,7 +66,9 @@ export function wake() {
   if (hall) venueMusic(hall.id)
 }
 // The city around the player, from recordings: street, passing cars, birds and water.
-// While it sounds, the simple hiss and bird call below keep quiet.
+// While it sounds, the simple hiss and bird call below keep quiet. A phone keeps to
+// those: the recordings take too much of its memory and data.
+export const cityRecordings = !globalThis.matchMedia?.('(pointer: coarse)').matches
 const cityLevels = { Full: 1, Soft: 0.45, Off: 0 }
 let around, cityMode = 'Full'
 try { if (localStorage.getItem('yerevan.city-sound') in cityLevels) cityMode = localStorage.getItem('yerevan.city-sound') } catch {}
@@ -78,8 +80,8 @@ export function cycleCitySound() {
   return cityMode
 }
 export function cityAround(dt, view) {
-  if (!ctx || !enabled || menuOpen || (!around && cityMode === 'Off')) return
-  around ??= citySound(ctx, master, { small: matchMedia('(pointer: coarse)').matches })
+  if (!cityRecordings || !ctx || !enabled || menuOpen || (!around && cityMode === 'Off')) return
+  around ??= citySound(ctx, master)
   around.level = cityLevels[cityMode]
   // Lower while the radio plays, or a Niva that plays for the whole street.
   view.music = (inCar && !!(source || stationNow())) || !!street?.number

@@ -294,6 +294,7 @@ import {
   selectTrack,
   selectedTrack,
   citySoundMode,
+  cityRecordings,
   cycleCitySound,
 } from './sound.js'
 import { cityEars } from './cityEars.js'
@@ -1702,7 +1703,7 @@ export function game(world, home) {
           (free ? '' : '<button data-act="free">Free roam</button>') +
           '<button data-act="graphics" title="Auto adjusts resolution and distant detail under load. Smooth reduces shadows and distant detail sooner. Sharp keeps full resolution.">Graphics · ' +
           quality.mode +
-          '</button><button data-act="city-sound"></button><button data-act="full">Full screen</button>' +
+          '</button>' + (cityRecordings ? '<button data-act="city-sound"></button>' : '') + '<button data-act="full">Full screen</button>' +
           (up ? '' : '<button data-act="again">' + (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>')) +
       '</div></article>'
     // A phone keeps the time of day and the sound here, off the main screen.
