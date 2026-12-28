@@ -343,3 +343,17 @@ test('the yards have the cars of their district, and no pickup of steel', () => 
     }
   assert.ok(seen > 100, String(seen))
 })
+
+test('The parking survey ignores temporary yard objects while player and car collisions keep them', () => {
+  const site = frame(0, 0, 0)
+  const obstacle = { x: 8300, z: 9000, w: 1, d: 1, top: 3 }
+  net.registerSite(site, [{ ...obstacle, yardObject: true }, { ...obstacle, x: 8310 }])
+  for (const x of [8300, 8310]) {
+    const edge = x + 1.1
+    assert.ok(net.solid(x, 9000))
+    assert.ok(net.contact(edge, 9000, 0.35))
+    assert.ok(net.contact(edge, 9000, 0.93))
+    assert.equal(!!net.parkingSolid(x, 9000), x === 8310)
+    assert.equal(!!net.parkingContact(edge, 9000, 0.5), x === 8310)
+  }
+})

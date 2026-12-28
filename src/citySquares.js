@@ -138,3 +138,25 @@ export function replaceWalls(original, replacement, key, side = squareSide) {
   }
   return wallColumns(owners)
 }
+
+// Some courtyards and outside steps survive the loss of their mesh, so
+// returning along the same street keeps the same arrangement. Forget them
+// before copying the collision sites to a region that no longer owns them.
+export function tileDetails(side) {
+  const live = new Map()
+  function keep(i, j, release) {
+    const key = i * 2000 + j
+    let row = live.get(key)
+    if (!row) {
+      row = { i, j, releases: [] }
+      live.set(key, row)
+    }
+    row.releases.push(release)
+  }
+  function retire(resident) {
+    retireTiles(live, side, resident, row => {
+      for (const release of row.releases) release()
+    })
+  }
+  return { keep, retire }
+}

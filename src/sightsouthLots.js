@@ -31,6 +31,8 @@ export function roadRoom(net, x, z, skip) {
   return best
 }
 
+// Survey before filling yards. A retained car or shed from the previous
+// road must not turn a parking area back into an empty patch on the next visit.
 // Lanes side by side with nothing between them: [{ pts }], corners of the field.
 function found(net) {
   let list = lanes.get(net.blocks ?? net)
@@ -69,7 +71,7 @@ function found(net) {
             for (const t of [0.35, 0.5, 0.65]) {
               const x = e.a.x + e.nx * s - e.nz * d * t,
                 z = e.a.z + e.nz * s + e.nx * d * t
-              if (net.contact(x, z, 1.2) || designed(x, z) || inGreen(net, x, z)) free = false
+              if ((net.parkingContact ?? net.contact)(x, z, 1.2) || designed(x, z) || inGreen(net, x, z)) free = false
             }
           if (free) root.set(top(e), top(o))
         }
@@ -100,7 +102,7 @@ function found(net) {
         n = 0
       for (let s = u0 + 3; s < u1 - 2; s += 3, n++) {
         const p = point(s, d)
-        if (net.contact(p.x, p.z, 2) || inGreen(net, p.x, p.z) || roadRoom(net, p.x, p.z, isLane) < 2.6) bad++
+        if ((net.parkingContact ?? net.contact)(p.x, p.z, 2) || inGreen(net, p.x, p.z) || roadRoom(net, p.x, p.z, isLane) < 2.6) bad++
       }
       return bad < n * 0.25
     }
@@ -240,7 +242,7 @@ function layout(net, { pts, rings = [pts], mapped }) {
         if (!inside(p.x, p.z) || roadRoom(net, p.x, p.z) < 0.02 || designed(p.x, p.z) || busy(p.x, p.z)) return false
       }
     const p = point(u, v)
-    return !net.solid(p.x, p.z) && !net.contact(p.x, p.z, Math.min(hu, hv) + 0.5)
+    return !(net.parkingSolid ?? net.solid)(p.x, p.z) && !(net.parkingContact ?? net.contact)(p.x, p.z, Math.min(hu, hv) + 0.5)
   }
   const taken = []
   const large = lot.area > 1400

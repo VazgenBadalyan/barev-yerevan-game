@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
 import { squareFiles, nearBounds } from '../src/citySquares.js'
 import { prepareRegion } from '../src/cityStream.js'
-import { nextRegion, canReuse, byteCache, streetCacheBytes, skylineCacheBytes, batchFiles } from '../src/nextRegion.js'
+import { nextRegion, canReuse, byteCache, streetCacheBytes, placementCacheBytes, skylineCacheBytes, batchFiles } from '../src/nextRegion.js'
 import { routeGraph } from '../src/routeGraph.js'
 
 if (!global.gc || !process.execArgv.includes('--conditions=regional')) throw Error('Use --conditions=regional --expose-gc')
@@ -84,7 +84,7 @@ for(const [i,row] of samples.entries()) {
   old?.forget()
   const ms=performance.now()-then
   const mib=measure()-base
-  if (driving && mib+skylineCacheBytes/1048576>40)process.exitCode=1
+  if (driving && mib+(placementCacheBytes+skylineCacheBytes)/1048576>40)process.exitCode=1
   results.push({...row,ms,mib,blocks:live.net.blocks.length,files:asked.size})
 }
 let unused=0
@@ -96,5 +96,6 @@ for(const file of asked) {
 const frames=results.map(q=>q.ms).sort((a,b)=>a-b)
 console.log(JSON.stringify({side:index.side,driving,phone,transfers,received,cache:cache.stats(),requests:asked.size,bytes,unused,
   peak:Math.max(...results.map(q=>q.mib)),
-  peakWithSkylineCache:Math.max(...results.map(q=>q.mib))+skylineCacheBytes/1048576,loads:results.length,
+  peakWithSkylineCache:Math.max(...results.map(q=>q.mib))+skylineCacheBytes/1048576,
+  peakWithAllCaches:Math.max(...results.map(q=>q.mib))+(placementCacheBytes+skylineCacheBytes)/1048576,loads:results.length,
   p95:frames[Math.ceil(.95*frames.length)-1],worst:frames.at(-1),over100:frames.filter(t=>t>100).length,results}))

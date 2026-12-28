@@ -214,9 +214,8 @@ class YardTile extends T.Object3D {
   }
 }
 
-// Plans stay: a tile that comes back looks the same, even though the trees around it
-// were planted anew. Its walls cannot be taken off the map again, so while the tile
-// is away their underside is lifted to the sky: everything passes beneath.
+// Keep yards through changes in drawing distance. The street streamer
+// drops them only when their whole tile leaves the resident region.
 const plans = new Map()
 function stand(plan, by) {
   plan.users = (plan.users ?? 0) + by
@@ -228,7 +227,13 @@ export function yardLife(i, j, group, wood, stuff) {
   let plan = plans.get(key)
   if (!plan) {
     plans.set(key, (plan = planYard(streets, i, j, wood, stuff, undefined, undefined, sweptStrips())))
-    streets.registerSite(frame(0, 0, 0), plan.solids.concat(plan.floors))
+    for (const o of plan.solids) o.yardObject = true
+    for (const o of plan.floors) o.yardObject = true
+    const forget = streets.registerSite(frame(0, 0, 0), plan.solids.concat(plan.floors))
+    streets.whenTileLeaves?.(i, j, () => {
+      forget()
+      plans.delete(key)
+    })
   }
   stand(plan, 1)
   furnished.push([i, j])

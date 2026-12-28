@@ -82,6 +82,7 @@ export function hasRoad(index,squares,p,pad=30) {
 // Retain compressed files only. Roofs, edges and parcels share the
 // street budget. Distant views and ground cannot displace an active road.
 export const streetCacheBytes = phone => (phone ? 1 : 1.5) * 1048576
+export const placementCacheBytes = 1048576
 export const skylineCacheBytes = 1.5 * 1048576
 
 export function byteCache(limit) {

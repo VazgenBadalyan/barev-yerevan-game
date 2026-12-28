@@ -316,6 +316,41 @@ export function kerbCars(net, i, j) {
   return [...edges].flatMap((e) => plan.spots(e)).filter((q) => q.x > i * size - margin && q.x < (i + 1) * size + margin && q.z > j * size - margin && q.z < (j + 1) * size + margin)
 }
 
+// The first layout uses the trees and street furniture actually present.
+// A radius of at most 1.1 m covers at most three rows and columns on
+// this 0.8 m grid. Save the first cell and nine bits per disc, without
+// retaining the models, geometry, or a reference to the street network.
+export function yardSpace(g, wood, stuff) {
+  const records = []
+  function disc(x, z, radius, kind) {
+    const [first,last] = g.rows(z - radius, z + radius)
+    const origin = Math.max(0, Math.ceil((x - radius - g.x) / step - 0.5))
+    let mask = 0
+    for (let j = first; j <= last; j++) {
+      const dz = g.z + (j + 0.5) * step - z
+      const w = Math.sqrt(Math.max(0, radius * radius - dz * dz))
+      const a = Math.max(0, Math.ceil((x - w - g.x) / step - 0.5))
+      const b = Math.min(count - 1, Math.floor((x + w - g.x) / step - 0.5))
+      for (let i = a; i <= b; i++) mask |= 1 << (3 * (j - first) + i - origin)
+    }
+    if (mask) records.push((first * count + origin) | (mask << 16) | (kind === keep ? 1 << 25 : 0))
+  }
+  for (const [x,z] of wood) disc(x,z,1.1,tree)
+  for (const [x,z] of wood.low ?? []) disc(x,z,1.1,tree)
+  for (const q of stuff) disc(q.x,q.z,1,keep)
+  return new Uint32Array(records)
+}
+
+export function coverYard(g, records) {
+  for (const record of records) {
+    const start = record & 65535
+    const kind = record & (1 << 25) ? keep : tree
+    let mask = (record >>> 16) & 511
+    for (let k = 0; mask; k++, mask >>>= 1)
+      if (mask & 1) g.cells[start + (k % 3) + Math.floor(k / 3) * count] |= kind
+  }
+}
+
 // wood: trees, with hedges and bushes in wood.low. stuff: lamps, benches, poles.
 export function survey(net, i, j, wood, stuff, east, south, strips = []) {
   const g = new Ground(i, j)
@@ -380,9 +415,20 @@ export function survey(net, i, j, wood, stuff, east, south, strips = []) {
   for (const q of shopsOf(net, i * 2000 + j, east, south)) out(q, 6, q.width / 2)
   for (const q of net.fixtures(i, j))
     g.disc(q.x, q.z, q.kind === 'crossing' ? 5 : q.kind === 'bus_stop' ? 6 : q.kind === 'tree' ? 1.1 : 1.7, q.kind === 'tree' ? tree : keep)
-  for (const [x, z] of wood) g.disc(x, z, 1.1, tree)
-  for (const [x, z] of wood.low ?? []) g.disc(x, z, 1.1, tree)
-  for (const q of stuff) g.disc(q.x, q.z, 1, keep)
+  if (net.placements) {
+    const key = 'yard:' + (i * 2000 + j)
+    let hint = net.placements.take(key)
+    if (!hint) {
+      const cells = yardSpace(g, wood, stuff)
+      hint = { cells, byteLength: 192 + cells.byteLength }
+      net.placements.put(key, hint)
+    }
+    coverYard(g, hint.cells)
+  } else {
+    for (const [x, z] of wood) g.disc(x, z, 1.1, tree)
+    for (const [x, z] of wood.low ?? []) g.disc(x, z, 1.1, tree)
+    for (const q of stuff) g.disc(q.x, q.z, 1, keep)
+  }
   return { g, items, blocks, streets, near: neighbours(g, blocks) }
 }
 

@@ -4,13 +4,13 @@ import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
 import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
-import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, streetCacheBytes, skylineCacheBytes, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
+import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, streetCacheBytes, placementCacheBytes, skylineCacheBytes, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
 import { nearCentre } from './region.js'
 import { inCentre } from './sites.js'
-import { joinSquares, squareAt, squareCoverage, squareFiles, wallColumns, nearBounds } from './citySquares.js'
+import { tileDetails, joinSquares, squareAt, squareCoverage, squareFiles, wallColumns, nearBounds } from './citySquares.js'
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
-import { networkSteps, streets, useStreets } from './streets.js'
+import { size, networkSteps, streets, useStreets } from './streets.js'
 import { carWalls, useCarWalls } from './carWalls.js'
 
 const decode=new TextDecoder()
@@ -120,6 +120,10 @@ export function onRegion(observer) {
   return () => observers.delete(observer)
 }
 const scenery=new Map()
+const details = tileDetails(size)
+// Share the allowance between small placement decisions. A charge per
+// record bounds the number of map entries, including empty courts.
+const placements = byteCache(placementCacheBytes)
 const still={x:0,z:0}
 
 function install(region) {
@@ -127,6 +131,9 @@ function install(region) {
   previous?.controller.abort()
   const {net}=region
   region.activate()
+  details.retire(net.resident)
+  net.whenTileLeaves = details.keep
+  net.placements = placements
   const add=net.registerSite
   net.localSite=add
   net.furnished=undefined
@@ -157,7 +164,7 @@ function install(region) {
 export function setSurfaceBuilder(build) { prepareSurface=build }
 export function setCentreBuilder(build) { prepareCentre=build }
 export function streamStats() {
-  return {cache:cache?.stats(),distant:distantFiles.stats(),latency,swaps,cancelled,sites:scenery.size,loading:!!pending,
+  return {cache:cache?.stats(),distant:distantFiles.stats(),placements:placements.stats(),latency,swaps,cancelled,sites:scenery.size,loading:!!pending,
     active:current?.net.activeSquares,failed:failure?.error.message}
 }
 export function stopStreaming() {
@@ -165,6 +172,8 @@ export function stopStreaming() {
   current?.controller.abort()
   cache?.clear()
   distantFiles.clear()
+  details.retire(() => false)
+  placements.clear()
   scenery.clear()
   observers.clear()
   current=shared=central=prepareCentre=prepareSurface=last=failure=undefined

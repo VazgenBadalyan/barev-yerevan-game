@@ -948,13 +948,14 @@ export function makeNetwork(data, room = roadRoom) {
   const itself = (q, x, z) => q.post && Math.hypot(q.post.x - x, q.post.z - z) < 0.3
   // moving: the player, a car or something thrown. Only they meet the stalls of the
   // winter fair and may walk on the ice. Whoever plants trees sees the city as it is.
-  function contact(x, z, r, y = 0, moving = false, own = false) {
+  function contact(x, z, r, y = 0, moving = false, own = false, parking = false) {
     const fir = treeContact(x, z, r, y) || (moving && winterContact(x, z, r, y))
     if (fir) return fir
     const skating = moving && winter.value
     let found = null,
       best = r * r
     for (const edge of query(walls, x, z, 24)) {
+      if (parking && edge.site?.yardObject) continue
       if (own && itself(edge, x, z)) continue
       if (edge.site?.deck && y < edge.h - 3.5) continue
       if (beneath(edge.site, x, z, y)) continue
@@ -981,9 +982,10 @@ export function makeNetwork(data, room = roadRoom) {
     }
     return found
   }
-  function solid(x, z, y = 0, moving = false, own = false) {
+  function solid(x, z, y = 0, moving = false, own = false, parking = false) {
     return query(buildings, x, z, 32).some(
       (b) =>
+        !(parking && b.site?.yardObject) &&
         !(own && itself(b, x, z)) &&
         (!b.site ||
           (!beneath(b.site, x, z, y) &&
@@ -1111,6 +1113,8 @@ export function makeNetwork(data, room = roadRoom) {
     hallPools,
     lovers,
     poplavok,
+    parkingContact: (x, z, r) => contact(x, z, r, 0, false, false, true),
+    parkingSolid: (x, z) => solid(x, z, 0, false, false, true),
     registerSite,
     pool,
     lake,

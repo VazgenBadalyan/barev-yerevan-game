@@ -16,7 +16,7 @@ if(process.argv[3]) {
   const base=sample()
   const {prepareRegion}=await import('../src/cityStream.js')
   const {routeGraph}=await import('../src/routeGraph.js')
-  const {nextRegion,streetCacheBytes,skylineCacheBytes}=await import('../src/nextRegion.js')
+  const {nextRegion,streetCacheBytes,placementCacheBytes,skylineCacheBytes}=await import('../src/nextRegion.js')
   const {arrivalSite}=await import('../src/arrival.js')
   const loaded=sample()
   function build(){
@@ -41,7 +41,7 @@ if(process.argv[3]) {
   // The isolated build above doesn't fetch or save any compressed files.
   // Report both the measured set and a ceiling with both caches full.
   const total=diff(final,loaded)
-  const withCaches=phone=>total+(streetCacheBytes(phone)+skylineCacheBytes)/1048576
+  const withCaches=phone=>total+(streetCacheBytes(phone)+placementCacheBytes+skylineCacheBytes)/1048576
   console.log(JSON.stringify({imports:diff(loaded,base),built:diff(built,loaded),total,
     desktopWithCaches:withCaches(false),phoneWithCaches:withCaches(true),
     blocks:city.net.blocks.length,links:city.net.edges.length,files:city.files.length,active:city.active}))
