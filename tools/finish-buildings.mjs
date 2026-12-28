@@ -333,7 +333,7 @@ export function finishBuildings(data, overrides) {
     }
     const detail = {}
     if (fact) detail.fact = fact
-    if (wing) detail.wing = { ring: wing.ring, floors: wing.floors }
+    if (wing) detail.wing = wing.towers ? wing : { ring: wing.ring, floors: wing.floors }
     // Keep the ID once. The remaining attributes have a handful of shared
     // layouts. JSON also needs to distinguish absent fields from null.
     for (const [name, face] of Object.entries(fields)) {

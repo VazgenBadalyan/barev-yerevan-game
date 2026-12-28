@@ -33,6 +33,9 @@ LEVELS=ROOT/'src/yerazLevels.json'
 ALIAS = {1451403212:19850174,1451403214:19850175}
 VARDANYAN = 1518979268
 KHACHATRYAN = 52345378
+KOMITAS_59 = 1312655673
+CAPITAL = 'https://www.capitalbuild.am/en/projects/project/'
+CAPITAL_LEVELS = {'A':18, 'B':20, 'C':18}
 PARTIAL = {1286844373:10,1286844374:10,1286844375:14}
 # A count belongs to a particular building. Store the address, including
 # the suffix, so a new extract cannot silently move it to a neighbour.
@@ -138,7 +141,7 @@ SINGLE_UNITS = {
 CHECKED = {
     **{k:d[2] for k,d in (SCHEDULES | PROJECTS | POINTS | STREET_CHECKS).items()},
     **{k:max(v.values()) for k,v in YERAZ.items()},
-    **{k:9 for k in ALIAS},VARDANYAN:3,
+    **{k:9 for k in ALIAS},VARDANYAN:3,KOMITAS_59:max(CAPITAL_LEVELS.values()),
 }
 
 def xy(n):
@@ -307,6 +310,44 @@ def yeraz_levels(rows,parts):
         plans[key]=dict(cuts=cuts,sections=sections)
     return plans
 
+def komitas_towers(row,raw):
+    # Capital Build, Komitas 59. A faces Tigranyan, B is the square
+    # tower with the cut corner and C turns towards Komitas. Only the
+    # floor numbers are checked. Upper setbacks are visual approximations
+    # fitted to this map outline, not new cadastral or entrance data.
+    c,=[ring for k,_,ring in raw['blocks'] if k==KOMITAS_59]
+    if (row['tags'].get('addr:street')!='Կոմիտասի պողոտա'
+            or row['tags'].get('addr:housenumber')!='59/12' or row['kind']!='yes'
+            or row['levels'] or row['height'] or row['holes']
+            or c!=[5250,-24674,5685,-24643,5667,-24391,6146,-24357,6232,-25559,
+                   5935,-25580,5895,-25023,5486,-25052,5514,-25429,5306,-25444]):
+        raise ValueError('Recheck Komitas 59/12 and all three towers')
+    outline=sh.Polygon(coordinates(c))
+    # Local metres along the street wall starting at its western end.
+    (x,z),(u,v),*_=coordinates(c)
+    length=math.hypot(u-x,v-z)
+    a,b=(u-x)/length,(v-z)/length
+    def point(s,t):
+        return round(10*(x+a*s-b*t)),round(10*(z+b*s+a*t))
+    plans={
+        'A':[(.4,-.4),(32,-.4),(32,-22),(20.4,-22),(20.4,-76.8),(.5,-76.8)],
+        'B':[(69,-65.9),(91.2,-65.9),(91.2,-94.8),(62.4,-94.8),(62.4,-72.5)],
+        'C':[(44,24.9),(91.2,24.9),(91.2,-38.8),(65.5,-38.8),(65.5,-.8),(44,-.8)],
+    }
+    towers=[]
+    shapes=[]
+    for name,plan in plans.items():
+        ring=[i for s,t in plan for i in point(s,t)]
+        shape=sh.Polygon(coordinates(ring))
+        if (not shape.is_valid or shape.exterior.is_ccw or not outline.contains(shape)
+                or any(shape.intersects(other) for other in shapes)):
+            raise ValueError(f'Recheck Komitas 59/12 tower {name}')
+        shapes.append(shape)
+        towers.append(dict(name=name,levels=CAPITAL_LEVELS[name],ring=ring))
+    # Floors 1–2 are modelled together. The three basement levels do
+    # not add height. Preserve the original ground walls and plot key.
+    return dict(floors=2,towers=towers)
+
 def upper_floor(rows,parts,base):
     # No. 6, Gevorg Vardanyan Street. The two tagged parts exactly cover
     # the parent. Use the game's existing exterior and the interior seam.
@@ -341,7 +382,8 @@ def upper_floor(rows,parts,base):
     if (not footprint.contains(upper) or upper.hausdorff_distance(measured[1286844375])>.26
             or any(footprint.intersection(p).area<.96*p.area for p in measured.values())):
         raise ValueError('Tower no longer fits the road-cleared footprint')
-    return {VARDANYAN:dict(ring=raised,floors=2),
+    return {KOMITAS_59:komitas_towers(rows[KOMITAS_59],base),
+            VARDANYAN:dict(ring=raised,floors=2),
             KHACHATRYAN:dict(ring=tower,floors=min(PARTIAL.values()),peak=max(PARTIAL.values()))}
 
 # The other eight inner rings belong to the dedicated Yeraz models.
@@ -718,6 +760,13 @@ def review_page(folder,records,rows,recorded,port,survey,entrances):
             for poly,(part,floors,_) in zip(item['drawn'],building['sections'],strict=True):
                 centre=sh.maximum_inscribed_circle(sh.Polygon(poly),tolerance=.05).coords[0]
                 item['labels'].append([*centre,floors,part])
+        if r['id']==KOMITAS_59:
+            building,=parts
+            item['towers']=[t['ring'] for t in building['towers']]
+            item['labels']=[]
+            for t in building['towers']:
+                centre=sh.maximum_inscribed_circle(sh.Polygon(t['ring']),tolerance=.05).coords[0]
+                item['labels'].append([*centre,t['levels'],t['name']])
         if r['id']==KHACHATRYAN:
             building,=parts
             item['raised']=building['upper']
@@ -909,9 +958,17 @@ def audit(folder,rows,excluded,data,port,check_views):
             evidence='https://commons.wikimedia.org/wiki/File:Barekamutyun_Square,_Yerevan.jpg'
             cross_check='https://www.list.am/item/24260667'
             notes.append('Four levels on the square frontage, five in a listing at number 19. Check the street corner and rear wing before accepting either count.')
-        if key==1312655673:
-            notes.append('Komitas 59 has three buildings above a shared car park. Check each wing before assigning floors to this single outline.')
-            cross_check='https://www.capitalbuild.am/en/projects/project/project-1'
+        if key==KOMITAS_59:
+            towers=largest.get('towers',[])
+            if (len(parts)!=1 or largest.get('base')!=7.33 or largest.get('height')!=65.65
+                    or largest.get('plot')!='1312655673,5250,-24674' or len(towers)!=3
+                    or {t['name']:t['levels'] for t in towers}!=CAPITAL_LEVELS
+                    or any(abs(t['height']-(3.24*t['levels']+.85))>.001 for t in towers)):
+                problems.append('Recheck the three towers at Komitas 59/12')
+            status='checked project wings'
+            evidence=CAPITAL+'project-1'
+            cross_check=CAPITAL+'1/building/building-b'
+            notes.append('A and C have 18 floors, B has 20. The first residential plans start on floor 3. The common base and upper setbacks are approximate. Check the courtyard and door positions separately.')
         if key==KHACHATRYAN:
             if (largest.get('base')!=33.25 or largest.get('height')!=46.21 or largest.get('estimate')!=10
                     or floors or largest.get('floors') or not largest.get('upper')
@@ -972,7 +1029,8 @@ def audit(folder,rows,excluded,data,port,check_views):
             source_street=tags.get('addr:street',''),source_number=tags.get('addr:housenumber',''),
             part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
             provisional_floors=estimate if not floors and not r['height'] else '',
-            rendered_m=' / '.join(str(h) for h in sorted({h for _,_,h in largest['sections']})) if key in YERAZ
+            rendered_m=' / '.join(str(h) for h in sorted({round(t['height'],2) for t in largest['towers']})) if key==KOMITAS_59
+                else ' / '.join(str(h) for h in sorted({h for _,_,h in largest['sections']})) if key in YERAZ
                 else ' / '.join(str(h) for p in parts for h in (p.get('base'),round(p['height'],2)) if h),
             address='complete' if street and number else 'incomplete',
             entrance='mapped' if marked else 'model' if door else 'unknown',
@@ -1063,6 +1121,7 @@ Select [Open questions with sources](review.html#questions) to compare the [unre
 | Checked tower pair | {pct(basis['checked tower pair'])} | Northern Ray 17 and 18, 16 above-ground levels each |
 | Checked against a street photograph and an exact address | {pct(basis['checked photo and address'])} | Komitas 12, five above-ground levels |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
+| Checked against separate building plans | {pct(basis['checked project wings'])} | Komitas 59/12, three distinct towers |
 | Checked from mapped wings | {pct(basis['checked wings'])} | Gevorg Vardanyan 6 and three houses on Adonts Street |
 | Checked against an interior address point | {pct(basis['checked address point'])} | [Griboyedov 1/1](https://www.openstreetmap.org/node/10284330817) has a building floor count of five on the matching point inside the hotel |
 | Checked against the developer’s project record | {pct(basis['checked project'])} | [Malkhasyants 4]({PROJECTS[1147935287][3]}), 13 residential storeys above one public storey. The [Malkhasyants 6/1 parking structure]({PROJECTS[1231075952][3]}) has five storeys above ground and one basement. Four houses at Adonts 19/8 have 14 storeys each |
@@ -1097,7 +1156,7 @@ The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) 
 
 The nine tagged wings at [Adonts 6/1](https://www.openstreetmap.org/relation/16234424), [4](https://www.openstreetmap.org/relation/16234425) and [4/3](https://www.openstreetmap.org/way/1201358637) cover their parents exactly after removing the courtyards. The first two houses have eight and ten storeys. The third has eight and nine. Select Mixed storeys in the review page to see the game’s roof sections and their floor counts. For stepped buildings the floors column gives the maximum and part_tags gives each source count. Height in metres follows the model’s storey spacing.
 
-The [Komitas 59 development](https://www.capitalbuild.am/en/projects/project/project-1) has three buildings above ground. The [permit](https://www.capitalbuild.am/storage/files/kvomitas-59-shinararvouthyan-thvouyltvvouthyvoun.pdf) does not specify the storeys of each. Keep the [single 59/12 footprint](https://www.openstreetmap.org/way/1312655673) open.
+The [Komitas 59 site plan]({CAPITAL}project-1) identifies three buildings on the [single 59/12 outline](https://www.openstreetmap.org/way/1312655673). The developer's floor selectors run from floor 3 through 18 for [A]({CAPITAL}1/building/building-a) and [C]({CAPITAL}1/building/building-c), and through 20 for [B]({CAPITAL}1/building/building-b). Exclude the three underground parking levels. The table reports the tallest point and the drawing labels each tower. The upper outlines, two-level base and façades are approximations. Check them separately against street views.
 
 The last large building with partial wing evidence still needs a floor check. At [Aram Khachatryan 3](https://www.openstreetmap.org/way/52345378), two [ten-storey](https://www.openstreetmap.org/way/1286844373) [wings](https://www.openstreetmap.org/way/1286844374) flank the [fourteen-storey tower](https://www.openstreetmap.org/way/1286844375). The game now models both roof levels. The ? on the review drawing marks about 684 m² with no count. It follows the lower roof provisionally. Keep the full outline in review. For other unknowns the compiler uses same-use or nearby samples. The estimate never becomes a source tag.
 

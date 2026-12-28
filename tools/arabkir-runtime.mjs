@@ -33,7 +33,9 @@ const records = city.blocks.filter(b=>ids.has(b.id)).map(b=>{
     model:doubled.has(b.id)?'alias':house?'Yeraz':b.curb?'kerb site':'block',
     points:b.pts.map(p=>[+(p.x-east).toFixed(3),+(p.z-south).toFixed(3)]),
     base:b.upperWing?.base,
-    upper:b.upperWing?.pts.map(p=>[+(p.x-east).toFixed(3),+(p.z-south).toFixed(3)]),
+    towers:b.upperWing?.towers?.map(t=>({name:t.name,levels:t.levels,height:t.height,
+      ring:t.pts.map(p=>[+(p.x-east).toFixed(3),+(p.z-south).toFixed(3)])})),
+    upper:b.upperWing?.pts?.map(p=>[+(p.x-east).toFixed(3),+(p.z-south).toFixed(3)]),
     inner:b.courts?.map(c=>c.pts.map(p=>[+(p.x-east).toFixed(3),+(p.z-south).toFixed(3)])),
     courts:b.courts?.length || (house?.garden ? 1 : 0)
   }

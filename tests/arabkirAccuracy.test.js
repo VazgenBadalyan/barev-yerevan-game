@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import map from '../public/map/kentron.json' with {type:'json'}
 import atlas from '../public/map/districts.json' with {type:'json'}
 import pilot from '../tools/map-source/arabkir.json' with {type:'json'}
+import { Faces, farHouse } from '../src/farShapes.js'
+import { komitasTowers } from '../src/komitasTowers.js'
 import { makeNetwork } from '../src/streets.js'
 import { doubled, houseAt } from '../src/yerazPlan.js'
 import { arrivalSite } from '../src/arrival.js'
@@ -42,7 +44,7 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
-  assert.equal(assumptions.size,4453)
+  assert.equal(assumptions.size,4452)
   for (const {id,profile:p,curb,fact,pts,h} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
@@ -513,4 +515,70 @@ test('Street checks apply to one apartment outline per exact address and survive
   assert.equal(adjacent.profile.number, '54')
   // 29 has two outlines. Neither may inherit the six storeys from 30.
   assert.ok(!pilot.checked[559850676] && !pilot.checked[774929012])
+})
+
+test('Komitas 59/12 keeps one street footprint under three separate towers', () => {
+  const complex = net.blocks.filter(b => b.id === 1312655673)
+  assert.equal(complex.length, 1)
+  const [b] = complex
+  assert.equal(b.profile.number, '59/12')
+  assert.equal(b.profile.floors, 20)
+  assert.equal(b.profile.estimate, 0)
+  assert.equal(b.h, 65.65)
+  const { towers, base } = b.upperWing
+  assert.equal(base, 7.33)
+  assert.deepEqual(towers.map(t => [t.name, t.levels, t.height]), [
+    ['A', 18, 59.17], ['B', 20, 65.65], ['C', 18, 59.17],
+  ])
+  const grade = Math.max(...b.pts.map(p => elevation(p.x, p.z)))
+  for (const tower of towers) {
+    const [a, d] = tower.pts
+    const length = Math.hypot(a.x - d.x, a.z - d.z)
+    const dir = { x: (d.z - a.z) / length, y: 0, z: (a.x - d.x) / length }
+    const eye = { x: (a.x + d.x) / 2 - 5 * dir.x, z: (a.z + d.z) / 2 - 5 * dir.z }
+    const ray = h => net.rayDistance({ ...eye, y: grade + h }, dir, 10)
+    assert.ok(Math.abs(ray(57) - 5) < .001)
+    assert.ok(Math.abs(ray(62) - (tower.name === 'B' ? 5 : 10)) < .001)
+    assert.equal(ray(66), 10)
+  }
+  const [a,d] = b.pts
+  const x = (a.x+d.x)/2, z = (a.z+d.z)/2
+  assert.ok(net.contact(x, z, .05, grade + base - .1))
+  assert.ok(!net.contact(x, z, .05, grade + base + .1))
+  // A camera over the middle of the deck sees through to the other side.
+  assert.equal(net.rayDistance({ x: -5429, z: 490, y: grade + 22 }, { x: 0, y: 0, z: 1 }, 43), 43)
+})
+
+test('Komitas uses the same roof steps and storey counts at street and skyline distances', () => {
+  const b = net.blocks.find(q => q.id === 1312655673)
+  const grade = Math.max(...b.pts.map(p => elevation(p.x, p.z)))
+  const far = new Faces(-5400, grade, 490)
+  farHouse(far, b, { floors: 20 }, 'tower')
+  const roofs = new Set(), rows = new Set()
+  for (let i = 0; i < far.count * 4; i += 4) {
+    if (far.normal[i + 1] === 127) roofs.add(far.position[i + 1])
+    else rows.add(far.normal[i + 3])
+  }
+  assert.deepEqual([...roofs].sort((a,b) => a-b), [73, 592, 657])
+  assert.deepEqual([...rows].sort((a,b) => a-b), [2, 16, 18])
+  assert.ok(far.indices < 250)
+  const sides = []
+  let panels = 0
+  komitasTowers({
+    edge(a, d) {
+      const width = Math.hypot(a[0]-d[0], a[1]-d[1])
+      const levels = new Set()
+      sides.push(levels)
+      return { width, quad(points) {
+        assert.ok(points.flat().every(Number.isFinite))
+        panels++
+      }, panel(x, y, hi, z, w, color, kind) {
+        assert.ok(hi > y && w > 0 && Math.abs(x) + w / 2 <= width / 2 + .001)
+        if (kind === 50 || kind === 51) levels.add(Math.floor((y - b.upperWing.base) / 3.24))
+        panels++
+      } }
+    },
+  }, b.upperWing, b.upperWing.base)
+  assert.deepEqual(sides.map(s => s.size), b.upperWing.towers.flatMap(t => t.pts.map(() => t.levels - 2)))
+  assert.ok(panels > 0 && panels < 6000, String(panels))
 })

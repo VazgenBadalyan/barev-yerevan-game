@@ -441,10 +441,21 @@ export function makeNetwork(data, room = roadRoom) {
     if (detail?.plotOrigin) building.plotOrigin = detail.plotOrigin
     if (detail?.wing) {
       const { ring, floors } = detail.wing
-      const wing = expand(ring), base = +(floors * 3.24 + 0.85).toFixed(2)
+      const base = +(floors * 3.24 + 0.85).toFixed(2)
       const grade = Math.max(...pts.map(p => elevation(p.x, p.z)))
-      building.upperWing = { pts: wing, base, floors, rise: actual - base, tint: 0xaa9590 }
-      suspend(wing, grade + actual, { ceiling: grade + base - 0.01 })
+      if (detail.wing.towers) {
+        // Only the low deck is continuous. Leave the gaps open to the camera.
+        const towers = detail.wing.towers.map(({name, levels, ring}) => {
+          const pts = expand(ring), height = +(levels * 3.24 + 0.85).toFixed(2)
+          suspend(pts, grade + height, { ceiling: grade + base - 0.01 })
+          return { name, pts, levels, height, tint: 0xb6afa2 }
+        })
+        building.upperWing = { towers, base, floors, tint: 0x777a6f }
+      } else {
+        const wing = expand(ring)
+        building.upperWing = { pts: wing, base, floors, rise: actual - base, tint: 0xaa9590 }
+        suspend(wing, grade + actual, { ceiling: grade + base - 0.01 })
+      }
     }
     const abovyanEnd = id === squareHospital && pts.length === 19
     if (detail?.fact) attachFact(building, detail.fact)
@@ -567,12 +578,18 @@ export function makeNetwork(data, room = roadRoom) {
         }
       }
     }
+    // The tower deck stays level while the ground falls toward Komitas.
+    const deckTop = building.upperWing?.towers && building.upperWing.base + Math.max(...pts.map(p => elevation(p.x, p.z)))
     for (const ring of plan?.below ?? [base]) {
       addTo(buildings, 32, ring, 0, building.courts ? { pts: ring, courts: building.courts } : { pts: ring })
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i],
           b = ring[(i + 1) % ring.length]
         const wall = wallEdge(a, b, building.watch ? 10.6 : (building.upperWing?.base ?? building.h))
+        if (deckTop) {
+          wall.h = deckTop
+          wall.site = { top: deckTop }
+        }
         if (wall.length >= 0.01) addTo(walls, 24, [a, b], 2, wall)
       }
     }

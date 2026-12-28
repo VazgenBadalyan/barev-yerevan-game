@@ -199,19 +199,20 @@ function draw(r){
     const group=document.createElementNS(layer.namespaceURI,'g')
     group.setAttribute('transform','translate('+u+' '+v+')')
     const title=document.createElementNS(layer.namespaceURI,'title')
-    title.textContent=id?'OSM way '+id+' · '+floors+' floors':'No checked floor count'
+    title.textContent=typeof id==='string'?'Tower '+id+' · '+floors+' floors':id?'OSM way '+id+' · '+floors+' floors':'No checked floor count'
     const dot=document.createElementNS(layer.namespaceURI,'circle')
     dot.setAttribute('r',13)
     dot.setAttribute('fill','#fffdf7')
     dot.setAttribute('stroke','#196760')
     const text=document.createElementNS(layer.namespaceURI,'text')
     text.setAttribute('y',5)
-    text.textContent=floors
+    text.textContent=typeof id==='string'?id+' '+floors:floors
+    if(typeof id==='string')dot.setAttribute('r',20)
     group.append(title,dot,text)
     layer.append(group)
   }
   el('observed').setAttribute('d',d(r.observed||[]))
-  el('raised').setAttribute('d',d(r.raised?[r.raised]:[]))
+  el('raised').setAttribute('d',d(r.towers||(r.raised?[r.raised]:[])))
   el('osm').setAttribute('d',d(r.sourceRings))
   el('game').setAttribute('d',d(r.drawn))
   const units=[100,50,20,10,5,2,1,.5].find(dist=>dist*scale<117)||.5

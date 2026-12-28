@@ -15,9 +15,10 @@ const types = { low, stalin, soviet, tower }
 // Inside the green ring. Tuff houses with cornices stand mostly here.
 const inner = (p) => Math.hypot(p.x + 6000, p.z - 3300) < 1250
 
-export function typeOf({ id, pts, h, profile: p, fact }, { small, util, formal, floors, central, boulevard, concrete }) {
+export function typeOf({ id, pts, h, profile: p, fact, upperWing }, { small, util, formal, floors, central, boulevard, concrete }) {
   // Seen on a photo, see houseFacts/.
   if (types[fact?.type]) return fact.type
+  if (upperWing?.towers) return 'tower'
   if (util) return null
   if (small || floors <= 2) return 'low'
   // Mapped buildings above 12 floors are nearly all from after 2000, apart

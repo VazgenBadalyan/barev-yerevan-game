@@ -9,6 +9,7 @@ import { surveyedRoof } from './roofSurvey.js'
 import { openWall } from './footwayCut.js'
 import { vineWall, courtyardFace } from './vineCourtWalls.js'
 import { footwayInterior } from './footwayWalls.js'
+import { komitasTowers } from './komitasTowers.js'
 import { hospitalUpper } from './abovyanHospitals.js'
 import { squareHospital } from './centralHeights.js'
 import { adminUpper } from './medicalCourt.js'
@@ -503,6 +504,7 @@ export function homes(group, trim) {
       return hospitalUpper(b, building, top)
     }
     if (id === administration && building.upperWing) return adminUpper(b, building, top)
+    if (building.upperWing?.towers) return komitasTowers(b, building.upperWing, top)
     if (building.upperWing?.rise) {
       const {pts, rise} = building.upperWing
       for (const [i,a] of pts.entries()) {

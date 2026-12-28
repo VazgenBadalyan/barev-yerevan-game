@@ -1112,7 +1112,7 @@ function* shell(items, material, roofs, group) {
     roofTint.setHex(
       b.roofSurvey?.[1] ??
         b.earlierRoof?.[1] ??
-        b.profile?.roofColor ??
+        (b.upperWing?.towers ? b.upperWing.tint : b.profile?.roofColor) ??
         q?.roof ??
         (q ? 0x706c65 : palette[id % palette.length]),
     )
@@ -1129,11 +1129,10 @@ function* shell(items, material, roofs, group) {
         roofRGB.push(roofTint.r, roofTint.g, roofTint.b)
       }
     }
-    if (b.upperWing) {
-      // The white membrane ends at the step above the red lower roof.
-      roofTint.setHex(b.upperWing.tint)
-      const high = b.upperWing.pts,
-        peak = topY + original.h - h
+    if (b.upperWing) for (const part of b.upperWing.towers ?? [b.upperWing]) {
+      roofTint.setHex(part.tint)
+      const high = part.pts,
+        peak = topY + (part.height ?? original.h) - h
       const topRings = T.ShapeUtils.triangulateShape(
         high.map((p) => new T.Vector2(p.x, p.z)),
         [],
