@@ -1,4 +1,4 @@
-import { challenges, encounters, missions } from './missionBook.js'
+import { challenges, encounters } from './missionBook.js'
 import { inviteIcon } from './inviteIcons.js'
 import { tapName } from './pulpulakTrail.js'
 import './missionBoard.css'
@@ -8,9 +8,12 @@ const src = (id) => {
   return window.bundleFiles?.[path] || './' + path
 }
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
-export function missionBoard(panel, { scores, book, last, choose, close, trail, near }) {
+export function missionBoard(panel, { scores, book, last, choose, close, trail, quest, near }) {
   const count = Object.values(scores).reduce((a, b) => a + b, 0)
   const pending = trail.pending
+  // Nobody can help a dog where there are none.
+  const here = ([id]) => id !== 'paws' || !quest?.missing
+  const invited = encounters.filter(here), offered = [...challenges, ...invited]
   const start = near && !book.done.has('water') ? tapName(near) : 'Seven Springs'
   const progress = book.drank.size + '/3 · ' + (trail.active ? 'In progress' : 'Paused')
   function column(title, items) {
@@ -23,7 +26,7 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
           const data = shortcut
             ? 'data-travel="Digit' + shortcut + '"'
             : 'data-invite="' + id + '"'
-          const status = id === 'water' ? (pending ? progress : start) : area
+          const status = id === 'water' ? (pending ? progress : start) : id === 'paws' && quest?.pending ? quest.progress : area
           return (
             '<button ' +
             data +
@@ -46,14 +49,14 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
   }
   panel.scrollTop = 0
   panel.innerHTML = `<article class="missionList" role="dialog" aria-modal="true" aria-label="Missions">
- <header><h1>Missions</h1><div><small>ԵՐԵՎԱՆ　/　YEREVAN</small><strong>★　${count} / ${missions.length * 3}</strong></div>
+ <header><h1>Missions</h1><div><small>ԵՐԵՎԱՆ　/　YEREVAN</small><strong>★　${count} / ${offered.length * 3}</strong></div>
  <button data-resume aria-label="Back to the city">Esc　✕</button></header>
  <div class="missionBody">
  <div class="feature"><div class="scene"><img alt=""><span></span></div>
  <div class="brief"><small></small><h2></h2><p></p><div class="target"></div>
  <button data-play></button>
  <div class="trailActions" hidden><button data-jump>Fast travel　−1 ★</button><button data-leave></button></div></div></div>
- <div class="browseJobs">${column('City challenges', challenges)}${column('Invitations', encounters)}</div>
+ <div class="browseJobs">${column('City challenges', challenges)}${column('Invitations', invited)}</div>
  </div><footer><span>↑ ↓ ← →　Choose　　 Enter　Play</span><span>Find the table and invitations on foot　·　֏700 for each first win</span></footer></article>`
   const list = panel.firstElementChild,
     find = (s) => list.querySelector(s),
@@ -63,21 +66,24 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
   const options = find('.trailActions'), jump = find('[data-jump]'), leave = find('[data-leave]')
   jump.hidden = !trail.canJump(near)
   jump.onclick = () => choose('water', 'jump')
-  leave.textContent = trail.active ? 'Leave trail' : 'Start over'
-  leave.onclick = () => choose('water', trail.active ? 'leave' : 'restart')
+  leave.onclick = () => (current.dataset.job === 'paws' ? choose('paws', 'leave') : choose('water', trail.active ? 'leave' : 'restart'))
   let current
   function preview(btn) {
     if (current === btn) return
     current?.removeAttribute('aria-current')
     current = btn
     btn.setAttribute('aria-current', 'true')
-    const [id, name, location, story, target] = missions[buttons.indexOf(btn)]
+    const [id, name, location, story, target] = offered[buttons.indexOf(btn)]
     const img = find('img')
     img.src = src(id)
     const water = id === 'water'
     const continuing = water && pending
-    options.hidden = !continuing
-    find('.scene span').textContent = water ? (continuing ? trail.target : start) : location
+    // The dog that waits for him.
+    const friend = id === 'paws' && quest?.pending
+    options.hidden = !continuing && !friend
+    jump.hidden = !continuing || !trail.canJump(near)
+    leave.textContent = friend ? 'Say goodbye' : trail.active ? 'Leave trail' : 'Start over'
+    find('.scene span').textContent = water ? (continuing ? trail.target : start) : friend ? quest.place : location
     find('.brief small').textContent = scores[id]
       ? 'BEST　' + stars(scores[id])
       : id === 'cake'
@@ -93,7 +99,7 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
       ? '<strong>' + stars(trail.stars) + '</strong> ' + (jump.hidden ? 'Follow the gold route.' : 'Fast travel costs one star.')
       : '<strong>★★★</strong> ' + target
     play.textContent =
-      (continuing ? (trail.active ? 'Continue' : 'Resume trail')
+      (friend || continuing ? (friend || trail.active ? 'Continue' : 'Resume trail')
         : water && near && !book.done.has('water') ? 'Start here'
           : scores[id] ? 'Replay' : 'Start mission') + '　→'
   }

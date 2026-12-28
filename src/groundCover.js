@@ -329,7 +329,7 @@ export const surfaceGLSL = `
 
 // Car parks have the asphalt of their lanes, or the lanes would show as stripes.
 // Building sites and waste land are bare ground, not paving.
-const colors = { lot: keys.lane, walk: '#a5a199', court: '#958276', gravel: keys.yard, campus: '#4e9423' }
+const colors = { lot: keys.lane, asphalt: keys.lane, walk: '#a5a199', court: '#958276', gravel: keys.yard, campus: '#4e9423' }
 export function paintSurfaces(c, items, campus) {
   c.save()
   for (const f of items) {

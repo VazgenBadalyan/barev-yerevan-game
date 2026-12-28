@@ -1,0 +1,27 @@
+{
+ "about": "Birds of central Yerevan: places of real sightings with a phone position better than 60 m (iNaturalist through GBIF, CC licences, newest first) and the usual size of a group (694 visits of birdwatchers). x east, z south in metres of the game. more: squares and parks where everybody has seen them, added by hand.",
+ "birds": [
+  {"kind": "crow", "name": "Hooded crow", "latin": "Corvus cornix", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "usual": [1, 4], "places": [[-5627, 3771], [-5927, 3763], [-5955, 2535], [-7106, 3935], [-6487, 4207], [-5900, 3015], [-6713, 2305], [-7460, 3011], [-7248, 2795], [-5718, 4189], [-7214, 3841], [-7097, 4102], [-5556, 4217], [-6116, 3730]]},
+  {"kind": "blackbird", "name": "Common blackbird", "latin": "Turdus merula", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "usual": [1, 2], "places": [[-5547, 4878], [-5375, 4096], [-5675, 4278], [-6275, 2633], [-7185, 2894], [-5970, 4353], [-6638, 4089], [-5857, 3016], [-7417, 3678], [-6888, 3892], [-5711, 2406], [-6353, 3903], [-5162, 3573], [-5207, 3735]]},
+  {"kind": "pigeon", "name": "Feral pigeon", "latin": "Columba livia", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "usual": [4, 12], "places": [[-5658, 3146], [-7110, 3882], [-6795, 2318], [-5978, 2600], [-6684, 2271], [-6696, 3980], [-5931, 3839], [-6665, 3501], [-5941, 2312], [-6789, 3637], [-6132, 4500]]},
+  {"kind": "sparrow", "name": "House sparrow", "latin": "Passer domesticus", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "usual": [4, 10], "places": [[-6994, 3821], [-5568, 1569], [-5515, 4817], [-6787, 3575], [-6617, 3211], [-5904, 3018], [-5433, 3662], [-5960, 2224], [-6711, 4110], [-5558, 2986], [-5512, 1837], [-7862, 2412], [-6129, 2669], [-6406, 2667]]},
+  {"kind": "swift", "name": "Common swift", "latin": "Apus apus", "months": [4, 5, 6, 7, 8], "usual": [5, 20], "places": [[-6228, 2679], [-6619, 3789], [-5944, 2212], [-6585, 2897], [-6399, 3586], [-7116, 3922], [-5215, 3028]]},
+  {"kind": "dove", "name": "Laughing dove", "latin": "Spilopelia senegalensis", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "usual": [1, 2], "places": [[-6995, 3818], [-5659, 4073], [-6967, 3509], [-6545, 2736], [-6253, 4112], [-5666, 4511], [-5539, 4802], [-6865, 3191], [-5749, 4830], [-7132, 3952], [-6503, 4198], [-5635, 4619], [-5824, 4576], [-6763, 3566]]},
+  {"kind": "magpie", "name": "Eurasian magpie", "latin": "Pica pica", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "usual": [1, 3], "places": [[-7545, 1522], [-5882, 2723], [-5961, 2294], [-7312, 2867], [-5743, 1917], [-6580, 4170], [-7984, 2857], [-5615, 4262], [-5430, 1936], [-5700, 2386], [-4705, 3502], [-5275, 1940], [-5455, 3431], [-4578, 2114]]},
+  {"kind": "rook", "name": "Rook", "latin": "Corvus frugilegus", "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "usual": [4, 12], "places": [[-6777, 4194], [-7132, 3882], [-7049, 3469]]}
+ ],
+ "more": [
+  ["pigeon", -6085, 3806, 14, "Republic Square"],
+  ["pigeon", -6010, 3150, 7, "Northern Avenue"],
+  ["pigeon", -6090, 2745, 12, "Freedom Square at the Opera"],
+  ["pigeon", -5745, 4015, 8, "Vernissage"],
+  ["pigeon", -6590, 4165, 6, "English Park"],
+  ["sparrow", -5965, 3140, 7, "Swan Lake"],
+  ["sparrow", -5985, 2530, 6, "Cafés of the Cascade"],
+  ["sparrow", -6330, 3890, 6, "Shahumyan garden"],
+  ["crow", -6040, 3720, 2, "Republic Square"],
+  ["crow", -6060, 2830, 2, "Opera"],
+  ["blackbird", -5690, 2720, 2, "Circular Park"],
+  ["dove", -7040, 3350, 2, "Kond"]
+ ]
+}

@@ -25,7 +25,8 @@ test('Saryan has an individual design on all 52 parts, with every return drawabl
   assert.equal(parts.length, 52)
   assert.equal(new Set(parts.map((b) => b.id)).size, 50)
   assert.equal(new Set(parts.map((b) => b.profile.number)).size, 47)
-  assert.equal(saryanHomes.size, 47)
+  // 12/2 and 16/3 at the steps are drawn by hand, see saryanHouses.js.
+  assert.equal(saryanHomes.size, 45)
   for (const b of parts) {
     const { id, profile: p, h } = b
     assert.equal(+saryanHomes.has(id) + civicIds.has(id), 1, String(id))

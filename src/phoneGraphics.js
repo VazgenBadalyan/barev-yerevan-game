@@ -42,7 +42,7 @@ const key = 'yerevan.opening',
   extrasKey = 'yerevan.extras.v2',
   week = 7 * 24 * 3600e3
 // What a phone gets after the city has opened, one after another, see extras.js.
-export const extraNames = ['people', 'shadows', 'reflections', 'pictures']
+export const extraNames = ['people', 'shadows', 'reflections', 'pictures', 'animals']
 // How many extras the city may still get after it gave up during this one. With
 // all of them it is simply too much for this phone, so then only the people come.
 const stopBefore = (begun) => (begun > extraNames.length ? 1 : begun - 1)

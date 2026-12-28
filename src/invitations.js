@@ -18,6 +18,8 @@ export const taps = sites.map(([id, x, z, street]) => ({
 // They serve drinks and count on an active trail, but aren't fast-travel targets.
 for (const [id, x, z, street] of walkUps)
   taps.push({ id, x: x - 6000, z: z + 3000, street, walkUp: true })
+// Northern Avenue has its own, a long stone with seven mouths beside Europe Square.
+taps.push({ id: 10916150756, x: -6025.2, z: 3318.4, street: 'Northern Avenue', walkUp: true })
 // Fountains in the yards of Yeraz, placed from a second map.
 export const yerazTaps = yardSprings.map(([id, u, v]) => ({
   id,
@@ -35,8 +37,6 @@ export const springs = Object.assign(
   cityPoint(-33.3, -141.6),
   { existing: true },
 )
-// What a car runs into. Nobody knocks a pulpulak over.
-export const tapWall = ({ x, z }, y) => ({ x, z, w: 0.26, d: 0.26, c: 1, s: 0, low: y, top: y + 1 })
 // Fixtures are rounded to decimetres in the main map. The finer OSM
 // survey can round either way at a half-decimetre, so compare by position.
 export const workingTap = (x, z) => taps.some((q) => Math.abs(q.x - x) < 0.15 && Math.abs(q.z - z) < 0.15)
@@ -91,6 +91,7 @@ export const invitations = [
     title: 'Pulpulak trail',
     hint: 'Drink from three different fountains. Start at Seven Springs.',
   },
+  { id: 'paws', title: 'Water for a friend', hint: 'Feed a street dog and walk to the nearest pulpulak together.' },
 ]
 export function invitationAt(p) {
   return invitations.find((q) => {

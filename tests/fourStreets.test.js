@@ -49,44 +49,42 @@ test('Seven central streets’ façades have finite surfaces and follow local gr
       draw(b, k, wall, w, b.h, grade, () => true)
     }
 
-  assert.equal(ids.size, 112)
+  assert.equal(ids.size, 111)
   assert.ok(ids.has(801961275) && ids.has(662434121))
   assert.equal(counts.size, ids.size)
   assert.ok(faces >= 220)
   for (const [id, quads] of counts) assert.ok(quads < 18000, id + ' has ' + quads / 2 + ' quads')
 })
-test('The two sides of the Saryan stair connect both ends at grade with rail collision and rolling contact', () => {
+// The real steps climb 7.6 m to the yards behind the street and do not come down
+// again. More about them in saryan-steps.test.js.
+test('Both sides of the Saryan stair climb to the landing and stay up, with rail collision and rolling contact', () => {
   const a = saryanStair
   for (const x of [-1.57, 1.57]) {
     let prev = 0,
       up = 0,
       down = 0
-    for (let z = 7; z >= -23; z -= 0.059) {
+    for (let z = 7; z >= -21; z -= 0.059) {
       const p = a.world(x, z),
         y = ground(p.x, p.z),
         wheel = {}
       tyreSurface(p.x, p.z, wheel, y)
       assert.ok(!streets.solid(p.x, p.z, y) && !streets.contact(p.x, p.z, 0.48, y))
-      assert.ok(Math.abs(y - prev) < 0.157 && Math.abs(wheel.floor - y) < 0.164)
+      assert.ok(Math.abs(y - prev) < 0.17 && Math.abs(wheel.floor - y) < 0.175)
       if (y > prev + 0.1) up++
       if (y < prev - 0.1) down++
       prev = y
     }
-    assert.deepEqual([up, down, prev], [24, 24, 0])
+    assert.deepEqual([up, down, prev.toFixed(2)], [46, 0, '7.59'])
   }
   for (const [x, z] of [
     [0, 2],
-    [3.01, -6],
-    [-3.01, -15],
+    [4.16, -6],
+    [-4.16, -15],
   ]) {
     const p = a.world(x, z)
     assert.ok(streets.solid(p.x, p.z, ground(p.x, p.z)))
   }
-  const gate = streets.blocks.find((b) => b.id === 1515355733).profile.gate
-  const x = gate.x + gate.nx * 1.09,
-    z = gate.z + gate.nz * 1.09
-  assert.ok(!streets.contact(x, z, 0.44, ground(x, z)))
-  assert.equal(runs.length, 7)
+  assert.equal(runs.length, 5)
 })
 
 test('The walkers stay clear of doors, walls and traffic along the priority streets', () => {

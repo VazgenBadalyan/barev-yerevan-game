@@ -29,9 +29,12 @@ test('Extras come one after another, with a rest in between', () => {
   done('reflections')
   clock.now = 3000
   assert.equal(may('pictures'), 'now')
-  assert.deepEqual(begun, [1, 2, 3, 4])
   done('pictures')
+  clock.now = 4000
+  assert.equal(may('animals'), 'now')
   assert.deepEqual(begun, [1, 2, 3, 4, 5])
+  done('animals')
+  assert.deepEqual(begun, [1, 2, 3, 4, 5, 6])
 })
 
 test('A phone goes without the extras that were too much for it', () => {
@@ -42,7 +45,8 @@ test('A phone goes without the extras that were too much for it', () => {
   done('people')
   clock.now = 1e6
   assert.equal(may('shadows'), 'never')
-  assert.deepEqual(begun, [1, 5])
+  assert.equal(may('animals'), 'never')
+  assert.deepEqual(begun, [1, 6])
   const none = turns({ most: 0 })
   assert.equal(none.may('people'), 'never')
   assert.deepEqual(none.begun, [])

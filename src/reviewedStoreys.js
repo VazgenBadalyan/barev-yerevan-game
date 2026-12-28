@@ -9,6 +9,9 @@ const revisions = new Map([
   // Abovyan 31. Four floors of banded black tuff, measured against the shop doors,
   // Wikimedia Commons, Աբովյան փողոց 31.
   ['49770052,6492,-2768', [3, 4, 15]],
+  // Teryan 23. Four floors, the top one in grooved plaster, measured against Teryan 25,
+  // Wikimedia Commons, Eminent domain, Northern Avenue, Yerevan.jpg (2011).
+  ['1011874376,-869,2518', [5, 4, 13.2]],
   // DomoPhoto 335695. Roof additions at 21 occupy only part of the frontage.
   ['218635810,-11620,7718', [9, 12, 39.73]],
   ['218635815,-11053,8689', [5, 4, 16.2]],

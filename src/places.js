@@ -15,6 +15,9 @@ import { makeDavtashen } from './davtashenBridge.js'
 import { makeKievyan } from './kievyanBridge.js'
 import { squareArt as aznavourArt } from './aznavourArt.js'
 import { zodiacGarden } from './zodiac.js'
+import { letterWall } from './alphabetWall.js'
+import { museumGarden } from './matenadaranGarden.js'
+import { gerdaMemorial } from './gerdaMemorial.js'
 import { victoryBridge } from './victoryBridge.js'
 import { footbridges } from './reachBridges.js'
 import { operaSculptures } from './operaSculptures.js'
@@ -34,7 +37,7 @@ import { lambada, trenchDepth } from './elevation.js'
 import * as T from 'three'
 import { lavash, frame } from './sites.js'
 import { streets, east, south } from './streets.js'
-import { sarian, saryanStair } from './saryanPlan.js'
+import { sarian } from './saryanPlan.js'
 import { dolmama, dolmamaTree } from './pushkinPlan.js'
 import { elevation } from './elevation.js'
 import {
@@ -195,12 +198,13 @@ export async function places(pace) {
   await pace(0.24)
   const festival = aznavourArt(build)
   const zodiac = zodiacGarden(build)
+  letterWall()
+  museumGarden()
+  gerdaMemorial()
   await pace(0.28)
   const board = parkBoard(build)
   const updateFair = fair(build)
   const updateCivic = await civicBuildings(build, (part) => pace(0.3 + part * 0.6))
-  const stepTree = saryanStair.world(3.94, -6.36)
-  tree(stepTree.x, 2.98, stepTree.z, 6.8, 0, 1.76, false)
   // Street views show deep shade at the theatre, the university end
   // of Abovyan and the café. Keep clear of each doorway and walker.
   for (const [x, z, h, type] of [

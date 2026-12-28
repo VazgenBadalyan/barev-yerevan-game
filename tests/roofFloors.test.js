@@ -19,7 +19,8 @@ test('Upper floors attach to exactly one mapped piece without duplicating a land
     const [id, x, z] = plotId(b, east, south).split(',').map(Number)
     assert.deepEqual(roofLevelPlan(id, [x, z]), b.profile.roofLevel)
     assert.equal(roofLevelPlan(id, [x + 1, z + 1]), undefined)
-    if (civicIds.has(b.id)) assert.equal(b.id, 48378247)
+    // Demirchyan 27/1 over the Saryan steps is drawn by hand, with its red attic.
+    if (civicIds.has(b.id)) assert.ok([48378247, 471184225].includes(b.id))
     assert.equal(b.profile.roofLevel.count, Math.max(b.profile.roofLevel.roof, b.profile.roofLevel.extra))
   }
   for (const [id, levels, h] of [
@@ -80,7 +81,7 @@ test('Setbacks have triangulated caps, readable upper windows and finite dimensi
     assert.ok(batch.highest > b.h && batch.highest < b.h + q.rise + 3)
     rendered++
   }
-  assert.equal(rendered, 63)
+  assert.equal(rendered, 62)
 })
 test('Tumanyan and neighbouring street details stay on the designated public side', () => {
   let hits = 0

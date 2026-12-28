@@ -104,7 +104,7 @@ export function pushedInto(car, cars, x, z, turn) {
   })
 }
 
-export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, { onStartled = () => {}, onFall = () => {} } = {}) {
+export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, { onStartled = () => {}, onFall = () => {}, onLand } = {}) {
   const cars = garage.concat(fleet.map((v) => v.car))
   const props = new Set()
   const { effect, spark, tick: tickSparks } = sparks(scene)
@@ -538,6 +538,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       () => {
         if (!hit || p.distanceTo(point) > 35) return false
         splashSound(snow ? 'puff' : 'splash', victim || target ? 0.36 : 0.17)
+        onLand?.(point)
         if (result.note) onNote?.(result.note.i)
         if (result.coals) onCoals?.()
         if (result.duck) onDuck?.(result.duck.i)

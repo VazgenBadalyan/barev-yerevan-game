@@ -11,7 +11,7 @@ import { pushkinTower, courtOffice } from './pushkin38.js'
 import { ringoWall, laneFlats } from './ringo.js'
 import { studioHouse, foldedHouse, highYard } from './sarianCourts.js'
 import { washId, washFace } from './saryanWash.js'
-import { stairFront } from './stairFront.js'
+import { saryanSide } from './saryanSide.js'
 import { isCovered } from './living/plan.js'
 
 const granite = 0x715e56,
@@ -348,11 +348,12 @@ const individual = new Map([
   [1042654425, [sheds, 0, 1, 2, 3]],
   [1344566106, [ringoWall, 1, 2, 3, 4]],
   [662434121, [laneFlats, 0]],
+  [482805050, [saryanSide, 0, 1]],
 ])
 export function centralFront(b, k) {
   // Three different footprints share No. 24. Only the north wing faces the bakery.
   if (b.id === 801961275 && k <= 1 && Math.round((b.pts[0].x + 6000) * 10) === -8194) return laneFlats
   if (individual.get(b.id)?.includes(k)) return individual.get(b.id)[0]
   if (apartments.get(b.id)?.[0].includes(k)) return highCourt
-  return stairFront(b, k)
+  return null
 }

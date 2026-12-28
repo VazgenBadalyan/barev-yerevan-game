@@ -29,6 +29,7 @@ import { supperConversation } from './terraceTalk.js'
 import { counterDistance, counterView } from './marketSales.js'
 import { pulpulakTrail, tapRange } from './pulpulakTrail.js'
 import { streetSprings } from './pulpulaks.js'
+import { sipFrom, standBeside } from './pulpulakPlaces.js'
 import { gathering } from './gathering.js'
 import { ringMonument, mamikonyan, charentsPoet, hotelStop, facultyStop, horse, poet } from './ringPlan.js'
 import { mealView } from './charentsBuildings.js'
@@ -141,7 +142,13 @@ import { lobbyCamera, platformAt, stations, metroApproach } from './metroPlan.js
 import { metroRide } from './metroRide.js'
 import { aragatsTrip } from './aragats.js'
 import { letCityGo } from './cityGone.js'
-import { fleetParts } from './carFleet.js'
+import { fleetParts, parkedNear, bonnetOf } from './carFleet.js'
+import { herdComes, herdLeaves } from './animalHerd.js'
+import { animalCity } from './animalCity.js'
+import { animalName } from './animalName.js'
+import { animalCare } from './animalCare.js'
+import { animalQuest } from './animalQuest.js'
+import animalPlan from './animalPlan.json' with { type: 'json' }
 import { forgetBodies } from './peopleBody.js'
 import { onAragats } from './aragatsSpot.js'
 import { messageView } from './messageView.js'
@@ -259,6 +266,7 @@ import {
 import { northDining } from './northPlan.js'
 import { patioStop } from './squarePatioPlan.js'
 import { workViews } from './kentronWorksPlan.js'
+import { atGerda, gerdaCard, gerdaPrompt } from './gerdaMemorialPlan.js'
 import { monumentHint, summitWalk, deckHeight, monumentSteer } from './monumentWalk.js'
 import { levels, ground, summit } from './cascade.js'
 import { el, key, icon, objective, marker, hint, hints, handheld, toast, say, messageTick, drawMap } from './hud.js'
@@ -492,13 +500,13 @@ export function game(world, home) {
     toast(title + '   ·   +֏ 700   ·   ' + book.done.size + ' / ' + invitations.length, 4)
   }
   function visitTap(q) {
-    const step = q.seven ? 2.42 : 1.48
     let dx = 0,
-      dz = step
+      dz = 1.48
     for (let i = 0; i < 12; i++) {
-      const approach = (q.seven ? -Math.PI / 2 : q.spout?.angle ?? 0) + (i * Math.PI) / 6
-      dx = step * Math.sin(approach)
-      dz = step * Math.cos(approach)
+      const approach = (q.spout?.angle ?? 0) + (i * Math.PI) / 6,
+        beside = standBeside(q, i)
+      dx = beside ? beside.x - q.x : 1.48 * Math.sin(approach)
+      dz = beside ? beside.z - q.z : 1.48 * Math.cos(approach)
       if (!blocked(q.x + dx, q.z + dz, 0.4, ground(q.x, q.z))) break
     }
     centreTravel({ x: q.x + dx, z: q.z + dz, visit: true, pitch: -0.22, yaw: Math.atan2(-dx, dz) })
@@ -512,6 +520,14 @@ export function game(world, home) {
     if (!q) return
     if (arcade.type) arcade.finish()
     coffeeShot = roomShot = sip = null
+    if (id !== 'paws') quest.drop()
+    else {
+      if (!quest.pending) tally('mission started', { mission: id })
+      const message = quest.start(actionName)
+      mission()
+      if (message) toast(message, 5)
+      return
+    }
     if (id === 'water') {
       // Pausing and resuming the trail is not a new start.
       if (!trail.pending || actionName === 'restart') tally('mission started', { mission: id })
@@ -600,6 +616,7 @@ export function game(world, home) {
     toast(result.text, 1.7)
   }
   const replies = crowdReply(el('hud'), camera)
+  const nameOver = animalName(el('hud'), camera)
   const contacts = interactions(
     people.crowd.concat(vendors),
     garage,
@@ -623,10 +640,12 @@ export function game(world, home) {
     {
       onStartled: (person) => replies.say(person, { hy: 'Կամա՛ց, ջան', en: 'Easy, dear!', mood: 'mad' }),
       onFall: (what) => !onDuty() && repairs.fell(what),
+      // Dogs, cats and birds do not like water and snow coming down next to them.
+      onLand: (point) => animals.scare(point.x, point.z),
     },
   )
   // What a wild drive would cost the city. Missions have their own cards.
-  const onDuty = () => !free || photo || trip.active || festival.active || cake.active || valet.active || toys.active || !!arcade.type
+  const onDuty = () => !free || photo || trip.active || festival.active || cake.active || valet.active || toys.active || !!quest?.active || !!arcade.type
   const repairs = repairCard(el('hud'))
   // Skating: how far along the stroke he is and how much of it shows.
   let gliding = false,
@@ -804,6 +823,7 @@ export function game(world, home) {
   const visit = diningVisit(joinArmen)
   const alley = courtGuide()
   const trail = pulpulakTrail(book, nav, alley, visitTap)
+  let quest = null // a street dog and the way to its water, see animalQuest.js
   const mall = tashirVisit()
   const line = ropeway()
   const concert = arenaPerformance()
@@ -871,6 +891,8 @@ export function game(world, home) {
       if (!phone || yerevan) return
       yerevan = spot.here()
       cityOver()
+      animals.forget()
+      herdLeaves()
       const people = Object.values(models).map((q) => q?.scene).filter(Boolean)
       letCityGo(scene, [...stays, player.group, ...fleetParts(), ...people, ...Object.values(mat)])
       forgetBodies()
@@ -1133,6 +1155,7 @@ export function game(world, home) {
         'Follow the next gold marker',
         'flag',
       )
+    else if (quest?.active) objective(...quest.lines)
     else if (trail.active)
       objective('PULPULAK TRAIL   /   ' + book.drank.size + ' OF 3', nav.name, 'Follow the gold route', 'flag')
     else if (diningCoords(p)) objective('ԼԱՎԱՇ   /   21 TUMANYAN', 'Lavash', visit.hint, 'flag')
@@ -1253,8 +1276,9 @@ export function game(world, home) {
         target = point(q.x, q.z)
         return
       }
+      if (quest?.target) return void (target = quest.target)
       target =
-        trail.active && (!nav.destination.walk || !alley.active) && dist(p, nav.destination) < 55
+        (trail.active || quest?.tap) && nav.destination && (!nav.destination.walk || !alley.active) && dist(p, nav.destination) < 55
           ? point(nav.destination.x, nav.destination.z)
           : nav.destination
             ? nav.marker
@@ -1475,6 +1499,13 @@ export function game(world, home) {
       links.querySelector('small').textContent = place.hy
       links.querySelector('h1').textContent = place.name
       links.querySelector('p').textContent = place.story
+      if (place.more) {
+        const more = document.createElement('p'),
+          link = document.createElement('a')
+        more.textContent = place.more.text
+        Object.assign(link, { href: place.more.link, target: '_blank', rel: 'noopener noreferrer', textContent: place.more.site + ' ↗' })
+        links.querySelector('p').after(more, link)
+      }
       const plot =
         place.ring && streets.blocks.find((b) => b.id === place.id && plotId(b, east, south) === place.ring)
       if (plot) {
@@ -1485,7 +1516,7 @@ export function game(world, home) {
       }
       const back = links.querySelector('button')
       back.onclick = () => showScene('')
-      back.focus()
+      back.focus({ preventScroll: true })
       return
     }
     if (name === 'missions') {
@@ -1494,6 +1525,7 @@ export function game(world, home) {
         book,
         last: lastJob,
         trail,
+        quest,
         near: aragats.active ? null : atTap(),
         close: () => showScene(''),
         choose(id, actionName) {
@@ -2039,6 +2071,8 @@ export function game(world, home) {
   function interact() {
     if (speaker?.terrace || speaker?.counter) return conversation(null)
     if (!driving && !speaker && taxi.ready(p)) return softly(rideToAragats)
+    if (!driving && care.takes(el('prompt').dataset.text)) return care.press()
+    if (!driving && el('prompt').dataset.text === gerdaPrompt) return showScene('building', gerdaCard)
     if (!driving && !speaker && !air && !arcade.type && valet.ready(p)) {
       keys.clear()
       input.reset()
@@ -2593,11 +2627,11 @@ export function game(world, home) {
     if (k === 'KeyN' && driving) nextTrack()
     if (k === 'KeyF' && driving) nextStation()
     if (k === 'KeyE') interact()
-    if (k === 'KeyF' && !driving) {
+    // An open message gets its heart first, then the dog beside it its food.
+    if (k === 'KeyF' && !driving && (wishes.heart() || !care.feed())) {
       if (!focus.aiming) focus.linger = 0
       wave = 2.85
       people.greet(p, replies.say)
-      wishes.heart()
     }
     if (k === 'KeyV') el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
     if (k === 'Space' && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
@@ -2824,6 +2858,47 @@ export function game(world, home) {
     }
     return false
   }
+  // The dogs and cats of the streets. They walk where the player could, never on the road.
+  const animals = animalCity(
+    {
+      ground: (x, z) => ground(x, z, streetFloor(x, z)),
+      blocked: (x, z, r, y) => blocked(x, z, r, y) || !!postAt(x, z, r, y),
+      deck(x, z, r) {
+        let top = -Infinity
+        for (const v of contacts.cars) if (Math.abs(v.pos.x - x) < 3.2 && Math.abs(v.pos.z - z) < 3.2) top = Math.max(top, carDeck(v, x, z, r))
+        return top
+      },
+      crowd: people.crowd,
+      others: people.others,
+      taps: (x, z, reach) => fountainField.drinkAt?.(x, z, reach) ?? null,
+      bonnet(x, z, reach) {
+        for (const q of parkedNear(x, z, reach)) {
+          const b = bonnetOf(q.body)
+          if (b) return { x: q.x + Math.sin(q.yaw) * b.z, z: q.z + Math.cos(q.yaw) * b.z, y: q.y + b.high, yaw: q.yaw, still: () => parkedNear(q.x, q.z, 0.15).length > 0 }
+        }
+        return null
+      },
+    },
+    animalPlan,
+  )
+  const care = animalCare({ animals, player, camera, pos: p, blocked, walls: (x, z) => overlaps(x, z) || !!postAt(x, z, 0.24, p.y) })
+  quest = animalQuest({
+    animals, care, camera, nav, guide: alley, toast, leaveStory,
+    travel: centreTravel,
+    changed: mission,
+    here: () => inCentre(p.x),
+    missing: () => !herdComes(),
+    cars: () => contacts.cars,
+    elsewhere: () => cake.active || festival.active || valet.active,
+    call: (name) => replies.say({ body: player }, { hy: 'Արի՛, ' + name.hy, en: 'Come, ' + name.en + '!' }),
+    win(stars) {
+      records.record('paws', stars)
+      const first = book.stamp('paws')
+      if (first) money(700)
+      chime(true)
+      return first
+    },
+  })
   // Where the guide of a walk may lead: also not into somebody who stands there.
   const roomFor = (x, z) =>
     !overlaps(x, z) &&
@@ -2968,6 +3043,15 @@ export function game(world, home) {
       if (!overlaps(p.x + x, p.z + z)) {
         p.x += x
         p.z += z
+      }
+    }
+    // And around a dog, one step at a time.
+    const paws = inCentre(p.x) && !upstairs(p) && !shopping() ? animals.aside(p.x, p.z, p.y) : null
+    if (paws) {
+      const k = Math.min(1, (dt * 5) / Math.hypot(paws.x, paws.z))
+      if (!overlaps(p.x + paws.x * k, p.z + paws.z * k)) {
+        p.x += paws.x * k
+        p.z += paws.z * k
       }
     }
     // Integrate world height so jumping downhill doesn't pull the player
@@ -3172,7 +3256,7 @@ export function game(world, home) {
         !shopping() &&
         nav.destination &&
         (dist(p, nav.destination) <
-          (nav.destination.water
+          (nav.destination.water || nav.destination.paws
             ? 0
             : nav.destination.courtRoute
               ? alley.active && !alley.arrived
@@ -3233,7 +3317,9 @@ export function game(world, home) {
     } else if (inCentre(p.x) && !runIndex) {
       const goal = nav.offRoute ? 'R   Return to the nearest street' : nav.destination ? nav.guidance : null
       const advice =
-        trail.active
+        quest?.active
+          ? quest.tip(driving) || goal
+          : trail.active
           ? trail.tip(p, driving) || goal
           : nav.destination?.courtRoute && alley.active
             ? 'Hold W  ·  ' + (goal || 'Walk to the courtyard')
@@ -3447,6 +3533,8 @@ export function game(world, home) {
     fresh &&= !driving && dist(p, begun) < 2.5
     el('hud').classList.toggle('fresh', fresh)
     if (!prompt && !driving && !air && !fresh) prompt = wishes.prompt
+    if (!prompt && !driving && !air && atGerda(p)) prompt = gerdaPrompt
+    prompt = care.offer(prompt, !driving && !air && !fresh && !(arcade.type || speaker || coffeeShot || roomShot || sip || line.active || focus.aiming || indoors || shopping()))
     if (arcade.type || speaker || coffeeShot || roomShot || sip) prompt = ''
     el('spray').hidden = el('aim').hidden = !canAim()
     if (el('touch').dataset.mode !== arcade.type) {
@@ -3527,19 +3615,21 @@ export function game(world, home) {
       if (t - start > 1.48 || driving || dist(p, q) > 3 || velocity.length() > 0.38 || air || focus.aiming)
         sip = null
       else {
-        const a = Math.atan2(p.x - q.x, p.z - q.z),
-          angle = q.spout?.angle ?? (q.seven ? (Math.round((a * 7) / (2 * PI)) * 2 * PI) / 7 : a)
-        const x = q.spout?.x ?? q.x + (q.seven ? 1.087 * Math.sin(angle) : 0),
-          z = q.spout?.z ?? q.z + (q.seven ? 1.087 * Math.cos(angle) : 0)
-        const y = ground(x, z) + (q.seven ? 0.282 : 0),
+        const { x, z, y, height, angle } = sipFrom(q, p.x, p.z) ?? {
+            x: q.spout?.x ?? q.x,
+            z: q.spout?.z ?? q.z,
+            y: ground(q.spout?.x ?? q.x, q.spout?.z ?? q.z),
+            height: q.spout?.height ?? 1.013,
+            angle: q.spout?.angle ?? Math.atan2(p.x - q.x, p.z - q.z),
+          },
           b = Math.sin((PI * (t - start)) / 1.48),
           d = q.spout ? 1.39 - 0.72 * b : 1.19 - 0.708 * b
         camera.position.set(
           x + d * Math.sin(angle + 0.24),
-          y + 1.6 - 0.39 * b,
+          y + 1.6 - (q.spout ? 0.39 : 1.403 - height) * b,
           z + d * Math.cos(angle + 0.24),
         )
-        camera.lookAt(x, y + (q.spout?.height ?? 1.013), z)
+        camera.lookAt(x, y + height, z)
         camera.fov = 48
         camera.updateProjectionMatrix()
         camera.updateMatrixWorld()
@@ -4704,6 +4794,9 @@ export function game(world, home) {
       u = v = 0
       if (festival.frozen) velocity.set(0, 0, 0)
     }
+    // Beside a dog or a cat: he walks up to it and kneels down.
+    const tending = care.step(dt, u, v, yaw, !driving && !air && !speaker && !arcade.type && !focus.aiming)
+    if (tending) ({ u, v } = tending)
     const ridePose = mall.tick(dt, t, p)
     const finished = line.tick(dt, p, shift)
     if (line.active) {
@@ -4717,7 +4810,7 @@ export function game(world, home) {
       u = v = 0
     } else if (cake.frozen) soundscape(dt, 0, true, 0, false)
     else if (driving) drive(dt, u, v, shift)
-    else move(dt, u, v, (shift || stick.run) && !walk)
+    else move(dt, u, v, (shift || stick.run) && !walk && !tending)
     if (!driving && pitch === museumStart.lookout.pitch && atPoetLanding()) pitch = 0.077
     if (pitch === myHotel.lookout.pitch && inLobby(p)) pitch = -0.166
     if (pitch === albaStop.lookout.pitch && inAlba(p)) pitch = -0.058
@@ -4731,6 +4824,13 @@ export function game(world, home) {
     )
     arcade.update(dt, p, t, driving)
     people.update(dt, p, chaseFloor, contacts.returnSplash, driving || festival.active || !!speaker || !!arcade.type)
+    animals.update(dt, p, {
+      vx: driving ? Math.sin(car.group.rotation.y) * carSpeed : velocity.x,
+      vz: driving ? Math.cos(car.group.rotation.y) * carSpeed : velocity.z,
+      driving,
+      away: shopping() || inside(p) || !!dinner,
+    })
+    quest.step(dt, driving)
     cars.update(dt, p, driving ? car : null, garage, velocity)
     taxi.update(dt, p)
     contacts.update(dt, p)
@@ -4811,6 +4911,7 @@ export function game(world, home) {
     if (valet.active) valet.pose(dt)
     if (toys.active) toys.pose()
     if (!driving && !focus.aiming) gameOfThree.pose(t, player)
+    care.pose(dt, photo ? null : camera, yaw)
     festival.update(dt, p, heading)
     contacts.jolt()
     messageTick(dt)
@@ -4851,11 +4952,13 @@ export function game(world, home) {
       dinner
     )
     people.welcome.approach(p, heading, free && !hideGuide && !air && !nav.destination && !trip.active, replies.say)
-    replies.update(dt, photo || !!speaker || festival.active || !!arcade.type || !!sip || !!coffeeShot || !!roomShot || line.active)
+    const alone = !(photo || !!speaker || festival.active || !!arcade.type || !!sip || !!coffeeShot || !!roomShot || line.active)
+    replies.update(dt, !alone)
+    nameOver(dt, alone && !driving && !care.busy ? animals.named(p.x, p.z) : null)
     showMetroEntry(hideGuide)
     guide.update(hideGuide || !metroPin.hidden, driving ? null : p)
     wishes.update(hideGuide || trip.active, p)
-    discover(p, hideGuide, t)
+    discover(p, hideGuide || care.busy || !!care.show, t)
     if (!photo) {
       marker(
         p,
@@ -4909,6 +5012,11 @@ export function game(world, home) {
   }
   if (import.meta.env.DEV)
     window.test = {
+      animals,
+      care,
+      get quest() {
+        return quest
+      },
       valet,
       toys,
       prep,

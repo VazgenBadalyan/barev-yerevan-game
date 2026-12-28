@@ -213,12 +213,12 @@ export function forest() {
     landmarks?.dispose()
     const group = new T.Group(), first = spots.length
     for (const mark of planted.slice(first)) {
-      const { inst, h, type } = mark
+      const { inst, h, type, lime = 0 } = mark
       inst.updateWorldMatrix(true, false)
       inst.matrixWorld.decompose(at, facing, size)
       const { x, y, z } = at,
         kind = type === 1 ? leafy[Math.floor(chance(x * 0.31 + z) * leafy.length)] : type
-      spots.push(Object.assign([x, z, capped(kind, h * size.x), kind, 0], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x }))
+      spots.push(Object.assign([x, z, capped(kind, h * size.x), kind, lime], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x }))
       mark.spot = spots.at(-1)
     }
     landmarks = farTrees(group, spots)

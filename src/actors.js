@@ -503,9 +503,9 @@ export function population() {
   }
   // Opposite Pushkin, leave one entire lane for the player to climb.
   for (const [i, x, z, to, name, line] of [
-    [5, 1.26, -8.3, 6.29, 'Mariam', 'Բարև՜։ Everyone’s meeting on Saryan tonight.'],
-    [4, 2.46, 5.6, -10.6, 'Arsen', 'You made it! Come up, the whole street is out.'],
-    [3, -4.22, 4.43, 4.43, 'Anahit', 'The old shortcut? Right up there. You still remember!'],
+    [5, 1.26, -17.4, 5.7, 'Mariam', 'Բարև՜։ Everyone’s meeting on Saryan tonight.'],
+    [4, 2.9, 5.2, -17.9, 'Arsen', 'You made it! Come up, the whole street is out.'],
+    [3, -4.1, 5.5, 5.5, 'Anahit', 'The old shortcut? Right up there. You still remember!'],
   ]) {
     const a = saryanStair.world(x, z),
       b = saryanStair.world(x, to)
@@ -542,8 +542,11 @@ export function population() {
     person.body.group.userData.marketLine = skaterLine(q.k)
     rink.push(person)
   }
+  // Dogs and cats, whom people walk around too. The game fills this in, see animalCity.js.
+  const others = []
   return {
     crowd,
+    others,
     welcome,
     splash,
     greet(p, say) {
@@ -574,6 +577,7 @@ export function population() {
       // between neighbours at the edge of the range.
       let first, second, near = Infinity, next = Infinity
       passage.near.length = 0
+      for (const q of others) if (Math.abs(q.body.pos.x - p.x) < 31 && Math.abs(q.body.pos.z - p.z) < 31) passage.near.push(q)
       for (const person of crowd) {
         const b = person.body
         if (b.group.visible && !person.inactive && !person.hit &&

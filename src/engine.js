@@ -494,6 +494,12 @@ export async function closeCars() {
   if (phone) return null
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(window.bundleFiles?.[path] || './' + path)
 }
+// The dogs, cats and birds. They come when everything else is there. Phones never show
+// the careful shapes.
+export async function animalBodies() {
+  const open = (path) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(window.bundleFiles?.[path] || './' + path)
+  return Promise.all([open('models/animals.glb'), phone ? null : open('models/animals-near.glb').catch(() => null)])
+}
 // Resolves when the city can be built. On a phone some files are still on their
 // way then. The city may be drawn once "rest" is done.
 export async function load(progress) {

@@ -1,0 +1,20 @@
+.animalName {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 3px 11px 4px;
+  border-radius: 99px;
+  color: #fff;
+  background: #0c1928b8;
+  font-size: clamp(12px, 1vw, 14px);
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.animalName[hidden],
+#hud.chatting .animalName,
+#hud.hasReply .animalName {
+  display: none;
+}

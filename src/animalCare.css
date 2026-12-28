@@ -1,0 +1,84 @@
+/* The second thing to do beside the one in #prompt, in the same dress. Made by animalCare.js. */
+#careMore {
+  position: absolute;
+  left: 50%;
+  bottom: calc(17% + 54px);
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  border-radius: 9px;
+  background: #0f161def;
+  box-shadow: 0 3px 12px #15161e2b;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#careMore.alone {
+  bottom: 17%;
+}
+#careMore kbd {
+  margin-right: 10px;
+  border: 0;
+  color: var(--ink);
+  background: var(--gold);
+}
+#careMore:empty,
+#hud.focused #careMore,
+#hud.saying #careMore,
+#hud.cab #careMore,
+#hud.greeting #careMore,
+#hud.mountain #careMore,
+#hud.interior #careMore {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 670px) {
+  #hud:not(.focused) #careMore:not(:empty) {
+    left: auto;
+    right: var(--edge);
+    bottom: 174px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    max-width: 74vw;
+    min-height: 46px;
+    padding: 6px 20px;
+    border-radius: 23px;
+    transform: none;
+    color: var(--ink);
+    background: #fffaf0;
+    font-size: 14px;
+    font-weight: 750;
+    touch-action: none;
+  }
+  #hud:not(.focused) #careMore.alone:not(:empty) {
+    bottom: 122px;
+  }
+  #careMore kbd {
+    display: none;
+  }
+}
+
+/* On a tablet everything to press is larger and stands higher (tablet.css). */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) {
+  #hud:not(.focused) #careMore:not(:empty) {
+    bottom: calc(var(--low) + 2 * var(--step) + 80px);
+    max-width: 60vw;
+    min-height: 64px;
+    padding: 8px 30px;
+    border-radius: 32px;
+    font-size: 18px;
+  }
+  #hud:not(.focused) #careMore.alone:not(:empty) {
+    bottom: calc(var(--low) + 2 * var(--step) + 4px);
+  }
+}
+
+/* The address of gerda.am on the card at Gerda's memorial. */
+#panel .buildingStory p + a {
+  display: inline-block;
+  margin-bottom: 1.1em;
+  color: var(--gold);
+  font-weight: 700;
+}

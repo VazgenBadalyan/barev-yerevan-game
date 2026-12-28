@@ -1,17 +1,16 @@
 // Yegor Khanzadyan's house, Abovyan 3/1 at the corner of Pushkin Street: nearly black tuff in
-// deep rows, a bay on the corner, the wide arched window under a gable towards Pushkin and
-// the red glass room of the restaurant on Abovyan.
+// deep rows, a bay on the cut corner with the door below it, and the wide arched window under
+// a gable towards Pushkin. In front of it lies the painted carpet, see muralPlan.js.
 //
 // Seen on "Abovyan street, Yerevan 22" (2019) and "Abovyan str. Yegor Khanzadyan's house
-// 01" to "06" (2015), all by 23artashes, CC BY-SA 4.0. Heights are measured in the first
-// picture, good to about 0.3 m. The corner of the real house is cut off and has the green
-// door in it. The map has a sharp corner, so the door stands just beside it.
-// Guesses: the windows behind the trees in the middle of the front, the wall left of the
-// gable. The signs only say what is sold.
+// 01" to "06" (2015), all by 23artashes, CC BY-SA 4.0, and on a photo of spring 2026: the red
+// glass room of the restaurant and the green door are gone, the shop of today has its name on
+// the bay. Heights are measured in the first picture, good to about 0.3 m. The map has a
+// sharp corner, so the wall with the door stands across it.
+// Guesses: the windows behind the trees in the middle of the front, the shops at its right.
 const house = 473409345
 
 export const takes = [[house, 0, 1]]
-export const clear = [{ from: [-5965.2, 3455.6], to: [-5958.8, 3449], width: 4 }]
 export const places = [
   { name: 'Khanzadyan house, Abovyan Street', wall: [house, 1], part: abovyan },
   { name: 'Khanzadyan house, Pushkin Street', wall: [house, 0], part: pushkin },
@@ -26,8 +25,7 @@ const ledge = 0x6b615a
 const sunk = 0x25201e
 const foot = 0x625c57
 const tan = 0xc0a582 // frames of the windows
-const green = 0x1f4a3a
-const red = 0x691d25
+const lit = 0xd6b27c // the wood of the new windows
 const gold = '#c9a45c'
 const belt = 4.75
 const upper = 5.95 // sills of the upper floor
@@ -59,10 +57,10 @@ function shell(w, kit) {
   rows(w, 0.05, L - 0.05, belt + 0.9, w.height - 0.62, kit.levels)
 }
 // Two casements with a flat pillar between them, as on the ground floor to Pushkin.
-function pair(w, x, y, h, { MIDDLE }) {
-  w.window({ x, y, w: 1.9, h, panes: 'two', frame: tan, sill: ledge, surround: ledge, goods: 'office' })
-  w.box({ x, y, z: -0.16, w: 0.34, h, d: 0.12, tone: tan, faces: 'flr', level: MIDDLE })
-  w.box({ x, y: y + h - 0.24, z: -0.16, w: 0.48, h: 0.18, d: 0.16, tone: tan, faces: 'flrb', level: MIDDLE })
+function pair(w, x, y, h, { MIDDLE }, wide = 1.6) {
+  w.window({ x, y, w: wide, h, panes: 'two', frame: lit, sill: ledge, surround: ledge, goods: 'gallery' })
+  w.box({ x, y, z: -0.16, w: 0.3, h, d: 0.12, tone: lit, faces: 'flr', level: MIDDLE })
+  w.box({ x, y: y + h - 0.24, z: -0.16, w: 0.44, h: 0.18, d: 0.16, tone: lit, faces: 'flrb', level: MIDDLE })
 }
 
 function abovyan(w, kit) {
@@ -72,9 +70,7 @@ function abovyan(w, kit) {
   w.windows({ ...top, at: [14.2, 17.3, 22.7, 25.4], w: 1.55 })
   w.window({ ...top, x: 20, y: 5.45, h: 3.1, w: 1.45 })
   w.balcony({ x: 20, y: 5.4, w: 2.5, out: 0.95, style: 'iron', tone: ledge })
-  // The green door beside the corner, a panel of patterned tiles above it.
-  w.door({ x: 1.35, w: 1.4, h: 2.5, y: 0.3, style: 'wood', leaves: 2, frame: green, goods: 'restaurant', surround: ledge })
-  w.band({ y: 3.25, h: 1.1, out: 0.06, tone: 0x5d8288, carved: 'flower', from: 0.65, to: 2.05 })
+  for (const x of [3.7, 6.5, 9.2, 11.6]) pair(w, x, 1.55, 2.3, kit.levels, 1.45)
   // Shops of the right half.
   w.door({ x: 13.4, w: 1.3, h: 2.5, style: 'wood', goods: 'carpets' })
   w.display({ x: 14.9, w: 1.1, y: 0.7, h: 2.3, goods: 'carpets', frame: 0x4a2f22 })
@@ -87,51 +83,23 @@ function abovyan(w, kit) {
   w.box({ x: 20, y: 3.62, z: 0, w: 7.6, h: 0.82, d: 0.1, tone: 0x2b2725, faces: 'flrtb', level: MIDDLE })
   w.sign({ text: 'ՏՂԱՄԱՐԴՈՒ ՀԱԳՈՒՍՏ', x: 20, y: 3.76, z: 0.13, w: 6.4, h: 0.52, style: 'letters', fg: gold, font: 'serif' })
   for (const x of [12.7, 15.85]) w.pipe({ x, from: 0.3, to: w.height - 0.6, tone: 0x3b3531 })
-  glassRoom(w, 2.7, 11.9, kit)
 }
-// The red room in front of the house: a panel below, small panes, a sloping roof.
-function glassRoom(w, from, to, kit) {
-  const { ALWAYS, MIDDLE, NEAR } = kit.levels,
-    out = 2.3,
-    n = 5,
-    step = (to - from) / n,
-    mid = (from + to) / 2,
-    low = Math.min(...[from, to].map((x) => w.grade(x, out))) - 0.1
-  w.solid({ x: mid, z: out / 2, w: to - from, d: out, h: 3, name: 'terrace' })
-  const roof = (z) => 4.15 - (z / out) * 1.05
-  const o = out + 0.25
-  w.quad([[from - 0.12, roof(o), o], [to + 0.12, roof(o), o], [to + 0.12, roof(0), 0.04], [from - 0.12, roof(0), 0.04]], red, { kind: 'cloth' })
-  w.box({ x: mid, y: roof(o) - 0.34, z: o - 0.06, w: to - from + 0.24, h: 0.34, d: 0.07, tone: red, kind: 'cloth', faces: 'fklrb', level: ALWAYS })
-  for (const [x, s] of [[from, -1], [to, 1]]) {
-    const [a, b] = s < 0 ? [0.03, out] : [out, 0.03]
-    w.quad([[x, low, a], [x, low, b], [x, roof(b) - 0.02, b], [x, roof(a) - 0.02, a]], red, { kind: 'plaster' })
-    w.glass(x + s * 0.03, 1.05, out / 2, out - 0.35, 1.75, { goods: 'restaurant', depth: 6, side: -s })
-    for (const z of [0.55, 1.15, 1.75]) w.box({ x: x + s * 0.045, y: 1.05, z: z - 0.03, w: 0.05, h: 1.75, d: 0.06, tone: red, faces: 'lrk', level: NEAR })
-    w.box({ x: x + s * 0.045, y: 1.9, z: 0.2, w: 0.05, h: 0.06, d: out - 0.4, tone: red, faces: 'lrtb', level: NEAR })
-  }
-  w.box({ x: mid, y: low, z: out - 0.1, w: to - from, h: 1 - low, d: 0.14, tone: red, kind: 'plaster', faces: 'flrt', level: ALWAYS })
-  w.glass(mid, 1, out, to - from, roof(out) - 1.05, { goods: 'restaurant', depth: 3.4 })
-  for (let i = 0; i <= n; i++) w.box({ x: from + i * step, y: low, z: out - 0.04, w: 0.13, h: roof(out) - low, d: 0.13, tone: red, faces: 'flr', level: ALWAYS })
-  for (let i = 0; i < n; i++)
-    for (const k of [1, 2]) w.box({ x: from + (i + k / 3) * step, y: 1, z: out - 0.02, w: 0.05, h: roof(out) - 1, d: 0.06, tone: red, faces: 'flr', level: MIDDLE })
-  for (const y of [1.65, 2.3]) w.box({ x: mid, y, z: out - 0.02, w: to - from, h: 0.05, d: 0.06, tone: red, faces: 'ftb', level: MIDDLE })
-}
-
 function pushkin(w, kit) {
   const { ALWAYS, MIDDLE, NEAR } = kit.levels,
     H = w.height,
     // the gable: middle, half its width
-    x = 9.4,
-    half = 4.4
-  const wide = 4.2,
+    x = 10.5,
+    half = 3.6
+  const wide = 3.7,
     tall = 3.15,
     rise = 1.25
   w.window({ x, y: upper - 0.1, w: wide, h: tall, panes: 'one', frame: tan, sill: ledge, surround: tan, arch: rise, goods: 'office' })
-  w.window({ x: 2.4, y: upper, w: 1.2, h: 2.4, frame: tan, sill: ledge, surround: ledge })
-  w.window({ x: 15.9, y: upper, w: 1.7, h: 2.6, frame: tan, sill: ledge, surround: ledge })
+  for (const u of [1.2, 3.9, 6]) w.window({ x: u, y: 6.1, w: u > 5 ? 0.9 : 1, h: 1.75, frame: tan, sill: ledge, surround: ledge })
+  w.window({ x: 16.3, y: upper, w: 1.7, h: 2.6, frame: tan, sill: ledge, surround: ledge })
   pair(w, x, 1.55, 2.4, kit.levels)
-  pair(w, 15.9, 1.55, 2.4, kit.levels)
-  w.door({ x: 2.4, w: 1.9, h: 2.9, style: 'iron', leaves: 2, frame: 'iron', surround: ledge })
+  pair(w, 16.3, 1.55, 2.4, kit.levels)
+  for (const u of [1.2, 3.75]) w.window({ x: u, y: 1.25, w: 1, h: 2.65, frame: lit, sill: ledge, surround: ledge, goods: 'gallery' })
+  w.door({ x: 5.85, w: 1.1, h: 2.9, style: 'glass', frame: 'iron', goods: 'lobby' })
   shell(w, kit)
   // Bars of the arched window. The upper ones fan out like the real ones do not quite.
   const spring = upper - 0.1 + tall - rise
@@ -174,19 +142,36 @@ function bay(w, kit) {
   for (let i = 0; i < 3; i++) {
     const [a, b] = [points[i], points[i + 1]]
     const f = kit.line([a.x, a.z], [b.x, b.z], top)
-    f.window({ x: f.length / 2, y: upper + 0.05, w: i === 1 ? 1.45 : 1.05, h: 2.65, frame: 0xd8cdb8, sill: ledge, surround: ledge })
+    if (i === 1) f.window({ x: f.length / 2, y: upper + 0.05, w: 1.35, h: 2.65, frame: 0xe4ddd0, sill: ledge, surround: ledge })
     f.stone({ tone: tuff, course: 0.52, bottom: floor, top })
-    f.band({ y: floor, h: 0.24, out: 0.1, tone: 0x5b2a26 })
+    f.band({ y: floor, h: 0.24, out: 0.1, tone: ledge })
     f.band({ y: upper - 0.4, h: 0.16, out: 0.08, tone: ledge })
     f.band({ y: 9, h: 0.12, out: 0.06, tone: ledge })
     f.box({ x: f.length / 2, y: top - 0.62, w: f.length + 0.5, h: 0.2, d: 0.28, tone: 0x5c544e, faces: 'flrb', level: MIDDLE })
     f.box({ x: f.length / 2, y: top - 0.42, w: f.length + 1, h: 0.42, d: 0.55, tone: 0x5c544e, faces: 'flrtb', level: ALWAYS })
+    if (i === 1) f.sign({ text: 'pabló', x: f.length / 2, y: 4.92, z: 0.02, w: 1.15, h: 0.46, style: 'letters', fg: '#f1efe9', font: 'serif' })
   }
-  const flat = (y, k = 1) => plan.map(([x, z]) => [0.2 + (x - 0.2) * k, y, -0.2 + (z + 0.2) * k])
+  const flat = (y, k = 1, list = plan) => list.map(([x, z]) => [0.2 + (x - 0.2) * k, y, -0.2 + (z + 0.2) * k])
   w.quad(flat(top - 0.02), 0x6a6765, { kind: 'metal' })
-  w.quad(flat(floor).reverse(), 0x3a1f1c)
-  // The wooden foot narrows down to the wall.
-  const [up, down] = [flat(floor - 0.01), flat(floor - 0.75, 0.45)]
-  for (let i = 0; i < 3; i++) w.quad([down[i], down[i + 1], up[i + 1], up[i]], 0x5b2a26, { kind: 'wood', level: ALWAYS })
-  w.lamp({ x: 1.35, y: 4.5, style: 'spot' })
+  w.quad(flat(floor).reverse(), 0x2c2826)
+  corner(w, kit, floor)
+}
+// The cut corner below the bay: the door with a black board over it and three steps.
+const cut = [[0, -1.45], [-1.05, -0.4], [0.4, 1.05], [1.45, 0]]
+function corner(w, kit, top) {
+  const { MIDDLE } = kit.levels
+  const points = cut.map(([x, z]) => w.at(x, z))
+  for (let i = 0; i < 3; i++) {
+    const [a, b] = [points[i], points[i + 1]]
+    const f = kit.line([a.x, a.z], [b.x, b.z], top)
+    if (i === 1) {
+      f.door({ x: f.length / 2, y: 0.34, w: 1.3, h: 2.55, style: 'glass', leaves: 1, frame: 'iron', goods: 'gallery', steps: 0x8d8983 })
+      f.box({ x: f.length / 2, y: 3.0, w: 1.34, h: 0.75, d: 0.05, tone: 0x151414, faces: 'flrtb' })
+    }
+    f.stone({ tone: tuff, course: 0.52, top })
+    f.plinth({ tone: foot, kind: 'ashlar', top: 0.95, out: 0.06 })
+    rows(f, 0.02, f.length - 0.02, 1.05, top - 0.3, kit.levels)
+    if (i === 1) for (const s of [-1, 1]) f.box({ x: f.length / 2 + s * 0.92, y: 3.9, w: 0.2, h: 0.65, d: 0.3, tone: ledge, faces: 'flrb', level: MIDDLE })
+  }
+  w.spot(-0.1, 0.1, 45).solid({ w: 2.05, d: 0.66, h: 3, name: 'corner' })
 }

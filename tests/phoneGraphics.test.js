@@ -153,8 +153,8 @@ test('Leaving, or a page that was put aside, is not a phone that gave up', (t) =
 
 test('The next visit stops before the extra that was too much, and the city stays whole', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  // People, shadows, reflections, pictures, and then all of them together.
-  for (const [begun, name, most] of [[1, 'people', 0], [2, 'shadows', 1], [3, 'reflections', 2], [4, 'pictures', 3], [5, 'all', 1]]) {
+  // People, shadows, reflections, pictures, animals, and then all of them together.
+  for (const [begun, name, most] of [[1, 'people', 0], [2, 'shadows', 1], [3, 'reflections', 2], [4, 'pictures', 3], [5, 'animals', 4], [6, 'all', 1]]) {
     const clock = { now: 1e12 }, start = session(clock), first = start()
     assert.equal(first.most, Infinity)
     first.opened()

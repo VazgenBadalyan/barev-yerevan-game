@@ -1,7 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three'
 import { angle, centre, cityPoint } from './republicPlan.js'
 import { avenueAngle, avenuePoint } from './northPlan.js'
-import { stage } from './matenadaranPlan.js'
 import { steps as museumStairs } from './sightcentreSteps.js'
 
 const PI = Math.PI
@@ -323,28 +322,6 @@ export function philharmonicCourt() {
   }
   return out
 }
-// The level court below the wall of the Matenadaran: grey slabs with a dark
-// band swinging around the stage, as the photo of 2026 shows it.
-export const courtLawn = [[4.3, 14.08], [4.3, 15.25], [6.85, 17.1], [7.7, 16.9], [8.55, 16.05], [9.2, 15], [9.55, 14.08]]
-export function matenadaranFloor(y) {
-  const out = floor(home, 0), { half, front, rise } = stage
-  out.plate(box4(-17.3, 17.3, 14.03, 28.9), kinds.slabs, { y: y + 0.006, seed: 0.22 })
-  const band = [[-9.6, 18.6], ...arc(0, 18.6, 9.6, PI, 0, 28), [9.6, 18.6]].slice(1, -1)
-  out.sweep(band, [[-0.2, y + 0.028], [0.2, y + 0.028]], { seed: 0.12 })
-  out.plate(box4(-17.2, 17.2, 28.35, 28.75), kinds.basalt, { y: y + 0.028, seed: 0.12 })
-  out.block(0, y, (14.03 + front) / 2, half * 2, rise, front - 14.03, { kind: kinds.slabs, seed: 0.62 })
-  // A pale kerb bends from the corners of the stage back to the wall.
-  const bend = [[7.2, 18.9], [7.75, 18.4], [8.45, 17.5], [9.05, 16.4], [9.45, 15.2], [9.62, 14.1]]
-  for (const s of [-1, 1]) {
-    const line = bend.map(([a, b]) => [s * a, b])
-    out.sweep(s > 0 ? line : [...line].reverse(), [[-0.16, y], [-0.16, y + 0.4], [0.16, y + 0.4], [0.16, y]], { kind: kinds.slabs, seed: 0.95 })
-    // Dark border of the lawn on the stage.
-    const edge = [[4.3, 14.08], [4.3, 15.25], [6.85, 17.1]].map(([a, b]) => [s * a, b])
-    out.sweep(s > 0 ? edge : [...edge].reverse(), [[-0.09, y], [-0.09, y + 0.4], [0.09, y + 0.4], [0.09, y]], { seed: 0.25 })
-  }
-  return out
-}
-
 // ---- Charles Aznavour Square before the Moscow cinema ----------------------
 // From the footway of Abovyan Street to the walls of the cinema and the hotel.
 export const cinemaGround = [
