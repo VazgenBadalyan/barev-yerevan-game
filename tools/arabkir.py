@@ -84,6 +84,15 @@ POINTS = {558534706: ('Գրիբոյեդով փողոց', '1/1', 5, 10284330817)}
 # Retain suffixes. In particular Mamikonyants 49/1 is a different tower.
 KOCHAR='Հրաչյա Քոչար փողոց'
 STREET_CHECKS = {
+    389558415: ('Կոմիտասի պողոտա','27/1',5,
+        'https://www.list.am/item/23739165',
+        'https://www.list.am/en/item/23858372'),
+    56995034: ('Կոմիտասի պողոտա','41/1',5,
+        'https://www.list.am/en/item/24191210',
+        'https://www.list.am/en/item/23795908'),
+    50897612: ('Արամ Խաչատրյանի փողոց','1',9,
+        'https://www.list.am/ru/item/995199288',
+        'https://www.list.am/ru/item/23499072'),
     82669130: (KOCHAR,'14/1',5,
         'https://www.list.am/item/16584255',
         'https://www.list.am/item/995299372'),
@@ -533,9 +542,9 @@ def inputs(rows,parts,points,types):
             raise ValueError(f'Recheck provisional address at {k}')
     for k,(street,number,floors,source,link) in STREET_CHECKS.items():
         r=rows[k]
-        # These three apartment buildings have the generic building=yes
+        # These apartment buildings have the generic building=yes
         # tag. Recheck the exact outline if a future extract changes it.
-        kind='yes' if k in {110777283,140419352,49643679} else 'apartments'
+        kind='yes' if k in {110777283,140419352,49643679,389558415,56995034} else 'apartments'
         if (by_address[street,number]!=[k] or r['kind']!=kind or r['levels'] or r['height']
                 or k in CONFLICTS or k in SCHEDULES or source==link or floors<1):
             raise ValueError(f'Recheck street evidence for {k}')
@@ -847,7 +856,10 @@ def audit(folder,rows,excluded,data,port,check_views):
             notes.append('Komitas 12. Four residential levels above the bank. Two address listings agree on five floors. Original map tag 6. Do not transfer to 12/1.')
         if key in STREET_CHECKS:
             cross_check=reference[4]
-            if key==81647414:notes.append('Mamikonyants 50. A 120 m² fifteenth-floor flat and a 70 m² thirteenth-floor flat both give sixteen storeys. Checked 28 December 2026.')
+            if key==50897612:notes.append('Aram Khachatryan 1. Third and fourth floor apartments of 74 and 80 m² agree on nine storeys. Checked 28 December 2026.')
+            elif key==389558415:notes.append('Komitas 27/1. Apartments of 75 and 54 m² on the third and fourth floors both give five storeys. Checked 28 December 2026.')
+            elif key==56995034:notes.append('Komitas 41/1. First and third floor apartments of 118 and 50 m² both specify five storeys. Checked 28 December 2026.')
+            elif key==81647414:notes.append('Mamikonyants 50. A 120 m² fifteenth-floor flat and a 70 m² thirteenth-floor flat both give sixteen storeys. Checked 28 December 2026.')
             elif key==559850683:notes.append('Gevorg Vardanyan 30. Second-floor apartments with two rooms (60 m²) and three rooms (100 m²) both give six storeys. Checked 28 December 2026.')
             elif key==1002676434:notes.append('Maro Margaryan 9. The 85 m² seventh-floor and 90 m² third-floor apartments both give eight storeys. Checked 28 December 2026.')
             elif key==685199206:notes.append('Manushyan 65. The second-floor and third-floor apartments both give five storeys. Checked 28 December 2026.')
@@ -1037,6 +1049,10 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 At Northern Ray 17 and 18 the [project lender]({RAY_FLOORS}) counts two commercial and 14 residential levels above ground in each tower. The [developer]({RAY_PROJECT}) shows 14 floors in its listing. The [completed pair]({RAY_COUNT}) and the [photograph by Armineaghayan]({RAY_SILHOUETTE}) support 16 above ground. The visible stack includes two base levels, 13 repeating balcony rows and the recessed level under the roof. Keep both existing 16-level models. The exact angle, finishes and unseen sides still need review.
 
 At [Komitas 12]({BANK_ADDRESS}) the Ameriabank address identifies the bank in the [junction photograph by Zyzzzzzy]({BANK_PHOTO}). Four residential floors stand over the shops. The [first listing]({BANK_FLATS[0]}) and [second listing]({BANK_FLATS[1]}) at number 12 both describe five floors. Keep the existing five-storey façade. Preserve the original six-storey tag in the source column. The tower at 12/1 remains disputed.
+
+At [Aram Khachatryan 1]({STREET_CHECKS[50897612][3]}) a third-floor apartment of 74 m² and a [fourth-floor apartment]({STREET_CHECKS[50897612][4]}) of 80 m² both give nine storeys. A [second-floor apartment](https://www.list.am/ru/item/995497153) gives the same count. Number 3 has separate wings and remains open.
+
+On Komitas Avenue the [third-floor flat at 27/1]({STREET_CHECKS[389558415][3]}) and a [fourth-floor flat]({STREET_CHECKS[389558415][4]}) give five storeys. At [41/1]({STREET_CHECKS[56995034][3]}) a first-floor apartment and a [third-floor apartment]({STREET_CHECKS[56995034][4]}) also give five. Each suffix has its own mapped outline.
 
 At [Avet Avetisyan 4]({STREET_CHECKS[140419352][3]}), a second-floor flat and a [fourth-floor flat]({STREET_CHECKS[140419352][4]}) give five storeys. At [Gyulbenkyan 40]({STREET_CHECKS[49643679][3]}) the first and [fifth floors]({STREET_CHECKS[49643679][4]}) agree on five. The [fourth-floor record](https://www.list.am/item/995298910) agrees too. A [detached house](https://www.list.am/ru/item/23874293) listed at the same address on a 296 m² lot cannot match this apartment building’s 911 m² footprint.
 
