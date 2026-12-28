@@ -11,6 +11,7 @@ import { carTable, carSurface, carShade, carBeam, markOf, rowLength } from './ca
 import { plateFor } from './carMix.js'
 import { evening } from './squareShow.js'
 import { measures } from './carTypes.js'
+import { packed } from './dents.js'
 
 export const most = phone ? 180 : 420
 // Up to where the full body and the middle one are drawn, for the usual view.
@@ -207,6 +208,27 @@ export class CarStand {
     this.size = measures(body)
     this.traits = [seed, dust, bodies[body].high]
     this.marks = [plate, foil, wear, markOf(marks)]
+    // See dents.js. The outline is only made for a car that was hit.
+    this.dents = this.outline = null
+  }
+  // The corners of its plain shape, to find out where its metal ends.
+  points() {
+    const id = shapeOf(this.body, 2),
+      { vertexStart, vertexCount } = batch.getGeometryRangeAt(id),
+      { array } = batch.geometry.attributes.position
+    if (array.length) return array.slice(vertexStart * 3, (vertexStart + vertexCount) * 3)
+    // A phone has let the shapes go, see letShapesGo(). Its size is still known.
+    const { min, max } = batch.getBoundingBoxAt(id, box),
+      list = []
+    for (let i = 0; i <= 8; i++)
+      for (let j = 0; j <= 20; j++) {
+        const x = min.x + ((max.x - min.x) * i) / 8,
+          z = min.z + ((max.z - min.z) * j) / 20
+        // Its corners are round.
+        const out = i % 8 || j % 20 ? 1 : 0.9
+        list.push(x * out, 0.6, z * out)
+      }
+    return new Float32Array(list)
   }
 }
 const all = new Set()
@@ -396,7 +418,8 @@ function write(id, s) {
   a[k++] = s.marks[0]
   a[k++] = s.marks[1]
   a[k++] = s.marks[2]
-  a[k] = s.marks[3] + 2048 * (s.open ? 3 : s.beacon)
+  a[k++] = s.marks[3] + 2048 * (s.open ? 3 : s.beacon) + 8192 * (s.dents?.length ?? 0)
+  for (const d of s.dents ?? []) for (const x of packed(d)) a[k++] = x
 }
 // For tests and for the measuring of costs.
 export const fleetState = () => ({ corners: batch?._nextVertexStart, faces: batch?._nextIndexStart, stands: all.size, shown: shown.size, shapes: shapes.size, waiting: waiting.length, syncs: marks, spare: spare.length, all })

@@ -7,18 +7,20 @@ import { dots } from './dots.js'
 import { inkSheet, skinSheet } from './carSkins.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
+import { foldInShader, kept } from './dents.js'
 
-export const rowLength = 6
-// The table: one line of six cells for each car.
+export const rowLength = 6 + kept
+// The table: one line of ten cells for each car.
 //  0 turn of the wheels, steering, pitch, roll
 //  1 lights, brake, left and right indicator
 //  2 front axle, rear axle, wheel radius, half of the track
 //  3 travel of the four springs, or for a trolleybus where its poles end (and a 9)
 //  4 blur of quick wheels, dust, a number of its own, height
 //  5 number plate, foil on the glass, wear of the paint, and what markOf() packs
+//  6 to 9 what other things did to its metal, see dents.js
 // Finish and foil of the body (carSkins.js), one panel in another colour, a dent, and
 // which half of the beacon is lit.
-export const markOf = ({ skin = 0, odd = 0, tone = 0, dent = 0 } = {}, beacon = 0) => skin + 16 * odd + 256 * tone + 1024 * (dent ? 1 : 0) + 2048 * beacon
+export const markOf = ({ skin = 0, odd = 0, tone = 0, dent = 0 } = {}, beacon = 0, dents = 0) => skin + 16 * odd + 256 * tone + 1024 * (dent ? 1 : 0) + 2048 * beacon + 8192 * dents
 export function carTable(most) {
   const table = new T.DataTexture(new Float32Array(rowLength * most * 4), rowLength, most, T.RGBAFormat, T.FloatType)
   table.needsUpdate = true
@@ -38,7 +40,8 @@ export function carSurface(table) {
       `attribute vec4 tint, part;
        uniform highp sampler2D carTable;
        varying vec2 carUV, carWrap; varying vec3 carAt, carUp, carTone, carRay;
-       flat varying vec4 carNow, carOwn, carMark, carIs;\n` +
+       varying float carBent;
+       flat varying vec4 carNow, carOwn, carMark, carIs;\n${foldInShader}\n` +
       s.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
@@ -58,6 +61,10 @@ export function carSurface(table) {
            if(carWheel>0&&carWheel<5){
              // Roll about the hub, then steer about the leg of the spring.
              vec2 hub=vec2(car2.z,carWheel<3?car2.x:car2.y);
+             vec3 hubAt=vec3(sign(position.x)*car2.w,hub), hubNow=hubAt;
+             carBent=0.;
+             float skip=0.;
+             for(int i=0;i<int(carMark.w+.5)/8192;i++)hubNow=carFold(hubNow,texelFetch(carTable,ivec2(6+i,carLine),0),skip);
              float c=cos(car0.x), s=sin(car0.x);
              mat2 roll=mat2(c,s,-s,c);
              carPos.yz=hub+roll*(carPos.yz-hub);
@@ -71,11 +78,27 @@ export function carSurface(table) {
              }
              // For a trolleybus these cells belong to the poles.
              if(car3.z<9.)carPos.y+=car3[carWheel-1];
+             // A hard blow moves it with what holds it.
+             carPos.xz+=(hubNow-hubAt).xz;
            }else{
              if(carWheel==9){
                // The poles of a trolleybus follow the wires.
                float k=clamp((-.5-carPos.z)/5.3,0.,1.1);
                carPos.xy+=car3.xy*k;
+             }
+             int dents=int(carMark.w+.5)/8192;
+             carBent=0.;
+             if(dents>0){
+               // Two more points beside this one tell how the metal has turned.
+               vec3 across=normalize(cross(objectNormal,abs(objectNormal.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), along=cross(objectNormal,across);
+               vec3 a=carPos+across*.03, b=carPos+along*.03;
+               float skip=0.;
+               for(int i=0;i<dents;i++){
+                 vec4 d=texelFetch(carTable,ivec2(6+i,carLine),0);
+                 carPos=carFold(carPos,d,carBent); a=carFold(a,d,skip); b=carFold(b,d,skip);
+               }
+               vec3 turned=cross(a-carPos,b-carPos);
+               if(carBent>0.&&dot(turned,turned)>1e-12)objectNormal=normalize(turned);
              }
              carPos+=vec3(-carPos.y*car0.w,carPos.x*car0.w-carPos.z*car0.z,carPos.y*car0.z);
            }
@@ -92,6 +115,7 @@ export function carSurface(table) {
     s.fragmentShader =
       `uniform sampler2D carInk, carSkin; uniform float carNight, carWinter;
        varying vec2 carUV, carWrap; varying vec3 carAt, carUp, carTone, carRay;
+       varying float carBent;
        flat varying vec4 carNow, carOwn, carMark, carIs;
        float carRough, carMetal, carGloss, carFilm; vec3 carGlow;
        int carBits(int from,int size){ return (int(carMark.w+.5)/from)%size; }
@@ -448,6 +472,12 @@ export function carSurface(table) {
             tone=mix(tone,vec3(.74,.80,.88),snow);
             carGloss*=1.-snow;
             carRough=mix(carRough,.8,min(1.,carFilm*1.25+snow));
+            if(carBent>.02&&kind==1){
+              // Lacquer comes off where the metal is folded most.
+              float off=smoothstep(.86,.94,carBent*.38+.62*carCloud(carAt*vec3(9.,31.,9.)+own*7.));
+              tone=mix(tone*(1.-.18*carBent),mix(vec3(.10),vec3(.26),step(.5,cloud)),off);
+              carGloss*=1.-.55*carBent-.3*off; carRough=mix(carRough,.62,carBent);
+            }else if(carBent>.35&&(kind==2)){ carGloss*=.5; carRough=.5; }
             diffuseColor.rgb=tone;
           }`,
         )
@@ -461,6 +491,13 @@ export function carSurface(table) {
             float s=carOwn.z>.5?1.:-1.;
             vec3 a=(carAt-vec3(.86*s,.58,mix(-1.3,1.25,fract(carOwn.z*7.7))))*vec3(1.6,5.2,3.4), b=(carAt-vec3(-.80*s,.70,-1.75))*vec3(1.4,4.6,4.);
             float h=-.030*exp(-dot(a,a))-.022*exp(-dot(b,b));
+            vec3 X=dFdx(-vViewPosition), Y=dFdy(-vViewPosition), R1=cross(Y,normal), R2=cross(normal,X);
+            float D=dot(X,R1);
+            normal=normalize(abs(D)*normal-sign(D)*(dFdx(h)*R1+dFdy(h)*R2));
+          }
+          if(carBent>.02&&length(vViewPosition)<40.){
+            // Creases that are finer than the corners of the shape.
+            float h=carBent*(.042*carCloud(carAt*vec3(7.,9.,7.)+carOwn.z*9.)+.010*carCloud(carAt*23.));
             vec3 X=dFdx(-vViewPosition), Y=dFdy(-vViewPosition), R1=cross(Y,normal), R2=cross(normal,X);
             float D=dot(X,R1);
             normal=normalize(abs(D)*normal-sign(D)*(dFdx(h)*R1+dFdy(h)*R2));

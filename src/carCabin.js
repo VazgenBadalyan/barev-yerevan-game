@@ -10,6 +10,7 @@ import { Batch, cabin as seats, looks } from './carParts.js'
 import { kinds } from './carShapes.js'
 import { clearGlass, finish } from './carFinish.js'
 import { nivaWheel } from './niva.js'
+import { lineWith } from './dents.js'
 
 // In the Niva the windscreen stands this far ahead, and its roof and window sill are this
 // high. The seated figure fits there, so every other car is measured against it.
@@ -166,10 +167,11 @@ export function carCabin(name, models, foil = 0) {
   }
   const shaded = rest.clone()
   for (let i = 0; i < shaded.attributes.color.count; i++) shaded.attributes.color.setW(i, covered(foil))
-  add('Car lining', walls, lining)
+  const inside = add('Car lining', walls, lining)
   add('Car seats', room, upholstery)
   add('Car windscreen', front, clearGlass()).renderOrder = 1
-  add('Car windows', shaded, clearGlass()).renderOrder = 1
+  const panes = add('Car windows', shaded, clearGlass())
+  panes.renderOrder = 1
   // The seated figure is posed for the wheel of the Niva, so its place moves instead.
   const place = new T.Group()
   place.name = 'Driver seat'
@@ -184,12 +186,18 @@ export function carCabin(name, models, foil = 0) {
       who = driver
       root.visible = !!driver
     },
+    // What happened to the outside is seen from inside too.
+    bend(dents) {
+      lineWith(inside, walls, dents)
+      lineWith(panes, shaded, dents)
+    },
     // Nothing of it comes later, unlike the careful Niva.
     careful() {},
     // Another car stands here now. The shapes are kept, only the tinted copy goes.
     gone() {
       this.sit(null)
       root.removeFromParent()
+      this.bend(null)
       shaded.dispose()
     },
   }

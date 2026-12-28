@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { straighten } from './dents.js'
 
 // How much a car has taken: 0 is new, at 1 the engine is dead. It is not shown
 // anywhere. You notice it from the smoke, then a stutter, then nothing.
@@ -15,6 +16,7 @@ export function harm(car, speed, most = 1) {
 export function mend(car) {
   car.harm = 0
   car.body?.crushed.fill(0)
+  straighten(car)
 }
 export const dead = (car) => (car.harm ?? 0) >= 1
 // What is left of the pedal. The brakes always work.

@@ -28,6 +28,7 @@ import { debris, limits } from './debris.js'
 import { hit as breaks, lying, moving, update as updateBroken, world as broken } from './breaking.js'
 import { knockPerson, react, shoved, sparks, weight } from './knocked.js'
 import { overlapOf } from './trafficFlow.js'
+import { dent } from './dents.js'
 
 const lawn = (x, z) =>
   Math.abs(x) < 6.5 && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
@@ -250,6 +251,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     b.pitchRate += clamp(lost.hard * 0.06, 0, 0.4) * Math.sign(s)
     skidOn(b, lost.hard)
     harm(car, lost.hard)
+    const l = Math.hypot(lost.x, lost.z) || 1
+    crush(car, clamp(lost.hard * 0.045, 0, 0.25), lost.x / l, lost.z / l, lost.px, lost.pz, 0.45)
     shake = Math.max(shake, clamp(lost.hard * 0.028, 0, 0.13))
   }
   function knockProp(o, dir, force) {
@@ -342,7 +345,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       if (wall) {
         own.rx = dir.x * s - wall.x * 0.9
         own.rz = dir.z * s - wall.z * 0.9
-        strike(own, still, wall.x, wall.z)
+        crush(car, deepOf(strike(own, still, wall.x, wall.z)), wall.x, wall.z, X - wall.x * 0.9, Z - wall.z * 0.9)
         danger = true
       } else if (!onMap(X, Z, 0.9) || obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, ground(X, Z, p.y)))) {
         own.x *= -0.18
@@ -678,6 +681,20 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     }
   }
 
+  // How deep a hit at this speed goes into the metal, in metres.
+  const deepOf = (closing) => clamp((closing - 3) * 0.031, 0, 0.5)
+  // The metal keeps what it took. (nx, nz) points out of the thing into the car, a is where
+  // the car points, as the rotation of its picture.
+  function crush(v, deep, nx, nz, x, z, wide = 0, a = v.group.rotation.y) {
+    if (deep < 0.015) return
+    const c = Math.cos(a), s = Math.sin(a), dx = x - v.pos.x, dz = z - v.pos.z
+    const X = -(nx * c - nz * s), Z = -(nx * s + nz * c)
+    const lost = dent(v, { x: X, z: Z, deep, wide, at: (dx * c - dz * s) * Z - (dx * s + dz * c) * X })
+    // A shorter nose meets the next wall later.
+    const end = Z > 0.7 ? 0 : Z < -0.7 ? 1 : -1, { crushed } = v.body
+    if (lost && end >= 0) crushed[end] = Math.min(0.5, crushed[end] + lost)
+  }
+
   // Everything the car runs into in this moment pushes back where it touches. That is what
   // turns the nose along a wall, and swings a car around that is hit at a corner.
   function push(car, velocity, { x, z, dir, before }, walls, beside) {
@@ -708,6 +725,10 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       if (!closing) continue
       // A bus hardly notices.
       if (!v.bus) shove(v, V(other.x, 0, other.z), -other.w)
+      // The two share the damage.
+      const deep = deepOf(closing) * 0.65
+      crush(car, deep, nx, nz, place.x, place.z, 0.8, PI - Math.atan2(dir.x, -dir.z))
+      crush(v, deep, -nx, -nz, place.x, place.z, 0.8)
       // Whoever was hit can still drive away.
       if (cooldown <= 0 && !v.hidden) harm(v, closing, 0.9)
       hit(closing, V(place.x, car.pos.y + 0.59, place.z), Math.sign(own.rx * dir.x + own.rz * dir.z))
@@ -719,6 +740,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         own.rz = dir.z * s - n.z * radius
         const closing = strike(own, { light: 0, x: 0, z: 0, w: 0, rx: 0, rz: 0 }, n.x, n.z, 0.45, post ? recoil : undefined)
         if (post) stallOn(b, closing)
+        // A trunk or a post leaves a narrow dent.
+        crush(car, deepOf(closing), n.x, n.z, x + dir.x * s - n.x * radius, z + dir.z * s - n.z * radius, post ? 0.45 : 0, PI - Math.atan2(dir.x, -dir.z))
         if (closing) hit(closing, V(x + dir.x * s - n.x * 0.8, y + 0.59, z + dir.z * s - n.z * 0.8), Math.sign(s))
       }
     if (!touched) return false

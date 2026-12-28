@@ -127,6 +127,7 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
       if (stand.open) {
         // It nods and leans with the body, and is gone when the camera stands in the car.
         cabin.careful()
+        if (cabin.blows !== stand.blows) (cabin.blows = stand.blows), cabin.bend?.(stand.dents)
         cabin.root.rotation.set(stand.pitch, 0, stand.roll)
         cabin.root.visible = stand.id >= 0
       }

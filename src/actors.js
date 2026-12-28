@@ -72,6 +72,7 @@ import { iceLevel } from './winterPlan.js'
 import { chassis } from './dynamics.js'
 import { rideOf } from './rides.js'
 import * as T from 'three'
+import { unwear, wear } from './dents.js'
 import { paint, models, camera, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -853,6 +854,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     rigs.add(() => {
       if (coming || (group.visible && detail.parent === obj)) return false
       detail.removeFromParent()
+      unwear(detail)
       for (const m of privateMaterials) {
         m.dispose()
         for (const bulbs of [headlamps, brake]) {
@@ -923,6 +925,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       // Detach hidden hierarchies so Three doesn't walk their matrices.
       obj.clear().add(next)
       if(marked)obj.add(marked)
+      // Repaired cars and damaged ones both catch up when they are drawn again.
+      this.dents ? wear(next, this.dents) : unwear(next)
       this.lights(lit, this.braking)
     },
     // Resolves once the close view is on the car, or at once while its model is still on

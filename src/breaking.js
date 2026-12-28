@@ -178,6 +178,8 @@ export function hit(X, Z, r, y, s, nose, velocity, mass, twist = 2) {
     const rx = nose.x * s + ox,
       rz = nose.z * s + oz
     lost.w = (rz * nx - rx * nz) * (hard / twist) + (any ? lost.w : 0)
+    // Where the hardest of them touched the car, for its dent.
+    if (!any || hard > lost.hard) (lost.px = X + ox), (lost.pz = Z + oz)
     lost.hard = max(hard, any ? lost.hard : 0)
     any = true
     fall(e, nx, nz, after, X + ox, Z + oz, { x: -nose.z * sign(-beside), z: nose.x * sign(-beside), much: min(1, abs(beside) / 0.93) })
