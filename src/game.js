@@ -2,6 +2,7 @@ import { pinkOne } from './pinkCar.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
+import { repairCard } from './repairCard.js'
 import { toBeSeen } from './seeThrough.js'
 import { alsoOffer } from './mapSearch.js'
 import { veil } from './veil.js'
@@ -619,8 +620,14 @@ export function game(world, home) {
       if (!driving && poolside(p)) splashResult(pond.splash(i, t))
     },
     (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
-    (person) => replies.say(person, { hy: 'Կամա՛ց, ջան', en: 'Easy, dear!', mood: 'mad' }),
+    {
+      near: (person) => replies.say(person, { hy: 'Կամա՛ց, ջան', en: 'Easy, dear!', mood: 'mad' }),
+      fell: (what) => !onDuty() && repairs.fell(what),
+    },
   )
+  // What a wild drive would cost the city. Missions have their own cards.
+  const onDuty = () => !free || photo || trip.active || festival.active || cake.active || valet.active || toys.active || !!arcade.type
+  const repairs = repairCard(el('hud'))
   // Skating: how far along the stroke he is and how much of it shows.
   let gliding = false,
     glide = 0,
@@ -4896,6 +4903,7 @@ export function game(world, home) {
     else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
     wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || !!arcade.type)
     home.capture(renderer.domElement)
+    repairs.tick(dt, renderer.domElement, { driving, speed: driving ? hSpeed.length() : velocity.length(), busy: onDuty() })
     if (!rest.resting) prep.step(camera, p)
   }
   if (import.meta.env.DEV)

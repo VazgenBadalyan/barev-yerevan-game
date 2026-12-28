@@ -2735,6 +2735,34 @@
    }
   },
   {
+   "name": "Repair bill",
+   "read": false,
+   "lines": {
+    "Repair bill": "Счёт за ремонт",
+    "Total": "Итого",
+    "The city forgives you.": "Город тебя прощает.",
+    "Priceless": "Бесценно",
+    "Apricot tree": "Абрикосовое дерево",
+    "Street lamp": "Фонарь",
+    "Traffic light": "Светофор",
+    "Road sign": "Дорожный знак",
+    "Bench": "Скамейка",
+    "Litter bin": "Урна",
+    "Waste container": "Мусорный бак",
+    "Flower pot": "Вазон",
+    "Electric scooter": "Электросамокат",
+    "Bicycle rack": "Велопарковка",
+    "Parasol": "Зонт",
+    "Bollard": "Столбик",
+    "Chain post": "Столбик с цепью",
+    "Café furniture": "Мебель кафе",
+    "Tree": "Дерево",
+    "Other things": "Прочее",
+    "Close": "Закрыть",
+    "Easy, dear!": "Полегче, джан!"
+   }
+  },
+  {
    "name": "Streets",
    "read": false,
    "lines": {

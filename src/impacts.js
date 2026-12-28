@@ -99,7 +99,7 @@ export function pushedInto(car, cars, x, z, turn) {
   })
 }
 
-export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, onNear = () => {}) {
+export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, { near = () => {}, fell: broke = () => {} } = {}) {
   const cars = garage.concat(fleet.map((v) => v.car))
   const props = new Set()
   const { effect, spark, tick: tickSparks } = sparks(scene)
@@ -168,6 +168,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       // Torn off, the top of a lamp comes down where the lamp stood.
       if (rule.tall && rule.mass > 50) makeWay(q, way, hinge ? 1 : 4, rule.size[1])
       impacts++
+      broke(rule.what)
     },
     // The trunk or the pole hits the ground.
     landed({ q, rule }) {
@@ -201,7 +202,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       actor.dodge = { x: nz * side, z: -nx * side, left: (2.4 - Math.abs(beside)) / 3.4 }
       if (performance.now() - said < 9000) continue
       said = performance.now()
-      onNear(actor)
+      near(actor)
     }
   }
   function stepAside(actor, dt) {

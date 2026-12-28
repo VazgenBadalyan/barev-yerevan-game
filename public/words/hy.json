@@ -2737,6 +2737,34 @@
    }
   },
   {
+   "name": "Repair bill",
+   "read": false,
+   "lines": {
+    "Repair bill": "Վերանորոգման հաշիվ",
+    "Total": "Ընդամենը",
+    "The city forgives you.": "Քաղաքը ներում է քեզ։",
+    "Priceless": "Անգին",
+    "Apricot tree": "Ծիրանենի",
+    "Street lamp": "Լապտերասյուն",
+    "Traffic light": "Լուսացույց",
+    "Road sign": "Ճանապարհային նշան",
+    "Bench": "Նստարան",
+    "Litter bin": "Աղբաման",
+    "Waste container": "Աղբարկղ",
+    "Flower pot": "Ծաղկաման",
+    "Electric scooter": "Էլեկտրական սքութեր",
+    "Bicycle rack": "Հեծանիվների կայանատեղ",
+    "Parasol": "Հովանոց",
+    "Bollard": "Արգելասյունիկ",
+    "Chain post": "Շղթայի սյունիկ",
+    "Café furniture": "Սրճարանի կահույք",
+    "Tree": "Ծառ",
+    "Other things": "Այլ բաներ",
+    "Close": "Փակել",
+    "Easy, dear!": "Կամա՛ց, ջան"
+   }
+  },
+  {
    "name": "Notes on well-known places",
    "read": false,
    "lines": {
