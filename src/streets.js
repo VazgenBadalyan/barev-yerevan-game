@@ -1104,6 +1104,12 @@ export function makeNetwork(data, room = roadRoom) {
         !b.courts?.some((c) => insidePolygon(c.pts, x, z)),
     )
   }
+  // Every box and low wall that was put in by hand, once. See tools/wall-heights.js.
+  function placed() {
+    const all = new Map()
+    for (const list of buildings.values) for (const b of list ?? []) if (b.site) all.set(b.site, b)
+    return [...all.values()]
+  }
   // The top of the box or low wall under these feet, for whoever climbed or jumped onto it.
   function topAt(x, z, y) {
     let top = -Infinity
@@ -1244,6 +1250,7 @@ export function makeNetwork(data, room = roadRoom) {
     nearest,
     contact,
     topAt,
+    placed,
     claim,
     rayDistance,
     route,
