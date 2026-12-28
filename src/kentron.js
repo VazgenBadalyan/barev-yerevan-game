@@ -2005,7 +2005,7 @@ export async function centreWorld(pace) {
       setCentreBuilder(null)
     }).catch(error=>{making=null;throw error}))
   }
-  const base = farGround(),
+  const updateGround = farGround(),
     farHouses = farCity()
   return (p, t) => {
     const began = performance.now()
@@ -2024,7 +2024,7 @@ export async function centreWorld(pace) {
     if (nearbySquare) details(t)
     const active = inCentre(p.x)
     halos.visible = active
-    base.visible = active
+    updateGround(p, active)
     // Phones see that far only from the terraces above the city.
     const wideView = active && camera.far > 900
     farHouses.update(p, wideView)

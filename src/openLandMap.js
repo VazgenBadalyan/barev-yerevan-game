@@ -104,3 +104,19 @@ export function landUse(net, x, z) {
   return out
 }
 export const landPixels = (net) => net.cues?.land ?? (landUse(net, 0, 0), maps.get(net.blocks))
+
+// The terrain upload is RGBA, but its alpha is constant. Compress the three
+// independent planes separately in one file. The renderer and the CPU see
+// the same four bytes per texel as on the unpartitioned map.
+export function unpackLand(bytes) {
+  const n = landFrame.width * landFrame.height
+  if (bytes.length !== 3 * n) throw Error('Invalid land survey')
+  const data = new Uint8Array(4 * n)
+  for (let i = 0; i < n; i++) {
+    data[4*i] = bytes[i]
+    data[4*i+1] = bytes[n+i]
+    data[4*i+2] = bytes[2*n+i]
+    data[4*i+3] = 255
+  }
+  return data
+}

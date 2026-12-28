@@ -1,6 +1,9 @@
 import { decodeVista, packedMap } from './vistaData.js'
 import * as T from 'three'
-import { scene, std, phone, wide, smoothGraphics } from './engine.js'
+import { vistaLens } from './vistaRange.js'
+import { groundStream } from './groundStream.js'
+import { groundFrame as plot, groundColumns, groundRows } from './groundPages.js'
+import { scene, camera, renderer, std, phone, wide, smoothGraphics } from './engine.js'
 import { streets, east, south, size } from './streets.js'
 import { elevation } from './elevation.js'
 import { evening } from './squareShow.js'
@@ -158,9 +161,11 @@ export function farCity() {
   group.name = 'Far city'
   scene.add(group)
   const sectors = new Map()
-  for (const [i,j] of streets.cues.views) {
+  const lens = vistaLens()
+  for (const [i,j,x0,y0,z0,x1,y1,z1] of streets.cues.views) {
     const key = i+'_'+j
-    sectors.set(key, { key, x:(i+.5)*span, z:(j+.5)*span })
+    const bounds = new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1))
+    sectors.set(key, { key, bounds, x:(i+.5)*span, z:(j+.5)*span })
   }
   function stand(s, a) {
     const { base, steps } = a
@@ -283,12 +288,15 @@ export function farCity() {
           if (d > far+180) retire(s)
           else {
             if (s.built) show(s,p,far)
-            if (d < far) nearby.push(s)
+            if (d < far) {
+              s.distance = d
+              nearby.push(s)
+            }
           }
         }
-        nearby.sort((a,b)=>near(p,a)-near(p,b))
+        nearby.sort((a,b)=>a.distance-b.distance)
       }
-      let waiting = pending
+      let waiting = pending, looking = false
       for (const s of nearby) {
         if (s.built || s.request || now < s.retry) continue
         if (s.ready) {
@@ -298,7 +306,12 @@ export function farCity() {
           }
           build(s)
           show(s,p,far)
-        } else if (waiting < (phone ? 2 : 4)) {
+        } else if (waiting < (phone ? 2 : 3)) {
+          if (!looking) {
+            lens.look(camera, wide?.light)
+            looking = true
+          }
+          if (!lens.wanted(s.bounds, s.distance)) continue
           request(s)
           waiting++
         }
@@ -311,15 +324,6 @@ export function farCity() {
 
 // Streets, water and the shade of the houses in one picture from above, five
 // metres for each dot. Red, green and blue are painted on top of each other.
-const plot = { x: east - 4740, z: south - 1310 - 5580, w: 9480, d: 11160 }
-function cityPlan() {
-  const path = 'map/city/ground'+(phone ? '-small' : '')+'.webp'
-  const map = new T.TextureLoader().load(window.bundleFiles?.[path] || './'+path)
-  map.flipY = false
-  map.colorSpace = T.NoColorSpace
-  map.anisotropy = phone ? 2 : 8
-  return map
-}
 export function farGround() {
   const plane = new T.PlaneGeometry(plot.w, plot.d, 288, 297).translate(0, south - plot.z - plot.d / 2, 0)
   const at = plane.attributes.position,
@@ -342,19 +346,37 @@ export function farGround() {
       if (i && j < down) between(n, n + across)
     }
   for (let n = 0; n < at.count; n++) at.setZ(n, at.getZ(n) - drop[n])
-  const base = new T.Group(),
-    material = std(0xffffff, { roughness: 0.95 })
-  material.name = 'Far ground'
+  const base = new T.Group()
   base.position.set(east, -0.08, south)
   base.rotation.x = -Math.PI / 2
-  const plan = cityPlan()
+  const stream = groundStream(renderer, camera, phone, groundMaterial)
+  for (const [id, tile] of terrainTiles(plane, across / groundColumns, down / groundRows).entries()) {
+    const mesh = new T.Mesh(tile, stream.coarse)
+    stream.attach(mesh, id)
+    mesh.raycast = () => {}
+    mesh.userData.distant = true
+    // After everything close by: what that covers costs nothing.
+    mesh.renderOrder = 6
+    base.add(mesh)
+  }
+  scene.add(base)
+  return (p, active) => {
+    base.visible = active
+    stream.update(p, active)
+  }
+}
+
+function groundMaterial(plan, overview, uv) {
+  const material = std(0xffffff, { roughness: 0.95 })
+  material.name = 'Far ground'
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { winter, dusk: evening, standing: hidden, cityPlan: { value: plan } })
+    Object.assign(s.uniforms, { winter, dusk: evening, standing: hidden, cityPlan: { value: plan },
+      cityOverview: { value: overview }, patchUv: { value: new T.Vector4(...uv) } })
     bindCover(s, east, south)
     s.vertexShader = 'varying vec3 groundAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n groundAt=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
       coverGLSL + hillGLSL + waterGLSL + openGroundGLSL +
-      `uniform float winter, dusk; uniform sampler2D standing, cityPlan; varying vec3 groundAt;\n` +
+      `uniform float winter, dusk; uniform sampler2D standing, cityPlan, cityOverview; uniform vec4 patchUv; varying vec3 groundAt;\n` +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -366,7 +388,7 @@ export function farGround() {
         vec4 wide=texture2D(groundNoise,gp*.043), calm=texture2D(groundNoise,gp*.0061);
         vec3 looks=normalize(inverseTransformDirection(normalize(vNormal),viewMatrix));
         vec3 wild=wildGround(gp,groundAt.y,looks,ndvi,wide,calm,pixel,rock);
-        vec4 plan=texture2D(cityPlan,sheet), around=textureLod(cityPlan,sheet,5.);
+        vec4 plan=texture2D(cityPlan,sheet*patchUv.xy+patchUv.zw), around=textureLod(cityOverview,sheet,2.);
         // Among houses the open ground is dust, asphalt and gardens.
         float town=smoothstep(.10,.34,around.r+around.b)*(1.-rock);
         // The same land as in the detailed tiles.
@@ -389,14 +411,5 @@ export function farGround() {
         )
     shineWater(s)
   }
-  for (const tile of terrainTiles(plane, 48, 54)) {
-    const mesh = new T.Mesh(tile, material)
-    mesh.raycast = () => {}
-    mesh.userData.distant = true
-    // After everything close by: what that covers costs nothing.
-    mesh.renderOrder = 6
-    base.add(mesh)
-  }
-  scene.add(base)
-  return base
+  return material
 }

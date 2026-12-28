@@ -15,6 +15,7 @@ export async function measureCity(page, options) {
     }
     game.on('pageerror', e => problem((e.stack ?? e.message).slice(0,600)))
     game.on('console', msg => {
+      if (/Far ground page|Far city sector/.test(msg.text())) problem(msg.text().slice(0,240))
       if (msg.type() === 'error' && /Living street|THREE.WebGLProgram/.test(msg.text())) problem(msg.text().slice(0,500))
     })
     game.on('response', r => {
@@ -44,6 +45,14 @@ export async function measureCity(page, options) {
         await route.fulfill({ response, body: edited })
       })
     }
+    if (options.transfer) await game.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        if (!document.getElementById('loading')?.hidden) return
+        window.controlTime = performance.now()
+        observer.disconnect()
+      })
+      observer.observe(document, {subtree:true, attributes:true, attributeFilter:['hidden']})
+    })
     await game.goto(url, {waitUntil:'domcontentloaded', timeout:60000})
     await game.waitForFunction(() => document.querySelector('#loading')?.hidden && document.querySelector('#game')?.width > 300, undefined, {timeout:90000})
     const record = async (retention=false) => game.evaluate(retention => {
@@ -55,7 +64,7 @@ export async function measureCity(page, options) {
       const scene = t?.player.group.parent
       // Scene-owned storage estimate, separate from browser RSS. Count an
       // interleaved/instanced array or shared texture source only once.
-      let geometry=0,textures=0
+      let geometry=0,textures=0,farGround=0
       const seen=new Set()
       function attribute(a) {
         const array=a?.array??a?.data?.array
@@ -84,6 +93,16 @@ export async function measureCity(page, options) {
           seen.add(m)
           Object.values(m).forEach(texture)
           for(const u of Object.values(m.uniforms??{})) texture(u?.value)
+          // onBeforeCompile adds samplers to the compiled program, not the
+          // material. Count the old full ground and the new pages alike.
+          const props=t.renderer.properties
+          if(m.name==='Far ground' && props.has(m)) {
+            const uniforms=props.get(m).uniforms
+            const before=textures
+            texture(uniforms?.cityPlan?.value)
+            texture(uniforms?.cityOverview?.value)
+            farGround+=textures-before
+          }
         }
       })
       // Retention samples keep counts only. Holding references here would
@@ -114,7 +133,7 @@ export async function measureCity(page, options) {
         position:t?.state().position,
         blocks:t?.streets?.blocks?.length, roads:t?.streets?.edges?.length,
         squares:t?.streets?.activeSquares,
-        stream:t?.streamStats?.(),gpuBytes:t&&{geometry,textures:Math.round(textures)},
+        stream:t?.streamStats?.(),gpuBytes:t&&{geometry,textures:Math.round(textures),farGround:Math.round(farGround)},
         draw:t&&{...t.renderer.info.render},gpu:t && {...t.renderer.info.memory}, programs:t?.renderer.info.programs.length,
         heap:performance.memory?.usedJSHeapSize, width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       }
@@ -123,8 +142,26 @@ export async function measureCity(page, options) {
     const wait = n => game.evaluate(async n => {
       while (n-- > 0) await new Promise(requestAnimationFrame)
     }, n)
-    await wait(phone ? 60 : 120)
+    if (options.transfer) await game.waitForTimeout(4500)
+    else await wait(phone ? 60 : 120)
     const settled = await record()
+    // Include requests started before control even when they finished later.
+    // The extra observation window counts scenery separately from first use.
+    if (options.transfer) settled.download = await game.evaluate(() => {
+      const time = window.controlTime
+      if (!time) throw Error('Missing time to control')
+      const resources = performance.getEntriesByType('resource')
+      const map = resources.filter(r => new URL(r.name).pathname.startsWith('/map/'))
+      const total = entries => entries.reduce((n, r) => n + r.encodedBodySize, 0)
+      return {
+        control: Math.round(time), observed: Math.round(performance.now()),
+        js: total(resources.filter(r => r.startTime < time && new URL(r.name).pathname.endsWith('.js'))),
+        initial: total(map.filter(r => r.startTime < time)), full: total(map),
+        ground: total(map.filter(r => r.name.includes('/city/ground'))),
+        views: total(map.filter(r => r.name.includes('/city/view'))),
+        times: map.map(r => [Math.round(r.startTime),Math.round(r.responseEnd)]),
+      }
+    })
     if (shot) await game.screenshot({path:shot})
     const trips = []
     if (course) {

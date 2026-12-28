@@ -4,6 +4,8 @@ import { gzipSync } from 'node:zlib'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { city } from '../src/houseFacts/node.mjs'
+import { vistaBounds } from '../src/vistaRange.js'
+import { groundFrame as plot } from '../src/groundPages.js'
 import { sight } from '../src/sightIds.js'
 import { east, south, size } from '../src/streets.js'
 import { elevation } from '../src/elevation.js'
@@ -50,7 +52,6 @@ function plant(streets, i, j) {
 }
 
 const block = 4, span = size * block
-export const plot = { x: east - 4740, z: south - 1310 - 5580, w: 9480, d: 11160 }
 export async function buildVistas(dir) {
   const { streets, character, typeOf } = await city()
   const sectors = new Map()
@@ -99,7 +100,7 @@ export async function buildVistas(dir) {
     const packed=gzipSync(raw,{level:7})
     writeFileSync(resolve(dir,'view'+key+'.bin'),packed)
     bytes+=packed.length
-    index.push([i,j])
+    index.push([i,j,...vistaBounds(x,base,z,position,forest)])
   }
   console.log('Prepared',index.length,'views of the far city,',Math.round(bytes/1024),'KiB')
   return index

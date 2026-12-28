@@ -13,11 +13,14 @@ if (roundTrips!==undefined && (!['repeat','retained'].includes(variant) || !Numb
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
 const course = ['drive','quick'].includes(variant) ? (await import('./district-route.mjs')).districtCourse() : undefined
-const starts = variant === 'komitas' ? ['komitas'] : variant === 'pilot' ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
+// For a packaged web build, use the local play.html URL served with
+// compression. 'transfer' records both first-use and background map bytes.
+const transfer = variant === 'transfer'
+const starts = variant === 'komitas' ? ['komitas'] : variant === 'pilot' || transfer ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
   const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'?148:34, jumps,
-    collect:variant==='retained',
+    transfer, collect:variant==='retained',
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'
   writeFileSync(file,'async page => ('+measureCity.toString()+')(page,'+JSON.stringify(options)+')')
@@ -25,7 +28,7 @@ for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=
   const line=result.split('### Result')[1]?.trim().split('\n')[0]
   if(!line) throw Error(result.slice(0,420))
   const data=JSON.parse(line)
-  if(variant==='pilot'||variant==='komitas') {
+  if(transfer||variant==='pilot'||variant==='komitas') {
     const all=data.settled.maps
     const square=place==='square'
     const foreign=square?'-d13404297':'-d13404218'
@@ -36,7 +39,10 @@ for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=
   }
   if(data.trips.some(t=>t.blocked))data.errors.push('Unprepared road on recorded drive')
   writeFileSync(out+'/'+name+'.json',JSON.stringify(data,null,2)+'\n')
-  console.log(name,data.start.ms,data.settled.heap,data.trips.map(t=>[t.name,t.frames,t.p95]),data.errors)
+  if (transfer) {
+    const {control, js, initial, full, ground, views} = data.settled.download
+    console.log(name,control,js,initial,full,ground,views,data.errors)
+  } else console.log(name,data.start.ms,data.settled.heap,data.trips.map(t=>[t.name,t.frames,t.p95]),data.errors)
   if(data.errors.length || [data.start,data.settled,...data.trips.map(t=>t.end),...data.travel].some(r=>r.lost))
     throw Error('Browser check failed in '+name)
 }

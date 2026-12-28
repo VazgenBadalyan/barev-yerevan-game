@@ -1,3 +1,4 @@
+import { unpackLand } from './openLandMap.js'
 import { packedMap } from './vistaData.js'
 import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
@@ -215,9 +216,9 @@ export async function startCity(phone=false) {
     manifest,request,mapData('routes').then(routeGraph),mapData('city/shared'),
     request.then(plan=>plan.centre?mapData('city/centre'):null),
     request.then(plan=>readPages(plan.files,controller.signal)),
-    packedMap('land',controller.signal),
+    packedMap('land',controller.signal).then(raw=>unpackLand(new Uint8Array(raw))),
   ])
-  cues.land=new Uint8Array(land)
+  cues.land=land
   shared=cues
   central=extra
   const region=prepareRegion(index,files,plan.active,graph,{...shared,...central},spawn)
