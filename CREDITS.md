@@ -249,6 +249,7 @@ The buildings and interiors are original game geometry. Street and landscape ref
 - Inter, Barlow Condensed, Noto Sans Armenian and Yellowtail via Fontsource, SIL Open Font License.
 - The car horns are [honk2](https://freesound.org/people/genel/sounds/178402/) by genel, [120218_01 car horn (2)](https://freesound.org/people/toiletrolltube/sounds/175855/) by toiletrolltube and [car-horn](https://freesound.org/people/krissyeliot/sounds/125520/) by krissyeliot, all released under CC0. They were taken from clips of [ESC-50](https://github.com/karolpiczak/ESC-50), cut and made louder for the game.
 - Web Audio generates footsteps, ambience, impacts and arcade sounds.
+- City sounds (street, birds, water and passing cars) are recordings by Joseph Sardin from [BigSoundBank](https://bigsoundbank.com), numbers 913, 1081, 2986, 2987, 2992, 2996 and 3576, released under CC0. They were cut, looped and softened for the game.
 
 ## Yerevan FM
 

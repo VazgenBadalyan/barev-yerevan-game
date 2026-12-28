@@ -38,7 +38,7 @@ const { interactions } = await alone('impacts.js', {
   carWalls: { carWall: Object.assign(() => null, { standsIn: () => false }) },
   terrain: { ground: () => 0, tyreSurface: (x, z, w) => Object.assign(w, { floor: 0, grade: 0, gradeX: 0 }) },
   dynamics, actors: { dist: (a, b) => a.distanceTo(b) },
-  snowballs: { thrownFX: drawing }, knocked: { sparks: drawing },
+  snowballs: { thrownFX: drawing }, knocked: { sparks: drawing }, squareShow: { evening: { value: 0 } },
   engine: {
     V, PI: Math.PI, obstacles, scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b, r, dt) => b + (a - b) * Math.exp(-r * dt),
     mesh: () => new T.Object3D(), std: nothing, flat: nothing,
@@ -50,7 +50,7 @@ const car = (x, z, yaw = 0, mass = 1680) => {
   group.rotation.y = Math.PI - yaw
   group.position.set(x, 0.008, z)
   const axles = [[0.76, 1.4], [-0.76, 1.4], [0.76, -1.4], [-0.76, -1.4]].map(([x, z]) => ({ x, z, rest: 0, scale: 1 }))
-  return { name: 'sedan', pos: group.position, group, obj: { scale: { y: 1 } }, axles, long: 4.6, wide: 1.8, roof: 1.45, mass, hit: null, body: dynamics.chassis(), update: nothing }
+  return { name: 'sedan', pos: group.position, group, obj: { scale: { y: 1 }, children: [] }, axles, long: 4.6, wide: 1.8, roof: 1.45, mass, hit: null, body: dynamics.chassis(), update: nothing }
 }
 const seen = ({ pos, group: { rotation: { y } }, long, wide }) => ({ x: pos.x, y: 0, z: pos.z, ux: Math.sin(y), uz: Math.cos(y), long, wide })
 function run(own, others, speed, seconds, { throttle = 0, dt = 1 / 60, each } = {}) {

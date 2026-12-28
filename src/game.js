@@ -293,7 +293,10 @@ import {
   carRadio,
   selectTrack,
   selectedTrack,
+  citySoundMode,
+  cycleCitySound,
 } from './sound.js'
+import { cityEars } from './cityEars.js'
 
 import { aniAtGarden, filmByCat, gtAtGarden, gardenCircuit, parliamentWalk } from './cascadeRoute.js'
 
@@ -488,6 +491,7 @@ export function game(world, home) {
     free: (x, z) => !overlaps(x, z) && !postAt(x, z, 0.24, p.y),
     warn: (p, heading) => contacts.comingThrough(p, heading),
   })
+  const ears = cityEars(cars)
   const book = stampBook()
   const records = scoreBook()
   const keepScore = records.record
@@ -1698,7 +1702,7 @@ export function game(world, home) {
           (free ? '' : '<button data-act="free">Free roam</button>') +
           '<button data-act="graphics" title="Auto adjusts resolution and distant detail under load. Smooth reduces shadows and distant detail sooner. Sharp keeps full resolution.">Graphics · ' +
           quality.mode +
-          '</button><button data-act="full">Full screen</button>' +
+          '</button><button data-act="city-sound"></button><button data-act="full">Full screen</button>' +
           (up ? '' : '<button data-act="again">' + (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>')) +
       '</div></article>'
     // A phone keeps the time of day and the sound here, off the main screen.
@@ -1706,6 +1710,7 @@ export function game(world, home) {
       for (const [act, text] of [
         ['time', 'Time · ' + daylight.names[daylight.index]],
         ['sound', 'Sound · ' + (audioOn() ? 'On' : 'Off')],
+        ['city-sound', 'City sounds · ' + citySoundMode()],
       ]) {
         const button = links.querySelector(`[data-act="${act}"]`)
         if (button) button.textContent = text
@@ -1742,6 +1747,10 @@ export function game(world, home) {
           } catch {}
           resize(quality)
           return
+        }
+        if (a === 'city-sound') {
+          cycleCitySound()
+          return labels()
         }
         if (a === 'full') {
           if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {})
@@ -5037,6 +5046,7 @@ export function game(world, home) {
     festival.update(dt, p, heading)
     contacts.jolt()
     messageTick(dt)
+    ears(dt, p, camera, { driving, car, talking: !!speaker || !!listening, inside: !!(roomShot || inside(p) || shopping() || diningCoords(p) || inHall(p) || inLobby(p)) })
     streetCrews.avoidCamera(p,camera)
     const hidden = marketSight(camera.position)
     for (const v of garage) v.group.visible = dist(p, v.pos) < 125 && (v === car || !hidden?.(v.pos, 2.89))

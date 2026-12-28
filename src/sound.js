@@ -1,5 +1,6 @@
 import { dialoguePlayer } from './lavashDialogue.js'
 import { live } from './liveStations.js'
+import { citySound } from './citySound.js'
 // Web Audio mixes the city, player actions, motor and offline radio.
 let actor
 let ctx, master, motor, vol, air, rub, noiseBuf, ambience
@@ -64,6 +65,27 @@ export function wake() {
   if (inCar || atHome || inRestaurant) syncRadio()
   if (hall) venueMusic(hall.id)
 }
+// The city around the player, from recordings: street, passing cars, birds and water.
+// While it sounds, the simple hiss and bird call below keep quiet.
+const cityLevels = { Full: 1, Soft: 0.45, Off: 0 }
+let around, cityMode = 'Full'
+try { if (localStorage.getItem('yerevan.city-sound') in cityLevels) cityMode = localStorage.getItem('yerevan.city-sound') } catch {}
+export const citySoundMode = () => cityMode
+export function cycleCitySound() {
+  const names = Object.keys(cityLevels)
+  cityMode = names[(names.indexOf(cityMode) + 1) % names.length]
+  try { localStorage.setItem('yerevan.city-sound', cityMode) } catch {}
+  return cityMode
+}
+export function cityAround(dt, view) {
+  if (!ctx || !enabled || menuOpen || (!around && cityMode === 'Off')) return
+  around ??= citySound(ctx, master, { small: matchMedia('(pointer: coarse)').matches })
+  around.level = cityLevels[cityMode]
+  // Lower while the radio plays, or a Niva that plays for the whole street.
+  view.music = (inCar && !!(source || stationNow())) || !!street?.number
+  around.update(dt, view)
+}
+const cityPlays = () => !!around?.alive && cityMode !== 'Off'
 function tone(hz, duration, gain, type = 'sine', delay = 0, end = hz) {
   if (!ctx || !enabled) return
   let o = ctx.createOscillator(),
@@ -213,7 +235,9 @@ export function soundscape(dt, speed, driving, wet, grounded, gallery = false, s
   }
   if (!enabled) return
   const t = ctx.currentTime
-  air.gain.setTargetAtTime(0.147 * wet + 0.006, t, 0.19)
+  const city = cityPlays()
+  air.gain.setTargetAtTime(city ? 0 : 0.147 * wet + 0.006, t, 0.19)
+  ambience.gain.setTargetAtTime(city ? 0 : 0.115, t, 0.4)
   rub.gain.setTargetAtTime(driving ? slide * 0.34 : 0, t, 0.06)
   motor.frequency.setTargetAtTime(39 + (speed % 10) * 4.7 + speed * 1.4, t, 0.075)
   vol.gain.setTargetAtTime(driving && engine ? (source ? 0.068 : 0.125) : 0, t, 0.07)
@@ -236,7 +260,7 @@ export function soundscape(dt, speed, driving, wet, grounded, gallery = false, s
     }
   }
   bird -= dt
-  if (!inRestaurant && !gallery && bird < 0) {
+  if (!inRestaurant && !gallery && !city && bird < 0) {
     tone(2060, 0.19, 0.024, 'sine', 0, 3650)
     tone(2830, 0.13, 0.025, 'sine', 0.16, 2150)
     bird = 4 + Math.random() * 8
