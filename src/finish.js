@@ -21,6 +21,18 @@ const cornersGLSL = `
  vec2 middle(vec2 p){ return (floor(p/dot1)+.5)*dot1; }
  vec3 seen(vec2 p){ p=middle(p); return place(p,away(p)); }
  const float N=14.;
+ // One direction of a surface from the places on both sides. If one of them lies on something
+ // else the other one counts. w says how far this can be trusted: not on a thin post.
+ vec4 along(vec3 a,vec3 p,vec3 b,float wide){
+   float i=abs(a.z-p.z), j=abs(b.z-p.z), bent=abs(a.z+b.z-2.*p.z)/(i+j+.05);
+   vec3 one=i<j?p-a:b-p;
+   float lost=smoothstep(.8,.95,bent)*smoothstep(.3,.6,min(i,j)/(max(i,j)+.05));
+   return vec4(mix(one,(b-a)*.5,wide*(1.-smoothstep(.4,.8,bent))),1.-lost);
+ }
+ vec4 facing(vec2 here,vec3 p,vec2 off,float wide){
+   vec4 x=along(seen(here-vec2(off.x,0.)),p,seen(here+vec2(off.x,0.)),wide), y=along(seen(here-vec2(0.,off.y)),p,seen(here+vec2(0.,off.y)),wide);
+   return vec4(normalize(cross(x.xyz,y.xyz)),min(x.w,y.w));
+ }
  void main(){
    vec2 here=middle(at);
    float z=away(here), share=min(z/${far.toFixed(1)},1.);
@@ -29,10 +41,16 @@ const cornersGLSL = `
    vec3 p=place(here,z);
    // Which way the surface looks. Of two neighbours the one that lies on it. Close by
    // they are four centimetres away, or the gap of a car door would count as a wall.
-   vec2 off=dot1*clamp(floor(.04/(z*lens.y*2.*dot1.y)),1.,14.);
-   vec3 l=seen(here-vec2(off.x,0.)), r=seen(here+vec2(off.x,0.)), d=seen(here-vec2(0.,off.y)), u=seen(here+vec2(0.,off.y));
-   vec3 across=abs(l.z-p.z)<abs(r.z-p.z)?p-l:r-p, up=abs(d.z-p.z)<abs(u.z-p.z)?p-d:u-p;
-   vec3 n=normalize(cross(across,up));
+   float dot_=z*lens.y*2.*dot1.y, fine=smoothstep(.005,.024,dot_), rough=0.;
+   vec3 n=facing(here,p,dot1*clamp(floor(.04/dot_),1.,14.),0.).xyz;
+   // Far away a whole step of a stair is a few pixels high. One pixel would see its top and
+   // the next its front, and stripes run over the stairs with every move. There the surface
+   // is taken over more than a step, and what is no deeper than a step is left out.
+   if(fine>0.){
+     vec4 whole=facing(here,p,dot1*clamp(floor(.6/dot_),1.,90.),1.);
+     rough=fine*whole.w*smoothstep(.02,.09,1.-dot(n,whole.xyz));
+     n=normalize(mix(n,whole.xyz,fine*whole.w));
+   }
    // A metre close by, more for the street as a whole.
    // Never wider than a sixth of the picture: whoever stands next to the camera has small corners.
    float tall=z*lens.y*2., wide=min(min(1.05+.030*z,3.4)/tall,.16), reach=wide*tall;
@@ -42,10 +60,14 @@ const cornersGLSL = `
    float turn=order*.3927, start=(mod(order*7.,16.)+.5)*.0625;
    vec2 shape=vec2(dot1.y/dot1.x,1.);
    shape.x=lens.y/lens.x;
-   float sum=0., known=0., slack=.012+.0022*z, r2=reach*reach;
+   float sum=0., known=0., slack=.012+.0022*z+.1*rough, r2=reach*reach;
    for(float i=0.;i<N;i++){
      float a=(i+start)/N, w=turn+a*31.4159;
-     vec3 v=seen(here+vec2(cos(w),sin(w))*a*wide*shape)-p;
+     vec2 to=vec2(cos(w),sin(w))*a*wide*shape;
+     vec3 v=seen(here+to)-p;
+     // Somebody in front hides that place. Most things here go on sideways, steps, walls and
+     // streets, so the place on the other side tells the same.
+     if(v.z>.7*reach) v=seen(here+vec2(-to.x,to.y))-p;
      float vv=dot(v,v), vn=dot(v,n)-slack, f=max(r2-vv,0.)/r2;
      sum+=f*f*max(vn,0.)/(vv+.02*r2)*reach;
      // A car far in front hides what lies here behind it. That is not the open sky.
@@ -193,6 +215,17 @@ export function finishing(renderer, dusk) {
   // The finished picture, only there once somebody has been talked to.
   const sharp = screenLike(renderer, false),
     blurred = softStreet(sharp.texture, photo.depthTexture, 0.21)
+  // Auto gives up the corners when the picture gets slow and takes them back later. All at
+  // once that looks as if the light in every step and doorway was switched, so it fades.
+  let strength = null,
+    before = 0
+  function faded(deep) {
+    const now = performance.now(),
+      step = Math.min(0.1, (now - before) / 1000) / 2.4
+    before = now
+    strength = strength === null ? +deep : deep ? Math.min(1, strength + step) : Math.max(0, strength - step)
+    return strength * strength * (3 - 2 * strength)
+  }
   return {
     // A conversation: with the street behind it out of focus.
     focus: false,
@@ -221,8 +254,8 @@ export function finishing(renderer, dusk) {
       const e = camera.projectionMatrix.elements
       common.lens.value.set(1 / e[0], 1 / e[5])
       // Hair hangs a finger from a cheek and takes less light from it than this can know.
-      shade.value = deep ? (this.focus ? 0.55 : 1) : 0
-      if (deep) {
+      shade.value = faded(deep) * (this.focus ? 0.55 : 1)
+      if (shade.value) {
         renderer.setRenderTarget(corners)
         draw(look, view)
         renderer.setRenderTarget(soft)
