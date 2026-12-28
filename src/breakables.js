@@ -8,7 +8,7 @@
 //   streetFurnitureShapes.js. more: what stands out of that box. foot: half width and half
 //   depth of what a car runs into. middle: height of the centre of mass, as a part of the height.
 // rocks: when the hit is too weak it shakes, like a pole does.
-// Never here: whatever carries cables, walls and flower beds of stone, concrete barriers,
+// Never here: whatever carries cables, walls of stone, concrete barriers,
 //   kiosks, shelters and the large billboards. They stand on foundations.
 const thin = [0.05, 0.05],
   pole = (mass, height, more, rest = {}) => ({ mass, from: 45, size: [0.12, height, 0.12], more, foot: [0.09, 0.09], middle: 0.48, sound: 'metal', what: 'lamp', tall: true, ...rest }),
@@ -44,6 +44,7 @@ export const breakables = {
   litterBin: { mass: 30, from: 12, size: [0.23, 1.02, 0.23], foot: [0.22, 0.22], middle: 0.42, sound: 'tin', what: 'bin', litter: true },
   container: { mass: 130, from: 20, size: [0.74, 1.3, 0.54], foot: [0.72, 0.54], middle: 0.4, sound: 'plastic', what: 'container', litter: true },
   planter: { mass: 110, from: 20, size: [0.48, 1.05, 0.48], foot: [0.44, 0.44], middle: 0.3, sound: 'stone', what: 'planter', leaves: true },
+  bed: { mass: 520, from: 38, size: [1.3, 0.68, 0.51], foot: [1.3, 0.51], middle: 0.34, sound: 'stone', what: 'flowers', leaves: true, rocks: true },
   scooter: { mass: 19, from: 10, soft: true, size: [0.56, 1.12, 0.17], foot: [0.5, 0.08], middle: 0.3, sound: 'plastic', what: 'scooter' },
   rack: { mass: 55, from: 14, soft: true, size: [0.82, 0.78, 0.37], foot: [0.82, 0.36], middle: 0.55, sound: 'plate', what: 'rack' },
   parasol: { mass: 34, from: 10, soft: true, size: [0.25, 0.07, 0.25], more: [[-1.3, 2.3, -1.3], [1.3, 2.3, -1.3], [-1.3, 2.3, 1.3], [1.3, 2.3, 1.3], [0, 2.86, 0]], foot: [0.2, 0.2], middle: 0.3, height: 2.87, sound: 'wood', what: 'parasol' },

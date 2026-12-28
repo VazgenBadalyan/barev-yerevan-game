@@ -18,11 +18,11 @@ const drive = (kmh, tree) => {
 }
 
 test('the thicker the trunk, the faster the car must be', () => {
-  assert.equal(speedFor(20), 35)
-  assert.equal(speedFor(30), 85)
-  assert.equal(speedFor(40), 175)
-  assert.equal(speedFor(41), Infinity)
-  for (let cm = 5; cm < 40; cm++) assert.ok(speedFor(cm + 1) > speedFor(cm))
+  assert.equal(speedFor(20), 30)
+  assert.equal(speedFor(30), 45)
+  assert.equal(speedFor(40), 60)
+  assert.equal(speedFor(71), Infinity)
+  for (let cm = 5; cm < 70; cm++) assert.ok(speedFor(cm + 1) > speedFor(cm))
 })
 
 test('an apricot tree never breaks, however fast the car is', () => {

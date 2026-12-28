@@ -1,5 +1,5 @@
 // Which trees a car can knock over, and what stays of them. The trunk decides: a young tree
-// breaks at 30 km/h, one of 40 cm only at 175, and thicker ones stop every car. Fruit trees
+// breaks at 25 km/h, one of 40 cm at 60, and only the thickest old ones stop every car. Fruit trees
 // never break, above all the apricots. Those that stand still tremble, see shaken().
 import * as T from 'three'
 import { species, nameOf } from './treeShapes.js'
@@ -8,7 +8,7 @@ import { lying, moving } from './breaking.js'
 
 const { min, PI, round, sin } = Math
 // How thick in centimetres, and the km/h a normal car needs there.
-const steps = [[0, 30], [20, 35], [30, 85], [40, 175]]
+const steps = [[0, 25], [20, 30], [30, 45], [40, 60], [55, 85], [70, 130]]
 export function speedFor(cm) {
   for (let k = 1; k < steps.length; k++) {
     const [a, from] = steps[k - 1],

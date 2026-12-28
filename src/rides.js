@@ -10,10 +10,10 @@
 const plain = { pull: 1, stop: 1, hold: 1, tail: 1, turn: 1, spring: 1, damp: 1, low: 1, tip: 28 }
 // Batteries under the floor: heavy, flat, and all the pull at once.
 const electric = { pull: 1.14, turn: 0.94, spring: 1.12, damp: 1.15, low: 0.75, tip: 32 }
-const jeep = { pull: 0.92, stop: 0.93, hold: 0.93, turn: 0.88, spring: 0.82, damp: 0.8, tip: 21.5 }
+const jeep = { pull: 0.92, stop: 0.93, hold: 0.93, turn: 0.88, spring: 0.96, damp: 1.15, low: 0.76, tip: 26 }
 const hatchback = { pull: 0.95, turn: 1.18, tail: 1.03 }
-const van = { pull: 0.74, stop: 0.82, hold: 0.84, turn: 0.72, spring: 0.85, damp: 0.8, tip: 18.6 }
-const niva = { pull: 0.72, stop: 0.82, hold: 0.86, spring: 0.72, damp: 0.66, tip: 17.8 }
+const van = { pull: 0.74, stop: 0.82, hold: 0.84, turn: 0.72, spring: 0.95, damp: 1.05, low: 0.8, tip: 22.5 }
+const niva = { pull: 0.72, stop: 0.82, hold: 0.86, spring: 0.86, damp: 1.1, low: 0.76, tip: 25 }
 const bus = { pull: 0.45, stop: 0.6, hold: 0.7, turn: 0.4, spring: 1.1, tip: 40 }
 // The bodies of carBodies.js. One that is not here is a plain saloon.
 const kinds = {
@@ -35,21 +35,21 @@ const kinds = {
   song: { ...electric, turn: 0.9, tip: 27 },
   id4: { ...electric, turn: 0.92, tip: 28 },
   modely: { ...electric, pull: 1.24, tip: 29 },
-  l9: { ...electric, hold: 0.95, turn: 0.84, spring: 0.98, tip: 24 },
+  l9: { ...electric, hold: 0.95, turn: 0.84, spring: 0.98, tip: 27 },
   rav4: jeep,
-  rx: { ...jeep, pull: 1, spring: 0.88 },
-  cx5: { ...jeep, turn: 0.96, spring: 0.9, tip: 22.5 },
-  // Firm, but tall: it takes a long swerve at 90 km/h or a held turn above 110 to tip it.
-  gclass: { pull: 0.95, stop: 0.92, hold: 0.93, turn: 0.95, spring: 1.1, damp: 1.3, low: 0.72, tip: 19.2 },
+  rx: { ...jeep, pull: 1, spring: 1 },
+  cx5: { ...jeep, turn: 0.96, spring: 1, tip: 27 },
+  // Firm, but tall. No turn tips it, only a hard knock from the side or a bad landing.
+  gclass: { pull: 0.95, stop: 0.92, hold: 0.93, turn: 0.95, spring: 1.1, damp: 1.3, low: 0.72, tip: 24 },
   niva,
   // Lifted, so it leans more and goes over sooner.
-  nivaUp: { ...niva, pull: 0.8, spring: 0.8, damp: 0.72, tip: 17.2 },
+  nivaUp: { ...niva, pull: 0.8, low: 0.8, tip: 23.5 },
   // Three tonnes of steel, low batteries.
   cyber: { ...electric, pull: 1.28, stop: 0.9, hold: 0.95, turn: 0.78, tip: 26 },
   patrol: { pull: 1.15, stop: 1.08, hold: 1.05, spring: 1.15, damp: 1.15 },
   ambulance: van,
-  minibus: { ...van, pull: 0.6, spring: 0.76, damp: 0.7 },
-  fire: { pull: 0.6, stop: 0.72, hold: 0.76, turn: 0.58, spring: 0.95, damp: 0.85, tip: 16.2 },
+  minibus: { ...van, pull: 0.6, spring: 0.86, damp: 0.9 },
+  fire: { pull: 0.6, stop: 0.72, hold: 0.76, turn: 0.58, spring: 0.95, damp: 1, tip: 21 },
   bus12: bus,
   bus8: { ...bus, turn: 0.5 },
   trolley: bus,

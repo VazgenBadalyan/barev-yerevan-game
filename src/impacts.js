@@ -746,7 +746,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       }
     if (!touched) return false
     // Pushed at the wheels, the roof goes on. A tall car trips over a kerb.
-    b.rollRate -= clamp(((own.x - velocity.x) * -dir.z + (own.z - velocity.z) * dir.x) * (1.3 / (car.ride?.tip ?? 28)), -1, 1)
+    b.rollRate -= clamp(((own.x - velocity.x) * -dir.z + (own.z - velocity.z) * dir.x) * (0.7 / (car.ride?.tip ?? 28)), -0.5, 0.5)
     velocity.x = own.x
     velocity.z = own.z
     b.yawRate = clampTo(own.w, 3.4)

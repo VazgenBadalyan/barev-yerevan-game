@@ -37,15 +37,17 @@ test('A car leans out of the turn, to both sides alike', () => {
   assert.ok(right.at(0.9) < -1 && right.at(0.9) > -5)
   assert.ok(Math.abs(right.at(0.9) + left.at(0.9)) < 1e-6)
 })
-test('The off-roader is firm in a turn up to 94 km/h, a quick swerve lifts two wheels and it comes back', () => {
-  for (const speed of [13, 20, 26]) assert.ok(run('gclass', speed, 5, () => [1, 1]).most < 4, `${speed}`)
-  const saved = run('gclass', 26, 5, (t) => [t < 0.6 ? 1 : t < 1.5 ? -1 : 0, 1])
-  assert.ok(saved.most > 7 && saved.most < 45, `${saved.most}`)
-  assert.ok(Math.abs(saved.at(4.9)) < 1 && !saved.car.body.tip)
+test('No tall car goes over from steering alone, not even in a long swerve with boost', () => {
+  for (const [kind, roof] of [['niva', 1.62], ['nivaUp', 1.75], ['rav4', 1.68], ['rx', 1.7], ['cx5', 1.68], ['l9', 1.8], ['song', 1.67], ['gclass', 1.93], ['minibus', 2.2]])
+    for (const speed of [13, 20, 26, 38])
+      for (const control of [() => [1, 1], (t) => [t < 0.8 ? 1 : t < 3 ? -1 : 0, 1], (t) => [Math.floor(t / 0.6) % 2 ? 1 : -1, 1]]) {
+        const { car, most } = run(kind, speed, 5, control, undefined, roof)
+        assert.ok(most < 12 && !car.body.tip, `${kind} ${speed} ${most}`)
+      }
 })
-test('A swerve held too long puts it on its side, slides to a stop and stays', () => {
+test('A hard shove puts an off-roader on its side, where it stays', () => {
   for (const way of [1, -1]) {
-    const { car, at } = run('gclass', 26, 9, (t) => [t < 0.8 ? way : t < 3 ? -way : 0, t < 3 ? 1 : 0])
+    const { car, at } = run('gclass', 12, 9, () => [0, 0], (car) => { car.body.rollRate = 3.4 * way; car.group.rotation.z = 0.25 * way; car.body.tip = way })
     assert.equal(car.body.over, way)
     assert.ok(Math.abs(at(8.9) - 90 * way) < 0.1)
     assert.ok(car.pos.y > 0.7 && car.pos.y < 1.1)
