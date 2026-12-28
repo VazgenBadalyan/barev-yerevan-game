@@ -124,6 +124,7 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
         cabin.root.visible = stand.id >= 0
       }
       stand.grounded = this.body.clearance < 0.135 && this.body.hang < 0.065
+      stand.over = Math.max(0, ...this.axles.map((a) => a.edges ?? 0))
     },
   }
   return car

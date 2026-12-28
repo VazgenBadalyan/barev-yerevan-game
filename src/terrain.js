@@ -110,6 +110,8 @@ export function ground(x, z, y) {
 export function tyreSurface(x, z, wheel, y) {
   wheel.gradeX = 0
   wheel.grade = 0
+  // How far the edges of steps stand out above the place where the tyre stands.
+  wheel.edges = 0
   wheel.floor = ground(x, z, y) + 0.008
   const mapped = inCentre(x)
   if (mapped) {
@@ -169,6 +171,7 @@ export function tyreSurface(x, z, wheel, y) {
       wheel.grade *= Math.cos(hill.angle)
     }
     wheel.floor += blend * (rise * 0.51 + 0.017 * Math.sin(2 * Math.PI * phase))
+    wheel.edges = blend * (rise * 0.49 + 0.025)
     break
   }
 }
