@@ -3,8 +3,8 @@ import { winter } from './season.js'
 
 // Rivers and lakes that lie in the ground of the map. The canvas of a tile
 // paints them in a blue that nothing else has, its red says how close the bank
-// is. The shader makes water of it: a shallow stony bed in olive brown near the
-// bank, dark green where it is deep, the sky on top, and white water at stones.
+// is. The shader makes water of it: a green bed with moving lines of light near the
+// bank, deep teal further out, the sky on top, and white water at stones.
 export const waterTime = { value: 0 }
 export const waterKey = '#00848e'
 // A little more blue means a lake: calm, green and without white water.
@@ -46,26 +46,36 @@ export const waterGLSL = `
  float waterShare=0.;
  vec3 waterLooks=vec3(0.,1.,0.);
  float waterDeep=1., waterFoam=0., waterCalm=0.;
- float swell(vec2 p){
+ // Three slow waves and two quick ones that cross them. A pixel that is wider than a wave
+ // cannot show it, so they fade out one by one far away. Gusts leave smooth and ruffled
+ // stretches side by side.
+ vec2 waves(vec2 p,float px){
    float t=waterTime;
-   return texture2D(groundNoise,p*.055+vec2(.011,.004)*t).a*.9
-     +texture2D(groundNoise,p*.16+vec2(-.012,.021)*t).g*.42
-     +texture2D(groundNoise,p*.43+vec2(.03,-.024)*t).a*.17;
+   vec2 q=p+.7*vec2(sin(p.y*.31+t*.21),cos(p.x*.27-t*.17));
+   vec2 s=vec2(.80,.60)*cos(dot(q,vec2(.80,.60))*1.3+t*1.05)*.040*(1.-smoothstep(1.2,2.4,px));
+   s+=vec2(-.45,.89)*cos(dot(q,vec2(-.45,.89))*2.3+t*1.45+sin(q.x*.6))*.044*(1.-smoothstep(.7,1.4,px));
+   s+=vec2(.97,-.24)*cos(dot(q,vec2(.97,-.24))*4.1-t*1.9+1.4*sin(q.y*.9+t*.3))*.046*(1.-smoothstep(.4,.8,px));
+   s+=vec2(.31,.95)*cos(dot(q,vec2(.31,.95))*8.7+t*2.9+1.7*sin(q.x*1.3-t*.4))*.036*(1.-smoothstep(.18,.36,px));
+   s+=vec2(-.83,.56)*cos(dot(q,vec2(-.83,.56))*15.+t*4.1+2.*sin(q.y*2.1+t*.5))*.026*(1.-smoothstep(.1,.2,px));
+   return s*(.45+1.1*texture2D(groundNoise,p*.021+vec2(.012,-.007)*t).g);
  }
  // calm: 0 for a river, 1 for a lake
  vec3 waterColor(vec2 p,float deep,float calm,float pixel){
    waterDeep=deep; waterCalm=calm;
    float t=waterTime, shallow=1.-smoothstep(.25,.85,deep), near=1.-smoothstep(.12,.7,pixel);
-   float e=max(.22,pixel*.9), h=swell(p);
-   vec2 tilt=vec2(swell(p+vec2(e,0.))-h,swell(p+vec2(0.,e))-h)/e;
-   waterLooks=normalize(vec3(-tilt.x,mix(7.7,11.,calm),-tilt.y));
+   vec2 wave=waves(p,pixel), tilt=wave*8.;
+   waterLooks=normalize(vec3(-wave.x,1.,-wave.y));
    // Boulders and pebbles of basalt on the ground.
    vec2 seen=p+tilt*.12;
    vec4 stones=texture2D(groundNoise,seen*.052+tilt*.01), pebbles=texture2D(groundNoise,seen*.093), sand=texture2D(groundNoise,seen*.31);
    float luck=texture2D(groundNoise,p*.0093).a, wild=smoothstep(.40,.62,luck)*(1.-calm);
    vec3 bed=mix(vec3(.105,.090,.055),vec3(.190,.165,.115),.55*pebbles.b+.45*sand.b)*(.66+.42*stones.a+.25*stones.b);
-   vec3 body=mix(vec3(.060,.062,.025),mix(vec3(.046,.054,.022),vec3(.016,.040,.023),calm),smoothstep(.45,1.,deep));
-   vec3 color=mix(body,bed*vec3(.62,.60,.40),exp(-3.4*deep-.35)*.9);
+   float open=smoothstep(.12,.75,deep);
+   vec3 floorTone=mix(vec3(.078,.150,.108)*(.75+.5*sand.b),bed*vec3(.62,.70,.46),.45*(1.-calm)+.2);
+   vec3 color=mix(floorTone,vec3(.010,.098,.105),.30+.70*open);
+   // Light gathers in moving lines on the bottom of the shallows.
+   float net=1.-abs(sin(p.x*2.7+wave.y*46.)+sin(p.y*3.1+wave.x*46.))*.5;
+   color+=vec3(.075,.085,.055)*pow(net,7.)*(1.-open)*near;
    // Dry tops of stones, with white water below them.
    // In every second stretch the river runs over stones, between them it is calm.
    float rough=stones.b-.95+.60*texture2D(groundNoise,p*.051).g*(.35+.65*wild)+.16*(1.-deep);
@@ -99,8 +109,7 @@ export const waterGLSL = `
    vec3 bank=vec3(.060,.078,.044)*pow(dot(airHaze,vec3(.33)),2.2);
    float open=mix(smoothstep(.02,.34,h),smoothstep(.0,.07,h),smoothstep(.1,1.,waterDeep)*waterCalm);
    float mirror=.03+.97*pow(1.-clamp(dot(look,waterLooks),0.,1.),3.6);
-   // Green algae take some of the blue.
-   return mix(bank,pow(sky,vec3(2.2))*mix(vec3(.84,.92,.90),vec3(.86,.98,.86),waterCalm),open)*min(mirror,.72)*(1.-waterFoam);
+   return mix(bank,pow(sky,vec3(2.2))*vec3(.84,.95,.95),open)*min(mirror,.72)*(1.-waterFoam);
  }
 `
 export function bindWater(s) {
