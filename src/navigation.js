@@ -138,6 +138,7 @@ import { inMarket, marketLeg } from './vernissagePlan.js'
 import { museumName } from './matenadaranPlan.js'
 import shopWalks from './shopWalks.json' with { type: 'json' }
 import { addressIndex, key as addressKey } from './address.js'
+import { alsoOffer, dropdown, searchNames } from './mapSearch.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
 import { hill, onSteps, siteName, localShops } from './sites.js'
 import { tashirStop, avenueNames, placeName, avenuePoint, avenueCoords } from './northPlan.js'
@@ -547,7 +548,7 @@ export function navigation() {
   function open(panel, p, yaw, close, drive, story, driving) {
     panel.innerHTML = `<article class="atlas">
    <div class="atlasHead"><div><small>ԵՐԵՎԱՆ &nbsp; / &nbsp; ՔԱՐՏԵԶ</small><h1>Yerevan</h1></div>
-   <input list="roads" id="street" placeholder="Street, address or place…" aria-label="Find a street or place"><datalist id="roads"></datalist>
+   <div class="find"><input id="street" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="roads" placeholder="Street, address or place…" aria-label="Find a street or place"><ul id="roads" role="listbox" aria-labelledby="street" translate="no" hidden></ul></div>
    <button id="less" aria-label="Zoom out">−</button><button id="more" aria-label="Zoom in">+</button></div>
    <div class="mapSurface"><canvas id="atlas" width="1680" height="822" aria-label="Select a road for a route"></canvas><span id="districtNote" hidden></span></div>
    <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
@@ -642,8 +643,6 @@ export function navigation() {
       const stop = { ...p, name, node, shopFront: true, walk: [p], guide: 'Street view' }
       for (const label of [name, alias]) if (label && !localNames.has(label)) shopNames.set(label, stop)
     }
-    for (const value of [...localNames.keys(), ...streetsByName.keys()].sort())
-      get('roads').append(new Option(value, value))
     addresses ??= addressIndex(streets)
     const homes = new Map(
       [
@@ -691,33 +690,9 @@ export function navigation() {
         .filter((pin) => pin.id)
         .map((pin) => [pin.id, pin]),
     )
-    get('street').oninput = () => {
-      get('roads')
-        .querySelectorAll('[data-house]')
-        .forEach((o) => o.remove())
-      const raw = get('street').value.trim(),
-        v = addressKey(raw)
-      if (v.length < 2) return
-      const seen = new Set()
-      for (const [key, entry] of addresses.matches) {
-        if (!key.startsWith(v) || seen.has(entry)) continue
-        const text = (/[ա-ֆԱ-Ֆ]/.test(raw) && entry.hy) || entry.name
-        const option = new Option(text, text)
-        option.dataset.house = '1'
-        get('roads').append(option)
-        seen.add(entry)
-        if (seen.size === 18) break
-      }
-      if (seen.size >= 18) return
-      for (const [name, shop] of shopNames) {
-        if (!addressKey(name).startsWith(v) || seen.has(shop)) continue
-        const option = new Option(name, name)
-        option.dataset.house = '1'
-        get('roads').append(option)
-        seen.add(shop)
-        if (seen.size >= 18) break
-      }
-    }
+    const beyond = [...alsoOffer].map((name) => [name, name])
+    const offers = { places: [...localNames, ...beyond], streets: streetsByName, houses: addresses.matches, shops: shopNames }
+    const list = dropdown(get('street'), get('roads'), (typed) => searchNames(typed, offers), () => search())
     get('districtNote').textContent = arabkirNote
     function paint() {
       get('districtNote').hidden = !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
@@ -1204,7 +1179,11 @@ export function navigation() {
     get('street').onchange = search
     get('street').onkeydown = (e) => {
       e.stopPropagation()
-      if (e.key === 'Enter') search()
+      if (list.key(e)) return
+      if (e.key === 'Enter') {
+        list.close()
+        search()
+      }
       if (e.key === 'Escape') close()
     }
     const toWorld = (e) => {
