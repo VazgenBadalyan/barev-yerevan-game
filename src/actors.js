@@ -83,16 +83,6 @@ export function blob(parent, w, h) {
   s.rotation.x = -PI / 2
   return s
 }
-// Skip a walker between the shoulder camera and the player's back.
-export function coversPlayer(body, p, eye) {
-  const dx = eye.x - p.x,
-    dz = eye.z - p.z
-  const u = ((body.x - p.x) * dx + (body.z - p.z) * dz) / (dx * dx + dz * dz || 1)
-  if (u <= 0 || u >= 1) return false
-  const y = p.y + 1.32 + u * (eye.y - p.y - 1.32)
-  if (y < body.y || y > body.y + 1.86) return false
-  return (body.x - p.x - u * dx) ** 2 + (body.z - p.z - u * dz) ** 2 < 0.52 ** 2
-}
 export function character(index = 0) {
   return resident(index, blob)
 }
@@ -712,6 +702,9 @@ export function population() {
         body.group.rotation.y += delta(body.group.rotation.y, angle) * (1 - Math.exp(-dt * 6))
         person.elapsed += dt
         if (away < 102 && person.elapsed > (away < 30 ? 0 : 0.07)) {
+          // On the steps of the Cascade, not in them. The landings between are flat.
+          const climb = onSteps(body.pos.x, body.pos.z) && Math.abs(ground(body.pos.x, body.pos.z - 0.4) - ground(body.pos.x, body.pos.z + 0.4)) > 0.1
+          if (climb || body.obj.position.y) body.obj.position.y = damp(body.obj.position.y, climb ? 0.148 : 0, 9, person.elapsed)
           body.move(
             person.elapsed,
             person.glide ? 0 : go,

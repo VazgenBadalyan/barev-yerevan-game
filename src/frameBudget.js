@@ -20,6 +20,9 @@ export function frameBudget(saved, phone = false) {
     frames = 0,
     elapsed = 0,
     stable = 0,
+    // Windows of good speed before a finer picture is tried, and how long the last try went well.
+    patience = 4,
+    held = Infinity,
     stalled = false
   function reset() {
     frames = elapsed = stable = 0
@@ -35,6 +38,8 @@ export function frameBudget(saved, phone = false) {
     cycle() {
       mode = modes[(modes.indexOf(mode) + 1) % modes.length]
       level = 0
+      patience = 4
+      held = Infinity
       reset()
     },
     reset,
@@ -52,13 +57,17 @@ export function frameBudget(saved, phone = false) {
       const rate = (1000 * frames) / elapsed
       elapsed = frames = 0
       stable = rate > fast ? stable + 1 : 0
+      if (++held === 24) patience = 4
       if (rate < slow && level < 3) {
+        // The finer picture was too much: try it less often, or the city keeps changing.
+        if (held < 24) patience = Math.min(32, patience * 2)
+        held = Infinity
         level++
         return true
       }
-      if (stable >= 4 && level > 0) {
+      if (stable >= patience && level > 0) {
         level--
-        stable = 0
+        held = stable = 0
         return true
       }
       return false

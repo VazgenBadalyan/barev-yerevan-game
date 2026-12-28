@@ -992,8 +992,6 @@ article p {
   margin: 3px 0 12px;
 }
 .atlasHead input {
-  margin-left: auto;
-  width: min(255px, 44vw);
   font: inherit;
   background: #ffffff13;
   color: white;

@@ -32,6 +32,33 @@ test('Auto ignores a single stall, downscales sustained load and recovers slowly
   b.cycle()
   assert.equal(b.mode, 'Auto')
 })
+test('Auto does not switch the light in the corners on and off for ever', () => {
+  // A computer that manages the coarser picture easily and the finer one not at all.
+  const b = frameBudget('Auto')
+  let changes = 0
+  for (let s = 0; s < 600; ) {
+    const ms = b.scale === 1 ? 26 : 16
+    if (b.sample(ms)) changes++
+    s += ms / 1000
+  }
+  // It was one change every seven seconds, 85 in these ten minutes.
+  assert.ok(changes < 20, changes + ' changes')
+  // Once the finer picture has gone well for a while, one slow moment is forgotten soon.
+  const calm = frameBudget('Auto')
+  const until = (scale, ms) => {
+    let s = 0
+    for (; calm.scale !== scale && s < 100; s += ms / 1000) calm.sample(ms)
+    return s
+  }
+  until(0.87, 30)
+  assert.ok(until(1, 16) < 13)
+  for (let s = 0; s < 90; s += 0.016) calm.sample(16)
+  until(0.87, 30)
+  assert.ok(until(1, 16) < 13)
+  // Right after that it was too much again, so this time it waits longer.
+  until(0.87, 30)
+  assert.ok(until(1, 16) > 18)
+})
 test('Smooth limits the actual pixel count at desktop and high DPI resolutions', () => {
   for (const [w, h, dpr] of [
     [1280, 720, 1],

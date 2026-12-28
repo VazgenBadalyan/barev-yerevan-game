@@ -480,6 +480,10 @@ export function carSurface(table) {
             #endif
             float clean=max(0.,1.-carFilm*1.35);
             float share=min(.92,carGloss*(.055+.72*edge2*edge*mix(.55,1.,edge))*clean);
+            // Strong sun bleaches a strong colour on the screen: pink turned white on a roof.
+            // The purer the colour, the less it may outshine itself. White and grey stay.
+            float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)), pure=1.-min(outgoingLight.r,min(outgoingLight.g,outgoingLight.b))/max(most,.001);
+            outgoingLight/=1.+pure*pure*.85*max(0.,most-.55);
             outgoingLight=outgoingLight*(1.-share*.85)+carStreet(back,.012+.4*carFilm+.05*carRough,toSun)*share*mix(1.25,.10,carNight);
           }
           #include <opaque_fragment>`,

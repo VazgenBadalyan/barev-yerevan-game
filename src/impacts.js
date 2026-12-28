@@ -19,6 +19,7 @@ import { actionSound, impact, splashSound } from './sound.js'
 import { parks } from './city.js'
 import { postAt } from './posts.js'
 import { knockPerson, react, shoved, sparks } from './knocked.js'
+import { overlapOf } from './trafficFlow.js'
 
 const lawn = (x, z) =>
   Math.abs(x) < 6.5 && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
@@ -86,6 +87,22 @@ function closest(v, point) {
   return v.pos
     .clone()
     .addScaledVector(dir, clamp((point.x - v.pos.x) * dir.x + (point.z - v.pos.z) * dir.z, -far, far))
+}
+
+// The body of a car seen from above, for overlapOf.
+const seen = (v, x = v.pos.x, z = v.pos.z, turn = v.group.rotation.y) => ({
+  x, y: v.pos.y, z, ux: Math.sin(turn), uz: Math.cos(turn), long: v.long ?? 4.6, wide: v.wide ?? 1.8,
+})
+// Would a car that is pushed there get into another one? Out of one it may always go.
+export function pushedInto(car, cars, x, z, turn) {
+  const now = seen(car),
+    then = seen(car, x, z, turn)
+  return cars.find((v) => {
+    if (v === car || Math.abs(v.pos.x - x) > 14 || Math.abs(v.pos.z - z) > 14) return false
+    const other = seen(v),
+      deep = overlapOf(then, other)
+    return deep > 0 && deep > overlapOf(now, other) + 0.0005
+  })
 }
 
 export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash) {
@@ -206,20 +223,34 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, ground(X, Z, p.y)))
       )
     })
-    if (!danger) {
+    // It stops at the next car and does not slide through it.
+    const turn = car.group.rotation.y,
+      spun = turn + h.spin * dt
+    const next = !danger && pushedInto(car, cars, x, z, turn)
+    if (danger) h.v.multiplyScalar(-0.18)
+    else if (next) {
+      const away = V(p.x - next.pos.x, 0, p.z - next.pos.z).normalize(),
+        closing = -h.v.dot(away)
+      if (closing > 0) h.v.addScaledVector(away, closing * 1.15)
+      h.spin = 0
+    } else {
       p.x = x
       p.z = z
-      car.group.rotation.y += h.spin * dt
-    } else h.v.multiplyScalar(-0.18)
+      if (!pushedInto(car, cars, x, z, spun)) car.group.rotation.y = spun
+      else h.spin = 0
+    }
     h.v.multiplyScalar(Math.exp(-dt * 2.5))
     h.spin *= Math.exp(-dt * 2.7)
     car.update(dt, h.v.length(), 0, true)
     const steps = stepCount(dt)
     for (let i = 0; i < steps; i++) suspension(car, PI - car.group.rotation.y, h.v, dt / steps, surface)
-    if (h.line && h.time > 0.63)
-      car.group.rotation.y += delta(car.group.rotation.y, h.yaw) * Math.min(1, dt * 4)
+    const straight = (k) => {
+      const back = car.group.rotation.y + delta(car.group.rotation.y, h.yaw) * k
+      if (!pushedInto(car, cars, p.x, p.z, back)) car.group.rotation.y = back
+    }
+    if (h.line && h.time > 0.63) straight(Math.min(1, dt * 4))
     if (h.time > 1.55 && car.body.load > 0.2 && Math.abs(car.body.vertical) < 0.3) {
-      if (h.line) car.group.rotation.y = h.yaw
+      if (h.line) straight(1)
       car.hit = null
     }
   }

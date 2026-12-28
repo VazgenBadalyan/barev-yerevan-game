@@ -2,6 +2,9 @@ import { pinkOne } from './pinkCar.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
+import { toBeSeen } from './seeThrough.js'
+import { alsoOffer } from './mapSearch.js'
+import { veil } from './veil.js'
 import { streetCameras } from './streetCamera.js'
 import { handMeal } from './handMeal.js'
 import { yardNardi, startNardi } from './courtyardNardi.js'
@@ -247,7 +250,6 @@ import {
 import { bringUp, mirrored, shaded } from './finer.js'
 import { keepSpot, keptSpot } from './sameSpot.js'
 import {
-  coversPlayer,
   trimVehicleRigs,
   point,
   dist,
@@ -954,6 +956,7 @@ export function game(world, home) {
     aragats.begin(true)
   }
   // On the map Aragats lies past the edge, in the direction it really has.
+  alsoOffer.add('Mount Aragats')
   function aragatsPin(panel) {
     const b = document.createElement('button')
     b.id = 'aragatsPin'
@@ -970,9 +973,9 @@ export function game(world, home) {
     // Typing its name and Enter works as well, or picking it from the list. Leaving
     // the field for another button is not a call.
     const street = panel.querySelector('#street')
-    panel.querySelector('#roads').append(new Option('Mount Aragats', 'Mount Aragats'))
     const typed = (e) => {
-      const chosen = e.type === 'keydown' ? e.key === 'Enter' : !e.inputType || e.inputType === 'insertReplacementText'
+      // Not when another name in the list is marked, such as Aragats Street.
+      const chosen = e.type === 'keydown' ? e.key === 'Enter' && !street.getAttribute('aria-activedescendant') : !e.inputType || e.inputType === 'insertReplacementText'
       if (!chosen || !/^\s*(mount |mt\.? |լեռ |гора )?(aragats|արագած|арагац)\s*$/i.test(street.value)) return
       e.stopImmediatePropagation()
       go()
@@ -2970,7 +2973,7 @@ export function game(world, home) {
         d < 0.62 &&
         d > 0.001 &&
         air < 0.9 &&
-        !stair
+        (!stair || inCentre(p.x))
       ) {
         const dx = ((p.x - body.pos.x) / d) * (0.62 - d),
           dz = ((p.z - body.pos.z) / d) * (0.62 - d)
@@ -4711,8 +4714,7 @@ export function game(world, home) {
         driving ||
         air ||
         dist(p, speaker.pos) > 3.45 ||
-        held('KeyK') ||
-        speaker.obj.position.y > 0.01)
+        held('KeyK'))
     )
       conversation(null)
     if (!canAim() && (focus.aiming || focus.trigger || focus.pending || focus.linger > 0)) input.reset()
@@ -4853,11 +4855,16 @@ export function game(world, home) {
       const pos = agent.body.pos
       if (
         (agent.body.group.visible && hidden?.(pos, 0.61)) ||
-        (!speaker && !driving && agent.body.group.visible && coversPlayer(pos, p, camera.position)) ||
         (festival.active && dist(pos, festival.state.site.origin) < 16) ||
         (arcade.type && dist(pos, p) < 8) ||
-        (agent.body !== speaker && dist(pos, camera.position) < (speaker ? 0.84 : 1.5))
+        (speaker && agent.body !== speaker && dist(pos, camera.position) < 0.84)
       )
+        agent.body.group.visible = false
+      if (!agent.body.group.visible) continue
+      const near = dist(pos, camera.position)
+      if (near < 9) veil.expect(agent.body.group)
+      const left = near < 9 && agent.body !== speaker ? toBeSeen(pos, driving || speaker ? null : p, camera.position) : 1
+      if (!veil.show(agent.body.group, left, dt))
         agent.body.group.visible = false
     }
     const hideGuide = !!(

@@ -66,6 +66,7 @@ export function parkedAlongKerbs(fleet) {
     const next = cityKerbs(garage)
     if (plan !== next) {
       plan = next
+      plan.empty = taken
       last = null
     }
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 22) {

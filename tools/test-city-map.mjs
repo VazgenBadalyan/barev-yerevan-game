@@ -44,8 +44,15 @@ async function inspect(page,{url, folder, phone}) {
     const after=await measure()
     const overview=files.slice(offset)
     await game.locator('#street').fill('Abovyan Street 18')
-    await wait(()=>document.querySelector('#roads [data-house]'))
-    await game.keyboard.press('Enter')
+    await wait(()=>[...document.querySelectorAll('#roads [role=option]')].some(row=>/\b18\b/.test(row.dataset.name)))
+    const first = await game.locator('#roads [role=option]').first().getAttribute('data-name')
+    if (!/\b18\b/.test(first)) errors.push('Wrong first address '+first)
+    if (phone) await game.locator('#roads [role=option]').first().tap()
+    else {
+      await game.keyboard.press('ArrowDown')
+      await game.keyboard.press('Enter')
+    }
+    await wait(()=>document.getElementById('street').getAttribute('aria-expanded')==='false')
     await wait(()=>document.querySelector('#detail')?.textContent.includes('18'))
     const detail=await game.locator('#detail').innerText()
     await game.screenshot({path:folder+'/address-'+kind+'.png'})
