@@ -174,7 +174,11 @@ export async function measureCity(page, options) {
           await t.centreTravel(first)
           const next=()=>new Promise(requestAnimationFrame)
           for(let i=0;i<35;i++) await next()
-          const intervals=[]
+          // A frame uses several passes. With autoReset on, the display
+          // reports only the last full-screen quad (one call, two triangles).
+          const info=t.renderer.info
+          const reset=info.autoReset
+          const intervals=[], calls=[], triangles=[]
           const coverage=[]
           let version,blocked=0
           const inspect=()=>{
@@ -187,24 +191,35 @@ export async function measureCity(page, options) {
             }
           }
           inspect()
-          let start=await next(),last=start,dist=0
-          for(let i=1;i<points.length;i++) {
-            const [x,z]=points[i-1], dx=points[i][0]-x,dz=points[i][1]-z
-            const length=Math.hypot(dx,dz)
-            while((last-start)*speed/1000 < dist+length){
-              const u=((last-start)*speed/1000-dist)/length
-              t.tracePose(x+u*dx,z+u*dz,Math.atan2(dx,-dz),speed)
-              const now=await next()
-              if(t.readyAt && !t.readyAt({x:x+u*dx,z:z+u*dz}))blocked++
-              if(intervals.length%15===0)inspect()
-              intervals.push(+(now-last).toFixed(2))
-              last=now
+          const start=await next()
+          let last=start,dist=0
+          info.autoReset=false
+          try {
+            for(let i=1;i<points.length;i++) {
+              const [x,z]=points[i-1], dx=points[i][0]-x,dz=points[i][1]-z
+              const length=Math.hypot(dx,dz)
+              while((last-start)*speed/1000 < dist+length){
+                const u=((last-start)*speed/1000-dist)/length
+                info.reset()
+                t.tracePose(x+u*dx,z+u*dz,Math.atan2(dx,-dz),speed)
+                const now=await next()
+                calls.push(info.render.calls)
+                triangles.push(info.render.triangles)
+                if(t.readyAt && !t.readyAt({x:x+u*dx,z:z+u*dz}))blocked++
+                if(intervals.length%15===0)inspect()
+                intervals.push(+(now-last).toFixed(2))
+                last=now
+              }
+              dist+=length
             }
-            dist+=length
+          } finally {
+            info.autoReset=reset
           }
+          const middle=a=>a.sort((x,y)=>x-y)[a.length>>1]
+          const draw={calls:middle(calls),triangles:middle(triangles)}
           const sorted=intervals.slice().sort((a,b)=>a-b)
           inspect()
-          return {coverage,blocked,metres:dist,frames:intervals.length,p95:sorted[Math.ceil(sorted.length*.95)-1],
+          return {coverage,blocked,draw,metres:dist,frames:intervals.length,p95:sorted[Math.ceil(sorted.length*.95)-1],
             worst:sorted.at(-1),stalls:intervals.filter(x=>x>100).length,intervals}
         },{points,speed})
         trips.push({name,...frames,end:await record()})
