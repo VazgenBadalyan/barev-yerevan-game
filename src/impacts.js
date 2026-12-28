@@ -167,7 +167,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       } else if (rule.leaves) bits.burst(winter.value ? 'twig' : 'leaf', few(14), x, q.y + 0.8, z, { vx, vz })
       // Torn off, the top of a lamp comes down where the lamp stood.
       if (rule.tall && rule.mass > 50) makeWay(q, way, hinge ? 1 : 4, rule.size[1])
-      impacts++
+      // A gentle touch is no crash, as in crash().
+      if (speed > 3.5) impacts++
       onFall(rule.what)
     },
     // The trunk or the pole hits the ground.

@@ -505,6 +505,7 @@ export function update(dt, eye, cars, unseen) {
 function vanish(e) {
   e.q.down.gone = true
   drawn.mark++
+  if (e.rule.what === 'tree') drawn.trees++
   touched.add(e.q)
 }
 // Far away and out of sight it stands again. On a lane it is taken away before that.

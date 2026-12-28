@@ -168,3 +168,20 @@ test('a car that was hit does not slide through it either', () => {
   outsideTown(() => run(own, [other], 22, 3))
   assert.ok(other.pos.z < -6 && other.pos.z > -11.5, 'z ' + other.pos.z)
 })
+
+test('only a real knock counts as a hit, a gentle touch does not', () => {
+  wall = null
+  posts = []
+  for (const [speed, count] of [[2, 0], [9, 1]]) {
+    const sign = { kind: 'crossingSign', x: 0, y: 0, z: -2.6, angle: 0 },
+      own = car(0, 0)
+    breaking.bring('knock', [sign])
+    const game = interactions([], [own], [])
+    let yaw = 0
+    const v = V(0, 0, -speed)
+    for (let t = 0; t < 3 && !sign.down; t += 1 / 60) ({ yaw } = game.drive(own, 1 / 60, v, yaw, 0, 0, false, false))
+    assert.ok(sign.down, 'it falls at ' + speed)
+    assert.equal(game.impacts, count)
+    breaking.take('knock')
+  }
+})

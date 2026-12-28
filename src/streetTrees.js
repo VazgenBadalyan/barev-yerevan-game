@@ -167,6 +167,8 @@ export function forest() {
     const rows = []
     for (const q of points) {
       if (q.thing) q.thing.ids = undefined
+      // Cleared from the road, only its stump is left.
+      if (q.thing?.down?.gone) continue
       const d = Math.hypot(q[0] - p.x, q[1] - p.z)
       if (d < far) rows.push([d, q])
     }
