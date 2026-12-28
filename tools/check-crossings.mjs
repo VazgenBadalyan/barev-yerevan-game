@@ -22,6 +22,14 @@ const index=page('index'),common=page('shared'),centre=page('centre')
 const {planStreetNames}=await load(other,'streetNames')
 const {squareFiles,joinSquares}=await load(combined,'citySquares')
 const squares=Object.keys(index.squares)
+// A few checked or estimated building heights differ from upstream. Use
+// all the local survey pages as the reference for camera occlusion, and
+// separately count any resulting change to a ray against upstream.
+const {stageTerrain}=await load(combined,'localTerrain')
+const restore=stageTerrain(squares.map(id=>page(id).ground))()
+const {makeNetwork:fullNetwork}=await load(combined,'streets')
+const unstreamed=fullNetwork(read(combined,'public/map/kentron.json'))
+restore()
 const signs=()=>{
   const files=new Map(squareFiles(index,squares).map(f=>[f,page(f)]))
   return joinSquares(index,files,squares).streetDetail.plates
@@ -46,7 +54,7 @@ for(const name of wanted(readdirSync(resolve(other,'src/living/streets')).filter
 assert.deepEqual(localNames,planStreetNames(copy),'Bilingual street plates differ from the full survey')
 const routes=read(other,'src/busRoutes.json')
 const key=({a,b,street})=>[a.x,a.z,b.x,b.z,street.w,street.one,street.en,street.marking]
-const result={regions:0,roads:0,crossings:0,lanes:0,floors:0,walls:0,busSegments:0,borders:0}
+const result={regions:0,roads:0,crossings:0,lanes:0,floors:0,walls:0,rays:0,changedSightlines:0,busSegments:0,borders:0}
 const {lanes}=await load(other,'junctions')
 const fresh=(x,z)=>{
   result.regions++
@@ -93,6 +101,16 @@ function check(x,z) {
     const a=x+i,b=z+j,y=floor(a,b)
     assert.equal(streetFloor(a,b),y)
     result.floors++
+    // Include camera occlusion, even at a position where a car and a
+    // pedestrian both have clearance. Test both sides of an oblique ray.
+    const eye = {x:a, y:y + 1.7, z:b}
+    for (const sign of [-1, 1]) {
+      const direction = {x:sign * .6, y:.12, z:sign * .8}
+      const hit=net.rayDistance(eye,direction,12)
+      assert.equal(hit,unstreamed.rayDistance(eye,direction,12))
+      if(hit!==original.rayDistance(eye,direction,12))result.changedSightlines++
+      result.rays++
+    }
     for(const r of [.35,.93]) {
       assert.deepEqual(net.contact(a,b,r,y),original.contact(a,b,r,y))
       result.walls++

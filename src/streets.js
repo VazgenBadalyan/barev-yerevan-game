@@ -252,6 +252,12 @@ function segment(a, b) {
     length = Math.hypot(dx, dz)
   return { a, b, dx, dz, length, nx: dx / length, nz: dz / length }
 }
+// Road edges keep directions for routing. The much more numerous walls
+// share their original endpoints with the footprint. Save the length once
+// and derive the direction only for a nearby contact or camera ray.
+function wallEdge(a, b, h) {
+  return { a, b, length: distance(a, b), h }
+}
 function fraction(e, x, z) {
   return Math.min(1, Math.max(0, ((x - e.a.x) * e.nx + (z - e.a.z) * e.nz) / e.length))
 }
@@ -557,7 +563,7 @@ export function makeNetwork(data, room = roadRoom) {
         for (let i = 0; i < ring.length; i++) {
           const a = ring[i],
             b = ring[(i + 1) % ring.length]
-          addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: top, site: { court: true } })
+          addTo(walls, 24, [a, b], 2, { ...wallEdge(a, b, top), site: { court: true } })
         }
       }
     }
@@ -566,11 +572,8 @@ export function makeNetwork(data, room = roadRoom) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i],
           b = ring[(i + 1) % ring.length]
-        if (distance(a, b) < 0.01) continue
-        addTo(walls, 24, [a, b], 2, {
-          ...segment(a, b),
-          h: building.watch ? 10.6 : (building.upperWing?.base ?? building.h),
-        })
+        const wall = wallEdge(a, b, building.watch ? 10.6 : (building.upperWing?.base ?? building.h))
+        if (wall.length >= 0.01) addTo(walls, 24, [a, b], 2, wall)
       }
     }
   }
@@ -604,7 +607,7 @@ export function makeNetwork(data, room = roadRoom) {
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i],
         b = pts[(i + 1) % pts.length]
-      addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: top, site })
+      addTo(walls, 24, [a, b], 2, { ...wallEdge(a, b, top), site })
     }
   }
   // The building sites of today: a frame behind a fence, nobody can enter either.
@@ -613,7 +616,7 @@ export function makeNetwork(data, room = roadRoom) {
       addTo(buildings, 32, pts, 0, { pts, h, site: wall.site ?? { top: h, y: 0, workSite: id } })
       for (const [i, a] of pts.entries()) {
         const b = pts[(i + 1) % pts.length]
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), ...wall })
+        addTo(walls, 24, [a, b], 2, { ...wallEdge(a, b, h), ...wall })
       }
     }
     for (const q of rings) enclose(q.pts, q.top, { h: q.top, site: { top: q.top, y: 0, workSite: id } })
@@ -631,7 +634,7 @@ export function makeNetwork(data, room = roadRoom) {
     for (let k = 0; k < pts.length; k++) {
       const a = pts[k],
         b = pts[(k + 1) % pts.length]
-      addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site })
+      addTo(walls, 24, [a, b], 2, { ...wallEdge(a, b, h), site })
     }
   }
   const inYard = (ring) => ring.map(([x, z]) => yard.world(x, z))
@@ -646,7 +649,7 @@ export function makeNetwork(data, room = roadRoom) {
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i],
           b = pts[(i + 1) % pts.length]
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site })
+        addTo(walls, 24, [a, b], 2, { ...wallEdge(a, b, h), site })
       }
     }
   }
@@ -677,7 +680,7 @@ export function makeNetwork(data, room = roadRoom) {
       const a = pts[i],
         b = pts[(i + 1) % pts.length]
       if (distance(a, b) > 0.05)
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, garden: pts === lovers, lake: pts === lake })
+        addTo(walls, 24, [a, b], 2, { ...wallEdge(a, b, h), garden: pts === lovers, lake: pts === lake })
     }
   }
   if (lovers.length)
@@ -685,7 +688,7 @@ export function makeNetwork(data, room = roadRoom) {
       for (const side of [-0.874, 0.874]) {
         const a = { x: pond.x + b.x + side * b.dz, z: pond.z + b.z - side * b.dx }
         const end = { x: a.x + b.dx * b.len, z: a.z + b.dz * b.len }
-        addTo(walls, 24, [a, end], 2, { ...segment(a, end), h: 1.35 })
+        addTo(walls, 24, [a, end], 2, wallEdge(a, end, 1.35))
       }
     }
   // The stepped terraces and home courtyard have open passages. Their
@@ -710,7 +713,7 @@ export function makeNetwork(data, room = roadRoom) {
       for (let j = 0; j < 4; j++) {
         const a = pts[j],
           b = pts[(j + 1) % 4]
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site: o, post })
+        addTo(walls, 24, [a, b], 2, { ...wallEdge(a, b, h), site: o, post })
       }
     }
   }
@@ -956,9 +959,12 @@ export function makeNetwork(data, room = roadRoom) {
         (edge.lake && r < 0.63 && (swanWalk(x, z) != null || (skating && rinkGate(x, z))))
       )
         continue
-      const t = fraction(edge, x, z)
-      const dx = x - edge.a.x - edge.dx * t,
-        dz = z - edge.a.z - edge.dz * t,
+      const { a, b, length } = edge
+      const vx = b.x - a.x, vz = b.z - a.z
+      // Preserve the same normalization and rounding as fraction().
+      const t = Math.min(1, Math.max(0, ((x - a.x) * (vx / length) + (z - a.z) * (vz / length)) / length))
+      const dx = x - a.x - vx * t,
+        dz = z - a.z - vz * t,
         dd = dx * dx + dz * dz
       if (dd < best) {
         best = dd
@@ -992,11 +998,12 @@ export function makeNetwork(data, room = roadRoom) {
         prev = group
       }
       for (const edge of query(walls, p.x + d.x * k, p.z + d.z * k, 24)) {
-        const det = d.x * edge.dz - d.z * edge.dx
+        const vx = edge.b.x - edge.a.x, vz = edge.b.z - edge.a.z
+        const det = d.x * vz - d.z * vx
         if (Math.abs(det) < 1e-7) continue
         const x = edge.a.x - p.x,
           z = edge.a.z - p.z
-        const l = (x * edge.dz - z * edge.dx) / det,
+        const l = (x * vz - z * vx) / det,
           u = (x * d.z - z * d.x) / det
         if (
           u >= 0 &&
