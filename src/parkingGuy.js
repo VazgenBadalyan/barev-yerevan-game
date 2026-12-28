@@ -14,7 +14,7 @@ const read = () => {
   try { return +localStorage.getItem('yvn-parking') || 0 } catch { return 0 }
 }
 
-export function parkingGuy({ vehicle, player, money, began, score }) {
+export function parkingGuy({ vehicle, player, money, began, score, makeRoom }) {
   let made = null, active = false, phase = '', car = null, row = [], next = 0
   let earned = 0, stars = 0, scratches = 0, all = 0, age = 0, shake = 0, order = 'wait', sent = 0, line = '', lineFor = 0
   let beep = 0, touched = 0, honked = 0, arms = { l: 0, r: 0, beat: 0, come: 0, stop: 0 }
@@ -32,6 +32,7 @@ export function parkingGuy({ vehicle, player, money, began, score }) {
       <button data-hand="come"><b>Արի՛</b>Come<kbd>W</kbd></button>
       <button data-hand="stop"><b>ՍՏՈՊ</b>Stop<kbd>S</kbd></button>
       <button data-hand="right"><b>▶</b>Right<kbd>D</kbd></button>
+      <button data-hand="forward"><b>▲</b>Forward<kbd>F</kbd></button>
     </div>
     <div class="end" hidden></div>`
   document.body.append(panel)
@@ -46,14 +47,14 @@ export function parkingGuy({ vehicle, player, money, began, score }) {
     }
     b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => signal(hand, false)
   }
-  const keys = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'come', ArrowUp: 'come', KeyS: 'stop', ArrowDown: 'stop', Space: 'stop' }
+  const keys = { KeyF: 'forward', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'come', ArrowUp: 'come', KeyS: 'stop', ArrowDown: 'stop', Space: 'stop' }
   addEventListener('keydown', (e) => active && keys[e.code] && !e.repeat && signal(keys[e.code], true))
   addEventListener('keyup', (e) => keys[e.code] && signal(keys[e.code], false))
   addEventListener('blur', () => down.clear())
   function signal(hand, on) {
     on ? down.add(hand) : down.delete(hand)
     if (!on || !active || phase !== 'drive') return
-    if (hand === 'come' && order !== 'come') order = 'come'
+    if (hand === 'come' || hand === 'forward') order = hand
     if (hand === 'stop') {
       if (order !== 'stop') whistle()
       order = 'stop'
@@ -164,6 +165,8 @@ export function parkingGuy({ vehicle, player, money, began, score }) {
     if (!made) make()
     dress(true)
     began?.()
+    // His own car, or one that was pushed here, must not stand in the row or on him.
+    makeRoom?.()
     active = true
     earned = stars = scratches = next = all = 0
     row = [...made.ends]
@@ -230,7 +233,7 @@ export function parkingGuy({ vehicle, player, money, began, score }) {
     if (lineFor > 0 && (lineFor -= dt) <= 0) q('.talk').hidden = true
     if (phase === 'drive') {
       const turn = (down.has('right') ? 1 : 0) - (down.has('left') ? 1 : 0)
-      const event = drive(car, order === 'come' ? 'come' : 'stop', turn, dt, row)
+      const event = drive(car, order === 'wait' ? 'stop' : order, turn, dt, row)
       const room = behind(car)
       if (car.speed > 0.05 && room < 2.2 && (beep -= dt) < 0) {
         beep = 0.09 + Math.max(0, room) * 0.24
@@ -238,7 +241,7 @@ export function parkingGuy({ vehicle, player, money, began, score }) {
       }
       if (event === 'edge') {
         order = 'stop'
-        talk(car.driver.who, 'Okay, okay, that’s the barrier!', 1.6)
+        talk(car.driver.who, car.retry ? 'That’s the barrier! I’ll pull out and try again.' : 'Okay, okay, that’s the barrier!', 2.2)
       }
       if (event === 'scratch') {
         scratches++

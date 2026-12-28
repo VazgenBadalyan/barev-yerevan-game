@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
-import { makeNetwork } from '../src/streets.js'
+import { makeNetwork, size as tile } from '../src/streets.js'
+import { lotsOf } from '../src/sightsouthLots.js'
+import { planYard } from '../src/yardPlan.js'
 import { offRoad } from '../src/walkPlan.js'
-import { arriving, drive, drivers, grade, middle, overlap, sizeOf, space, spaces, tip, toLot, toWorld } from '../src/parkingGuyPlan.js'
+import { arriving, drive, drivers, grade, inTheWay, lot, middle, overlap, sizeOf, space, spaces, tip, toLot, toWorld } from '../src/parkingGuyPlan.js'
 
 const size = sizeOf
 const ends = [-1, 1].map((k) => ({ u: k * ((spaces * space) / 2 + 1.05), v: 2.6, h: 0, ...size('tiida') }))
@@ -56,4 +58,53 @@ test('A driver who is only waved closer reaches the barrier, and one who sees no
   let end
   for (let k = 0; k < 3000 && !end; k++) end = drive(alone, 'stop', 0, 0.02, ends)
   assert.equal(end, 'gone')
+})
+
+test('After a bump the driver pulls out, and the same car can still be parked', () => {
+  for (const [i, d] of drivers.entries()) {
+    const car = arriving(d, i, size(d.car)), row = [{ u: middle(i) + 2.5, v: 2.4, h: 0, ...size('camry') }]
+    car.v = 4.6
+    car.u = middle(i) + 0.55
+    car.h = -0.2
+    let bumps = 0
+    for (let k = 0; k < 500 && !bumps; k++) if (drive(car, 'come', 0, 0.02, row) === 'scratch') bumps++
+    assert.equal(bumps, 1, d.who)
+    const at = car.v
+    for (let k = 0; k < 400 && car.retry; k++) assert.notEqual(drive(car, 'stop', 0, 0.02, row), 'scratch', d.who)
+    assert.ok(!car.retry && car.v > at + 1.5, d.who)
+    const { event, scratches } = guide(car, row)
+    assert.equal(event, 'parked', d.who)
+    assert.equal(scratches, 0, d.who)
+  }
+})
+test('Crooked at the barrier he tries again, and Forward brings a car back out', () => {
+  const car = arriving(drivers[0], 2, size('camry'))
+  Object.assign(car, { v: 3.4, u: middle(2) + 1, h: 0 })
+  let event
+  for (let k = 0; k < 500 && event !== 'edge'; k++) event = drive(car, 'come', 0, 0.02, [])
+  assert.equal(event, 'edge')
+  assert.ok(car.retry > 0)
+  for (let k = 0; k < 400; k++) drive(car, 'stop', 0, 0.02, [])
+  assert.ok(car.v > 4 && Math.abs(car.speed) < 0.01)
+  const at = car.v
+  for (let k = 0; k < 100; k++) drive(car, 'forward', 0, 0.02, [])
+  assert.ok(car.v > at + 1)
+  for (let k = 0; k < 900; k++) drive(car, 'forward', 0, 0.02, [])
+  assert.ok(car.v <= 12.61)
+})
+test('A car on the guy or in the row is in the way, one behind him is not', () => {
+  assert.ok(inTheWay({ u: -5.9, v: -1.4 }) && inTheWay({ u: 0, v: 3 }) && inTheWay({ u: 5, v: 12 }))
+  assert.ok(!inTheWay({ u: -3, v: -9.5 }))
+})
+test('The yards put no parked cars, bays or islands into the lot', () => {
+  const map = makeNetwork(data), i = Math.floor(lot.x / tile), j = Math.floor(lot.z / tile)
+  let seen = 0
+  for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) {
+    for (const park of lotsOf(map, i + a, j + b)) for (const q of [...park.stalls, ...park.islands]) {
+      seen++
+      assert.ok(!inTheWay(toLot(q.x, q.z)), `${q.x | 0}, ${q.z | 0}`)
+    }
+    for (const c of planYard(map, i + a, j + b).cars) assert.ok(!inTheWay(toLot(c.x, c.z)), `${c.x | 0}, ${c.z | 0}`)
+  }
+  assert.ok(seen > 5)
 })

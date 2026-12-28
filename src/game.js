@@ -191,7 +191,7 @@ import { stir } from './stir.js'
 import { parkingGuy } from './parkingGuy.js'
 import { toyCars } from './toyCars.js'
 import { live } from './liveStations.js'
-import { lot as parkingLot, toWorld as onLot } from './parkingGuyPlan.js'
+import { inTheWay, lot as parkingLot, toLot, toWorld as onLot } from './parkingGuyPlan.js'
 import { crossingTicks } from './crossingLife.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
@@ -593,7 +593,23 @@ export function game(world, home) {
     vehicle, player, money,
     began: () => tally('mission started', { mission: 'parking' }),
     score: (stars) => records.record('parking', stars),
+    makeRoom: emptyTheLot,
   })
+  // Whatever stands in the lot goes to a line behind the guy. Traffic drives on by itself.
+  function emptyTheLot() {
+    const angle = parkingLot.angle + PI / 2
+    for (const v of contacts.cars) {
+      if (!v.group.visible || Math.abs(v.pos.y - p.y) > 3 || !inTheWay(toLot(v.pos.x, v.pos.z))) continue
+      if (cars.fleet.some((f) => f.car === v && f.edge)) continue
+      const q = onLot(-3, -9.5)
+      v.pos.copy(parkingSpot(v, q.x, q.z, angle))
+      v.pos.y += 0.008
+      v.group.rotation.set(0, PI - angle, 0, 'YXZ')
+      alignToRoad(v)
+      v.hit = null
+      v.body = chassis()
+    }
+  }
   function toTheLot() {
     if (arcade.type) arcade.finish()
     coffeeShot = roomShot = sip = null
