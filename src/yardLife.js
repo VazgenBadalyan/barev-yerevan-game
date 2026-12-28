@@ -5,6 +5,7 @@
 // camera are the ones of the streets (carFleet.js), the mesh has their shapes for afar.
 import * as T from 'three'
 import { phone, smoothGraphics, std } from './engine.js'
+import { handOver } from './smallNumbers.js'
 import { frame } from './sites.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
@@ -214,6 +215,7 @@ class YardTile extends T.Object3D {
     g.computeBoundingBox()
     g.computeBoundingSphere()
     this.top = g.boundingBox.max.y
+    if (phone) handOver(g, g.index)
     const mesh = new T.Mesh(g, yardMaterial())
     mesh.name = 'Yard things'
     mesh.position.set(middle.x, 0, middle.z)

@@ -6,6 +6,8 @@ import { fenceHeight, workSites } from './missingHouses.js'
 import { drawTower, towards } from './missingHousesTower.js'
 import { linear } from './panelWriter.js'
 import { layout, windowCode } from './wallCode.js'
+import { handOver, smallNumbers } from './smallNumbers.js'
+import { sights } from './air.js'
 
 // The building sites of missingHouses.js: concrete frames, walls that go in from
 // below, tower cranes and fences. Frames and cranes are part of the skyline, so
@@ -93,6 +95,8 @@ class Heap {
       g.setAttribute(key, new T.Float32BufferAttribute(list, n))
     g.setIndex(this.index)
     g.computeBoundingSphere()
+    // As the walls in stonework.js: a phone opens the page anew when the card loses them.
+    if (phone) handOver(smallNumbers(g))
     const mesh = new T.Mesh(g, material)
     mesh.name = name
     mesh.castShadow = mesh.receiveShadow = true
@@ -556,6 +560,15 @@ class Sites extends T.Object3D {
     this.matrixAutoUpdate = false
     this.near = new Map()
   }
+  // A phone builds the sites when they come into view. All of them at once, across the
+  // whole city, were too much for it right after the opening.
+  inView(x, z) {
+    const reach = Math.min(sights.reach, 1700) + 150
+    const n = this.waiting.findIndex(([, sites]) =>
+      sites.some((site) => site.yards.some((y) => y.pts.some((p) => Math.hypot(p.x - x, p.z - z) < reach))),
+    )
+    return n < 0 ? undefined : this.waiting.splice(n, 1)[0]
+  }
   update(camera) {
     if (!textures.republic || !workSites.length) return
     if (!this.waiting) {
@@ -579,7 +592,7 @@ class Sites extends T.Object3D {
     const e = camera.matrixWorld.elements
     towards(this.tower.matrix, e[12], e[13], e[14])
     this.tower.matrixWorld.copy(this.tower.matrix)
-    const next = this.waiting.pop()
+    const next = phone ? this.inView(e[12], e[14]) : this.waiting.pop()
     if (next) {
       const h = new Heap()
       for (const site of next[1]) drawSite(h, site)

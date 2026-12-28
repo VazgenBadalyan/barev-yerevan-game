@@ -110,7 +110,7 @@ const east = [[58.3, -141], [56.6, -129], [54.1, -111], [51.5, -93], [49, -75], 
 export const terrace = [
   ...arc(37.4, -59.1, 9.5, PI / 2, 0, 8),
   ...[...east].reverse(),
-  ...west.toReversed(),
+  ...[...west].reverse(),
   ...arc(-40.4, -59.1, 9.5, PI, PI / 2, 8),
 ].filter((p, i, all) => !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.3)
 const slant = [Math.cos(0.038), Math.sin(0.038)]
@@ -201,7 +201,7 @@ export function squareFloor(pool) {
   out.kerb(terraceKerb(), { high: dip, back: { kind: kinds.terrace, lay: terraceLay } })
   for (const { ring, bed } of lawns) {
     // Seen from above the ring runs with the clock, the lawn on its right.
-    out.sweep(ring.toReversed(), [[-0.02, 0], [-0.02, 0.1], [0.14, 0.1], [0.14, 0]], { closed: true, seed: 0.5 })
+    out.sweep([...ring].reverse(), [[-0.02, 0], [-0.02, 0.1], [0.14, 0.1], [0.14, 0]], { closed: true, seed: 0.5 })
     if (bed) out.plate(bar(bed[2], bed[3], bed[0], bed[1]), kinds.soil, { y: 0.03 })
   }
   squareLines(out)
@@ -225,7 +225,7 @@ function poolStone(out, pool) {
   let area = 0
   pool.forEach(([x, z], i) => { const [a, b] = pool[(i + 1) % pool.length]; area += x * b - a * z })
   // The water has to lie on the right hand of the way.
-  const ring = area > 0 ? pool : pool.toReversed()
+  const ring = area > 0 ? pool : [...pool].reverse()
   const roll = [[-0.3, 0.1], [-0.3, 0.42], [-0.22, 0.47], [-0.06, 0.49], [0.14, 0.475], [0.27, 0.42], [0.33, 0.35], [0.31, 0.28], [0.2, 0.25], [0.2, 0.13], [0.3, 0.1], [0.3, 0]]
   out.sweep(ring, roll, { closed: true, seed: 0.02 })
   ring.forEach((p, i) => {
@@ -331,10 +331,10 @@ export function matenadaranFloor(y) {
   const bend = [[7.2, 18.9], [7.75, 18.4], [8.45, 17.5], [9.05, 16.4], [9.45, 15.2], [9.62, 14.1]]
   for (const s of [-1, 1]) {
     const line = bend.map(([a, b]) => [s * a, b])
-    out.sweep(s > 0 ? line : line.toReversed(), [[-0.16, y], [-0.16, y + 0.4], [0.16, y + 0.4], [0.16, y]], { kind: kinds.slabs, seed: 0.95 })
+    out.sweep(s > 0 ? line : [...line].reverse(), [[-0.16, y], [-0.16, y + 0.4], [0.16, y + 0.4], [0.16, y]], { kind: kinds.slabs, seed: 0.95 })
     // Dark border of the lawn on the stage.
     const edge = [[4.3, 14.08], [4.3, 15.25], [6.85, 17.1]].map(([a, b]) => [s * a, b])
-    out.sweep(s > 0 ? edge : edge.toReversed(), [[-0.09, y], [-0.09, y + 0.4], [0.09, y + 0.4], [0.09, y]], { seed: 0.25 })
+    out.sweep(s > 0 ? edge : [...edge].reverse(), [[-0.09, y], [-0.09, y + 0.4], [0.09, y + 0.4], [0.09, y]], { seed: 0.25 })
   }
   return out
 }

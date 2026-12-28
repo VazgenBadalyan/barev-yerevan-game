@@ -13,59 +13,112 @@ const plan = [['position', 3], ['normal', 3], ['uv', 2], ['skinIndex', 4], ['ski
 // Join the corners that share a cell. Cells are smaller in the face, and never
 // join different cloth or distant parts of the picture.
 export function thin(at, index, size = 0.04) {
-  const { position: p, uv, _zone: zone } = at, cells = new Map(), to = new Map()
-  for (const i of index) {
-    if (to.has(i)) continue
-    to.set(i, i)
-    const y = p.getY(i), q = y > 0.63 ? size * 0.7 : y < -0.82 || Math.abs(p.getX(i)) > 0.24 ? size * 0.8 : size
-    const key = [p.getX(i) / q, y / q, p.getZ(i) / q].map(Math.round).join()
-    if (!cells.has(key)) cells.set(key, [])
-    cells.get(key).push(i)
+  const { position: p, uv, _zone: zone } = at, count = p.count
+  // Dozens of figures are thinned while the city opens. So everything here is a plain
+  // number in one long list, and not an object that somebody has to clear away.
+  const to = new Int32Array(count).fill(-1), next = new Int32Array(count).fill(-1), cells = new Map()
+  const first = [], last = [], sizes = []
+  for (let n = 0; n < index.length; n++) {
+    const i = index[n]
+    if (to[i] >= 0) continue
+    to[i] = i
+    const x = p.getX(i), y = p.getY(i), q = y > 0.63 ? size * 0.7 : y < -0.82 || Math.abs(x) > 0.24 ? size * 0.8 : size
+    const key = triple(Math.round(x / q) + 4096, Math.round(y / q) + 4096, Math.round(p.getZ(i) / q) + 4096)
+    const c = cells.get(key)
+    if (c === undefined) {
+      cells.set(key, first.length)
+      first.push(i)
+      last.push(i)
+      sizes.push(1)
+    } else {
+      next[last[c]] = i
+      last[c] = i
+      sizes[c]++
+    }
   }
-  const island = (i) => zone.getX(i) + '|' + Math.round(uv.getX(i) * 9) + ',' + Math.round(uv.getY(i) * 9)
-  const spot = (i) => [p.getX(i), p.getY(i), p.getZ(i)], gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-  for (const own of cells.values()) {
-    if (own.length < 2) continue
+  const own = [], spots = [], islands = []
+  for (let c = 0; c < first.length; c++) {
+    const n = sizes[c]
+    if (n < 2) continue
     // All meet at one spot of the cell, best on a seam: else the seams gape.
-    const middle = [0, 1, 2].map((k) => own.reduce((sum, i) => sum + spot(i)[k], 0) / own.length), shared = new Map()
-    for (const i of own) { const key = spot(i).map((v) => Math.round(v * 5000)).join(); shared.set(key, (shared.get(key) ?? 0) + 1) }
+    let mx = 0, my = 0, mz = 0
+    for (let i = first[c], k = 0; i >= 0; i = next[i], k++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      own[k] = i
+      spots[k] = triple(Math.round(x * 5000) + 65536, Math.round(y * 5000) + 65536, Math.round(z * 5000) + 65536)
+      islands[k] = triple(Math.round(zone.getX(i) * 64) + 65536, Math.round(uv.getX(i) * 9) + 65536, Math.round(uv.getY(i) * 9) + 65536)
+      mx += x
+      my += y
+      mz += z
+    }
+    mx /= n
+    my /= n
+    mz /= n
     let best = own[0], least = Infinity
-    for (const i of own) {
-      const far = gap(spot(i), middle) - (shared.get(spot(i).map((v) => Math.round(v * 5000)).join()) > 1 ? size : 0)
+    for (let k = 0; k < n; k++) {
+      const i = own[k]
+      let shared = false
+      for (let j = 0; j < n && !shared; j++) shared = j !== k && spots[j] === spots[k]
+      const far = Math.hypot(p.getX(i) - mx, p.getY(i) - my, p.getZ(i) - mz) - (shared ? size : 0)
       if (far < least) { least = far; best = i }
     }
-    const meet = spot(best), lead = new Map()
-    for (const i of own) { const k = island(i), d = gap(spot(i), meet); if (!lead.has(k) || d < lead.get(k)[1]) lead.set(k, [i, d]) }
-    for (const i of own) to.set(i, lead.get(island(i))[0])
+    const x = p.getX(best), y = p.getY(best), z = p.getZ(best)
+    for (let k = 0; k < n; k++) {
+      let lead = own[k], near = Infinity
+      for (let j = 0; j < n; j++) {
+        if (islands[j] !== islands[k]) continue
+        const i = own[j], d = Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z)
+        if (d < near) { near = d; lead = i }
+      }
+      to[own[k]] = lead
+    }
   }
-  const out = [], seen = new Set()
+  const out = new Uint32Array(index.length), seen = new Set()
+  let length = 0
   for (let i = 0; i < index.length; i += 3) {
-    const a = to.get(index[i]), b = to.get(index[i + 1]), c = to.get(index[i + 2])
+    const a = to[index[i]], b = to[index[i + 1]], c = to[index[i + 2]]
     if (a === b || b === c || a === c) continue
-    const key = [a, b, c].sort((x, y) => x - y).join()
+    const low = Math.min(a, b, c), high = Math.max(a, b, c), key = triple(low, a + b + c - low - high, high)
     if (seen.has(key)) continue
     seen.add(key)
-    out.push(a, b, c)
+    out[length++] = a
+    out[length++] = b
+    out[length++] = c
   }
-  return out
+  return out.slice(0, length)
 }
+// Three whole numbers below 131072 as one, which a computer still counts exactly.
+const triple = (a, b, c) => (a * 131072 + b) * 131072 + c
 // Loose hair lets the light through between its strands, and that makes a surface slow to
 // draw. So the hair comes last at every distance, and only the hair is drawn that way.
 const HAIR = 4
 export function hairLast(zone, list) {
-  const firm = [], hair = []
+  const firm = new Uint32Array(list.length), hair = []
+  let n = 0
   for (let i = 0; i < list.length; i += 3) {
-    const t = [list[i], list[i + 1], list[i + 2]], kinds = t.map((c) => zone.getX(c))
-    ;(Math.max(...kinds) > HAIR - 0.5 && Math.min(...kinds) < HAIR + 0.5 ? hair : firm).push(...t)
+    const a = list[i], b = list[i + 1], c = list[i + 2],
+      x = zone.getX(a), y = zone.getX(b), z = zone.getX(c)
+    if (Math.max(x, y, z) > HAIR - 0.5 && Math.min(x, y, z) < HAIR + 0.5) hair.push(a, b, c)
+    else {
+      firm[n++] = a
+      firm[n++] = b
+      firm[n++] = c
+    }
   }
-  return [firm, hair]
+  return [firm.subarray(0, n), hair]
 }
 // near, middle and far, one after the other in a single index
 function levels(g, index) {
   const { _zone: zone } = g.attributes
-  let calm = []
+  let calm = new Uint32Array(index.length), kept = 0
   // The outer strands of the hair are only seen from close by.
-  for (let i = 0; i < index.length; i += 3) if (zone.getX(index[i]) !== 4 || zone.getY(index[i]) < 100) calm.push(index[i], index[i + 1], index[i + 2])
+  for (let i = 0; i < index.length; i += 3) {
+    if (zone.getX(index[i]) === 4 && !(zone.getY(index[i]) < 100)) continue
+    calm[kept++] = index[i]
+    calm[kept++] = index[i + 1]
+    calm[kept++] = index[i + 2]
+  }
+  calm = calm.slice(0, kept)
   // Aram is modelled finer than the others, but not from afar.
   const fine = calm.length > 45000
   let size = fine ? 0.061 : 0.04, far = thin(g.attributes, calm, size)
@@ -92,9 +145,16 @@ const isHere = (g) => g.attributes.position.count > 0
 // Every file holds two people: 10 and 11 are their heads of hair (a headscarf counts as hair).
 export const second = 11
 function chosen(source, wear) {
-  const zone = source.attributes._zone, all = source.index.array, out = [], hair = wear.includes(second) ? second : 10
-  for (let i = 0; i < all.length; i += 3) { const a = zone.getW(all[i]); if (!a || a === hair || (a < 10 && wear.includes(a))) out.push(all[i], all[i + 1], all[i + 2]) }
-  return out
+  const zone = source.attributes._zone, all = source.index.array, out = new Uint32Array(all.length), hair = wear.includes(second) ? second : 10
+  let n = 0
+  for (let i = 0; i < all.length; i += 3) {
+    const a = zone.getW(all[i])
+    if (a && a !== hair && !(a < 10 && wear.includes(a))) continue
+    out[n++] = all[i]
+    out[n++] = all[i + 1]
+    out[n++] = all[i + 2]
+  }
+  return out.slice(0, n)
 }
 function fill(g, source, wear) {
   for (const [key] of plan) g.setAttribute(key, source.attributes[key])

@@ -1,5 +1,6 @@
 import { venuePrep } from './venuePrep.js'
 import { renderer, camera, phone } from './engine.js'
+import { sights as view } from './air.js'
 import { whenNear } from './whenNear.js'
 import { nalbandyanDetails } from './nalbandyanDetails.js'
 import { makeMyHotel } from './myHotel.js'
@@ -288,8 +289,11 @@ export async function places(pace) {
     zodiac(p, t)
     updateCivic(p, t)
     wheel(p, t)
+    // Mother Armenia is seen from afar, but not on a phone: it would build the whole
+    // hill at the start and never draw it.
+    const hill = phone ? Math.min(2300, view.reach + 110) : 2300
     for (const [i, o] of sights.entries())
-      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, 2300, 490, 650][i]
+      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, hill, 490, 650][i]
   }
 }
 

@@ -38,8 +38,8 @@ export function paintSize(w, h, phone, recovery, maxSide) {
 const key = 'yerevan.opening',
   // The first version of this opening was heavier. What it wrote down says nothing
   // about this one, so every phone tries it once.
-  lighterKey = 'yerevan.lighter.v2',
-  extrasKey = 'yerevan.extras.v1',
+  lighterKey = 'yerevan.lighter.v3',
+  extrasKey = 'yerevan.extras.v2',
   week = 7 * 24 * 3600e3
 // What a phone gets after the city has opened, one after another, see extras.js.
 export const extraNames = ['people', 'shadows', 'reflections', 'pictures']

@@ -799,7 +799,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     if (html !== keys) $('footer').innerHTML = keys = html
   }
   function where() {
-    if (inside()) return names[187998810].toReversed()
+    if (inside()) return [...names[187998810]].reverse()
     const { ground } = world, { top, map } = ground
     if (hypot(p.x - top.x, p.z - top.z) < 45) return ['Հարավային գագաթ', 'Southern peak']
     for (const s of world.buildings.solids) if (names[s.id] && hypot(p.x - s.x, p.z - s.z) < 42) return [names[s.id][1], names[s.id][0]]

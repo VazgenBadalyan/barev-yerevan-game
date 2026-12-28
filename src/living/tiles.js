@@ -1,7 +1,8 @@
 // Turns the places of one city tile into meshes, a little at a time, and lets
 // go of them again when the tile is left behind.
 import * as T from 'three'
-import { scene } from '../engine.js'
+import { phone, scene } from '../engine.js'
+import { handOver } from '../smallNumbers.js'
 import { size, streets } from '../streets.js'
 import { materials, paintSigns, signMaterial } from './materials.js'
 import { fillIndex, layoutTexts, Pen, stateAt } from './pen.js'
@@ -89,6 +90,7 @@ export class LivingTile {
       index.setUsage(T.DynamicDrawUsage)
       g.setIndex(index)
       g.computeBoundingSphere()
+      if (phone) handOver(g, index)
       const mesh = new T.Mesh(g, material)
       mesh.name = 'Living ' + s
       mesh.castShadow = s !== 'sign'
