@@ -55,3 +55,28 @@ test('the Arabkir replay follows the three reviewed streets in the direction of 
     for (const [k,[,,limit]] of sites[i].entries()) assert.ok(nearest[k] < limit, name+' at '+nearest[k])
   }
 })
+
+test('the address drive preserves the three streets and passes both added buildings in traffic direction', () => {
+  const network = makeNetwork(data)
+  const route = districtCourse('addresses')
+  assert.deepEqual(route.slice(0,3), districtCourse('arabkir'))
+  assert.deepEqual(route.slice(3).map(r => r.building), [49858049, 1312655673])
+  for (const {name, points, building} of route.slice(3)) {
+    const {pts} = network.blocks.find(b => b.id === building)
+    let distance = Infinity, length = 0
+    for (let i = 1; i < points.length; i++) {
+      const [x,z] = points[i-1], dx = points[i][0]-x, dz = points[i][1]-z
+      const {edge,d} = network.nearest(x+dx/2,z+dz/2)
+      assert.ok(d < .1)
+      assert.equal(edge.street.en, name)
+      assert.ok(!edge.street.one || edge.dx*dx + edge.dz*dz >= 0)
+      length += Math.hypot(dx,dz)
+      for (const p of pts) {
+        const t = Math.max(0,Math.min(1,((p.x-x)*dx+(p.z-z)*dz)/(dx*dx+dz*dz)))
+        distance = Math.min(distance,Math.hypot(p.x-x-t*dx,p.z-z-t*dz))
+      }
+    }
+    assert.ok(length > 100 && length < 200)
+    assert.ok(distance < (building === 49858049 ? 10 : 80))
+  }
+})

@@ -12,8 +12,8 @@ if (roundTrips!==undefined && (!['repeat','retained'].includes(variant) || !Numb
   throw Error('Use a positive round-trip count with repeat or retained')
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
-const course = ['drive','quick','arabkir'].includes(variant)
-  ? (await import('./district-route.mjs')).districtCourse(variant === 'arabkir' ? 'arabkir' : 'boundary')
+const course = ['drive','quick','arabkir','addresses'].includes(variant)
+  ? (await import('./district-route.mjs')).districtCourse(['arabkir','addresses'].includes(variant) ? variant : 'boundary')
   : undefined
 // For a packaged web build, use the local play.html URL served with
 // compression. 'transfer' records both first-use and background map bytes.

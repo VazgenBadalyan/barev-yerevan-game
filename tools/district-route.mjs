@@ -20,11 +20,21 @@ export function districtCourse(route = 'boundary') {
   }
   // Keep the original long route identical across revisions. These shorter
   // legs pass the fitted garage, the cut corners and the Kochar roofline.
-  if (route === 'arabkir') return [
-    leg('Barbyus Street', [[-8736.2,2066.6],[-8709,2119],[-8682,2148],[-8668,2166]]),
-    leg('Aram Khachatryan Street', [[-7923.3,1009.7],[-7881,987],[-7834,963]]),
-    leg('Hrachya Kochar Street', [[-7519,1394],[-7439,1351.9],[-7303.5,1280.4],[-7041.5,1140.8]]),
-  ]
+  if (route === 'arabkir' || route === 'addresses') {
+    const original = [
+      leg('Barbyus Street', [[-8736.2,2066.6],[-8709,2119],[-8682,2148],[-8668,2166]]),
+      leg('Aram Khachatryan Street', [[-7923.3,1009.7],[-7881,987],[-7834,963]]),
+      leg('Hrachya Kochar Street', [[-7519,1394],[-7439,1351.9],[-7303.5,1280.4],[-7041.5,1140.8]]),
+    ]
+    // Keep the three original streets comparable. Add the new buildings
+    // at the end, with the same local network for all five sections.
+    if (route === 'arabkir') return original
+    return [
+      ...original,
+      { ...leg('Davit Hovhannes Street', [[-6721,1164.8],[-6619.8,1143.7]]), building: 49858049 },
+      { ...leg('Nikoghayos Tigranyan Street', [[-5548.4,615.6],[-5534.5,422.3]]), building: 1312655673 },
+    ]
+  }
   if (route !== 'boundary') throw Error('Unknown district route '+route)
   return [
     leg('Baghramyan to Komitas', [[-6845.1,2202.5],[-7829.6,1685.8],[-7544.6,1110.1],[-7097.7,869.3]]),

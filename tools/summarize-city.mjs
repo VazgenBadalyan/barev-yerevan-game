@@ -13,7 +13,7 @@ for(const folder of process.argv.slice(2)) {
   const read=name=>readFileSync(resolve(folder,name),'utf8')
   const rss=read('browser-rss.jsonl').trim().split('\n').filter(Boolean).map(row=>JSON.parse(row))
   const tests={}, pauses={}
-  for(const name of readdirSync(folder).filter(f=>/^(drive|arabkir|pilot|quick|cold|jumps|repeat|retained|komitas)-.*-\d+.json$/.test(f))) {
+  for(const name of readdirSync(folder).filter(f=>/^(drive|arabkir|addresses|pilot|quick|cold|jumps|repeat|retained|komitas)-.*-\d+.json$/.test(f))) {
     const data=JSON.parse(read(name))
     const {start,settled,trips,travel}=data
     const end=travel.at(-1)??trips.at(-1)?.end??settled
@@ -37,6 +37,8 @@ for(const folder of process.argv.slice(2)) {
       metrics['worstMs'+i]=trip.worst
       metrics['stalls'+i]=trip.stalls
       metrics['blocked'+i]=trip.blocked
+      metrics['drawCalls'+i]=trip.draw?.calls
+      metrics['triangles'+i]=trip.draw?.triangles
     }
     const key=name.replace(/-\d+.json$/,'')
     const rows=tests[key]??={}
@@ -44,7 +46,8 @@ for(const folder of process.argv.slice(2)) {
   }
   for(const [key,rows] of Object.entries(tests)) {
     for(const [k,v] of Object.entries(rows))rows[k]=stats(v)
-    console.log(key,...['controlsMs','peakMiB','settledMiB','heapMiB','requests','mapBytes','p95ms0','p95ms1','p95ms2'].map(k=>rows[k]?.median?.toFixed(1)??'-'))
+    const p95=Object.keys(rows).filter(k=>k.startsWith('p95ms'))
+    console.log(key,...['controlsMs','peakMiB','settledMiB','heapMiB','requests','mapBytes',...p95].map(k=>rows[k]?.median?.toFixed(1)??'-'))
   }
   writeFileSync(resolve(folder,'pauses.json'),JSON.stringify(pauses,null,2)+'\n')
   writeFileSync(resolve(folder,'measurements.json'),JSON.stringify(tests,null,2)+'\n')

@@ -165,8 +165,8 @@ export async function measureCity(page, options, sizeOf = textureStorage) {
     if (shot) await game.screenshot({path:shot})
     const trips = []
     if (course) {
-      for (const {name, points} of course) {
-        const frames = await game.evaluate(async ({points,speed})=>{
+      for (const {name, points, building} of course) {
+        const frames = await game.evaluate(async ({points,speed,building})=>{
           const t=window.test
           if (!t.tracePose) throw Error('Missing development replay hook')
           const first=t.streets.nearest(...points[0])
@@ -174,6 +174,11 @@ export async function measureCity(page, options, sizeOf = textureStorage) {
           await t.centreTravel(first)
           const next=()=>new Promise(requestAnimationFrame)
           for(let i=0;i<35;i++) await next()
+          // Verify that the square under review has arrived before timing.
+          const target=building && t.streets.blocks.find(b=>b.id===building)
+          if(building && !target)throw Error('Missing building on approach '+building)
+          const address=target && {id:target.id, height:target.h, levels:target.profile.floors,
+            towers:target.upperWing?.towers?.map(q=>[q.name,q.levels])}
           // A frame uses several passes. With autoReset on, the display
           // reports only the last full-screen quad (one call, two triangles).
           const info=t.renderer.info
@@ -219,9 +224,9 @@ export async function measureCity(page, options, sizeOf = textureStorage) {
           const draw={calls:middle(calls),triangles:middle(triangles)}
           const sorted=intervals.slice().sort((a,b)=>a-b)
           inspect()
-          return {coverage,blocked,draw,metres:dist,frames:intervals.length,p95:sorted[Math.ceil(sorted.length*.95)-1],
+          return {address,coverage,blocked,draw,metres:dist,frames:intervals.length,p95:sorted[Math.ceil(sorted.length*.95)-1],
             worst:sorted.at(-1),stalls:intervals.filter(x=>x>100).length,intervals}
-        },{points,speed})
+        },{points,speed,building})
         trips.push({name,...frames,end:await record()})
       }
     }

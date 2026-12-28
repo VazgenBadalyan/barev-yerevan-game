@@ -243,7 +243,7 @@ function show(){
     a.rel='noopener noreferrer'
     links.append(a)
   }
-  const label=r.floor_conflict?'Original tag':r.floor_basis==='checked wings'?'Highest section':'Checked floors'
+  const label=r.floor_conflict?'Original tag':r.floor_basis.startsWith('checked ')&&r.floor_basis.endsWith('wings')?'Highest section':'Checked floors'
   const data=[[r.source_street?'Source address':'Source number',sourceAddress(r)],['Evidence',r.floor_conflict?'Conflicting records':r.floor_basis],
     [label,r.floors||'Unknown'],['Original map tag',r.source_floors&&r.source_floors!==r.floors?r.source_floors:''],['Municipal count',r.municipal_floors],['Parts',r.part_tags],
     ['Rendered floors',r.visual_floors ? r.game_floors : ''],[r.singleUnit?'Single-unit estimate':'Neighbourhood estimate',r.provisional_floors],
