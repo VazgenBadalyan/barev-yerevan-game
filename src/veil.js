@@ -1,4 +1,4 @@
-import { camera, renderer, scene } from './engine.js'
+import { camera, opening, renderer, scene } from './engine.js'
 import { seeThrough } from './seeThrough.js'
 
 // The see-through people of the city. A browser that cannot make graphics programs on
@@ -6,7 +6,7 @@ import { seeThrough } from './seeThrough.js'
 export const veil = seeThrough((things) => {
   if (!renderer.extensions.has('KHR_parallel_shader_compile')) return false
   return new Promise((done) => {
-    if (waiting.push({ things, done }) === 1) requestAnimationFrame(next)
+    if (waiting.push({ things, done }) === 1) opening.whole().then(() => requestAnimationFrame(next))
   })
 })
 // One person a picture. Each request looks through the whole city for its lights.

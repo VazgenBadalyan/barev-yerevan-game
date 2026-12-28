@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { renderer, scene, camera, finish } from './engine.js'
+import { renderer, scene, camera, finish, opening } from './engine.js'
 import { screenLike, softStreet } from './finish.js'
 
 // Keep the face in focus and soften scenery behind a conversation. Both ways draw the
@@ -7,7 +7,7 @@ import { screenLike, softStreet } from './finish.js'
 // has prepared every material a second time. See softStreetGLSL in finish.js.
 export function portraitLens() {
   if (finish) {
-    finish.ready()
+    opening.whole().then(finish.ready)
     return () => {
       finish.focus = true
       try {
@@ -22,7 +22,7 @@ export function portraitLens() {
     view = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
     target = screenLike(renderer),
     plane = softStreet(target.texture, target.depthTexture, 0.45)
-  renderer.compile(plane, view)
+  opening.whole().then(() => renderer.compile(plane, view))
   return () => {
     renderer.getDrawingBufferSize(size)
     target.setSize(size.x, size.y)
