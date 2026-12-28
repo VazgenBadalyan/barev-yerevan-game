@@ -29,3 +29,29 @@ test('the benchmark crosses the Arabkir boundary both ways and follows the bridg
     }
   }
 })
+
+test('the Arabkir replay follows the three reviewed streets in the direction of traffic', () => {
+  const network = makeNetwork(data)
+  const course = districtCourse('arabkir')
+  const sites = [
+    [[-8686,2151,6], [-8702,2114,10]],
+    [[-7871,1006,22]],
+    [[-7369,1400,85], [-7327,1376,90], [-7064,1171,18]],
+  ]
+  assert.equal(course.length, sites.length)
+  for (const [i, {name, points}] of course.entries()) {
+    const nearest = sites[i].map(() => Infinity)
+    for (let j=1; j<points.length; j++) {
+      const [x,z] = points[j-1], dx = points[j][0]-x, dz = points[j][1]-z
+      const {edge, d} = network.nearest(x+dx/2,z+dz/2)
+      assert.ok(d < .1)
+      assert.equal(edge.street.en, name)
+      assert.ok(!edge.street.one || edge.dx*dx + edge.dz*dz >= 0)
+      for (const [k,[u,v]] of sites[i].entries()) {
+        const t = Math.max(0, Math.min(1, ((u-x)*dx+(v-z)*dz)/(dx*dx+dz*dz)))
+        nearest[k] = Math.min(nearest[k], Math.hypot(u-x-t*dx,v-z-t*dz))
+      }
+    }
+    for (const [k,[,,limit]] of sites[i].entries()) assert.ok(nearest[k] < limit, name+' at '+nearest[k])
+  }
+})

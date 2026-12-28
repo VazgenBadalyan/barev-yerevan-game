@@ -3,7 +3,7 @@
 import data from '../public/map/kentron.json' with {type:'json'}
 import {makeNetwork} from '../src/streets.js'
 
-export function districtCourse() {
+export function districtCourse(route = 'boundary') {
   const net = makeNetwork(data)
   const leg = (name,anchors) => {
     const nodes = anchors.map(([x,z]) => net.nearest(x,z,true))
@@ -18,6 +18,14 @@ export function districtCourse() {
     }
     return {name,points}
   }
+  // Keep the original long route identical across revisions. These shorter
+  // legs pass the fitted garage, the cut corners and the Kochar roofline.
+  if (route === 'arabkir') return [
+    leg('Barbyus Street', [[-8736.2,2066.6],[-8709,2119],[-8682,2148],[-8668,2166]]),
+    leg('Aram Khachatryan Street', [[-7923.3,1009.7],[-7881,987],[-7834,963]]),
+    leg('Hrachya Kochar Street', [[-7519,1394],[-7439,1351.9],[-7303.5,1280.4],[-7041.5,1140.8]]),
+  ]
+  if (route !== 'boundary') throw Error('Unknown district route '+route)
   return [
     leg('Baghramyan to Komitas', [[-6845.1,2202.5],[-7829.6,1685.8],[-7544.6,1110.1],[-7097.7,869.3]]),
     leg('Komitas to Baghramyan', [[-7414.7,1027.8],[-7807.6,1222.8],[-7842.1,1686.9],[-6298.4,2337.3]]),
