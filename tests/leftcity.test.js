@@ -41,7 +41,7 @@ const beside = (x, z) => {
     }
 }
 
-for (const [name, x, z] of [['Khanjyan and Vardanants', -5490, 4078], ['Abovyan and Tumanyan', -5800, 3250], ['Mashtots', -6691, 3534]])
+for (const [name, x, z] of [['Khanjyan and Vardanants', -5490, 4078], ['Abovyan and Tumanyan', -5800, 3250], ['Mashtots', -6691, 3534], ['Mashtots and King Pap', -6637, 3422], ['King Pap at Republic Square', -6284, 3739]])
   test(`cars do not drive into each other and nobody waits a minute: ${name}`, () => {
     const w = crossing(m, { x, z }),
       spot = beside(x, z)
@@ -56,7 +56,7 @@ for (const [name, x, z] of [['Khanjyan and Vardanants', -5490, 4078], ['Abovyan 
       const box = list.map(corners)
       for (let i = 0; i < box.length; i++) for (let j = 0; j < i; j++) if (inside(box[i], box[j])) overlap += 1 / 20
     }
-    assert.ok(overlap < 3, `cars stood in each other for ${overlap.toFixed(1)} s`)
+    assert.ok(overlap < 0.5, `cars stood in each other for ${overlap.toFixed(1)} s`)
     assert.ok(longest < 60, `somebody waited ${longest.toFixed(0)} s`)
   })
 
