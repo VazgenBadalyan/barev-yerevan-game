@@ -77,3 +77,29 @@ test('during the game an iPhone is asked every two seconds, but not behind anoth
     globalThis.document = before
   }
 })
+
+test('a phone that has to wait for its clean-ups during the game is asked less often', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const before = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    const count = (held) => {
+      let clock = 0,
+        asked = 0
+      const timer = keepTidy({ here: true, now: () => clock, ask: () => (asked++, (clock += held)) })
+      for (let i = 0; i < 60; i++) {
+        clock += 2000
+        t.mock.timers.tick(2000)
+      }
+      clearInterval(timer)
+      return asked
+    }
+    // Two minutes of play.
+    assert.equal(count(2), 60, 'nobody notices these')
+    assert.equal(count(38), 15, 'every eight seconds')
+    assert.equal(count(150), 15, 'and never more seldom than that')
+    assert.equal(count(20), 30, 'a short wait only takes a short rest')
+  } finally {
+    globalThis.document = before
+  }
+})

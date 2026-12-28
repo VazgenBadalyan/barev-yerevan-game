@@ -9,7 +9,7 @@
 const pages = 4096, // of 64 KB
   pieces = 4
 export function tidying({
-  ask = askSafari,
+  ask = () => askSafari(),
   wait = (ms) => new Promise((ok) => setTimeout(ok, ms)),
   Registry = globalThis.FinalizationRegistry,
   most = 900,
@@ -39,9 +39,9 @@ export function tidying({
     } else await wait(blind)
   }
 }
-function askSafari() {
+function askSafari(much = pieces) {
   try {
-    for (let i = 0; i < pieces; i++) new WebAssembly.Memory({ initial: pages })
+    for (let i = 0; i < much; i++) new WebAssembly.Memory({ initial: pages })
   } catch {
     // No room for it. Then Safari has just cleared up to find some.
   }
@@ -50,8 +50,19 @@ function askSafari() {
 const safari = typeof GestureEvent !== 'undefined'
 export const tidyUp = safari ? tidying() : async () => {}
 // Walking and driving leave as much behind: left alone, Safari lets 300 MB pile up before
-// it looks. Asked every two seconds it has little to do each time, so nobody waits for it,
-// and no frame takes longer than before.
-export function keepTidy({ every = 2000, ask = askSafari, here = safari } = {}) {
-  if (here) return setInterval(() => document.hidden || ask(), every)
+// it looks. Asked every two seconds it has little to do each time, and half as much is
+// enough to ask for: a quarter was not.
+// A phone that may ask for little in all clears up at once instead of on the side, and the
+// game stands still for that long, 40 ms on a Mac. Such a phone is asked less often.
+export function keepTidy({ every = 2000, ask = () => askSafari(pieces / 2), here = safari, now = () => performance.now(), noticed = 10, most = 8000 } = {}) {
+  if (!here) return
+  let rested = 0
+  return setInterval(() => {
+    const start = now()
+    if (document.hidden || start < rested) return
+    ask()
+    const end = now(),
+      held = end - start
+    if (held > noticed) rested = end + Math.min(most, held * 200) - every / 2
+  }, every)
 }
