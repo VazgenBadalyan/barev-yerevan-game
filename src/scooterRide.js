@@ -2,32 +2,43 @@ import * as T from 'three'
 import { scene } from './engine.js'
 import { ground } from './terrain.js'
 import { borrow, closest } from './breaking.js'
-import { oneShape } from './streetFurnitureShapes.js'
+import { deck, grips, scooterModel } from './scooterModel.js'
+import { face, reachFor } from './reachFor.js'
 import { delta } from './actors.js'
 import { crashes, rolling } from './scooterPlan.js'
 import { ragdoll } from './ragdoll.js'
 import { impact, scooterHum } from './sound.js'
 
+const spot = new T.Vector3(), pole = new T.Vector3(), whole = new T.Quaternion(), turned = new T.Quaternion(), angle = new T.Euler()
+// How a hand that hangs down, palm to the leg, has to turn to lie on a bar in front.
+const holds = [1, -1].map((s) => {
+  const basis = (fingers, palm) => {
+    const z = new T.Vector3(...fingers).normalize(), x = new T.Vector3(...palm).cross(z).normalize()
+    return new T.Matrix4().makeBasis(x, z.clone().cross(x), z)
+  }
+  const hanging = basis([-s * 0.079, -1, 0.189], [-s * 0.87, 0, -0.49]), lying = basis([-s * 0.12, -0.42, 0.9], [0, -0.9, -0.42])
+  return new T.Quaternion().setFromRotationMatrix(lying.multiply(hanging.invert()))
+})
 // The electric scooters on the pavements, to ride. Whoever takes one stands on a copy of
 // it, and the one at the kerb is gone until nobody is near. Where he gets off it stays.
 // free(x, z): is there room for him to slide to? warn(p, heading): people ahead step aside.
 export function scooterRide(player, { free = () => true, warn = () => {} } = {}) {
   const near = 1.35
   const state = rolling()
-  let mesh, active = false, steered = false, lean = 0, wait = 0, braking = 0
+  let model, mesh, active = false, steered = false, lean = 0, wait = 0, braking = 0
   let fall = null, loose = null
+  // How far the bar is turned, how hard he is pushed forwards, and the kick that starts it.
+  let bar = 0, push = 0, kick = 0, shake = 0
   // He has joints like the people in the streets, so he can fall like them.
   const body = { group: player.group, root: player.bones[0].parent, bones: player.named }
   const last = { x: 0, z: 0 }
   function show(tint) {
-    if (!mesh) {
-      mesh = new T.Mesh(oneShape('scooter'), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 }))
-      mesh.name = 'Scooter'
-      mesh.castShadow = mesh.receiveShadow = true
-      mesh.rotation.order = 'YXZ'
+    if (!model) {
+      model = scooterModel()
+      mesh = model.group
       scene.add(mesh)
     }
-    mesh.material.color.setHex(tint ?? 0xffffff)
+    model.tint(tint ?? 0xffffff)
     mesh.visible = true
   }
   const mine = (p) => mesh?.visible && Math.hypot(mesh.position.x - p.x, mesh.position.z - p.z) < near && Math.abs(mesh.position.y - p.y) < 1
@@ -53,7 +64,7 @@ export function scooterRide(player, { free = () => true, warn = () => {} } = {})
       active = steered = true
       loose = null
       lean = 0
-      state.speed = 0
+      state.speed = bar = push = kick = 0
       state.heading = player.group.rotation.y
       last.x = p.x
       last.z = p.z
@@ -64,6 +75,9 @@ export function scooterRide(player, { free = () => true, warn = () => {} } = {})
       active = false
       state.speed = 0
       mesh.rotation.x = 0.07 // on its stand
+      model.turn(0.35, 0)
+      model.brake(false)
+      body.root.position.z = 0
       scooterHum(0, 0)
     },
     // Thrown off, with this speed over the ground. Never far: nobody wants to see that.
@@ -103,6 +117,14 @@ export function scooterRide(player, { free = () => true, warn = () => {} } = {})
       velocity.z = Math.cos(state.heading) * state.speed
       player.group.rotation.y = state.heading
       braking = before > 3 && v < -0.1 ? 1 : 0
+      if (before < 0.4 && state.speed > before && !kick) kick = 0.001
+      if (kick) kick = kick < 1 ? kick + dt / 0.62 : state.speed < 0.4 ? 1 : 0
+      const soft = 1 - Math.exp(-dt * 6)
+      push += (Math.max(-1, Math.min(1, (state.speed - before) / Math.max(dt, 0.001) / 8)) - push) * soft
+      bar += (-u * (0.1 + 0.42 / (1 + Math.abs(state.speed) * 0.35)) - bar) * soft
+      model.turn(bar, state.speed * dt)
+      model.brake(before > 0.5 && v < -0.1)
+      shake += dt * Math.abs(state.speed)
       if ((wait -= dt) < 0 && state.speed > 4.5) (wait = 0.25), warn(player.pos, state.heading)
       lean += (u * Math.min(0.24, Math.abs(state.speed) * 0.024) - lean) * (1 - Math.exp(-dt * 7))
     },
@@ -141,18 +163,55 @@ export function scooterRide(player, { free = () => true, warn = () => {} } = {})
       mesh.rotation.set(lean, state.heading - Math.PI / 2, Math.max(-0.5, Math.min(0.5, climb)))
       player.group.rotation.z = lean
     },
-    // Both hands on the bar, one foot before the other.
+    // Both hands on the bar, feet one behind the other and turned a little, knees soft.
     pose() {
-      const { bones } = player
+      const { bones, group } = player, { root } = body
+      const fast = Math.min(1, Math.abs(state.speed) / 13), brake = Math.max(0, -push), pull = Math.max(0, push)
+      // The road comes through the board, more the faster he goes.
+      const rough = fast * (0.004 * Math.sin(shake * 5.1) + 0.003 * Math.sin(shake * 8.7))
+      const kicking = kick < 1 ? Math.sin(Math.PI * kick) : 0
+      root.rotation.set(0, 0, 0)
+      root.position.set(0, 0.89 - 0.045 * fast - 0.05 * brake - 0.035 * kicking + rough, -0.09 - 0.05 * brake)
+      bones[0].rotation.set(0, -0.42 * (1 - kicking), 0)
+      bones[1].rotation.set(0.09 + 0.1 * fast + 0.09 * pull + 0.1 * kicking - 0.03 * brake, 0.2 * (1 - kicking), 0)
+      bones[2].rotation.set(0.07 + 0.06 * fast, 0.2 * (1 - kicking), 0)
+      // He looks ahead, and into the turn.
+      bones[3].rotation.set(-0.12 - 0.12 * fast - 0.08 * pull, bar * 0.9, -lean * 0.6)
+      group.updateWorldMatrix(true, true)
+      const around = group.getWorldQuaternion(whole)
+      const climb = mesh.rotation.z
+      // From the scooter to the figure on it, whose front is +Z.
+      const place = (v) => {
+        const x = v.x * Math.cos(climb) - v.y * Math.sin(climb), y = v.x * Math.sin(climb) + v.y * Math.cos(climb)
+        return group.localToWorld(v.set(-v.z, y + 0.01, x))
+      }
       for (const [j, k] of [[0, 1], [1, -1]]) {
         const arm = 4 + j * 3, leg = 10 + j * 3
-        bones[arm].rotation.set(-0.42, 0, -k * 0.05)
-        bones[arm + 1].rotation.set(-0.36, 0, 0)
-        bones[leg].rotation.x -= 0.16 * k
-        // The board is narrow.
-        bones[leg].rotation.z = -0.075 * k
-        bones[leg + 2].rotation.x += 0.16 * k
+        // The left foot in front, the right one behind. That one kicks off.
+        spot.set(j ? -0.27 : 0.045, deck + 0.092, j ? 0.012 : -0.012)
+        let aim = j ? -0.62 : -0.2, toes = 0
+        if (j && kick && kick < 1) {
+          const s = kick
+          spot.x += s < 0.3 ? s * 1.5 : 0.45 - (s - 0.3) * 1.35 + (s > 0.7 ? (s - 0.7) * 1.65 : 0)
+          spot.y -= 0.2 * Math.min(1, Math.sin(Math.PI * s) * 1.5)
+          spot.z += 0.15 * Math.min(1, Math.sin(Math.PI * s) * 1.8)
+          aim *= 1 - kicking
+          toes = s > 0.45 ? 0.7 * Math.sin((Math.PI * (s - 0.45)) / 0.55) : 0
+        }
+        bones[leg].rotation.set(0, 0, 0)
+        bones[leg + 1].rotation.set(0, 0, 0)
+        pole.set(k * 0.12 + (j ? -0.35 * (1 - kicking) : -0.05), 0, 1).applyQuaternion(around)
+        reachFor(bones[leg], bones[leg + 1], bones[leg + 2], place(spot), pole)
+        face(bones[leg + 2], turned.setFromEuler(angle.set(toes - climb, aim, 0, 'YXZ')).premultiply(around))
+        // The palm lies on the grip from above and behind, the fingers close around it.
+        model.onBar(spot, -0.07, grips.y + 0.052, -k * grips.z)
+        bones[arm].rotation.set(0, 0, 0)
+        bones[arm + 1].rotation.set(0, 0, 0)
+        pole.set(k * 0.75, -0.7, -0.35).applyQuaternion(around)
+        reachFor(bones[arm], bones[arm + 1], bones[arm + 2], place(spot), pole)
+        face(bones[arm + 2], turned.setFromEuler(angle.set(0, bar, 0, 'YXZ')).multiply(holds[j]).premultiply(around))
       }
+      player.grasp(1)
       player.fitSleeves()
     },
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paint, std } from './engine.js'
+import { painted } from './painted.js'
 
 // How a car is dressed for a wedding in Armenia: ribbons over the bonnet, flowers and two
 // gold rings on it, bows on the door handles, and the names of the couple at the back.
@@ -10,16 +10,7 @@ const satin = 0xfffaf2, gold = 0xe2b13c
 const bonnet = [[1.0, 1.27], [1.2, 1.25], [1.6, 1.235], [1.8, 1.23], [2.0, 1.215], [2.16, 1.165], [2.215, 1.09], [2.235, 0.98], [2.235, 0.84]]
 
 export function weddingDecor() {
-  const parts = []
-  const put = (g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
-    const flat = g.index ? g.toNonIndexed() : g
-    flat.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(1, 1, 1)))
-    flat.deleteAttribute('uv')
-    const c = new T.Color(color), n = flat.attributes.position.count, tones = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) c.toArray(tones, i * 3)
-    flat.setAttribute('color', new T.BufferAttribute(tones, 3))
-    parts.push(flat)
-  }
+  const { put, done } = painted()
   // A band along these places. across: where its width points to.
   function ribbon(points, across, wide, color = satin) {
     const position = [], index = []
@@ -76,9 +67,8 @@ export function weddingDecor() {
 
   const group = new T.Group()
   group.name = 'Wedding decor'
-  const dress = new T.Mesh(mergeGeometries(parts), std(0xffffff, { vertexColors: true, roughness: 0.42, side: T.DoubleSide }))
+  const dress = new T.Mesh(done(), std(0xffffff, { vertexColors: true, roughness: 0.42, side: T.DoubleSide }))
   dress.castShadow = dress.receiveShadow = true
-  for (const g of parts) g.dispose()
   // On the cover of the spare wheel.
   const names = paint(256, 256, (c) => {
     c.fillStyle = '#fffaf2'
