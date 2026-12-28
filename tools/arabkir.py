@@ -668,9 +668,31 @@ def match_entrances(r,q,parts,entrances):
             distance_m=delta,review=OPEN_DOORS.get(n,'')))
     return checked
 
+def open_questions(records):
+    # Review leads never enter the building compiler or the accepted counts.
+    # Remove a question when its building has been verified or renumbered.
+    unresolved={r['id']:r for r in records if r['needs_floor_check'] or r['floor_conflict']}
+    questions={}
+    for entry in json.loads((ROOT/'tools/map-source/arabkir-questions.json').read_text()):
+        key=entry['id']
+        row=unresolved.get(key)
+        if (not row or key in questions or row['source_street']!=entry['street']
+                or row['source_number']!=entry['number']):
+            raise ValueError(f'Recheck the open question at building {key}')
+        links=entry['sources']
+        if (not entry['question'].strip() or not links or len(set(url for _,url in links))!=len(links)
+                or any(not label.strip() or not url.startswith('https://') for label,url in links)):
+            raise ValueError(f'Review the supporting links at building {key}')
+        questions[key]=entry
+    return questions
+
 def review_page(folder,records,rows,recorded,port,survey,entrances):
     # Static, self-contained fieldwork aid. Nothing in this page or the CSVs
     # is served with the game. Escape source-provided names before embedding.
+    questions=open_questions(records)
+    save_csv(folder/'questions.csv',(
+        dict(entry,label=label,url=url) for entry in questions.values() for label,url in entry['sources']
+    ),['id','street','number','question','label','url'])
     compact=[]
     doors=[]
     for r in records:
@@ -685,6 +707,7 @@ def review_page(folder,records,rows,recorded,port,survey,entrances):
             item['nodes']=[[d['x'],d['z'],d['node'],d['game_x'],d['game_z']] for d in matches]
             item['openDoors']=[d['review'] for d in matches if not d['plot']]
             item['adjusted']=r['id'] in SHIFTED_DOORS or r['id'] in CUT_FRONTS
+        if r['id'] in questions:item['review']=questions[r['id']]
         if r['id'] in SINGLE_UNITS:item['singleUnit']=True
         if r['id'] in YERAZ:
             # Place labels inside the actual roof sections. A centroid can
@@ -1028,6 +1051,8 @@ The Gyulbenkyan shop measures 18.064 m² before rounding. Its exported footprint
 The [combined review list](unresolved.csv) contains {unresolved:,} distinct buildings. Select **All open floor checks** to review them once each. Search by source ID, English street or the original street and number in Armenian. For buildings without an address, a nearby road only helps locate the outline. In the case of a dispute, compare the source tag and the municipal record separately.
 
 Six more buildings now preserve their mapped inner rings. Open the overhead view and choose **Courtyard** to inspect them. The roof opening and the inside collision walls share the same vertices. Interior finishes are illustrative. No through passage has been assumed.
+
+Select [Open questions with sources](review.html#questions) to compare the [unresolved address references](questions.csv) with the outline and neighbouring buildings. Each question stays open until its own building is identified and checked. The links have no effect on the game or the totals.
 
 ## Height evidence
 

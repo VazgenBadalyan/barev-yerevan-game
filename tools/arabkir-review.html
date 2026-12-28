@@ -29,6 +29,8 @@ figcaption span:before{content:"";display:inline-block;width:24px;border-top:3px
 figcaption span+span:before{border-top:dashed 3px #a04320}
 dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:10px 0 20px}
 dt{color:#466562}dd{margin:0;overflow-wrap:anywhere}
+#question{border-left:3px solid #b58043;padding:0 0 0 13px;margin-bottom:20px;font-size:.93rem}
+#question p{margin:5px 0 9px}
 #alert{color:#873d19;font-size:.92rem}
 #block{margin-top:20px;border-top:1px solid #ccd3cb;padding-top:14px}
 #block h3{margin:0 0 7px;font-size:1rem}
@@ -48,7 +50,7 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <main>
 <header><div><small>BAREV, YEREVAN! &nbsp; / &nbsp; LOCAL REVIEW</small><h1>Arabkir buildings</h1></div><div id="totals"></div></header>
 <div class="tools">
-<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="unresolved">All open floor checks</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="checked">Checked buildings</option><option value="adjusted">Adjusted entrances</option><option value="gaps">Entrances needing review</option><option value="unplaced">No matched entrance</option><option value="doors">All mapped entrances</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
+<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="unresolved">All open floor checks</option><option value="questions">Open questions with sources</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="checked">Checked buildings</option><option value="adjusted">Adjusted entrances</option><option value="gaps">Entrances needing review</option><option value="unplaced">No matched entrance</option><option value="doors">All mapped entrances</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
 <label>Street or nearby road<select id="street"></select></label>
 <label>Search<input type="search" id="query" placeholder="Address or source ID"></label>
 </div>
@@ -84,6 +86,7 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <section>
 <small id="source"></small> &nbsp; <a id="self">Link to building</a><h2 id="address"></h2>
 <p id="alert"></p>
+<aside id="question" hidden><strong>Open question</strong><p></p><div class="links"></div></aside>
 <dl id="facts"></dl>
 <div class="links"><span id="visits" class="links"></span><a id="cross" target="_blank" rel="noopener" hidden>Cross-check ↗</a><a id="reference" target="_blank" rel="noopener" hidden>Floor reference ↗</a><a id="original" target="_blank" rel="noopener">OpenStreetMap ↗</a><a id="yandex" target="_blank" rel="noopener noreferrer" title="Look for panoramas near this OpenStreetMap footprint">Yandex Maps ↗</a></div>
 </section>
@@ -119,7 +122,7 @@ function search(exact){
   list=typeof exact==='number'?records.filter(r=>r.id===exact):records.filter(r=>(!street||street===roadName(r.street))&&
     r.search.some(s=>s.includes(term))&&
     (mode==='all'||(mode==='unresolved'&&(r.needs_floor_check||r.floor_conflict))||
-      (mode==='conflict'&&r.floor_conflict)||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis.endsWith('wings'))||
+      (mode==='questions'&&r.review)||(mode==='conflict'&&r.floor_conflict)||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis.endsWith('wings'))||
       (mode==='gaps'&&r.openDoors?.length)||(mode==='adjusted'&&r.adjusted)||(mode==='unplaced'&&r.nodes&&!r.entrance_in_game)||(mode==='doors'&&r.nodes)||
       (mode==='checked'&&r.floor_basis.startsWith('checked '))||(mode==='clip'&&r.notes.includes('clipped'))||(mode==='changed'&&r.notes)))
   index=0
@@ -227,6 +230,18 @@ function show(){
   el('source').textContent=r.kind+' · '+r.id+' · '+r.area_m2+' m²'
   el('address').textContent=address(r)
   el('alert').textContent=[r.needs_floor_check?'Needs a verified floor count.':'',r.floor_conflict?'Compare the original count with the other records before accepting it.':'',r.notes].filter(Boolean).join(' ')
+  const question=el('question'),links=question.querySelector('.links')
+  question.hidden=!r.review
+  question.querySelector('p').textContent=r.review?.question||''
+  links.replaceChildren()
+  for(const [name,url] of r.review?.sources||[]){
+    const a=document.createElement('a')
+    a.textContent=name+' ↗'
+    a.href=url
+    a.target='_blank'
+    a.rel='noopener noreferrer'
+    links.append(a)
+  }
   const label=r.floor_conflict?'Original tag':r.floor_basis==='checked wings'?'Highest section':'Checked floors'
   const data=[[r.source_street?'Source address':'Source number',sourceAddress(r)],['Evidence',r.floor_conflict?'Conflicting records':r.floor_basis],
     [label,r.floors||'Unknown'],['Original map tag',r.source_floors&&r.source_floors!==r.floors?r.source_floors:''],['Municipal count',r.municipal_floors],['Parts',r.part_tags],
@@ -272,6 +287,11 @@ el('prev').onclick=()=>{if(index>0){index--;show()}}
 el('next').onclick=()=>{if(index+1<list.length){index++;show()}}
 function openBuilding(){
   const key=location.hash.slice(1)
+  if(key==='questions'){
+    el('filter').value='questions'
+    el('street').value=el('query').value=''
+    return search()
+  }
   if(records.some(r=>String(r.id)===key)){
     el('filter').value='all'
     el('street').value=''
