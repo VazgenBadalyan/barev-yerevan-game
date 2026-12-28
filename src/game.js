@@ -483,7 +483,10 @@ export function game(world, home) {
   const streetCrews = streetCameras(scene,streets)
   const boardYard = yardNardi(scene)
   const fountainField = streetSprings()
-  const scooter = scooterRide(player)
+  const scooter = scooterRide(player, {
+    free: (x, z) => !overlaps(x, z) && !postAt(x, z, 0.24, p.y),
+    warn: (p, heading) => contacts.comingThrough(p, heading),
+  })
   const book = stampBook()
   const records = scoreBook()
   const keepScore = records.record
@@ -2092,6 +2095,7 @@ export function game(world, home) {
     )
   }
   function interact() {
+    if (scooter.falling) return
     if (scooter.active) return scooter.leave()
     if (el('prompt').dataset.text === 'Ride the scooter' && scooter.take(p)) {
       endPerformance()
@@ -2503,7 +2507,7 @@ export function game(world, home) {
   }
   function canAim() {
     if (aragats.active) return aragats.canAim && !paused
-    if (cake.active || valet.active || toys.active || scooter.active) return false
+    if (cake.active || valet.active || toys.active || scooter.active || scooter.falling) return false
     if (ensemble.active || festival.active) return false
     if (
       line.active ||
@@ -2658,15 +2662,16 @@ export function game(world, home) {
     if (k === 'KeyF' && driving) nextStation()
     if (k === 'KeyE') interact()
     // An open message gets its heart first, then the dog beside it its food.
-    if (k === 'KeyF' && !driving && (wishes.heart() || !care.feed())) {
+    if (k === 'KeyF' && !driving && !scooter.active && (wishes.heart() || !care.feed())) {
       if (!focus.aiming) focus.linger = 0
       wave = 2.85
       people.greet(p, replies.say)
     }
     if (k === 'KeyV') el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
-    if (k === 'Space' && !scooter.active && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
+    if (k === 'Space' && !scooter.falling && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
       roof = null
-      jumpV = push
+      // Wheels do not lift off as easily as shoes.
+      jumpV = scooter.active ? push * 0.72 : push
       air = 0.015
     }
   }
@@ -3169,10 +3174,11 @@ export function game(world, home) {
       }
       const length = Math.max(1, Math.hypot(u, v))
       const elevation = sight ? Math.asin(clamp(sight.dir.y, -1, 1)) : camera.rotation.x
-      player.move(
+      if (scooter.falling) scooter.tumble(dt, p)
+      else player.move(
         dt,
         scooter.active ? 0 : hello.step || footSpeed,
-        Math.min(1, air * 2),
+        scooter.active ? 0 : Math.min(1, air * 2),
         wave > 0,
         footSlope,
         enabled ? focus : null,
@@ -3273,12 +3279,14 @@ export function game(world, home) {
         ? 'interior'
         : driving
           ? 'drive'
-          : stair
-            ? 'stairs'
-            : 'foot'
+          : scooter.active
+            ? 'scooter'
+            : stair
+              ? 'stairs'
+              : 'foot'
     if (current !== previousMode || el('area').dataset.eraz !== String(here)) {
       el('area').dataset.eraz = String(here)
-      hints(driving, stair, indoors || shopping())
+      hints(driving, stair, indoors || shopping(), scooter.active)
       el('hud').classList.toggle('shopping', shopping())
       el('area').textContent = here ? 'ARABKIR   •   ԵՐԱԶ ԹԱՂԱՄԱՍ' : 'YEREVAN   •   ԿԱՍԿԱԴ'
       el('actions').hidden = indoors || shopping()
@@ -3585,7 +3593,7 @@ export function game(world, home) {
     el('hud').classList.toggle('fresh', fresh)
     if (!prompt && !driving && !air && !fresh) prompt = wishes.prompt
     if (!prompt && !driving && !air && atGerda(p)) prompt = gerdaPrompt
-    prompt = care.offer(prompt, !driving && !air && !fresh && !(arcade.type || speaker || coffeeShot || roomShot || sip || line.active || focus.aiming || indoors || shopping()))
+    prompt = care.offer(prompt, !driving && !scooter.active && !scooter.falling && !air && !fresh && !(arcade.type || speaker || coffeeShot || roomShot || sip || line.active || focus.aiming || indoors || shopping()))
     if (arcade.type || speaker || coffeeShot || roomShot || sip) prompt = ''
     el('spray').hidden = el('aim').hidden = !canAim()
     if (el('touch').dataset.mode !== arcade.type) {
@@ -3593,8 +3601,8 @@ export function game(world, home) {
       const [buttonA, buttonB] = el('touch').querySelectorAll('button')
       buttonA.dataset.code = 'ShiftLeft'
       buttonB.dataset.code = arcade.type ? 'KeyK' : 'Space'
-      buttonA.textContent = driving ? 'Boost' : 'Run'
-      buttonB.textContent = arcade.type ? 'Spray' : driving ? 'Drift' : 'Jump'
+      buttonA.textContent = driving ? 'Boost' : scooter.active ? 'Faster' : 'Run'
+      buttonB.textContent = arcade.type ? 'Spray' : driving ? 'Drift' : scooter.active ? 'Hop' : 'Jump'
     }
     el('mission').hidden = !!arcade.type
     el('hints').hidden = !!arcade.type
@@ -4120,7 +4128,7 @@ export function game(world, home) {
     camera.rotation.set(tilt, -heading, driving ? -steer * carSpeed * 0.0014 : 0, 'YXZ')
     camera.fov = damp(
       camera.fov,
-      ((driving ? 58 + Math.abs(carSpeed) * 0.39 : 54 + (fast > 0 ? 6 : 0)) - look * 5) * wide +
+      ((driving ? 58 + Math.abs(carSpeed) * 0.39 : 54 + (fast > 0 && !scooter.active ? 6 : 0) + Math.max(0, scooter.speed) * 0.75) - look * 5) * wide +
         (driving ? 48 : 43) * aim,
       aim > 0.01 ? 16 : 5,
       dt,
@@ -4846,7 +4854,7 @@ export function game(world, home) {
       if (festival.frozen) velocity.set(0, 0, 0)
     }
     // Beside a dog or a cat: he walks up to it and kneels down.
-    const tending = care.step(dt, u, v, yaw, !driving && !air && !speaker && !arcade.type && !focus.aiming)
+    const tending = care.step(dt, u, v, yaw, !driving && !scooter.active && !scooter.falling && !air && !speaker && !arcade.type && !focus.aiming)
     if (tending) ({ u, v } = tending)
     const ridePose = mall.tick(dt, t, p)
     const finished = line.tick(dt, p, shift)
@@ -4861,9 +4869,18 @@ export function game(world, home) {
       u = v = 0
     } else if (cake.frozen) soundscape(dt, 0, true, 0, false)
     else if (driving) drive(dt, u, v, shift)
-    else move(dt, u, v, (shift || stick.run) && !walk && !tending)
+    else if (scooter.falling) {
+      velocity.set(0, 0, 0)
+      footSpeed = air = jumpV = 0
+      soundscape(dt, 0, false, 0, false)
+    } else move(dt, u, v, (shift || stick.run) && !walk && !tending)
     if (scooter.active && (driving || inside(p) || shopping() || diningCoords(p) || inMansion(p, true) || arcade.type)) scooter.leave()
-    scooter.tick(p)
+    scooter.tick(p, dt)
+    if (scooter.active) {
+      const v = contacts.ranInto(p)
+      if (v && !air) scooter.crash((p.x - v.pos.x) * 3, (p.z - v.pos.z) * 3)
+      el('speed').innerHTML = Math.round(Math.abs(scooter.speed) * 3.6) + ' <b>KM/H</b>'
+    }
     if (!scooter.active) player.group.rotation.z = 0
     if (!driving && pitch === museumStart.lookout.pitch && atPoetLanding()) pitch = 0.077
     if (pitch === myHotel.lookout.pitch && inLobby(p)) pitch = -0.166

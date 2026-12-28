@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dash, pace, rolling } from '../src/scooterPlan.js'
+import { crashes, dash, pace, rolling } from '../src/scooterPlan.js'
 import { borrow, bring, closest, lying, take } from '../src/breaking.js'
 
 test('a scooter gets up to speed, brakes sooner than it rolls out, and turns right for right', () => {
@@ -27,4 +27,9 @@ test('the scooter that somebody takes is gone from the kerb', () => {
   assert.ok(lying.includes(e) && e.q.down.gone)
   take('here')
   assert.equal(lying.length, 0)
+})
+
+test('a wall throws him off, a kerb or a slow bump does not', () => {
+  assert.ok(crashes(9, 0) && crashes(13, 2))
+  assert.ok(!crashes(9, 8) && !crashes(9, 5) && !crashes(4, 0) && !crashes(-1.6, 0))
 })

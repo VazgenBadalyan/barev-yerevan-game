@@ -597,6 +597,29 @@ export function actionSound(kind, strength = 1) {
   }
 }
 
+// The motor of an electric scooter: a thin whine that climbs with the speed. skid: 0 to 1.
+let whine
+export function scooterHum(speed, skid = 0) {
+  if (!ctx || (!whine && !speed)) return
+  if (!whine) {
+    const tone = ctx.createOscillator(), over = ctx.createOscillator(), dull = ctx.createBiquadFilter(), gain = ctx.createGain()
+    tone.type = over.type = 'triangle'
+    dull.type = 'lowpass'
+    dull.frequency.value = 1500
+    gain.gain.value = 0
+    tone.connect(dull)
+    over.connect(dull)
+    dull.connect(gain).connect(master)
+    tone.start()
+    over.start()
+    whine = { tone, over, gain }
+  }
+  const t = ctx.currentTime, pace = Math.abs(speed)
+  whine.tone.frequency.setTargetAtTime(130 + pace * 34, t, 0.08)
+  whine.over.frequency.setTargetAtTime(262 + pace * 69, t, 0.08)
+  whine.gain.gain.setTargetAtTime(pace > 0.3 && enabled ? 0.018 + pace * 0.0022 : 0, t, 0.09)
+  rub.gain.setTargetAtTime(skid * 0.2, t, 0.05)
+}
 // Something that a car knocks over: a dull thump of the bumper and the ring of what it hit.
 // Each time a little higher or lower, and never more than two in a tenth of a second, or a
 // row of bins would be noise. Only the hit itself sounds, not every bounce.

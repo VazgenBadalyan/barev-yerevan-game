@@ -2,7 +2,9 @@
 // the figure on it: its front looks to (sin, cos). On foot one runs 7.5 m/s in this game, so
 // a scooter has to be quicker than a real one.
 export const pace = 9, dash = 13
-const { abs, max, min, sign } = Math
+const { abs, max, min } = Math
+// He wanted to go this fast and got only that far: is it a crash, or did he brush a wall?
+export const crashes = (wanted, got) => wanted > 6 && wanted - max(0, got) > max(4.5, wanted * 0.6)
 const towards = (a, b, step) => (a < b ? min(b, a + step) : max(b, a - step))
 export function rolling() {
   return {

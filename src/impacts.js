@@ -214,13 +214,13 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   }
   // Whoever walks where a pole or a tree comes down takes two quick steps to the side.
   let said = 0
-  function makeWay({ x, z }, { x: nx, z: nz }, behind, high) {
+  function makeWay({ x, z }, { x: nx, z: nz }, behind, high, wide = 2) {
     for (const actor of people) {
       if (!actor.route || actor.route.stands || actor.inactive || actor.hit) continue
       const { pos } = actor.body,
         ahead = (pos.x - x) * nx + (pos.z - z) * nz,
         beside = (pos.x - x) * nz - (pos.z - z) * nx
-      if (ahead < -behind || ahead > high + 1.5 || Math.abs(beside) > 2) continue
+      if (ahead < -behind || ahead > high + 1.5 || Math.abs(beside) > wide || actor.dodge) continue
       const side = Math.sign(beside) || 1
       actor.dodge = { x: nz * side, z: -nx * side, left: (2.4 - Math.abs(beside)) / 3.4 }
       if (performance.now() - said < 9000) continue
@@ -970,6 +970,10 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     cars,
     drive,
     mend,
+    // Somebody comes along quickly on a scooter.
+    comingThrough: (p, heading) => makeWay(p, { x: Math.sin(heading), z: Math.cos(heading) }, 0, 5, 1.1),
+    // The car that has driven into somebody at this place, or nothing.
+    ranInto: (p) => cars.find((v) => Math.abs(v.pos.x - p.x) < 4 && Math.abs(v.pos.z - p.z) < 4 && Math.abs(v.pos.y - p.y) < 1.5 && carDeck(v, p.x, p.z, 0.22) > p.y + 0.3),
     sight,
     swivel,
     spray,

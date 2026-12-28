@@ -601,7 +601,7 @@ const rules = [
   ['bin', 0.1, 1.6, 0.5, 0.8],
   ['bench', 0.05, 3, 0.62],
   ['cabinet', 0.05, 2.4, 0.48],
-  ['scooters', 0.05, 2.6, 0.76, 0.35],
+  ['scooters', 0.085, 2.6, 0.76, 0.35],
   ['rack', 0.016, 3, 0.62, 0.1],
   ['bollards', 0.035, 2.2, 0.42, 0.2],
   ['chain', 0.018, 2.2, 0.42, 0.2],
@@ -616,7 +616,7 @@ const rules = [
 
 const plainThings = new Set(['bin', 'bench', 'pair', 'cabinet', 'containers', 'nostopSign', 'parkingSign'])
 // Never two of these in one view.
-const apart = { poster: ['poster', 34], coffee: ['coffee', 140], kiosk: ['kiosk', 90], containers: ['container', 60], scooters: ['scooter', 45], rack: ['rack', 70], cabinet: ['cabinet', 30] }
+const apart = { poster: ['poster', 34], coffee: ['coffee', 140], kiosk: ['kiosk', 90], containers: ['container', 60], scooters: ['scooter', 34], rack: ['rack', 70], cabinet: ['cabinet', 30] }
 
 const plans = new Map()
 // Everything on one tile of the map. site: i, j, items, crossings, entries,
