@@ -95,3 +95,21 @@ test('trees of one size share their rule', () => {
   assert.ok(seen.size < 850, seen.size + '')
   assert.ok(Object.keys(species).length)
 })
+
+test('a car that comes down a bank breaks the trunk wherever the trunk would stop it', async () => {
+  const { bring, hit, take } = await import('../src/breaking.js')
+  const { clear, plant, postAt } = await import('../src/posts.js')
+  const rule = treeRule(1, 5),
+    tree = () => ({ kind: 'tree', rule, x: -5000, y: 0, z: 700, angle: 0 })
+  assert.ok(rule.from < 100)
+  for (const y of [-1.5, 0, 1.2, 1.9, 2.9, 3, 3.2]) {
+    const q = tree()
+    bring('bank', [q])
+    plant('bank', [[q.x, q.z, rule.size[0], q.y, q]])
+    const stops = !!postAt(q.x, q.z - 0.9, 0.93, y, true)
+    hit(q.x, q.z - 0.9, 0.93, y, 0, { x: 0, z: 1 }, { x: 0, z: 40 }, 1680)
+    if (stops) assert.ok(q.down, 'at ' + y + ' m it stops a car and cannot break')
+    clear('bank')
+    take('bank')
+  }
+})

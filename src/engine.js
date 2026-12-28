@@ -931,7 +931,7 @@ export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = t
   const inst = new T.Object3D()
   inst.position.set(x, y, z)
   inst.rotation.y = angle
-  planted.push({ inst, h, type, lit: false })
+  planted.push({ inst, h, type })
   scene.add(inst)
   vegetation.push(inst)
   if (y < 2) shade(x, y, z, 4, 4)

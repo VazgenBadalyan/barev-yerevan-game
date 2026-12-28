@@ -215,7 +215,9 @@ class YardTile extends T.Object3D {
     g.computeBoundingBox()
     g.computeBoundingSphere()
     this.top = g.boundingBox.max.y
-    if (phone) handOver(g, g.index)
+    // What a car can knock over moves later, so its corners have to stay.
+    const moves = this.plan.things.some(({ kind, corners: [from, to] }) => movable[kind] && to > from)
+    if (phone) handOver(g, g.index, ...(moves ? [g.attributes.position, g.attributes.normal] : []))
     const mesh = new T.Mesh(g, yardMaterial())
     mesh.name = 'Yard things'
     mesh.position.set(middle.x, 0, middle.z)

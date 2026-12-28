@@ -71,7 +71,9 @@ export function carWalls({ boxes, posts }) {
     const c = Math.cos(q.angle ?? 0), s = Math.sin(q.angle ?? 0), near = new Set()
     for (const i of [-2, 0, 2]) for (const j of [-2, 0, 2]) for (const o of cells.get(cell(q.x + i, q.z + j)) ?? []) near.add(o)
     for (const o of near) {
-      if (o.of || Math.abs(o.low - q.y) > 1.5) continue
+      // A street that was drawn anew brings the same things again, as new ones.
+      const again = o.of && Math.abs(o.of.x - q.x) + Math.abs(o.of.z - q.z) < 0.01
+      if ((o.of && !again) || Math.abs(o.low - q.y) > 1.5) continue
       const x = o.x - q.x, z = o.z - q.z, turned = Math.abs(o.c * s + o.s * c) > 0.7
       const [a, b] = turned ? [o.d, o.w] : [o.w, o.d]
       if (Math.abs(x * c - z * s) + a <= w && Math.abs(x * s + z * c) + b <= d) o.of = q

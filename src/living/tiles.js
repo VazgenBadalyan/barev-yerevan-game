@@ -90,7 +90,9 @@ export class LivingTile {
       index.setUsage(T.DynamicDrawUsage)
       g.setIndex(index)
       g.computeBoundingSphere()
-      if (phone) handOver(g, index)
+      // What a car can knock over moves later, so its corners have to stay.
+      const moves = this.props.some(({ from, to }) => to[s] > from[s])
+      if (phone) handOver(g, index, ...(moves ? [g.attributes.position, g.attributes.normal] : []))
       const mesh = new T.Mesh(g, material)
       mesh.name = 'Living ' + s
       mesh.castShadow = s !== 'sign'

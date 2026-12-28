@@ -218,7 +218,7 @@ export function forest() {
       inst.matrixWorld.decompose(at, facing, size)
       const { x, y, z } = at,
         kind = type === 1 ? leafy[Math.floor(chance(x * 0.31 + z) * leafy.length)] : type
-      spots.push(Object.assign([x, z, capped(kind, h * size.x), kind, 0], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x, mark }))
+      spots.push(Object.assign([x, z, capped(kind, h * size.x), kind, 0], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x }))
       mark.spot = spots.at(-1)
     }
     landmarks = farTrees(group, spots)
@@ -228,8 +228,6 @@ export function forest() {
     for (const [nth, { thing, rise }] of spots.entries()) if (thing && !rise) hideCard(Object.assign(thing, { cards: landmarks, nth }))
     const fresh = spots.slice(first)
     treeThings(fresh, looks, landmarks, first)
-    // In winter the city hangs lights into some of them.
-    for (const { thing, mark } of fresh) if (thing) Object.defineProperty(thing, 'cabled', { get: () => mark.lit && winter.value > 0.5 })
     arrived.push(...fresh)
   }
   const tufts = grass()
@@ -242,7 +240,7 @@ export function forest() {
       return used
     },
     // Trees at the sights that have come since somebody last asked, see plantSights().
-    arrivals: () => arrived.splice(0),
+    arrivals: () => (arrived.length ? arrived.splice(0) : arrived),
     // "net" is there when the player is in the city, "open" tells which places are free.
     update(p, time, net, open) {
       sights()

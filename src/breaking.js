@@ -9,9 +9,9 @@ import { body, feel, finish, gives, kick, point, speedOf, step, tick, tip } from
 
 const { abs, asin, cos, exp, floor, hypot, max, min, random, sign, sin, sqrt } = Math
 // The city around it: the ground, the way out of a wall like streets.contact(), whether
-// cars drive there, how many things move at once, and who wants to know that one fell or
-// that a tall one has come down.
-export const world = { ground: () => 0, wall: () => null, lane: () => false, most: 24, fell: () => {}, landed: () => {}, shook: () => {}, lights: () => {} }
+// cars drive there, how many things move at once, whether winter lights hang in a tree, and
+// who wants to know that one fell or that a tall one has come down.
+export const world = { ground: () => 0, wall: () => null, lane: () => false, most: 24, hung: () => false, fell: () => {}, landed: () => {}, shook: () => {}, lights: () => {} }
 
 const clamp = (v, most) => max(-most, min(most, v))
 const size = 8,
@@ -77,6 +77,8 @@ export function take(key) {
   }
 }
 export const all = () => [...tiles.values()].flat()
+// The tree that stands or stood there.
+export const treeAt = (x, z) => cells.get(cell(x, z))?.find(({ q, rule }) => rule.what === 'tree' && hypot(q.x - x, q.z - z) < 0.6)?.q
 
 const without = (list, e) => {
   const i = list.indexOf(e)
@@ -128,7 +130,9 @@ export function hit(X, Z, r, y, s, nose, velocity, mass, twist = 2) {
   const reach = r + 0.06
   for (const e of list) {
     const { q, rule } = e
-    if (q.down || y > q.y + 1.3 || y < q.y - 1.6) continue
+    // Down a steep bank a car meets a trunk or a pole well above its foot. It stops cars up
+    // there as well, see postAt() in posts.js, so it has to be able to break there.
+    if (q.down || y > q.y + max(1.3, min(3.1, rule.size[1])) || y < q.y - 1.6) continue
     const dx = X - q.x,
       dz = Z - q.z
     if (abs(dx) > 3 || abs(dz) > 3) continue
@@ -158,9 +162,10 @@ export function hit(X, Z, r, y, s, nose, velocity, mass, twist = 2) {
     }
     const closing = velocity.x * nx + velocity.z * nz
     if (closing < 0.5) continue
-    const energy = worth(rule)
-    if (q.cabled || (!rule.soft && mass * closing * closing < 2 * energy)) {
-      if ((rule.tall || rule.rocks) && closing > 1.8) shaken(e, nx, nz, closing)
+    const energy = worth(rule),
+      held = q.cabled || (rule.what === 'tree' && world.hung(q))
+    if (held || (!rule.soft && mass * closing * closing < 2 * energy)) {
+      if ((rule.tall || rule.rocks) && closing > 1.8) shaken(e, nx, nz, closing, held)
       continue
     }
     // Part of the energy breaks it, and the rest pushes both on.
@@ -259,13 +264,14 @@ function clearWay(q, x, z, high) {
 // Too slow to break it: the pole swings, and one without cables stays a little crooked. A
 // tree that no car can fell trembles for a moment and then stands as before.
 const swaying = new Set()
-function shaken(e, nx, nz, speed) {
+function shaken(e, nx, nz, speed, held) {
   const { q } = e
   if (q.bent?.time < 0.25) return
-  if (e.rule.what === 'tree' && !q.bent) drawn.trees++
+  // Its picture, or that of the bush in it, is made anew once to move along.
+  if ((e.rule.what === 'tree' || q.bush) && !q.bent) drawn.trees++
   const was = q.bent ?? { x: 0, z: 0 },
     firm = e.rule.from === Infinity,
-    more = q.cabled || firm ? 0 : min(0.022, speed * 0.0022),
+    more = held || firm ? 0 : min(0.022, speed * 0.0022),
     x = was.x + nx * more,
     z = was.z + nz * more,
     k = min(1, 0.075 / (hypot(x, z) || 1))
@@ -332,12 +338,18 @@ const lists = (p) => (p.batch ? [[p.batch.instanceMatrix, 16]] : [[p.skin.attrib
 function keepHome(q) {
   for (const p of q.parts ?? []) {
     p.home ??= lists(p).map(([list, size]) => list.array.slice(p.from * size, (p.from + p.count) * size))
-    // It may come to lie outside of what it belongs to, and must still be drawn there.
+  }
+  widen(q, 12)
+}
+// It may come to lie outside of what it belongs to, far away when a car pushes it along, and
+// must still be drawn there. The sphere can be a new one when something was added since.
+function widen(q, far) {
+  for (const p of q.parts ?? []) {
     const all = p.batch ?? p.skin
-    if (all.wide) continue
-    all.wide = true
     if (!all.boundingSphere) all.computeBoundingSphere()
-    all.boundingSphere.radius += 25
+    const ball = all.boundingSphere
+    if (all.ball !== ball) [all.ball, all.narrow] = [ball, ball.radius]
+    if (ball.radius < all.narrow + far) ball.radius = all.narrow + far + 12
   }
 }
 // The bulbs of a lamp that was knocked over go out.
@@ -418,6 +430,7 @@ function carryPart(p, m, none, down) {
   sent(p)
 }
 function carry(q) {
+  if (q.down) widen(q, hypot(q.down.body.x - q.x, q.down.body.z - q.z) + 8)
   if (q.frame || q.parts[0].skin) {
     const m = moved(q)
     for (const p of q.parts) carryPart(p, m, q.down?.gone, !!q.down)

@@ -50,3 +50,11 @@ test('phones do not measure what to build by the view of the camera', () => {
   for (const f of ['civic.js', 'missingHousesDraw.js', 'places.js'])
     assert.doesNotMatch(source(f), /camera\.far|fog\.density/, f)
 })
+
+test('What a car can knock over keeps its corners on a phone', () => {
+  const g = smallNumbers(walls([7, 21, 255])), { position, color } = g.attributes
+  handOver(g, g.index, position)
+  for (const q of [g.index, ...Object.values(g.attributes)]) (q.data ?? q).onUploadCallback?.()
+  assert.ok(position.array.length > 0)
+  assert.equal((color.data ?? color).array.length, 0)
+})

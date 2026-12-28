@@ -121,3 +121,39 @@ test('a trunk throws the car back a little, more when it was faster, and the eng
   stallOn(fast, 15)
   assert.ok(!slow.stall && fast.stall > 0.2 && fast.stall <= 0.55)
 })
+
+test('a street that is drawn anew brings its things again, and their walls follow the new ones', () => {
+  const walls = carWalls({ boxes: [[], [], [], [], [], [], []], posts: [[], [], [], []] }),
+    seat = () => ({ kind: 'bench', x: -5200, y: 0, z: 320, angle: 0 })
+  walls.bring('here', [{ x: -5200, z: 320, w: 0.4, d: 0.2, c: 1, s: 0, low: 0, top: 1 }])
+  const old = seat(), now = seat()
+  walls.claim(old, 1, 1)
+  walls.claim(now, 1, 1)
+  now.down = { body: {} }
+  assert.ok(!walls(-5200, 320, 0.3, 0))
+  // But nobody takes the wall of a neighbour.
+  walls.claim({ ...seat(), x: -5200.5 }, 2, 1)
+  assert.ok(!walls(-5200, 320, 0.3, 0))
+})
+
+test('what a car pushes far away is still drawn there', () => {
+  world.ground = () => 12
+  const { batch, bench } = place(-5000, 900, 0),
+    q = thingOf(bench)
+  bring('bench', [q])
+  assert.equal(run(q, 9), true)
+  update(1 / 60, { x: q.x, z: q.z }, [], () => false)
+  const { center, radius } = batch.boundingSphere
+  for (const far of [30, 60]) {
+    q.down.body.x = q.x + far
+    if (!moving.length) moving.push(all().find((e) => e.q === q))
+    update(1 / 60, { x: q.x, z: q.z }, [], () => false)
+    assert.ok(batch.boundingSphere.radius > far, 'the sphere reaches to it')
+  }
+  assert.ok(batch.boundingSphere.radius < 60 + radius + 30 && batch.boundingSphere.center.equals(center))
+  // Something was added to the batch, so it is measured anew.
+  batch.boundingSphere = null
+  update(1 / 60, { x: q.x, z: q.z }, [], () => false)
+  if (batch.boundingSphere) assert.ok(batch.boundingSphere.radius > 60)
+  take('bench')
+})
