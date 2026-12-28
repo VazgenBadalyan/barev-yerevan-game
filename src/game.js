@@ -4829,7 +4829,7 @@ export function game(world, home) {
       if (!agent.body.group.visible) continue
       const near = dist(pos, camera.position)
       if (near < 9) veil.expect(agent.body.group)
-      const left = near < 9 && agent.body !== speaker ? toBeSeen(pos, driving || speaker ? null : p, camera.position) : 1
+      const left = near < 9 && agent.body !== speaker ? toBeSeen(pos, driving || speaker ? null : p, camera.position, veil.left(agent.body.group)) : 1
       if (!veil.show(agent.body.group, left, dt))
         agent.body.group.visible = false
     }

@@ -176,11 +176,11 @@ export function waterScene(player) {
     bucket.position.y -= 0.012 * (grandma ? 1.77 : 1)
     bucket.rotation.set(wind * 2.16, group.rotation.y, 0.05 * Math.sin(i + dt), 'YXZ')
     bucket.scale.setScalar(grandma ? 1.77 : 1)
-    // Whoever stands in the player or in front of them is only half there.
-    const left = grandma ? 1 : Math.min(toBeSeen(group.position, player.pos, camera.position), range(a, player.pos) > 0.5 ? 1 : through)
+    // Whoever stands in the player is only half there, at once. In front of them it takes a while.
+    const left = grandma ? 1 : Math.min(toBeSeen(group.position, player.pos, camera.position, veil.left(group)), range(a, player.pos) > 0.5 ? 1 : through * 0.99)
     if (!grandma) veil.expect(group)
     group.visible = veil.show(group, left, dt)
-    bucket.visible = group.visible && left > 0.5
+    bucket.visible = group.visible && veil.left(group) > 0.5
   }
   function reset(game) {
     root.visible = true
