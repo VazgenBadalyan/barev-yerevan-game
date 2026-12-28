@@ -4,7 +4,9 @@ import { model, blaster, waterFX, pail } from './waterKit.js'
 import { V, mesh, scene, flat, std, paint, PI, TAU, camera, clamp } from './engine.js'
 import { lilit } from './fountainWelcome.js'
 import { resident } from './residents.js'
-import { blob, coversPlayer } from './actors.js'
+import { blob } from './actors.js'
+import { through, toBeSeen } from './seeThrough.js'
+import { veil } from './veil.js'
 import { balcony, range } from './vardavarPlan.js'
 
 const palette = [0xff8325, 0xffc738, 0x16cfed, 0xf2553a, 0xffefbc, 0x0a9ac0]
@@ -174,12 +176,11 @@ export function waterScene(player) {
     bucket.position.y -= 0.012 * (grandma ? 1.77 : 1)
     bucket.rotation.set(wind * 2.16, group.rotation.y, 0.05 * Math.sin(i + dt), 'YXZ')
     bucket.scale.setScalar(grandma ? 1.77 : 1)
-    group.visible =
-      grandma ||
-      (range(a, camera.position) > 1.22 &&
-        range(a, player.pos) > 0.64 &&
-        !coversPlayer(group.position, player.pos, camera.position))
-    bucket.visible = group.visible
+    // Whoever stands in the player or in front of them is only half there.
+    const left = grandma ? 1 : Math.min(toBeSeen(group.position, player.pos, camera.position), range(a, player.pos) > 0.5 ? 1 : through)
+    if (!grandma) veil.expect(group)
+    group.visible = veil.show(group, left, dt)
+    bucket.visible = group.visible && left > 0.5
   }
   function reset(game) {
     root.visible = true

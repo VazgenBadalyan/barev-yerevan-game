@@ -25,7 +25,8 @@ import {
 import { vegetation, treeHeight } from './vegetation.js'
 import { pitGround } from './cascadePitPlan.js'
 import { paintSurfaces, keys } from './groundCover.js'
-import { groundMaterial } from './groundMaterial.js'
+import { groundMaterial, holes } from './groundMaterial.js'
+import { noteGrass, turf } from './turf.js'
 import { aprons, cornerPath, forecourts, frames, isStreet, joints, lawns, look, narrows, oldLane } from './roadPlan.js'
 import { kinds, paintFar, paintPlan, wheelTracks } from './roadPaint.js'
 import { dressRoads } from './roadDetail.js'
@@ -51,6 +52,13 @@ import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
 import { mastOf, signalHeads } from './signalHeads.js'
+import { signalPosts, walkPosts, walkSignals } from './walkSignals.js'
+import { standing } from './standing.js'
+import { carWall } from './carWalls.js'
+import { fallenLeaves } from './fallenLeaves.js'
+import { pigeons } from './pigeons.js'
+import { litterBins } from './litterBins.js'
+import { breeze } from './wind.js'
 import { clear as clearPosts, firm, plant, trunk } from './posts.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
@@ -219,6 +227,8 @@ function plotsOn(ground, plan, remote = false) {
   c.setTransform(scale, 0, 0, scale, (border - plan.i * size) * scale, (border - plan.j * size) * scale)
   paintLand(c, plan, keys, !remote)
   ground.material.map.needsUpdate = true
+  // Where the grass of turf.js grows. The picture itself is let go once it is shown.
+  if (!remote) noteGrass(ground.material.map, image, border)
 }
 // Tiles that came into view far away wait here for their kerbs and lines.
 const undressed = new Map()
@@ -1308,6 +1318,11 @@ function boxes(group, list, absolute = false, material = mat.plain) {
   }
   batch.castShadow = batch.receiveShadow = true
   group.add(batch)
+  // Cars stop at these, see create() and standing.js.
+  if (!absolute) {
+    batch.userData.stopsCars = true
+    ;(group.userData.boxes ??= []).push(list)
+  }
   return batch
 }
 
@@ -1831,7 +1846,7 @@ function treesAndLights(i, j, group, poles) {
   sarmenKerb(lamps, poles, owns)
   eminKerb(lamps, owns)
   signalHeads(group, lamps, owns)
-  boxes(group, lamps)
+  signalPosts(lamps, owns)
   // The strips that the rebuilt streets clear stay clear of the new things too.
   const swept = (x, z) => {
     const probe = [[x, 0, z, 0, 0]]
@@ -1847,6 +1862,19 @@ function treesAndLights(i, j, group, poles) {
     i, j, items, crossings, entries: entries.concat(livingDoors(i * 2000 + j)), owns, posts: poles, trees: treesHere, boxes: lamps, recorded: mapped, shopTaken,
     free: (x, z, known) => (known || openSite(x, z)) && !swept(x, z),
   })
+  // Bins where people sit and wait, when none stands near. Last, so that trees, poles,
+  // doors and crossings keep their room.
+  litterBins(lamps, streets, i, j, (x, z) => {
+    const [cross, along] = avenueCoords({ x, z }), [u, v] = plazaPoint({ x, z })
+    return treesHere.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.2) ||
+      things.some((q) => Math.hypot(q.x - x, q.z - z) < (q.kind === 'bin' || q.kind === 'binSteel' ? 14 : 1.1)) ||
+      poles.some((q) => Math.hypot(q.x - x, q.z - z) < 0.7) ||
+      crossings.some((q) => Math.hypot(q.x - x, q.z - z) < q.value * 0.05 + 2.4) ||
+      entries.some((q) => Math.hypot(q.x - x, q.z - z) < 2.2) ||
+      reserve(x - east, z - south) || onSteps(x, z) || inCourt({ x, z }) || neighbourCourt({ x, z }) ||
+      (Math.abs(cross) < 15 && along > 0 && along < 549) || (Math.abs(u) < 121 && v < 77 && v > -151)
+  })
+  boxes(group, lamps)
   const wires = tileWires(items, posts, owns, (x, z) => openSite(x, z) && !swept(x, z))
   const heads = lampHeads(lamps, elevation).concat(lightHeads(posts), poles.flatMap((p) => p.bright ?? []))
   for (const p of poles) if (p.post) Object.assign(p, poolOf(p.post))
@@ -1854,7 +1882,7 @@ function treesAndLights(i, j, group, poles) {
   const masts = streets.signals.arms.filter((a) => owns(a.x, a.z)).flatMap((a) => mastOf(a) ?? [])
   const solid = [
     ...treesHere.map(([x, z, h, kind]) => [x, z, trunk(kind, h)]),
-    ...poles.concat(masts).map(({ x, z }) => [x, z, 0.12]),
+    ...poles.concat(masts, walkPosts(owns)).map(({ x, z }) => [x, z, 0.12]),
   ]
   plant(i * 2000 + j, firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r]) => [x, z, r, elevation(x, z)]))
   for (const b of items) if (b.curb?.lit) {
@@ -1900,7 +1928,11 @@ export async function centreWorld(pace) {
   const halos = streetHalos(scene)
   const updateFurniture = streetFurniture(scene)
   const tiles = new Map(),
-    woods = forest()
+    woods = forest(),
+    walkLights = walkSignals(scene),
+    leaves = fallenLeaves(scene, tiles),
+    grass = turf(scene, tiles, border, holes(true)),
+    birds = pigeons(scene, tiles)
   // Houses that are drawn as the map says hide what is behind them.
   const perf = perfDraw(
     (b) =>
@@ -1951,6 +1983,9 @@ export async function centreWorld(pace) {
     retail(i, j, group)
     const lamps = []
     const { wood, heads, things, wires } = treesAndLights(i, j, group, lamps)
+    // Trunks and lamp posts stop people too, so they are in posts.js.
+    carWall.bring(i * 2000 + j, standing((group.userData.boxes ?? []).flat(), elevation))
+    delete group.userData.boxes
     ground.userData.dress(wood)
     riverBanks(group, items, i, j, streets)
     const { plan } = yardLife(i, j, group, wood, lamps.concat(things))
@@ -1965,6 +2000,7 @@ export async function centreWorld(pace) {
   }
   const create = builder(({ i, j, remote }) => building(i, j, remote))
   function dispose(slot) {
+    carWall.take(slot.i * 2000 + slot.j)
     lightsChanged()
     perf.changed()
     tileStands(slot.i, slot.j, false)
@@ -1990,6 +2026,7 @@ export async function centreWorld(pace) {
     farHouses = farCity(sight)
   return (p, t) => {
     const began = performance.now()
+    breeze.value = t
     updateLiving(p, tiles)
     updateMurals(p)
     underground(p, t)
@@ -2024,6 +2061,10 @@ export async function centreWorld(pace) {
       tiles.clear()
       woods.fill([], p)
       updateFurniture(p, tiles, smoothGraphics)
+      walkLights(null)
+      leaves(null, t)
+      grass(null, smoothGraphics, t)
+      birds(null, t)
       lastX = Infinity
       return
     }
@@ -2075,6 +2116,10 @@ export async function centreWorld(pace) {
       upgrade.remote = false
       previous.dispose()
     }
+    walkLights(p)
+    leaves(p, t, smoothGraphics)
+    grass(winter.value ? null : p, smoothGraphics, t)
+    birds(p, t, smoothGraphics)
     updateLights(p, tiles, halos)
     updateFurniture(p, tiles, smoothGraphics)
     if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !done && smoothGraphics === lastSmooth) return

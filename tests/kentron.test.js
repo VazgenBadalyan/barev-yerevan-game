@@ -102,7 +102,9 @@ test('street furniture is indexed on the tile containing its recorded coordinate
     const x = east + u * 0.1,
       z = south + v * 0.1
     const near = map.fixtures(Math.floor(x / 144), Math.floor(z / 144))
-    assert.ok(near.some((q) => q.kind === kind && q.x === x && q.z === z))
+    // Stripes move with a street that makes room for its pavement.
+    const loose = kind === 'crossing' ? 2 : 0
+    assert.ok(near.some((q) => q.kind === kind && Math.hypot(q.x - x, q.z - z) <= loose))
   }
 })
 

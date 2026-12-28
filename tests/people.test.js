@@ -9,8 +9,10 @@ import { counts, lookOf, skins } from '../src/peopleLooks.js'
 import { legOf, peopleStride } from '../src/peopleStride.js'
 import { restPose, walkPose } from '../src/peopleWalk.js'
 import { peopleMaterial } from '../src/peopleMaterial.js'
+import { Joint } from '../src/joint.js'
 
-const files = ['aram', ...names]
+// Aram has a model of his own, see hero.js. These are the people he meets.
+const files = [...names]
 const path = (name) => new URL(`../public/models/${name}.glb`, import.meta.url)
 const kinds = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
 const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }
@@ -35,7 +37,7 @@ function read(name) {
 }
 const each = (a) => Array.from({ length: a.count }, (_, i) => i)
 
-test('Eleven figures are one mesh each, small enough for the street and for a phone', async () => {
+test('Ten figures are one mesh each, small enough for the street and for a phone', async () => {
   let bytes = 0
   for (const name of files) {
     const { json, g, primitives, pictures } = read(name)
@@ -43,10 +45,10 @@ test('Eleven figures are one mesh each, small enough for the street and for a ph
     assert.equal(json.meshes.length, 1)
     assert.equal(primitives.length, 1, name)
     for (const key of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', '_zone', '_face']) assert.ok(g.attributes[key], name + ' ' + key)
-    // Aram is seen from near all the time. A file of the others holds two people, of whom one is drawn.
-    const drawn = name === 'aram' ? [g.index.count / 3] : [[1, 2], [1, 2, 11]].map((wear) => summerBody('count-' + name, g, wear).userData.levels[0][1] / 3)
-    for (const n of drawn) assert.ok(n < (name === 'aram' ? 25000 : 12800), `${name} ${n}`)
-    assert.ok(g.attributes.position.count < (name === 'aram' ? 14500 : 10500))
+    // A file holds two people, of whom one is drawn.
+    const drawn = [[1, 2], [1, 2, 11]].map((wear) => summerBody('count-' + name, g, wear).userData.levels[0][1] / 3)
+    for (const n of drawn) assert.ok(n < 12800, `${name} ${n}`)
+    assert.ok(g.attributes.position.count < 10500)
     assert.equal(pictures.length, 2)
     // Four bytes to a corner, as in every model here: the release tool narrows them, and its test reads them so.
     assert.ok(g.index.array instanceof Uint32Array, name)
@@ -251,4 +253,69 @@ test('Printed cloth is one of four patterns on a top or a skirt, and as large on
   assert.deepEqual(s.uniforms.print.value.toArray(), [1, 1])
   // A phone gets smaller pictures: nothing on the figure may be measured in their dots.
   assert.ok(!s.fragmentShader.split('#include <color_fragment>')[0].includes('textureSize'))
+})
+
+test('Only the loose hair is drawn with see-through strands, and nothing is drawn twice or left out', () => {
+  const plain = { map: null, normalMap: null }
+  const look = { hair: 1, top: 2, bottom: 3, shoes: 4, eye: [0.03, 0.7, 0.1], jaw: [0, 0.6, 0], expression: new T.Vector4() }
+  const firm = peopleMaterial(plain, { ...look, hairApart: true }), { strands: hair } = firm.userData
+  assert.equal(firm.alphaToCoverage, false)
+  assert.equal(hair.alphaToCoverage, true)
+  assert.equal(firm.side, hair.side)
+  // Grey hair and dyes reach both.
+  assert.equal(firm.userData.silver, hair.userData.silver)
+  assert.equal(firm.userData.dyes, hair.userData.dyes)
+  const camera = new T.PerspectiveCamera(60)
+  for (const [n, name] of names.entries()) {
+    for (const g of [summerBody(n, read(name).g), winterBody(summerBody(n, read(name).g), n)]) {
+      const one = new PersonBody(g, firm), { _zone: zone } = g.attributes
+      const loose = (from, count) => {
+        let some = 0
+        for (let i = from; i < from + count; i += 3) {
+          const kinds = [0, 1, 2].map((c) => zone.getX(g.index.array[i + c]))
+          if (Math.max(...kinds) > 3.5 && Math.min(...kinds) < 4.5) some++
+        }
+        return some
+      }
+      for (const [k, far] of [2, 20, 60].entries()) {
+        camera.position.z = far
+        camera.updateMatrixWorld()
+        const [start, count] = g.userData.levels[k], drawn = []
+        one.onBeforeRender(null, null, camera, g, firm)
+        drawn.push({ ...g.drawRange })
+        one.onAfterRender({ renderBufferDirect: (view, scene, shape, material) => {
+          assert.equal(material, hair)
+          drawn.push({ ...shape.drawRange })
+        } }, null, camera, g, firm)
+        const [body, strands = { start: body.start + body.count, count: 0 }] = drawn
+        assert.equal(body.start, start)
+        assert.equal(strands.start, body.start + body.count)
+        assert.equal(body.count + strands.count, count)
+        assert.equal(loose(body.start, body.count), 0, name + ' has hair on the solid body')
+        assert.equal(loose(strands.start, strands.count), strands.count / 3)
+      }
+    }
+  }
+})
+
+test('A joint is only walked through for drawing once it carries something', () => {
+  const [hips, chest, arm, hand, head] = Array.from({ length: 5 }, () => new Joint())
+  hips.add(chest)
+  chest.add(arm, head)
+  arm.add(hand)
+  const drawn = () => { const list = []; hips.traverseVisible((q) => list.push(q)); return list }
+  assert.equal(drawn().length, 0)
+  const cup = new T.Mesh()
+  hand.add(cup)
+  assert.deepEqual(drawn(), [hips, chest, arm, hand, cup])
+  // Joints that are put together from the hand upwards know it too.
+  const [shoulder, elbow] = [new Joint(), new Joint()]
+  elbow.add(new T.Mesh())
+  shoulder.add(elbow)
+  assert.ok(shoulder.visible)
+  // The place of a hidden joint is still right.
+  hips.position.y = 1
+  head.position.y = 0.5
+  hips.updateMatrixWorld()
+  assert.equal(head.matrixWorld.elements[13], 1.5)
 })

@@ -7,6 +7,7 @@ import * as T from 'three'
 // and the crowns in the wind. Before that, the places where these stood in the
 // last frame are put back from the kept picture.
 const pause = 10, // frames between two new pictures, unless the player jumped
+  search = 3, // frames between two walks through the city for what throws a shadow
   most = 60, // places put back one by one, with more of them it is the whole picture
   sunStep = 0.0022 // the shadow of a tree of 15 metres moves by one dot, so nobody sees it jump.
   // Low in the evening shadows are long and move faster, so the steps get smaller.
@@ -54,13 +55,14 @@ class Pose {
       }
     return same
   }
-  // Called once per frame. Does it stand still?
+  // Called once per walk, which counts for all the frames since the last one. Does it
+  // stand still?
   calm(o, frame) {
     if (this.frame === frame) return this.quiet >= this.trial
     const same = this.same(o)
     // Out of sight for a while: it starts as something new.
     if (this.frame !== frame - 1) this.quiet = Math.max(this.first, same ? this.quiet : 0)
-    else if (same) this.quiet++
+    else if (same) this.quiet += search
     else {
       if (this.quiet >= this.trial) this.trial = Math.min(240, this.trial * 2)
       this.quiet = 0
@@ -73,6 +75,11 @@ class Pose {
 function lively(o) {
   for (let q = o; q; q = q.parent) if (q.userData.contactShadow) return true
   return false
+}
+// Between two walks only these are known, and one of them may have left meanwhile.
+export const shown = (o) => {
+  for (let q = o; q; q = q.parent) if (!q.visible) return false
+  return true
 }
 // The renderer also draws the children of what it is given. This is the same
 // thing without them.
@@ -90,6 +97,7 @@ export function perfShadow({ renderer, scene, camera, sun, season, paint }) {
     members = 0, // how many things are in it
     since = 0,
     frame = 0,
+    walk = 0,
     whole = true, // everything has to be put back
     spots = [], // where something moving was drawn last
     own = false // the steps below are at work
@@ -173,7 +181,7 @@ export function perfShadow({ renderer, scene, camera, sun, season, paint }) {
       if (o.isSkinnedMesh || o.isBatchedMesh || o.morphTargetInfluences) moving.push(o)
       else {
         const pose = (o.pose ??= new Pose(o)),
-          calm = pose.calm(o, frame),
+          calm = pose.calm(o, walk),
           drawn = pose.kept === number
         if (calm) still.push(o)
         if (calm && drawn) found++
@@ -189,6 +197,7 @@ export function perfShadow({ renderer, scene, camera, sun, season, paint }) {
     moving = []
     found = 0
     wrong = false
+    walk++
     look(scene)
   }
   function mark(o, list) {
@@ -237,8 +246,10 @@ export function perfShadow({ renderer, scene, camera, sun, season, paint }) {
       moved = far > 0.01 || Math.abs(p.y - at.y) > 3 || dir.distanceToSquared(at.dir) > (sunStep * Math.min(1, dir.y * 2.4)) ** 2
     let again = jumped || (moved && since >= pause)
     if (again) remember()
-    gather()
-    again ||= (wrong || found < members) && since >= pause
+    if (again || frame % search === 0) {
+      gather()
+      again ||= (wrong || found < members) && since >= pause
+    } else moving = moving.filter(shown)
     own = true
     if (again) {
       root.children = still.map(alone)

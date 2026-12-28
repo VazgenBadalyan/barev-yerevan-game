@@ -10,6 +10,8 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const smooth = (t) => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t))
 // From the wrist to the middle of the palm, and from the middle of the hand to its skin.
 const palm = 0.082, thick = 0.021
+export const palmTurn = 0.513
+const twistLeft = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), palmTurn), twistRight = twistLeft.clone().invert()
 
 export function carePose(player) {
   const { named, bones, group } = player,
@@ -66,15 +68,12 @@ export function carePose(player) {
     wrist.copy(hand.at).addScaledVector(n, thick).addScaledVector(away, -palm)
     side.set(cos(group.rotation.y), 0, -sin(group.rotation.y)).multiplyScalar(sign * 0.75).addScaledVector(up, -1)
     limb(named['UpperArm' + s], named['LowerArm' + s], named['Hand' + s], wrist, side, w)
-    // The palm of the right hand looks along its own x, that of the left one against it.
+    // The palms look inwards and a little back, see hands() in playerArms.js.
     bx.copy(n).multiplyScalar(sign > 0 ? 1 : -1)
     by.copy(away).negate()
     bz.crossVectors(bx, by).normalize()
     basis.makeBasis(bx, by, bz)
-    stand(named['Hand' + s], q.setFromRotationMatrix(basis).clone(), w)
-    const curl = (hand.curl ?? 0.12) * -sign
-    named['Fingers' + s].rotation.z += (curl - named['Fingers' + s].rotation.z) * w
-    named['Tips' + s].rotation.z += (curl * 1.2 - named['Tips' + s].rotation.z) * w
+    stand(named['Hand' + s], q.setFromRotationMatrix(basis).multiply(sign > 0 ? twistLeft : twistRight).clone(), w)
   }
   const state = { weight: 0, deep: 0, lean: 0.5 }
   return {
@@ -84,7 +83,7 @@ export function carePose(player) {
     apply({ weight, deep = 0.3, lean = 0.5, onKnee, right, face, smile = 0, dt = 0.016 }) {
       state.deep = damp(state.deep, deep, 4, dt)
       state.lean = damp(state.lean, lean, 4, dt)
-      const w = smooth(weight), size = root.scale.y, yaw = group.rotation.y, s = sin(yaw), c = cos(yaw)
+      const w = smooth(weight), yaw = group.rotation.y, s = sin(yaw), c = cos(yaw)
       if (w <= 0.001) return
       group.updateWorldMatrix(true, false)
       player.obj.updateWorldMatrix(false, false)
@@ -119,11 +118,10 @@ export function carePose(player) {
         const out = side.set(c, 0, -s).multiplyScalar(i ? -0.12 : 0.22).add(ahead)
         if (i) out.addScaledVector(up, -0.9 * w)
         limb(named['UpperLeg' + k], named['LowerLeg' + k], named['Foot' + k], foot.clone(), out.clone(), min(1, w * 5))
-        // One sole lies flat, the other foot rests on its toes.
+        // One sole lies flat, the other foot stands on its tip.
         euler.set(i ? 1.2 * step : 0, yaw, 0, 'YXZ')
         stand(named['Foot' + k], flat.setFromEuler(euler).clone(), min(1, w * 5))
         euler.order = 'XYZ'
-        named['Toes' + k].rotation.x += ((i ? -1.15 * step : 0) - named['Toes' + k].rotation.x) * min(1, w * 5)
       }
       if (onKnee) {
         // The other hand lies on the knee that is up.
@@ -146,7 +144,7 @@ export function carePose(player) {
         euler.order = 'XYZ'
       }
       if (smile) player.expression.w = max(player.expression.w, smile * w)
-      void size
+      player.fitSleeves?.()
     },
     // How far the hand of this side gets from its shoulder.
     reach: () => (named.LowerArm_R.position.length() + named.Hand_R.position.length()) * root.scale.y + palm * 0.8,

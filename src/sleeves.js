@@ -9,6 +9,7 @@ const hands = {
   5: [0.049, 0.333, 0.065],
   6: [0.042, 0.334, -0.003],
   7: [0.033, 0.322, 0.08],
+  8: [0.051, 0.336, 0.052],
 }
 export function palmOffset(out, model, side) {
   const [x, y, z] = hands[model]

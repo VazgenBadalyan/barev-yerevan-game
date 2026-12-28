@@ -2,12 +2,14 @@
 // car of the story in actors.js, but the body is drawn by carFleet.js: no model,
 // no materials and no draw call of its own.
 import * as T from 'three'
-import { scene } from './engine.js'
+import { scene, models } from './engine.js'
 import { CarStand } from './carFleet.js'
 import { measures, nameOf, massOf, lookFor } from './carTypes.js'
 import { chassis } from './dynamics.js'
 import { beaconGlow } from './serviceFleet.js'
 import { nivaCabin } from './nivaCabin.js'
+import { carCabin, sealed } from './carCabin.js'
+import { bodies } from './carBodies.js'
 
 const clamp = (x, m) => Math.max(-m, Math.min(m, x))
 const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -57,15 +59,19 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
     // Becomes another car, when it takes the place of one that was only scenery.
     become(next, look) {
       stand.become(next, look)
+      cabin?.gone?.()
+      cabin = null
+      stand.open = false
       const m = (size = measures(next))
       lamps = m.lamps
       Object.assign(this, { music: look?.music ?? 0, name: look?.cab ? 'taxi' : nameOf(next), roof: m.roof, long: m.long, wide: m.wide, axles: mounts(m.axles), mass: massOf(next) })
     },
-    // player: whoever drives this car. In a Niva one sees them, unless the glass is dark.
+    // player: whoever drives this car. One sees them at the wheel, behind clear glass. Only
+    // buses and the steel truck show their driver on the painted windows.
     detail(distanceSquared, smooth, player = null) {
-      const seen = !!player && stand.body === 'niva' && stand.marks[1] < 0.4
+      const seen = !!player && !bodies[stand.body].bus && !sealed.has(stand.body)
       if (seen !== stand.open) {
-        if (seen && !cabin) obj.add((cabin = nivaCabin()).root)
+        if (seen && !cabin) obj.add((cabin = stand.body === 'niva' && stand.marks[1] < 0.4 ? nivaCabin() : carCabin(stand.body, models.fleet, stand.marks[1])).root)
         cabin.sit(seen ? player.atWheel() : null)
         stand.open = seen
         stand.changed = true
@@ -75,6 +81,8 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
       marked = beaconGlow(service)
       obj.add(marked)
     },
+    // Nothing of it comes later, unlike the red car of the story.
+    async whole() {},
     beacon(on, time) {
       marked?.userData.beacon(on, time)
       // Twice left, twice right, as it flashes.
@@ -116,6 +124,7 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
         cabin.root.visible = stand.id >= 0
       }
       stand.grounded = this.body.clearance < 0.135 && this.body.hang < 0.065
+      stand.over = Math.max(0, ...this.axles.map((a) => a.edges ?? 0))
     },
   }
   return car

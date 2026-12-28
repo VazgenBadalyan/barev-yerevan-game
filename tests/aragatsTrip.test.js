@@ -7,6 +7,9 @@ import { aragatsGround } from '../src/aragatsGround.js'
 import { tiles } from '../src/aragatsLand.js'
 import { alone } from './alone.js'
 
+// The loading page has tests of its own, in aragatsLoading.test.js.
+const page = () => ({ show() {}, at() {}, hide() {}, prepare() {}, failed() {} })
+
 test('Leaving Aragats frees what was made there and keeps what Yerevan uses', () => {
   const gone = []
   const watch = (name, q) => (q.addEventListener('dispose', () => gone.push(name)), q)
@@ -31,13 +34,12 @@ test('The city never carries the mountain: its code loads on the way there', () 
   assert.match(readFileSync('tools/site.mjs', 'utf8'), /map:.*aragats/, 'a released site has its map')
 })
 test('The city hears when you set off, and again when the mountain is out of memory', async () => {
-  const part = () => ({ classList: { toggle() {} }, setAttribute() {}, append() {}, remove() {}, hidden: false })
-  globalThis.document = { getElementById: part, createElement: part, body: part() }
+  globalThis.document = { getElementById: () => ({ hidden: false }) }
   const turn = () => new Promise((ok) => setTimeout(ok))
   try {
     const away = [], freed = []
     const visit = () => ({ begin() {}, close() {}, dispose: () => new Promise((ok) => freed.push(ok)) })
-    const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: { aragatsVisit: visit }, 'aragats.css': {} })
+    const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: { aragatsVisit: visit }, aragatsLoading: { aragatsLoading: page }, 'aragats.css': {} })
     const trip = aragatsTrip({ away: (yes) => away.push(yes), cityReady: () => true, leave() {} })
     await trip.begin()
     trip.leave()
@@ -63,8 +65,7 @@ test('The city hears when you set off, and again when the mountain is out of mem
   }
 })
 test('A phone that let go of Yerevan opens it anew, and the mountain makes room first', async () => {
-  const part = () => ({ classList: { toggle() {} }, setAttribute() {}, append() {}, remove() {}, hidden: false })
-  globalThis.document = { getElementById: part, createElement: part, body: part() }
+  globalThis.document = { getElementById: () => ({ hidden: false }) }
   try {
     const seen = [], next = { id: 'khinkali' }
     let freed, letGo = false, reopened
@@ -73,7 +74,7 @@ test('A phone that let go of Yerevan opens it anew, and the mountain makes room 
       close: () => seen.push('close'),
       dispose: () => new Promise((ok) => (freed = ok)),
     })
-    const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: { aragatsVisit: visit }, 'aragats.css': {} })
+    const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: { aragatsVisit: visit }, aragatsLoading: { aragatsLoading: page }, 'aragats.css': {} })
     const back = new Promise((ok) => (reopened = ok))
     const trip = aragatsTrip({ away: (yes) => seen.push(yes), cityReady: () => true, leave: () => seen.push('in the city'), alone: () => letGo, reopen: reopened })
     await trip.begin()

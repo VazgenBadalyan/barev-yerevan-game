@@ -187,7 +187,8 @@ export const campusVisits = [
 // Pull-in parking seen along office frontages. Cars and bay spacing
 // are illustrative. Leave a pedestrian crossing to each door.
 const forecourts = [
-  [460.5, -603.05, 0.4399, 5.45, [1, 4, 2, null, 3, 5, null, null, null, 2, 0, 1, null, 5, 3]],
+  // A lamp stands in the first bay.
+  [460.5, -603.05, 0.4399, 5.45, [null, 4, 2, 1, 3, 5, null, null, null, 2, 0, 1, null, 5, 3]],
   [534.25, -512.9, -2.5952, 6.37, [2, 1, null, 0, null, null, 3, 1, 5, null, 4]],
   // East wall of Erebuni Plaza, with a gap below the canopy.
   [-216.7, 977.75, -1.27, 4.45, [1, 3, null, 2, 4, 1, null, null, null, 5, 0, 1, null, 2, 3]],

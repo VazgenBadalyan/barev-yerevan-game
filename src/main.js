@@ -21,6 +21,7 @@ import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
 import { watchPicture } from './lostPicture.js'
+import './mapSearch.css'
 import './phone.css'
 import './tablet.css'
 // The page gets to draw, and files that have arrived meanwhile get unpacked.

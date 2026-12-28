@@ -162,9 +162,10 @@ export function carSurface(table) {
          float way=min(t.x,t.y);
          vec3 h=at+d*way;
          vec3 day=mix(vec3(.24,.19,.145),vec3(.50,.58,.66),smoothstep(-.03,.20,d.y+.05*sin(h.z*1.7+own*9.)));
+         day*=1.-.95*carNight;
          vec3 room=vec3(.030,.029,.028);
          if(t.x<t.y)room=mix(vec3(.10,.10,.095),day,smoothstep(1.16,1.20,h.y)*(1.-smoothstep(2.28,2.32,h.y))*smoothstep(.030,.045,abs(fract(h.z/1.45)-.5)));
-         else if(d.y>0.)room=mix(vec3(.15,.145,.135),vec3(.42,.41,.38),1.-smoothstep(.07,.10,abs(abs(h.x)-.52)));
+         else if(d.y>0.)room=mix(vec3(.15,.145,.135),mix(vec3(.42,.41,.38),vec3(1.15,1.05,.86),carNight),1.-smoothstep(.07,.10,abs(abs(h.x)-.52)));
          room=mix(room,vec3(.05),smoothstep(4.,11.,way));
          for(int i=0;i<3;i++){
            float x=i==1?.24*sign(at.x):(i==0?-.74:.74)*sign(at.x), s=(x-at.x)/d.x;
@@ -230,7 +231,7 @@ export function carSurface(table) {
             vec2 cell=vec2(0.);
             float pick=floor(own*63.);
             if(kind==8)cell=(vec2(mod(carMark.x,4.),floor(carMark.x/4.))*vec2(256.,56.)+vec2(carUV.x*256.,56.-carUV.y*56.))/1024.;
-            else if(kind==12)cell=(vec2(mod(pick,2.)*512.,672.+mod(floor(pick/2.),4.)*52.+52.)+carUV*vec2(512.,-52.))/1024.;
+            else if(kind==12)cell=(vec2(mod(pick,2.)*512.,672.+mod(floor(pick/2.),6.)*52.+52.)+vec2(carUp.x<-.5?1.-carUV.x:carUV.x,carUV.y)*vec2(512.,-52.))/1024.;
             vec3 ink=texture2D(carInk,vec2(cell.x,1.-cell.y)).rgb;
             int skin=carBits(1,16);
             // Dust lies low, behind the wheels and on what looks up.
@@ -297,10 +298,10 @@ export function carSurface(table) {
               float through=(1.-foil*.985)*(1.-smoothstep(30.,42.,away))*(1.-carFilm);
               if(away<42.&&through>.02){
                 // A minibus has the hall of a bus, only smaller. In a van one sees the cab.
-                if(high>2.15&&high<2.3){ if(carAt.y>1.)carGlow=busRoom(carAt*vec3(1.2,1.12,1.),carRay*vec3(1.2,1.12,1.),own,step(.3,carUp.z))*mix(.42,.02,carNight)*through; }
+                if(high>2.15&&high<2.3){ if(carAt.y>1.)carGlow=busRoom(carAt*vec3(1.2,1.12,1.),carRay*vec3(1.2,1.12,1.),own,step(.3,carUp.z))*mix(.42,.02+.5*carNow.x,carNight)*through; }
                 else if(high>2.3&&high<2.7)carGlow=carRoom(carAt-vec3(0.,.42,.85),carRay,1.78,carNow.x)*mix(.46,.02,carNight)*through;
                 else if(high<2.2){ if(carAt.y>high*.6)carGlow=carRoom(carAt,carRay,high,carNow.x)*mix(.46,.02,carNight)*through; }
-                else if(carAt.y>.9&&carAt.z>2.&&carUp.z>.3)carGlow=busRoom(carAt,carRay,own,1.)*mix(.40,.02,carNight)*through;
+                else if(carAt.y>.9&&carAt.z>2.&&carUp.z>.3)carGlow=busRoom(carAt,carRay,own,1.)*mix(.40,.02+.7*carNow.x,carNight)*through;
               }
             }
             else if(kind==3){
@@ -431,10 +432,11 @@ export function carSurface(table) {
               who=max(who,(1.-smoothstep(.17,.20,seat))*(1.-smoothstep(tall-.16,tall-.10,high)))*head;
               // The tubes at the ceiling, darker towards the seats.
               vec3 room=vec3(.90,.82,.66)*(.16+.30*carUV.y+.55*smoothstep(.80,.86,carUV.y)*(1.-smoothstep(.93,.97,carUV.y)))*(1.-.88*who);
-              carGlow=room*carNow.x*carNight*.9;
               float inside=1.-smoothstep(34.,48.,away);
+              // From afar the light of the hall, from close the hall itself.
+              carGlow=room*carNow.x*carNight*.9*(1.-inside);
               tone+=vec3(.05,.055,.055)*smoothstep(.35,.8,carUV.y)*(1.-who)*(1.-inside);
-              if(inside>0.&&carNight<1.)carGlow+=busRoom(carAt,carRay,own,0.)*.44*(1.-carNight)*inside*(1.-carFilm);
+              if(inside>0.)carGlow+=busRoom(carAt,carRay,own,0.)*vec3(1.,1.-.05*carNight,1.-.2*carNight)*mix(.44,.02+2.1*carNow.x,carNight)*inside*(1.-carFilm);
             }else if(kind==12){ tone=vec3(.006); carGlow=vec3(1.25,.50,.05)*smoothstep(.35,.8,ink.r)*(.75+.35*carNight); carGloss=.7; carRough=.2; carFilm=0.; }
             tone=mix(tone,vec3(.225,.190,.152),clamp(carFilm,0.,.9)*.8);
             // Less light comes under the doors.
@@ -478,6 +480,10 @@ export function carSurface(table) {
             #endif
             float clean=max(0.,1.-carFilm*1.35);
             float share=min(.92,carGloss*(.055+.72*edge2*edge*mix(.55,1.,edge))*clean);
+            // Strong sun bleaches a strong colour on the screen: pink turned white on a roof.
+            // The purer the colour, the less it may outshine itself. White and grey stay.
+            float most=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)), pure=1.-min(outgoingLight.r,min(outgoingLight.g,outgoingLight.b))/max(most,.001);
+            outgoingLight/=1.+pure*pure*.85*max(0.,most-.55);
             outgoingLight=outgoingLight*(1.-share*.85)+carStreet(back,.012+.4*carFilm+.05*carRough,toSun)*share*mix(1.25,.10,carNight);
           }
           #include <opaque_fragment>`,

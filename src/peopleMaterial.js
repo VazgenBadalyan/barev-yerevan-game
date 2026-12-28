@@ -109,9 +109,10 @@ vec3 printed(vec3 cloth, vec2 onCloth) {
 `
 const pigment = `
 vec4 folds = vec4(.5, .5, 0., 1.);
+float skin = 0., shine = 0., hair = 0.;
 bool coated = tailoring.x < -1.5;
 // For the tailors of the wedding and of the photographer, who paint on the cloth.
-vec3 natural = vec3(.4), complexion = vec3(.52, .31, .19) * skinTone;
+vec3 natural = vec3(.4), complexion = vec3(.56, .37, .265) * skinTone;
 if (coated) {
   ${coatGLSL}
 } else {
@@ -122,11 +123,40 @@ if (coated) {
   if (sort < .5 || (sort > 3.5 && sort < 4.5)) tint = mix(tint, vec3(3.1, 3.05, 2.95), silver);
   float dyed = sort > 3.5 && sort < 4.5 ? 1. : smoothstep(.04, .5, folds.b);
   vec3 own = paint.rgb;
-  if (sort < .5) own *= skinTone;
+  // The scans are dark, orange and blotchy. Skin gets lighter, calmer and more
+  // even. Hair, brows, beard and eyes are darker than it and stay as they are.
+  if (sort < .5) {
+    float light = dot(own, vec3(.3, .59, .11));
+    // Lips are redder than the skin around them.
+    float flesh = smoothstep(.055, .2, light) * smoothstep(.0, .06, own.r - own.b) * (1. - .7 * smoothstep(2., 2.7, own.r / max(own.g, .01)));
+    own = mix(vec3(light) * vec3(1.05, .99, .93), own, .8);
+    own = mix(own, vec3(.59, .385, .275) * (.6 + 1.1 * light), .36 * flesh) * (1. + .13 * flesh) * skinTone;
+    // Blood under the skin: cheeks, the tip of the nose, ears and chin are rosier, and
+    // forehead and nose shine a little. Hands have no eyes above them and get none of it.
+    vec3 f = rest - vec3(0., eyeAt.yz);
+    vec2 cheek = vec2(abs(f.x) - eyeAt.x * 1.42, f.y + .036) / vec2(.021, .019), tip = vec2(f.x, f.y + .040) / vec2(.013, .013), brow = vec2(f.x, f.y - .052) / vec2(.034, .021), chin = vec2(f.x, f.y + .108) / vec2(.016, .012);
+    float front = smoothstep(-.045, -.005, f.z), ear = smoothstep(eyeAt.x * 2., eyeAt.x * 2.25, abs(f.x)) * (1. - front) * step(-.08, f.y);
+    float rosy = (exp(-dot(cheek, cheek)) + .75 * exp(-dot(tip, tip)) + .35 * exp(-dot(chin, chin))) * front + .55 * ear;
+    own *= mix(vec3(1.), vec3(1.06, .80, .77), min(1., rosy) * .5 * flesh);
+    vec2 mouth = vec2(f.x, f.y + .0745) / vec2(.029, .0125);
+    float lips = smoothstep(1.75, 2.35, paint.r / max(paint.g, .01)) * (1. - smoothstep(.7, 1.6, dot(mouth, mouth))) * front * smoothstep(.02, .07, light);
+    own = mix(own, own * vec3(1.62, 1.02, 1.08) + vec3(.020, .004, .005), .42 * lips);
+    shine = max((exp(-dot(brow, brow)) * .7 + exp(-dot(tip, tip))) * front, 1.6 * lips);
+    skin = flesh;
+  }
+  // The scans have dark, flat eyes. The iris gets its colour back, brighter where the
+  // light comes out again below, and the white of the eye is white.
+  if (sort > 5.5 && sort < 6.5) {
+    float light = dot(own, vec3(.3, .59, .11)), iris = smoothstep(.004, .022, light) * (1. - smoothstep(.09, .20, light));
+    float kind = fract(tile.x * .377 + eyeAt.y * 7.);
+    vec3 colour = kind < .62 ? vec3(.150, .072, .028) : kind < .84 ? vec3(.150, .105, .040) : vec3(.095, .120, .085);
+    own = mix(own * (1. + .5 * smoothstep(.12, .3, light)), own * .8 + colour * (.75 - .5 * normalize(vNormal).y), iris);
+  }
   // The sky in the eye: a small spot that stays where the light is.
-  if (sort > 5.5 && sort < 6.5) own = mix(own, vec3(1.), .85 * smoothstep(.9915, .9965, dot(normalize(vNormal), vec3(-.17, .12, .978))));
+  if (sort > 5.5 && sort < 6.5) own = mix(own, vec3(1.3), .9 * smoothstep(.9905, .9955, dot(normalize(vNormal), vec3(-.17, .12, .978))));
   if (print.x > .5 && sort > .5 && sort < 2.5 && (print.y > 2.5 || abs(sort - print.y) < .5)) tint = printed(tint * .274, tailoring * vec2(2.87, 2.66)) / .274;
   diffuseColor.rgb *= mix(own, paint.rgb * tint, dyed);
+  if (sort < .5 || (sort > 3.5 && sort < 4.5)) hair = dyed * (.35 + 2.2 * dot(paint.rgb, vec3(.33)));
   natural = paint.rgb * .7;
 }
 vec3 before = diffuseColor.rgb;
@@ -136,18 +166,58 @@ const tailored = `
 #include <color_fragment>
 if (sort < .5 || (sort > 3.5 && sort < 8.5) || sort > 9.5) diffuseColor.rgb = before;
 `
+// Faces are what one looks at. In the dark and in deep shade eyes get used to them, so
+// their light never falls as low as that of the street. In full sun they do not burn out.
+const adapted = `
+#if defined( RE_IndirectDiffuse )
+{
+  float lit = dot(irradiance, vec3(.3, .59, .11)), least = mix(1.1, 1.72, skin);
+  irradiance += max(0., least - lit) * mix(.35, .72, skin) * vec3(1.05, .97, .9);
+}
+#endif
+#include <lights_fragment_end>
+if (skin > .01) {
+  #if NUM_DIR_LIGHTS > 0
+  // Where the light ends it has gone through the skin and comes out red.
+  float nl = dot(normal, directLight.direction);
+  reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(material.diffuseColor) * vec3(.19, .072, .045) * skin * smoothstep(-.32, .06, nl) * (1. - smoothstep(.06, .5, nl));
+  #endif
+  float full = dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(.3, .59, .11));
+  float calm = 1. / (1. + max(0., full - .46) * .62 * skin);
+  reflectedLight.directDiffuse *= calm;
+  reflectedLight.indirectDiffuse *= calm;
+  // The fine down on a cheek catches the light from behind.
+  reflectedLight.indirectDiffuse += material.diffuseColor * irradiance * .16 * skin * pow(1. - saturate(dot(normal, geometryViewDir)), 3.);
+}
+// Hair shines in a band round the head, across the strands, from the lamps and the sky above
+// and from the sun. Black hair without it is a hole in the picture.
+if (hair > .02) {
+  vec3 above = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+  vec3 strand = normalize(above - normal * (dot(above, normal) - .5 * (folds.r + folds.g - 1.)) + .001);
+  float a = dot(strand, normalize(geometryViewDir + above * .9));
+  vec3 gloss = irradiance * .055 * pow(max(0., 1. - a * a), 14.);
+  #if NUM_DIR_LIGHTS > 0
+  float b = dot(strand, normalize(geometryViewDir + directLight.direction));
+  gloss += directLight.color * .022 * pow(max(0., 1. - b * b), 40.) * smoothstep(-.1, .4, dot(normal, directLight.direction));
+  #endif
+  reflectedLight.indirectSpecular += gloss * hair * (.6 + 1.6 * material.diffuseColor / (.08 + dot(material.diffuseColor, vec3(.33))));
+}
+`
+// With hairApart the answer is the firm surface, and userData.strands the one of the
+// loose hair, which shares all its colours. PersonBody draws both.
 export function peopleMaterial(source, look) {
-  const m = new T.MeshStandardMaterial({ map: source.map, normalMap: source.normalMap, roughness: 1, metalness: 0 })
-  const loose = !!look.looseHair
-  if (loose) {
-    m.side = T.DoubleSide
-    m.alphaToCoverage = true
-    // The thinness of a strand goes into the samples of the pixel, never into the picture.
-    Object.assign(m, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })
-  }
-  const silver = (m.userData.silver = { value: look.silver ?? 0 })
+  const own = shared(look)
+  if (!look.hairApart) return surfaceOf(source, own, !!look.looseHair, !!look.looseHair)
+  const m = surfaceOf(source, own, false, true)
+  const strands = surfaceOf(source, own, true, true)
+  // A copy of a material takes its userData along as text, and a surface is no text.
+  Object.defineProperty(m.userData, 'strands', { value: strands })
+  m.addEventListener('dispose', () => strands.dispose())
+  return m
+}
+function shared(look) {
   const colour = (c) => (c?.isColor ? c : new T.Color(c ?? 0xffffff))
-  const own = {
+  return {
     expression: { value: look.expression },
     dyes: { value: [look.hair, look.top, look.bottom, look.shoes, look.scarf, look.bag, look.shirt].map(colour) },
     skinTone: { value: colour(look.skin) },
@@ -157,8 +227,18 @@ export function peopleMaterial(source, look) {
     print: { value: new T.Vector2(...(look.print ?? [0, 0])) },
     coat: look.coat, scarf: look.muffler, dye: { value: colour(look.top) },
     tile: { value: new T.Vector4(look.serial ?? 0, 0, 0, 0) },
-    outfit: { value: look.mission ? -1 : 0 }, style: { value: look.style ?? 0 }, silver, winter,
+    outfit: { value: look.mission ? -1 : 0 }, style: { value: look.style ?? 0 }, silver: { value: look.silver ?? 0 }, winter,
   }
+}
+function surfaceOf(source, own, loose, bothSides) {
+  const m = new T.MeshStandardMaterial({ map: source.map, normalMap: source.normalMap, roughness: 1, metalness: 0 })
+  if (bothSides) m.side = T.DoubleSide
+  if (loose) {
+    m.alphaToCoverage = true
+    // The thinness of a strand goes into the samples of the pixel, never into the picture.
+    Object.assign(m, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })
+  }
+  m.userData.silver = own.silver
   m.userData.dyes = own.dyes
   m.customProgramCacheKey = () => (loose ? 'people-loose' : 'people')
   m.onBeforeCompile = (s) => {
@@ -170,13 +250,14 @@ export function peopleMaterial(source, look) {
       .replace('#include <normal_fragment_maps>', `
 if (!coated) {
   vec3 mapN;
-  mapN.xy = (folds.rg * 2. - 1.) * (sort < .5 ? .6 : 1.15);
+  mapN.xy = (folds.rg * 2. - 1.) * (sort < .5 ? .75 : 1.15);
   mapN.z = sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)));
   normal = normalize(tbn * mapN);
 }
 `)
+      .replace('#include <lights_fragment_end>', adapted)
       .replace('#include <roughnessmap_fragment>', `
-float roughnessFactor = coated ? .92 : sort < .5 ? mix(.56, .7, folds.b) : sort < 2.5 ? .9 : sort < 3.5 ? .5 : sort < 4.5 ? .66 : sort < 5.5 ? .45 : sort < 6.5 ? .07 : sort < 9.5 ? .88 : .25;
+float roughnessFactor = coated ? .92 : sort < .5 ? mix(.56, .7, folds.b) - .15 * min(1.5, shine) : sort < 2.5 ? .9 : sort < 3.5 ? .5 : sort < 4.5 ? .66 : sort < 5.5 ? .45 : sort < 6.5 ? .07 : sort < 9.5 ? .88 : .25;
 `)
   }
   return m

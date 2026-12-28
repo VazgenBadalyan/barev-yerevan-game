@@ -7,7 +7,7 @@ import { plazaPoint } from './republicPlan.js'
 import { avenueCoords } from './northPlan.js'
 import { about, cornerGap } from './streetFurniture.js'
 import { join, settle as zebraAt } from './roadPaint.js'
-import { lamp } from './junctions.js'
+import { walkArms, walkTime } from './walkPlan.js'
 import { central, isStreet } from './roadPlan.js'
 import { raisedRoad, roadLevel } from './gorgePlan.js'
 import { streetFloor } from './elevation.js'
@@ -59,6 +59,43 @@ export function crowdOf(edge, net) {
 }
 // Morning, noon, late afternoon, night (see daylight in squareShow.js).
 export const byHour = [0.62, 0.9, 1, 0.42]
+// How many are out around the player. A lane has nearly all of its people, a crowded avenue
+// fewer than would fit: beyond a point more of them only cost time and do not look any
+// livelier. Many more take turns, so one keeps meeting somebody new.
+export const most = 64
+export const howMany = (people, hour) => round(most * (1 - Math.exp((-2 * people * byHour[hour]) / 80)))
+// At most this part of them is where the camera does not look.
+export const aside = 0.4
+// Is this place in front of the camera, or just beside the picture?
+export function ahead(x, z, eye, m) {
+  const u = x - eye.x,
+    v = z - eye.z
+  return (-m[8] * u - m[10] * v) / ((hypot(u, v) || 1) * (hypot(m[8], m[10]) || 1)) >= 0.45
+}
+// Who comes next: of those who have been away the longest, somebody of a kind there are few of.
+export function nextUp(idle, out, rnd) {
+  const kinds = new Map()
+  for (const a of out) kinds.set(a.index, (kinds.get(a.index) ?? 0) + 1)
+  const row = [...idle].sort((a, b) => a.turn - b.turn).slice(0, 12)
+  let best = null,
+    least = Infinity
+  for (const a of row) {
+    const n = (kinds.get(a.index) ?? 0) + rnd()
+    if (n < least) {
+      least = n
+      best = a
+    }
+  }
+  return best
+}
+// Who may go home: the one who has been out of the picture the longest, and not close by.
+// It happens when many are where nobody looks, or when it gets late and fewer are wanted.
+export function goesHome(out, want) {
+  if (out.length <= want && out.filter((a) => a.route.aside > 0).length <= want * aside) return null
+  let best = null
+  for (const a of out) if (a.route.aside > 6 && a.route.far && !(best?.route.aside >= a.route.aside)) best = a
+  return best
+}
 
 // ------------------------------------------------------------------ the ways
 
@@ -283,7 +320,7 @@ function across(net, fixture) {
   }
   // Half of the street has no stripes: nobody walks there.
   if (bare > 3.2) return null
-  const arms = net.signals.arms.filter((m) => {
+  const arms = walkArms(net).filter((m) => {
     if (abs(m.dx * own.dx + m.dz * own.dz) < 0.8) return false
     return row.some((q) => {
       const u = m.node.x - q.x,
@@ -293,14 +330,9 @@ function across(net, fixture) {
   })
   return { a, b, via, length, arms, row, dx: own.dx, dz: own.dz }
 }
-// Cars have red, and long enough to get to the other side.
-export function mayCross(way, time, pace = 1.35) {
-  return way.arms.every((m) => {
-    if (lamp(m, time) !== 2) return false
-    const tick = (time + m.offset) % 24
-    return tick > 10.9 && tick < max(13, 25 - way.length / pace)
-  })
-}
+// The walk light is on, and long enough to get to the other side. Gives the seconds
+// that are left, see walkPlan.js.
+export const mayCross = (way, time) => walkTime(way.arms, way.length, time)
 
 // ------------------------------------------------------------ paths in the parks
 

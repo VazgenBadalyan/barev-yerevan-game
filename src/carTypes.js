@@ -29,7 +29,9 @@ export function lookFor(body, serial, color = null) {
 
 // A car the game puts down somewhere: a jeep where it asks for one, a taxi, or what one
 // sees in that part of the city. null: the red one of the story.
+// i may also be the name of a body, for whoever wants exactly that one.
 export function placed(i, serial, x, z, { cab = false, color = null } = {}) {
+  if (typeof i === 'string') return cab ? cabLook(i, serial) : { ...lookFor(i, serial, color), body: i }
   if (cab) return cabLook(draw(members.D, chance(serial, 17)), serial)
   if (i === 0 && storyReds.has(color)) return null
   let look = null

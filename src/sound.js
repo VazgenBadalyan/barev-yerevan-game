@@ -1,4 +1,5 @@
 import { dialoguePlayer } from './lavashDialogue.js'
+import { live } from './liveStations.js'
 // Web Audio mixes the city, player actions, motor and offline radio.
 let actor
 let ctx, master, motor, vol, air, noiseBuf, ambience
@@ -96,6 +97,40 @@ export function churchBells() {
     }
   }
 }
+// The walk light for people who cannot see it. Quicker once it is nearly over.
+export function walkTick(near, last) {
+  tone(last ? 1240 : 880, 0.035, 0.05 * near, 'square', 0, last ? 1180 : 840)
+}
+// A flock goes up: a burst of short beats that thins out.
+export function wings(birds, distance) {
+  if (!enabled || !ctx || !noiseBuf || distance > 40) return
+  const loud = Math.min(1, birds / 6) / (1 + distance * 0.12)
+  for (let k = 0; k < 16; k++) {
+    const t = ctx.currentTime + k * 0.052 + Math.random() * 0.03
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    s.buffer = noiseBuf
+    f.type = 'bandpass'
+    f.frequency.value = 620 + Math.random() * 900
+    f.Q.value = 0.8
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(0.3 * loud * (1 - k / 17), t + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06)
+    s.connect(f).connect(g).connect(master)
+    s.start(t, Math.random() * 2)
+    s.stop(t + 0.07)
+  }
+}
+// Two fingers in the mouth: stop, right there.
+export function whistle() {
+  tone(2350, 0.09, 0.11, 'sine', 0, 2900)
+  tone(2900, 0.16, 0.12, 'sine', 0.1, 2500)
+}
+export function sensor(close) {
+  tone(close ? 1480 : 1180, 0.045, 0.045, 'square')
+}
+export function honk(times = 1) {
+  for (let i = 0; i < times; i++) for (const hz of [392, 494]) tone(hz, 0.17, 0.09, 'square', i * 0.26)
+}
 export function chime(big = false) {
   ;(big ? [440, 554, 659, 880, 1108] : [659, 880]).forEach((hz, i) =>
     tone(hz, 0.51, 0.18, 'triangle', 0.086 * i),
@@ -151,7 +186,7 @@ export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
   if (!driving && grounded && speed > 0.32) {
     pace -= dt
     if (pace < 0) {
-      pace = 0.46 - Math.min(speed, 7) * 0.036
+      pace = 0.42 - Math.min(speed, 7.5) * 0.0147
       tone(gallery ? 215 : 135, 0.124, 0.17, 'triangle', 0, 44)
       if (gallery) tone(198, 0.127, 0.046, 'triangle', 0.069, 68)
       let s = ctx.createBufferSource(),
@@ -262,7 +297,7 @@ const presets = [
   ['glglalen', 'papuri', 'kanun', 'eli-eli', 'mayroke'],
 ].map(ids => ids.map(id => songs.findIndex(song => song.id === id)))
 export function carPreset(model, cab, plate) {
-  const choices = cab ? presets[7] : presets[model]
+  const choices = cab ? presets[7] : presets[(model % 7) || 0]
   return choices[plate % choices.length]
 }
 
@@ -309,7 +344,72 @@ export function nextTrack() {
     syncRadio(true, true)
     return
   }
-  selectTrack((track + 1) % (songs.length + 1))
+  // On a live station the next song is the one from before.
+  selectTrack(track >= firstLive ? lastSong : (track + 1) % (songs.length + 1))
+}
+// The songs come first, then "off", then the live stations.
+const firstLive = songs.length + 1
+let lastSong = 0
+const stationNow = () => (procession < 0 && !(inRestaurant && !inCar) ? live[track - firstLive] : undefined)
+export function nextStation() {
+  if (!live.length || procession >= 0) return
+  if (track < firstLive) lastSong = Math.min(track, songs.length - 1)
+  selectTrack(track < firstLive ? firstLive : track + 1 - firstLive < live.length ? track + 1 : lastSong)
+}
+export const radioTitle = () => live[track - firstLive]?.title ?? songs[track]?.title ?? 'Radio off'
+let tuner, tunerGain, hiss, tuning
+function untune() {
+  clearTimeout(tuning)
+  hiss?.stop()
+  hiss = null
+  if (!tuner?.hasAttribute('src')) return
+  tuner.pause()
+  tuner.removeAttribute('src')
+  tuner.load()
+}
+// Live radio cannot wait: after a pause it goes on with whatever is on air now.
+function tune(id, station, label) {
+  if (!tuner) {
+    tuner = new Audio()
+    tuner.crossOrigin = 'anonymous'
+    tunerGain = ctx.createGain()
+    ctx.createMediaElementSource(tuner).connect(tunerGain).connect(master)
+  }
+  const mine = () => id === request
+  label.textContent = 'Tuning…'
+  const loud = ctx.createGain(), band = ctx.createBiquadFilter()
+  hiss = ctx.createBufferSource()
+  hiss.buffer = noiseBuf
+  hiss.loop = true
+  band.type = 'bandpass'
+  band.frequency.value = 1900
+  loud.gain.value = 0.09
+  hiss.connect(band).connect(loud).connect(master)
+  hiss.start()
+  const lost = () => {
+    if (!mine()) return
+    clearTimeout(tuning)
+    label.textContent = 'No signal'
+    tuning = setTimeout(() => mine() && selectTrack(lastSong), 1600)
+  }
+  const wait = () => {
+    if (!mine()) return
+    clearTimeout(tuning)
+    tuning = setTimeout(lost, 10000)
+  }
+  tuner.onplaying = () => {
+    if (!mine()) return
+    clearTimeout(tuning)
+    hiss?.stop()
+    hiss = null
+    label.textContent = station.title
+  }
+  tuner.onwaiting = wait
+  tuner.onerror = tuner.onended = lost
+  tunerGain.gain.value = 0.7
+  tuner.src = station.url
+  wait()
+  tuner.play()?.catch(lost)
 }
 export function selectedTrack() {
   return track
@@ -340,8 +440,11 @@ async function syncRadio(changed = false, blend = false) {
   const id = ++request
   const background = inRestaurant && !inCar
   const song = procession >= 0 ? weddingSet[procession] : background ? songs.find((s) => s.id === 'kanun') : songs[track]
+  const station = stationNow()
   const label = document.getElementById('track')
-  label.textContent = !enabled ? 'Muted · V' : (song?.title ?? 'Radio off')
+  label.textContent = !enabled ? 'Muted · V' : (station?.title ?? song?.title ?? 'Radio off')
+  document.body?.classList.toggle('onAir', !!station && enabled)
+  untune()
   if (!ctx) return
   const t = ctx.currentTime
   if (source) {
@@ -362,6 +465,7 @@ async function syncRadio(changed = false, blend = false) {
     stream.removeAttribute('src')
     stream.load()
   }
+  if (station && (inCar || atHome) && enabled && !menuOpen) return tune(id, station, label)
   if ((!inCar && !atHome && !background) || !song || !enabled || menuOpen) return
   const path = 'music/' + song.id + '.mp3'
   const level = 0.76
@@ -1107,4 +1211,30 @@ export function weddingSound(event) {
     src.connect(f).connect(gain).connect(master)
     src.start(start, Math.random() * 2, 0.13)
   }
+}
+
+// A toy car: a small electric motor that whines, and the horn from its steering wheel.
+let toyVoice
+export function toyMotor(speed, on) {
+  if (!ctx) return
+  if (!toyVoice) {
+    if (!on) return
+    const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain()
+    osc.type = 'sawtooth'
+    filter.type = 'bandpass'
+    filter.Q.value = 1.6
+    gain.gain.value = 0
+    osc.connect(filter).connect(gain).connect(master)
+    osc.start()
+    toyVoice = { osc, filter, gain }
+  }
+  const t = ctx.currentTime, v = Math.abs(speed)
+  toyVoice.osc.frequency.setTargetAtTime(70 + v * 88, t, 0.06)
+  toyVoice.filter.frequency.setTargetAtTime(420 + v * 330, t, 0.06)
+  toyVoice.gain.gain.setTargetAtTime(on && enabled && v > 0.05 ? 0.05 + 0.018 * v : 0, t, 0.05)
+}
+export function toyHorn(kind) {
+  if (kind === 'siren') for (let i = 0; i < 4; i++) tone(i % 2 ? 660 : 880, 0.2, 0.09, 'square', i * 0.2)
+  else if (kind === 'tune') [659, 784, 988, 784, 1047].forEach((hz, i) => tone(hz, 0.13, 0.08, 'square', i * 0.13))
+  else for (const at of [0, 0.17]) tone(620, 0.11, 0.1, 'square', at, 560)
 }

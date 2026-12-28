@@ -235,8 +235,9 @@ function s2(spot, d) {
 test('nobody is asked to drive a bus, and nobody walks through one', () => {
   const w = crossing(m, { x: -6684, z: 3547 })
   seconds(w, 8)
+  // The numbered ones come by timetable, see busLines.test.js.
   const buses = w.fleet.filter((v) => v.bus && v.edge)
-  assert.ok(buses.length >= 3)
+  assert.ok(buses.length >= 2)
   for (const v of buses) {
     assert.ok(v.car.pos.y < v.stand.position.y - 20, 'its middle lies deep')
     const parts = w.fleet.filter((o) => o.part === v)

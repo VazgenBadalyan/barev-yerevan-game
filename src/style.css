@@ -981,8 +981,6 @@ article p {
   margin: 3px 0 12px;
 }
 .atlasHead input {
-  margin-left: auto;
-  width: min(255px, 44vw);
   font: inherit;
   background: #ffffff13;
   color: white;
@@ -1584,4 +1582,76 @@ article p {
   line-height:1.35;
   color:#edf8f7;
   pointer-events:none;
+}
+
+/* Live stations: a red light that beats while one is on. */
+#station[hidden],
+#hud.cab #station,
+body:not(.onAir) #station .tuneOn,
+.onAir #station .tuneIn {
+  display: none !important;
+}
+#station span {
+  text-align: left;
+  white-space: nowrap;
+}
+#station small {
+  color: #ff8d7c;
+  font-size: 9px;
+  margin-bottom: 2px;
+  letter-spacing: 1.5px;
+}
+#station i {
+  width: 11px;
+  height: 11px;
+  margin: 0 3px 0 5px;
+  border-radius: 50%;
+  background: #ff5a45;
+}
+.onAir #station i {
+  animation: onAir 1.8s ease-out infinite;
+}
+@keyframes onAir {
+  0% { box-shadow: 0 0 0 0 #ff5a45b0; }
+  70%, 100% { box-shadow: 0 0 0 9px #ff5a4500; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onAir #station i { animation: none; }
+}
+/* Without room for one more in the row it stands on the radio. */
+@media (pointer: fine) and (min-width: 671px) and (max-width: 1320px) {
+  #actions #station {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 7px);
+  }
+}
+/* On a touch screen it is a round button above the radio. */
+@media (pointer: coarse), (max-width: 670px) {
+  #actions.riding:has(#station:not([hidden])) {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+  #actions #station {
+    justify-content: center;
+    gap: 6px;
+    width: 72px;
+    height: 46px;
+    padding: 0;
+    border-radius: 23px;
+  }
+  #station :is(b, kbd) {
+    display: none !important;
+  }
+  #station small {
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  #station i {
+    margin: 0;
+  }
+  #hud:not(.cab) #actions.riding:has(#station:not([hidden])) ~ #prompt:not(:empty) {
+    bottom: 226px !important;
+  }
 }

@@ -118,7 +118,7 @@ export function flowers(x, y, z, w, d, petal = 0xe52437, thick = 1) {
   if (thick === 1) {
     // This material turns white in winter, when the flowers are gone.
     box(mat.flowerBed, x, y + 0.02, z, w, 0.05, d, 0x4a3a2c)
-    flowerBed([[x, z, w, d]], (a, b) => ({ x: a, y: y + 0.03, z: b }), 0.5, 0.37)
+    flowerBed([[x, z, w, d]], (a, b) => ({ x: a, y: y + 0.03, z: b }), 0.42, 0.33, 0.27)
     return
   }
   box(mat.grass, x, y + 0.025, z, w, 0.05, d, 0x738153)

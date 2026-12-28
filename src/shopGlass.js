@@ -127,6 +127,13 @@ export const shopGlass = `
       seen*=1.-smoothstep(1.,1.12,at.y)*.75;
       float l=dot(seen,vec3(.3,.59,.11));
       seen=mix(vec3(l),seen,.86)*(.8+.4*fract(seed*37.3+k*.31));
+      #ifdef SHOP_STAFF
+      // Behind the counter of the picture, which may be turned over.
+      float who=floor(seed*997.)+k*3.+shot*7., pix=max(px.x,px.y)/away;
+      vec2 spot=staffSpot[int(shot+.5)], place=guestSpot[int(shot+.5)];
+      if(shopHash(who+6.)<.8)seen=shopSomebody(seen,n,m,look,pix,vec2((k+abs(turn-(spot.x-.03)/.94)-seed*7.)*wide,.78),spot.y,hit.y,who,0.);
+      if(place.x>0.&&shopHash(who+7.)<.4)seen=shopSomebody(seen,n,m,look,pix,vec2((k+abs(turn-(place.x-.03)/.94)-seed*7.)*wide,.74),place.y,hit.y,who+31.,1.);
+      #endif
       return seen*mix(1.12,1.3,dusk);
     }
     float t=deep/look.z, into=1.;
@@ -154,6 +161,12 @@ export const shopGlass = `
       back=shopCell(n,vec2(mix(fract(g.x),1.-fract(g.x),turn),g.y),fine).rgb;
     }
     float open=1.-vague;
+    #ifdef SHOP_STAFF
+    if(vague<.5){
+      float u=floor(hit.x/2.9+seed*7.), who=floor(seed*997.)+u*3.+n*7., pix=max(px.x,px.y)/away;
+      if(shopHash(who+6.)<.8)back=shopSomebody(back,n,m,look,pix,vec2((u+.3+.4*shopHash(who+8.)-seed*7.)*2.9,deep-.32),staffDesk[int(n+.5)],t<deep/look.z?0.:hit.y,who,0.);
+    }
+    #endif
     // Where people eat and drink the lamps are low.
     float cosy=n<.5||n>3.5&&n<6.5?.68:1.;
     vec2 light=mix(vec2(.24+.1*die,.52),vec2(.5,.7)*(.72+.5*fract(seed*37.3))*cosy,dusk);

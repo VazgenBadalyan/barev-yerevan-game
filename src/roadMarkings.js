@@ -1,8 +1,8 @@
 // Offsets use road coordinates, increasing from the driver's left to right.
 // Preserve the measured carriageway when parking tags and lane counts conflict.
-export function layout(w, one, record) {
+export function layout(w, one, record, mapped = w) {
   const [n, forward, a, b, left, right] = record || [0, 0, '', '', 0, 0]
-  const count = n || (w >= 12.5 ? 4 : w >= 6 ? 2 : 1)
+  const count = n || (mapped >= 12.5 ? 4 : mapped >= 6 ? 2 : 1)
   const toward = one
     ? count
     : count === 1

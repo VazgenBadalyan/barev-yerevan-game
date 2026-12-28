@@ -1,10 +1,12 @@
 import * as T from 'three'
-import { arrival, faces, models } from './engine.js'
+import { armenFace } from './armenFace.js'
+import { arrival, faces, models, textures } from './engine.js'
 import { figure } from './peopleBody.js'
 import { peopleMaterial } from './peopleMaterial.js'
 
-// Armen, the host at the khinkali table: the head of the older man with the
-// short grey beard, on the shirt and arms made for the table (armenShirt.js).
+// Armen, the host at the khinkali table, on the shirt and arms made for the table
+// (armenShirt.js). His real face is in armenFace.js. Where his portrait is missing, as in
+// the public project, an older man with a short grey beard takes his place.
 const style = 4
 const own = figure(style)
 const collar = 0.54
@@ -95,6 +97,7 @@ export function headOnly(source, place = (x, y, z) => [x, y, z]) {
 // expression: lids, jaw, eyes, smile. The answer is what the meal adds:
 // x a glance down at the plate, y raised brows and a grin.
 export function armenHead(head, expression) {
+  if (textures.armen) return armenFace(head, expression)
   const acting = new T.Vector2(), shown = new T.Vector4()
   const chest = head.parent, at = head.position.clone(), [, y, z] = own.joints.Head
   const place = (a, b, c) => [a * size + at.x, (b - y) * size + 0.032 + at.y, (c - z) * size + at.z]

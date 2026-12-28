@@ -2,7 +2,7 @@
 // drawn in code.
 import * as T from 'three'
 import { faceMesh, portraitVertex, eyes } from './talkingHead.js'
-import { cameraTorso } from './photographer.js'
+import { cameraTorso, longNeck, wear } from './photographer.js'
 import { playerHair } from './playerHair.js'
 import { chance } from './aragatsGround.js'
 
@@ -92,12 +92,9 @@ function face(expression) {
     z += front * 2.6 * bell(y, 45, 8) * smooth(6, 16, u) * (1 - smooth(44, 60, u))
     y -= 5 * smooth(20, 74, -y) * (1 - under)
     y += 4 * smooth(46, 92, y)
-    // The neck reaches down inside the collar.
-    const root = smooth(108, 132, -p.getY(i))
-    y -= 26 * root
-    x *= 1 + 0.12 * root
     p.setXYZ(i, x, y, z)
   }
+  longNeck(geometry)
   geometry.setAttribute('hairy', new T.BufferAttribute(hairy, 1))
   geometry.computeVertexNormals()
   const material = new T.MeshStandardMaterial({ roughness: 0.62 })
@@ -140,72 +137,15 @@ function crop(head) {
 }
 
 // A dark knitted jacket with the zip half open over a white shirt, jeans and boots.
-function clothes(rig, body) {
-  const material = body.material, before = material.onBeforeCompile
-  material.customProgramCacheKey = () => 'mushegh-jacket'
-  material.onBeforeCompile = function (s, renderer) {
-    before.call(this, s, renderer)
-    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `
-      #include <color_fragment>
-      if(rest.y<.63){
-        float y=rest.y,u=abs(rest.x);
-        float armZone=smoothstep(.195,.242,u);
-        float hands=smoothstep(.228,.242,u)*(1.-smoothstep(-.04,-.027,y))*step(-.4,y);
-        float top=max(smoothstep(-.056,-.044,y),smoothstep(.228,.242,u)*step(-.4,y));
-        float close=1.-smoothstep(1.4,4.,length(vViewPosition));
-        float folds=clamp(.6+.62*sqrt(max(0.,dot(natural,vec3(.3,.55,.15)))),.62,1.15);
-        folds*=1.+.07*sin(47.*rest.x+32.*rest.z+5.*sin(y*21.))-.1*pow(.5+.5*sin(79.*rest.x+2.*sin(y*33.)+rest.z*23.),5.);
-        float knit=1.+close*.16*sin(y*1500.)*sin(rest.x*1300.+rest.z*900.);
-        vec3 jacket=vec3(.026,.026,.031)*knit;
-        vec3 jeans=vec3(.036,.052,.088)*(1.+close*.12*sin((rest.x+rest.z+y)*1500.));
-        vec3 cloth=mix(jeans,jacket,top)*folds;
-        float gap=clamp(.29*(y-.2),0.,.083);
-        float front=smoothstep(-.02,.05,rest.z+.12*smoothstep(.5,.61,y));
-        float open_=smoothstep(-.003,.003,gap-u)*front;
-        vec3 shirt=vec3(.79,.79,.8)*clamp(folds*1.12,.74,1.05);
-        shirt*=1.-.4*smoothstep(-.02,.0,u-gap+.006);
-        float neck=smoothstep(.563,.569,y-.5*u*u*4.);
-        shirt=mix(shirt*(1.-.16*smoothstep(.552,.556,y-2.*u*u)),vec3(.50,.275,.175)*(.8+.2*smoothstep(.62,.57,y)),neck);
-        cloth=mix(cloth,shirt,open_);
-        // The zip runs down both edges, then closes.
-        float zip=(1.-smoothstep(.0014,.0034,abs(u-gap)))*front*smoothstep(-.05,-.04,y)*(1.-smoothstep(.56,.6,y));
-        cloth=mix(cloth,vec3(.17,.17,.18)*(.7+.5*step(.5,fract(y*190.))),zip*.8);
-        float belt=smoothstep(-.075,-.07,y)*(1.-smoothstep(-.058,-.052,y))*(1.-armZone);
-        cloth=mix(cloth,vec3(.03,.018,.011),belt);
-        vec3 boots=vec3(.10,.058,.032)*folds;
-        cloth=mix(boots,cloth,smoothstep(-.835,-.815,y));
-        vec3 hand=vec3(.50,.275,.175)*clamp(folds,.8,1.08);
-        diffuseColor.rgb=mix(cloth,hand,hands);
-      }`)
-  }
-  material.needsUpdate = true
-  // A stand-up collar, open at the throat.
-  const v = [], ix = [], rows = 5, turns = 40
-  for (let i = 0; i <= turns; i++) {
-    const a = 1.3 + (i / turns) * (2 * PI - 2.6), gape = 1 - smooth(0, 0.16, Math.min(i, turns - i) / turns)
-    for (let j = 0; j <= rows; j++) {
-      const t = j / rows, r = 0.098 - 0.013 * t + 0.016 * gape * t
-      v.push(sin(a) * r * 1.04, 0.175 + 0.088 * t - 0.018 * gape + 0.012 * (1 - cos(a)) / 2, -0.008 + cos(a) * r * (0.96 - 0.1 * t))
-      if (i && j) {
-        const k = i * (rows + 1) + j
-        ix.push(k - rows - 2, k - 1, k, k - rows - 2, k, k - rows - 1)
-      }
-    }
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(v, 3))
-  g.setIndex(ix)
-  g.computeVertexNormals()
-  const collar = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x2c2c31, roughness: 0.95, side: T.DoubleSide }))
-  collar.castShadow = true
-  rig.bones.Chest.add(collar)
+function clothes(body) {
+  wear(body, { top: 0x17171b, bottom: 0x2a3a55, shoes: 0x4a2d1b, shirt: 0xf4f4f6 }, [0.5, 0.281, 0.181], 'mushegh-jacket')
 }
 
 // Turns one of the scanned figures into Mushegh, once that figure has arrived.
 export function mushegh(rig, whenHere) {
   rig.group.name = 'Mushegh'
   const body = rig.group.getObjectByProperty('isSkinnedMesh', true)
-  clothes(rig, body)
+  clothes(body)
   const head = new T.Group()
   head.scale.set(0.00108, 0.00104, 0.00101)
   head.position.set(0, 0.114, 0.095)

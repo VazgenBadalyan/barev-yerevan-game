@@ -310,6 +310,7 @@ export function farCity(isSight) {
     }
   }
   const last = { x: Infinity, z: Infinity }
+  let hurry = 0
   return {
     group,
     sectors,
@@ -318,10 +319,13 @@ export function farCity(isSight) {
       group.visible = active
       if (!active) return
       const far = smoothGraphics && !phone ? reach * 0.82 : reach
-      const from = performance.now(),
-        // While the page still shows its title there is time to build what
-        // stands closest.
-        time = started ? (smoothGraphics ? 1.1 : 1.6) : 420
+      const from = performance.now()
+      // After a jump across the city everything loads at once anyway, so the
+      // houses around the new place get more time than on a walk.
+      if (started && Math.hypot(p.x - last.x, p.z - last.z) > 260) hurry = from + 1600
+      // While the page still shows its title there is time to build what
+      // stands closest.
+      const time = !started ? 420 : from < hurry ? 7 : smoothGraphics ? 1.1 : 1.6
       started = true
       let fresh = false
       do {

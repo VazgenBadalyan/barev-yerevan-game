@@ -59,6 +59,7 @@ import { pail } from './waterKit.js'
 import { komitasWalks } from './komitasPlan.js'
 import { pavement } from './pavement.js'
 import { passersby } from './passersby.js'
+import { most } from './passersbyPlan.js'
 import { localTraffic, horizon } from './carTraffic.js'
 import { busFleet } from './carBuses.js'
 import { parkedAlongKerbs } from './carPark.js'
@@ -81,16 +82,6 @@ export function blob(parent, w, h) {
   let s = mesh(new T.PlaneGeometry(w, h), mat.shade, 0, 0.03, 0, false, parent)
   s.rotation.x = -PI / 2
   return s
-}
-// Skip a walker between the shoulder camera and the player's back.
-export function coversPlayer(body, p, eye) {
-  const dx = eye.x - p.x,
-    dz = eye.z - p.z
-  const u = ((body.x - p.x) * dx + (body.z - p.z) * dz) / (dx * dx + dz * dz || 1)
-  if (u <= 0 || u >= 1) return false
-  const y = p.y + 1.32 + u * (eye.y - p.y - 1.32)
-  if (y < body.y || y > body.y + 1.86) return false
-  return (body.x - p.x - u * dx) ** 2 + (body.z - p.z - u * dz) ** 2 < 0.52 ** 2
 }
 export function character(index = 0) {
   return resident(index, blob)
@@ -527,7 +518,9 @@ export function population() {
   const start = crowd.length
   // On a summer day there are more shirts and dresses than jackets.
   const mix = [0, 2, 5, 3, 6, 2, 3, 1, 5, 6, 4, 2, 3, 0, 6, 5, 3]
-  for (let i = 0; i < (phone ? 34 : 110); i++) add(mix[i % mix.length], -9000, 6900, -9001, 6900, 0)
+  // Those who can be out at once are there from the beginning, the others when their turn comes.
+  for (let i = 0; i < (phone ? 34 : 110); i++)
+    add(mix[i % mix.length], -9000, 6900, -9001, 6900, 0, 0, undefined, undefined, phone || i >= most)
   const passage = pavement()
   const populate = passersby(crowd.slice(start))
   neighbours.forEach((a, n) => marketPerson(a, n + marketWalks.length, true))
@@ -579,7 +572,7 @@ export function population() {
     },
     crossers: crowd.filter((p) => p.role === 'cross'),
     update(dt, p, floorAt, toss, interrupt) {
-      populate(p)
+      populate(p, dt)
       // Keep the two closest detailed rigs. Hysteresis stops flickering
       // between neighbours at the edge of the range.
       let first, second, near = Infinity, next = Infinity
@@ -712,6 +705,9 @@ export function population() {
         body.group.rotation.y += delta(body.group.rotation.y, angle) * (1 - Math.exp(-dt * 6))
         person.elapsed += dt
         if (away < 102 && person.elapsed > (away < 30 ? 0 : 0.07)) {
+          // On the steps of the Cascade, not in them. The landings between are flat.
+          const climb = onSteps(body.pos.x, body.pos.z) && Math.abs(ground(body.pos.x, body.pos.z - 0.4) - ground(body.pos.x, body.pos.z + 0.4)) > 0.1
+          if (climb || body.obj.position.y) body.obj.position.y = damp(body.obj.position.y, climb ? 0.148 : 0, 9, person.elapsed)
           body.move(
             person.elapsed,
             person.glide ? 0 : go,
@@ -926,6 +922,15 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       obj.clear().add(next)
       if(marked)obj.add(marked)
       this.lights(lit, this.braking)
+    },
+    // Resolves once the close view is on the car, or at once while its model is still on
+    // the way. So whoever clears up the city sees what the two share: all cars have the
+    // same glass, all taxis the same sign.
+    async whole() {
+      this.detail(0)
+      if (!coming) return
+      await coming
+      this.detail(0)
     },
     beacon(on, time) {
       marked?.userData.beacon?.(on,time)

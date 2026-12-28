@@ -251,11 +251,12 @@ test('a flock costs little', () => {
   const world = field(), f = flockOf({ kind: 'pigeon', count: 15 }, world)
   world.player.z = 20
   run(f, 5)
-  // The quickest of six runs: a busy computer slows down some of them.
+  // The quickest of six runs, in the time of this process only: other programs do not count.
   const each = min(...Array.from({ length: 6 }, () => {
-    const start = performance.now()
+    const start = process.cpuUsage()
     run(f, 10)
-    return (performance.now() - start) / 600
+    const { user, system } = process.cpuUsage(start)
+    return (user + system) / 1000 / 600
   }))
   assert.ok(each < 0.2, `${each} ms a picture`)
 })

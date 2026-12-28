@@ -159,6 +159,8 @@ export class CarStand {
     this.lights = this.brake = this.left = this.right = this.blur = 0
     this.travel = [0, 0, 0, 0]
     this.grounded = true
+    // The shade lies this much higher: on the edges of steps, not cut by them.
+    this.over = 0
     this.changed = true
     this.beacon = 0
     // Someone sits in a real cabin: no painted windows. See nivaCabin.js.
@@ -318,7 +320,7 @@ function sync(camera) {
     }
     if (d < reach.shade && s.grounded && count < most) {
       size.makeScale(s.size.wide * 1.26, 1, s.size.long * 1.1)
-      size.elements[13] = 0.022
+      size.elements[13] = 0.022 + s.over
       shade.setMatrixAt(count++, spot.multiplyMatrices(s.place, size))
     }
     if (dark && s.lights && d < reach.shade && lit < most) {

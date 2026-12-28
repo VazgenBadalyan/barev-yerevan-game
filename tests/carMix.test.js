@@ -146,10 +146,11 @@ test('there are four pickups of steel in the city, all in the middle of the cent
   }
   assert.equal(tight, 0)
 
-  // In traffic they come only where they belong, whoever waits for them. The buses too.
+  // In traffic they come only where they belong, whoever waits for them. The buses too:
+  // the big ones by timetable (busLines.test.js), the trolleybuses under their wires.
   const watch = (x, z, seconds) => {
     const w = crossing(m, { x, z }),
-      seen = { cyber: 0, minibus: 0, big: 0 }
+      seen = { cyber: 0, minibus: 0, trolley: 0 }
     let lost = 0
     for (let i = 0; i < seconds * 30; i++) {
       w.step(1 / 30)
@@ -161,7 +162,7 @@ test('there are four pickups of steel in the city, all in the middle of the cent
           if (!allowed(v.car.pos.x, v.car.pos.z)) lost++
         }
         if (v.bus === 'minibus') seen.minibus++
-        if (v.bus === 'bus12' || v.bus === 'bus8') seen.big++
+        if (v.bus === 'trolley') seen.trolley++
       }
     }
     return { ...seen, lost }
@@ -173,5 +174,5 @@ test('there are four pickups of steel in the city, all in the middle of the cent
   assert.equal(square.minibus, 0, 'no old minibuses in the centre')
   assert.equal(arabkir.cyber, 0)
   assert.ok(arabkir.minibus > 0, 'minibuses drive in the outer districts')
-  assert.ok(square.big > 0)
+  assert.ok(arabkir.trolley > 0, 'trolleybuses keep to their wires')
 })

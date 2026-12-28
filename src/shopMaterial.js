@@ -2,18 +2,21 @@
 // signs, so that a whole tile of shops is drawn in one go. Each corner says what
 // it belongs to: front.x = part * 64 + detail, see parts in shopCodes.js.
 import * as T from 'three'
-import { std } from './engine.js'
+import { phone, std } from './engine.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
 import { behind, grain } from './facadeMaterial.js'
 import { shopPicture } from './shopPictures.js'
 import { insides, reflections, shopGlass } from './shopGlass.js'
+import { shopStaff } from './shopStaff.js'
+import { breeze } from './wind.js'
 
 export function shopMaterial(letters) {
   const material = std(0xffffff, { vertexColors: true, side: T.DoubleSide, roughness: 0.75 })
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       dusk: evening,
+      shopTime: breeze,
       winter,
       retail: { value: shopPicture() },
       insides: behind(),
@@ -66,6 +69,8 @@ const helpers = `
   }
   ${insides}
   ${reflections}
+  #define SHOP_STAFF
+  ${shopStaff(phone ? 18 : 30)}
   ${shopGlass}
   // A colour written as one number, 0xrrggbb.
   vec3 written(float v){

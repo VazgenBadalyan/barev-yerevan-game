@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scene, phone } from './engine.js'
+import { palmTurn } from './animalCarePose.js'
 
 const grains = phone ? 26 : 42
 export function careThings() {
@@ -69,8 +70,8 @@ export function careThings() {
       bag.visible = on
       if (!on) return
       // The palm of the right hand looks along +x, the fingers along -y.
-      bag.position.set(0.046, -0.085, 0.004)
-      bag.rotation.set(tilt, 0, 0)
+      bag.position.set(0.042, -0.085, -0.019)
+      bag.rotation.set(tilt, palmTurn, 0, 'YXZ')
     },
     mouthOfBag(out) {
       return bag.localToWorld(out.set(0, 0.07, 0))

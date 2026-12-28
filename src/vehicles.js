@@ -44,7 +44,7 @@ export function registration(group, i, id, offsets = null) {
     ctx.font = '700 72px "Barlow Condensed"'
     ctx.save()
     ctx.translate(58, 66)
-    ctx.scale(310 / ctx.measureText(number).width, 1)
+    ctx.scale(Math.min(9, 310 / ctx.measureText(number).width), 1)
     ctx.fillText(number, 0, 0)
     ctx.restore()
     ctx.fillStyle = '#808186'

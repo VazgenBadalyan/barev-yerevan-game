@@ -63,7 +63,10 @@ export function parkedAlongKerbs(fleet) {
     loose.push({ entry, key: spot.key })
   }
   function fill(p, garage) {
-    plan ??= cityKerbs(garage)
+    if (!plan) {
+      plan = cityKerbs(garage)
+      plan.empty = taken
+    }
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 22) {
       last = { x: p.x, z: p.z }
       const found = new Set()

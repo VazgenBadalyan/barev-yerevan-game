@@ -6,7 +6,8 @@ import { dropped, missing, steady } from './steady.js'
 import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
-import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { whichDevice, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { prepare } from './prepare.js'
 import { atOnce, inTurn } from './extras.js'
 import { halved, lighten } from './lighter.js'
 import { tally } from './counting.js'
@@ -25,6 +26,9 @@ import { lampsAround } from './streetLighting.js'
 import * as T from 'three'
 import { air, hangClouds, openAir, wideShadows } from './air.js'
 import './quickGeometry.js'
+import { pavingReliefGLSL } from './pavingRelief.js'
+import { StillPlaces } from './stillPlaces.js'
+import { OutOfSight, worthAsking } from './outOfSight.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -36,12 +40,21 @@ class CityScene extends T.Scene {
   updateMatrixWorld(force) {
     if (force) return super.updateMatrixWorld(true)
     this.updateWorldMatrix(false, false)
-    for (const child of this.children) if (child.visible) child.updateMatrixWorld()
+    still.show()
+    for (const run of before) run()
+    still.place(this.children)
   }
 }
+const before = []
+// For what has to know the shown city as it is, right before it is drawn.
+export const beforePicture = (run) => before.push(run)
 export const scene = new CityScene()
 export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 3400)
-export const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+const still = new StillPlaces(camera.position)
+export const unseen = new OutOfSight(scene, camera)
+export const { phone, tablet } = whichDevice(screen, matchMedia('(pointer: coarse)').matches, navigator)
+// Phones only ask about people. On computers every big thing is asked about.
+if (!phone) still.met = (part) => worthAsking(part) && unseen.watch(part)
 export const phoneStart = window.phoneStart ?? (phone ? watchPhoneStart(window) : null)
 const recovery = phoneStart?.recovery
 const shadowSize = phone ? 1024 : 3072
@@ -85,7 +98,7 @@ export function resize(budget) {
   smoothGraphics = phone || smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
   const ratio = pixelRatio(
     innerWidth, innerHeight, devicePixelRatio, smooth || recovery,
-    budget?.scale ?? 1, phone && budget?.mode !== 'Sharp',
+    budget?.scale ?? 1, phone && !tablet && budget?.mode !== 'Sharp',
   )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   if (budget) {
@@ -106,7 +119,7 @@ resize()
 // Painted pictures, see shelf.js. It has to know when the renderer is asking.
 export const shelf = new Shelf()
 let pictures = 0
-const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
+export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
 for (const name of ['render', 'compile', 'initTexture']) {
   const plain = renderer[name]
   const draw = (...q) => plain.apply(renderer, q)
@@ -230,7 +243,16 @@ const weather = openAir(renderer, scene)
 weather.set({ morning: 0, noon: 0, evening: 0, winter: 0 })
 // Shadows of the houses beyond the sharp ones. A phone does without them.
 export const wide = phone || recovery ? null : wideShadows(renderer, scene, sun)
-if (phone) scene.onBeforeRender = phoneScenery(scene, sun, camera, undefined, () => shaded.value)
+const preparePhoneScenery = phone ? phoneScenery(scene, sun, camera, undefined, () => shaded.value) : null
+scene.onBeforeRender = (activeRenderer, world, view, target) => {
+  if (world !== scene) return
+  preparePhoneScenery?.(activeRenderer, world, view)
+  still.hide(activeRenderer, view)
+  unseen.begin(activeRenderer, view, target, (thing) => still.leave(thing))
+}
+scene.onAfterRender = (_renderer, world) => {
+  if (world === scene) unseen.end()
+}
 scene.fog = new T.FogExp2(0xb4c8da, 0.0006)
 // Colours of the light, linear. The sun is warm, what the sky sends is blue,
 // and what comes back from the ground is the colour of dust and tuff.
@@ -331,7 +353,8 @@ export const faces = [23, 40, 30, 12, 15, 43, 41, 20, 21, 34].map((n) => 'local-
 // all other cars, foliage.js draws the trees.
 export const autos = ['electric-gt', 'electric-gt2']
 // Nothing here is in the first view on Republic Square. A phone gets it after
-// the city has opened, in the order people come across it.
+// the city has opened, in the order people come across it. A computer opens with
+// all of it but the detailed cars of Yerevan, which are only drawn from close by.
 const lean = phone && !!window.phoneTextures && !window.bundleFiles
 const late = lean
   ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
@@ -388,7 +411,7 @@ function arrived(name, { scene, animations }) {
 // Makes the graphics programs for something new on the side, so that a phone
 // does not stand still when it is first drawn.
 // Without graphics there is nothing to prepare, see lostPicture.js.
-export const warmUp = async (thing) => renderer.getContext().isContextLost() || renderer.compileAsync(thing, camera, scene)
+export const warmUp = async (thing) => renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
 let bringLate = async () => 0
 // Whose turn it is among the things a phone gets after the opening.
 export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce
@@ -535,6 +558,7 @@ export async function load(progress) {
     'tuff',
     'republic',
     'dining',
+    'aram-face',
     ...(import.meta.env.HOST_PORTRAIT ? ['armen'] : []),
     'ararat',
     'concrete_pavement_02',
@@ -591,7 +615,7 @@ export async function load(progress) {
     }
   })
   for (const name of files) {
-    const png = ['tuff', 'republic', 'dining', 'armen'].includes(name)
+    const png = ['tuff', 'republic', 'dining', 'armen', 'aram-face'].includes(name)
     const path = './textures/' + name + (png ? '.png' : '.jpg')
     jobs.push({
       path, name,
@@ -672,6 +696,23 @@ export async function load(progress) {
     }
   }
   let rest
+  const others = late.map((name) => {
+    const path = './models/' + name + '.glb'
+    return {
+      async fetch() {
+        const response = await fetch(manager.resolveURL(path))
+        if (!response.ok) throw missing(path, response.status)
+        return response.arrayBuffer()
+      },
+      async show(bytes) {
+        if (!cityHere && cityOnly.includes(name)) return
+        const gltf = await loader.parseAsync(bytes, './models/')
+        inFile(gltf, manager.resolveURL(path))
+        if (recovery) await lighten(gltf.scene)
+        arrived(name, gltf)
+      },
+    }
+  })
   if (lean) {
     jobs.sort((a, b) => early.has(b.name) - early.has(a.name))
     let left = jobs.filter((q) => early.has(q.name)).length
@@ -687,23 +728,6 @@ export async function load(progress) {
     rest = download()
     await Promise.race([buildable, rest])
     for (const name of late) if (soles[name]) models[name] = { scene: new T.Group().add(placeholder(name, figure('aram'))), animations: [] }
-    const others = late.map((name) => {
-      const path = './models/' + name + '.glb'
-      return {
-        async fetch() {
-          const response = await fetch(manager.resolveURL(path))
-          if (!response.ok) throw missing(path, response.status)
-          return response.arrayBuffer()
-        },
-        async show(bytes) {
-          if (!cityHere && cityOnly.includes(name)) return
-          const gltf = await loader.parseAsync(bytes, './models/')
-          inFile(gltf, manager.resolveURL(path))
-          if (recovery) await lighten(gltf.scene)
-          arrived(name, gltf)
-        },
-      }
-    })
     // The line is free while the city is being built. After an interrupted
     // launch memory comes first, so then they wait until it has opened.
     if (!recovery) rest.then(() => fetchAhead(others), () => {})
@@ -755,6 +779,14 @@ export async function load(progress) {
     [mat.road, 9],
   ]) {
     m.onBeforeCompile = (s) => {
+      if (m === mat.floor) {
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+           float pavingWeight=1.-smoothstep(8.,20.,length(vViewPosition));
+           ${pavingReliefGLSL}`,
+        )
+      }
       if (m === mat.grass || m === mat.slope) {
         s.uniforms.winter = winter
         s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(

@@ -16,6 +16,17 @@ async function running(file) {
   return import(new URL(address, location.href).href)
 }
 
+// Between two pictures the browser needs a moment. Without it the graphics chip never
+// gets to say what is hidden behind the houses, and everything is drawn.
+const breath = () => new Promise((done) => {
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => {
+    port1.close()
+    done()
+  }
+  port2.postMessage(0)
+})
+
 export default async function speed() {
   const { renderer, scene, camera } = await running('/src/engine.js')
   if (renderer !== window.test?.renderer) throw new Error('This is not the running game. Restart npm run dev, reload and try again.')
@@ -30,17 +41,21 @@ export default async function speed() {
     pixel = new Uint8Array(4),
     home = camera.position.clone(),
     ahead = camera.getWorldDirection(home.clone()).setY(0).normalize()
-  function measure(step, pictures = 120) {
+  const settling = 16
+  async function measure(step, pictures = 120) {
     const ms = [],
       calls = [],
       triangles = []
-    for (let i = 0; i < pictures; i++) {
-      camera.position.addScaledVector(ahead, i % 60 < 30 ? step : -step)
+    for (let i = -settling; i < pictures; i++) {
+      await breath()
+      await breath()
+      if (i >= 0) camera.position.addScaledVector(ahead, i % 60 < 30 ? step : -step)
       renderer.info.reset()
       const start = performance.now()
       renderer.render(scene, camera)
       // Reading one pixel waits until the graphics chip is really done.
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+      if (i < 0) continue
       ms.push(performance.now() - start)
       calls.push(renderer.info.render.calls)
       triangles.push(renderer.info.render.triangles)
@@ -48,11 +63,24 @@ export default async function speed() {
     camera.position.copy(home)
     return { ms: +middle(ms).toFixed(1), 'draw calls': middle(calls), triangles: middle(triangles) }
   }
+  // The game stands still meanwhile.
+  const { requestAnimationFrame } = window,
+    waiting = []
+  window.requestAnimationFrame = (run) => waiting.push(run)
   // Count the shadows too. The renderer would otherwise start again after them.
   renderer.info.autoReset = false
-  measure(0.2, 60)
-  const result = { moving: measure(0.2), still: measure(0) }
-  renderer.info.autoReset = true
+  const result = {}
+  try {
+    await new Promise((done) => setTimeout(done, 100))
+    home.copy(camera.position)
+    await measure(0.2, 60)
+    result.moving = await measure(0.2)
+    result.still = await measure(0)
+  } finally {
+    renderer.info.autoReset = true
+    window.requestAnimationFrame = requestAnimationFrame
+    for (const run of waiting) requestAnimationFrame.call(window, run)
+  }
   console.table(result)
   return result
 }

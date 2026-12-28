@@ -2,12 +2,13 @@
 // foils of taxis and police. All of it drawn here, no picture is downloaded.
 import * as T from 'three'
 import { paint, phone } from './engine.js'
-import { boards, plateText } from './carMix.js'
+import { boards } from './busLines.js'
+import { plateText } from './carMix.js'
 
 const armenian = '"Noto Sans Armenian", "Noto Sans Armenian Variable", "Inter Variable", sans-serif',
   narrow = '"Barlow Condensed", "Inter Variable", sans-serif'
 
-// The sheet: 1024 x 1024. Twelve rows of plates and four rows of boards.
+// The sheet: 1024 x 1024. Twelve rows of plates and six rows of boards.
 export function inkSheet() {
   const size = phone ? 512 : 1024
   const map = paint(size, size, (c, w) => {
@@ -37,7 +38,7 @@ export function inkSheet() {
       c.fillText('00 ' + plateText(k).slice(3), x + 147, y + 31, 194)
     }
     // The boards of the buses, white on black: the shader makes them amber.
-    boards.forEach((n, k) => {
+    boards.forEach(([n, where], k) => {
       const x = (k % 2) * 512,
         y = 672 + (k >> 1) * 52
       c.fillStyle = '#fff'
@@ -46,7 +47,7 @@ export function inkSheet() {
       c.fillText(String(n), x + 20, y + 28)
       c.font = `600 34px ${armenian}`
       c.textAlign = 'center'
-      c.fillText(k % 3 === 2 ? 'ԵՐԵՎԱՆ' : 'ԿԵՆՏՐՈՆ', x + 292, y + 28, 360)
+      c.fillText(where, x + 292, y + 28, 400)
     })
   })
   map.anisotropy = phone ? 2 : 8

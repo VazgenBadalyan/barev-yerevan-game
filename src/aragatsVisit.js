@@ -7,6 +7,7 @@ import { hints, icon, key as keyCap, marker } from './hud.js'
 import { mountainHud } from './aragatsHud.js'
 import { carDeck } from './impacts.js'
 import { fleetGoes } from './carFleet.js'
+import { pull, push, thud } from './jumpPose.js'
 import { knockPerson, shoved } from './knocked.js'
 import { aragatsWater } from './aragatsWater.js'
 import { aragatsKhash } from './aragatsKhash.js'
@@ -22,6 +23,7 @@ import { names } from './aragatsStation.js'
 import { aragatsPeople, musheghLines } from './aragatsPeople.js'
 import { drive as wayUp, follow, heightAt, pace, stops } from './aragatsRoad.js'
 import { free } from './aragatsFree.js'
+import { prepare } from './prepare.js'
 import { fromAragats, toAragats } from './aragatsSpot.js'
 import { aragatsDots } from './cityCards.js'
 
@@ -34,16 +36,14 @@ const rest = phone ? () => new Promise((ok) => setTimeout(ok, 120)) : () => {}
 
 // focus, input and showAim are the city's own: one pistol, one way to aim it.
 // menu opens its pages: the pause and the missions. messages are the bubbles of the city.
-export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, clear, focus, input, showAim, record, begun, menu, messages }) {
+export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, clear, focus, input, showAim, record, begun, menu, messages, loading }) {
   const held = (...codes) => +steer(...codes)
   const ui = document.createElement('section')
   ui.id = 'aragats'
   ui.hidden = true
   ui.setAttribute('aria-label', 'Mount Aragats')
   ui.innerHTML = `
-    <header><div><small></small><h2></h2></div><b class="height"></b></header>
     <article class="task" hidden><div><small>ԱՐԱԳԱԾ</small><strong></strong><div class="goal"></div><i></i></div><b></b></article>
-    <article class="road" hidden></article>
     <p class="note" role="status"></p>
     <div class="crowdReply" hidden><b></b><span></span></div>
     <footer></footer>
@@ -63,10 +63,12 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
   let people, world, water, chart, state = '', home, driving = false, compiling = null
   const p = player.pos, velocity = new T.Vector3(), motion = new T.Vector3()
   let yaw = 0, pitch = 0, carYaw = 0, carSpeed = 0, wheel = 0, t = 0, wave = 0, rear = 0, viewKick = 0, footSpeed = 0, rise = 0, jump = 0, air = 0, touched = -9, shake = 0
-  let boost = 1, squat = 0, lean = 0, landing = 0, landingText = '', bumped = null
+  let boost = 1, lean = 0, landing = 0, landingText = '', bumped = null
   // The taxi: how you came, where it waits, and the last metres of its way.
-  let cabYaw = 0, ride = null, lane = null, driven = 0
-  let label = '', keys = '', note = '', noteTime = 0, been = false, tilt = 0, failed = false
+  let cabYaw = 0, ride = null, road = null, lane = null, driven = 0
+  // How much of the mountain is there, and how much was when only the land was missing.
+  let loaded = 0, ready = 0, most = 0
+  let keys = '', note = '', noteTime = 0, been = false, tilt = 0, failed = false
   // The city's own screen stays, with its buttons, the radar and the name of the place.
   const buttons = mountainHud(hints)
   const [reticle, flash, charge] = ['reticle', 'contact', 'charge'].map((id) => document.getElementById(id))
@@ -85,11 +87,30 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
   const screen = () => (hud.hidden = ui.classList.contains('waiting') || ui.classList.contains('photo'))
   function curtain(down) {
     ui.classList.toggle('waiting', down)
+    if (!down) loading.hide()
+    else if (!loading.up) {
+      loading.show({ brief: true })
+      loaded = ready = 0
+    }
+    most = 0
     screen()
   }
   function photo(on) {
     ui.classList.toggle('photo', on)
     screen()
+  }
+  // By taxi the bar goes along with the road.
+  function tell(share) {
+    loaded = max(loaded, share)
+    loading.at(ride ? min(loaded, ride.t / rideTime) : loaded)
+  }
+  // The land around you comes last. True when it is there.
+  function landed(at) {
+    world.update(at, t, 24)
+    const { left } = world.land
+    most = max(most, left)
+    tell(ready + (1 - ready) * (1 - left / (most || 1)))
+    return !left
   }
   async function begin(byTaxi = false, mission = null, at = null) {
     if (state) return
@@ -104,16 +125,15 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     home = { parent: player.group.parent, at: p.clone(), turn: player.group.rotation.y, visible: player.group.visible }
     ui.hidden = false
     curtain(true)
-    header('Արագած', 'Aragats')
     pin.innerHTML = icon('flag')
     reticle.hidden = flash.hidden = charge.hidden = true
     $('footer').innerHTML = ''
     keys = ''
-    $('.height').textContent = 'Clearing the snow…'
     // Whoever turns back meanwhile needs no mountain. The next one starts from nothing.
     const step = async (work) => {
       await work
       if (state !== 'loading') throw new Error('Turned back')
+      tell(loaded + 0.03)
     }
     try {
       if (!world) {
@@ -156,19 +176,20 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
         if (!cab) {
           cab = vehicle(1, 0, 0, 0, 0xf4f1e6, true)
           cab.group.removeFromParent()
-          cab.detail(0)
         }
+        await step(cab.whole())
         // Everything up here stands. A phone lets go of Yerevan now, before the graphics
         // card gets the mountain too. If anything went wrong until here, you just go back.
         await step(makeRoom([world.scene, car.group, cab.group]))
         // People further up the track are prepared now, not when you first meet them.
-        if (!renderer.getContext().isContextLost()) await (compiling = renderer.compileAsync(world.scene, camera))
+        const built = loaded
+        if (!renderer.getContext().isContextLost()) await (compiling = prepare(renderer, world.scene, camera, null, (share) => tell(built + (0.94 - built) * share)))
       }
     } catch (error) {
       if (state !== 'loading') return
       console.error(error)
       failed = true
-      ui.insertAdjacentHTML('beforeend', '<button class="back" data-key="Leave">Back to Yerevan</button>')
+      loading.failed()
       return
     }
     if (state !== 'loading') return
@@ -195,6 +216,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
       yaw = cabYaw
       pitch = -0.07
     }
+    ready = loaded
     state = 'opening'
   }
   // The road card: the climb from Yerevan drawn to scale, while the mountain loads.
@@ -202,12 +224,11 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     const x = (km) => 20 + (km / wayUp) * 520, y = (m) => 172 - ((m - 900) / 2400) * 140
     let d = ''
     for (let km = 0; km <= wayUp; km += 1) d += (km ? 'L' : 'M') + x(km).toFixed(1) + ' ' + y(heightAt(km)).toFixed(1)
-    $('.road').innerHTML = `<h3>Yerevan → Lake Kari</h3>
+    road = loading.road(`<h3>Yerevan → Lake Kari</h3>
       <svg viewBox="0 0 560 214" aria-hidden="true"><path class="hill" d="${d}L540 190L20 190Z"/><path class="line" d="${d}"/>
       ${stops.map(([km, m, name], i) => `<circle cx="${x(km)}" cy="${y(m)}" r="4"/><text x="${x(km)}" y="207" text-anchor="${i ? (i === stops.length - 1 ? 'end' : 'middle') : 'start'}">${i === 3 ? '' : name}</text>`).join('')}
       <circle class="you" r="8"/></svg>
-      <p><b></b><span></span></p>`
-    $('.road').hidden = false
+      <p><b></b><span></span></p>`)
   }
   const talk = [
     [0, '“Բարև ձեզ։ Aragats? Take a jacket. It is ten degrees colder up there.”'],
@@ -218,12 +239,14 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
   function riding(dt) {
     ride.t += dt
     const f = min(1, ride.t / rideTime), km = (f * f * (3 - 2 * f)) * wayUp, m = heightAt(ride.up ? km : wayUp - km)
-    const at = ride.up ? km : wayUp - km, you = $('.road .you')
+    const at = ride.up ? km : wayUp - km, you = road.querySelector('.you')
     you.setAttribute('cx', 20 + (at / wayUp) * 520)
     you.setAttribute('cy', 172 - ((m - 900) / 2400) * 140)
-    $('.road p b').textContent = (Math.round(m / 10) * 10).toLocaleString('en-US') + ' m'
+    road.querySelector('b').textContent = (Math.round(m / 10) * 10).toLocaleString('en-US') + ' m'
     const line = talk.findLast(([t]) => ride.t >= t)[1]
-    if ($('.road p span').textContent !== line) $('.road p span').textContent = line
+    const said = road.querySelector('span')
+    if (said.textContent !== line) said.textContent = line
+    tell(0)
     return f >= 1
   }
   function settle(x, z) {
@@ -438,8 +461,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
   renderer.domElement.addEventListener('webglcontextrestored', pictureBack)
   // Everything waits meanwhile: a mission's clock, a jump, the car.
   function renew() {
-    world.update(outside(), t, 24)
-    if (world.land.left) return
+    if (!landed(outside())) return
     renewing = false
     curtain(false)
     if (inside()) paintWindows()
@@ -535,7 +557,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
         if (!person.shown || person.hit?.time < 0.88 || Math.abs(q.y - Y) > 1.5 || hypot(q.x - X, q.z - Z) > 1.25) continue
         if (speaker === person) speaking = 0
         person.talk = person.wave = 0
-        knockPerson(person, shoved(X, Z, q, way), max(7.9, force * 0.8))
+        knockPerson(person, shoved(X, Z, q, way), force)
         impact()
         shake = max(shake, 0.045)
         motion.multiplyScalar(0.94)
@@ -713,7 +735,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
       return shuttle()
     }
     if (k === 'Space' && !driving && air <= 0) {
-      jump = 5.84
+      jump = push
       air = 0.015
     }
   }
@@ -760,12 +782,6 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     touched = t
   }
 
-  function header(small, title) {
-    if (label === small + title) return
-    label = small + title
-    $('small').textContent = small
-    $('h2').textContent = title
-  }
   function controls() {
     const seated = state === 'arriving', still = !seated && frozen()
     buttons.show({ driving, inside: inside(), still, seated, aim: !seated && !still && !inside() })
@@ -802,7 +818,6 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
       wave = 0
     } else if (hypot(x, z) > 0.2) player.group.rotation.y += delta(player.group.rotation.y, Math.atan2(x, z)) * (1 - exp(-dt * 13))
     if (air || (shift && (u || v))) wave = 0
-    squat = max(0, squat - dt)
     const ox = p.x, oz = p.z
     walkOn(stage.ground, p, velocity, dt, body)
     let floor = stage.ground.height(p.x, p.z), roof = null
@@ -812,12 +827,11 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     }
     if (!air && p.y - floor > 0.36) air = p.y - floor
     if (air > 0) {
-      p.y = max(floor, p.y + jump * dt - 4.905 * dt * dt)
-      jump -= 9.81 * dt
+      p.y = max(floor, p.y + jump * dt - (pull / 2) * dt * dt)
+      jump -= pull * dt
       air = p.y - floor
       if (!air) {
-        if (jump < -2.8) squat = 0.285
-        if (jump < -4.8) impact()
+        if (jump < -thud) impact()
       }
     }
     if (air <= 0) {
@@ -845,7 +859,7 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
         focus.ready = max(0.88, focus.ready)
       }
       const l = max(1, hypot(u, v)), lift = sight ? Math.asin(clamp(sight.dir.y, -1, 1)) : camera.rotation.x
-      player.move(dt, footSpeed, min(1, air * 2), wave > 0, rise > 0.42 ? 0.3 : 0, focus, lift, u / l, v / l, undefined, sin((PI * squat) / 0.285) ** 2)
+      player.move(dt, footSpeed, min(1, air * 2), wave > 0, rise > 0.42 ? 0.3 : 0, focus, lift, u / l, v / l)
     }
     const nozzle = water.swivel(own, sight, enabled && (focus.active || !!shot))
     if (shot && sight) {
@@ -933,23 +947,20 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
     // The map stops everything, as it does in Yerevan.
     if (mapOpen) return
     if (state === 'loading') {
-      if (failed) $('.height').textContent = 'The road is closed.'
-      else if (ride) riding(dt)
+      if (ride && !failed) riding(dt)
       return
     }
     if (renewing) return renew()
     t += dt
     if (noteTime > 0 && (noteTime -= dt) <= 0) $('.note').textContent = ''
     if (state === 'opening') {
-      world.update(p, t, 24)
-      const there = !ride || riding(dt)
-      if (world.land.left || !there) return
+      const clear = landed(p), there = !ride || riding(dt)
+      if (!clear || !there) return
       state = ride ? 'arriving' : 'here'
       ui.classList.remove('riding')
       // A phone needed a moment to prepare the close view of the taxi.
       if (ride) cab.detail(0)
       curtain(false)
-      $('.road').hidden = true
       if (!ride) {
         p.y = world.ground.height(p.x, p.z)
         if (wish) meet()

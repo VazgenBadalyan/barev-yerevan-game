@@ -175,6 +175,8 @@ import {
   avenueHeights,
   baghramyanHouses,
 } from './baghramyanPlan.js'
+import roadRoom from './roadRoom.json' with { type: 'json' }
+import { fitCrossing, makeRoom } from './roadRoom.js'
 import { layout } from './roadMarkings.js'
 import { oldTown, historicStops } from './oldTownPlan.js'
 import { gardenWalk, pond, aragast, bridges } from './gardenPlan.js'
@@ -342,7 +344,7 @@ function addTo(gridMap, s, pts, pad, value) {
 function query(map, x, z, s) {
   return map.get(grid(x, z, s)) || []
 }
-export function makeNetwork(data) {
+export function makeNetwork(data, room = roadRoom) {
   const roofless = []
   const walls = new Map(),
     buildings = new Map(),
@@ -361,12 +363,12 @@ export function makeNetwork(data) {
   // Relative route costs favour avenues over cutting through a residential
   // block. The straight-line heuristic remains a valid lower bound.
   const travel = { A: 1, B: 1.09, C: 1.22, D: 1.34, E: 1.57 }
-  for (const [index, [n, w, one, coords]] of data.roads.entries()) {
+  for (const [index, [n, mapped, one, coords]] of data.roads.entries()) {
+    if (oldDrive(expand(coords))) continue
+    const made = makeRoom(expand(coords), mapped, room)
     const [en, hy] = data.names[n],
-      line = expand(coords)
-    if (oldDrive(line)) continue
-    const pts = line.map(vertex)
-    const street = { type: 'road', en, hy, pts, w, one, marking: layout(w, one, data.markings?.[index]) }
+      pts = made.pts.map(vertex), w = made.width
+    const street = { type: 'road', en, hy, pts, w, one, row: index, marking: layout(w, one, data.markings?.[index], mapped) }
     street.cost = arabkirArea(pts[0]) ? (travel[data.roadClass?.[index]] ?? 1) : 1
     // Underground parking aisles at Freedom Square belong below the promenade.
     // Retain their connectivity for free driving, hide the surface markings.
@@ -412,12 +414,17 @@ export function makeNetwork(data) {
     return { name, id, hy, ring, aliases, walk, x: end.x, z: end.z }
   })
   const signals = [],
+    marked = [],
     fixtures = new Map()
   for (const [kind, u, v, a, value] of data.fixtures || []) {
     const x = east + u * 0.1,
       z = south + v * 0.1
     const item = { kind, x, z, angle: a * 0.01, value }
     if (kind === 'traffic_signals') signals.push(item)
+    if (kind === 'crossing') {
+      if (room) fitCrossing(item, (x, z) => query(roads, x, z, 64))
+      marked.push(item)
+    }
     addTo(fixtures, size, [item], kind === 'crossing' ? 10 : 0, item)
   }
   for (const [u, v, value] of yerazTrees) {
@@ -937,13 +944,15 @@ export function makeNetwork(data) {
         [-1, 1],
       ].map(([a, b]) => frame.world(o.x + a * o.w * c - b * o.d * s, o.z + a * o.w * s + b * o.d * c))
       const h = o.top + (frame === yard ? elevation(pts[0].x, pts[0].z) : 0)
-      if (!o.carsOnly) addTo(buildings, 32, pts, 0, { pts, h, site: o })
+      // As thin as a trunk. See roomForTree in treeSites.js.
+      const post = Math.max(o.w, o.d) < 0.36 ? frame.world(o.x, o.z) : null
+      if (!o.carsOnly) addTo(buildings, 32, pts, 0, { pts, h, site: o, post })
       if (o.w > 2 && o.d > 2 && o.top > 4 && o.y < 1)
         addTo(features, size, pts, 0, { pts, h, type: 'block', custom: true })
       for (let j = 0; j < 4; j++) {
         const a = pts[j],
           b = pts[(j + 1) % 4]
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site: o })
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site: o, post })
       }
     }
   }
@@ -1161,15 +1170,18 @@ export function makeNetwork(data) {
     }
     if (clear) addTo(features, size, pts, 4, { type: 'driveway', w: Math.min(w * 0.86, 2.81), pts })
   }
+  // own: leave out a post that stands right here, for a tree with a solid trunk.
+  const itself = (q, x, z) => q.post && Math.hypot(q.post.x - x, q.post.z - z) < 0.3
   // moving: the player, a car or something thrown. Only they meet the stalls of the
   // winter fair and may walk on the ice. Whoever plants trees sees the city as it is.
-  function contact(x, z, r, y = 0, moving = false) {
+  function contact(x, z, r, y = 0, moving = false, own = false) {
     const fir = treeContact(x, z, r, y) || (moving && winterContact(x, z, r, y))
     if (fir) return fir
     const skating = moving && winter.value
     let found = null,
       best = r * r
     for (const edge of query(walls, x, z, 24)) {
+      if (own && itself(edge, x, z)) continue
       if (edge.site?.deck && y < edge.h - 3.5) continue
       if (beneath(edge.site, x, z, y)) continue
       if ((edge.site?.carsOnly && r < 0.63) || (edge.site?.ledge && y > edge.h - 0.37)) continue
@@ -1192,9 +1204,10 @@ export function makeNetwork(data) {
     }
     return found
   }
-  function solid(x, z, y = 0, moving = false) {
+  function solid(x, z, y = 0, moving = false, own = false) {
     return query(buildings, x, z, 32).some(
       (b) =>
+        !(own && itself(b, x, z)) &&
         (!b.site ||
           (!beneath(b.site, x, z, y) &&
             (!b.site.deck || y > b.h - 3.5) &&
@@ -1333,7 +1346,7 @@ export function makeNetwork(data) {
     contact,
     rayDistance,
     route,
-    signals: junctions(signals, (x, z) => query(roads, x, z, 64)),
+    signals: junctions(signals, (x, z) => query(roads, x, z, 64), marked),
     fixtures: (i, j) => fixtures.get(gridKey(i, j)) || [],
     features: (i, j) => features.get(gridKey(i, j)) || [],
     near: (x, z) => query(roads, x, z, 64),

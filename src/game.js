@@ -1,6 +1,10 @@
+import { pinkOne } from './pinkCar.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
+import { toBeSeen } from './seeThrough.js'
+import { alsoOffer } from './mapSearch.js'
+import { veil } from './veil.js'
 import { streetCameras } from './streetCamera.js'
 import { handMeal } from './handMeal.js'
 import { yardNardi, startNardi } from './courtyardNardi.js'
@@ -182,6 +186,12 @@ import { skating } from './winterPeople.js'
 import { onIce, shore } from './rink.js'
 import { seasonControls } from './seasonControls.js'
 import { snowfall } from './snowfall.js'
+import { stir } from './stir.js'
+import { parkingGuy } from './parkingGuy.js'
+import { toyCars } from './toyCars.js'
+import { live } from './liveStations.js'
+import { lot as parkingLot, toWorld as onLot } from './parkingGuyPlan.js'
+import { crossingTicks } from './crossingLife.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
 import {
@@ -211,10 +221,12 @@ import { postAt } from './posts.js'
 import { freeSpot, touches } from './roomForCar.js'
 import { activities, stops, vendors } from './avenue.js'
 import { hero } from './hero.js'
+import { pull, push, thud } from './jumpPose.js'
 import * as T from 'three'
 import {
   camera,
   phone,
+  tablet,
   extras,
   smoothGraphics,
   vegetation,
@@ -240,7 +252,6 @@ import {
 import { bringUp, mirrored, shaded } from './finer.js'
 import { keepSpot, keptSpot } from './sameSpot.js'
 import {
-  coversPlayer,
   trimVehicleRigs,
   point,
   dist,
@@ -269,6 +280,7 @@ import {
   wake,
   quiet,
   nextTrack,
+  nextStation,
   venueMusic,
   stopVenue,
   audioOn,
@@ -365,6 +377,7 @@ function keyRow(d, k) {
 }
 export function game(world, home) {
   const penalties = penaltyGame()
+  let valet, toys
   const player = hero(),
     people = population(),
     cars = traffic(people.crossers),
@@ -406,7 +419,8 @@ export function game(world, home) {
       squareCars.push(parked)
     }
   }
-  garage.push(...neighborhoodCars(vehicle))
+  // The only pink off-roader in town parks where people arrive at the Cascade.
+  garage.push(...neighborhoodCars(pinkOne(vehicle, cascadeDrop)))
   const cab = vehicle(1, stands[0].x, stands[0].z, PI - stands[0].yaw, 0xf6f4ef, true)
   garage.push(cab)
   const reflectionSamples = [cab, ...squareCars.slice(0, 4), ...garage.slice(0, 3)]
@@ -415,8 +429,7 @@ export function game(world, home) {
   let car = garage[0],
     driving = false
   const wakeWater = waterSteps(scene)
-  let compression = 0,
-    p = player.pos,
+  let p = player.pos,
     velocity = V(),
     jumpV = 0,
     air = 0,
@@ -458,7 +471,7 @@ export function game(world, home) {
   try {
     savedGraphics = localStorage.getItem('yerevan.graphics')
   } catch {}
-  const quality = frameBudget(savedGraphics, phone)
+  const quality = frameBudget(savedGraphics, phone && !tablet)
   if (quality.mode === 'Smooth' || (phone && quality.mode === 'Sharp')) resize(quality)
   const fruit = markers.map((pair) => {
     let pos = hillPoint(...pair)
@@ -574,6 +587,23 @@ export function game(world, home) {
     cash += amount
     el('money').textContent = '֏ ' + cash.toLocaleString('en-US')
   }
+  valet = parkingGuy({
+    vehicle, player, money,
+    began: () => tally('mission started', { mission: 'parking' }),
+    score: (stars) => records.record('parking', stars),
+  })
+  function toTheLot() {
+    if (arcade.type) arcade.finish()
+    coffeeShot = roomShot = sip = null
+    nav.select(null, '')
+    centreTravel({ ...onLot(0, -1.6), yaw: Math.PI + parkingLot.angle, pitch: -0.05, visit: true })
+  }
+  function workTheLot() {
+    toTheLot()
+    keys.clear()
+    input.reset()
+    valet.start()
+  }
   let snap = 0,
     stop = -1
   function splashResult(result) {
@@ -619,6 +649,11 @@ export function game(world, home) {
     if (winter.value || driving || !gliding) return
     p.set(shore.x, 0, shore.z)
     velocity.set(0, 0, 0)
+  })
+  toys = toyCars({
+    player, money, cars: contacts.cars, crowd: people.crowd, cash: () => cash,
+    blocked: (x, z, r, height) => !!streets.contact(x, z, r, height) || streets.solid(x, z, height),
+    reply: (who, line) => replies.say(who, line),
   })
   // Snowballs in winter. What a mission asks to spray still gets water, and on Mount
   // Aragats it is always summer.
@@ -925,6 +960,7 @@ export function game(world, home) {
     aragats.begin(true)
   }
   // On the map Aragats lies past the edge, in the direction it really has.
+  alsoOffer.add('Mount Aragats')
   function aragatsPin(panel) {
     const b = document.createElement('button')
     b.id = 'aragatsPin'
@@ -941,9 +977,9 @@ export function game(world, home) {
     // Typing its name and Enter works as well, or picking it from the list. Leaving
     // the field for another button is not a call.
     const street = panel.querySelector('#street')
-    panel.querySelector('#roads').append(new Option('Mount Aragats', 'Mount Aragats'))
     const typed = (e) => {
-      const chosen = e.type === 'keydown' ? e.key === 'Enter' : !e.inputType || e.inputType === 'insertReplacementText'
+      // Not when another name in the list is marked, such as Aragats Street.
+      const chosen = e.type === 'keydown' ? e.key === 'Enter' && !street.getAttribute('aria-activedescendant') : !e.inputType || e.inputType === 'insertReplacementText'
       if (!chosen || !/^\s*(mount |mt\.? |լեռ |гора )?(aragats|արագած|арагац)\s*$/i.test(street.value)) return
       e.stopImmediatePropagation()
       go()
@@ -970,6 +1006,7 @@ export function game(world, home) {
     aragats.close()
     concert.close()
     bike.close()
+    toys.close()
     assembly.close()
     if (listening) {
       stopVenue()
@@ -1497,7 +1534,18 @@ export function game(world, home) {
       links.innerHTML = `<article class="station">
         <small>ԵՐԵՎԱՆ &nbsp; / &nbsp; ՌԱԴԻՈ</small>
         <h1>Yerevan FM</h1>
-        <p>Each car remembers its song. Press N to skip or choose a track for the car or home stereo.</p>
+        <p>Each car remembers its song. Press N to skip or choose a track for the car or home stereo.${live.length ? ' F changes the live station while you drive.' : ''}</p>
+        ${live
+          .map(
+            ({ title, info, site }, i) => `
+          <div class="record">
+            <button data-track="${songs.length + 1 + i}" aria-pressed="${selectedTrack() === songs.length + 1 + i}">
+              <b>LIVE</b><span>${title}<small>${info}</small></span>
+            </button>
+            ${site ? `<a href="${site}" target="_blank" rel="noopener noreferrer">Station ↗</a>` : ''}
+          </div>`,
+          )
+          .join('')}
         ${songs
           .map(
             ({ title, info, by, source }, i) => `
@@ -2017,6 +2065,12 @@ export function game(world, home) {
     if (!driving && !speaker && taxi.ready(p)) return softly(rideToAragats)
     if (!driving && care.takes(el('prompt').dataset.text)) return care.press()
     if (!driving && el('prompt').dataset.text === gerdaPrompt) return showScene('building', gerdaCard)
+    if (!driving && !speaker && !air && !arcade.type && valet.ready(p)) {
+      keys.clear()
+      input.reset()
+      return valet.start()
+    }
+    if (toys.active || (!driving && !speaker && !air && !arcade.type && toys.ready(p))) return toys.use(p)
     if (!driving && wishes.prompt && el('prompt').dataset.text === wishes.prompt) return wishes.read()
     if (coffeeShot) {
       coffeeShot = null
@@ -2411,7 +2465,7 @@ export function game(world, home) {
   }
   function canAim() {
     if (aragats.active) return aragats.canAim && !paused
-    if (cake.active) return false
+    if (cake.active || valet.active || toys.active) return false
     if (ensemble.active || festival.active) return false
     if (
       line.active ||
@@ -2430,6 +2484,7 @@ export function game(world, home) {
     if (metro.active && k !== 'KeyV') return metro.press(k)
     if (aragats.active && !paused && k !== 'KeyV') return aragats.press(k)
     if (roofView) return roofView.action(k)
+    if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
     if (cake.active && k !== 'KeyV') return cake.press(k)
     if (ensemble.active && ['Escape', 'KeyM'].includes(k)) {
@@ -2482,6 +2537,7 @@ export function game(world, home) {
       return showScene('building', guide.nearest())
     if (line.active && k !== 'KeyE' && k !== 'KeyP') return
     if (k === 'Digit2' && !photo) return takeInvitation('nardi')
+    if (k === 'Digit3' && !photo) return workTheLot()
     if (k === 'Digit5' && !photo) return cake.start()
     if (k === 'Digit1' && !photo) return festival.start()
     if (!going && ((k === 'KeyC' && !focus.aiming) || (k === 'KeyL' && !arcade.type) || /^Key[HUIBGT]$/.test(k)))
@@ -2549,6 +2605,7 @@ export function game(world, home) {
       else focus.toggled = !focus.toggled
     }
     if (k === 'KeyC' && canAim() && focus.aiming && !driving) focus.side *= -1
+    if (toys.active && (k === 'Space' || k === 'KeyR')) return k === 'Space' ? toys.horn() : undefined
     if (k === 'KeyR' && !mall.riding) {
       if (visit.retry()) return
       if (focus.aiming) {
@@ -2560,6 +2617,7 @@ export function game(world, home) {
     }
     if (k === 'KeyK' && canAim()) focus.queue()
     if (k === 'KeyN' && driving) nextTrack()
+    if (k === 'KeyF' && driving) nextStation()
     if (k === 'KeyE') interact()
     if (k === 'KeyF' && !driving && !care.feed()) {
       if (!focus.aiming) focus.linger = 0
@@ -2570,7 +2628,7 @@ export function game(world, home) {
     if (k === 'KeyV') el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
     if (k === 'Space' && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
       roof = null
-      jumpV = 5.84
+      jumpV = push
       air = 0.015
     }
   }
@@ -2695,7 +2753,7 @@ export function game(world, home) {
     enter(location) {
       // Vardavar is a summer day, whatever the season outside.
       festivalWinter ||= !!winter.value
-      changeSeason(p, 0)
+      changeSeason(p, 0, false)
       showScene('')
       flameView = null
       nav.select(null, '')
@@ -2707,7 +2765,7 @@ export function game(world, home) {
       input.reset()
       keys.clear()
       previousMode = ''
-      if (festivalWinter) changeSeason(p, 1)
+      if (festivalWinter) changeSeason(p, 1, false)
       festivalWinter = false
       pageTitle()
       mission()
@@ -2743,6 +2801,7 @@ export function game(world, home) {
   })
   function blocked(x, z, r, height) {
     if (cartHit(x, z, r, height)) return true
+    if (toys?.hit(x, z, r)) return true
     if (boardYard.hit(x,z,r) || fountainField.hit(x, z, r, height)) return true
     if (!onMap(x, z)) return true
     if (Math.abs(x - lavash.origin.x) < 24 && Math.abs(z - lavash.origin.z) < 24) {
@@ -2900,7 +2959,6 @@ export function game(world, home) {
                 ? 3.8
                 : 2.31
               : (shift ? 7.5 : 3.86) * (fast > 0 ? 1.44 : 1)
-    compression = Math.max(0, compression - dt)
     const wet = wading(p)
     const l = Math.max(1, Math.hypot(u, v)) * (wet ? 1.52 : 1)
     const manual =
@@ -2959,7 +3017,7 @@ export function game(world, home) {
         d < 0.62 &&
         d > 0.001 &&
         air < 0.9 &&
-        !stair
+        (!stair || inCentre(p.x))
       ) {
         const dx = ((p.x - body.pos.x) / d) * (0.62 - d),
           dz = ((p.z - body.pos.z) / d) * (0.62 - d)
@@ -3001,14 +3059,13 @@ export function game(world, home) {
       }
     }
     const onSurface = air === 0 && Math.abs(p.y - support) < 0.36
-    const height = onSurface ? support : p.y + jumpV * dt - 4.905 * dt * dt
-    jumpV -= 9.81 * dt
+    const height = onSurface ? support : p.y + jumpV * dt - (pull / 2) * dt * dt
+    jumpV -= pull * dt
     p.y = Math.max(support, height)
     air = p.y - support
     roof = air === 0 ? vehicleBelow : null
     if (air === 0) {
-      if (jumpV < -2.8) compression = 0.285
-      if (jumpV < -4.8 && !wading(p)) {
+      if (jumpV < -thud && !wading(p)) {
         impact()
         if (roof) {
           roof.body.vertical = -Math.min(0.84, -jumpV * 0.072)
@@ -3079,13 +3136,13 @@ export function game(world, home) {
         u / length,
         v / length,
         penalties.swing,
-        Math.sin((PI * compression) / 0.285) ** 2,
       )
       glide = gliding && !air ? damp(glide, clamp(footSpeed / 2.4, 0, 1), 5, dt) : 0
       if (gliding && !air) {
         const before = Math.sin(stroke)
         stroke += dt * (1.6 + footSpeed * 0.72)
         skating(player.named, stroke, glide, focus.ready < 0.1 && wave <= 0)
+        player.fitSleeves()
         if (glide > 0.35 && before * Math.sin(stroke) < 0) splashSound('skate', glide)
       }
     }
@@ -3171,6 +3228,7 @@ export function game(world, home) {
       el('hud').classList.toggle('interior', indoors)
       el('actions').classList.toggle('riding', driving)
       el('radio').hidden = !driving
+      el('station').hidden = !driving || !live.length
       el('speed').innerHTML = ''
       if (stair && previousMode === 'foot') toast('Hold Q to look back at Ararat as you climb', 4)
       previousMode = current
@@ -3457,6 +3515,10 @@ export function game(world, home) {
     if(streetCrews.label && !driving) prompt = streetCrews.label
     if (invite) prompt = invite.prompt
     if (!driving && taxi.ready(p)) prompt = 'Ride to Mount Aragats'
+    if (!driving && !arcade.type && valet.ready(p)) prompt = 'Be the parking guy'
+    if (!driving && !arcade.type && toys.ready(p)) prompt = toys.prompt(p)
+    if (valet.active) prompt = ''
+    if (toys.active) prompt = handheld.matches ? 'Get off' : ''
     // Not on the very first picture, before anybody took a step.
     begun ??= p.clone()
     fresh &&= !driving && dist(p, begun) < 2.5
@@ -3511,6 +3573,19 @@ export function game(world, home) {
   }
   let breakfastTray
   function cam(dt) {
+    if (valet.active) {
+      valet.view(camera, dt)
+      player.obj.visible = true
+      sunlight(p.x, p.y, p.z)
+      return
+    }
+    if (toys.active) {
+      heading = yaw
+      toys.view(camera, dt, yaw, pitch, zoom, (x, z, r, y) => !!streets.contact(x, z, r, y))
+      player.obj.visible = true
+      sunlight(p.x, p.y, p.z)
+      return
+    }
     if (breakfastTray) breakfastTray.root.visible = false
     hideVapour()
     if (coffeeShot?.combo) {
@@ -4466,6 +4541,12 @@ export function game(world, home) {
     centreTravel({ x: -6922.01, z: 2341.7, yaw: Math.atan2(-31.5, -165.1) })
     pageTitle('Proshyan Street')
     toast('Proshyan 21 · Grill on the left', 3.1)
+  } else if (arrival === 'parking') {
+    toTheLot()
+    pageTitle('The parking guy')
+  } else if (arrival === 'toycars') {
+    centreTravel({ ...avenuePoint(1, -35.5), yaw: avenueAngle, pitch: -0.05, visit: true })
+    pageTitle('Toy cars at the Opera')
   } else if (arrival === 'khorovats' || arrival === 'demirchyan') {
     const q = kozern.find((q) => q.name === (arrival === 'khorovats' ? 'Khorovats' : 'Parliament west gate'))
     centreTravel(q)
@@ -4557,7 +4638,7 @@ export function game(world, home) {
         : dx * dx + dz * dz < (high ? 205000 : 29160)
     }
   }
-  const rest = restful(performance.now(), phone)
+  const rest = restful(performance.now(), phone && !tablet)
   const prep = cityPrep(renderer, scene)
   for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'])
     addEventListener(kind, () => rest.touch(performance.now()), { capture: true, passive: true })
@@ -4680,8 +4761,7 @@ export function game(world, home) {
         driving ||
         air ||
         dist(p, speaker.pos) > 3.45 ||
-        held('KeyK') ||
-        speaker.obj.position.y > 0.01)
+        held('KeyK'))
     )
       conversation(null)
     if (!canAim() && (focus.aiming || focus.trigger || focus.pending || focus.linger > 0)) input.reset()
@@ -4694,7 +4774,13 @@ export function game(world, home) {
       v = walk.v
       if (!v) velocity.set(0, 0, 0)
     }
-    if (penalties.swing || festival.frozen) {
+    if (valet.active) velocity.set(0, 0, 0)
+    if (toys.active) {
+      toys.ride(dt, u, v, shift || stick.run)
+      if (!input.dragging && t - lastDrag > 1.33) yaw = toys.follow(yaw, dt)
+      velocity.set(0, 0, 0)
+    }
+    if (penalties.swing || festival.frozen || valet.active || toys.active) {
       u = v = 0
       if (festival.frozen) velocity.set(0, 0, 0)
     }
@@ -4738,6 +4824,12 @@ export function game(world, home) {
     cars.update(dt, p, driving ? car : null, garage, velocity)
     taxi.update(dt, p)
     contacts.update(dt, p)
+    stir(dt, p, driving ? car : null, cars.fleet, people.crowd)
+    valet.tick(dt, p)
+    if (valet.active) valet.stand(dt)
+    toys.tick(dt, p)
+    if (toys.active) toys.stand()
+    crossingTicks(p, driving)
     tickShow(p, dt, driving)
     if (ensemble.active)
       splashResult(
@@ -4805,6 +4897,9 @@ export function game(world, home) {
     cam(dt)
     if (cake.update(dt, p, carSpeed, car.body)) player.obj.visible = false
     updateAim(dt, u, v)
+    // After the walk has moved his arms.
+    if (valet.active) valet.pose(dt)
+    if (toys.active) toys.pose()
     if (!driving && !focus.aiming) gameOfThree.pose(t, player)
     care.pose(dt, photo ? null : camera, yaw)
     festival.update(dt, p, heading)
@@ -4818,11 +4913,16 @@ export function game(world, home) {
       const pos = agent.body.pos
       if (
         (agent.body.group.visible && hidden?.(pos, 0.61)) ||
-        (!speaker && !driving && agent.body.group.visible && coversPlayer(pos, p, camera.position)) ||
         (festival.active && dist(pos, festival.state.site.origin) < 16) ||
         (arcade.type && dist(pos, p) < 8) ||
-        (agent.body !== speaker && dist(pos, camera.position) < (speaker ? 0.84 : 1.5))
+        (speaker && agent.body !== speaker && dist(pos, camera.position) < 0.84)
       )
+        agent.body.group.visible = false
+      if (!agent.body.group.visible) continue
+      const near = dist(pos, camera.position)
+      if (near < 9) veil.expect(agent.body.group)
+      const left = near < 9 && agent.body !== speaker ? toBeSeen(pos, driving || speaker ? null : p, camera.position) : 1
+      if (!veil.show(agent.body.group, left, dt))
         agent.body.group.visible = false
     }
     const hideGuide = !!(
@@ -4906,6 +5006,8 @@ export function game(world, home) {
       get quest() {
         return quest
       },
+      valet,
+      toys,
       prep,
       metro,
       aragats,
@@ -4996,6 +5098,7 @@ export function game(world, home) {
         (cardRoom.querySelector('.parkChess') && 'chess') ||
         (arcade.type && 'splash game') ||
         (pianoTime && 'piano') ||
+        (toys.active && 'toy car') ||
         (photo && 'photo mode') ||
         (driving && !cake.active && 'driving') ||
         (focus.aiming && (focus.snow ? 'snowballs' : 'water gun')) ||
