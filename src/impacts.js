@@ -11,6 +11,9 @@ import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, phone, std } 
 import { ground, tyreSurface } from './terrain.js'
 import { elevation } from './elevation.js'
 import { stoneUnder } from './kerbFeel.js'
+import { rescue } from './tipping.js'
+import { engineSmoke, harm, mend, pedal, smokes } from './carHealth.js'
+import { evening } from './squareShow.js'
 import { propel, recoil, skidOn, stallOn, stepCount, suspension, slideAlong } from './dynamics.js'
 import { clampTo, meet, strike } from './crash.js'
 import { dist } from './actors.js'
@@ -23,7 +26,7 @@ import { parks } from './city.js'
 import { postAt } from './posts.js'
 import { debris, limits } from './debris.js'
 import { hit as breaks, lying, moving, update as updateBroken, world as broken } from './breaking.js'
-import { knockPerson, react, shoved, sparks } from './knocked.js'
+import { knockPerson, react, shoved, sparks, weight } from './knocked.js'
 import { overlapOf } from './trafficFlow.js'
 
 const lawn = (x, z) =>
@@ -45,6 +48,8 @@ const near = (x, z, o, r) => Math.abs(x - o.x) < o.w + r && Math.abs(z - o.z) < 
 const overlapsHeight = (o, y) => y < o.top - 0.07 && y > o.y - 1.45
 const radius = 0.93
 const probes = [-1.32, 0, 1.32]
+// The same for one car. A crushed nose or tail is shorter.
+const circles = ({ body: b }) => (b?.crushed?.[0] || b?.crushed?.[1] ? [-1.32 + b.crushed[1], 0, 1.32 - b.crushed[0]] : probes)
 // From the middle of a car to its outer circles. A van or a bus is longer.
 export const reach = (v) => Math.max(1.32, (v.long ?? 0) / 2 - 0.96)
 
@@ -130,6 +135,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     return pump.localToWorld(V(0, 0, 0.39))
   }
 
+  const smoke = engineSmoke(scene)
+  let engineTime = 0
   const flash = document.getElementById('contact')
   const going = V()
   let mine = null, // the car that somebody drives, and how fast
@@ -242,6 +249,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     b.yawRate = clampTo(b.yawRate + lost.w, 3.4)
     b.pitchRate += clamp(lost.hard * 0.06, 0, 0.4) * Math.sign(s)
     skidOn(b, lost.hard)
+    harm(car, lost.hard)
     shake = Math.max(shake, clamp(lost.hard * 0.028, 0, 0.13))
   }
   function knockProp(o, dir, force) {
@@ -312,6 +320,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   function coast(car, dt) {
     const { hit: h, pos: p } = car
     h.time += dt
+    car.body.pull = 0
     const x = p.x + h.v.x * dt,
       z = p.z + h.v.z * dt
     const dir = carDir(car)
@@ -361,13 +370,18 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     }
     h.v.set(own.x, 0, own.z)
     h.spin = clampTo(-own.w, 3)
-    h.v.multiplyScalar(Math.exp(-dt * 2.5))
+    // Tyres roll on easily and slide sideways badly.
+    const ahead = h.v.dot(dir), aside = h.v.clone().addScaledVector(dir, -ahead)
+    h.v.copy(dir).multiplyScalar(ahead * Math.exp(-dt * 1.7)).addScaledVector(aside, Math.exp(-dt * 3.6))
+    // It does not creep on for ever, into the next car.
+    if (h.v.lengthSq() < 0.01) h.v.set(0, 0, 0)
     h.spin *= Math.exp(-dt * 2.7)
     car.update(dt, h.v.length(), 0, true)
     const steps = stepCount(dt)
     for (let i = 0; i < steps; i++) suspension(car, PI - car.group.rotation.y, h.v, dt / steps, surface)
     // It stays the way it came to rest. A driver steers back to the lane when driving on.
-    if (h.time > 1.55 && h.v.length() < 0.3 && car.body.load > 0.2 && Math.abs(car.body.vertical) < 0.3) car.hit = null
+    const { over, tip, load } = car.body
+    if (h.time > 1.55 && h.v.length() < 0.3 && (over || (!tip && load > 0.2)) && Math.abs(car.body.vertical) < 0.3) car.hit = null
   }
 
   // Resolve the nearest contact along the ray, including scenery between the player and an actor.
@@ -588,13 +602,13 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   function along(car, velocity, dir, before, h, free, beside) {
     const p = car.pos,
       pitch = Math.sin(car.group.rotation.x)
-    const next = slideAlong(p, velocity, dir, before, h, probes, radius, (x, z, s, d) => [
+    const next = slideAlong(p, velocity, dir, before, h, circles(car), radius, (x, z, s, d) => [
       streets.contact(x, z, radius, p.y - pitch * s, true),
       trunkAt(x, z, p.y - pitch * s),
       !free && carWall(x, z, radius, p.y - pitch * s, p.x + before.x * s, p.z + before.z * s),
       ...(s ? [] : bodies(car, beside, x, z, d)),
     ])
-    if (!next || probes.some((s) => !onMap(next.x + dir.x * s, next.z + dir.z * s, radius))) return false
+    if (!next || circles(car).some((s) => !onMap(next.x + dir.x * s, next.z + dir.z * s, radius))) return false
     p.x = next.x
     p.z = next.z
     return true
@@ -604,7 +618,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   function landedAmong(car, before, pitch) {
     const b = car.body,
       p = car.pos
-    const some = (test) => probes.some((s) => test(p.x + before.x * s, p.z + before.z * s, radius, p.y - pitch * s))
+    const some = (test) => circles(car).some((s) => test(p.x + before.x * s, p.z + before.z * s, radius, p.y - pitch * s))
     if (b.hang > 0.2) b.jumped = true
     if (b.hang) return false
     if (b.jumped) b.among = some(carWall.standsIn)
@@ -612,8 +626,30 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     b.jumped = false
     return b.among
   }
-  // Whoever stands in front of a car at this place falls.
-  function knockDown(X, Y, Z, motion, force, velocity) {
+  // Metres ahead of the middle of a car and to its left, for a point in the world.
+  const local = (v, x, z) => {
+    const a = v.group.rotation.y, X = x - v.pos.x, Z = z - v.pos.z
+    return [X * Math.sin(a) + Z * Math.cos(a), X * Math.cos(a) - Z * Math.sin(a)]
+  }
+  // The car as somebody who was just hit by it feels it.
+  function bumper(v, velocity) {
+    const half = (v.long ?? 4.6) / 2, wide = (v.wide ?? 1.8) / 2
+    return (q, r) => {
+      if (Math.abs(q.x - v.pos.x) > half + 1 || Math.abs(q.z - v.pos.z) > half + 1) return null
+      const [ahead, side] = local(v, q.x, q.z)
+      const nose = half - v.body.crushed[0] + r - ahead, tail = half - v.body.crushed[1] + r + ahead, flank = wide + r - Math.abs(side)
+      if (nose <= 0 || tail <= 0 || flank <= 0) return null
+      const up = carDeck(v, q.x, q.z, r) + r - q.y
+      if (!(up > 0)) return null
+      const a = v.group.rotation.y, sin = Math.sin(a), cos = Math.cos(a), left = side < 0 ? -1 : 1
+      const least = Math.min(nose, tail, flank)
+      const [x, z] = least === flank ? [cos * left * flank, -sin * left * flank]
+        : least === nose ? [sin * nose, cos * nose] : [-sin * tail, -cos * tail]
+      return { x, z, up, vx: velocity.x, vz: velocity.z, sx: cos * left, sz: -sin * left }
+    }
+  }
+  // Whoever stands in front of a car at this place falls. s: which end of the car it is.
+  function knockDown(car, s, X, Y, Z, motion, force, velocity) {
     const at = V(X, Y + 0.59, Z)
     for (const actor of people) {
       if (actor.inactive) continue
@@ -627,10 +663,18 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       )
         continue
       impacts++
-      knockPerson(actor, shoved(X, Z, q, motion), force)
+      knockPerson(actor, shoved(X, Z, q, motion), force, bumper(car, velocity))
       impact()
-      shake = Math.max(shake, 0.045)
-      velocity.multiplyScalar(0.94)
+      // A person weighs something: the nose dips, the car slows down and pulls to that side.
+      // A light car feels it more.
+      const lost = weight(force) * clamp(1680 / car.mass, 0.4, 1.35), b = car.body, way = carDir(car)
+      const aside = clamp((q.x - X) * -way.z + (q.z - Z) * way.x, -0.9, 0.9)
+      velocity.multiplyScalar(1 - lost / Math.max(force, 0.1))
+      b.pitchRate += Math.sign(s || 1) * clamp(lost * 0.4, 0, 0.7)
+      b.rollRate += aside * lost * 0.3
+      b.yawRate += aside * lost * 0.12
+      shake = Math.max(shake, clamp(0.03 + lost * 0.035, 0, 0.1))
+      if (force > 5) actionSound('crash', clamp(force / 60, 0.1, 0.32))
     }
   }
 
@@ -643,6 +687,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       hard = 0
     const hit = (closing, at, front) => {
       if (closing > hard) hard = closing
+      // The same blow goes on for a few steps and counts once.
+      if (cooldown <= 0) harm(car, closing)
       if (closing > 0.6) b.pitchRate += clamp(closing * 0.032, 0, 0.65) * front
       crash(at, closing)
     }
@@ -662,6 +708,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       if (!closing) continue
       // A bus hardly notices.
       if (!v.bus) shove(v, V(other.x, 0, other.z), -other.w)
+      // Whoever was hit can still drive away.
+      if (cooldown <= 0 && !v.hidden) harm(v, closing, 0.9)
       hit(closing, V(place.x, car.pos.y + 0.59, place.z), Math.sign(own.rx * dir.x + own.rz * dir.z))
     }
     // Twice, because the push at one end can press the other end against the wall.
@@ -674,6 +722,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         if (closing) hit(closing, V(x + dir.x * s - n.x * 0.8, y + 0.59, z + dir.z * s - n.z * 0.8), Math.sign(s))
       }
     if (!touched) return false
+    // Pushed at the wheels, the roof goes on. A tall car trips over a kerb.
+    b.rollRate -= clamp(((own.x - velocity.x) * -dir.z + (own.z - velocity.z) * dir.x) * (1.3 / (car.ride?.tip ?? 28)), -1, 1)
     velocity.x = own.x
     velocity.z = own.z
     b.yawRate = clampTo(own.w, 3.4)
@@ -689,9 +739,11 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       h = dt / steps
     let landing = 0,
       flight = 0
+    engineTime += dt
+    throttle = pedal(car, throttle, velocity.x * Math.sin(yaw) - velocity.z * Math.cos(yaw), engineTime)
     for (let n = 0; n < steps; n++) {
       const before = forward(yaw)
-      const a = propel(b, velocity, yaw, steer, throttle, boost, drift, h, car.name === 'electric GT')
+      const a = propel(b, velocity, yaw, steer, throttle, boost, drift, h, car.name === 'electric GT', car.ride)
       const dir = forward(a)
       const x = p.x + velocity.x * h,
         z = p.z + velocity.z * h
@@ -700,7 +752,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       const pitch = Math.sin(car.group.rotation.x)
       const free = landedAmong(car, before, pitch)
       const walls = []
-      for (const s of probes) {
+      for (const s of circles(car)) {
         const X = x + dir.x * s,
           Z = z + dir.z * s
         const Y = p.y - pitch * s
@@ -745,7 +797,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
             }
           }
         if (normal) walls.push({ s, normal, y: Y, post })
-        else knockDown(X, Y, Z, motion, force, velocity)
+        else knockDown(car, s, X, Y, Z, motion, force, velocity)
       }
       const beside = cars.filter((v) => v !== car && Math.abs(v.pos.x - x) < 14 && Math.abs(v.pos.z - z) < 14 && Math.abs(v.pos.y - p.y) < 1.65 && Math.hypot(v.pos.x - x, v.pos.z - z) < ((v.long ?? 4.6) + (car.long ?? 4.6)) / 2 + 1)
       const touched = push(car, velocity, { x, z, dir, before }, walls, beside)
@@ -756,7 +808,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           nose = forward(turned)
         if (along(car, velocity, nose, before, h, free, beside)) {
           yaw = turned
-          for (const { s } of walls) knockDown(p.x + nose.x * s, p.y - pitch * s, p.z + nose.z * s, motion, force, velocity)
+          for (const { s } of walls) knockDown(car, s, p.x + nose.x * s, p.y - pitch * s, p.z + nose.z * s, motion, force, velocity)
         } else b.yawRate *= 0.4
       } else {
         p.x = x
@@ -765,6 +817,17 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       }
       const airborne = b.hang
       const hit = suspension(car, yaw, velocity, h, surface)
+      rescue(b, steer, velocity.length(), h)
+      if (b.fell) {
+        b.fell = false
+        harm(car, 9)
+      }
+      if (b.tip && !b.load) {
+        // Metal on asphalt.
+        const v = velocity.length()
+        velocity.multiplyScalar(Math.max(0, v - 6 * h) / (v || 1))
+        b.yawRate *= Math.exp(-1.3 * h)
+      }
       if (hit > 2.45 && hit > landing) {
         landing = hit
         flight = Math.max(flight, airborne)
@@ -813,9 +876,15 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       if (actor.dodge) stepAside(actor, dt)
       if (actor.wet) actor.wet = Math.max(0, actor.wet - dt)
     }
-    for (const v of cars) if (v.hit) coast(v, dt)
+    for (const v of cars) {
+      if (v.hit) coast(v, dt)
+      if (v.harm > smokes && dist(v.pos, p) < 110) smoke.from(v, dt, 1 - 0.8 * evening.value)
+      // Traffic comes back repaired, once it is out of sight.
+      if (v.harm && !garage.includes(v) && dist(v.pos, p) > 120) mend(v)
+    }
     topple(dt, p)
     tickSparks(dt)
+    smoke.tick(dt, globalThis.innerHeight)
     bits.tick(dt)
   }
   // The camera swings a few times and comes to rest. Who asked the system for less motion
@@ -842,7 +911,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   let slot = 0,
     dustTime = 0
   scene.add(tracks)
-  function tyres(car, speed, drift, dt) {
+  function tyres(car, velocity, drift, dt) {
+    const speed = velocity.length(), slide = drift ? 1 : car.body.slide || 0
     const p = car.pos
     if ((!inCentre(p.x) && p.z < 1.8) || onSteps(p.x, p.z) || car.body.load < 0.05 || Math.abs(speed) < 3)
       return
@@ -859,10 +929,11 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         )
         const bit = effect(leaf, Math.random() > 0.42 ? grass : dirt, V(x, 0.17, z), 0.34, v)
         bit.rotation.set(Math.random(), Math.random() * 3, Math.random())
-      } else if (drift) {
+      } else if (slide > 0.2) {
         mark.position.set(x, 0.021, z)
-        mark.rotation.set(-PI / 2, car.group.rotation.y, 0, 'YXZ')
-        mark.scale.set(0.162, Math.abs(speed) * dt + 0.08, 1)
+        // Along the way the tyre went, not the way the car points.
+        mark.rotation.set(-PI / 2, Math.atan2(velocity.x, velocity.z), 0, 'YXZ')
+        mark.scale.set(0.09 + 0.072 * slide, Math.abs(speed) * dt + 0.08, 1)
         mark.updateMatrix()
         tracks.setMatrixAt(slot, mark.matrix)
         slot = (slot + 1) % tracks.instanceMatrix.count
@@ -875,6 +946,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   return {
     cars,
     drive,
+    mend,
     sight,
     swivel,
     spray,

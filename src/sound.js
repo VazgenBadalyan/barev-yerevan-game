@@ -2,7 +2,7 @@ import { dialoguePlayer } from './lavashDialogue.js'
 import { live } from './liveStations.js'
 // Web Audio mixes the city, player actions, motor and offline radio.
 let actor
-let ctx, master, motor, vol, air, noiseBuf, ambience
+let ctx, master, motor, vol, air, rub, noiseBuf, ambience
 let enabled = true,
   menuOpen = false,
   pace = 0,
@@ -41,13 +41,14 @@ export function wake() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
   let data = noiseBuf.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  function noise(hz) {
+  function noise(hz, type = 'lowpass', q = 0.2) {
     let s = ctx.createBufferSource()
     s.buffer = noiseBuf
     s.loop = true
     let filter = ctx.createBiquadFilter()
+    filter.type = type
     filter.frequency.value = hz
-    filter.Q.value = 0.2
+    filter.Q.value = q
     let g = ctx.createGain()
     g.gain.value = 0
     s.connect(filter).connect(g).connect(master)
@@ -55,6 +56,8 @@ export function wake() {
     return g
   }
   air = noise(3600)
+  // Tyres that slide.
+  rub = noise(780, 'bandpass', 5)
   ambience = noise(420)
   ambience.gain.value = 0.115
   // A direct start can select music before the first gesture unlocks audio.
@@ -170,7 +173,7 @@ export function quiet(flag, riding = inCar) {
   syncRadio()
   if (ctx) master.gain.setTargetAtTime(enabled && !flag ? 0.46 : 0, ctx.currentTime, 0.09)
 }
-export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
+export function soundscape(dt, speed, driving, wet, grounded, gallery = false, slide = 0, engine = true) {
   if (!ctx) return
   // Other places than the city do not ask for the music of the street any more.
   if (street?.number && performance.now() - heard > 500) streetMusic(0)
@@ -181,8 +184,9 @@ export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
   if (!enabled) return
   const t = ctx.currentTime
   air.gain.setTargetAtTime(0.147 * wet + 0.006, t, 0.19)
+  rub.gain.setTargetAtTime(driving ? slide * 0.34 : 0, t, 0.06)
   motor.frequency.setTargetAtTime(39 + (speed % 10) * 4.7 + speed * 1.4, t, 0.075)
-  vol.gain.setTargetAtTime(driving ? (source ? 0.068 : 0.125) : 0, t, 0.07)
+  vol.gain.setTargetAtTime(driving && engine ? (source ? 0.068 : 0.125) : 0, t, 0.07)
   if (!driving && grounded && speed > 0.32) {
     pace -= dt
     if (pace < 0) {

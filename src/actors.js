@@ -70,6 +70,7 @@ import { winter } from './season.js'
 import { fairPeople, oval, skaterLine, skaters } from './winterPeople.js'
 import { iceLevel } from './winterPlan.js'
 import { chassis } from './dynamics.js'
+import { rideOf } from './rides.js'
 import * as T from 'three'
 import { paint, models, camera, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
@@ -885,7 +886,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     shadow,
     axles,
     body: chassis(),
-    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
+    ride: rideOf(service?.kind ?? name, service?.roof ?? roof),
+    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : name === 'electric GT' ? 2080 : 1680,
     wheels,
     pos: group.position,
     detail(distanceSquared, smooth = false, player = null) {
@@ -953,7 +955,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       }
       for (let w of steer) w.rotation.y = turn * 0.39
       this.lights(true, stopping)
-      shadow.visible = this.body.clearance < 0.135 && this.body.hang < 0.065
+      shadow.visible = this.body.clearance < 0.135 && !this.body.tip && this.body.hang < 0.065
     },
   }
 }

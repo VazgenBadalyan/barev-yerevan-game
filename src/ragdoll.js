@@ -115,7 +115,40 @@ export function ragdoll(body, velocity) {
   const turn = new Quaternion(),
     falling = points.map(() => 0)
 
-  function step(dt, floor, wall) {
+  // A body that meets the car does not pass through it. The bumper takes the legs along,
+  // and what is above the bonnet comes to lie on it and slides off.
+  // car(p, r) tells how far a ball at p is in it: { x, z } the way out in front or beside
+  // it, up the way out on top, vx and vz how fast the car is there, sx and sz to its side.
+  function carried(dt, car) {
+    points.forEach((p, i) => {
+      const hit = car(p, radius[i] * size)
+      if (!hit) return
+      const level = Math.hypot(hit.x, hit.z)
+      if (hit.up < level * 1.4 + 0.02) {
+        // Onto the bonnet. It lifts gently, and the sheet metal drags a little.
+        p.y += Math.min(hit.up, 0.05)
+        last[i].y = Math.max(last[i].y, p.y - 1.2 * dt)
+        const drag = 1 - Math.exp(-(time < 0.9 ? 9 : 2) * dt)
+        last[i].x += (p.x - last[i].x - hit.vx * dt) * drag
+        last[i].z += (p.z - last[i].z - hit.vz * dt) * drag
+        // Nobody rides along for long. He rolls off to the nearer side.
+        if (time > 0.9) {
+          last[i].x -= hit.sx * 5 * dt * dt
+          last[i].z -= hit.sz * 5 * dt * dt
+        }
+        return
+      }
+      const nx = hit.x / (level || 1), nz = hit.z / (level || 1), by = Math.min(level, 0.12)
+      p.x += nx * by
+      p.z += nz * by
+      // Pushed along at the speed of the car, not shot away by it.
+      const now = ((p.x - last[i].x) * nx + (p.z - last[i].z) * nz) / dt, want = Math.max(0, hit.vx * nx + hit.vz * nz) + 0.3
+      const more = (want - Math.min(now - by / dt, want)) * dt
+      last[i].x = p.x - (p.x - last[i].x - nx * by) - nx * more * 0.7
+      last[i].z = p.z - (p.z - last[i].z - nz * by) - nz * more * 0.7
+    })
+  }
+  function step(dt, floor, wall, car) {
     points.forEach((p, i) => {
       d.subVectors(p, last[i]).multiplyScalar(0.9985)
       last[i].copy(p)
@@ -151,6 +184,7 @@ export function ragdoll(body, velocity) {
       last[i].z = p.z - vz * keep
       last[i].y = p.y - (falling[i] < -1.6 * dt ? -falling[i] * 0.3 : (p.y - last[i].y) * 0.4)
     })
+    if (car) carried(dt, car)
     const back = wall(points[PELVIS])
     if (back)
       points.forEach((p, i) => {
@@ -337,11 +371,11 @@ export function ragdoll(body, velocity) {
   }
   return {
     // One frame of falling. True once the body has come to rest.
-    fall(dt, floor, wall) {
+    fall(dt, floor, wall, car) {
       time += dt
       spare = Math.min(0.05, spare + dt)
       while (spare >= 1 / 120) {
-        step(1 / 120, floor, wall)
+        step(1 / 120, floor, wall, car)
         spare -= 1 / 120
       }
       let speed = 0

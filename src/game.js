@@ -216,6 +216,7 @@ import { inside, upstairs } from './home.js'
 import { X, Z, F } from './interior.js'
 import { districtCars } from './eraz.js'
 import { chassis } from './dynamics.js'
+import { dead } from './carHealth.js'
 import { walkCamera } from './walkCamera.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { postAt } from './posts.js'
@@ -1774,7 +1775,7 @@ export function game(world, home) {
     if (!driving || p !== car.pos) return
     car.lights(false)
     // If the player fast-travels during a jump, let the old car finish falling.
-    if (car.body.hang > 0 || Math.abs(car.body.vertical) > 0.4)
+    if (car.body.hang > 0 || (car.body.tip && !car.body.over) || Math.abs(car.body.vertical) > 0.4)
       car.hit = {
         time: 0,
         v: hSpeed.clone(),
@@ -1851,6 +1852,8 @@ export function game(world, home) {
     if (inCentre(x) && !onSteps(x, z)) alignToRoad(v)
     v.hit = null
     v.body = chassis()
+    // Back on the road it is as good as new. That goes for R too.
+    contacts.mend(v)
     ride(v)
   }
   function startParliamentWalk(route) {
@@ -1877,6 +1880,7 @@ export function game(world, home) {
     park()
     car = garage[0]
     car.body = chassis()
+    contacts.mend(car)
     const spot = parkingSpot(car, gtAtGarden.x, gtAtGarden.z, gtAtGarden.yaw)
     car.pos.copy(spot)
     car.pos.y += 0.008
@@ -1913,6 +1917,7 @@ export function game(world, home) {
     } else homeTravel()
   }
   function ride(v) {
+    stalled = null
     conversation(null)
     input.reset()
     const moving = cars.claim(v, garage)
@@ -3167,10 +3172,11 @@ export function game(world, home) {
   // Between a bus and a parked car there is sometimes no way out. After a while with
   // the foot down the game says which key helps, on a phone it is a button.
   let wedged = 0
+  let stalled = null, lying = false
   function drive(dt, u, v, shift) {
     wedged = Math.abs(v) > 0.3 && hSpeed.length() < 1.4 ? Math.min(3, wedged + dt) : Math.max(0, hSpeed.length() < 1.4 ? wedged - dt * 0.5 : wedged - dt * 3)
     const drift = held('Space'),
-      turbo = shift && boost > 0.004 && v > 0.1
+      turbo = shift && boost > 0.004 && v > 0.1 && !dead(car)
     if (car.body.load > 0.05) boost = clamp(boost + dt * (turbo ? -0.31 : shift ? 0 : 0.135), 0, 1)
     if (fruit.every((f) => f.got)) boost = 1
     steer = damp(steer, u, 9, dt)
@@ -3181,15 +3187,26 @@ export function game(world, home) {
     if (cake.active && before !== contacts.impacts) cake.impact()
     rideYaw = next.yaw
     carSpeed = next.speed
+    if (dead(car) && stalled !== car)
+      toast(matchMedia('(pointer: coarse)').matches ? 'The engine is dead   ·   Take another car' : 'The engine is dead   ·   Take another car or press R', 4.5)
+    stalled = dead(car) ? car : null
+    if (car.body.over && !car.body.righting && hSpeed.length() < 1.5) {
+      if (!lying) toast('On its side   ·   Hold left or right to get up', 4)
+      lying = true
+    } else if (!car.body.over) lying = false
     landingTime -= dt
     if (next.flight > 0.3) {
       landingText = next.flight.toFixed(1) + ' s in air'
       landingTime = 1.25
     }
-    if (!input.dragging && t - lastDrag > 1.33) yaw += delta(yaw, rideYaw) * (1 - Math.exp(-dt * 6.5))
+    if (!input.dragging && t - lastDrag > 1.33) {
+      // In a slide look partly where the car goes, not only where it points.
+      const slip = car.body.slide && carSpeed > 4 ? delta(rideYaw, Math.atan2(hSpeed.x, -hSpeed.z)) : 0
+      yaw += delta(yaw, rideYaw + slip * 0.4 * car.body.slide) * (1 - Math.exp(-dt * 6.5))
+    }
     car.group.rotation.y = PI - rideYaw
-    car.update(dt, carSpeed, -steer, v * carSpeed < 0 || drift)
-    contacts.tyres(car, carSpeed, drift, dt)
+    car.update(dt, carSpeed, -clamp((car.body.wheel ?? 0) / 0.57, -1, 1), v * carSpeed < 0 || drift)
+    contacts.tyres(car, hSpeed, drift, dt)
     const airText =
       car.body.hang > 0.14 ? car.body.hang.toFixed(1) + ' s in air' : landingTime > 0 ? landingText : ''
     el('speed').innerHTML =
@@ -3198,7 +3215,7 @@ export function game(world, home) {
       ' <b>KM/H</b><div class="boost"><div style="width:' +
       boost * 100 +
       '%"></div></div>'
-    soundscape(dt, Math.abs(carSpeed), true, 0, false)
+    soundscape(dt, Math.abs(carSpeed), true, 0, false, false, car.body.load > 0.05 ? car.body.slide : 0, !dead(car))
   }
   let previousUpper = '',
     crossCountry = false,

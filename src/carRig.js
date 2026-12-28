@@ -6,6 +6,8 @@ import { scene, models } from './engine.js'
 import { CarStand } from './carFleet.js'
 import { measures, nameOf, massOf, lookFor } from './carTypes.js'
 import { chassis } from './dynamics.js'
+import { mend } from './carHealth.js'
+import { rideOf } from './rides.js'
 import { beaconGlow } from './serviceFleet.js'
 import { nivaCabin } from './nivaCabin.js'
 import { carCabin, sealed } from './carCabin.js'
@@ -53,6 +55,7 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
     wide: size.wide,
     axles: mounts(size.axles),
     body: chassis(),
+    ride: rideOf(service?.kind ?? stand.body, service?.roof ?? size.roof),
     mass: service?.mass ?? massOf(body),
     wheels: [],
     pos: group.position,
@@ -64,7 +67,8 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
       stand.open = false
       const m = (size = measures(next))
       lamps = m.lamps
-      Object.assign(this, { music: look?.music ?? 0, name: look?.cab ? 'taxi' : nameOf(next), roof: m.roof, long: m.long, wide: m.wide, axles: mounts(m.axles), mass: massOf(next) })
+      Object.assign(this, { music: look?.music ?? 0, name: look?.cab ? 'taxi' : nameOf(next), roof: m.roof, long: m.long, wide: m.wide, axles: mounts(m.axles), mass: massOf(next), ride: rideOf(next, m.roof) })
+      mend(this)
     },
     // player: whoever drives this car. One sees them at the wheel, behind clear glass. Only
     // buses and the steel truck show their driver on the painted windows.
@@ -106,8 +110,11 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
       const swing = yaw == null ? 0 : clamp(turned(group.rotation.y - yaw) / h, 1.6)
       last = speed
       yaw = group.rotation.y
-      stand.pitch += (clamp(-push * 0.0042, 0.026) - stand.pitch) * soft
-      stand.roll += (clamp(speed * swing * 0.0056, 0.036) - stand.roll) * soft
+      // One that is driven or was hit stands on real springs, and those do the leaning.
+      const sprung = this.body.sprung
+      this.body.sprung = false
+      stand.pitch += ((sprung ? 0 : clamp(-push * 0.0042, 0.026)) - stand.pitch) * soft
+      stand.roll += ((sprung ? 0 : clamp(speed * swing * 0.0056, 0.036)) - stand.roll) * soft
       stand.spin = (stand.spin + (speed * dt) / size.wheel) % (Math.PI * 2)
       stand.steer += (clamp(turn * 0.39, 0.6) - stand.steer) * (1 - Math.exp(-dt * 11))
       stand.blur = Math.max(0, Math.min(1, (Math.abs(speed) - 6) / 9))
@@ -123,7 +130,7 @@ export function cityCar(body, { model, serial, color, service = null, preset = 0
         cabin.root.rotation.set(stand.pitch, 0, stand.roll)
         cabin.root.visible = stand.id >= 0
       }
-      stand.grounded = this.body.clearance < 0.135 && this.body.hang < 0.065
+      stand.grounded = this.body.clearance < 0.135 && this.body.hang < 0.065 && !this.body.tip
       stand.over = Math.max(0, ...this.axles.map((a) => a.edges ?? 0))
     },
   }

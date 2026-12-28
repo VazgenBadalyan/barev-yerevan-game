@@ -19,7 +19,7 @@ const { interactions } = await alone('impacts.js', {
   dynamics: { stepCount: () => 1, suspension: () => 0 },
   actors: { dist: (a, b) => a.distanceTo(b), delta: (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)) },
   snowballs: { thrownFX: drawing },
-  knocked: { sparks: drawing },
+  knocked: { sparks: drawing }, squareShow: { evening: { value: 0 } },
   engine: {
     V, PI: Math.PI, obstacles: [], scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b) => b,
     mesh: () => new T.Object3D(), std: nothing, flat: nothing,
