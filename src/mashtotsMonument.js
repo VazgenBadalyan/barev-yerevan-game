@@ -66,7 +66,7 @@ export function sculptures(f) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(pts.flatMap((p) => [p.x, y + 0.36 + 0.13 * (17.1 - p.y), p.y]), 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(pts.flatMap((p) => [p.x / 3, p.y / 3]), 2))
-    if (T.ShapeUtils.isClockWise(pts)) g.setIndex(T.ShapeUtils.triangulateShape(pts.toReversed(), []).flatMap(([a, b, c]) => [a, c, b].map((k) => pts.length - 1 - k)))
+    if (T.ShapeUtils.isClockWise(pts)) g.setIndex(T.ShapeUtils.triangulateShape([...pts].reverse(), []).flatMap(([a, b, c]) => [a, c, b].map((k) => pts.length - 1 - k)))
     else g.setIndex(T.ShapeUtils.triangulateShape(pts, []).flatMap(([a, b, c]) => [a, c, b]))
     g.computeVertexNormals()
     mesh(g, turf, 0, 0, 0, false).name = 'Lawn beside Mashtots'

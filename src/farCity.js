@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { scene, std, phone, wide, shelf, smoothGraphics } from './engine.js'
+import { handOver } from './smallNumbers.js'
 import { streets, east, south, size } from './streets.js'
 import { atTheStart } from './roofRange.js'
 import { elevation } from './elevation.js'
@@ -233,6 +234,7 @@ export function farCity(isSight) {
     g.setIndex(new T.BufferAttribute(out.count < 65536 ? new Uint16Array(a.index) : a.index, 1))
     g.computeBoundingBox()
     g.computeBoundingSphere()
+    if (phone) handOver(g)
     const mesh = (s.mesh = new T.Mesh(g, material))
     mesh.position.set(s.x, base, s.z)
     mesh.scale.setScalar(0.1)
@@ -317,7 +319,9 @@ export function farCity(isSight) {
     // "far" says how much of it can be seen at all now.
     update(p, active) {
       group.visible = active
-      if (!active) return
+      // A phone has no memory to spare while it opens the city. Its far houses come after
+      // that, a few in every picture.
+      if (!active || (phone && !shelf.open)) return
       const far = smoothGraphics && !phone ? reach * 0.82 : reach
       const from = performance.now()
       // After a jump across the city everything loads at once anyway, so the
@@ -325,7 +329,7 @@ export function farCity(isSight) {
       if (started && Math.hypot(p.x - last.x, p.z - last.z) > 260) hurry = from + 1600
       // While the page still shows its title there is time to build what
       // stands closest.
-      const time = !started ? 420 : from < hurry ? 7 : smoothGraphics ? 1.1 : 1.6
+      const time = !started && !phone ? 420 : from < hurry ? 7 : smoothGraphics ? 1.1 : 1.6
       started = true
       let fresh = false
       do {

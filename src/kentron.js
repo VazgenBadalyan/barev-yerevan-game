@@ -1914,6 +1914,10 @@ export async function centreWorld(pace) {
   const retail = shopBatches()
   const halos = streetHalos(scene)
   const updateFurniture = streetFurniture(scene)
+  // How far away blocks still stand in full detail. The far city is behind them. All that
+  // Safari sends to the graphics chip counts as memory of the page, and the detailed walls
+  // are most of it, so a phone changes over to the plain houses a little sooner.
+  const blocksTo = phone ? 330 : 432
   const tiles = new Map(),
     woods = forest(),
     walkLights = walkSignals(scene),
@@ -2056,10 +2060,7 @@ export async function centreWorld(pace) {
     }
     for (const slot of tiles.values()) slot.group.userData.signals?.()
     const view = camera.matrixWorld.elements
-    // On a computer the far city stands behind the last detailed block, so
-    // fewer blocks are enough. On a phone they end in the haze.
-    const compact = !phone || (smoothGraphics && !wideView && scene.fog.density > 0.0051)
-    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], compact ? 432 : 484, firstSquare).filter(
+    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], blocksTo, firstSquare).filter(
       (m) => !streets.awaited || m.urgent || roofsHere(m),
     )
     // The ground nearby cannot wait. Blocks further away take turns with the
@@ -2114,7 +2115,7 @@ export async function centreWorld(pace) {
     const nearby = []
     for (const [key, slot] of tiles) {
       const r = Math.hypot((slot.i + 0.5) * size - p.x, (slot.j + 0.5) * size - p.z)
-      if (r > (compact ? 506 : 572)) {
+      if (r > blocksTo + 74) {
         dispose(slot)
         tiles.delete(key)
         continue
