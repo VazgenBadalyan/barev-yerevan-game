@@ -164,6 +164,7 @@ import { fleetParts, parkedNear, bonnetOf } from './carFleet.js'
 import { herdComes, herdLeaves } from './animalHerd.js'
 import { animalCity } from './animalCity.js'
 import { animalName } from './animalName.js'
+import { climbing } from './climbing.js'
 import { animalCare } from './animalCare.js'
 import { animalQuest } from './animalQuest.js'
 import animalPlan from './animalPlan.json' with { type: 'json' }
@@ -2917,8 +2918,9 @@ export function game(world, home) {
       people.greet(p, replies.say)
     }
     if (k === 'KeyV') el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
-    if (k === 'Space' && !scooter.falling && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
+    if (k === 'Space' && !scooter.falling && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0 && !climber.active) {
       roof = null
+      if (climbs(0.45 + footSpeed * 0.12)) return
       // Wheels do not lift off as easily as shoes.
       jumpV = scooter.active ? push * 0.72 : push
       air = 0.015
@@ -3179,22 +3181,43 @@ export function game(world, home) {
   }
   const chaseFloor = chaseSurface(contacts.cars, blocked, rail)
   const groundNear = (x, z) => ground(x, z, p.y)
-  function overlaps(x, z) {
-    if (p.y < 3.24 && rail.blocked(x, z, 0.287)) return true
-    if (shopping()) return interiorBlocked(x, z, 0.291, p.y)
+  function overlaps(x, z, y = p.y) {
+    if (y < 3.24 && rail.blocked(x, z, 0.287)) return true
+    if (shopping()) return interiorBlocked(x, z, 0.291, y)
     const high = upstairs(p)
-    const floor = high ? F : ground(x, z, p.y)
-    if (floor > p.y + 0.62) return true
-    if (blocked(x, z, high ? 0.229 : 0.298, Math.max(floor, p.y))) return true
+    const floor = high ? F : ground(x, z, y)
+    if (floor > y + 0.62) return true
+    if (blocked(x, z, high ? 0.229 : 0.298, Math.max(floor, y))) return true
     if (high) return false
     // Whatever else is drawn there and solid: benches, tubs, walls, columns, scooters.
-    if (inCentre(p.x, p.z) && (carWall.stops(x, z, 0.22, p.y, p.x, p.z, groundNear) || standsInWay(p.x, p.z, x, z, p.y))) return true
+    if (inCentre(p.x, p.z) && (carWall.stops(x, z, 0.22, y, p.x, p.z, groundNear) || standsInWay(p.x, p.z, x, z, y))) return true
     for (const v of contacts.cars) {
-      if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3 || p.y + 1.72 < v.pos.y) continue
-      if (carDeck(v, x, z, 0.205) > p.y + 0.32) return true
+      if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3 || y + 1.72 < v.pos.y) continue
+      if (carDeck(v, x, z, 0.205) > y + 0.32) return true
     }
     return false
   }
+  // The top of a wall or a box he got onto. A little above it, so that its own edges let him go.
+  const topAt = (x, z, y) => {
+    if (inCentre(x, z)) return Math.max(streets.topAt(x, z, y + 0.32) + 0.01, carWall.top(x, z, y))
+    let top = -Infinity
+    for (const o of obstacles)
+      if (!o.carsOnly && !o.down && o.top <= y + 0.32 && o.top > top && Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d) top = o.top + 0.01
+    return top
+  }
+  const climber = climbing(player, {
+    clear: (x, z, y) => !overlaps(x, z, y) && !postAt(x, z, 0.24, y),
+    floor(x, z, y) {
+      let top = Math.max(ground(x, z, y), topAt(x, z, y))
+      for (const v of contacts.cars) {
+        if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3) continue
+        const deck = carDeck(v, x, z, 0.095)
+        if (deck <= y + 0.32) top = Math.max(top, deck)
+      }
+      return top
+    },
+  })
+  const climbs = (reach) => !scooter.active && !shopping() && !upstairs(p) && !diningCoords(p) && !inside(p) && climber.start(p, player.group.rotation.y, reach)
   // The dogs and cats of the streets. They walk where the player could, never on the road.
   const animals = animalCity(
     {
@@ -3270,6 +3293,17 @@ export function game(world, home) {
       wave = 2
       replies.say({ body: player }, { hy: 'Բարև՛', en: 'Barev!' })
     }
+  }
+  function climb(dt) {
+    const done = climber.step(dt, p)
+    footSpeed = footSlope = air = jumpV = wave = 0
+    player.obj.position.y = 0.007
+    soundscape(dt, 0, false, 0, false)
+    if (!done) return
+    const pace = Math.min(3, Math.hypot(velocity.x, velocity.z))
+    velocity.set(Math.sin(done.angle) * pace, 0, Math.cos(done.angle) * pace)
+    air = done.drop
+    if (air) jumpV = -1.2
   }
   function move(dt, u, v, shift) {
     // Round the bend on a straight walk in from No. 32. Manual
@@ -3396,13 +3430,18 @@ export function game(world, home) {
       }
     }
     if (scooter.active && inCentre(p.x, p.z) && air < 0.9 && scooter.blocked(oldX, oldZ, p)) (p.x = oldX), (p.z = oldZ)
+    // Off the top of a wall he slides past its side, not down inside it.
+    const side = air && inCentre(p.x, p.z) && !shopping() && !upstairs(p) ? streets.contact(p.x, p.z, 0.298, p.y, true) : null
+    if (side) {
+      const l = Math.hypot(side.x, side.z) || 1, k = Math.min(0.3 - l, dt * 3) / l
+      p.x += side.x * k
+      p.z += side.z * k
+    }
     // Integrate world height so jumping downhill doesn't pull the player
     // down at the same speed as the steps. Hoods and roofs are walkable.
     const floor = shopping() ? galleryFloor : upstairs(p) ? F : ground(p.x, p.z, p.y)
-    let support = floor,
+    let support = shopping() || upstairs(p) ? floor : Math.max(floor, topAt(p.x, p.z, p.y)),
       vehicleBelow = null
-    // He can stand on a bench or a low wall, once he has jumped up there.
-    if (inCentre(p.x, p.z) && !shopping() && !upstairs(p)) support = Math.max(support, carWall.top(p.x, p.z, p.y))
     for (const v of contacts.cars) {
       if (Math.abs(p.x - v.pos.x) > 3 || Math.abs(p.z - v.pos.z) > 3) continue
       const deck = carDeck(v, p.x, p.z, 0.095)
@@ -5282,7 +5321,12 @@ export function game(world, home) {
       velocity.set(0, 0, 0)
       footSpeed = air = jumpV = 0
       soundscape(dt, 0, false, 0, false)
-    } else move(dt, u, v, (shift || stick.run) && !walk && !tending)
+    } else if (climber.active) climb(dt)
+    else {
+      move(dt, u, v, (shift || stick.run) && !walk && !tending)
+      // In the air and against a wall: his hands find the edge.
+      if (air > 0.25 && (u || v)) climbs(0.2)
+    }
     if (scooter.active && (driving || inside(p) || shopping() || diningCoords(p) || inMansion(p, true) || arcade.type)) scooter.leave()
     scooter.tick(p, dt)
     if (scooter.active) {
@@ -5401,6 +5445,7 @@ export function game(world, home) {
     if (toys.active) toys.pose()
     if (!driving && !focus.aiming) gameOfThree.pose(t, player)
     care.pose(dt, photo ? null : camera, yaw)
+    if (climber.active) climber.pose()
     festival.update(dt, p, heading)
     contacts.jolt()
     messageTick(dt)

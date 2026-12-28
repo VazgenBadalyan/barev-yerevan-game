@@ -1104,6 +1104,13 @@ export function makeNetwork(data, room = roadRoom) {
         !b.courts?.some((c) => insidePolygon(c.pts, x, z)),
     )
   }
+  // The top of the box or low wall under these feet, for whoever climbed or jumped onto it.
+  function topAt(x, z, y) {
+    let top = -Infinity
+    for (const b of query(buildings, x, z, 32))
+      if (b.site && !b.site.of?.down && b.h > top && b.h <= y && insidePolygon(b.pts, x, z)) top = b.h
+    return top
+  }
   function rayDistance(p, d, limit) {
     let best = limit,
       prev
@@ -1236,6 +1243,7 @@ export function makeNetwork(data, room = roadRoom) {
     solid,
     nearest,
     contact,
+    topAt,
     claim,
     rayDistance,
     route,

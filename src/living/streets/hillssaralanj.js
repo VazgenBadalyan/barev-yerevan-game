@@ -102,6 +102,16 @@ const cut = (long, size) => {
   const n = Math.max(1, Math.round(long / size))
   return Array.from({ length: n }, (_, i) => [-long / 2 + (i * long) / n, -long / 2 + ((i + 1) * long) / n])
 }
+// What stops people and cars, as high as what one sees. In short pieces, because the street
+// climbs and somebody can stand on top.
+function firm(at, long, d, high, name) {
+  for (const [l, r] of cut(long, 3)) {
+    const x = (l + r) / 2
+    at.solid({ x, z: 0, w: r - l, d, h: typeof high === 'number' ? high : high(x), name })
+  }
+}
+// The hill stands behind a basalt wall, so it is as high as the ground four metres further.
+const basaltHigh = (at) => (x) => Math.max(0.9, Math.min(2.3, at.grade(x, -5) - at.grade(x) + 0.35))
 const draw = {
   // Level pieces of five metres, each a step lower than the one before.
   steps(at, { long }) {
@@ -113,12 +123,14 @@ const draw = {
       at.box({ x: (l + r) / 2, y, z: -0.18, w: r - l, h: top - y, d: 0.36, tone: noise(at.seed + l) < 0.3 ? 0x9c988d : concrete, kind: 'plaster', faces: 'fklr' })
       at.box({ x: (l + r) / 2, y: top, z: -0.23, w: r - l, h: 0.09, d: 0.46, tone: pale, kind: 'plaster', faces: 'fklrt' })
     }
-    at.solid({ x: 0, z: 0, w: long, d: 0.4, h: 1, name: 'parapet' })
+    firm(at, long, 0.4, (x) => {
+      const [l, r] = cut(long, 5.2).find(([, end]) => x <= end + 0.01)
+      return Math.max(at.grade(l), at.grade(r)) + 0.83 - at.grade(x)
+    }, 'parapet')
   },
-  // The hill stands behind it, so the wall is as high as the ground four metres further.
   basalt(at, { long }) {
+    const high = basaltHigh(at)
     for (const [l, r] of cut(long, 6)) {
-      const high = (x) => Math.max(0.9, Math.min(2.3, at.grade(x, -5) - at.grade(x) + 0.35))
       const [a, b] = [at.grade(l), at.grade(r)],
         [ha, hb] = [high(l), high(r)],
         o = { kind: 'rough', course: 0.34 }
@@ -127,7 +139,7 @@ const draw = {
       at.quad([[l, a + ha, 0.12], [r, b + hb, 0.12], [r, b + hb, -0.34], [l, a + ha, -0.34]], 0x85817a, { kind: 'plaster' })
       at.quad([[l, a + ha - 0.12, 0.12], [r, b + hb - 0.12, 0.12], [r, b + hb, 0.12], [l, a + ha, 0.12]], 0x7a766f, { kind: 'plaster', level: at.kit.levels.MIDDLE })
     }
-    at.solid({ x: 0, z: 0, w: long, d: 0.5, h: 2, name: 'retaining wall' })
+    firm(at, long, 0.5, high, 'retaining wall')
   },
   // Posts and a beam of sheet steel on a low kerb.
   rail(at, { long }) {
@@ -136,12 +148,12 @@ const draw = {
     for (const [i, [l, r]] of cut(long, 2.4).entries()) strip(at, l, r, 0.02, 0.09, 0.52, 0.82, i % 2 ? blue : white, {})
     for (const [l] of cut(long, 2.4)) at.box({ x: l + 0.1, y: at.grade(l) + 0.1, z: -0.06, w: 0.09, h: 0.92, d: 0.08, tone: steel, kind: 'metal', level: NEAR, faces: 'fklrt' })
     strip(at, -long / 2, long / 2, -0.05, 0, 0.96, 1.02, steel, { level: MIDDLE })
-    at.solid({ x: 0, z: 0, w: long, d: 0.3, h: 1, name: 'guard rail' })
+    firm(at, long, 0.3, 1.02, 'guard rail')
   },
   // A concrete barrier, painted before every holiday.
   blocks(at, { long }) {
     for (const [i, [l, r]] of cut(long, 1.5).entries()) strip(at, l, r, -0.16, 0.16, -0.4, 0.78, i % 2 ? blue : white, { kind: 'plaster' })
-    at.solid({ x: 0, z: 0, w: long, d: 0.34, h: 1, name: 'barrier' })
+    firm(at, long, 0.34, 0.8, 'barrier')
   },
 }
 export function build(at, place) {
