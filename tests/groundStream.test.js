@@ -46,19 +46,30 @@ test('Far ground keeps a fallback during occlusion, travel, decode and context r
     mesh.onAfterRender()
   }
   ground.attach(mesh,0)
+  const checkBatch = (expected, space = true) => {
+    let included = false
+    ground.collect({reset(){},add(){included = space; return space}})
+    assert.equal(included, expected)
+    assert.equal(mesh.visible, !expected)
+  }
   ground.update(here,true)
+  checkBatch(false)
   draw({})
   assert.equal(queries,0)
   draw()
   ground.update(here,true)
   assert.equal(queries,1)
+  checkBatch(true)
+  checkBatch(false, false)
   assert.equal(requests.length,0)
   ready = true
   ground.update(here,true)
   assert.equal(queries,0)
   assert.equal(requests.length,0)
+  checkBatch(true)
   const clock=t.mock.method(performance,'now',()=>100000)
   ground.update(here,true)
+  checkBatch(false)
   draw()
   lost = true
   ground.update(here,true)
@@ -73,6 +84,7 @@ test('Far ground keeps a fallback during occlusion, travel, decode and context r
     assert.equal(queries,0)
     assert.equal(mesh.material,ground.coarse)
     assert.equal(decodes.length,1)
+    checkBatch(false)
     return decodes.shift()
   }
   const late = await load()
@@ -87,6 +99,7 @@ test('Far ground keeps a fallback during occlusion, travel, decode and context r
   await new Promise(setImmediate)
   const detail = mesh.material
   assert.notEqual(detail,ground.coarse)
+  checkBatch(false)
   let released = false
   detail.texture.addEventListener('dispose',()=>{released=true})
   ground.update(here,true)

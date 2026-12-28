@@ -17,7 +17,7 @@ export function groundStream(renderer, camera, phone, material) {
   }
   const overview = configure(new TextureLoader().load(window.bundleFiles?.[path] || './' + path))
   const coarse = material(overview, overview, [1, 1, 0, 0])
-  const testing = new Set(), resident = new Set()
+  const testing = new Set(), resident = new Set(), pages = []
   let now = 0, inactive, pending = 0
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     for (const page of testing) page.query = null
@@ -57,6 +57,7 @@ export function groundStream(renderer, camera, phone, material) {
     const page = { id, mesh, next: 0, near(p) {
       return Math.hypot(Math.max(0, Math.abs(p.x - x) - w / 2), Math.max(0, Math.abs(p.z - z) - d / 2))
     } }
+    pages.push(page)
     mesh.onBeforeRender = (r, scene, view) => {
       if (view !== camera || page.texture || page.controller || page.query || now < page.next ||
           testing.size >= 4 || pending >= 2 || gl.isContextLost()) return
@@ -103,5 +104,16 @@ export function groundStream(renderer, camera, phone, material) {
       }
     }
   }
-  return { attach, update, coarse }
+  // While awaiting the GPU verdict or a retry, the patch still draws at
+  // overview resolution. Leave detailed patches, decodes and new queries
+  // independent. An async decode can therefore never change a batch.
+  function collect(batch) {
+    batch.reset()
+    for (const page of pages) {
+      page.mesh.visible = true
+      if (!page.texture && !page.controller && (page.query || now < page.next))
+        page.mesh.visible = !batch.add(page.mesh.geometry)
+    }
+  }
+  return { attach, update, coarse, collect }
 }

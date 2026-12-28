@@ -9,7 +9,7 @@ import { elevation } from './elevation.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
 import { farTrees } from './streetTrees.js'
-import { terrainTiles } from './terrainTiles.js'
+import { terrainTiles, terrainBatch } from './terrainTiles.js'
 import { bindCover, coverGLSL } from './groundCover.js'
 import { hillGLSL } from './hillCover.js'
 import { openGroundGLSL } from './openLandGround.js'
@@ -359,10 +359,15 @@ export function farGround() {
     mesh.renderOrder = 6
     base.add(mesh)
   }
+  const batch = terrainBatch(base.children[0].geometry, stream.coarse)
+  batch.mesh.renderOrder = 6
+  batch.mesh.userData.distant = true
+  base.add(batch.mesh)
   scene.add(base)
   return (p, active) => {
     base.visible = active
     stream.update(p, active)
+    if (active) stream.collect(batch)
   }
 }
 
