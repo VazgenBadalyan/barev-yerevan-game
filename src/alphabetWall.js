@@ -1,11 +1,12 @@
 import * as T from 'three'
-import { mesh, paint, scene, std } from './engine.js'
+import { mesh, paint, phone, scene, std } from './engine.js'
 import { elevation } from './elevation.js'
 import { evening } from './squareShow.js'
 import { rings } from './alphabetWallLetters.js'
 import { atlas, brassSheet, plateSheet } from './alphabetWallBrass.js'
 import { letterPlace } from './alphabetWallPlace.js'
 import { band, bays, crown, field, ledges, pier, thick, wallName } from './alphabetWallPlan.js'
+import { handOver } from './smallNumbers.js'
 
 // The march of the Armenian letters: orange tuff on a foot of rough basalt, 33 pale
 // fields of travertine, and on each one or two letters of brushed steel over brass.
@@ -190,7 +191,10 @@ class Pile {
     g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3))
     g.setAttribute('lamp', new T.Float32BufferAttribute(this.lamp, 1))
     g.setIndex(this.idx)
+    // The lists are many times as large as what was made of them.
+    this.pos = this.nor = this.tex = this.col = this.lamp = this.idx = null
     g.computeBoundingSphere()
+    if (phone) handOver(g)
     const m = mesh(g, material, 0, 0, 0, shadow, parent)
     m.name = name
     return m

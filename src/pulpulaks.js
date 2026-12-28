@@ -2,9 +2,10 @@
 // pulpulakPlan.json. Four things are drawn for all that are near: the stones, their
 // shadow, the jets and the wet floor. The lists are filled anew after a few metres.
 import * as T from 'three'
-import { scene } from './engine.js'
+import { phone, scene } from './engine.js'
+import { handOver } from './smallNumbers.js'
 import { taps } from './invitations.js'
-import { room, shape } from './pulpulakShapes.js'
+import { kinds, room, shape } from './pulpulakShapes.js'
 import { pulpulakStone, running } from './pulpulakStone.js'
 import { pulpulakFloor, pulpulakJets } from './pulpulakWater.js'
 import { fountainAt, nearestWater, within } from './pulpulakPlaces.js'
@@ -29,7 +30,10 @@ export function streetSprings() {
     return made.get(key)
   }
   // The two big ones take a moment, so they are made while the city loads, not on the way.
-  for (const kind of ['seven', 'north']) for (const fine of [true, false]) model(kind, fine)
+  // A phone makes them all at once and keeps none of them twice.
+  const early = phone ? kinds : ['seven', 'north']
+  for (const kind of early) for (const fine of [true, false]) stones.getBoundingSphereAt(model(kind, fine), new T.Sphere())
+  if (phone) handOver(stones.geometry)
   const near = [],
     m = new T.Matrix4(),
     p = new T.Vector3(),

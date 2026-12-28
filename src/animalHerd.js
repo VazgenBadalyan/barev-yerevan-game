@@ -3,7 +3,7 @@
 // and how it holds itself (the numbers of animalPose.js or birdPose.js); here its body is
 // chosen by distance and its joints go into the table for the shader.
 import * as T from 'three'
-import { scene, phone, paint, warmUp } from './engine.js'
+import { scene, phone, paint, renderer, warmUp } from './engine.js'
 import { animals } from './animalFacts.js'
 import { beastGeometry } from './animalBodies.js'
 import { handOver } from './smallNumbers.js'
@@ -20,7 +20,8 @@ export const most = phone ? 80 : 150
 const reach = { near: 7, mid: 22, far: 95, shade: 45 }
 
 let model = false, // are the bodies here?
-  batch, table, shade, conductor
+  batch, table, shade, conductor,
+  whole = true // does the graphics card still need every line of the table?
 const all = new Set(),
   shown = new Set(),
   spare = [],
@@ -58,6 +59,8 @@ export function herdArrives([plain, careful] = []) {
       made.push([name + level, g])
     }
   table = beastTable(most)
+  table.onUpdate = () => (whole = false)
+  renderer.domElement.addEventListener('webglcontextrestored', () => (whole = table.needsUpdate = true))
   batch = new T.BatchedMesh(most, corners, entries, beastSurface(table, { winter, night: evening }))
   batch.name = 'animals'
   batch.customDepthMaterial = beastDepth(table)
@@ -72,7 +75,8 @@ export function herdArrives([plain, careful] = []) {
     shapes.set(key, id)
     g.dispose()
   }
-  handOver(batch.geometry)
+  // A computer keeps them, to draw the animals again when its graphics card starts anew.
+  if (phone) handOver(batch.geometry)
   const cast = batch.onBeforeShadow
   batch.onBeforeShadow = function (...rest) {
     // The plain body throws the same shadow.
@@ -249,6 +253,8 @@ function sync(camera) {
       shade.setMatrixAt(count++, flat.multiply(wide))
     }
   }
+  // A card that starts anew has forgotten the lines that did not change.
+  if (whole) table.clearUpdateRanges()
   batch.visible = shown.size > 0
   shade.visible = count > 0
   if (count || shade.count) {
