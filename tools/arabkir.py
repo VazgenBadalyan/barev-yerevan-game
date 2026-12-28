@@ -543,6 +543,15 @@ def review_page(folder,records,rows,recorded,port,survey):
 
 # An existing houseFacts correction verified independently. This is an
 # audit of the finished model, not an override of the original source data.
+NORTHERN_RAY = {
+    168360103: ('17', '168360103,1457,-18474'),
+    168360111: ('18', '168360111,791,-18521'),
+}
+RAY_FLOORS = 'https://www.ebrd.com/home/news-and-events/news/2009/ebrd-supports-property-development-in-armenia.html'
+RAY_SILHOUETTE = 'https://commons.wikimedia.org/wiki/File:Northern_Ray_residential_area.jpg'
+RAY_PROJECT = 'https://elitegroup.am/en/projects/4/'
+RAY_COUNT = 'https://skyscraperpage.com/b61509/yerevan/northern-ray'
+
 KOMITAS_12 = 117960825
 BANK_PHOTO = 'https://commons.wikimedia.org/wiki/File:The_crossroads_of_Komitas-Gyulbenkyan-Kasyan_streets.jpg'
 BANK_ADDRESS = 'https://ameriabank.am/Portals/0/IR/annual-reports/annual_report_2014_eng.pdf#page=131'
@@ -625,7 +634,23 @@ def audit(folder,rows,excluded,data,port,check_views):
         notes=[]
         reference=PROJECTS.get(key) or SCHEDULES.get(key) or CONFLICTS.get(key) or STREET_CHECKS.get(key)
         cross_check=CORROBORATION.get(key,'')
+        evidence=reference[3] if reference else ''
+        if key in POINTS:evidence=f'https://www.openstreetmap.org/node/{POINTS[key][3]}'
+        if key in NORTHERN_RAY:
+            # The two matching stepped towers, excluding the townhouses and
+            # the separate high-rises further along the avenue.
+            expected,plot=NORTHERN_RAY[key]
+            if (tags.get('addr:street')!='Հյուսիսային ճառագայթ' or tags.get('addr:housenumber')!=expected
+                    or len(parts)!=1 or largest.get('plot')!=plot or largest.get('floors')!=16
+                    or largest.get('fact',{}).get('floors')!=16 or floors or status!='estimate'):
+                problems.append(f'Recheck Northern Ray building {expected} and floor record')
+            floors=16
+            status='checked tower pair'
+            evidence=RAY_FLOORS
+            cross_check=RAY_SILHOUETTE
+            notes.append('Northern Ray. Two public floors plus fourteen residential levels. Three underground parking levels excluded. The tower walls follow the map outlines.')
         if key==KOMITAS_12:
+            evidence=BANK_PHOTO
             # The tower at 12/1 has its own parcel. Only this corner carries
             # the bank sign, with four residential rows above the shops.
             if ((tags.get('addr:street'),tags.get('addr:housenumber'),r['levels'])!=('Կոմիտասի պողոտա','12',6)
@@ -693,7 +718,7 @@ def audit(folder,rows,excluded,data,port,check_views):
             area_m2=round(r['area'],2),large=int(large),model=model,pieces=len(parts),
             retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
             floors=floors,source_floors=r['levels'],cross_check=cross_check,
-            reference=BANK_PHOTO if key==KOMITAS_12 else f'https://www.openstreetmap.org/node/{POINTS[key][3]}' if key in POINTS else reference[3] if reference else '',
+            reference=evidence,
             floor_conflict=int(key in CONFLICTS or (bool(changed) and key!=KOMITAS_12)),
             visual_sources=' | '.join(f"{plot} {f.get('source','')}" for plot,f in notes_by_plot),
             visual_floors=' | '.join(f"{plot} {f['floors']}" for plot,f in notes_by_plot if f.get('floors')),
@@ -786,6 +811,7 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 | Evidence | Eligible IDs | Interpretation |
 | --- | ---: | --- |
 | Source floor tag | {pct(basis['source floors'])} | Includes disputes still under review |
+| Checked tower pair | {pct(basis['checked tower pair'])} | Northern Ray 17 and 18, 16 above-ground levels each |
 | Checked against a street photograph and an exact address | {pct(basis['checked photo and address'])} | Komitas 12, five above-ground levels |
 | Checked against the matching parent relation | {pct(basis['checked duplicate'])} | Same building, no extra geometry |
 | Checked from mapped wings | {pct(basis['checked wings'])} | Gevorg Vardanyan 6 and three houses on Adonts Street |
@@ -795,6 +821,8 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 | Checked against separate address references | {pct(basis['checked street references'])} | [Hovsep Emin 2/1]({STREET_CHECKS[50917396][3]}) has five storeys ([second reference]({STREET_CHECKS[50917396][4]})). [Mamikonyants 49]({STREET_CHECKS[48561253][3]}) has nine ([second reference]({STREET_CHECKS[48561253][4]})). The sixteen-storey building at 49/1 has a separate outline. |
 | Height tag only | {pct(basis['height only'])} | A height alone does not establish a floor count |
 | Estimated, including mixed wings | {pct(basis['estimate']+basis['mixed wings'])} | Provisional display only |
+
+At Northern Ray 17 and 18 the [project lender]({RAY_FLOORS}) counts two commercial and 14 residential levels above ground in each tower. The [developer]({RAY_PROJECT}) shows 14 floors in its listing. The [completed pair]({RAY_COUNT}) and the [photograph by Armineaghayan]({RAY_SILHOUETTE}) support 16 above ground. The visible stack includes two base levels, 13 repeating balcony rows and the recessed level under the roof. Keep both existing 16-level models. The exact angle, finishes and unseen sides still need review.
 
 At [Komitas 12]({BANK_ADDRESS}) the Ameriabank address identifies the bank in the [junction photograph by Zyzzzzzy]({BANK_PHOTO}). Four residential floors stand over the shops. The [first listing]({BANK_FLATS[0]}) and [second listing]({BANK_FLATS[1]}) at number 12 both describe five floors. Keep the existing five-storey façade. Preserve the original six-storey tag in the source column. The tower at 12/1 remains disputed.
 
