@@ -67,14 +67,15 @@ export const plainLetters = (code) =>
 export const lightScript = () => ({
   name: 'light-script',
   apply: 'build',
-  // The code comes here after it has been made short.
-  enforce: 'post',
-  generateBundle(_, files) {
-    for (const file of Object.values(files)) {
-      if (file.type !== 'chunk') continue
-      const small = smallPieces(file.code)
-      if (small.left.length) this.warn(`${small.left.length} loops stay outside a function in ${file.fileName}: ${small.left[0]}`)
-      file.code = plainLetters(small.code)
-    }
+  // After the code has been made short, but before its file gets a name. The name is made
+  // from what is in the file, and browsers keep a file for a year: a change here has to
+  // give the script another name, or people who played before would never get it.
+  renderChunk: {
+    order: 'post',
+    handler(code, { fileName }) {
+      const small = smallPieces(code)
+      if (small.left.length) this.warn(`${small.left.length} loops stay outside a function in ${fileName}: ${small.left[0]}`)
+      return { code: plainLetters(small.code), map: null }
+    },
   },
 })
