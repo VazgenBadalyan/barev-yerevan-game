@@ -56,9 +56,18 @@ export function nextRegion(index,p,motion,route,latency=900) {
 // Keep the current window until a square changes or a previously skipped
 // page approaches a predicted view. 620 m covers a tile centre at 484 m,
 // its 102 m half diagonal and another 34 m of movement.
-export function canReuse(key,covered,plan) {
+export function canReuse(key,covered,plan,active,index) {
   if(key===plan.key) return true
-  if(!key?.startsWith(plan.scope)) return false
+  if(!key?.startsWith(plan.scope)) {
+    // Avoid rebuilding the whole network just to shed a single rear
+    // square while moving. It must still touch the local parcel radius.
+    // Never delay an addition, a centre change or a newly visible parcel.
+    if(!key || plan.points.length < 2 || active?.length !== plan.active.length+1 ||
+       key.includes('/centre|') !== plan.centre || !plan.active.every(id=>active.includes(id)))return false
+    const {x,z}=plan.points[0]
+    const local=areaAt(index,x,z,parcelRadius)
+    if(!active.every(id=>local.includes(id)))return false
+  }
   return plan.points.every(q=>covered(q.x,q.z,620))
 }
 

@@ -282,7 +282,7 @@ export function followRoad(p,motion=still,route) {
   if(last && Math.hypot(p.x-last.x,p.z-last.z)<18 && Math.hypot(motion.x-last.dx,motion.z-last.dz)<13)return
   last={x:p.x,z:p.z,dx:motion.x,dz:motion.z}
   const plan=nextRegion(current.index,p,motion,route,latency)
-  if(canReuse(current.key,streets.covered,plan)) {
+  if(canReuse(current.key,streets.covered,plan,streets.activeSquares,current.index)) {
     if(pending)cancelRegion()
     failure=undefined
     return

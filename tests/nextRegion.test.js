@@ -104,3 +104,21 @@ test('a batch larger than the cache reuses roads and roofs before admitting miss
   assert.equal(cache.take('east-roofs'),undefined)
   assert.equal(cache.stats().size,12)
 })
+
+test('one retreating square can wait for the next rebuild without delaying new streets',()=>{
+  const index={side:576,squares:{}}
+  for(let i=0;i<5;i++)index.squares[i+'_0']={local:true,shared:[]}
+  const plan=(x,speed=34)=>nextRegion(index,{x,z:200},{x:speed,z:0})
+  const a=plan(1170)
+  const keep=(b,covered=()=>true,active=a.active,key=a.key)=>canReuse(key,covered,b,active,index)
+  const b=plan(1200)
+  assert.ok(a.active.includes('0_0')&&!b.active.includes('0_0'))
+  assert.ok(keep(b))
+  assert.ok(!keep(b,()=>false))
+  assert.ok(!keep(b,undefined,a.active.concat('4_0')))
+  assert.ok(!keep(b,undefined,a.active.map(id=>id==='1_0'?'4_0':id)))
+  assert.ok(!keep(b,undefined,a.active,a.key.replace('|','/centre|')))
+  assert.ok(!keep(plan(1200,0)))
+  assert.ok(!keep(plan(1280)))
+  assert.ok(!keep(plan(1700)))
+})

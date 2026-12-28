@@ -76,7 +76,7 @@ for(const [i,row] of samples.entries()) {
     used.add(file+'-roofs')
   }
   const id=plan?.key??(active.join('/')+nearCentre(x,z))
-  if(plan ? canReuse(previous,live?.net.covered,plan) : id===previous)continue
+  if(plan ? canReuse(previous,live?.net.covered,plan,live?.net.activeSquares,index) : id===previous)continue
   previous=id
   const then=performance.now()
   const old=live?.net
