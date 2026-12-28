@@ -2,7 +2,7 @@
 // they follow their lane, turn, stop at lights and at bus stops, and how a jam opens
 // again. What one driver sees of the others is in trafficFlow.js, the lights are in
 // junctions.js, parked cars in carKerb.js.
-import { circulating, lanePlan, leaveRoad, overlapOf, trafficRoom, onShift, onZebras, responding, zebraRoom } from './trafficFlow.js'
+import { berth, circulating, lanePlan, leaveRoad, overlapOf, trafficRoom, onShift, onZebras, responding, zebraRoom } from './trafficFlow.js'
 import { clearOfSpringWalk, springWalkRoom } from './springCrossings.js'
 import { clearOfGate, gateRoom } from './marketCrossing.js'
 import { nearFair } from './marketQuarter.js'
@@ -17,6 +17,7 @@ import { camera, rnd, V } from './engine.js'
 import { kerbPlan } from './carKerb.js'
 import { boxOf, crossingPlan } from './carCrossings.js'
 import { zoneAt } from './carMix.js'
+import { bodies } from './carBodies.js'
 import { timetable } from './busLines.js'
 import { allowed, due } from './cyberWatch.js'
 
@@ -259,6 +260,8 @@ function outline(o, car, at = car.pos, turn = car.group.rotation.y) {
 const mineNow = {},
   mineNext = {},
   theirs = {}
+// Not another driver, but a car that stands: at the kerb, or the one of the player.
+const stone = {}
 function behindView(q) {
   const e = camera.matrixWorld.elements
   return (q.x - e[12]) * e[8] + (q.z - e[14]) * e[10] > 8
@@ -525,6 +528,28 @@ export function localTraffic(fleet, crossers = []) {
     const { x, z } = v.car.pos
     v.look = 0.3 + (v.order % 5) * 0.02
     v.others = movers.filter((o) => o !== v && o.edge && abs(o.car.pos.x - x) < 46 && abs(o.car.pos.z - z) < 46)
+    v.parked = []
+    for (const e of new Set([v.edge, v.next?.edge, v.came?.edge]))
+      if (e)
+        for (const q of kerb.spots(e)) {
+          if (abs(q.x - x) > 22 || abs(q.z - z) > 22 || kerb.empty.has(q.key)) continue
+          const { long, wide = 1.8 } = bodies[q.body]
+          v.parked.push((q.box ??= { x: q.x, y: 0, z: q.z, ux: sin(q.yaw), uz: cos(q.yaw), long, wide }))
+        }
+  }
+  // Those who stand around a driver: at the kerb, pushed out of there, left on the road,
+  // and the car of the player.
+  const standing = []
+  function stones(v, active) {
+    const { x, y, z } = v.car.pos
+    standing.length = 0
+    for (const q of v.parked) {
+      q.y = y
+      standing.push(q)
+    }
+    for (const c of near) if (abs(c.pos.x - x) < 22 && abs(c.pos.z - z) < 22) standing.push(outline({}, c))
+    if (active) standing.push(outline({}, active))
+    return standing
   }
   // Does everybody here wait for the next one, and the last one for this one?
   function ring(v) {
@@ -584,7 +609,8 @@ export function localTraffic(fleet, crossers = []) {
       tail.back = tail.whole = min(8, v.back + 0.2)
       tail.touch = tail.asked = v
     }
-    if (far < 0.002 || tail || near.some(into) || (active ? into(active) : behind(p, 1.6))) {
+    const wall = stones(v, active).some((q) => overlapOf(mineNext, q) > overlapOf(mineNow, q) + 0.0005)
+    if (far < 0.002 || tail || wall || (!active && behind(p, 1.6))) {
       Object.assign(v, { along, edge, dir, slot, next: onward, bend, want, came, arc })
       if (arc) arc.q = q
       where(v)
@@ -892,12 +918,16 @@ export function localTraffic(fleet, crossers = []) {
     side += min(evade, 1.6)
     v.meets = evade > 0
     if (v.halt && v.halt.at - v.along < 24) side = max(side, v.edge.street.w / 2 - v.car.wide / 2 - 0.32)
+    const lane = min(side, laneOffset(v, plan)),
+      body = { edge: v.edge, dir: v.dir, wide: car.wide, long: car.long }
     if (v.dodge) {
       const q = v.dodge.q,
         ahead = dx * (q.x - car.pos.x) + dz * (q.z - car.pos.z)
       if (ahead < -6.5 - mine || (v.dodge.left -= dt) < 0) v.dodge = null
       else side = v.dodge.side
     }
+    // As far as those who stand at the kerb leave room.
+    if (!v.arc && v.parked.length) side = berth(body, v.parked, v.along, lane, side)
     // Into the lane for the turn, when nobody is beside.
     // Also past a car or a bus that keeps standing in this one.
     const past = v.still > 2.5 && remaining > (v.still > 8 ? 13 : 30) && !v.bus && (cause === 'lead' || cause === 'parked')
@@ -951,20 +981,21 @@ export function localTraffic(fleet, crossers = []) {
       return true
     }
     // Whatever the rules above allow: nobody drives into the body of another car.
-    const touches = (o) => {
-      if (!o.edge) return false
-      outline(theirs, o.car)
-      const deep = overlapOf(mineNext, theirs)
-      return deep > 0 && deep > overlapOf(mineNow, theirs) + 0.0005
+    const closer = (q) => {
+      const deep = overlapOf(mineNext, q)
+      return deep > 0 && deep > overlapOf(mineNow, q) + 0.0005
     }
+    const touches = (o) => o.edge && closer(outline(theirs, o.car))
+    const inTheWay = () => v.others.find(touches) ?? (standing.some(closer) ? stone : undefined)
     if (rolling > 0) {
       outline(mineNow, car)
       outline(mineNext, car, next, car.group.rotation.y + yaw)
-      let body = v.others.find(touches)
+      stones(v, active)
+      let body = inTheWay()
       // The tail of a long one would swing into somebody: first straight on, then turn.
       if (body && yaw) {
         outline(mineNext, car, next)
-        if (!v.others.some(touches)) {
+        if (!inTheWay()) {
           yaw = 0
           body = null
         }
@@ -976,7 +1007,7 @@ export function localTraffic(fleet, crossers = []) {
         next.x = car.pos.x + mineNow.ux * ds
         next.z = car.pos.z + mineNow.uz * ds
         outline(mineNext, car, next)
-        if (v.others.some(touches)) {
+        if (inTheWay()) {
           next.x = x
           next.z = z
         } else {
@@ -985,10 +1016,14 @@ export function localTraffic(fleet, crossers = []) {
           v.lat = ((next.z - a.z) * v.edge.nx - (next.x - a.x) * v.edge.nz) * v.dir
         }
       }
-      if (body) {
+      if (body === stone) v.stuck = (v.stuck ?? 0) + dt
+      else if (body) {
         v.touch = body
         body.touch ??= v
-      } else if (rolling > 0.3) v.touch = null
+      } else if (rolling > 0.3) {
+        v.touch = null
+        v.stuck = 0
+      }
       const hit =
         !!body ||
         near.some((c) => clash(c.pos, c.pos !== v.dodge?.q)) ||
@@ -1034,14 +1069,24 @@ export function localTraffic(fleet, crossers = []) {
         v.asked = null
       }
     }
+    // Too close to a parked car to get past it: back a little and out in a wider curve.
+    if (v.stuck > 1.4 && !v.back && !v.barred && !v.bus) {
+      v.tries = min(3, (v.tries ?? 0) + 1)
+      v.back = v.whole = 1.2 + 1.2 * v.tries
+      v.asked = null
+      v.stuck = 0
+    }
     if (v.rolling > 0.3 || cause === 'light' || cause === 'stop' || cause === 'player') v.still = 0
     else v.still = (v.still ?? 0) + dt
     if (v.still > (cause === 'walker' ? 6 : 3) && (cause === 'parked' || (cause === 'walker' && v.block === p)) && !v.dodge && !v.arc) {
       const q = v.block,
         a = v.dir === 1 ? v.edge.a : v.edge.b,
         at = ((q.z - a.z) * v.edge.nx - (q.x - a.x) * v.edge.nz) * v.dir,
-        half = v.edge.street.w / 2 - 1.1
-      const ways = [at - 2.7, at + 2.7].filter((d) => abs(d) < half || (d < 0 && d > -half))
+        half = v.edge.street.w / 2 - 1.1,
+        far = (q.x - car.pos.x) * dx + (q.z - car.pos.z) * dz
+      // Not where cars are parked, neither here nor beside what is in the way.
+      const free = (d) => abs(berth({ ...body, wide: car.wide }, v.parked, v.along, v.lat, d, max(0, far) + 5) - d) < 0.05
+      const ways = [at - 2.7, at + 2.7].filter((d) => abs(d) < half && free(d))
       if (ways.length) v.dodge = { q, side: ways.sort((a, b) => abs(a - v.lat) - abs(b - v.lat))[0], left: 9 }
       v.still = 0
     }

@@ -227,6 +227,31 @@ export function overlapOf(a, b) {
   return least
 }
 
+// How far to the side a car may go on its street without touching those who stand
+// there. "standing" are bodies as in overlapOf, "at" is where it is and "lane" where its
+// lane runs, both in metres to the right of the middle of the edge.
+export function berth({ edge, dir, wide = 1.8, long = 4.6 }, standing, at, lane, side, ahead = 9) {
+  const a = dir === 1 ? edge.a : edge.b,
+    nx = edge.nx * dir,
+    nz = edge.nz * dir
+  let least = -Infinity,
+    most = Infinity
+  for (const o of standing) {
+    const x = o.x - a.x,
+      z = o.z - a.z,
+      along = x * nx + z * nz - at,
+      across = z * nx - x * nz,
+      skew = Math.abs(o.ux * nz - o.uz * nx),
+      half = (o.long * Math.sqrt(1 - Math.min(1, skew * skew)) + o.wide * skew) / 2
+    if (along + half < -long / 2 || along - half > long / 2 + ahead) continue
+    const room = (o.wide * Math.sqrt(1 - Math.min(1, skew * skew)) + o.long * skew + wide) / 2 + 0.14
+    if (across > lane) most = Math.min(most, across - room)
+    else least = Math.max(least, across + room)
+  }
+  // Never out of its own lane for somebody at the kerb: the lanes were laid beside them.
+  return Math.max(Math.min(least, lane), Math.min(Math.max(most, lane), side))
+}
+
 // Buses are longer than the car the numbers here were made for.
 const longer = (v) => Math.max(0, ((v.long ?? 4.6) - 4.6) / 2)
 

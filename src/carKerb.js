@@ -232,6 +232,8 @@ export function kerbPlan(net, garage = []) {
   }
   return {
     spots: (edge) => plan(edge).spots,
+    // Places whose car was pushed away or driven off. carPark.js keeps the list.
+    empty: new Set(),
     busStops,
     // Did a single lane move over for the parked cars?
     shifted: (edge, dir) => !!plan(edge).moved[dir],
