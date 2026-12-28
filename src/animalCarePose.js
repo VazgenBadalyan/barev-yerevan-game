@@ -3,7 +3,8 @@
 // figure of hero.js after that one has done its walking, so it only runs while he cares
 // for an animal.
 import * as T from 'three'
-import { clamp, damp } from './engine.js'
+// From three and not from engine.js: the test runs without a browser.
+const { clamp, damp } = T.MathUtils
 
 const { sin, cos, sqrt, max, min, atan2, asin, PI, hypot } = Math
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -76,14 +77,18 @@ export function carePose(player) {
     stand(named['Hand' + s], q.setFromRotationMatrix(basis).multiply(sign > 0 ? twistLeft : twistRight).clone(), w)
   }
   const state = { weight: 0, deep: 0, lean: 0.5 }
+  // His walk moves the figure as a whole and never puts the hips back.
+  const { y: hipsHigh, z: hipsBack } = named.Hips.position
   return {
     state,
+    rest: () => named.Hips.position.setY(hipsHigh).setZ(hipsBack),
     // weight: 0 stands, 1 kneels. deep: 0 upright on the knee, 1 low on the heel.
     // lean: how far the back is bent. face: where he looks. smile: 0 to 1.
     apply({ weight, deep = 0.3, lean = 0.5, onKnee, right, face, smile = 0, dt = 0.016 }) {
       state.deep = damp(state.deep, deep, 4, dt)
       state.lean = damp(state.lean, lean, 4, dt)
       const w = smooth(weight), yaw = group.rotation.y, s = sin(yaw), c = cos(yaw)
+      this.rest()
       if (w <= 0.001) return
       group.updateWorldMatrix(true, false)
       player.obj.updateWorldMatrix(false, false)

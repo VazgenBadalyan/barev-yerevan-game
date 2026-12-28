@@ -137,3 +137,27 @@ test('the bronze is there, and light enough for a phone', () => {
   // The careful one is only for big screens.
   assert.ok(near > 4e5 && near < 8e5, String(near))
 })
+
+test('after kneeling he stands as high as before', async () => {
+  const T = await import('three'), { carePose } = await import('../src/animalCarePose.js')
+  const group = new T.Group(), root = new T.Group(), named = {}, bones = []
+  group.add(root)
+  // The joints of hero.js, each from the one it hangs on.
+  const joint = (name, on, x, y, z) => {
+    const b = (named[name] = new T.Bone())
+    b.position.set(x, y, z)
+    ;(on ? named[on] : root).add(b)
+    bones.push(b)
+  }
+  joint('Hips', null, 0, -0.067, -0.038); joint('Spine', 'Hips', 0, 0.144, 0.01); joint('Chest', 'Spine', 0, 0.233, 0); joint('Head', 'Chest', 0, 0.28, 0)
+  for (const [k, s] of [['_L', 1], ['_R', -1]]) {
+    joint('UpperArm' + k, 'Chest', s * 0.2, 0.16, 0); joint('LowerArm' + k, 'UpperArm' + k, s * 0.06, -0.29, -0.02); joint('Hand' + k, 'LowerArm' + k, s * 0.02, -0.25, 0.04)
+    joint('UpperLeg' + k, 'Hips', s * 0.1, -0.01, 0); joint('LowerLeg' + k, 'UpperLeg' + k, s * 0.015, -0.4, 0.01); joint('Foot' + k, 'LowerLeg' + k, 0, -0.37, -0.025)
+  }
+  root.position.y = 0.95
+  const pose = carePose({ named, bones, group, obj: root, expression: new T.Vector4() }), before = named.Hips.position.toArray()
+  pose.apply({ weight: 1 })
+  assert.ok(named.Hips.position.y < before[1] - 0.3, 'he kneels')
+  pose.rest()
+  assert.deepEqual(named.Hips.position.toArray(), before)
+})

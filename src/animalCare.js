@@ -295,6 +295,7 @@ export function animalCare({ animals, player, camera, pos: p, blocked, walls }) 
     // After his own pose of this picture is there.
     pose(dt, lens = null, yaw = 0) {
       if (weight <= 0 && !task) {
+        pose.rest()
         if (view > 0 || care.show) look(dt, lens, yaw)
         return
       }
