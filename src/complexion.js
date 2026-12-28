@@ -192,7 +192,7 @@ if(rest.y>.49 || warm>.03 || (style==5. && rest.y>.38)) {
   coverage*=1.-smoothstep(reach-.083,reach+.014,su);
   v=savedV;
   vec2 uv=vec2(px,1.-clamp(py,.204,.969));
-  vec3 features=texture2D(portraits,(tile.xy+uv)*.25).rgb;
+  vec3 features=texture2D(portraits,(uv*313.5+vec2(0.,.5))/314.).rgb;
   features*=vec3(.93,.94,.96);
   // Colour-match the skin in the unlit albedo before it reaches the sides.
   // The edge of the cheek previously had the studio portrait's baked shadow
@@ -247,6 +247,8 @@ if(rest.y>.49 || warm>.03 || (style==5. && rest.y>.38)) {
   float hairZone=max(smoothstep(.04,.076,v),max(smoothstep(.67,.93,cheek),1.-smoothstep(-.145,-.07,z)));
   hair=hairZone*(1.-smoothstep(.064,.175,max(natural.r,natural.g)))*head*(1.-middle);
   hair*=smoothstep(-.147,-.091,v);
+  // The scan has a bright spot on the crown. All of it is hair up there.
+  if(style==10.)hair=max(hair,smoothstep(0.,.016,rest.y-.868+.033*smoothstep(.025,.105,-rest.z))*(1.-middle));
   if(style==4.)hair=max(hair,hairZone*(1.-warm)*smoothstep(-.012,.06,v));
   if(style==5.||style==8.){
     float auburn=1.-smoothstep(.34,.56,natural.g/max(natural.r,.01));
@@ -329,7 +331,7 @@ export function complexionMaterial(source, n, id, color, expression, nose, outfi
       face: { value: new T.Vector4(...shape[n]) },
       landmarks: { value: new T.Vector4(...lines[id]).multiplyScalar(1 / 275) },
       dye: { value: new T.Color(color) },
-      portraits: { value: textures.yerevantsis },
+      portraits: { value: textures['aram-face'] },
       complexion: { value: new T.Color(tones[id]) },
       style: { value: n },
       studio:m.userData.studio,

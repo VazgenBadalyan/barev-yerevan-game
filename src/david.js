@@ -1,7 +1,7 @@
 import { forecourt } from './cathedralPlan.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PI, TAU, mesh, std, orb, box, cyl, solid } from './engine.js'
+import { PI, mesh, std, orb, box, cyl, solid } from './engine.js'
 import { streets } from './streets.js'
 import { frame } from './sites.js'
 import { centralPool } from './stationPlan.js'
@@ -266,66 +266,6 @@ export function stationFountain(build) {
     }
     drops.needsUpdate = true
   }
-}
-
-// Ground detail lives in the street tile texture, below crossings and lanes.
-export function stationPaving(c) {
-  c.save()
-  c.translate(centralPool.x, centralPool.z)
-  c.rotate(0.031)
-  c.fillStyle = '#b3aaa1'
-  c.fillRect(-77, -64, 54, 125)
-  c.fillStyle = '#c5b8ac'
-  c.fillRect(-76, -64, 17, 125)
-  c.fillRect(-26, -37, 83, 78)
-  c.fillStyle = '#a09287'
-  for (let k = -12; k <= 10; k++) {
-    c.fillRect(-76, 5.47 * k, 16, 0.17)
-    c.fillRect(-62, 5.47 * k, 0.151, 5.47)
-  }
-  for (let k = -6; k <= 6; k++) {
-    c.fillStyle = '#706860'
-    c.fillRect(-59, 5.87 * k, 33, 0.091)
-    c.fillStyle = '#eee2cc'
-    for (let x = -59; x <= -32; x += 9) c.fillRect(x, 5.87 * k, 4.9, 0.151)
-  }
-  for (let i = -8; i < 10; i++) {
-    c.fillStyle = '#b1a395'
-    c.fillRect(-26, i * 4.3, 78, 0.129)
-    c.fillRect(i * 4.3, -36, 0.128, 72)
-  }
-  for (const [r, colour] of [
-    [23.58, '#90837a'],
-    [23.04, '#e7d7bb'],
-    [22.82, '#978373'],
-    [21.66, '#c2b5a4'],
-    [18.01, '#ac917a'],
-    [17.63, '#746558'],
-    [17.36, '#cfc1ac'],
-    [14.57, '#938272'],
-    [13.93, '#b9aba1'],
-  ]) {
-    c.beginPath()
-    c.arc(0, 0, r, 0, TAU)
-    c.fillStyle = colour
-    c.fill()
-  }
-  for (let j = 0; j < 64; j++) {
-    c.fillStyle = '#a28e7b'
-    c.fillRect(14, -0.052, 7.66, 0.105)
-    if (j % 2 === 0) {
-      c.save()
-      c.translate(19.872, 0)
-      c.rotate(PI / 4)
-      c.fillStyle = '#aa8570'
-      c.fillRect(-0.81, -0.81, 1.62, 1.62)
-      c.fillStyle = '#d2c3af'
-      c.fillRect(-0.53, -0.53, 1.06, 1.06)
-      c.restore()
-    }
-    c.rotate(TAU / 64)
-  }
-  c.restore()
 }
 
 function streetFurniture() {

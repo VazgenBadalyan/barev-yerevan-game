@@ -4,7 +4,7 @@
 // time per replacement, i.e. an upper bound on a main-thread stall.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
 import { squareFiles, nearBounds } from '../src/citySquares.js'
@@ -49,6 +49,7 @@ function fileData(file){
   return JSON.parse(bytes)
 }
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
+shared.land=gunzipSync(readFileSync(resolve(root,'land.bin')))
 const used=new Set(),asked=new Set(),results=[]
 let previous,live,central,bytes=0
 function build(row,active,files=squareFiles(index,active),centre=nearCentre(row.x,row.z)) {

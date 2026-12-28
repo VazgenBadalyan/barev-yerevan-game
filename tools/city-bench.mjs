@@ -10,7 +10,13 @@ export async function measureCity(page, options) {
   const errors = []
   try {
     const game = await context.newPage()
-    game.on('pageerror', e => errors.push(e.message.slice(0,200)))
+    const problem = msg => {
+      if (errors.length < 20 && !errors.includes(msg)) errors.push(msg)
+    }
+    game.on('pageerror', e => problem((e.stack ?? e.message).slice(0,600)))
+    game.on('console', msg => {
+      if (msg.type() === 'error' && /Living street|THREE.WebGLProgram/.test(msg.text())) problem(msg.text().slice(0,500))
+    })
     game.on('response', r => {
       if (r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname])
     })
@@ -70,7 +76,7 @@ export async function measureCity(page, options) {
         if(o.geometry && !seen.has(o.geometry)){
           seen.add(o.geometry)
           attribute(o.geometry.index)
-          Object.values(o.geometry.attributes).forEach(attribute)
+          Object.values(o.geometry.attributes ?? {}).forEach(attribute)
         }
         attribute(o.instanceMatrix)
         attribute(o.instanceColor)

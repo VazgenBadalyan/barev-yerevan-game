@@ -353,7 +353,8 @@ export function prospectFront(q, w, h, stores, tools) {
           block([0x996958, 0x877b6f, 0xd4b698][s % 3], x, y + 0.52, depth + 0.052, bay * 0.86, 0.764, 0.091)
           if (s % 2) boxOfFlowers(x, y + 0.912, depth + 0.199)
           for (const k of sides)
-            block(iron, x + k * bay * 0.307, y - 0.159, depth * 0.289, 0.128, 0.33, depth * 0.63)
+            // Consoles of the same stone. In black they were seen as bars floating in the shade.
+            block(trim, x + k * bay * 0.307, y - 0.139, depth * 0.27, 0.168, 0.29, depth * 0.56)
         }
         continue
       }

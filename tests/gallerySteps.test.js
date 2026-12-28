@@ -4,12 +4,17 @@ import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork } from '../src/streets.js'
 import { cityPoint } from '../src/republicPlan.js'
 import { ground, tyreSurface } from '../src/terrain.js'
+import { museum } from '../src/sightcentreMuseum.js'
+import { piers, treads } from '../src/gallerySteps.js'
+import { steps } from '../src/sightcentreSteps.js'
 
 const map = makeNetwork(data)
 // Sample the facade from the left arches to the right ones.
 const c = Math.cos(-0.044), s = Math.sin(-0.044)
 const at = (x, z) => cityPoint(7.5 + c * x - s * z, -142 + s * x + c * z)
-const lanes = [-36, -29, -22, -15, -9, 0, 9, 15, 22, 29, 36]
+// Through the arches, and before the piers between them.
+const lanes = [-36, -29, -22, -15, -9, 0, 9, 15, 22, 29, 36],
+  arches = museum.arches.map((q) => q.x)
 
 test('a car meets the gallery steps before its bumper crosses the first riser', () => {
   for (const x of lanes) {
@@ -44,8 +49,16 @@ test('people can climb eight treads to the gallery and stop at the entrance', ()
       assert.equal(map.contact(p.x, p.z, 0.298, height), null)
       assert.equal(map.solid(p.x, p.z, height), false)
     }
-    const door = at(x, 1.45)
-    assert.ok(map.contact(door.x, door.z, 0.298, 1.184) || map.solid(door.x, door.z, 1.184))
+  }
+  for (const x of arches) {
+    // Under the arch into the walk, and no further than the wall behind it.
+    for (const z of [2.1, 1.5, 0.9, 0.3]) {
+      const p = at(x, z)
+      assert.ok(Math.abs(ground(p.x, p.z) - 1.184) < 1e-9)
+      assert.ok(!map.solid(p.x, p.z, 1.184) && !map.contact(p.x, p.z, 0.298, 1.184), `${x}, ${z}`)
+    }
+    const wall = at(x, -1)
+    assert.ok(map.solid(wall.x, wall.z, 1.184))
   }
 })
 
@@ -56,15 +69,19 @@ test('each tread ends at its own width, including the flared bottom corners', ()
   assert.equal(ground(top.x, top.z), 0)
 })
 
-test('the gallery columns stop a walker but leave the three main arches open', () => {
-  for (const sign of [-1, 1]) {
-    for (const [x, z] of [[4.78, 2.3], [5.51, 2.52], [11.46, 2.38]]) {
-      const p = at(x * sign, z), height = ground(p.x, p.z)
-      assert.ok(map.solid(p.x, p.z, height) || map.contact(p.x, p.z, 0.298, height))
-    }
-    for (const x of [0, 8.74, 15.21]) {
-      const p = at(x * sign, 2.37)
-      assert.equal(map.contact(p.x, p.z, 0.298, ground(p.x, p.z)), null)
-    }
+test('the piers between the arches stop a walker', () => {
+  assert.equal(piers.length, museum.arches.length + 1)
+  for (const q of piers) {
+    const p = at(q.x, q.z)
+    assert.ok(q.w > 0.8 && map.solid(p.x, p.z, 1.184), `pier at ${q.x}`)
+  }
+})
+
+test('the steps are drawn where people walk', () => {
+  assert.equal(treads.length, steps.count)
+  for (const [j, tread] of treads.entries()) {
+    assert.ok(Math.abs(tread.height - steps.rise * (steps.count - j)) < 1e-9)
+    assert.ok(Math.abs(tread.width - (steps.wide + j * 0.12)) < 1e-9)
+    assert.ok(Math.abs(tread.z - (steps.first + (j + 0.5) * steps.run + 0.05)) < 1e-9)
   }
 })

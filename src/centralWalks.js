@@ -171,7 +171,7 @@ const routes = [
   ],
   [217630848, 3, 2.68, -11.33, 11.74, 1.01, 2, 'Mane', 'That whistle? Grandma’s on the balcony. She’s been calling me in for dinner since I was six.'],
   [412858069, 0, 2.39, 5.98, -6.87, 0.88, 4, 'Gor', 'I told the taxi to meet me by the green gate. He asked which one.'],
-  [32805745, 0, 1.78, -19.59, 15.18, 1.214, 3, 'Ashot', 'The green Lada was right here when I left. My brother must have borrowed it again.'],
+  [32805745, 0, 1.78, -19.59, 15.18, 1.214, 3, 'Ashot', 'My green car was right here when I left. My brother must have borrowed it again.'],
   [821231707, 0, 2.31, -12.8, 10.61, 0.913, 4, 'Hasmik', 'He fixed our radio in 1998. I brought it back today and he remembered the song.'],
   [49734487, 1, 1.48, -5.18, 7.21, 0.972, 2, 'Anahit', 'We used to sit in the front row. Now my daughter wants the balcony.'],
   [32805746, 1, 0.816, 4.824, 26.44, 1.029, 4, 'Vahan', 'I can smell the coffee from my balcony. The bakery’s around the corner.'],

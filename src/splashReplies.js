@@ -26,6 +26,29 @@ const protests = [
   ['mad', 'Դե սպասի՛։', 'I have a wedding tonight!'],
   ['mad', 'Ախր ինչի՞։', 'This was my last dry shirt!'],
 ]
+// In winter it is a snowball.
+const frosty = [
+  ['laugh', 'Վա՜յ, սառն ա։', 'That’s cold!'],
+  ['flick', 'Հիմա իմ հերթն ա։', 'My turn!'],
+  ['nod', 'Շնորհավո՜ր Նոր տարի։', 'Happy New Year!'],
+  ['tease', 'Էլի՜։', 'You missed a spot!'],
+  ['flick', 'Բռնի՜։', 'Catch!'],
+  ['nod', 'Հալա՛լ ա։', 'Good aim!'],
+  ['laugh', 'Գլխարկս ո՞ւր ա։', 'Where did my hat go?'],
+  ['tease', 'Էսքա՞նը։', 'Is that all you’ve got?'],
+  ['flick', 'Դե փախի՜։', 'Better run!'],
+  ['laugh', 'Լրիվ վզիս մեջ։', 'Right down my collar!'],
+  ['nod', 'Վերջապես ձյո՜ւն։', 'Snow in Yerevan, at last!'],
+  ['tease', 'Մի հատ էլ։', 'One more for luck!'],
+  ['laugh', 'Բարե՜վ։', 'Well, hello to you too!'],
+  ['flick', 'Պատրա՞ստ ես։', 'Ready for yours?'],
+  ['nod', 'Ձմեռ Պապի՞կն ա ուղարկել։', 'Did Dzmer Papik send you?'],
+]
+const chills = [
+  ['mad', 'Կանգնի՛։', 'I just warmed up!'],
+  ['mad', 'Է՜յ, դու։', 'This coat is new!'],
+  ['mad', 'Դե սպասի՛։', 'My coffee! Come here!'],
+]
 const greetings = [
   ['nod', 'Բարև, ջան։', 'Good to see you!'],
   ['nod', 'Ո՞նց ես։', 'How’ve you been?'],
@@ -48,9 +71,10 @@ function shuffleBag(entries, random) {
     return { mood, hy, en }
   }
 }
-export function splashReplies(random = Math.random) {
+export function splashReplies(random = Math.random, cold = () => false) {
   const smile = shuffleBag(smiles, random)
   const protest = shuffleBag(protests, random)
+  const snow = shuffleBag(frosty, random), chill = shuffleBag(chills, random)
   let slot = 0, angryAt = -1
   return {
     greet: shuffleBag(greetings, random),
@@ -60,7 +84,8 @@ export function splashReplies(random = Math.random) {
         const gap = angryAt === 9 ? 1 : 0
         angryAt = gap + Math.floor(random() * (10 - gap))
       }
-      const response = slot === angryAt ? protest() : smile()
+      const [angry, happy] = cold() ? [chill, snow] : [protest, smile]
+      const response = slot === angryAt ? angry() : happy()
       slot = (slot + 1) % 10
       return response
     },

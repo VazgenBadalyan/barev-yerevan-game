@@ -40,6 +40,41 @@ function beam(f, color, x, y, u, v, z, w) {
     Math.atan2(v - y, u - x),
   )
 }
+// Stone ribs and lintels around the windows of a wall that is one plain box. The
+// glass lies on the wall, so it sits as deep as the ribs are thick.
+function officeGrid(f, w, n, tint) {
+  const lo = 24,
+    rise = 3.488,
+    deep = 0.17,
+    span = (w - 0.9) / n,
+    wide = 1.68,
+    rib = span - wide
+  const strip = (x, a, b, l) => f.panel(x, a, b, deep, l, tint)
+  for (let i = 0; i <= n; i++) {
+    const x = (i - n / 2) * span,
+      edge = i === 0 || i === n,
+      l = edge ? rib / 2 + 0.45 : rib,
+      u = edge ? x + (i ? 1 : -1) * (0.225 - rib / 4) : x
+    strip(u, lo, 49.5, l)
+    for (const s of sides) {
+      const e = u + (s * l) / 2
+      f.quad([[e, lo, 0], [e, lo, deep], [e, 49.5, deep], [e, 49.5, 0]], undefined, tint, null, 0.8)
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5 - n / 2) * span
+    for (let k = 0; k <= 7; k++) {
+      const a = k ? 24.61 + (k - 1) * rise + 2.135 : lo,
+        b = k < 7 ? 24.61 + k * rise : 49.5
+      strip(x, a, b, wide)
+      if (k) f.quad([[x - wide / 2, a, 0], [x + wide / 2, a, 0], [x + wide / 2, a, deep], [x - wide / 2, a, deep]], 21, 0x8d8475, null, 0.7)
+      if (k < 7) {
+        f.quad([[x - wide / 2, b, deep], [x + wide / 2, b, deep], [x + wide / 2, b, 0], [x - wide / 2, b, 0]], undefined, tint)
+        f.panel(x, b, b + 2.135, 0.03, wide, 0x4d5154, 50)
+      }
+    }
+  }
+}
 // The wrought tree in the central arch branches on both sides of the
 // joint between the old banks. Clip its outer twigs to the round head.
 function kamar(f, t) {
@@ -65,6 +100,9 @@ function kamar(f, t) {
   stoneBox(f, 0, 23.87, -10.33, 46.4, 25.66, 20.21, limestone)
   for (let k = 0; k < 7; k++)
     bays(16, 45, (x, i) => sash(f, x, 24.61 + k * 3.488, 1.68, 2.135, -0.068, limestone, k + i))
+  // The offices behind look over the lower wings on all four sides.
+  officeGrid(f.shift(0, -20.45, Math.PI), 46.4, 16, limestone)
+  for (const s of sides) officeGrid(f.shift(s * 23.21, -10.33, (-s * Math.PI) / 2), 20.21, 7, limestone)
   t.arch(f, 0, 0.02, 12.24, 8.23, 0.479, ivory, blue)
   const top = (x) => 12.24 + Math.sqrt(Math.max(0, 8.23 ** 2 - x * x))
   for (let i = -6; i <= 6; i++) {

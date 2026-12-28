@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { letCityGo } from '../src/cityGone.js'
+import { forgetBodies, summerBody } from '../src/peopleBody.js'
 
 const list = (n = 3) => new T.BufferAttribute(new Float32Array(n * 3), 3)
 const shape = (position = list()) => new T.BufferGeometry().setAttribute('position', position)
@@ -51,4 +52,16 @@ test('A person or a sign that is drawn into its own picture gives that back too'
   const mirror = new T.ShaderMaterial({ uniforms: { view: { value: target.texture } } })
   letCityGo(new T.Scene().add(new T.Mesh(shape(), mirror), sun), [])
   assert.ok(gone.includes('target'))
+})
+test('Somebody who is made after the city is gone gets a whole body', () => {
+  // The shape of a figure as its file brings it: one face for everybody.
+  const file = new T.BufferGeometry()
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['_zone', 4]]) file.setAttribute(name, new T.BufferAttribute(new Float32Array(3 * size), size))
+  file.setIndex([0, 1, 2])
+  const passer = new T.Mesh(summerBody(3, file), new T.MeshBasicMaterial())
+  // People of one kind share their shape, and all of them share the numbers of the file.
+  assert.equal(summerBody(3, file), passer.geometry)
+  letCityGo(new T.Scene().add(passer), [new T.Mesh(file, new T.MeshBasicMaterial())])
+  forgetBodies()
+  assert.equal(summerBody(3, file).attributes.position, file.attributes.position)
 })

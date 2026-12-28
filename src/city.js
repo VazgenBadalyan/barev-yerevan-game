@@ -2,11 +2,10 @@ import { inCentre } from './sites.js'
 import { evening } from './squareShow.js'
 import { venues } from './avenue.js'
 import { sculptures, cat } from './art.js'
-import { lowerGarden } from './cascadeGarden.js'
+import { lawnGreen, lowerGarden } from './cascadeGarden.js'
 import * as T from 'three'
-import { araratView } from './ararat.js'
+import { skyGLSL, skyUniforms } from './air.js'
 import {
-  skyDome,
   textures,
   mat,
   box,
@@ -28,6 +27,7 @@ import {
   decal,
 } from './engine.js'
 import { cascade, flowers, lamp, pool, bench, fountains } from './cascade.js'
+import ridge from './ridge.json'
 
 export const blocks = []
 export const parks = [
@@ -289,18 +289,19 @@ function avenue() {
 }
 export function garden(mapped = false) {
   for (const [z, d] of parks) {
-    box(mat.grass, 0, 0.033, z, 13, 0.085, d)
+    box(mat.grass, 0, 0.033, z, 13, 0.085, d, lawnGreen)
     for (let k of [-1, 1]) {
       box(mat.wall, 6.44 * k, 0.046, z, 0.15, 0.13, d)
       for (let a of [-1, 1])
         flowers(4.37 * k, 0.07, z + a * (d * 0.5 - 4.72), 2.66, 7.23, a === 1 ? 0xe6323c : 0xd9232d)
-      box(mat.brick, k * 16.36, -0.007, z, 3.91, 0.018, d + 4)
+      // On the map of the city the ground has lawns here, see alley in sightcentreReserve.js.
+      if (!mapped) box(mat.brick, k * 16.36, -0.007, z, 3.91, 0.018, d + 4)
       for (let a = -1; a <= 1; a++) {
         if (z === 32 && a < 0) continue
         const b = z + a * (d * 0.5 - 3)
         let x = 15.32 * k
         tree(x, 0, b, rnd(9.5, 13.6), z === 32 ? 0 : 1)
-        box(mat.grass, x, 0.21, b, 2.02, 0.43, 2.85, 0x778c45)
+        box(mat.grass, x, 0.21, b, 2.02, 0.43, 2.85, 0xb4ea88)
         solid(x, b, 1.6, 2.6)
         if (a < 1) bench(13.69 * k, 0, b + 3.38, k)
       }
@@ -308,7 +309,7 @@ export function garden(mapped = false) {
         lamp((z === 32 && a === -1 ? 17.5 : 13.41) * k, 0, z + a * (d * 0.5 - 1.35), -k)
         if (!mapped) cafe(20.72 * k, z + a * (d * 0.5 - 4.7))
       }
-      for (let b of [7.15, 12.45]) box(mat.wall, b * k, -0.004, z, 0.26, 0.016, d + 3, 0xbdab99)
+      for (let b of mapped ? [] : [7.15, 12.45]) box(mat.wall, b * k, -0.004, z, 0.26, 0.016, d + 3, 0xbdab99)
     }
   }
   // Low clipped boxwood edging in the Tamanyan parterre. Leave the
@@ -319,8 +320,8 @@ export function garden(mapped = false) {
         const z = centre + side * (length * 0.5 - 4.72)
         if (mapped) solid(k * 4.44, z, 3.41, 8.01, 0, 0.47).carsOnly = true
         for (const b of [-1, 1]) {
-          box(mat.grass, k * 4.44 + b * 1.55, 0.265, z, 0.31, 0.39, 7.97, 0x48642f)
-          box(mat.grass, k * 4.44, 0.265, z + b * 3.85, 3.24, 0.39, 0.31, 0x4c682f)
+          box(mat.grass, k * 4.44 + b * 1.55, 0.265, z, 0.31, 0.39, 7.97, 0x9ce67a)
+          box(mat.grass, k * 4.44, 0.265, z + b * 3.85, 3.24, 0.39, 0.31, 0xa2ec7e)
           for (const end of [-1, 1])
             box(
               mat.grass,
@@ -330,7 +331,7 @@ export function garden(mapped = false) {
               2.18,
               0.4,
               0.275,
-              0x547039,
+              0xabf286,
               null,
               (b * end * Math.PI) / 4,
             )
@@ -392,23 +393,56 @@ function skyline() {
       box(windowMat, x, h * 0.5, z, 22, h, 17, 0xdab39f, 0, 0, 0, false)
     }
   for (let i = 0; i < 64; i++) tree(rnd(-112, 112), 0, rnd(174, 205), rnd(9, 15), 1)
-  const m = araratView(skyDome, textures.ararat)
+  // An infinitely distant horizon plate behind the 3D city. Only the mountains
+  // of the photo are shown, the sky and the haze at their foot are our own.
+  const m = new T.ShaderMaterial({
+    uniforms: { ...skyUniforms, panorama: { value: textures.ararat }, ridge: { value: ridge.heights }, dusk: evening },
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    vertexShader: `varying vec2 p;varying vec3 way;void main(){
+      p=uv;way=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+      gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);
+      // Behind everything, in front of the sky.
+      gl_Position.z=gl_Position.w*.999999;
+    }`,
+    fragmentShader: `uniform sampler2D panorama;uniform float dusk;uniform float ridge[${ridge.heights.length}];varying vec2 p;varying vec3 way;
+   ${skyGLSL}
+   void main(){
+    // The outline of Little and Great Ararat, traced from the photo by tools/ridge.mjs.
+    float k=clamp((p.x-${ridge.from.toFixed(3)})*${((ridge.heights.length - 1) / (ridge.to - ridge.from)).toFixed(3)},0.,${(ridge.heights.length - 1).toFixed(1)}-.001);
+    float top=mix(ridge[int(k)],ridge[int(k)+1],fract(k));
+    float edge=smoothstep(.30,.42,p.x)*(1.-smoothstep(.93,1.,p.x));
+    float inside=smoothstep(top+.0002,top-.0014,p.y);
+    if(inside*edge<.004||p.y<.5)discard;
+    vec3 sky=skyColor(normalize(vec3(way.x,max(way.y,0.),way.z)));
+    // Below the slopes the photo shows houses. They are not ours, so the slopes go on.
+    // Down there a small, soft version of the photo is enough, a sharp one would leave stripes.
+    float plain=1.-smoothstep(.531,.56,p.y);
+    vec3 rock=pow(textureLod(panorama,vec2(p.x,max(p.y,.545)),7.).rgb,vec3(1./2.2));
+    rock=mix(pow(texture2D(panorama,p).rgb,vec3(1./2.2)),rock,plain);
+    // Snow takes the light of the hour. After sunset the mountain is a dark blue shape.
+    float low=smoothstep(0.,.3,dusk), gone=smoothstep(.3,.72,dusk);
+    // From late afternoon on the haze is golden, and so are the snow and the slopes.
+    float gold=smoothstep(.10,.28,airHaze.r-airHaze.b)*(1.-low);
+    vec3 sunlit=mix(rock*vec3(1.05,1.02,.98),(rock*.82+.18*dot(rock,vec3(.33)))*vec3(1.13,.97,.80),gold);
+    rock=mix(mix(sunlit,rock*vec3(1.1,.84,.70),low),sky*.70,gone);
+    // The slopes reach down to the houses, and the haze of the plain only softens them.
+    float up=way.y/length(way);
+    float foot=mix(.52,1.,smoothstep(.512,.572,p.y))*smoothstep(-.016,.014,up);
+    vec3 color=mix(sky,rock,foot*.93);
+    gl_FragColor=sRGBTransferEOTF(vec4(clamp(color,0.,1.),1.));
+    gl_FragColor.a=inside*edge*(1.-smoothstep(.72,.95,dusk));
+    #include <colorspace_fragment>
+   }`,
+  })
   const mountain = mesh(new T.PlaneGeometry(1550, 1033), m, 0, 0, 0, false)
   mountain.rotation.y = PI
   mountain.renderOrder = -10
+  mountain.frustumCulled = false
   return (camera) => {
-    const aerial = inCentre(camera.position.x) && camera.far > 900
-    const k = camera.far < 900 ? 0.43 : aerial ? 0.768 : 1
-    m.uniforms.heightBlend.value = aerial ? 1 : 0
-    // Whole through the sunset, and gone softly in the last minutes before the night.
-    m.uniforms.fade.value = T.MathUtils.smoothstep(evening.value, 0.33, 0.38)
-    mountain.visible = evening.value < 0.38
-    mountain.scale.setScalar(k)
-    mountain.position.set(
-      camera.position.x - 146 * k,
-      camera.position.y - 13 * k - (aerial ? Math.min(34, camera.position.y * 0.41) : 0),
-      camera.position.z + 877 * k,
-    )
+    mountain.visible = evening.value < 0.95
+    mountain.position.set(camera.position.x - 146, camera.position.y - 13, camera.position.z + 877)
   }
 }
 export function city() {

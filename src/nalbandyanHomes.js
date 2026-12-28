@@ -12,7 +12,7 @@ export const nalbandyanHomes = new Map([
       { 2: 'wwwwww', 5: 'www', 7: 'ww', 13: 'wwwwwww', 14: 'wwwwwwwwdwwwwwwww' },
     ],
   ],
-  [31855158, [0x79655b, 0xa4937c, 0x824035, 'row', { 0: 'wwdwwww', 1: 'wwww', 4: 'wwdww' }]],
+  [31855158, [0x4f4640, 0x6a5f56, 0x824035, 'row', { 0: 'wwdwwww', 1: 'wwww', 4: 'wwdww' }]],
   [492099724, [0xbd9885, 0xe3c3a5, null, 'row', { 1: 'wbw', 3: 'bwwb', 4: 'wwedew', 5: 'bb', 10: 'wdb' }]],
   [412964768, [0xc89075, 0xe0bc97, 0x8e6653, 'row', { 0: 'wabwabw', 2: 'bwwdwwb', 3: 'www' }]],
   [137377158, [0xc59283, 0xe4ba9e, null, 'row', { 1: 'wbbwewwdbbwe', 3: 'wwbebdwbweb' }]],

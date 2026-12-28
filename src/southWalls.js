@@ -1,5 +1,6 @@
 import { arch, sash, rail, glassBalcony, aircon } from './prospectWalls.js'
 import { drawEntries, wallEntries } from './entrances.js'
+import { dressWall } from './frontDress.js'
 
 const iron = 0x373336,
   limestone = 0xdac5a8,
@@ -234,7 +235,10 @@ function endWall(q, f, add, base, step, top, grade, free, sign) {
 
 // Use the compiled per-wall mask on the near mesh. A dash is a shared wall.
 // Tight bays admit flush openings, never a balcony or an air conditioner.
-export function southeastWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function southeastWall(...args) {
+  return dressWall(drawSoutheastWall, args)
+}
+function drawSoutheastWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const { kind, front, floors, id } = q,
     main = k === front,
     plan = q.sides[k]

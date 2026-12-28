@@ -1,4 +1,5 @@
 import { enclosed, condenser } from './livedIn.js'
+import { dress } from './frontDress.js'
 
 // Building names from OSM ways, separate from the existing shop node atlas.
 const signs = [
@@ -270,6 +271,10 @@ export function courtHome(id, p, h) {
 
 // Everything goes into the existing masonry, sign and close trim batches.
 export function courtFront(q, k, f, add, plate, base, top, grade, occupied) {
+  const house = { id: q.id ?? q.seed, front: k === q.front, floors: q.floors, grade }
+  return dress(f, add, house, (list) => drawCourt(q, k, f, list, plate, base, top, grade, occupied))
+}
+function drawCourt(q, k, f, add, plate, base, top, grade, occupied) {
   const reach = +q.edges[k],
     w = f.width,
     primary = k === q.front

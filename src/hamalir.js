@@ -1,12 +1,18 @@
 import * as T from 'three'
-import { box, cyl, orb, mesh, std, PI, mat, label } from './engine.js'
-import { flights, profile } from './westHill.js'
+import { box, cyl, orb, mesh, std, PI, mat, label, paint, tree, vegetation } from './engine.js'
+import { lay, Slabs } from './sighthillsSlabs.js'
+import { stoneMesh } from './sighthillsStone.js'
+import { elevation } from './elevation.js'
+import { flights, hamalir, profile, summitY } from './westHill.js'
 
-const cream = 0xe2d6c2,
-  white = 0xeee3ce,
-  slate = 0x495361,
-  copper = 0xad4f2a,
-  teak = 0x683525,
+// After photographs: white limestone, a dark grey green skin of metal plates,
+// long ramps of rose brown tuff with pale kerbs, and the tuff relief.
+const cream = 0xd2ccc0,
+  white = 0xdcd7cb,
+  slate = 0x566059,
+  copper = 0x84695e,
+  kerb = 0xbdb7ab,
+  teak = 0x6c4a3b,
   metal = 0x353842
 const sides = [-1, 1]
 const clock = { value: 0 }
@@ -34,20 +40,44 @@ function link(a, b, w, h, color, shadow = true) {
   )
 }
 // A continuous double-curved surface with a shared grid for ribs and glazing.
-function shell(point, u, v, tint) {
+let plates
+// Overlapping metal plates, drawn once for all roofs.
+function skin() {
+  plates ??= paint(128, 128, (g) => {
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, 128, 128)
+    for (let j = 0; j < 4; j++)
+      for (let i = -1; i < 4; i++) {
+        const x = i * 32 + (j % 2) * 16,
+          k = ((i + 4) * 7 + j * 5) % 4
+        g.fillStyle = ['#f4f6f5', '#e6eae8', '#fbfbfb', '#dde2e0'][k]
+        g.fillRect(x, j * 32, 32, 32)
+        g.fillStyle = 'rgba(20,26,24,.42)'
+        g.fillRect(x, j * 32 + 29, 32, 3)
+        g.fillRect(x, j * 32, 1.6, 30)
+      }
+  })
+  plates.wrapS = plates.wrapT = T.RepeatWrapping
+  plates.anisotropy = 4
+  return plates
+}
+function shell(point, u, v, tint, cover) {
   const pos = [],
+    uv = [],
     index = []
   for (let j = 0; j <= v; j++)
     for (let i = 0; i <= u; i++) {
       const p = pos.length / 3
       pos.push(...point(i / u, j / v))
+      if (cover) uv.push((i / u) * cover[0], (j / v) * cover[1])
       if (i * j) index.push(p - u - 2, p - u - 1, p, p - u - 2, p, p - 1)
     }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  if (cover) g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setIndex(index)
   g.computeVertexNormals()
-  mesh(g, std(tint, { side: T.DoubleSide, roughness: 0.643 }))
+  mesh(g, std(tint, { side: T.DoubleSide, roughness: 0.7, map: cover ? skin() : null }))
 }
 function ribbon(p, n, w, h, c, shadow = true) {
   let a = p(0)
@@ -67,16 +97,16 @@ function relief(f) {
     const e = f.shift(39.16 * Math.sin(a), z, -a)
     e.box(teak, 0, 10.48, 0, 2.92, 6.916, 0.52)
     for (let j = 0; j < 6; j++)
-      e.box(j % 3 ? 0x99431e : 0x934728, 0, 7.61 + j * 1.15, 0.289, 2.763, 1.126, 0.178)
-    e.box(0xd2905e, 0, 13.98, 0.041, 2.873, 0.149, 0.85)
+      e.box(j % 3 ? 0x815743 : 0x79503e, 0, 7.61 + j * 1.15, 0.289, 2.763, 1.126, 0.178)
+    e.box(0xbfb7a9, 0, 13.98, 0.041, 2.873, 0.149, 0.85)
     for (let k = -1; k <= 1; k++) {
       const x = k * 0.878,
         h = 1.044 + random() * 1.94,
         y = 7.66 + random() * 2.39
-      const tint = [0xb45b33, 0xc27144, 0x9d4e27, 0xad522b][Math.floor(random() * 4)]
+      const tint = [0x93654d, 0x9c6f56, 0x865a45, 0x8d604a][Math.floor(random() * 4)]
       const d = 0.416 + random() * 0.154
       e.box(tint, x, y + h / 2, d, 0.539, h, 0.356, random() * 0.388 - 0.194)
-      e.box(0xc0754f, x, y + h + 0.272, d + 0.063, 0.364, 0.486, 0.437, 0.477)
+      e.box(0x9a6e57, x, y + h + 0.272, d + 0.063, 0.364, 0.486, 0.437, 0.477)
       for (let s of sides) {
         e.box(
           tint,
@@ -102,8 +132,13 @@ function front(f) {
       z = frontEdge(x)
     if (y < 1) continue
     const e = f.shift(x, z, Math.atan(0.01938 * x))
-    e.panel(0, 0, y, 0.001, 2.57, 0x678193, 9 + (j % 3))
-    e.box(0xb89675, 0.875, y / 2, 0.177, 0.081, y, 0.214)
+    // White limestone closes both ends of the front, glass the middle.
+    if (Math.abs(j) > 12) {
+      e.panel(0, 0, y, 0.001, 2.57, 0xc9c4b9, 34)
+      continue
+    }
+    e.panel(0, 0, y, 0.001, 2.57, 0x5c6b70, 51)
+    e.box(0x9b978d, 0.875, y / 2, 0.177, 0.081, y, 0.214)
     for (let level = 2; level < y; level += 2.3) e.box(metal, 0, level, 0.142, 2.566, 0.092, 0.191)
     if (Math.abs(x) < 20) e.box(cream, 0, 20.947, 0.84, 2.19, 2.572, 1.92)
   }
@@ -131,16 +166,16 @@ function front(f) {
       31.42 + 4.36 * Math.sin((v * PI) / 2) - 8.1 * i - 23.26 * i * i,
       71.7 + 36.4 * i * i - v * (71.7 + 66.4 * i * i),
     ]
-    shell(ramp, 32, 26, slate)
+    shell(ramp, 32, 26, slate, [14, 17])
     ribbon((i) => ramp(i, 0), 40, 1.9, 1.35, white)
     for (let i = 1; i <= 79; i++) {
       const u = i / 80
-      ribbon((v) => ramp(u, v), 9, 0.081, 0.12, 0x757b7f, false)
+      ribbon((v) => ramp(u, v), 9, 0.081, 0.12, 0x4b534e, false)
     }
     const ledge = (i, k) => [s * (i * 52.31 + k * 13.94), 34.98 * (1 - i * i) + 1.61, 104.68 * i - k * 7.03]
-    shell(ledge, 36, 6, 0x9d4429)
-    for (let k of [0, 1]) ribbon((i) => ledge(i, k), 40, 1.35, 2.57, 0xb56141)
-    for (let j = 0; j < 9; j++) ribbon((i) => ledge(i, (j + 0.5) / 9), 19, 0.087, 0.14, 0x733327, false)
+    shell(ledge, 36, 6, 0x84695e)
+    for (let k of [0, 1]) ribbon((i) => ledge(i, k), 40, 1.35, 2.57, kerb)
+    for (let j = 0; j < 9; j++) ribbon((i) => ledge(i, (j + 0.5) / 9), 19, 0.087, 0.14, 0x6d564d, false)
     for (let j = -4; j <= 4; j++) {
       const x = s * (43.4 + j * 0.49)
       f.box(cream, x, 4.1, 70.6 + j * 1.22, 2.7, 8.172, 1.57)
@@ -160,8 +195,8 @@ function sideShell(s) {
     const [x, y, z] = wing(u, 0.684)
     return [x - s * 5.5 * (1 - v), y * v, z]
   }
-  shell(wing, 42, 18, 0x817c77)
-  shell(wall, 43, 16, 0x385064)
+  shell(wing, 42, 18, 0x8d938e)
+  shell(wall, 43, 16, 0x454f52)
   ribbon((u) => wing(u, 1), 44, 1.69, 1.71, cream)
   for (let j = 0; j < 42; j++) {
     const u = j / 42
@@ -179,11 +214,11 @@ function steps() {
       for (let j = 0; j < count; j++) {
         const y = top - j * rise,
           z = a + tread * (j + 0.5)
-        box(0xb9ad9b, s * 14.62, y - 0.212, z, 10.25, 0.476, tread + 0.008)
-        box(0xeee0c6, s * 14.62, y - 0.013, z + tread * 0.489, 10.25, 0.071, 0.097, null, 0, 0, 0, false)
+        box(0xa8a298, s * 14.62, y - 0.212, z, 10.25, 0.476, tread + 0.008)
+        box(0xc9c3b7, s * 14.62, y - 0.013, z + tread * 0.489, 10.25, 0.071, 0.097, null, 0, 0, 0, false)
       }
       const next = flights[i + 1]?.a || b + 0.43
-      box(0xc4b8a8, s * 14.62, end - 0.167, (b + next) / 2, 10.25, 0.386, next - b + 0.01)
+      box(0xaea89e, s * 14.62, end - 0.167, (b + next) / 2, 10.25, 0.386, next - b + 0.01)
       for (const x of [9.513, 19.77]) {
         link([s * x, top + 0.29, a], [s * x, end + 0.29, b], 0.444, 0.71, cream)
         box(cream, s * x, end + 0.27, (b + next) / 2, 0.466, 0.651, next - b)
@@ -215,7 +250,7 @@ function cascade() {
       z = (a + b) / 2
     const width = i % 3 ? 14 : 10
     const basin = b - a - 2.23
-    box(0x998574, 0, y - 1.632, z, 18.99, 3.19, b - a + 2.14)
+    box(0x8b867e, 0, y - 1.632, z, 18.99, 3.19, b - a + 2.14)
     mesh(new T.PlaneGeometry(width, basin), water, 0, y, z).rotation.x = -PI / 2
     for (let side of sides) {
       box(cream, side * (width * 0.5 + 0.241), y + 0.057, z, 0.493, 0.277, basin + 0.93)
@@ -223,7 +258,7 @@ function cascade() {
     }
     if (i % 3 === 0) {
       for (let k = -3; k <= 3; k++) {
-        box(0x695d52, k * 2, y + 0.811, z - 5, 1.477, 1.74, 1.6)
+        box(0x67635d, k * 2, y + 0.811, z - 5, 1.477, 1.74, 1.6)
         box(white, k * 2, y + 1.769, z - 4.829, 1.68, 0.207, 2.09)
         box(0x78b6bb, k * 2, y + 0.845, z - 3.76, 0.97, 1.687, 0.07)
       }
@@ -234,7 +269,7 @@ function cascade() {
           orb(0xe8f6f2, j, y + 0.786, z + k, 0.126, 0.138, 0.12)
         }
     }
-    for (let side of sides) if (i % 2) box(0x9c5541, side * 7.77, y + 0.208, z, 1.366, 0.692, 4.36)
+    for (let side of sides) if (i % 2) box(0x8f7265, side * 7.77, y + 0.208, z, 1.366, 0.692, 4.36)
   }
 }
 export function sportsHall(f) {
@@ -242,17 +277,78 @@ export function sportsHall(f) {
   cascade()
   front(f)
   for (let s of sides) sideShell(s)
+  back(f)
+  pavement()
+  park()
+}
+// Behind, a pointed dome of the same plates comes down to the ground. A glass
+// lift climbs its middle, with a row of round windows on both sides.
+const dome = (r, a) => [53 * r * Math.sin(a), 35.2 * (1 - Math.pow(r, 2.4)), -4 - 97 * r * Math.cos(a)]
+function back(f) {
   const rear = f.shift(0, -106, PI)
-  rear.box(cream, 0, 9.64, 0, 91.2, 19.31, 11.38)
-  for (let j = -18; j <= 18; j++) rear.panel(j * 2.391, 0.417, 17.4, 5.77, 2.229, 0x6b7879, 8 + (j % 3))
-  rear.cornice(91.2, 19.12, 12)
-  for (let s of sides) {
-    const run = (i, k) => [s * (i * 52.31 + k * 13.94), 34.98 * (1 - i * i) + 1.61, -104.68 * i + k * 7.03]
+  for (const s of sides) {
+    shell((i, k) => dome(k, s * i * PI * 0.5), 26, 20, slate, [20, 26])
+    for (let i = 1; i < 14; i++) ribbon((v) => dome(0.06 + 0.94 * v, (s * i * PI) / 28), 10, 0.16, 0.2, 0x4d5650, false)
+    // The ramps leave the dome at half its height, as seen from the park.
+    const run = (i, k) => [s * (i * 58 + k * 13.94), 27 * (1 - Math.pow(i, 1.4)) + 1.61, -98 * i + k * 7.03]
     shell(run, 28, 5, copper)
-    for (let k of [0, 1]) ribbon((i) => run(i, k), 32, 1.59, 2.48, copper)
-    shell((i, k) => [s * 46 * i, 35 - 13 * k - 15 * i * i, -101 * k], 24, 24, slate)
-    for (let j = -3; j <= 3; j++) {
-      cyl(0x4f392c, j * 1.791 + s * 34.7, 4.231, -77, 0.578, 8.462)
+    for (let k of [0, 1]) ribbon((i) => run(i, k), 32, 1.59, 2.48, kerb)
+    for (let j = -3; j <= 3; j++) cyl(0x6b6862, j * 1.791 + s * 34.7, 4.231, -77, 0.578, 8.462)
+  }
+  // The lift: a strip of glass on the back of the dome, wider than deep.
+  const strip = (u, v) => {
+    const [, y, z] = dome(0.1 + 0.9 * v, 0)
+    return [(u - 0.5) * 4.4, y + 0.55, z - 0.75]
+  }
+  const glass = strip
+  shell(glass, 1, 18, 0x9fb0ab)
+  for (const x of [0, 0.5, 1]) ribbon((v) => strip(x, v), 14, x === 0.5 ? 0.12 : 0.32, 0.5, x === 0.5 ? 0x4b534e : 0xb9b6ad)
+  for (let j = 1; j < 18; j++) link(strip(0, j / 18), strip(1, j / 18), 0.1, 0.3, 0x4b534e, false)
+  for (let j = -7; j <= 7; j++) {
+    if (Math.abs(j) < 2) continue
+    const [x, y, z] = dome(0.55, j * 0.075)
+    box(0xb9b6ad, x, y + 0.1, z - 0.1, 1.25, 1.05, 0.7, null, 0.5, j * -0.075)
+    box(0x20272a, x, y + 0.14, z - 0.2, 0.9, 0.72, 0.7, null, 0.5, j * -0.075)
+  }
+  // The low building along the foot, with long level bands.
+  rear.box(0x8b887f, 0, 2.6, 0.6, 88, 5.2, 9.4)
+  rear.box(cream, 0, 5.3, 1.2, 91.2, 0.9, 11.4)
+  rear.box(0x7b6156, 0, 3.55, 5.5, 88.3, 0.5, 0.5)
+  for (let j = -18; j <= 18; j++) rear.panel(j * 2.391, 0.35, 3.2, 5.34, 2.229, 0x4d5a5e, 51)
+  rear.box(cream, 0, 3.6, 7.4, 16, 0.4, 4.6)
+  for (const x of [-7, -2.4, 2.4, 7]) rear.box(cream, x, 1.7, 9.2, 0.5, 3.4, 0.5)
+}
+// Garden slabs of many corners in rose, grey blue and ochre, as on the photographs.
+function pavement() {
+  const b = new Slabs(),
+    ring = [],
+    step = PI / 36
+  for (let a = 0.27 * PI; a <= 0.7301 * PI; a += step) ring.push([100.5 * Math.cos(a), 100.5 * Math.sin(a)])
+  const edge = [-44, -33, -22, -11, 0, 11, 22, 33, 44].map((x) => [x, 71.4 + 18.4 * Math.pow(Math.abs(x) / 44, 2)])
+  b.floor([...ring, ...edge], 0.03, lay.crazy, 0x8c8680)
+  stoneMesh(b, 'Square in front of the sports hall', false).userData.range = 420
+}
+// The park behind: a low wall around the empty basin, trees on both sides.
+function park() {
+  const lift = (x, z) => {
+    const p = hamalir.world(x, z)
+    return elevation(p.x, p.z) - summitY
+  }
+  for (const s of sides) {
+    for (let j = 0; j < 7; j++) {
+      const z = -148 - j * 4
+      box(0x85817a, s * 12.4, lift(s * 12.4, z) + 0.1, z, 0.5, 0.66, 4.02)
+    }
+    for (let j = 0; j < 5; j++) {
+      const x = -10 + j * 5,
+        z = -160 + s * 14
+      box(0x85817a, x, lift(x, z) + 0.1, z, 5.02, 0.6, 0.5)
+    }
+    for (let j = 0; j < 4; j++) {
+      const x = s * (26.5 + (j % 2) * 1.5),
+        z = -131 - j * 17
+      tree(x, lift(x, z) - 0.1, z, [9.5, 7.4, 11, 8.2][(j + (s > 0 ? 1 : 0)) % 4], s < 0 && j % 2 === 0 ? 2 : [4, 1, 7][j % 3], j * 1.3, false)
+      vegetation.at(-1).userData.site = hamalir.world(x, z)
     }
   }
 }

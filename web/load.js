@@ -1,5 +1,5 @@
 // Runs inline before fetching the game, including on direct /play links from chat.
-import { isPhone, watchPhoneStart } from '../src/phoneGraphics.js'
+import { watchPhoneStart, whichDevice } from '../src/phoneGraphics.js'
 import { firstFiles } from '../src/firstFiles.js'
 import { dropped, gone, missing, pauses, steady } from '../src/steady.js'
 import { watchOpening } from '../src/counting.js'
@@ -11,7 +11,9 @@ const progress = document.getElementById('progress')
 const again = document.getElementById('again')
 const send = document.getElementById('desktopLink')
 const canvas = document.getElementById('game')
-const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+const device = whichDevice(screen, matchMedia('(pointer: coarse)').matches, navigator)
+const phone = device.phone
+const tablet = device.tablet
 const desktop = 'Open this link on a desktop or laptop to play.'
 
 // Keep the exact destination, including story and message links. Sharing is
@@ -109,8 +111,8 @@ window.cityLoadFailed = (error) => {
   const graphics = error?.type === 'webglcontextlost' || error?.message === 'City canvas unavailable'
   const download = !navigator.onLine || gone(error) || dropped(error)
   let message = 'The city couldn’t open.'
-  if (unavailable) message = phone ? '3D graphics aren’t available on this phone.' : 'This browser has 3D graphics switched off. Turn on graphics acceleration in its settings, or open this page in another browser.'
-  else if (interrupted) message = 'This phone had trouble opening the 3D city.'
+  if (unavailable) message = phone ? `3D graphics aren’t available on this ${tablet ? 'tablet' : 'phone'}.` : 'This browser has 3D graphics switched off. Turn on graphics acceleration in its settings, or open this page in another browser.'
+  else if (interrupted) message = `This ${tablet ? 'tablet' : 'phone'} had trouble opening the 3D city.`
   else if (graphics) message = 'Your browser couldn’t draw the city.'
   else if (download) message = 'The city didn’t finish downloading. Check your connection and try again.'
   progress.textContent = phone ? message + ' ' + desktop : message

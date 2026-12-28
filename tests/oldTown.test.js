@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { makeNetwork, east, south, historic, pins, distance } from '../src/streets.js'
 import { oldTown, streetFace } from '../src/oldTownPlan.js'
 import { civicParking } from '../src/civicPlan.js'
-import { layout, trafficLane, paintLanes } from '../src/roadMarkings.js'
-import { lanterns, kerbs } from '../src/oldStreet.js'
+import { layout, trafficLane } from '../src/roadMarkings.js'
+import { lanterns } from '../src/oldStreet.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const map = makeNetwork(data)
@@ -95,51 +95,18 @@ test('lane metadata stays aligned with the street geometry and traffic stays on 
   assert.ok(Math.abs(trafficLane(s, 1)) < 0.01)
 })
 
-test('arrows use the correct side of a two-way road, including backward turns and parking', () => {
+test('a two-way road keeps its turns on both sides, and room for parking', () => {
   const w = 14,
     marking = layout(w, false, [4, 2, '31', '54', 1, -1])
   assert.equal(marking.min, -5.02)
   assert.equal(marking.max, 7)
-  const pts = [
-    { x: 0, z: 0, links: [] },
-    { x: 50, z: 0, links: [] },
-  ]
-  const offsets = [],
-    angles = []
-  let depth = 0
-  const c = new Proxy(
-    {
-      save() {
-        depth++
-      },
-      restore() {
-        depth--
-      },
-      translate(x, y) {
-        if (x === 15 || x === 35) offsets.push([x, y])
-      },
-      rotate(a) {
-        angles.push(a)
-      },
-    },
-    { get: (target, k) => target[k] || (() => {}) },
-  )
-  paintLanes(c, { pts, marking, w })
-  assert.equal(depth, 0)
-  assert.equal(offsets.length, 4)
-  assert.ok(offsets[0][1] > 0 && offsets[1][1] > offsets[0][1])
-  assert.ok(offsets[2][1] < 0 && offsets[3][1] < offsets[2][1])
-  assert.equal(angles.filter((a) => a === Math.PI).length, 2)
+  assert.deepEqual([marking.forward, marking.backward], ['31', '54'])
   assert.equal(layout(9, true, [3, 3, '14', '', 0, 0]).forward, '')
 })
 
-test('curb stones leave the crossing open and lantern geometry is finite', () => {
+test('lantern geometry is finite', () => {
   const boxes = []
-  const start = { x: east, z: south, links: [] },
-    end = { ...start, x: east + 42 }
-  kerbs(boxes, { w: 10 }, start, end, 1, 0, 42, () => true, [{ x: east + 21, z: south }])
-  assert.ok(boxes.length > 12)
-  assert.ok(boxes.every((b) => Math.abs(b[0] - east - 21) > 2))
   lanterns(boxes, east, south, 0.82)
+  assert.ok(boxes.length > 12)
   assert.ok(boxes.every((b) => b.every(Number.isFinite)))
 })

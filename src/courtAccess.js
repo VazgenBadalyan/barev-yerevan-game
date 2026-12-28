@@ -2,6 +2,7 @@
 // the pavement, the destination in the court and the view on the same ring.
 import paths from './courtPaths.json' with { type: 'json' }
 import { elevation } from './elevation.js'
+import { wayAround } from './wayAround.js'
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export function courtVisit(b, key, east, south) {
   const record = paths[key]
@@ -70,20 +71,25 @@ export function courtGuide() {
     hold = false,
     best = Infinity,
     idle = 0,
-    finish = 0
+    finish = 0,
+    // Points around something that stands in the way.
+    aside = null,
+    asides = 0,
+    held = null
   function reset() {
     dest = null
     index = 1
     arrived = false
     hold = false
     best = Infinity
-    idle = finish = 0
+    idle = finish = asides = 0
+    aside = held = null
   }
   function start(route) {
     reset()
     dest = route
   }
-  function update(dt, p, route, forward, cancel, speed) {
+  function update(dt, p, route, forward, cancel, speed, free) {
     if (!dest) return null
     if (cancel || (!arrived && route !== dest) || (arrived && route && route !== dest)) {
       reset()
@@ -108,9 +114,20 @@ export function courtGuide() {
       next = dest.walk[++index]
       d = dist(p, next)
       best = Infinity
-      idle = 0
+      idle = asides = 0
     }
-    if (d < 0.185 && index === dest.walk.length - 1) {
+    if (aside) {
+      while (aside.length && dist(p, aside[0]) < 0.2) {
+        aside.shift()
+        best = Infinity
+        idle = 0
+      }
+      if (aside.length) {
+        next = aside[0]
+        d = dist(p, next)
+      } else aside = null
+    }
+    if (!aside && d < 0.185 && index === dest.walk.length - 1) {
       arrived = true
       hold = true
       return { angle: dest.yaw, pitch: dest.pitch, speed: 0, settled: true }
@@ -118,7 +135,24 @@ export function courtGuide() {
     if (d < best - 0.019) {
       best = d
       idle = 0
-    } else if ((idle += dt) > (dest.tour ? 4 : 1.14)) {
+    } else if ((idle += dt) > 0.5 && free && (asides < 5 || dist(p, held) > 3)) {
+      // Held by a bench, a kiosk or a parked car: around it.
+      asides = held && dist(p, held) < 3 ? asides + 1 : 1
+      held = { x: p.x, z: p.z }
+      // It stands on the corner of the walk itself: go on to the next one, or be there.
+      const goal = dest.walk[index]
+      if (dist(p, goal) < 1.8 && !free(goal.x, goal.z)) {
+        if (index === dest.walk.length - 1) {
+          arrived = hold = true
+          return { angle: dest.yaw, pitch: dest.pitch, speed: 0, settled: true }
+        }
+        index++
+      }
+      aside = wayAround(p, dest.walk[index], free)
+      best = Infinity
+      idle = 0
+      if (aside) return update(0, p, route, forward, cancel, speed, free)
+    } else if (idle > (dest.tour ? 4 : 1.14)) {
       reset()
       return null
     }

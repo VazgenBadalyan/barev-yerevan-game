@@ -11,14 +11,14 @@ const fronts = new Map([
 ])
 const peach = 0xfbc499,
   rail = 0xc28969,
-  rose = 0xc08c80,
+  slate = 0x9a8f87,
   dark = 0x885f51,
   brick = 0xbb826c
-function tenement(f, x, top, r, trim, tall = false) {
+function tenement(f, x, top, r, trim, tall = false, inner = 0x9e5842) {
   // Two stacked balconies within one high round-headed opening.
   const base = 4.196,
     spring = tall ? top - 2.441 : top - 5.026
-  opening(f, x, base, spring, r, r * 0.88, 0.571, 0.251, trim, 0.482, 0x9e5842)
+  opening(f, x, base, spring, r, r * 0.88, 0.571, 0.251, trim, 0.482, inner)
   for (const s of sides) {
     const a = x + s * (r + 0.183)
     ledge(f, a, (base + spring) / 2, 0.647, 0.33, spring - base, 0.612, trim, 1)
@@ -118,18 +118,23 @@ function arcade(f, w, h, mode, stores) {
 }
 function roseWing(f, w, h, mode, stores) {
   const large = mode === 'aldo',
-    main = mode === 'tavern'
-  const wall = large ? rose : 0xc19380
+    main = mode === 'tavern',
+    // No. 7 is of dark grey-brown tuff, see "Amiryan street winter2.jpg" by Jaap
+    // Stronks on Wikimedia Commons, CC BY-SA 2.0. No. 5 beside it is warm brown.
+    seven = large || mode === 'lane' || mode === 'chamfer'
+  const wall = seven ? slate : 0xc19380,
+    trim = seven ? 0xa3968d : brick,
+    inner = seven ? 0x7d675a : undefined
   f.panel(0, 3.764, h, 0.03, w, wall, 1)
-  firstFloor(f, w, Math.round(w / 3.77), stores, !large, dark)
-  crown(f, 0, h, w, brick)
+  firstFloor(f, w, Math.round(w / 3.77), stores, !large, seven ? 0x7f756e : dark)
+  crown(f, 0, h, w, trim)
   if (!large && !main) {
-    if (w < 4.95) tenement(f, 0, h, 1.109, brick, true)
-    else row(Math.round(w / 3.623), w, (x, i) => flats(f, x, i, brick, i % 3 === 1))
+    if (w < 4.95) tenement(f, 0, h, 1.109, trim, true, inner)
+    else row(Math.round(w / 3.623), w, (x, i) => flats(f, x, i, trim, i % 3 === 1))
     return
   }
   const middle = large ? 1.73 : -1.856
-  const shade = large ? 0xdfb09a : 0xb4775b
+  const shade = large ? 0xb5a99f : 0xb4775b
   if (large) {
     const x = -14.19
     for (const s of sides) {
@@ -154,9 +159,9 @@ function roseWing(f, w, h, mode, stores) {
         dark,
       )
     }
-    tenement(f, x, h, 1.183, shade, true)
-    tenement(f, -8.007, h, 1.182, brick, true)
-    for (const u of [-18.249, -11.199, -4.732, 18.132]) flats(f, u, 2, brick)
+    tenement(f, x, h, 1.183, shade, true, inner)
+    tenement(f, -8.007, h, 1.182, trim, true, inner)
+    for (const u of [-18.249, -11.199, -4.732, 18.132]) flats(f, u, 2, trim)
   }
   const n = large ? 9 : 3,
     center = large ? 6.804 : middle
@@ -172,7 +177,7 @@ function roseWing(f, w, h, mode, stores) {
   balustrade(f, center, 10.107, 0.591, n * 1.901, shade, 0.738)
   if (!large)
     for (const x of [-14.21, -10.372, -6.69, 3.127, 7.082, 11.14, 14.71])
-      flats(f, x, Math.round(20 + x), brick, x === 7.082 || x === -10.372)
+      flats(f, x, Math.round(20 + x), trim, x === 7.082 || x === -10.372)
   row(
     large ? 5 : 2,
     n * 1.928,
@@ -180,14 +185,14 @@ function roseWing(f, w, h, mode, stores) {
       for (const y of [4.384, 7.297]) {
         casement(f, x, y, 1.427, 2.043, 0.156, i + 1)
         if ((i + y) % 3 > 1.38) {
-          ledge(f, x, y - 0.142, 0.848, 2.314, 0.234, 0.82, brick)
+          ledge(f, x, y - 0.142, 0.848, 2.314, 0.234, 0.82, trim)
           balustrade(f, x, y, 0.773, 2.134, shade, 0.711)
         }
       }
     },
     center,
   )
-  if (large) flats(f, 15.842, 4, brick)
+  if (large) flats(f, 15.842, 4, trim)
 }
 function office(f, w, h, mode, stores) {
   if (mode === 'schoolSide') {

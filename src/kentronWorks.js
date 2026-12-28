@@ -1,9 +1,10 @@
-import { ShapeUtils, Vector2 } from 'three'
+import { LOD, ShapeUtils, Vector2 } from 'three'
 import { elevation } from './elevation.js'
 import { Stone, masonry } from './stonework.js'
-import { orb, label, mat } from './engine.js'
+import { orb, label, mat, scene } from './engine.js'
 import { clubHouse } from './parajanov.js'
-import { projects } from './kentronWorksPlan.js'
+import { khanjyanTower } from './khanjyanTower.js'
+import { khanjyan, projects } from './kentronWorksPlan.js'
 
 const steel = 0x373737,
   gold = 0xad884a
@@ -208,4 +209,25 @@ export function buildKentronWorks() {
     else tower(b, q)
     b.finish('Kentron · ' + q.id)
   }
+  khanjyanHouse(material)
+}
+// The tower at Khanjyan 9/3 shows over the roofs from far away. Past 170 m the
+// joints, thin frames and doors are under a pixel, so a plain model takes over.
+function khanjyanHouse(material) {
+  const { x, z } = khanjyan.site.origin
+  const lod = new LOD()
+  lod.name = 'Kentron · ' + khanjyan.id
+  lod.position.set(x, 0, z)
+  for (const [fine, distance] of [
+    [true, 0],
+    [false, 170],
+  ]) {
+    const b = new Stone(material, false, 0, world)
+    khanjyanTower(b, khanjyan, fine)
+    const part = b.finish(lod.name + (fine ? '' : ' far'))
+    // The stone shader reads world coordinates from the vertices.
+    part.position.set(-x, 0, -z)
+    lod.addLevel(part, distance, 0.06)
+  }
+  scene.add(lod)
 }

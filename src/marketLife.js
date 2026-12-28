@@ -1,5 +1,6 @@
 import { market } from './vernissagePlan.js'
 import { serve } from './marketSales.js'
+import { skating } from './winterPeople.js'
 
 // Local metres. Leave a clear lane down the centre of every aisle.
 export const neighbours = []
@@ -106,6 +107,7 @@ person(6, 'chat', -8.26, -78.43, -1, -0.21)
 person(3, 'walk', -2, -109, 0, 27, 0.83)
 person(2, 'walk', 11.12, -52, -0.05, -66, 1.09)
 const lines = {
+  skate: ['Սահենք։ Let’s skate!'],
   cross: ['Կանցնե՞նք։ Let’s cross while they’re stopped.'],
   chess: ['Շախմատ խաղա՞նք։ You take white.'],
   offer: [
@@ -157,6 +159,7 @@ export function gesture(person, attention = 0) {
   const motion = Math.max(0, Math.sin(t * 1.32)) ** 2
   const look = body.group.userData.talking ? 0 : 1
   if (role === 'walk' || role === 'cross') return
+  if (role === 'skate') return skating(b, t * 1.5 + person.index, Math.min(1, (person.pace || 0) / 1.6), body.canLift)
   b.Head.rotation.x +=
     look * (role === 'browse' || role === 'nardi' ? 0.34 : 0.08) * (0.75 + 0.25 * Math.cos(t * 2))
   b.Chest.rotation.y += 0.092 * Math.sin(t * 1.28)

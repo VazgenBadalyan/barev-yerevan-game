@@ -141,29 +141,35 @@ function school(f, outline, level, { height: h }, { flight, pediment, arch, port
     orb(0x41423a, x, y + v, 12.1 + z, w, a, d)
   solid(0, 12.1, 1.16, 1.16, y, 2.86)
 }
+// Eleven narrow bays of rose stone with brown panels between the windows, after
+// "Baghramyan avenue, Yerevan 12.jpg" (23artashes, CC BY-SA 4.0, 2019).
 function court(f, outline, level, { height: h }, { flight, arch, portal, tricolor }) {
-  const tint = 0xe2c7a8
+  const tint = 0xc4a093,
+    panel = 0x82685f,
+    bay = 1.86
   outline(h, tint, (e, w) => {
     if (!front(e)) wings(e, w, h, tint, 4)
   })
   podium(f, courtSteps, flight, 28.8, basalt)
-  f.panel(0, -3, 5.1, 0.051, 28.85, 0x8a796e, 1)
-  f.box(0xba9c84, 0, 5.33, 0.091, 28.86, 0.231, 0.34)
-  for (let i = -4; i <= 4; i++) {
-    const x = i * 2.337
-    if (Math.abs(i) <= 1) portal(f, x, 1.8, 4.59, 0.961, 0.115, 0x664537, false)
-    else f.window(x, 2.05, 4.19, 1.41, 0.12, i)
-    for (const y of [6.22, 9.93]) f.window(x, y, y + 2.41, 1.61, 0.096, i, false)
-    arch(f, x, 13.86, 17.42, 0.83, 0.097, tint, 0x414859)
-    f.arch(x, 17.87, 0.973, 1.78, 19.16, 2.337, 0.37, 'pass', 0.59)
+  f.panel(0, -3, 1.9, 0.051, 28.85, basalt, 1)
+  for (let i = -5; i <= 5; i++) {
+    const x = i * bay
+    for (const [lo, hi] of [[4.62, 6.02], [8.86, 9.76], [12.56, 13.7]]) f.panel(x, lo, hi, 0.056, bay - 0.4, panel, 1)
+    if (Math.abs(i) <= 1) portal(f, x, 1.8, 4.59, 0.76, 0.115, 0x4d3a31, false)
+    else f.window(x, 2.05, 4.19, 1.2, 0.12, i)
+    for (const y of [6.22, 9.93]) f.window(x, y, y + 2.41, 1.3, 0.096, i, false)
+    arch(f, x, 13.86, 17.66, 0.66, 0.097, tint, 0x59606b)
+    for (const v of [15.3, 17.5]) f.box(0xe6ddd2, x, v, 0.13, 1.3, 0.09, 0.07, 0, false)
+    f.box(0xe6ddd2, x, 15.9, 0.13, 0.08, 4, 0.07, 0, false)
+    f.arch(x, 17.87, 0.75, 1.78, 19.16, bay, 0.37, 'pass', 0.59)
   }
-  for (let j = -4.5; j <= 4.5; j++) {
-    f.pillar(j * 2.337, 0.58, 1.77, 17.74, 0.247, tint)
-    solid(j * 2.337, 0.56, 0.5, 0.52, 1.61, 16.12)
+  for (let j = -5.5; j <= 5.5; j++) {
+    f.box(tint, j * bay, 9.76, 0.3, 0.38, 16, 0.6)
+    solid(j * bay, 0.56, 0.5, 0.52, 1.61, 16.12)
   }
-  f.cornice(29, h - 0.33, 0.86, tint)
-  f.sign(label('ՍԱՀՄԱՆԱԴՐԱԿԱՆ ԴԱՏԱՐԱՆ', '#7b5842', '#fee193', 9), 0, 5.27, 0.658, 5.74, 0.66)
-  tricolor(f, -6.39, 17.25, 1.13, 2.83)
+  f.cornice(29, h - 0.33, 0.86, 0x8d6f62)
+  f.sign(label('ՍԱՀՄԱՆԱԴՐԱԿԱՆ ԴԱՏԱՐԱՆ', '#7b5842', '#fee193', 9), 0, 5.27, 1.0, 5.74, 0.66)
+  tricolor(f, -6.51, 17.25, 1.3, 2.83)
   for (const s of sides) lantern(s * 8.35, 1.98, 0.97)
 }
 function architects(f, outline, level, { height: h }, { arch, pediment, portal, rail }) {

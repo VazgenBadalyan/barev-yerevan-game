@@ -3,8 +3,9 @@ import * as T from 'three'
 import { avenueRetail } from './northRetail.js'
 import { coffeeFace } from './northKiosk.js'
 import { avenueFace } from './northFronts.js'
+import { basaltHouse, basaltWall, graniteHouse, graniteWall } from './avenueStone.js'
 import { avenueCoords, avenuePoint, avenueAngle, northBuildings } from './northPlan.js'
-import { opening, ledge, band, row } from './amiryanStone.js'
+import { opening, ledge, band } from './amiryanStone.js'
 import { Stone, masonry } from './stonework.js'
 import { streets } from './streets.js'
 import { label, PI, flat, paint } from './engine.js'
@@ -404,66 +405,13 @@ function lakeTower(f, h, edge) {
   if (!glazed) f.sign(label('GRIGOLI', '#dbcfb9', '#8e2320', 7), 0, h - 0.21, 0.46, 10.31, 1.52)
   f.box(light, 0, h, 0.1, w + 0.28, 0.41, 0.68)
 }
-// The broad side of Abovyan 1/3 faces the end of the avenue.
-// Above the shops the middle ribbon has three little panes per bay.
-// Four full-height strips turn the corner into the street.
-function crossing(f, h) {
-  const w = f.width
-  const block = 0x999485,
-    rim = 0x928e79,
-    frame = 0x58605b
-  f.panel(0, 0, h, 0.024, w + 0.034, 0xaea895, 1)
-  const wing = -w * 0.415
-  ledge(f, wing, h * 0.484, 0.47, 0.153 * w, h * 0.969, 0.475, block, 1)
-  row(
-    4,
-    0.14 * w,
-    (x) => {
-      glass(f, x, 1.007, 1.622, 9.195, 0.492, 2)
-      for (let j = 0; j < 8; j++) band(f, x, 1.44 + j * 1.132, 0.556, 1.69, 0.064, frame)
-      ledge(f, x - 1.06, 5.731, 0.656, 0.333, 10.226, 0.319, rim, 1)
-    },
-    wing,
-  )
-  const width = w * 0.767,
-    base = w * 0.056
-  row(
-    11,
-    width,
-    (x, i) => {
-      const inner = i < 9
-      const bay = width / 11
-      f.panel(x, 0.138, 3.886, 0.118, bay - 0.459, 0xb6ae98, 12 + ((3 * i + 5) % 8))
-      for (let j = -1; j < 2; j++) {
-        const dx = x + j * bay * 0.266
-        glass(f, dx, 4.479, bay * 0.246, 2.899, 0.149, 2 * i + j)
-        glass(f, dx, 8.054, bay * 0.239, 1.674, 0.138, 3 * i + j)
-      }
-      if (inner) {
-        for (const s of [-1, 1]) ledge(f, x + s * 0.426 * bay, 5.82, 0.367, 0.145, 3.273, 0.299, rim, 1)
-        ledge(f, x, 7.431, 0.42, bay * 0.916, 0.208, 0.353, rim, 1)
-      }
-      glass(f, x, 10.863, bay * 0.815, 2.36, 0.181, i)
-      ledge(f, x - bay * 0.481, 11.979, 0.503, 0.42, 3.217, 0.516, block, 1)
-      if (i !== 5 && i !== 8) {
-        const g = f.shift(x, 0)
-        g.box(i % 3 ? 0x343231 : 0x826641, 0, 3.217, 0.821, bay - 0.201, 0.196, 1.57)
-        g.panel(0, 2.99, 3.277, 1.61, bay - 0.196, 0x292c28, 21)
-      }
-    },
-    base,
-  )
-  for (const y of [3.977, 7.677, 10.236, h - 0.171]) ledge(f, 0, y, 0.644, w + 0.016, 0.264, 0.649, rim, 1)
-  row(72, w - 0.414, (x) => band(f, x, 10.023, 0.54, 0.233, 0.23, 0xd1b896))
-}
 function abovyanShops(f, h, id) {
   const w = f.width
-  const hotel = id === 168367654,
-    old = id === 532583284
-  const count = Math.max(1, Math.round(w / (old ? 4.36 : 4.01)))
-  const base = old ? 4.82 : hotel ? 5.45 : 4.26
+  const hotel = id === 168367654
+  const count = Math.max(1, Math.round(w / 4.01))
+  const base = hotel ? 5.45 : 4.26
   const width = w / count
-  const wall = hotel ? 0xe6c6b4 : old ? 0xa59990 : 0xb6a08e
+  const wall = hotel ? 0xe6c6b4 : 0xb6a08e
   f.panel(0, 0, h, 0, w + 0.05, wall, 1)
   for (let j = 0; j < count; j++) {
     const g = f.shift(width * (j + 0.5 - count * 0.5), 0)
@@ -538,12 +486,12 @@ function abovyanShops(f, h, id) {
       }
       continue
     }
-    const rows = hotel ? 7 : old ? 3 : 1,
+    const rows = hotel ? 7 : 1,
       step = (h - base - 0.44) / rows
     for (let row = 0; row < rows; row++) {
       const y = base + step * row,
         W = width * (hotel ? 0.63 : 0.595)
-      g.panel(0, y + 0.35, y + step - 0.24, 0.08, W + 0.28, old ? 0x8b8985 : 0xbf9a89, 1)
+      g.panel(0, y + 0.35, y + step - 0.24, 0.08, W + 0.28, 0xbf9a89, 1)
       glass(g, 0, y + 0.46, W, step - 0.79, 0.132, j + row)
       g.box(trim, 0, y + 0.314, 0.182, W + 0.39, 0.182, 0.45)
       if ((hotel && j % 3 === 1) || (!hotel && j % 4 === 1 && row === 1)) {
@@ -575,11 +523,11 @@ function blockFront(b, block, style, retail) {
     const towardsStreet =
       Math.abs(f.x) < 48 && Math.abs(Math.cos(f.dir)) > 0.35 && Math.abs(Math.sin(f.dir)) > 0.14
     if (style === 'coffee') coffeeFace(f, h, j)
-    else if (id === 532583284 && j === 1) crossing(f, h)
+    else if (id === basaltHouse) basaltWall(f, h, f.width, j)
+    else if (id === graniteHouse && j !== 7) graniteWall(f, h, f.width)
     else if (style === 'tower') lakeTower(f, h, j)
     else if (
-      ((id === 532583284 && f.z > 565 && f.x > -60) ||
-        (id === 168367654 && f.width > 29 && f.z < 550) ||
+      ((id === 168367654 && f.width > 29 && f.z < 550) ||
         (id === 1059080988 && f.width > 20)) &&
       f.width > 4.1
     )

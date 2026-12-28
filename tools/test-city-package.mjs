@@ -12,7 +12,9 @@ async function inspect(page,{base,folder,phone,offline}) {
   const errors=[],steps=[],maps=[]
   const prefix=(offline?'file-':'site-')+(phone?'touch':'desktop')
   const screenshot=name=>game.screenshot({path:folder+'/'+prefix+'-'+name+'.png'})
-  game.on('pageerror',e=>errors.push(e.message.slice(0,125)))
+  const report = text => { if (!errors.includes(text)) errors.push(text) }
+  game.on('pageerror',e=>report((e.stack || e.message).slice(0,440)))
+  game.on('console',e=>{ if (e.type()==='error' && e.text().includes('Living street')) report(e.text().slice(0,250)) })
   game.on('request',r=>{
     const path=new URL(r.url()).pathname
     if(path.startsWith('/map/'))maps.push(path)

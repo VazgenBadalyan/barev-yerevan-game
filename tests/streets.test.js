@@ -62,7 +62,8 @@ test('the ground and vehicle clearance hold along every imported centreline', ()
     }
     total += e.length
   }
-  assert.equal(Math.round(total / 100) / 10, map.data.km)
+  // Streets that move over for their pavement get a little longer or shorter.
+  assert.ok(Math.abs(total / 1000 - map.data.km) < 0.3)
 })
 test('the Opera blocks sightlines from Freedom Square and the spawn is clear', () => {
   const p = { x: east + 2, y: 1.5, z: south - 24 }

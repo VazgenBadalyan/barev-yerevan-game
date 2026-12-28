@@ -1,5 +1,6 @@
 import { angle, cityPoint } from './republicPlan.js'
 import { frame } from './sites.js'
+import { museum } from './sightcentreMuseum.js'
 
 // Stair boxes overlap by 10 cm. Use the same upper faces for drawing and walking.
 export function entranceSteps(width, count, offset = 0) {
@@ -17,23 +18,23 @@ export const gallery = frame(center.x, center.z, angle + front.angle)
 export const treads = entranceSteps(front.width + 1, 8, 2.12)
 const first = treads[0], last = treads.at(-1)
 const foot = last.z + last.depth / 2
-// These columns extend beyond the doorway onto the top steps. Stone.pillar
-// makes the bottom plinth 1.46 times the radius of the shaft.
-export const columns = [-1, 1].flatMap((side) => [
-  { x: 11.46 * side, z: 2.15, low: 0.9, top: 8.45, radius: 0.38 },
-  ...[0, 1, 2].map((i) => ({
-    x: (4.78 + 0.365 * i) * side, z: 2.3 + i * 0.11, low: 0.94, top: 8.52, radius: 0.19,
-  })),
-])
+// The piers between the arches of sightcentreMuseum.js, from the front of the wall
+// back to the innermost order. One walks between them, not through them.
+const openings = [...museum.arches].sort((p, q) => p.x - q.x)
+const ends = [-museum.half, ...openings.flatMap(({ x, r }) => [x - r, x + r]), museum.half]
+export const piers = openings.concat(null).map((_, i) => {
+  const [l, r] = [ends[2 * i], ends[2 * i + 1]]
+  const middle = Math.max(Math.abs(l), Math.abs(r)) < museum.middle + 4 && Math.min(Math.abs(l), Math.abs(r)) < museum.middle
+  // Nobody is pushed off the top step by the wall behind it.
+  const face = (middle ? museum.front : museum.wing) - 0.1, back = middle ? 0.45 : 0.12
+  return { x: (l + r) / 2, z: (face + back) / 2, w: (r - l) / 2, d: (face - back) / 2, y: 0, top: museum.cornice }
+})
 
-// The mapped building ends behind the portico. Stop cars at the bottom step,
-// but allow people to climb the whole flight up to the doors.
+// Cars stop at the bottom step. People climb the whole flight and go on into the
+// walk behind the arches, where the mapped building ends.
 export const galleryWalls = [
-  ...columns.map(({ x, z, low, top, radius }) => ({
-    x, z, y: low, top, w: radius * 1.46, d: radius * 1.46,
-  })),
+  ...piers,
   { x: 0, z: foot / 2, w: last.width / 2, d: foot / 2, y: 0, top: first.height, carsOnly: true },
-  { x: 0, z: 0.75, w: front.width / 2, d: 1.25, y: 0, top: 8.5 },
 ]
 
 export function galleryFloor(x, z) {

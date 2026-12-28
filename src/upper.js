@@ -3,7 +3,9 @@ import { terraceModel } from './greenGarden.js'
 import { fruitBoxes } from './abovyanWalk.js'
 import { fareDoors } from './metroDoors.js'
 import { musicHouse, abovyanSchool } from './isahakyanSites.js'
-import { upperSteps } from './upperPlan.js'
+import { upperSites, upperSteps } from './upperPlan.js'
+import { elevation } from './elevation.js'
+import { frame } from './sites.js'
 import { PI, TAU, label, orb, cyl, solid, paint, flat, std, box } from './engine.js'
 import { nansenBust, streetWriter } from './upperWriters.js'
 
@@ -127,10 +129,20 @@ function station(f, outline, h) {
 // Two long wings meet a faceted rotunda at the corner of Koryun.
 function medical(f, outline, h, { arch, tricolor }) {
   const wall = 0xaba39a,
-    trim = 0xd1c6b7
+    trim = 0xd1c6b7,
+    q = upperSites.find((q) => q.key === 'medical'),
+    site = frame(q.x - 6000, q.z + 3000, q.angle),
+    floor = elevation(site.origin.x, site.origin.z)
   outline(h, wall, (e, w) => {
     if (e.z > -5 && Math.abs(e.x) < 8) return
     wings(e, w, h, 4, 1.36, trim, 3.91)
+    // Koryun Street falls away from the entrance. The tall foot down there has windows too.
+    for (let i = 0, n = Math.floor(w / 3.91); i < n; i++) {
+      const u = bay(i, n, w),
+        p = site.world(e.x + Math.cos(e.dir) * u, e.z + Math.sin(e.dir) * u),
+        ground = elevation(p.x, p.z) - floor
+      for (const y of [-2.3, -5.8]) if (ground < y - 0.8) e.window(u, y, y + 2.05, 1.62, 0.047, i + y, false)
+    }
     if (w > 21) {
       e.box(0x914437, 0, h + 0.135, -0.108, w + 0.2, 0.38, 0.558)
       e.quad(
@@ -218,16 +230,22 @@ function medical(f, outline, h, { arch, tricolor }) {
   tricolor(f, 0, h + 12.789, z, 3.59, h + 7.84)
 }
 function seminary(f, outline, h, { arch, rail, tricolor }) {
-  const wall = 0x62544c,
-    trim = 0x89726a
+  // Black tuff, the frames as well: "Old building of Yerevan State University2" (Mosinyan, CC BY-SA).
+  const wall = 0x46423f,
+    trim = 0x625c58
   outline(h, wall, (e, w) => {
+    e.panel(0, -6, h - 0.3, 0.026, w, wall, 32)
     if (!front(e)) {
       wings(e, w, h, 3, 1.884, trim)
       if (e.z > 4 && w > 7) e.box(wall, 0, h + 0.47, 0, w, 1.07, 1.193)
       return
     }
     e.cornice(w, h - 0.431, 0.673, trim)
-    e.panel(0, -6, h - 0.76, 0.021, w, wall, 1)
+    // Both ends stand a little higher than the roof between them.
+    for (const s of sides) {
+      e.box(wall, s * (w / 2 - 4.4), h + 0.7, -0.4, 8.8, 1.9, 1.3)
+      e.box(trim, s * (w / 2 - 4.4), h + 1.75, -0.36, 9.2, 0.24, 1.7)
+    }
     for (const y of [1.025, 5.756, 10.628, 14.26]) e.box(trim, 0, y, 0.054, w, 0.223, 0.373)
     for (const side of sides)
       for (let i = 0; i < 4; i++) {
@@ -245,7 +263,7 @@ function seminary(f, outline, h, { arch, rail, tricolor }) {
       }
   })
   f.box(wall, 0, 8.169, 0.295, 12.229, 18.655, 1.453)
-  f.panel(0, -1.13, 17.519, 1.027, 12.211, wall, 1)
+  f.panel(0, -1.13, 17.519, 1.03, 12.211, wall, 32)
   for (let i = -1; i <= 1; i++) {
     const x = i * 3.424
     arch(f, x, 1.01, 8.75, 1.264, 1.074, trim)

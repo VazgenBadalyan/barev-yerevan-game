@@ -34,7 +34,13 @@ test('Aerial studies resolve by complete footprint and leave rejected or separat
     assert.ok(b, k)
     const accepted = !['Inconclusive', 'Keep dedicated design'].includes(kind)
     assert.equal(Boolean(b.roofSurvey), accepted)
-    assert.deepEqual(b.roofSurvey, records[k])
+    // The same rule as for the older notes below: a fact may give the sheet another colour.
+    const paint = b.fact?.roofColor
+    if (paint == null) assert.deepEqual(b.roofSurvey, records[k])
+    else {
+      assert.deepEqual(b.roofSurvey[1], paint, k)
+      for (const [i, part] of records[k].entries()) if (i !== 1 && i !== 8) assert.deepEqual(b.roofSurvey[i], part, k)
+    }
     if (!accepted) continue
     assert.ok(!b.profile.roofLevel && !b.watch && !b.yardUse?.pavilion)
     const [, x, z] = k.split(',').map(Number)
@@ -79,7 +85,13 @@ test('Older roof notes retain exact wings and give way to newer surveys and roof
   assert.ok(previous.length >= 786)
   for (const b of previous) {
     const key = plotId(b, east, south)
-    assert.deepEqual(earlier[key], b.earlierRoof)
+    // A photo may correct the colour of the sheet, never the shape seen from the air.
+    const paint = b.fact?.roofColor
+    if (paint == null) assert.deepEqual(earlier[key], b.earlierRoof)
+    else {
+      assert.deepEqual(b.earlierRoof[1], paint, key)
+      for (const [i, part] of earlier[key].entries()) if (i !== 1 && i !== 8) assert.deepEqual(b.earlierRoof[i], part, key)
+    }
     if (forms[b.profile.roof]) assert.equal(b.earlierRoof[0], forms[b.profile.roof], key)
     assert.ok(![563571183, 1193176066].includes(b.id) && b.profile.plaza?.kind !== 'erebuni')
     assert.ok(

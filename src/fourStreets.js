@@ -12,6 +12,7 @@ import { ringoWall, laneFlats } from './ringo.js'
 import { studioHouse, foldedHouse, highYard } from './sarianCourts.js'
 import { washId, washFace } from './saryanWash.js'
 import { stairFront } from './stairFront.js'
+import { isCovered } from './living/plan.js'
 
 const granite = 0x715e56,
   red = 0x9c4531,
@@ -203,6 +204,7 @@ export function yard(b, k, f, w, h, g, pattern) {
     for (let j = 0; j < floors; j++) {
       const type = rhythm[i],
         base = j * s
+      if (!j && isCovered(b, k, x + w / 2)) continue
       if (!j && type === 'd') {
         doors(f, x, g(x), 2.4, 1.385, 0x493e36, 8)
         awning(f, x, 2.55, 1.97, 0.53, roof)
@@ -269,7 +271,7 @@ export function highCourt(b, k, f, w, h, g, pattern) {
     start = 4.22,
     s = (h - start - 0.27) / (floors - 1)
   wall(f, w, h, g, tone)
-  ledge(f, 0, 1.97, 0.173, w, 4.32, 0.14, 0x5b4c47, 0)
+  ledge(f, 0, 1.97, 0.14, w, 4.32, 0.12, 0x5b4c47, 0)
   row(count, w, (x, i) => {
     const type = rhythm[Math.floor(((i + 0.5) * rhythm.length) / count)]
     if (i === Math.floor(count / 2)) doors(f, x, g(x), 3.51, Math.min(span - 0.36, 2.61), iron, 9)
@@ -279,9 +281,9 @@ export function highCourt(b, k, f, w, h, g, pattern) {
       for (let j = 1; j < floors; j++) {
         const y = start + s * (j - 1)
         band(f, x, y + s * 0.51, 0.179, span * 0.478, s - 0.052, 0x737779)
-        f.panel(x, y + 0.226, y + s - 0.115, 0.188, span * 0.451, 0x73777d, 7 + (j % 4), 0.67)
+        f.panel(x, y + 0.226, y + s - 0.115, 0.2, span * 0.451, 0x73777d, 7 + (j % 4), 0.67)
       }
-      band(f, x, (h + start) / 2, 0.204, 0.082, h - start, trim)
+      band(f, x, (h + start) / 2, 0.22, 0.082, h - start, trim)
       if (b.id === 1074553841)
         opening(f, x, h - s - 0.044, h - 0.96, span * 0.263, 0.68, 0.226, 0.136, trim, 0.139, 0x504e4c)
       return
@@ -307,22 +309,23 @@ export function highCourt(b, k, f, w, h, g, pattern) {
   })
   if (b.id === 49773081)
     for (let j = 1; j < floors; j++) ledge(f, 0, start + j * s - 0.31, 0.82, w, 0.32, 0.78, 0xe9e0cb)
-  for (const y of [start, h - 0.34]) ledge(f, 0, y, 0.74, w + 0.064, 0.229, 0.714, trim)
+  for (const y of [start, h - 0.34]) ledge(f, 0, y, 0.71, w + 0.064, 0.229, 0.684, trim)
 }
 // The museum has a second mapped mass set behind the two long wings.
 // Continue the warm limestone around the court without another shop row.
 function galleryCourt(b, k, f, w, h, g) {
-  wall(f, w, h, g, 0xf6dfc5)
-  for (const y of [4.6, 9.1, 13.41, 17.45, h - 0.39]) ledge(f, 0, y, 0.367, w + 0.036, 0.184, 0.34, 0xe2c398)
+  // Pale limestone like the whole museum: "Nalbandyan street, Yerevan 01", 23artashes, 2019, CC BY-SA 4.0.
+  wall(f, w, h, g, 0xdfd5b8, 34)
+  for (const y of [4.6, 9.1, 13.41, 17.45, h - 0.39]) ledge(f, 0, y, 0.367, w + 0.036, 0.184, 0.34, 0xd6ccae)
   row(9, w - 2.6, (x, i) => {
     for (let j = 0; j < 4; j++) {
       const y = 0.92 + j * 4.31
       if (!j && i === 4) doors(f, x, g(x), 3.81, 2.76, iron, 10)
       else casement(f, x, y, 1.783, 2.607, 0.139, i + j, 0x835737)
     }
-    ledge(f, x - 1.79, 10.59, 0.298, 0.395, 13.61, 0.261, 0xe6cfaf)
+    ledge(f, x - 1.79, 10.59, 0.298, 0.395, 13.61, 0.261, 0xdfd5b8)
   })
-  crown(f, 0, h, w, 0xedd9bc)
+  crown(f, 0, h, w, 0xdfd5b8)
 }
 const individual = new Map([
   [534599511, [yardHouse, 0, 1, 2, 3]],

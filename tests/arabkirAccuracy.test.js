@@ -1,3 +1,4 @@
+import original from '../tools/map-source/kentron.json' with {type:'json'}
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import map from '../public/map/kentron.json' with {type:'json'}
@@ -42,11 +43,19 @@ test('A same-street tower must not give a house sixteen floors',()=>{
 test('Every Arabkir fallback is provisional and original tagged profiles survive',()=>{
   const assumptions=new Set(Object.keys(pilot.estimates).map(Number))
   assert.equal(assumptions.size,4466)
-  for (const {id,profile:p,curb} of net.blocks) {
+  for (const {id,profile:p,curb,fact,pts,h} of net.blocks) {
     if (!pilot.estimates[id]) continue
     assumptions.delete(id)
+    if (fact?.floors) {
+      assert.equal(p.floors, fact.floors, String(id))
+      assert.equal(p.estimate, 0, String(id))
+      continue
+    }
     assert.ok(!p.floors && !p.measured, String(id))
-    assert.ok(p.estimate || curb || p.court, String(id))
+    if ((p.use === 'industrial' || fact?.type) && !p.estimate) {
+      const source = original.blocks.find(([n,,c]) => n === id && c[0] === Math.round((pts[0].x+6000)*10) && c[1] === Math.round((pts[0].z-3000)*10))
+      assert.equal(h, source[1], String(id))
+    } else assert.ok(p.estimate || curb || p.court, String(id))
   }
   assert.equal(assumptions.size,0)
   for (const [alias,owner] of [[1451403212,19850174],[1451403214,19850175]]) {
@@ -214,7 +223,15 @@ test('Disputed city records retain the prior source count or an explicit estimat
     const { profile } = net.blocks.find(b => b.id === id)
     assert.equal(profile.floors, floors)
     assert.ok(!pilot.checked[id])
-    if (!floors) assert.equal(profile.estimate, 7)
+    if (!floors) {
+      // The seven-storey neighbourhood estimate is still recorded. The
+      // reviewed frontage keeps its original 16 m until the dispute is settled.
+      assert.equal(pilot.estimates[id], 7)
+      assert.equal(profile.estimate, 0)
+      const b = net.blocks.find(b => b.id === id)
+      assert.equal(b.fact.type, 'soviet')
+      assert.equal(b.h, 16)
+    }
   }
 })
 

@@ -58,7 +58,7 @@ export function drawEntries(entries, f, add, grade, top) {
           f.panel(x + s * w * 0.25, y + 0.22, y + height - 0.57, 0.16, w * 0.5 - 0.1, 0xa4b3b2, 7)
       } else {
         f.panel(x, y + 0.196, y + height - 0.585, 0.16, w - 0.23, 0x494f4f, 21)
-        f.panel(x - w * 0.19, y + 0.99, y + height - 0.669, 0.17, w * 0.174, 0x7e919b, 7)
+        f.panel(x - w * 0.19, y + 0.99, y + height - 0.669, 0.178, w * 0.174, 0x7e919b, 7)
         add(x + w * 0.5 + 0.064, y + 1.26, 0.195, 0.12, 0.219, 0.08, 0x928776)
       }
     }

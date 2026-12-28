@@ -1,65 +1,10 @@
 import { yardStops } from './yardGuide.js'
 import { passageStops } from './passageGuide.js'
-import { museumClear } from './museumPlan.js'
-import { centreClear } from './centrePlan.js'
-import { eastClear } from './eastPlan.js'
-import { metroClear } from './metroCourt.js'
-import { westClear } from './kondPlan.js'
-import { stationClear } from './stationPlan.js'
-import { crossClear } from './crossroadsPlan.js'
-import { aramClear } from './aramPlan.js'
-import { upperClear } from './upperPlan.js'
 import { elevation } from './elevation.js'
-import { plazaPoint } from './republicPlan.js'
-import { mashtotsClear } from './mashtotsPlan.js'
 import { east, south } from './streets.js'
 import { assemblyEdges } from './hillsidePlan.js'
 import { centralWalks } from './centralWalks.js'
 import { plateLabels } from './cityRecords.js'
-import { bakeryRow } from './moskovyanLane.js'
-import { streetSigns, streetExtras } from './shopPlan.js'
-import { shopAlignment } from './shopAlignment.js'
-
-// Derive placements from the complete, corrected map. A vertex near a seam
-// must see all its links, and the building opposite, when choosing a kerb.
-export function signPosts(streets) {
-  const posts = []
-  for (const v of streets.vertices.values()) {
-    if (v.links.length < 3) continue
-    const [rx, rz] = plazaPoint(v)
-    if (Math.abs(rx) < 78 && Math.abs(rz) < 55) continue
-    const l = v.links.find((l) => l.edge.street.en && l.edge.street.w >= 7)
-    if (!l) continue
-    const { edge: e, sign } = l
-    const d = e.street.w * 0.5 + 1.23
-    // Move a sign down the same kerb if it would sit in front of a door.
-    let x, z
-    for (const along of [9.2, 14.2, 18.2]) {
-      x = v.x + sign * (e.nx * along - e.nz * d)
-      z = v.z + sign * (e.nz * along + e.nx * d)
-      if (
-        !mashtotsClear(x - east, z - south) &&
-        !museumClear(x - east, z - south) &&
-        !centreClear(x - east, z - south) &&
-        !eastClear(x - east, z - south) &&
-        !metroClear(x - east, z - south) &&
-        !westClear(x - east, z - south) &&
-        !stationClear(x - east, z - south) &&
-        !crossClear(x - east, z - south) &&
-        !aramClear(x - east, z - south) &&
-        !upperClear(x - east, z - south)
-      )
-        break
-      x = null
-      if (e.length < along + 5) break
-    }
-    if (x === null || streets.solid(x, z) || streets.nearest(x, z).d < 3.4) continue
-    const { en, hy } = e.street
-    posts.push([en, hy, x, z, -Math.atan2(e.nz, e.nx)])
-  }
-  return posts
-}
-
 export function linesAcrossKond(streets) {
   const used = [], lines = []
   for (const e of streets.edges) {
@@ -130,29 +75,6 @@ export function signApproaches(streets) {
   return signs
 }
 
-export function shopLabels(streets) {
-  // The inferred shop centre on Paronyan overlaps all three oil bays.
-  // Preserve its map record. Draw the photographed doors in paronyanRow.
-  // At Pushkin 38 an inferred storefront would cover the memorial plaque.
-  // At 34A the original shop pin gets its own grilles and two signboards.
-  const signs = streetSigns(streets.data.shops).concat(streetExtras)
-    .filter(([id]) => id !== 1193176060 && id !== 168367696 && id !== bakeryRow)
-  const offsetFromWall = shopAlignment(streets.blocks, signs)
-  const offsets = signs.map(([id, x, z, nx, nz, w,,,name]) => {
-    if (id === 218664808 && name === 'նեքստ') {
-      x = -5961
-      z = 4937
-      w = 6.48
-    } else if (id === 32804175 && name === 'ՄԱՏՏԵՐԻԵԼ') {
-      x += 27
-      z += 26
-      w = 2.96
-    }
-    return offsetFromWall(id, east + x/10, south + z/10, nx, nz, w)
-  })
-  return { signs, offsets }
-}
-
 // The global atlas contains text and template coordinates. Coordinates of
 // the assembly walls and pedestrian paths are independent of the live mesh.
 export function cityCues(net) {
@@ -162,8 +84,6 @@ export function cityCues(net) {
     walks: centralWalks(net.blocks),
     assembly: assemblyEdges(net.blocks).map(({site:{origin,angle},id,w})=>[origin.x,origin.z,angle,id,w]),
     labels: plateLabels(net.blocks),
-    shops: shopLabels(net),
-    posts: signPosts(net),
     lines: linesAcrossKond(net),
     rails: climbRails(net),
     approaches: signApproaches(net),

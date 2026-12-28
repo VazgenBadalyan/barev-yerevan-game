@@ -1,3 +1,5 @@
+import { factOf, fitFact } from '../src/houseFacts/index.js'
+import { missingProfile, missingRows } from '../src/missingHouses.js'
 import { chalet, houseAt } from '../src/yerazPlan.js'
 import arabkir from './map-source/arabkir.json' with { type: 'json' }
 import innerCourtPlans from '../src/innerCourtPlans.json' with { type: 'json' }
@@ -88,7 +90,7 @@ const cascadeHeights = new Map([[49773089, 14.91]])
 
 // Keep the source ring for plot links, survey keys, and split wings. Record
 // the drawn outline separately when a corrected passage changes its corners.
-export function finishBuildings(data) {
+export function finishBuildings(data, overrides) {
   // Measure before rounding. The small Gyulbenkyan shop was lost in the
   // original extract. Append it without changing any existing row numbers.
   const [shop, ring] = arabkir.shop
@@ -103,12 +105,14 @@ export function finishBuildings(data) {
     [[manukyanId, aramHeights.get(manukyanId), manukyanFootprint]],
     southInfill,
     noragyughInfill,
+    missingRows(data.blocks),
   )
   for (const [index, [id, height, c]] of withHeritage.entries()) {
     const originalRing = expand(c)
     const pts = mosquePassage(id, originalRing, east, south)
+    const built = index > data.blocks.length ? missingProfile(id, pts) : undefined
     const profile =
-      id === manukyanId
+      built ? built : id === manukyanId
         ? {
             en: 'Aram Street',
             hy: 'Արամի փողոց',
@@ -175,6 +179,7 @@ export function finishBuildings(data) {
       fitSouthwest(profile, id, c, pts)
     const fractionalHeight = fitReviewedStoreys(profile, id, c) ?? fitRecordedLevels(profile, id, c)
     // Apply a documented correction only to the exact pinned level count.
+    const fact = overrides?.[[id, c[0], c[1]]] ?? overrides?.[id] ?? factOf(id, c)
     const original = arabkir.original[id]
     if (original && (original !== profile?.floors || profile.measured))
       throw Error('Review the municipal record for ' + id)
@@ -186,7 +191,11 @@ export function finishBuildings(data) {
     const small = profile && !profile.floors && !profile.measured
     // A street may contain both towers and detached houses. Never use the
     // towers to estimate houses, or overwrite a more specific court study.
-    const local = small && !profile.court && arabkir.estimates[id]
+    // A factory hall can stand among apartment towers. Keep the source
+    // height instead of estimating residential floors for that tall space.
+    // Respect a reviewed façade's original proportions. A named style is
+    // not a floor count, and a nearby shed is not evidence for a shop block.
+    const local = small && !profile.court && profile.use !== 'industrial' && !fact?.type && arabkir.estimates[id]
     const low = local && ['house', 'detached', 'semidetached_house', 'terrace',
       'garage', 'garages', 'kiosk', 'guardhouse', 'gazebo', 'service'].includes(profile.use)
     const wing = arabkir.wings[id]
@@ -292,7 +301,7 @@ export function finishBuildings(data) {
     // Pak Shuka's tall arch spans the front hall. The rear wing stays low.
     const abovyanEnd = id === squareHospital && pts.length === 19
     const house = checked && houseAt.get(id)
-    const actual =
+    const known =
       wing?.peak ? +(wing.peak * 3.24 + 0.85).toFixed(2) :
       house?.roof?.sections ? Math.max(...house.roof.sections.map(s => s.h)) :
       // At 43 the street eave meets the dish just above the raised pipe.
@@ -310,6 +319,7 @@ export function finishBuildings(data) {
           : small && id === 1384565857 && yardRecord?.[0] === 'utility'
             ? 3.86
             : h
+    const actual = fact ? fitFact(fact, profile, known) : known
     fitCampus(profile, id, c, pts, actual)
 
     const siteKey = id + ',' + c[0] + ',' + c[1]
@@ -322,6 +332,7 @@ export function finishBuildings(data) {
       if (profile[key] !== tagged[key]) fields[key] = profile[key]
     }
     const detail = {}
+    if (fact) detail.fact = fact
     if (wing) detail.wing = { ring: wing.ring, floors: wing.floors }
     // Keep the ID once. The remaining attributes have a handful of shared
     // layouts. JSON also needs to distinguish absent fields from null.

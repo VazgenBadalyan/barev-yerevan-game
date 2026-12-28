@@ -1,3 +1,5 @@
+import { roofKind, sheetUv } from './tinRoof.js'
+
 export function surveyedRoof(record, origin, top, f, site = null) {
   const [style, paint, degrees, coords, tris, sides, extras, ridges, pigments] = record
   const angle = (degrees * Math.PI) / 180,
@@ -22,13 +24,23 @@ export function surveyedRoof(record, origin, top, f, site = null) {
     const a = tris[k],
       b = tris[k + 1],
       c = tris[k + 2]
-    f.quad(
-      [nodes[a], nodes[b], nodes[c], nodes[c]],
-      flat ? 21 : 25,
-      pigments[k / 3] ?? paint,
-      [tex[a], tex[b], tex[c], tex[c]],
-      0.95,
-    )
+    const tint = pigments[k / 3] ?? paint,
+      kind = flat ? 21.3 : roofKind(tint) // 21.3: felt in strips, see roofFelt()
+    let uv = [tex[a], tex[b], tex[c], tex[c]]
+    if (kind > 42) {
+      // Which way the water runs on this face.
+      const [p, q, r] = [nodes[a], nodes[b], nodes[c]],
+        gx = (q[1] - p[1]) * (r[2] - p[2]) - (r[1] - p[1]) * (q[2] - p[2]),
+        gz = (r[1] - p[1]) * (q[0] - p[0]) - (q[1] - p[1]) * (r[0] - p[0]),
+        l = Math.hypot(gx, gz) || 1,
+        level = Math.abs((q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2])),
+        [ox, , oz] = nodes[0]
+// An almost level face leans by chance, a hand's breadth on a whole house. There the folds
+      // follow the roof as a whole and not each triangle.
+      if (l < level * 0.09) uv = [a, b, c, c].map((i) => sheetUv(tex[i][0] * 5.8, tex[i][1] * 4.22))
+      else uv = [p, q, r, r].map(([x, , z]) => sheetUv(((x - ox) * gz - (z - oz) * gx) / l, ((x - ox) * gx + (z - oz) * gz) / l))
+    }
+    f.quad([nodes[a], nodes[b], nodes[c], nodes[c]], kind, tint, uv, 0.95)
   }
   // A narrow folded cap covers each hip and ridge. A short parapet
   // continues around the exposed edges of terraces and utility decks.

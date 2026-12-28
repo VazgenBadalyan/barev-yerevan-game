@@ -279,6 +279,25 @@ export function advance(state, dt, fast, brake) {
   state.s += state.direction * distance
   return false
 }
+// The paved places before the stations and the path to the underpass, where no grass grows.
+const railStone = [
+  [homeland, [-17, -23, 34, 37], [-3.7, 7, 7.4, 48], [-32, -21.6, 66, 6.83]],
+  [joy, [-18, -2, 36, 12]],
+  [pioneer, [-44, -9, 61, 32]],
+]
+export function railFloor(x, z) {
+  if (x < -7740 || x > -7065 || z < 2610 || z > 3790) return false
+  for (const [site, ...rects] of railStone) {
+    const p = site.local(x, z)
+    if (rects.some(([a, b, w, d]) => p.x > a - 0.35 && p.x < a + w + 0.35 && p.z > b - 0.35 && p.z < b + d + 0.35)) return true
+  }
+  for (let i = 1; i < fromPassage.length; i++) {
+    const a = fromPassage[i - 1], b = fromPassage[i], u = b.x - a.x, v = b.z - a.z,
+      t = Math.max(0, Math.min(1, ((x - a.x) * u + (z - a.z) * v) / (u * u + v * v || 1)))
+    if (Math.hypot(x - a.x - u * t, z - a.z - v * t) < 1.9) return true
+  }
+  return rails.some((p) => Math.abs(p.x - x) < 3 && Math.abs(p.z - z) < 3 && Math.hypot(p.x - x, p.z - z) < 2.4)
+}
 export function railPaving(c, cx, cz, pad) {
   if (cx + pad < -7740 || cx - pad > -7065 || cz + pad < 2610 || cz - pad > 3790) return
   c.save()
@@ -305,17 +324,12 @@ export function railPaving(c, cx, cz, pad) {
       c.fillRect(p.x - 1.61 + change() * 3.22, p.z - 1.61 + change() * 3.22, r, r)
     }
   }
-  for (let site of [homeland, joy, pioneer]) {
+  for (const [site, ...rects] of railStone) {
     c.save()
     c.translate(site.origin.x, site.origin.z)
     c.rotate(site.angle)
     c.fillStyle = '#c4b59f'
-    if (site === homeland) {
-      c.fillRect(-17, -23, 34, 37)
-      c.fillRect(-3.7, 7, 7.4, 48)
-      c.fillRect(-32, -21.6, 66, 6.83)
-    } else if (site === joy) c.fillRect(-18, -2, 36, 12)
-    else c.fillRect(-44, -9, 61, 32)
+    for (const q of rects) c.fillRect(...q)
     c.restore()
   }
   c.beginPath()

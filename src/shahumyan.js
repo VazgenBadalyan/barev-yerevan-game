@@ -18,60 +18,61 @@ import {
 } from './engine.js'
 import { Stone, masonry } from './stonework.js'
 import { sculptor } from './mashtotsMonument.js'
+import { keys } from './groundCover.js'
 import { evening } from './squareShow.js'
+import { winter } from './season.js'
 import { frame } from './sites.js'
 import { garden, pools, treesAlong, flame } from './shahumyanPlan.js'
 const basalt = 0x645858,
   cap = 0xd7c1a9,
   iron = 0x2b3330,
   sides = [-1, 1]
+// Grey basalt slabs with bands of darker stone and thin lines of pink tuff. The joints come from the picture
+// of the paving, only the bands are painted here.
 export function gardenStone(c) {
   c.save()
   c.translate(garden.origin.x, garden.origin.z)
   c.rotate(garden.angle)
-  c.fillStyle = '#c1aa98'
+  c.fillStyle = keys.basalt
   c.fillRect(-23, -23.5, 245, 47)
-  for (let i = -23; i <= 222; i++) {
-    c.fillStyle = i % 4 ? '#70443942' : '#694b4277'
-    c.fillRect(i, -23.5, 0.063, 47)
+  // The place before the statue, and the walks that cross between the basins.
+  for (let u = -21; u < -5; u += 5.4) {
+    c.fillStyle = '#8b8781'
+    c.fillRect(u, -7, 0.6, 14)
   }
-  for (let i = -23; i < 24; i++) {
-    c.fillStyle = '#61493248'
-    c.fillRect(-23, i, 245, 0.043)
-  }
+  c.fillStyle = keys.tuff
+  for (const x of [28.6, 61.6, 101.4, 136.2, 172.8, 206]) for (const s of sides) c.fillRect(x + s * 1.7 - 0.15, -23.5, 0.3, 47)
   for (const side of sides) {
-    c.fillStyle = '#807065'
-    c.fillRect(26, side * 7.66, 187, 0.378)
-    for (const p of pools.filter((q) => q.rows)) {
-      c.fillStyle = '#756255'
-      c.fillRect(p.x - p.w / 2 - 0.62, p.z + side * 3.23, p.w + 1.24, 0.23)
-      c.fillStyle = '#566734'
-      c.fillRect(p.x - p.w / 2, side * 16.17 - 4.18, p.w, 8.36)
-    }
-    c.fillStyle = '#656e42'
+    c.fillStyle = keys.tuff
+    c.fillRect(26, side * 5.6 - 0.3, 187, 0.6)
+    c.fillStyle = '#8b8781'
+    c.fillRect(26, side * 11.6 - 0.2, 187, 0.4)
+    c.fillStyle = keys.lawn
+    for (const p of pools.filter((q) => q.rows)) c.fillRect(p.x - p.w / 2, side * 16.17 - 4.18, p.w, 8.36)
     c.fillRect(-19, side * 13.68 - 6.148, 12, 12.295)
   }
   c.restore()
 }
 function monument() {
-  const red = 0xc37f64,
-    light = 0xe5a181,
-    shadow = 0x995c48
+  // Red granite, darker than tuff.
+  const red = 0x8f665d,
+    light = 0xa77f74,
+    shadow = 0x6c4a43
   const { loft, limb, face, finish } = sculptor(red, shadow, light)
   const b = new Stone(masonry(), false, 0, (x, z) => ({ x, z })),
     f = b.frame(0, 0)
-  const grey = 0x988574
+  const grey = 0x8f8a86
   for (let i = 0; i < 5; i++)
-    box(i % 2 ? grey : 0xa39381, 0, 0.127 + i * 0.155, -1.64, 31 - i * 0.68, 0.263, 11.6 - i * 1.019)
+    box(i % 2 ? grey : 0x9a9591, 0, 0.127 + i * 0.155, -1.64, 31 - i * 0.68, 0.263, 11.6 - i * 1.019)
   for (let j = -3; j <= 3; j++) {
     const x = j * 3.76
     box(basalt, x, 4.787, -3.54, 1.72, 8.178, 1.622)
-    f.panel(x, 0.59, 8.827, -2.69, 1.751, grey)
+    f.panel(x, 0.59, 8.827, -2.69, 1.751, 0x8b93a3)
     for (let i = 1; i < 13; i++) f.box(0x605b54, x, 0.722 + i * 0.665, -2.679, 1.741, 0.016, 0.047)
   }
   f.box(grey, 0, 9.086, -3.54, 24.76, 0.962, 1.997)
-  f.box(0x74685c, 0, 9.713, -3.54, 25.41, 0.29, 2.127)
-  f.box(0x817366, 0, 1.32, 0.021, 6, 0.995, 3.21)
+  f.box(0x6c6866, 0, 9.713, -3.54, 25.41, 0.29, 2.127)
+  f.box(0x7b7673, 0, 1.32, 0.021, 6, 0.995, 3.21)
   f.box(grey, 0, 2.55, 0.021, 2.951, 1.788, 2.487)
   f.sign(label('ՍՏԵՓԱՆ ՇԱՀՈՒՄՅԱՆ', '#8a796a', '#392b22', 7), 0, 2.717, 1.27, 2.662, 0.456)
   for (const d of sides) {
@@ -130,7 +131,12 @@ function gardenSeats() {
   }
   for (const s of sides) {
     for (const x of [-20.01, -7.84])
-      for (let j = 0; j < 10; j++) orb(0x3f5621, x, 0.412, s * (8.73 + j), 0.72, 0.672, 0.826)
+      // Clipped box, in short pieces so that its top is not a ruler line.
+      for (let j = 0; j < 7; j++) {
+        const h = 0.62 + 0.05 * Math.sin(j * 2.6 + x)
+        box(j % 2 ? 0x37491f : 0x32431c, x, h / 2, s * (8.9 + j * 1.42), 0.72, h, 1.44)
+        box(j % 2 ? 0x455a29 : 0x405425, x, h + 0.02, s * (8.9 + j * 1.42), 0.6, 0.06, 1.36)
+      }
     for (const x of [37, 41, 45, 77, 81, 85, 150, 154, 158]) {
       if ((x < 72 && s === 1) || (x > 110 && s === -1)) continue
       const z = s * 10.211
@@ -155,7 +161,10 @@ function sprays(clock) {
     drops = [],
     verts = [],
     stems = [],
-    phases = []
+    phases = [],
+    // Everything that is water. In winter the pools are dry.
+    wet = new T.Group()
+  scene.add(wet)
   for (const { x, z, w, d, rows } of pools) {
     box(basalt, x, 0.107, z, w, 0.277, d)
     box(0x397478, x, 0.263, z, w - 0.309, 0.062, d - 0.312)
@@ -178,7 +187,7 @@ function sprays(clock) {
  #include <colorspace_fragment>
  }`,
     })
-    mesh(new T.PlaneGeometry(w - 0.385, d - 0.386), m, x, 0.302, z, false).rotation.x = -PI / 2
+    mesh(new T.PlaneGeometry(w - 0.385, d - 0.386), m, x, 0.302, z, false, wet).rotation.x = -PI / 2
     if (!rows) continue
     for (let i = 0; i < rows; i++)
       for (let j = -5; j <= 5; j++) {
@@ -228,7 +237,7 @@ function sprays(clock) {
   const lines = new T.BufferGeometry()
   lines.setAttribute('position', new T.Float32BufferAttribute(stems, 3))
   lines.setAttribute('phase', new T.Float32BufferAttribute(phases, 2))
-  scene.add(
+  wet.add(
     new T.LineSegments(
       lines,
       new T.ShaderMaterial({
@@ -254,7 +263,8 @@ function sprays(clock) {
   )
   const jets = new T.Points(g, m)
   jets.onBeforeRender = (renderer) => (m.uniforms.res.value = renderer.domElement.height)
-  scene.add(jets)
+  wet.add(jets)
+  return wet
 }
 export function shahumyan(build) {
   const clock = { value: 0 }
@@ -264,9 +274,10 @@ export function shahumyan(build) {
     monument,
   )
   const lights = []
+  let wet
   const lane = build(garden, 'Շահումյանի պուրակ', () => {
     gardenSeats()
-    sprays(clock)
+    wet = sprays(clock)
     const { x, z } = flame
     cyl(basalt, x, 0.185, z, 1.744, 0.443)
     cyl(iron, x, 0.434, z, 1.423, 0.274)
@@ -285,7 +296,7 @@ export function shahumyan(build) {
     }
   })
   const effects = new Map()
-  for (const part of lane.children) {
+  for (const part of [...lane.children, ...wet.children]) {
     const m = part.material
     if (m?.isShaderMaterial || m?.isMeshBasicMaterial) effects.set(m.vertexShader || m.type, part)
   }
@@ -294,6 +305,7 @@ export function shahumyan(build) {
     statue.visible = Math.hypot(p.x - garden.origin.x, p.z - garden.origin.z) < 401
     lane.visible = Math.hypot(p.x + 6360, p.z - 3920) < 446
     if (!lane.visible) return
+    wet.visible = !winter.value
     clock.value = t
     lights.forEach((q, i) => {
       q.scale.y = 0.66 + Math.sin(t * 13.4 + i * 6.91) * 0.25 + 0.27 * Math.sin(11 * i + t * 6.1)

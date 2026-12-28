@@ -6,6 +6,7 @@ import { ac } from './amiryanWest.js'
 import { addressSigns, avenueBlock } from './komitasBlocks.js'
 import { stoneWall, stoneSigns } from './komitasStone.js'
 import { junctionWall, junctionReturn, junctionSigns } from './komitasJunction.js'
+import { dress } from './frontDress.js'
 
 const sharedSigns = [
   ['ԹԱՐՄ ՀԱՑ', '#743f2c', '#fff2bf', 13],
@@ -94,6 +95,10 @@ function balcony(f, x, y, width, step, seed, modern) {
 }
 
 export function komitasWall(b, k, f, top, grade, busy, letter) {
+  const { front, floors } = b.profile
+  return dress(f, null, { id: b.id, front: k === front, floors, grade }, () => drawWall(b, k, f, top, grade, busy, letter))
+}
+function drawWall(b, k, f, top, grade, busy, letter) {
   if (avenueBlock(b, k, f, top, grade, busy, (i, ...args) => letter(sharedSigns.length + i, ...args))) return
   const start = sharedSigns.length + addressSigns.length
   if (stoneWall(b, k, f, top, grade, busy, (i, ...args) => letter(start + i, ...args))) return

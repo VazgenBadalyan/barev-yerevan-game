@@ -29,7 +29,7 @@ function bounds(coords, pad) {
   return [left-pad,top-pad,right+pad,bottom+pad]
 }
 
-export function splitCity({data, roofs, walls, surfaces}, side = squareSide, boards = []) {
+export function splitCity({data, roofs, walls, surfaces}, side = squareSide, detailsByStreet = {}) {
   if (![288,576].includes(side)) throw Error('Use two or four rendering tiles per square')
   const { blocks, supplements, profiles, details, roads, markings, roadClass,
     paths, parks, gardens, shops, fixtures, ...common } = data
@@ -97,9 +97,14 @@ export function splitCity({data, roofs, walls, surfaces}, side = squareSide, boa
     for (const [i,row] of rows.entries()) put(kind,i,bounds(row[1],8),row)
   for (const [i,row] of fixtures.entries()) put('fixtures',i,bounds(row.slice(1,3),row[0] === 'crossing' ? 10 : 0),row)
   for (const [i,row] of shops.entries()) put('shops',i,bounds(row.slice(1,3),Math.max(10,row[5])),row)
-  for (const [i,row] of boards.entries()) {
-    const [,,x,z] = row
-    put('boards',i,[x,z,x,z],row)
+  for (const [kind,rows] of Object.entries(detailsByStreet)) {
+    for (const [i,row] of rows.entries()) {
+      if (kind === 'living' || kind === 'works') put(kind,i,row.box,row.row)
+      else {
+        const {x,z} = row.shop ?? row
+        put(kind,i,[x-8,z-8,x+8,z+8],row)
+      }
+    }
   }
   for (const [kind,columns] of Object.entries(walls)) {
     for (const [i,row] of wallRows(columns).entries()) {

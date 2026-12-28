@@ -49,7 +49,7 @@ function build(s, scene) {
     r.pos.set(s.x + n * u, 0, s.z + n * v)
     return { r, right: arm(r.bones, model, 'R'), left: arm(r.bones, model, 'L') }
   }
-  const shooter = person(i ? 6 : 4, i ? 15 : 12, i ? 0x282633 : 0x20527a, 0)
+  const shooter = person(i ? 6 : 8, i ? 15 : 14, i ? 0x282633 : 0x20527a, 0)
   const line = i
     ? null
     : portraitCast.map(({ model, face, color }, index) => {
@@ -66,7 +66,7 @@ function build(s, scene) {
   const subject = line ? line[0] : person(...bloggers[i - 1], 1)
   let drape
   if (line) {
-    fitPhotographer(shooter.r, supplied ? file('street-artist.jpg') : null, (use) => arrival(faces[4], use))
+    fitPhotographer(shooter.r, supplied ? file('street-artist.jpg') : null, (use) => arrival(faces[8], use))
     dressed(subject.r, 'dance')(true)
     drape = skirt(subject.r, portraitCast[0].color, true)
     // A fitted sash sits over the junction of the scanned top and the

@@ -20,7 +20,7 @@ export const centralHeights = new Map([
   [galleryId, galleryShoulder], // upper lantern drawn with the museum
   [375365229, 4.06], // Abovyan 23/2, glass bank
   [375365230, 4.32], // Moskovyan 17/3, single-storey restaurant
-  [133142441, 7.64], // Tumanyan 25
+  [133142441, 8.9], // Tumanyan 25, worked out from photos with the 24.4 m wall as the scale
   [1271641554, 15.19], // lower link between the two wings
   [1278603831, wingHeight - 0.06], // inset under the university roof
 ])

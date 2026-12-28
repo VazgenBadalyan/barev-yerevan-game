@@ -1,7 +1,9 @@
+import { winter } from './season.js'
 import { mirrorReach } from './mirrorReach.js'
 import { phoneMirror, reflectedScenery } from './phoneScenery.js'
 import { reflectionWindow } from './reflectionWindow.js'
 import { reflectionPrep } from './reflectionPrep.js'
+import { inWater } from './sightcentreMirror.js'
 import { surface } from './basin.js'
 import { mirrored, soon } from './finer.js'
 import { evening, pulse } from './squareShow.js'
@@ -18,6 +20,9 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
     (points) => new T.Shape(points.map((q) => new T.Vector2(q.x - centre.x, centre.z - q.z))),
   )
   const level = lake ? 0.071 : surface
+  // The basin before the museum is painted pale. Its black stone edge belongs
+  // to the floor of the square, see sightcentrePlan.js.
+  const bright = rim === streets.pool
   // The distant fountain can cover only a few pixels of the screen.
   // Fit the mirror to all basins sharing this target. Near the rim
   // reflectionWindow falls back to the full projection.
@@ -62,15 +67,29 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
           }
           vec2 uv=vUv.xy/vUv.w;
           vec3 sky=mix(haze,texture2D(tDiffuse,uv+drift*rippleScale*vec2(.002,.007)).rgb,mirrored);
+          ${lake ? '// Algae in the water take the blue out of the mirrored sky.\n          sky=mix(vec3(dot(sky,vec3(.3,.6,.1))),sky,.34)*vec3(.80,.90,.66);' : ''}
           float facing=1.-clamp(normalize(eye).y,0.,1.);
-          vec3 tint=${lake ? 'vec3(.061,.194,.149)' : 'vec3(.035,.235,.212)'}+drift.y*.024;
+          vec3 tint=${lake ? 'vec3(.021,.060,.036)' : bright ? 'vec3(.150,.435,.385)' : 'vec3(.035,.235,.212)'}+drift.y*${lake ? 'vec3(.009,.013,.006)' : '.024'};
+          ${
+            bright
+              ? `// Nets of sunlight wander over the floor of the basin.
+          vec2 n=p*2.3+vec2(.31,.17)*time;
+          n+=.55*vec2(sin(n.y*1.3+time*.9),cos(n.x*1.1-time*.8));
+          float net=abs(sin(n.x)+sin(n.y))*.5;
+          n=mat2(.6,.8,-.8,.6)*p*3.7-vec2(.22,.29)*time;
+          n+=.5*vec2(sin(n.y*1.2-time*.7),cos(n.x*1.4+time));
+          net=min(net,abs(sin(n.x)-sin(n.y))*.5);
+          float near=clamp(1.6-length(eye)*.03,0.,1.);
+          tint*=.88+(1.-dusk)*near*.85*pow(1.-net,9.);`
+              : ''
+          }
           float shimmer=pow(max(.0,.5+.33*drift.y),18.);
           vec2 q=vec2(dot(p,vec2(.708,-.706)),dot(p,vec2(-.706,-.708)));
           float bands=.48+.48*cos(q.x*1.74+drift.y*2.);
           vec3 lights=.5+.5*cos(time*.91+q.x*.32+vec3(.15,4.29,2.09));
           float glints=.04+.66*exp(-abs(q.y-10.)*.28)+.4*exp(-abs(q.y)*.28);
           tint=mix(tint,vec3(.009,.034,.077)+pow(lights,vec3(3.))*glints*bands*(.37+.55*beat),dusk);
-          gl_FragColor=vec4(mix(tint,sky,.19+.5*pow(facing,3.))+.35*shimmer,1.);
+          gl_FragColor=vec4(mix(tint,sky,.19+.5*pow(facing,3.))+${lake ? '.10' : '.35'}*shimmer,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -104,12 +123,12 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
     const update = s.matrixWorldAutoUpdate
     try {
       s.matrixWorldAutoUpdate = false
-      within(c, () => reflect.call(this, r, s, view))
+      inWater(() => within(c, () => reflect.call(this, r, s, view), level))
     } finally {
       s.matrixWorldAutoUpdate = update
     }
   }
-  if (lake) return water
+  if (lake || bright) return water
   for (let i = 0; i < rim.length; i++) {
     const a = rim[i],
       b = rim[(i + 1) % rim.length]
@@ -124,15 +143,13 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
       box(j % 2 ? 0xb0a199 : 0xb5aaa3, x, 0.409, z, len / n - 0.012, 0.151, 0.81, null, 0, yaw)
     }
   }
-  const jet = cityPoint(9.5, -118.56)
-  cyl(0x83756a, jet.x, 0.26, jet.z, 6.04, 0.54)
-  cyl(0xc8b5a6, jet.x, 0.589, jet.z, 6.15, 0.18)
-  cyl(mat.water, jet.x, 0.694, jet.z, 5.62, 0.08)
   return water
 }
 // Each nozzle emits a staggered stream of droplets. Ballistic flight time
 // comes from launch velocity and gravity, with pressure sampled at emission.
 function jets(time) {
+  const bowl = cityPoint(9.5, -118.56)
+  cyl(mat.water, bowl.x, 0.57, bowl.z, 5.6, 0.08)
   const pos = [],
     flow = [],
     seed = [],
@@ -162,34 +179,39 @@ function jets(time) {
       seed.push((i + rnd()) / count, (rnd() - 0.5) * 1.45, (rnd() - 0.5) * 1.45, 0.047 + 0.083 * rnd())
     }
   }
+  // A dense white column stands in the upper bowl and crowns of water open in the
+  // basin. The other nozzles, marked by a phase above 50, play lower by day and rise
+  // to their full height for the evening show.
+  const dark = 100
   for (let j = 0; j < 32; j++) {
     const a = (j * TAU) / 32,
       c = Math.cos(a),
       s = Math.sin(a)
-    nozzle(9.5 + c * 4.7, -118.56 + s * 4.7, 0.75, 4.86, -c * 3.54, -s * 3.54, a, 148)
-    nozzle(9.5 + c * 0.98, -118.56 + s * 0.98, 0.75, 10.85 + (j % 4), 1.91 * c, 1.91 * s, 0, 223)
+    nozzle(9.5 + c * 4.7, -118.56 + s * 4.7, 0.66, 4.86, -c * 3.1, -s * 3.1, a + dark, 148)
+    const r = 0.22 + 0.62 * (j % 2)
+    nozzle(9.5 + c * r, -118.56 + s * r, 1.3, 11.4 + (j % 4) - 2.6 * (j % 2), 0.75 * c, 0.75 * s, 0, 223)
   }
   for (const x of [-10, 8, 26]) {
-    for (let j = 0; j < 18; j++) {
-      const a = (TAU * j) / 18
+    for (let j = 0; j < 24; j++) {
+      const a = (TAU * j) / 24
       nozzle(
-        x + Math.cos(a) * 1.81,
-        -104 + Math.sin(a) * 1.81,
+        x + Math.cos(a) * 1.5,
+        -104 + Math.sin(a) * 1.5,
         0.26,
-        x === 8 ? 6.3 : 4.72,
-        Math.sin(a) * 1.44,
-        -Math.cos(a) * 1.44,
-        x * 0.12,
-        129,
+        x === 8 ? 6.3 : 5.3,
+        Math.cos(a) * 2.7,
+        Math.sin(a) * 2.7,
+        x * 0.12 + (x === 8 ? dark : 0),
+        97,
       )
     }
   }
   for (let i = -24; i <= 24; i++) {
-    nozzle(8 + i * 1.19, -93.2 - i * 0.05, 0.26, 2.94 + 1.68 * Math.cos(i * 0.53), 0.06, -4.71, i * 0.29, 125)
+    nozzle(8 + i * 1.19, -93.2 - i * 0.05, 0.26, 2.94 + 1.68 * Math.cos(i * 0.53), 0.06, -4.71, i * 0.29 + dark, 125)
   }
   for (const side of [-1, 1]) {
     for (let j = 0; j < 16; j++)
-      nozzle(8 + side * 29, -96 - j * 1.65, 0.26, 4.29, -side * 6.1, 0.52, j * 0.48, 103)
+      nozzle(8 + side * 29, -96 - j * 1.65, 0.26, 4.29, -side * 6.1, 0.52, j * 0.48 + dark, 103)
   }
   const geo = new T.BufferGeometry()
   for (const [key, data, n] of [
@@ -217,6 +239,8 @@ function jets(time) {
        life=fract(time/duration+seed.x);
        float pressure=.65+.22*sin((time-life*duration)*1.32+flow.w)+.12*cos(time*.95-flow.w);
        pressure+=dusk*(beat*.39+.1);
+       float on=flow.w>50.?mix(.74,1.,smoothstep(.12,.6,dusk)):1.;
+       pressure*=on;
        float u=dot(position.xz,vec2(.708,.706));
        vec3 tint=.5+.5*cos(time*.91+u*.32+vec3(.15,4.29,2.09));
        hue=mix(vec3(1.1,1.24,1.34),vec3(.13,.095,.155)+pow(tint,vec3(4.))*(2.3+beat*1.63),dusk);
@@ -270,6 +294,8 @@ function jets(time) {
         float f=edge.x;
         float launch=time-f*sqrt(8.*flow.x/9.81);
         float pressure=.65+.22*sin(launch*1.32+flow.w)+.12*cos(time*.95-flow.w)+dusk*(beat*.39+.10);
+        float on=flow.w>50.?mix(.74,1.,smoothstep(.12,.6,dusk)):1.;
+        pressure*=on;
         float u=dot(position.xz,vec2(.708,.706));
         vec3 lights=.5+.5*cos(time*.91+u*.32+vec3(.15,4.29,2.09));
         tint=mix(vec3(.85,1.02,1.13),pow(lights,vec3(3.))*1.34+.115,dusk);
@@ -312,8 +338,9 @@ export function squareWater() {
   return (p, t) => {
     const d = Math.hypot(centre.x - p.x, centre.z - p.z)
     warm(d, t)
-    mirror.visible = d < 222
-    spray.visible = d < 250
+    // In winter the basin is dry and full of decorations, see winterPlan.js.
+    mirror.visible = d < 222 && !winter.value
+    spray.visible = d < 250 && !winter.value
     time.value = t
     glow(t, spray.visible)
     spray.material.uniforms.resolution.value = renderer.domElement.height

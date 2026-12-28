@@ -15,9 +15,11 @@ const css = read(html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(/url\
   'url(data:font/woff2;base64,' + readFileSync('dist/assets/' + name).toString('base64') + ')')
 const types = {
   mp3: 'audio/mpeg',
+  bin: 'application/octet-stream',
   glb: 'model/gltf-binary',
   jpg: 'image/jpeg',
   png: 'image/png',
+  webp: 'image/webp',
   json: 'application/json',
   wasm: 'application/wasm',
   js: 'text/javascript',

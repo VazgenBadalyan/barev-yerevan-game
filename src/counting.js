@@ -200,6 +200,10 @@ export function doing(activity) {
   tally('activity started', { activity })
 }
 
+// An iPad with a trackpad points like a computer, and it calls itself a Mac.
+export const touchFirst = (navigator, coarse = matchMedia('(pointer: coarse)').matches) =>
+  coarse || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent))
+
 function connect() {
   // The page started to count before the game was here.
   if (globalThis.window?.cityCounts) return window.cityCounts
@@ -212,7 +216,7 @@ function connect() {
   return counter(counting, {
     keep: store('localStorage'),
     sitting: store('sessionStorage'),
-    always: { ...system(navigator.userAgent), phone: matchMedia('(pointer: coarse)').matches },
+    always: { ...system(navigator.userAgent), phone: touchFirst(navigator) },
     // Plain text needs no permission round first, so it still gets out while a
     // page closes. A lost count is not worth a second try or an error on the screen.
     post: (url, body, leaving) =>

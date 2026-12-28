@@ -2,6 +2,7 @@
 // for a vault, a stone surround, a balcony or its underside.
 import { passageStyle } from './passageSides.js'
 import { archFactor, mixPoint } from './passagePlan.js'
+import { dress } from './frontDress.js'
 import { mosaic } from './hanra67.js'
 import { band, balustrade, casement, iron, ledge, linen, opening, row, sides } from './amiryanStone.js'
 const colours = {
@@ -23,7 +24,13 @@ const colours = {
   infill: 0xc4a58b,
 }
 const trim = 0xd9b799
-const inside = 0x685443
+const inside = 0x8b7565
+// Below the vault nothing gets sun. Its stone is taken half way to a pale one, or a
+// passage with a dark ground floor (Tumanyan 9) is a black hole from the street.
+const pale = (hex) => {
+  const half = (s, to) => (((hex >> s) & 255) + to) >> 1
+  return (half(16, 0xcf) << 16) | (half(8, 0xbc) << 8) | half(0, 0xa6)
+}
 const xyz = (p, h) => [p.x, h, p.z]
 function vault(b, q, paint) {
   const {
@@ -44,7 +51,7 @@ function vault(b, q, paint) {
     const t = (1 - Math.cos((i * Math.PI) / n)) / 2
     const h = spring + rise * archFactor(t)
     const next = [xyz(mixPoint(a, c, t), h), xyz(mixPoint(e, d, t), h)]
-    flat.quad([prev[0], next[0], next[1], prev[1]], 1, paint, null, 0.425)
+    flat.quad([prev[0], next[0], next[1], prev[1]], 1, paint, null, 0.66)
     prev = next
   }
   // Ceiling lights under the middle of the opening, pitched on the centreline.
@@ -151,11 +158,13 @@ function flatsOver(f, q, show) {
   ledge(f, x, q.grade + 2.4, 0.36, 0.09, 2.9, 0.08, 0xf2eee3)
   for (let j = 0; j < 5; j++) band(f, x, q.grade + 1.2 + j * 0.6, 0.37, 0.094, 0.28, 0xb3392f)
 }
-function endWall(b, q, side, tint, kind) {
+// The house above the passage. Its windows are cut into the wall like all others.
+function endWall(b, q, side, tint, kind, add) {
   const [a, c, d, e] = q.pts
   const [start, end] = side ? [d, e] : [a, c]
   const f = b.edge([start.x, start.z], [end.x, end.z]),
     w = f.width
+  add &&= add(f)
   const { form, peak, top } = q
   const show = q.face === side,
     observed = passageStyle(q.id),
@@ -168,11 +177,18 @@ function endWall(b, q, side, tint, kind) {
   if (show && observed) kind = 1
   if (form === 'plaster') kind = 21
   const accent = form === 'ochre' ? 0x655f5b : form === 'slate' ? 0x575957 : paint
+  b.notes?.wall(q.id)
   f.panel(0, peak + 0.203, top, 0, w + 0.03, paint, kind)
   edgeStones(f, q, accent, kind)
   ledge(f, 0, top - 0.103, 0.323, w + 0.025, 0.207, 0.324, 0xc6a68c)
   band(f, 0, top - 0.326, 0.091, w, 0.139, 0x896f5f)
   if (form === 'plaster') return flatsOver(f, q, show)
+  if (add && kind !== 21) dress(f, add, { id: q.id, front: show, floors: 2 }, () => upperFloors(f, q, side, paint, show))
+  else upperFloors(f, q, side, paint, show)
+}
+function upperFloors(f, q, side, paint, show) {
+  const { form, peak, top } = q,
+    w = f.width
   if (form === 'radio' && show) {
     const mid = (top + peak) * 0.5
     for (const s of sides) {
@@ -273,14 +289,14 @@ function endWall(b, q, side, tint, kind) {
     if (show && form === 'cream') band(f, 0, y + 0.05, 0.071, w, 0.29, linen)
   }
 }
-export function passageWall(b, f, wall, tint, kind, top, base) {
+export function passageWall(b, f, wall, tint, kind, top, base, boxes) {
   const { plan: q, owner } = wall
   const w = f.width,
     paint = passageStyle(q.id)?.[1] ?? tint
   // The clipped sides used to carry whole storefronts, windows and balconies
   // inside the cut. Keep the visible masonry above a stepped roof.
   f.panel(0, base - 0.738, top, 0, w, tint, kind)
-  f.panel(0, base - 0.72, q.spring + 0.064, 0.016, w, paint, kind, 0.51)
+  f.panel(0, base - 0.72, q.spring + 0.064, 0.016, w, pale(paint), kind, 0.72)
   f.panel(0, base - 0.29, base + 0.621, 0.047, w, inside, 22, 0.84)
   band(f, 0, base + 0.641, 0.074, w, 0.117, 0xb69a7d)
   if (q.form === 'plaster') {
@@ -298,7 +314,7 @@ export function passageWall(b, f, wall, tint, kind, top, base) {
   }
   const pillars = Math.max(2, Math.round(w / 5.14))
   row(pillars, w, (u) => {
-    ledge(f, u, (q.spring + base) / 2, 0.096, 0.271, q.spring - base + 0.22, 0.086, paint, kind)
+    ledge(f, u, (q.spring + base) / 2, 0.096, 0.271, q.spring - base + 0.22, 0.086, pale(paint), kind)
   })
   for (const s of sides) {
     const x = s * (w / 2 - 0.43)
@@ -306,7 +322,7 @@ export function passageWall(b, f, wall, tint, kind, top, base) {
     for (const t of [0.51, 0.91, 1.31]) band(f, x, base + t, 0.164, 0.186, 0.163, 0xedd094)
   }
   if (!owner) return
-  vault(b, q, paint)
-  endWall(b, q, 0, tint, kind)
-  endWall(b, q, 1, tint, kind)
+  vault(b, q, pale(paint))
+  endWall(b, q, 0, tint, kind, boxes)
+  endWall(b, q, 1, tint, kind, boxes)
 }

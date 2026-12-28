@@ -1,5 +1,5 @@
-// Check the combined checkout against the independent paving checkout.
-// node --conditions=regional tools/check-crossings.mjs /combined /paving
+// Check the combined checkout against a clean checkout of the detailed city.
+// node --conditions=regional tools/check-crossings.mjs /combined /main
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -19,11 +19,31 @@ const {routeGraph}=await load(combined,'routeGraph')
 const graph=routeGraph(read(combined,'public/map/routes.json'))
 const page=name=>read(combined,'public/map/city/'+name+'.json')
 const index=page('index'),common=page('shared'),centre=page('centre')
-const {signPosts}=await load(combined,'cityCues')
-const boards = Object.entries(index.squares)
-  .flatMap(([id,square]) => square.local ? page(id).boards ?? [] : [])
-  .sort((a,b) => a[0] - b[0]).map(row => row[2])
-assert.deepEqual(boards,signPosts(original),'Sign positions differ from the full paving survey')
+const {planStreetNames}=await load(other,'streetNames')
+const {squareFiles,joinSquares}=await load(combined,'citySquares')
+const squares=Object.keys(index.squares)
+const signs=()=>{
+  const files=new Map(squareFiles(index,squares).map(f=>[f,page(f)]))
+  return joinSquares(index,files,squares).streetDetail.plates
+}
+const localNames=signs()
+// Living stretches add their own solid boxes before the plates are placed.
+// Check both complete surveys with the same ordering, including those boxes.
+const {survey,wanted}=await load(other,'living/plan')
+const {frame}=await load(other,'sites')
+const {readdirSync}=await import('node:fs')
+const stretches = new Map(), lots = new Map()
+const copy=makeNetwork(read(other,'public/map/kentron.json'))
+for(const name of wanted(readdirSync(resolve(other,'src/living/streets')).filter(f=>f.endsWith('.js')).map(f=>f.slice(0,-3)).sort(),'')) {
+  const s=survey(name,await load(other,'living/streets/'+name),copy)
+  copy.registerSite(frame(0,0,0),s.solids)
+  stretches.set(name, s)
+  for (const [i, piece] of s.pieces.entries()) {
+    if (!lots.has(piece.key)) lots.set(piece.key, [])
+    lots.get(piece.key).push([name,i])
+  }
+}
+assert.deepEqual(localNames,planStreetNames(copy),'Bilingual street plates differ from the full survey')
 const routes=read(other,'src/busRoutes.json')
 const key=({a,b,street})=>[a.x,a.z,b.x,b.z,street.w,street.one,street.en,street.marking]
 const result={regions:0,roads:0,crossings:0,lanes:0,floors:0,walls:0,busSegments:0,borders:0}
@@ -38,7 +58,7 @@ function checkBuses(net) {
   for (const {number,path} of routes)for(let i=1;i<path.length;i++) {
     const [u,v]=path[i-1],[x,z]=path[i]
     const matches=(a,x,z)=>Math.abs(a.x-east-x)<.06&&Math.abs(a.z-south-z)<.06
-    const find=n=>n.near(x+east,z+south).find(e=>matches(e.a,u,v)&&matches(e.b,x,z)||matches(e.a,x,z)&&matches(e.b,u,v))
+    const find=n=>(n.busNear??n.near)(x+east,z+south).find(e=>matches(e.a,u,v)&&matches(e.b,x,z)||matches(e.a,x,z)&&matches(e.b,u,v))
     const full=find(original),local=find(net)
     assert.ok(local && full,number+' at '+[x,z])
     assert.deepEqual(key(local),key(full))
@@ -99,4 +119,30 @@ for(const {points} of districtCourse()){
     }
   }
 }
+// The same photograph-based street must be drawable with just the pages
+// requested from that street. Check its wall keys and actually run the
+// builder. A full-map survey would hide a missing neighbouring wall.
+const {run,newKit}=await load(combined,'living/plan')
+const {Pen}=await load(combined,'living/pen')
+const modules = new Map()
+for (const name of stretches.keys()) modules.set(name,await load(combined,'living/streets/'+name))
+let pieces=0
+const visits=result.regions
+for (const [key, expected] of lots) {
+  const i=Math.round(key/2000), j=key-2000*i
+  const {net}=fresh((i+.5)*size,(j+.5)*size)
+  const names=net.detail.living.flatMap(row=>row.pieces.flatMap(([k],index)=>k===key?[[row.name,index]]:[]))
+  assert.deepEqual(names,expected,'Changed street detail on tile '+key)
+  for (const [name,k] of expected) {
+    const row=net.detail.living.find(q=>q.name===name), ref=stretches.get(name)
+    const module=modules.get(name)
+    assert.deepEqual(row.walls.map(([id])=>id),[...ref.walls.keys()])
+    assert.deepEqual(row.pieces[k][1],ref.pieces[k].walls)
+    run(module,module.places[k],newKit(net,new Pen(true)))
+    pieces++
+  }
+  net.forget()
+}
+result.regions=visits
+Object.assign(result,{plates:localNames.length,stretches:stretches.size,tiles:lots.size,pieces})
 console.log(JSON.stringify(result))

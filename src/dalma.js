@@ -1,8 +1,12 @@
 import * as T from 'three'
 import { label, paint, flat } from './engine.js'
 const pair = [-1, 1]
+// The gate is of light grey stone with a dark window: "Dalma Garden Mall - 0 - Yerevan.JPG"
+// (Benoît Prieur, CC0, 2017).
 const stone = 0xe9dfcf,
   white = 0xf5f0e7,
+  ash = 0xdcdad5,
+  frame = 0x4f5558,
   shadow = 0x877564,
   dark = 0x413739,
   green = 0x196346
@@ -30,18 +34,18 @@ export function gardenMall(f, outline, level, arch) {
     }
   })
   const gate = (e) => {
-    e.box(0xddd4c4, 0, 9.26, 0.794, 18.767, 18.469, 1.964)
+    e.box(0xc9c7c2, 0, 9.26, 0.794, 18.767, 18.469, 1.964)
     for (const k of pair) {
       const x = k * 10.193
-      e.box(0xe2d9c8, x, 7.661, 0.721, 3.773, 15.28, 2.376)
-      e.box(shadow, x, 3.346, 1.884, 1.19, 6.912, 0.149)
-      e.pillar(x, 2.345, 0.14, 15.217, 0.686, white)
-      e.pillar(7.796 * k, 2.432, 0.087, 15.173, 0.665, white)
-      e.box(stone, x, 15.449, 1.323, 5.421, 0.711, 4.765)
-      e.box(white, x, 16.046, 1.337, 5.809, 0.526, 5.011)
+      e.box(0xcfcdc8, x, 7.661, 0.721, 3.773, 15.28, 2.376)
+      e.box(0x6c6d6d, x, 3.346, 1.884, 1.19, 6.912, 0.149)
+      e.pillar(x, 2.345, 0.14, 15.217, 0.686, ash)
+      e.pillar(7.796 * k, 2.432, 0.087, 15.173, 0.665, ash)
+      e.box(0xc4c2bd, x, 15.449, 1.323, 5.421, 0.711, 4.765)
+      e.box(ash, x, 16.046, 1.337, 5.809, 0.526, 5.011)
     }
-    for (let j = 0; j < 3; j++) arch(e, 0, 0.15, 7.41, 6.77 - 0.332 * j, 1.827 + j * 0.11, white, 0x283643)
-    const rim = 0x9e8059
+    for (let j = 0; j < 3; j++) arch(e, 0, 0.15, 7.41, 6.77 - 0.332 * j, 1.827 + j * 0.11, ash, 0x283643)
+    const rim = frame
     for (let j = -5; j <= 5; j++) {
       const x = j * 1.028,
         y = 7.41 + Math.sqrt(5.98 ** 2 - x * x)
@@ -53,21 +57,21 @@ export function gardenMall(f, outline, level, arch) {
     }
     for (let k = 0; k < 32; k++) {
       const a = ((k + 0.5) * Math.PI) / 32
-      e.box(0xc8ac7c, 6.032 * Math.cos(a), 7.41 + 6.032 * Math.sin(a), 2.14, 0.164, 0.61, 0.179, a)
+      e.box(0xbab8b3, 6.032 * Math.cos(a), 7.41 + 6.032 * Math.sin(a), 2.14, 0.164, 0.61, 0.179, a)
     }
     for (let j = -2; j <= 2; j++) {
-      e.box(0x71563b, j * 1.492, 3.068, 2.213, 1.485, 6.139, 0.216)
-      e.panel(j * 1.492, 0.11, 5.858, 2.338, 1.377, 0x998268, 8 + j)
-      e.box(0xc19558, j * 1.492 + 0.556, 1.23, 2.377, 0.062, 1.144, 0.206)
+      e.box(0x35383a, j * 1.492, 3.068, 2.213, 1.485, 6.139, 0.216)
+      e.panel(j * 1.492, 0.11, 5.858, 2.338, 1.377, 0x87929a, 8 + j)
+      e.box(0x8d9193, j * 1.492 + 0.556, 1.23, 2.377, 0.062, 1.144, 0.206)
     }
-    e.box(0xbba07b, 0, 6.137, 2.394, 7.618, 0.372, 0.491)
-    for (let i = -17; i <= 17; i++) e.box(0xf6eada, i * 0.482, 17.516, 1.891, 0.266, 1.015, 0.428)
+    e.box(0x474b4d, 0, 6.137, 2.394, 7.618, 0.372, 0.491)
+    for (let i = -17; i <= 17; i++) e.box(0xb5b3ae, i * 0.482, 17.516, 1.891, 0.266, 1.015, 0.428)
     for (let k = 0; k < 4; k++)
-      e.box(k % 2 ? white : stone, 0, 18.29 + k * 0.243, 0.927, 18.5 + k * 0.416, 0.256, 3.29 + k * 0.399)
+      e.box(k % 2 ? ash : 0xc4c2bd, 0, 18.29 + k * 0.243, 0.927, 18.5 + k * 0.416, 0.256, 3.29 + k * 0.399)
     for (let i = -4; i <= 4; i++) e.box(green, i * 1.335, 20.163, 0.752, 0.079, 2.362, 0.08)
     e.sign(logo, 0, 21.89, 0.993, 14.458, 4.976)
     for (let i = 0; i < 4; i++)
-      e.box(0xc1b6ab, 0, 0.169 - i * 0.044, 2.53 + 0.461 * i, 16.862 + i * 0.937, 0.332, 0.466)
+      e.box(0x8f8f8d, 0, 0.169 - i * 0.044, 2.53 + 0.461 * i, 16.862 + i * 0.937, 0.332, 0.466)
   }
   // Large pale panels and narrow expansion joints above the display windows.
   f.box(0xe1ded6, 0, 10.092, 0.066, 197.81, 10.161, 0.151)

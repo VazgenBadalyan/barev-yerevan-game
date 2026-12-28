@@ -1,3 +1,4 @@
+import { packedMap } from './vistaData.js'
 import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
 import { overlook } from './republicPlan.js'
@@ -8,7 +9,7 @@ import { inCentre } from './sites.js'
 import { joinSquares, squareAt, squareFiles, wallColumns, nearBounds } from './citySquares.js'
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
-import { networkSteps, size, streets, useStreets } from './streets.js'
+import { networkSteps, streets, useStreets } from './streets.js'
 import { carWalls, useCarWalls } from './carWalls.js'
 
 const decode=new TextDecoder()
@@ -63,9 +64,10 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
       omitted.push(box)
     }
   }
-  const {data,boxes,posts,surfaces,boards} = joinSquares(index,files,active,skipped)
+  const {data,boxes,posts,surfaces,streetDetail} = joinSquares(index,files,active,skipped)
   const activate=stageTerrain(active.map(key=>files.get(key)?.ground))
   data.surfaces = surfaces
+  data.works = streetDetail.works
   const resident = new Set(active)
   const contains = (x,z) => resident.has(squareAt(x,z,index.side))
   data.overlaps = (left,top,right,bottom) => {
@@ -92,24 +94,20 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   if (cues.transit) {
     const near=net.near
     const timetable=graph.transit ??= transitNear(cues.transit)
-    net.near=(x,z)=>contains(x,z)?near(x,z):timetable(x,z)
+    // Timetable-only segments have no junctions. Never hand one to a
+    // car, a pedestrian or a kerb planner as a traversable street.
+    net.busNear=(x,z)=>contains(x,z)?near(x,z):timetable(x,z)
   }
   net.route = graph.route
   net.graph = graph
   net.cues = cues
+  net.detail = streetDetail
   net.spawn = spawn
   net.covered = (x,z,r) => !omitted.some(box=>nearBounds(box,x,z,r))
   net.resident = (x,z) => contains(x,z) && net.covered(x,z,103)
   net.activeSquares = active
-  net.boards = new Map()
-  for (const row of boards) {
-    const [,,x,z] = row
-    const tile = Math.floor(x/size)*2000 + Math.floor(z/size)
-    if (!net.boards.has(tile)) net.boards.set(tile, [])
-    net.boards.get(tile).push(row)
-  }
   net.officialNames = [...data.names, ...data.streetBook, ...index.gardens.map(([,en,hy])=>[en,hy])]
-  for (const part of ['blocks','profiles','supplements','details','layouts','roads','paths','parks','markings','roadClass','surfaces']) delete data[part]
+  for (const part of ['blocks','profiles','supplements','details','layouts','roads','paths','parks','markings','roadClass','roadRows','surfaces']) delete data[part]
   if (cues.water) {
     for (const [key,value] of Object.entries(cues.water)) if(!net[key].length) net[key]=value
   }
@@ -121,6 +119,14 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
 
 let current, pending, shared, central, prepareCentre, prepareSurface, last, failure
 let latency=900, swaps=0, cancelled=0
+// The same observers install on first use and on each atomic swap. Never
+// attach temporary walls to the permanent landmark registry.
+const observers = new Set()
+export function onRegion(observer) {
+  observers.add(observer)
+  observer(streets)
+  return () => observers.delete(observer)
+}
 const scenery=new Map()
 const still={x:0,z:0}
 
@@ -130,6 +136,8 @@ function install(region) {
   const {net}=region
   region.activate()
   const add=net.registerSite
+  net.localSite=add
+  net.furnished=undefined
   for(const [walls,site] of scenery) add(site,walls)
   net.registerSite=(site,walls)=>{
     if(walls.length) scenery.set(walls,site)
@@ -149,6 +157,7 @@ function install(region) {
   current=region
   useStreets(region.net)
   useCarWalls(region.walls)
+  for (const observe of observers) observe(region.net)
   last=undefined
   failure=undefined
 }
@@ -164,6 +173,7 @@ export function stopStreaming() {
   current?.controller.abort()
   cache?.clear()
   scenery.clear()
+  observers.clear()
   current=shared=central=prepareCentre=prepareSurface=last=failure=undefined
   stageTerrain([])()
   useCarWalls(null)
@@ -201,11 +211,13 @@ export async function startCity(phone=false) {
     if (!index.squares[squareAt(spawn.x,spawn.z,index.side)]) spawn=overlook
     return nextRegion(index,spawn,still)
   })
-  const [index,plan,graph,cues,extra,files]=await Promise.all([
+  const [index,plan,graph,cues,extra,files,land]=await Promise.all([
     manifest,request,mapData('routes').then(routeGraph),mapData('city/shared'),
     request.then(plan=>plan.centre?mapData('city/centre'):null),
     request.then(plan=>readPages(plan.files,controller.signal)),
+    packedMap('land',controller.signal),
   ])
+  cues.land=new Uint8Array(land)
   shared=cues
   central=extra
   const region=prepareRegion(index,files,plan.active,graph,{...shared,...central},spawn)

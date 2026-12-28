@@ -138,7 +138,7 @@ const places = [
     'Փոլ',
     475880211,
     'bakery',
-    1.74,
+    -0.22, // the door in the middle arch
     [
       ['Almond croissant', 950, 30],
       ['Coffee and éclair', 1600, 58],
@@ -158,15 +158,16 @@ const places = [
   ['Khanzadyan House', 'Խանզադյանի տուն', 473409345, 'carpet', -9],
   ['AOKS', 'ԱՕԿՍ', 473409346, 'aoks', 0],
   [
-    'Provence',
-    'Պրովանս',
+    'PHNX', // the name on the awnings in March 2025
+    'PHNX',
     119521897,
     'ochreHouse',
-    10.3,
+    -0.06, // the glass porch
     [
       ['Apricot tart', 1100, 36],
       ['Coffee and cake', 1450, 46],
     ],
+    1.5,
   ],
   [
     'Dalan',
@@ -188,12 +189,12 @@ const views = {
   vostan: [23.4, 475.7, 24.6, 495.9, 0.208],
   carpet: [29.85, 470.11, 34.58, 454.02, 0.246],
   aoks: [57.4, 437.37, 62.08, 419.87, 0.282],
-  ochreHouse: [47.7, 448.8, 50.68, 466.4, 0.213],
+  ochreHouse: [47.7, 448.8, 56.24, 458.73, 0.213],
   dalan: [69.1, 425.1, 72.16, 442.6, 0.212],
   artists: [140.81, 385.26, 157.3, 401.3, 0.331],
 }
 export function historicStops(east, south) {
-  return places.map(([name, hy, id, style, u, items]) => {
+  return places.map(([name, hy, id, style, u, items, out = 1.36]) => {
     const [, x, z, [a, b]] = oldTown.get(id).faces.find((q) => q[0] === style)
     const m = Math.hypot(a, b),
       nx = a / m,
@@ -202,7 +203,7 @@ export function historicStops(east, south) {
     const [X, Z, tx, tz, pitch] = views[style]
     const visit = { x: east + X, z: south + Z }
     const dest = { ...visit, yaw: Math.atan2(tx - X, Z - tz), pitch, visit: true }
-    const cafe = items ? { name, ...at(u, 1.36), district: 'ԱԲՈՎՅԱՆ', items } : null
+    const cafe = items ? { name, ...at(u, out), district: 'ԱԲՈՎՅԱՆ', items } : null
     // Visit frames the building. Routing takes the player to the counter.
     const entrance = cafe ? { ...dest, x: cafe.x, z: cafe.z, yaw: Math.atan2(-nx, nz), pitch: 0.12 } : null
     return { id, name, hy, ...visit, walk: [dest], cafe, entrance }

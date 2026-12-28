@@ -22,6 +22,7 @@ const records = city.blocks.filter(b=>ids.has(b.id)).map(b=>{
   return {
     roofRings:house?.roof?.sections.map(s=>localRing(s.ring)),
     sections:house?.roof?.sections?.map(s=>[s.id,s.floors,s.h]),
+    fact:b.fact && {source:b.fact.source, floors:b.fact.floors, type:b.fact.type, design:b.fact.design},
     study:p.court?.floors, id:b.id, plot, visit, height:b.h, floors:p.floors, estimate:p.estimate,
     street:p.en || p.hy, number:p.number, entrance:!!(p.pin || p.entrances?.length || house?.portals.length),
     roof:p.roof || (b.earlierRoof || b.roofSurvey ? 'survey' : ''),

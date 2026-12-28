@@ -1,6 +1,6 @@
 import { box, orb, mat, solid, label, decal, PI } from './engine.js'
 import { hill } from './sites.js'
-import { travertine } from './cascadeArt.js'
+import { monument } from './sighthillsMonument.js'
 import { elevation } from './elevation.js'
 import { buildPit } from './cascadePit.js'
 import { walks, deck, deckHeight as H, shaft, summitHeight as top } from './monumentWalk.js'
@@ -50,7 +50,7 @@ function section(q, i) {
       tilt,
     )
   }
-  const stone = i > 11 ? 0xa69a87 : i < 3 ? 0x797068 : 0x92877a
+  const stone = i > 11 ? 0x87857f : i < 3 ? 0x73706c : 0x7e7b76
   // Slab below the treads, built down into the hill along the exposed path.
   if (i < 19) strip(0x827669, 0, i < 3 ? -1.76 : -0.52, w, i < 3 ? 3.21 : 0.68)
   if (n) {
@@ -59,7 +59,7 @@ function section(q, i) {
         k = (j + 1) / n,
         height = h + k * (y - h)
       block(
-        travertine(),
+        j % 3 ? stone : 0x8f8d89,
         a + ux * L * f,
         height - 0.248,
         b + uz * L * f,
@@ -67,8 +67,6 @@ function section(q, i) {
         0.496,
         L / n + 0.01,
         yaw,
-        0,
-        j % 3 ? stone : 0xab9e88,
       )
       block(0x675f56, a + (ux * j * L) / n, height - 0.036, b + (uz * j * L) / n, w, 0.047, 0.028, yaw)
     }
@@ -166,18 +164,16 @@ function terrace() {
       z = (c + d) / 2,
       w = b - a,
       l = d - c
-    block(travertine(), x, H - 0.48, z, w, 0.958, l, 0, 0, 0xb8a493)
-    for (let i = 0; i < w; i += 3.4) block(0x766f63, a + i, H - 1.19, z, 0.42, 0.63, l)
-    for (let i = 1.8; i < w; i += 1.8) block(0x887d70, a + i, H, z, 0.019, 0.008, l)
-    for (let i = 1.33; i < l; i += 1.33) block(0x7e7467, x, H, c + i, w, 0.008, 0.019)
+    // Concrete from below. The paving on top belongs to the monument.
+    block(0x8b8985, x, H - 0.5, z, w, 0.958, l)
+    for (let i = 0; i < w; i += 3.4) block(0x7a7875, a + i, H - 1.19, z, 0.42, 0.63, l)
   }
   slab(west, left, back, front)
   slab(right, east, back, front)
   slab(left, right, back, lip)
   slab(left, right, -1020, front)
   const parapet = (x, z, w, l) => {
-    block(travertine(), x, H + 0.45, z, w, 0.903, l, 0, 0, 0x82796d)
-    block(0x564e46, x, H + 0.916, z, w + 0.023, 0.044, l + 0.026)
+    // The stone wall itself belongs to the monument, see sighthillsMonumentPlan.js.
     fence(x, z, w, l, H - 0.15, 1.24)
   }
   for (const a of [west, east]) parapet(a, (back + front) / 2, 0.37, front - back)
@@ -195,8 +191,8 @@ function terrace() {
   // lights and the rhythm of the ribs make the lower turn visible.
   for (const k of [-1, 1]) {
     const u = 71.5 + k * 5.5
-    block(travertine(), u, H - 4.83, -1031.28, 0.5, 9.88, 9.02, 0, 0, 0x918575)
-    block(travertine(), u, H - 1.21, -1038.38, 0.5, 2.61, 5.27, 0, 0, 0x918575)
+    block(0x85827e, u, H - 4.83, -1031.28, 0.5, 9.88, 9.02)
+    block(0x85827e, u, H - 1.21, -1038.38, 0.5, 2.61, 5.27)
     for (let j = 0; j < 6; j++) {
       block(0x574e46, u - k * 0.255, H - 1.2, -1027.19 - j * 2.4, 0.024, 2.36, 0.038)
       block(mat.bulb, u - k * 0.28, 101.85 + j * 1.36, -1027.19 - j * 2.35, 0.058, 0.09, 0.36)
@@ -214,55 +210,12 @@ function terrace() {
   for (const x of [42, 57, 85, 97])
     for (const z of [-1017, -1079]) {
       const base = elevation(x - 6000, z + 3000)
-      block(0x7a7266, x, (base + H) / 2 - 0.44, z, 1.65, H - base, 1.7)
-      block(0x675d51, x, H - 1.77, z, 3.48, 0.95, 2.72)
+      block(0x7b7975, x, (base + H) / 2 - 0.44, z, 1.65, H - base, 1.7)
+      block(0x6c6a67, x, H - 1.77, z, 3.48, 0.95, 2.72)
       fence(x, z, 1.65, 1.7, base - 0.35, H - base)
     }
-  // Square shaft, dressed courses and two splayed wings around the flame.
+  monument()
   const { x, z } = shaft
-  for (let i = 0; i < 4; i++)
-    block(travertine(), x, H + 0.18 + 0.36 * i, z, 9.7 - i, 0.36, 9.7 - i, 0, 0, 0x9a897a)
-  for (let i = 0; i < 34; i++) {
-    const w = 5.23 - 0.024 * i
-    block(
-      travertine(),
-      x,
-      H + 2.06 + 1.242 * i,
-      z,
-      w,
-      1.224,
-      w,
-      0,
-      0,
-      [0x9c9281, 0xa09783, 0xa89d8d, 0x988d79][i % 4],
-    )
-    for (let k = -1; k <= 1; k++)
-      block(
-        0x625649,
-        x + k * 1.17 + (i % 2 ? 0.46 : 0),
-        H + 2.06 + 1.242 * i,
-        z + w * 0.5,
-        0.041,
-        1.227,
-        0.036,
-      )
-  }
-  for (const k of [-1, 1])
-    for (let j = 0; j < 6; j++)
-      block(
-        travertine(),
-        x + k * (0.62 + 0.419 * j),
-        H + 43.8 + j * 0.37,
-        z,
-        0.432,
-        2.86 + j * 0.446,
-        2.93,
-        0,
-        0,
-        0x88785e,
-      )
-  const p = local(x, z)
-  orb(mat.gold, p.x, H + 48.19, p.z, 0.84, 3.61, 1.08, null, 0.08, 0, -0.17)
   fence(x, z, 9.7, 9.7, H, 51)
 }
 export function buildMonumentWalk() {

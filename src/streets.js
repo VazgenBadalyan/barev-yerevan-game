@@ -15,6 +15,8 @@ import { eminWalls } from './eminStreet.js'
 import { sarmenSite, courtScreens } from './sarmenKerb.js'
 import { hillWalk } from './cascadePlots.js'
 import { placeEntries } from './entrances.js'
+import { attachFact } from './factWalls.js'
+import { fenceHeight, missingSites } from './missingHouses.js'
 import { loadBasin } from './basin.js'
 import { missing, steady } from './steady.js'
 import { hardscape } from '#city-obstacles'
@@ -79,8 +81,9 @@ import { cathedralStops } from './kocharPlan.js'
 import { church, churchId, cathedralWalls, statueBase, forecourt } from './cathedralPlan.js'
 import { gorgeStops } from './argishtiPlan.js'
 import { barriers, banks, victory, riverFrame, onVictory, roadLevel } from './gorgePlan.js'
+import { reachWater, reachBridges, bridgeRails } from './hrazdanReach.js'
 import { monuments, museumStops } from './museumPlan.js'
-import { projects, westWing } from './kentronWorksPlan.js'
+import { khanjyan, projects, westWing } from './kentronWorksPlan.js'
 import { gallery, galleryWalls } from './gallerySteps.js'
 import { squarePatio, patioWalls } from './squarePatioPlan.js'
 import { hotelWing } from './kingPapPlan.js'
@@ -109,6 +112,8 @@ import {
   housePins,
   avenueIds,
 } from './baghramyanPlan.js'
+import roadRoom from './roadRoom.json' with { type: 'json' }
+import { fitCrossing, makeRoom } from './roadRoom.js'
 import { layout } from './roadMarkings.js'
 import { historicStops } from './oldTownPlan.js'
 import { gardenWalk, pond, aragast, bridges } from './gardenPlan.js'
@@ -127,7 +132,8 @@ import {
   yard,
 } from './sites.js'
 import { lakeCentre, avenueObstacles, avenueCoords, swanWalk } from './northPlan.js'
-import { treeContact } from './season.js'
+import { treeContact, winter } from './season.js'
+import { board, rinkGate, winterContact } from './winterPlan.js'
 import { basin } from './republicPlan.js'
 // Coordinates are in metres, east and south. The detailed street map is
 // separated from the compressed story locations so either can be revisited.
@@ -271,7 +277,7 @@ function addTo(gridMap, s, pts, pad, value) {
 function query(map, x, z, s) {
   return map.get(grid(x, z, s)) || []
 }
-export function makeNetwork(data) {
+export function makeNetwork(data, room = roadRoom) {
   const roofless = []
   const walls = new Map(),
     buildings = new Map(),
@@ -298,10 +304,11 @@ export function makeNetwork(data) {
   // Relative route costs favour avenues over cutting through a residential
   // block. The straight-line heuristic remains a valid lower bound.
   const travel = { A: 1, B: 1.09, C: 1.22, D: 1.34, E: 1.57 }
-  for (const [index, [n, w, one, coords]] of data.roads.entries()) {
+  for (const [index, [n, mapped, one, coords]] of data.roads.entries()) {
+    const made = makeRoom(expand(coords), mapped, room)
     const [en, hy] = data.names[n],
-      pts = expand(coords).map(vertex)
-    const street = { type: 'road', en, hy, pts, w, one, marking: layout(w, one, data.markings?.[index]) }
+      pts = made.pts.map(vertex), w = made.width
+    const street = { type: 'road', en, hy, pts, w, one, row: data.roadRows?.[index] ?? index, cls: data.roadClass?.[index], marking: layout(w, one, data.markings?.[index], mapped) }
     street.cost = arabkirArea(pts[0]) ? (travel[data.roadClass?.[index]] ?? 1) : 1
     // Underground parking aisles at Freedom Square belong below the promenade.
     // Retain their connectivity for free driving, hide the surface markings.
@@ -348,6 +355,7 @@ export function makeNetwork(data) {
     return { name, id, hy, ring, aliases, walk, x: end.x, z: end.z }
   })
   const signals = [],
+    marked = [],
     fixtures = new Map()
   if (data.overlaps) for (const grid of [walls, buildings, ceilings, features, fixtures])
     grid.overlaps = data.overlaps
@@ -356,6 +364,10 @@ export function makeNetwork(data) {
       z = south + v * 0.1
     const item = { kind, x, z, angle: a * 0.01, value }
     if (kind === 'traffic_signals') signals.push(item)
+    if (kind === 'crossing') {
+      if (room) fitCrossing(item, (x, z) => query(roads, x, z, 64))
+      marked.push(item)
+    }
     addTo(fixtures, size, [item], kind === 'crossing' ? 10 : 0, item)
   }
   for (const [u, v, value] of yerazTrees) {
@@ -393,6 +405,8 @@ export function makeNetwork(data) {
       addTo(features, size, pts, 8, { type, w, pts })
     }
   }
+  // Fewer stones and reeds than along the wide river: here are banks on both sides at once.
+  for (const pts of reachWater) addTo(features, size, pts, 8, { type: 'park', w: 2, pts, gap: 2 })
   // Put the missing historic frontage in the same collision, address,
   // landmark and streaming indexes as its neighbours. Preserve the input map.
   const footways = pedestrianRoutes(east, south)
@@ -427,6 +441,7 @@ export function makeNetwork(data) {
       suspend(wing, grade + actual, { ceiling: grade + base - 0.01 })
     }
     const abovyanEnd = id === squareHospital && pts.length === 19
+    if (detail?.fact) attachFact(building, detail.fact)
     if (id === 473409342 && pts.length === 8) {
       // The mapped five levels apply to the central watch tower only.
       // Local axis of the projecting wall on the Nalbandyan forecourt.
@@ -579,7 +594,9 @@ export function makeNetwork(data) {
         if (q.kind === 'bus_stop' && Math.hypot(q.x - x, q.z - z) < 0.35) q.shelter = b.id
     }
   }
-  for (const { id, top, pts } of projects) {
+  // Khanjyan 9/3 has an address, so the search needs it among the blocks.
+  blocks.push(khanjyan.block)
+  for (const { id, top, pts } of [...projects, khanjyan]) {
     if (id === westWing) continue
     const site = { top, y: 0, workSite: id }
     addTo(features, size, pts, 0, { type: 'block', pts, h: top, custom: true })
@@ -588,6 +605,23 @@ export function makeNetwork(data) {
       const a = pts[i],
         b = pts[(i + 1) % pts.length]
       addTo(walls, 24, [a, b], 2, { ...segment(a, b), h: top, site })
+    }
+  }
+  // The building sites of today: a frame behind a fence, nobody can enter either.
+  for (const { id, rings, yards, top, profile } of data.works ?? missingSites(blocks)) {
+    const enclose = (pts, h, wall) => {
+      addTo(buildings, 32, pts, 0, { pts, h, site: wall.site ?? { top: h, y: 0, workSite: id } })
+      for (const [i, a] of pts.entries()) {
+        const b = pts[(i + 1) % pts.length]
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), ...wall })
+      }
+    }
+    for (const q of rings) enclose(q.pts, q.top, { h: q.top, site: { top: q.top, y: 0, workSite: id } })
+    for (const { pts, gate } of yards) {
+      addTo(features, size, pts, 0, { type: 'block', pts, h: top, custom: true })
+      // The address belongs to the fence. That low, the far city draws no house there.
+      if (gate >= 0) blocks.push({ id, pts, h: fenceHeight, profile, type: 'block', custom: true })
+      enclose(pts, Math.max(...pts.map((p) => elevation(p.x, p.z))) + fenceHeight, { h: fenceHeight })
     }
   }
   function suspend(pts, h, site) {
@@ -668,13 +702,15 @@ export function makeNetwork(data) {
         [-1, 1],
       ].map(([a, b]) => frame.world(o.x + a * o.w * c - b * o.d * s, o.z + a * o.w * s + b * o.d * c))
       const h = o.top + (frame === yard ? elevation(pts[0].x, pts[0].z) : 0)
-      if (!o.carsOnly) addTo(buildings, 32, pts, 0, { pts, h, site: o })
+      // As thin as a trunk. See roomForTree in treeSites.js.
+      const post = Math.max(o.w, o.d) < 0.36 ? frame.world(o.x, o.z) : null
+      if (!o.carsOnly) addTo(buildings, 32, pts, 0, { pts, h, site: o, post })
       if (o.w > 2 && o.d > 2 && o.top > 4 && o.y < 1)
         addTo(features, size, pts, 0, { pts, h, type: 'block', custom: true })
       for (let j = 0; j < 4; j++) {
         const a = pts[j],
           b = pts[(j + 1) % 4]
-        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site: o })
+        addTo(walls, 24, [a, b], 2, { ...segment(a, b), h, site: o, post })
       }
     }
   }
@@ -782,6 +818,7 @@ export function makeNetwork(data) {
   registerSite(forecourt, statueBase)
   registerSite(victory, barriers)
   registerSite(riverFrame, banks)
+  for (const q of reachBridges) registerSite(q.site, bridgeRails(q))
   registerSite(courtSite, undergroundWalls)
   for (const [site, walls] of siteWalls) registerSite(site, walls)
   registerSite(stadiumSite, stadiumWalls)
@@ -896,17 +933,28 @@ export function makeNetwork(data) {
     }
     if (clear) addTo(features, size, pts, 4, { type: 'driveway', w: Math.min(w * 0.86, 2.81), pts })
   }
-  function contact(x, z, r, y = 0) {
-    const fir = treeContact(x, z, r, y)
+  // own: leave out a post that stands right here, for a tree with a solid trunk.
+  const itself = (q, x, z) => q.post && Math.hypot(q.post.x - x, q.post.z - z) < 0.3
+  // moving: the player, a car or something thrown. Only they meet the stalls of the
+  // winter fair and may walk on the ice. Whoever plants trees sees the city as it is.
+  function contact(x, z, r, y = 0, moving = false, own = false) {
+    const fir = treeContact(x, z, r, y) || (moving && winterContact(x, z, r, y))
     if (fir) return fir
+    const skating = moving && winter.value
     let found = null,
       best = r * r
     for (const edge of query(walls, x, z, 24)) {
+      if (own && itself(edge, x, z)) continue
       if (edge.site?.deck && y < edge.h - 3.5) continue
       if (beneath(edge.site, x, z, y)) continue
       if ((edge.site?.carsOnly && r < 0.63) || (edge.site?.ledge && y > edge.h - 0.37)) continue
       if (edge.garden && r < 0.63 && gardenWalk(x, z) != null) continue
-      if (y > edge.h + (edge.site ? 0 : elevation(x, z)) || (edge.lake && r < 0.63 && swanWalk(x, z) != null))
+      // In winter the fence of the rink stands on the rim of the pond.
+      const top = edge.lake && skating ? board : edge.h
+      if (
+        y > top + (edge.site ? 0 : elevation(x, z)) ||
+        (edge.lake && r < 0.63 && (swanWalk(x, z) != null || (skating && rinkGate(x, z))))
+      )
         continue
       const t = fraction(edge, x, z)
       const dx = x - edge.a.x - edge.dx * t,
@@ -919,15 +967,16 @@ export function makeNetwork(data) {
     }
     return found
   }
-  function solid(x, z, y = 0) {
+  function solid(x, z, y = 0, moving = false, own = false) {
     return query(buildings, x, z, 32).some(
       (b) =>
+        !(own && itself(b, x, z)) &&
         (!b.site ||
           (!beneath(b.site, x, z, y) &&
             (!b.site.deck || y > b.h - 3.5) &&
             y < b.h - (b.site.ledge ? 0.37 : 0.04))) &&
         (b.pts !== lovers || gardenWalk(x, z) == null) &&
-        (b.pts !== lake || swanWalk(x, z) == null) &&
+        (b.pts !== lake || (!(moving && winter.value) && swanWalk(x, z) == null)) &&
         insidePolygon(b.pts, x, z) &&
         !b.courts?.some((c) => insidePolygon(c.pts, x, z)),
     )
@@ -1035,7 +1084,10 @@ export function makeNetwork(data) {
     addRoofs(more) {
       for (const building of roofless) {
         const roof = more[plotId(building, east, south)]
-        if (roof) building.earlierRoof = roof
+        if (roof) {
+          building.earlierRoof = roof
+          if (building.fact) attachFact(building, building.fact)
+        }
       }
       roofless.length = 0
     },
@@ -1059,7 +1111,11 @@ export function makeNetwork(data) {
     contact,
     rayDistance,
     route,
-    signals: junctions(signals, (x, z) => query(roads, x, z, 64)),
+    matchRoad({a, b, street}) {
+      return query(roads, a.x, a.z, 64).find(e => e.street.row === street.row &&
+        e.a.x === a.x && e.a.z === a.z && e.b.x === b.x && e.b.z === b.z)
+    },
+    signals: junctions(signals, (x, z) => query(roads, x, z, 64), marked),
     fixtures: (i, j) => fixtures.get(gridKey(i, j)) || [],
     features: (i, j) => features.get(gridKey(i, j)) || [],
     near: (x, z) => query(roads, x, z, 64),

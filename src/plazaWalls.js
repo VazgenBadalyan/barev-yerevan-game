@@ -1,6 +1,7 @@
 import { arch, sash, rail, glassBalcony, aircon } from './prospectWalls.js'
 import { drawEntries, wallEntries } from './entrances.js'
 import { southeastWall } from './southWalls.js'
+import { dressWall } from './frontDress.js'
 
 const steel = 0x394045,
   pearl = 0xe7e3d9,
@@ -522,7 +523,10 @@ function housing(q, k, f, add, top, base, grade, free) {
   } else add(0, top, 0.083, w, 0.277, 0.72, wall)
 }
 
-export function plazaWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function plazaWall(...args) {
+  return dressWall(drawPlazaWall, args)
+}
+function drawPlazaWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const { kind, front, sides } = q
   const shared = infill[kind]
   if (shared || (sides[k]?.includes('-') && sides[k].match(/[^-]/))) {

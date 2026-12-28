@@ -1,0 +1,50 @@
+#parkingGuy {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  color: white;
+  font-family: "Inter Variable", "Noto Sans Armenian", sans-serif;
+}
+#parkingGuy[hidden], #parkingGuy [hidden] { display: none !important; }
+body.parking #hud > *, body.parking #touch { visibility: hidden; }
+#parkingGuy .card, #parkingGuy .score, #parkingGuy .talk, #parkingGuy .end { background: #0c1928e6; border-radius: 14px; }
+#parkingGuy .card, #parkingGuy .score { position: absolute; top: max(16px, env(safe-area-inset-top)); padding: 10px 16px; min-width: 132px; }
+#parkingGuy .card { left: 16px; }
+#parkingGuy .score { right: 16px; text-align: right; }
+#parkingGuy .card b, #parkingGuy .score b { display: block; font-size: 19px; }
+#parkingGuy .card span, #parkingGuy .score span { font-size: 13px; opacity: .75; }
+#parkingGuy .card i { display: block; height: 6px; margin-top: 8px; border-radius: 3px; background: #ffffff26; overflow: hidden; }
+#parkingGuy .card em { display: block; height: 100%; background: #6fe3a1; }
+#parkingGuy .card.late em { background: #ff6a4d; }
+#parkingGuy .talk {
+  position: absolute; left: 50%; top: 92px; transform: translateX(-50%); margin: 0;
+  padding: 9px 16px; max-width: min(420px, 88vw); font-size: 16px; line-height: 1.35; text-align: center;
+}
+#parkingGuy .talk b { color: #f2c230; }
+#parkingGuy .hands {
+  position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; gap: 10px;
+}
+#parkingGuy button {
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
+  border: 0; border-radius: 14px; background: #0c1928e6; color: white; font: 600 13px "Inter Variable", "Noto Sans Armenian", sans-serif;
+}
+#parkingGuy .quit {
+  position: absolute; right: 16px; top: calc(max(16px, env(safe-area-inset-top)) + 72px);
+  min-width: 76px; min-height: 44px; padding: 0 16px; font-size: 14px;
+}
+#parkingGuy .quit kbd { margin-left: 8px; }
+#parkingGuy .hands button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 92px; height: 88px; padding: 6px 4px; min-width: 0; }
+#parkingGuy .hands b { display: block; font-size: 21px; line-height: 1.15; }
+#parkingGuy kbd { margin: 0; opacity: .75; }
+#parkingGuy .hands .on { background: #f2c230; color: #17191c; }
+#parkingGuy .hands [data-hand=stop].on { background: #e2452f; color: white; }
+#parkingGuy .end { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 24px 30px; text-align: center; width: min(400px, 88vw); }
+#parkingGuy .end h2 { margin: 0; font-size: 27px; }
+#parkingGuy .stars { margin: 8px 0; font-size: 34px; color: #f2c230; letter-spacing: 6px; }
+#parkingGuy .sum { margin: 0 0 18px; font-size: 15px; line-height: 1.5; }
+#parkingGuy .end button { padding: 13px 22px; margin: 0 5px; font-size: 16px; background: #ffffff1f; }
+#parkingGuy .end [data-do=again] { background: #f2c230; color: #17191c; }
+@media (pointer: coarse) { #parkingGuy kbd { display: none; } #parkingGuy .hands button { width: 80px; } }
+@media (max-width: 760px) { #parkingGuy .talk { top: 144px; } }

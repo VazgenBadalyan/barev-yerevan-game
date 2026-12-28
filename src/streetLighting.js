@@ -21,6 +21,15 @@ export const squareLamps = [
   [24, 44],
 ].map(([x, z]) => cityPoint(x, z))
 
+// Lanterns that a sight puts down by hand outside the list above. They light the
+// ground and get a halo like all others.
+const single = []
+export function lampAt(x, z, y = 5.28) {
+  if (squareLamps.concat(single).some((q) => Math.hypot(q.x - x, q.z - z) < 3)) return
+  single.push({ x, z, y })
+  dirty = true
+}
+
 // One 64 KiB irradiance map for every pavement tile around the player.
 // Regenerate on a coarse grid, never per frame or per material.
 const side = 256,
@@ -54,6 +63,16 @@ function stamp(x, z, radius) {
       field[slot] = Math.min(255, field[slot] + Math.round(221 * k * k))
     }
   }
+}
+// How well the lamps light the street around a place, from 0 to 1. The mean of 40
+// metres, so it does not go up and down with each lamp one walks past.
+export function lampsAround(x, z) {
+  const cx = Math.round((x - origin.x) / metres + side / 2),
+    cz = Math.round((z - origin.y) / metres + side / 2)
+  if (cx < 10 || cz < 10 || cx > side - 11 || cz > side - 11) return 0
+  let sum = 0
+  for (let j = cz - 10; j <= cz + 10; j += 2) for (let i = cx - 10; i <= cx + 10; i += 2) sum += field[j * side + i]
+  return Math.min(1, sum / 121 / 90)
 }
 let dirty = true
 export function lightsChanged() {
@@ -134,6 +153,8 @@ export function streetHalos(scene) {
           if (n === coords.count || Math.abs(a - x) > 273 || Math.abs(b - z) > 273) continue
           coords.setXYZ(n++, a, y, b)
         }
+      for (const q of single)
+        if (n < coords.count && Math.abs(q.x - x) < 273 && Math.abs(q.z - z) < 273) coords.setXYZ(n++, q.x, q.y, q.z)
       coords.clearUpdateRanges()
       if (n) {
         coords.addUpdateRange(0, n * 3)
@@ -153,6 +174,7 @@ export function updateLights(p, tiles, halos) {
   dirty = false
   field.fill(0)
   for (const q of squareLamps) stamp(q.x, q.z, 29)
+  for (const q of single) stamp(q.x, q.z, 20)
   for (const tile of tiles.values()) for (const q of tile.lamps) stamp(q.x, q.z, 20)
   halos?.fill(tiles, x, z)
   texture.needsUpdate = true

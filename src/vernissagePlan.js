@@ -24,7 +24,11 @@ for (const [i, [start, end]] of [
     runs.push({ x, start, end, row: i })
   }
 }
+// Large carpets on lines along the Buzand side, each two metres wide. The gaps
+// leave the walks across the market open.
+export const carpetLines = { x: -21.9, step: 2.08, spans: [[43.5, 76.5], [84.5, 115], [123, 149], [157, 187]] }
 export const marketWalls = [
+  ...carpetLines.spans.map(([a, b]) => ({ x: carpetLines.x, z: (a + b) / 2, w: 0.12, d: (b - a) / 2, y: 0, top: 2.6 })),
   ...stones.map(({ x, z, h }) => ({ x, z, w: 0.45, d: 0.763, y: 0, top: h + 0.22 })),
   ...basins.map(([x, z], i) => ({ x, z, w: 3.23, d: 3.23, y: 0, top: 0.52, angle: i ? -0.785 : 0 })),
   ...parkBenches.map(([x, z]) => ({ x, z, w: 0.32, d: 1, y: 0, top: 0.97 })),

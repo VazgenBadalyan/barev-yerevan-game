@@ -1,5 +1,4 @@
 import { winter } from './season.js'
-import { frost } from './snowfall.js'
 import { phoneDownloads } from './phoneDownloads.js'
 import { dress, fetchAhead, lateArrivals, placeholder, soles } from './lateArrivals.js'
 import { firstNames } from './firstFiles.js'
@@ -7,25 +6,29 @@ import { dropped, missing, steady } from './steady.js'
 import { phoneScenery } from './phoneScenery.js'
 import { streetFixtures } from './streaming.js'
 import { market } from './vernissagePlan.js'
-import { isPhone, paintSize, watchPhoneStart } from './phoneGraphics.js'
-import { letPicturesGo, picturesOf } from './letGo.js'
+import { whichDevice, paintSize, watchPhoneStart } from './phoneGraphics.js'
+import { prepare } from './prepare.js'
 import { atOnce, inTurn } from './extras.js'
-import { paintLater } from './paintLater.js'
 import { halved, lighten } from './lighter.js'
 import { tally } from './counting.js'
 import { pixelRatio } from './frameBudget.js'
-import { CitySunShadows } from './citySunShadows.js'
-import { CityBounceLight } from './cityBounceLight.js'
-import { lightEveryMaterial } from './cityMaterials.js'
-import { twilightWeight } from './cityTwilight.js'
+import { finishing } from './finish.js'
+import { bringMatterBack, layMatter } from './matter.js'
 import { openingView } from './opening.js'
 import { comeUp, shaded } from './finer.js'
 import { modelPictures, sharperPictures } from './sharperPictures.js'
+import { Shelf } from './shelf.js'
+import { pictureInside, unpacked } from './unpacked.js'
 import { terraceGlow } from './terraces.js'
 import { daylight, evening } from './squareShow.js'
+import { centre } from './republicPlan.js'
+import { lampsAround } from './streetLighting.js'
 import * as T from 'three'
-import { Sky } from 'three/addons/objects/Sky.js'
+import { air, hangClouds, openAir, wideShadows } from './air.js'
 import './quickGeometry.js'
+import { pavingReliefGLSL } from './pavingRelief.js'
+import { StillPlaces } from './stillPlaces.js'
+import { OutOfSight, worthAsking } from './outOfSight.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -37,32 +40,33 @@ class CityScene extends T.Scene {
   updateMatrixWorld(force) {
     if (force) return super.updateMatrixWorld(true)
     this.updateWorldMatrix(false, false)
-    for (const child of this.children) if (child.visible) child.updateMatrixWorld()
+    still.show()
+    for (const run of before) run()
+    still.place(this.children)
   }
 }
+const before = []
+// For what has to know the shown city as it is, right before it is drawn.
+export const beforePicture = (run) => before.push(run)
 export const scene = new CityScene()
-export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 1700)
-export const phone = isPhone(screen, matchMedia('(pointer: coarse)').matches, navigator.maxTouchPoints)
+export const camera = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.065, 3400)
+const still = new StillPlaces(camera.position)
+export const unseen = new OutOfSight(scene, camera)
+export const { phone, tablet } = whichDevice(screen, matchMedia('(pointer: coarse)').matches, navigator)
+// Phones only ask about people. On computers every big thing is asked about.
+if (!phone) still.met = (part) => worthAsking(part) && unseen.watch(part)
 export const phoneStart = window.phoneStart ?? (phone ? watchPhoneStart(window) : null)
 const recovery = phoneStart?.recovery
-const phoneShadowSize = 1024
+const shadowSize = phone ? 1024 : 3072
 export const renderer = new T.WebGLRenderer({
   canvas: document.querySelector('#game'),
-  antialias: !phone,
+  // Computers smooth the edges in finish.js.
+  antialias: false,
   powerPreference: 'high-performance',
 })
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 export const opening = openingView(renderer, scene)
-// The light of the sky takes two programs of its own. Ask for them now, so that
-// they are made while the files travel. The renderer finds them by their text.
-const skyLight = new T.PMREMGenerator(renderer)
-if (renderer.extensions.has('KHR_parallel_shader_compile') && skyLight._setSize) {
-  skyLight._setSize(phone ? 384 : 1024)
-  skyLight._allocateTargets()
-  skyLight._compileMaterial(skyLight._blurMaterial)
-  skyLight.compileEquirectangularShader()
-}
 renderer.shadowMap.enabled = !recovery
 renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.toneMapping = T.ACESFilmicToneMapping
@@ -94,16 +98,59 @@ export function resize(budget) {
   smoothGraphics = phone || smooth || (budget?.mode === 'Auto' && budget.scale <= 0.76)
   const ratio = pixelRatio(
     innerWidth, innerHeight, devicePixelRatio, smooth || recovery,
-    budget?.scale ?? 1, phone && budget?.mode !== 'Sharp',
+    budget?.scale ?? 1, phone && !tablet && budget?.mode !== 'Sharp',
   )
   renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
-  // Auto can resize the canvas repeatedly. Keep its shadow sampling grid
-  // stable until the player explicitly changes the graphics preset.
-  if (budget) cascades?.setMapSizes(smooth)
+  if (budget) {
+    // Auto can resize the canvas repeatedly. Its shadows keep their dots until the
+    // player chooses other graphics.
+    const side = phone ? shadowSize : smooth ? 1536 : shadowSize
+    if (sun.shadow.mapSize.x !== side) {
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+      sun.shadow.mapSize.set(side, side)
+      renderer.shadowMap.needsUpdate = true
+    }
+  }
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
 }
 resize()
+// Painted pictures, see shelf.js. It has to know when the renderer is asking.
+export const shelf = new Shelf()
+let pictures = 0
+const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
+for (const name of ['render', 'compile', 'initTexture']) {
+  const plain = renderer[name]
+  const draw = (...q) => plain.apply(renderer, q)
+  renderer[name] = function (...q) {
+    shelf.busy++
+    try {
+      if (name === 'render' && finish?.wanted(q[1])) return finish.render(draw, q[0], q[1], !smoothGraphics)
+      return plain.apply(this, q)
+    } finally {
+      shelf.busy--
+      if (name === 'render' && ++pictures % 60 === 0) {
+        forget()
+        if (pictures % 600 === 0) shelf.tidy()
+      }
+    }
+  }
+}
+// The graphics card keeps each small program itself. The text it was made from, 40 to
+// 100 KB for each of some 600 programs, is only good for error messages.
+const plainPrograms = new WeakSet()
+function forget() {
+  if (renderer.debug.checkShaderErrors) return
+  const gl = renderer.getContext()
+  let room = 40
+  for (const q of renderer.info.programs) {
+    if (plainPrograms.has(q) || !q.isReady()) continue
+    plainPrograms.add(q)
+    for (const shader of [q.vertexShader, q.fragmentShader]) gl.shaderSource(shader, '')
+    if (!--room) return
+  }
+}
 function sheetFor(w, h, draw) {
   const canvas = document.createElement('canvas')
   const [width, height] = paintSize(w, h, phone, recovery, renderer.capabilities.maxTextureSize)
@@ -112,24 +159,36 @@ function sheetFor(w, h, draw) {
   const context = canvas.getContext('2d')
   if (!context) throw new Error('City canvas unavailable')
   context.scale(width / w, height / h)
-  draw(context, w, h)
+  // What it copies is only borrowed.
+  shelf.painting++
+  try {
+    draw(context, w, h)
+  } finally {
+    shelf.painting--
+  }
   return canvas
 }
-function painted(canvas) {
+function painted(canvas, again, ms) {
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = phone ? 2 : 8
-  return tex
+  return shelf.add(tex, canvas, again, ms)
 }
 // For pictures that use the city's own chance, that are painted over during the
 // game, or whose drawing reads something that changes afterwards.
-export const paintNow = (w, h, draw) => painted(sheetFor(w, h, draw))
-// Everything else is painted when it is first shown, see paintLater.js.
+export function paintNow(w, h, draw) {
+  // The same strokes and spots when it has to be painted once more.
+  const chance = seed,
+    start = performance.now(),
+    canvas = sheetFor(w, h, draw)
+  return painted(canvas, () => withSeed(chance, () => sheetFor(w, h, draw)), performance.now() - start)
+}
+// Everything else is painted when it is first shown, see shelf.js.
 export function paint(w, h, draw) {
-  const tex = painted(null)
-  paintLater(tex.source, () => {
+  const chance = seed
+  return painted(null, () => {
     try {
-      return sheetFor(w, h, draw)
+      return withSeed(chance, () => sheetFor(w, h, draw))
     } catch (error) {
       // One sign without words is better than a city that stops.
       console.warn(error)
@@ -138,7 +197,6 @@ export function paint(w, h, draw) {
       return blank
     }
   })
-  return tex
 }
 function stoneTexture() {
   return paintNow(1024, 1024, (c, w, h) => {
@@ -164,65 +222,14 @@ function stoneTexture() {
     }
   })
 }
-export const textures = {},
-  models = {},
-  mat = {}
-const sun = new T.DirectionalLight(0xffdfa5, 3.8)
-const hemi = new T.HemisphereLight(0xc5dfff, 0xecc6b5, 1.55)
-const bounce = new CityBounceLight()
-const cascades = !phone && !recovery ? new CitySunShadows(camera, scene) : null
-lightEveryMaterial((shader) => {
-  cascades?.shade(shader)
-  bounce.shadeReflections(shader)
-}, 'city-light')
-if (cascades) {
-  for (const light of cascades.lights) {
-    light.intensity = 0
-    light.shadow.intensity = 0
-    light.shadow.autoUpdate = false
-    light.shadow.normalBias = 0.033
-  }
-}
-export const skyDome = new Sky()
-skyDome.scale.setScalar(100000)
-skyDome.material.uniforms.turbidity.value = 3.4
-skyDome.material.uniforms.rayleigh.value = 2.1
-skyDome.material.uniforms.mieCoefficient.value = 0.006
-skyDome.material.uniforms.mieDirectionalG.value = 0.82
-skyDome.material.uniforms.cityExposure = { value: 1.18 }
-skyDome.material.uniforms.citySkyAlpha = { value: 0.42 }
-skyDome.material.uniforms.citySunGlow = { value: 0 }
-skyDome.material.uniforms.cityTwilight = { value: 0 }
-skyDome.material.uniforms.cityClearDay = { value: 0 }
-skyDome.material.fragmentShader = skyDome.material.fragmentShader
-  .replace('uniform float mieDirectionalG;', `uniform float mieDirectionalG;
-    uniform float cityExposure;
-    uniform float citySkyAlpha;
-    uniform float citySunGlow;
-    uniform float cityTwilight;
-    uniform float cityClearDay;`)
-  .replace('gl_FragColor = vec4( retColor, 1.0 );', `
-    float glow = citySunGlow * smoothstep( 0.88, 0.998, cosTheta );
-    float horizon = 1.0 - smoothstep( 0.025, 0.62, direction.y );
-    vec2 sunHorizon = normalize( vSunDirection.xz );
-    float azimuth = dot( direction.xz, sunHorizon ) / max( 0.01, length( direction.xz ) );
-    float sunward = smoothstep( -0.55, 0.9, azimuth );
-    float twilight = cityTwilight * horizon * mix( 0.56, 1.0, sunward );
-    vec3 twilightColor = mix( vec3( 0.64, 0.30, 0.29 ), vec3( 0.96, 0.28, 0.08 ), sunward );
-    float skyHeight = smoothstep( 0.0, 0.64, direction.y );
-    vec3 clearSky = mix( vec3( 0.52, 0.66, 0.83 ), vec3( 0.17, 0.38, 0.72 ), skyHeight );
-    vec3 dayColor = mix( retColor, clearSky, cityClearDay * 0.67 * ( 1.0 - sundisk ) );
-    vec3 skyColor = mix( dayColor, twilightColor, twilight * ( 1.0 - sundisk ) );
-    float skyAlpha = min( 0.98, citySkyAlpha + 0.10 * twilight );
-    gl_FragColor = vec4( skyColor * cityExposure + glow * vec3( 0.36, 0.15, 0.046 ), skyAlpha );`)
-Object.assign(skyDome.material, { transparent: true, depthWrite: false })
-skyDome.receiveShadow = false
-skyDome.material.needsUpdate = true
-sun.castShadow = !cascades && !recovery
-// The cascades bring their own two lights. This one would only cost time.
-sun.visible = !cascades
-sun.shadow.mapSize.set(phoneShadowSize, phoneShadowSize)
-Object.assign(sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, near: 1, far: 285 })
+export const textures = {}
+export const models = {}
+export const mat = {}
+export const sun = new T.DirectionalLight(0xffffff, 4.05)
+const hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1)
+sun.castShadow = !recovery
+sun.shadow.mapSize.set(shadowSize, shadowSize)
+Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47, near: 1, far: 260 })
 sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.bias = -0.00012
 sun.shadow.normalBias = 0.033
@@ -230,67 +237,84 @@ sun.shadow.normalBias = 0.033
 // have lamps of their own, which are not in a hurry.
 sun.shadow.intensity = 0
 sun.shadow.autoUpdate = false
-export function finer(dt) {
-  comeUp(dt)
-}
-scene.add(skyDome, sun, sun.target, hemi)
+export const finer = (dt) => comeUp(dt)
+scene.add(sun, sun.target, hemi)
+const weather = openAir(renderer, scene)
+weather.set({ morning: 0, noon: 0, evening: 0, winter: 0 })
+// Shadows of the houses beyond the sharp ones. A phone does without them.
+export const wide = phone || recovery ? null : wideShadows(renderer, scene, sun)
 const preparePhoneScenery = phone ? phoneScenery(scene, sun, camera, undefined, () => shaded.value) : null
-scene.onBeforeRender = (activeRenderer, world, view) => {
+scene.onBeforeRender = (activeRenderer, world, view, target) => {
   if (world !== scene) return
-  bounce.begin()
-  if (cascades) {
-    // Reflection and warmup passes reuse the primary view's maps.
-    if (!activeRenderer.shadowMap.autoUpdate) return
-    cascades.prepare(view, performance.now(), shaded.value)
-  } else preparePhoneScenery?.(activeRenderer, world, view)
+  preparePhoneScenery?.(activeRenderer, world, view)
+  still.hide(activeRenderer, view)
+  unseen.begin(activeRenderer, view, target, (thing) => still.leave(thing))
 }
 scene.onAfterRender = (_renderer, world) => {
-  if (world === scene) bounce.end()
+  if (world === scene) unseen.end()
 }
-scene.fog = new T.FogExp2(0xdccfca, 0.00297)
+scene.fog = new T.FogExp2(0xb4c8da, 0.0006)
+// Colours of the light, linear. The sun is warm, what the sky sends is blue,
+// and what comes back from the ground is the colour of dust and tuff.
+const linear = (r, g, b) => new T.Color().setRGB(r, g, b)
+const lights = {
+  afternoon: linear(1, 0.86, 0.66),
+  morning: linear(1, 0.85, 0.65),
+  noon: linear(1, 0.94, 0.82),
+  golden: linear(1, 0.53, 0.22),
+  low: linear(1, 0.56, 0.25),
+  moon: linear(0.42, 0.58, 1),
+  sky: linear(0.84, 0.855, 0.9),
+  duskSky: linear(0.56, 0.58, 0.82),
+  nightSky: linear(0.44, 0.47, 0.62),
+  ground: linear(0.82, 0.68, 0.53),
+  goldenSky: linear(0.8, 0.8, 0.92),
+  goldenGround: linear(1, 0.68, 0.44),
+  nightGround: linear(0.44, 0.4, 0.4),
+}
 export function sunlight(x, y, z) {
-  const { morning, noon } = daylight
-  // Yerevan's sun travels east to west across the southern sky. Its position
-  // follows the game's clock; the seasonal toggle shifts the winter sun lower.
-  const latitude = (40.18 * PI) / 180
-  const declination = (winter.value ? -23.44 : 23.44) * PI / 180
-  const hourAngle = ((daylight.minutes / 60 - 12.33) * PI) / 12
-  const east = -Math.cos(declination) * Math.sin(hourAngle)
-  const south = Math.sin(latitude) * Math.cos(declination) * Math.cos(hourAngle) - Math.cos(latitude) * Math.sin(declination)
-  const solarAltitude = Math.sin(latitude) * Math.sin(declination) + Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle)
-  const skySun = skyDome.material.uniforms.sunPosition.value
-  skySun.set(east, solarAltitude, south).normalize().multiplyScalar(450000)
-  const altitude = Math.max(0.12, solarAltitude)
-  const horizontalScale = Math.sqrt((1 - altitude * altitude) / (east * east + south * south))
-  sunDirection.set(east * horizontalScale, altitude, south * horizontalScale)
-  if (!cascades) {
-    sun.target.position.set(x, y, z)
-    sun.position.copy(sun.target.position).addScaledVector(sunDirection, 120)
+  const a = Math.round(x / 5) * 5,
+    b = Math.round(z / 5) * 5
+  const square = Math.hypot(centre.x - x, centre.z - z) < 193
+  const radius = square ? 137 : 47
+  if (sun.shadow.camera.right !== radius) {
+    Object.assign(sun.shadow.camera, {
+      left: -radius,
+      right: radius,
+      top: radius,
+      bottom: -radius,
+      far: radius * 2 + 220,
+    })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = square ? 0.065 : 0.033
   }
-  const blend = evening.value
-  const hour = daylight.minutes / 60
-  const ramp = (from, to, value) => {
-    const t = clamp((value - from) / (to - from), 0, 1)
-    return t * t * (3 - 2 * t)
-  }
-  const dawn = ramp(5.1, 7.2, hour) * (1 - ramp(8.1, 10.2, hour))
-  const dusk = ramp(15.9, 18.1, hour) * (1 - ramp(19.3, 20.8, hour))
-  const golden = Math.max(dawn, dusk)
-  const clearDay = (0.52 + 0.48 * noon) * (1 - golden) * (1 - blend) * (1 - 0.78 * winter.value)
-  skyDome.material.uniforms.cityClearDay.value = clearDay
-  skyDome.material.uniforms.cityTwilight.value = twilightWeight(solarAltitude, blend)
-  skyDome.material.uniforms.citySunGlow.value = (0.12 * noon + 0.88 * golden) * (1 - blend)
-  skyDome.material.uniforms.turbidity.value = 3.4 + 1.4 * golden + 0.7 * winter.value
-  sun.intensity = 4.05 - 0.72 * golden - 3.42 * blend - winter.value * (1 - blend) * 0.86 + 0.16 * clearDay
-  sun.color.setHex(0xfff7ed).lerp(morningSun, morning * 0.45).lerp(noonSun, clearDay * 0.62).lerp(goldenSun, golden).lerp(nightSun, blend)
-  bounce.update(hemi, golden, blend, winter.value, clearDay)
-  scene.environmentIntensity = 0.4 - 0.1 * blend - 0.055 * golden
+  const k = square ? 1.96 : 1
+  sun.target.position.set(a, y, b)
+  const blend = evening.value,
+    { morning, noon, minutes } = daylight
+  const day = weather.set({ morning, noon, minutes, evening: blend, winter: winter.value })
+  sun.position.set(a + air.sun.x * 126 * k, y + air.sun.y * 126 * k, b + air.sun.z * 126 * k)
+  sun.intensity = (4.05 - 0.35 * noon) * day.sun * (1 + 0.3 * day.golden) * (1 - 0.2 * winter.value) + 0.55 * day.moon
+  sun.color.copy(lights.afternoon).lerp(lights.morning, morning).lerp(lights.noon, noon).lerp(lights.golden, day.golden).lerp(lights.low, day.low)
+  if (day.moon) sun.color.copy(lights.moon)
+  hemi.intensity = 1.47 + 0.24 * day.golden - 0.45 * day.low - 0.07 * blend + winter.value * 0.18
+  hemi.color.copy(lights.sky).lerp(lights.goldenSky, day.golden).lerp(lights.duskSky, day.low).lerp(lights.nightSky, day.moon)
+  hemi.groundColor.copy(lights.ground).lerp(lights.goldenGround, day.golden).lerp(lights.nightGround, blend)
+  scene.environmentIntensity = 0.45 + 0.07 * day.golden
   if (blend > 0 && y >= -0.15) {
     const glow = blend * terraceGlow(x, z)
     hemi.color.lerp(indoorWhite, 0.83 * glow)
     hemi.groundColor.lerp(warmPaving, 0.42 * glow)
     hemi.intensity += 0.88 * glow
     scene.environmentIntensity += 0.16 * glow
+  }
+  // Lamps only light the ground. What it throws back reaches people, cars, crowns
+  // and walls. Slowly, or the street would blink when a tile arrives.
+  lamplight += ((blend > 0 ? lampsAround(x, z) : 0) - lamplight) * 0.03
+  if (blend > 0) {
+    hemi.color.lerp(lampWhite, 0.55 * blend * lamplight)
+    hemi.groundColor.lerp(lampWhite, 0.55 * blend * lamplight)
+    hemi.intensity += 0.42 * blend * lamplight
   }
   // Soft reflected light beneath the market awnings and court floodlights.
   // The falloff avoids a shader switch or a new light per stall.
@@ -304,12 +328,7 @@ export function sunlight(x, y, z) {
     hemi.intensity += 0.59 * warmth
     scene.environmentIntensity += 0.11 * warmth
   }
-  scene.backgroundIntensity = winter.value
-    ? 0.84 * (1 - blend) ** 2 + 0.067 - 0.12 * golden
-    : 1.18 * (1 - blend) + 0.054 * blend - 0.16 * golden
-  skyDome.material.uniforms.cityExposure.value = scene.backgroundIntensity
-  skyDome.material.uniforms.citySkyAlpha.value = Math.min(0.98, 0.15 + 0.22 * clearDay + 0.45 * golden + 0.55 * blend)
-  scene.fog.color.setHex(winter.value ? 0xd7e2f2 : 0xdccfca).lerp(clearDayFog, clearDay * 0.68).lerp(goldenFog, golden).lerp(winter.value ? snowyFog : nightFog, blend)
+  scene.fog.color.setRGB(air.haze.x, air.haze.y, air.haze.z, T.SRGBColorSpace)
   if (y < -0.66 && z > 3093 && z < 3523 && x > -6060 && x < -5996) {
     const k = Math.min(1, (-y - 0.66) * 0.53)
     hemi.intensity += k * (2.09 - hemi.intensity)
@@ -318,57 +337,73 @@ export function sunlight(x, y, z) {
     sun.intensity += k * (0.62 - sun.intensity)
   }
   mat.bulb.color.setRGB(1 + blend * 3, 0.87 + blend * 1.45, 0.56 + blend * 0.47)
-  if (cascades) {
-    cascades.lightDirection.copy(sunDirection).negate()
-    for (const light of cascades.lights) {
-      light.color.copy(sun.color)
-      light.intensity = sun.intensity
-    }
-  }
+  weather.tick(performance.now() / 1000)
+  if (phone) return
+  // Until the shadows are prepared nobody draws them, afterwards they come up softly.
+  sun.shadow.intensity = shaded.value
+  sun.shadow.autoUpdate = shaded.value > 0
+  if (shaded.value) wide?.update(sun.target.position)
 }
-const sunDirection = new T.Vector3()
-const snowyFog = new T.Color(0x445574),
-  morningSun = new T.Color(0xffd7a1),
-  noonSun = new T.Color(0xffecd2),
-  clearDayFog = new T.Color(0xc5d5e3),
-  goldenSun = new T.Color(0xffa45e),
-  goldenFog = new T.Color(0xc98d72)
-const indoorWhite = new T.Color(0xfff2e8)
-const warmPaving = new T.Color(0xeac5a1)
-const nightFog = new T.Color(0x273752),
-  nightSun = new T.Color(0x92b3f0)
+const indoorWhite = new T.Color(0xfff2e8),
+  warmPaving = new T.Color(0xeac5a1),
+  lampWhite = linear(1, 0.76, 0.5)
+let lamplight = 0
 export const faces = [23, 40, 30, 12, 15, 43, 41, 20, 21, 34].map((n) => 'local-' + n)
-export const autos = [
-  'electric-gt',
-  'family-sedan2',
-  'hatchback1',
-  'electric-gt2',
-  'suv2',
-  'suv',
-  'electric-gt1',
-]
-// The close view uses full panels and windows even for a parked traffic car.
-export const closeAutos = [autos[0], 'family-sedan1', autos[2], autos[6], autos[5], autos[5], autos[6]]
-export const trees = ['plane-tree1', 'plane-tree2', 'lombardy-poplar2', 'norway-spruce2', 'sugar-maple2']
+// The red car of the story, close by and from further away. carFleet.js draws
+// all other cars, foliage.js draws the trees.
+export const autos = ['electric-gt', 'electric-gt2']
 // Nothing here is in the first view on Republic Square. A phone gets it after
-// the city has opened, in the order people come across it.
+// the city has opened, in the order people come across it. A computer opens with
+// all of it but the detailed cars of Yerevan, which are only drawn from close by.
 const lean = phone && !!window.phoneTextures && !window.bundleFiles
 const late = lean
-  ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'family-sedan1', 'suv', 'electric-gt1', 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
+  ? [faces[2], autos[0], ...faces.filter((_, i) => i !== 2), 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
   : []
 const expected = new Map(late.map((name) => [name, []]))
-// Nothing of this is on Mount Aragats. The taxi there is a family-sedan1.
-const cityOnly = ['suv', 'electric-gt1', 'wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
+// Nothing of this is on Mount Aragats.
+const cityOnly = ['wildflower-patch', 'babajanyan', 'reindeer', 'roe-deer']
 // Hands over a model: right away, or as soon as it is here.
 export function arrival(name, use) {
   if (expected.has(name)) expected.get(name).push(use)
   else use(models[name])
 }
+// What has been unpacked and sent to the graphics card, see unpacked.js.
+const photographs = unpacked({ show: (t) => renderer.initTexture(t) })
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  // A phone opens the page anew instead, see lostPicture.js.
+  if (phone) return
+  photographs.bringBack()
+  bringMatterBack()
+})
+// The pictures of a model that travel inside its file, except those the graphics card
+// reads as they are.
+function inFile({ parser }, address) {
+  const { images = [], textures = [] } = parser.json
+  for (const [texture, at] of parser.associations) {
+    if (!texture?.isTexture || texture.isCompressedTexture || at.textures === undefined) continue
+    const { extensions = {}, source } = textures[at.textures],
+      n = extensions.EXT_texture_webp?.source ?? source
+    if (images[n]?.bufferView === undefined) continue
+    photographs.known(texture, async () => {
+      const url = URL.createObjectURL(pictureInside(await (await fetch(address)).arrayBuffer(), n))
+      try {
+        const next = new T.Texture(await new T.ImageBitmapLoader().loadAsync(url))
+        next.flipY = false
+        return next
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    })
+  }
+}
 const figure = (name) => models[name].scene.getObjectByProperty('isMesh', true)
 function arrived(name, { scene, animations }) {
   const empty = soles[name] && figure(name)
   models[name] = { scene, animations }
-  if (empty) dress(empty, figure(name))
+  if (empty) {
+    dress(empty, figure(name))
+    for (const picture of Object.values(empty.material)) if (picture?.isTexture) photographs.adopt(picture)
+  }
   const waiting = expected.get(name)
   expected.delete(name)
   for (const use of waiting) use(models[name])
@@ -376,7 +411,7 @@ function arrived(name, { scene, animations }) {
 // Makes the graphics programs for something new on the side, so that a phone
 // does not stand still when it is first drawn.
 // Without graphics there is nothing to prepare, see lostPicture.js.
-export const warmUp = async (thing) => renderer.getContext().isContextLost() || renderer.compileAsync(thing, camera, scene)
+export const warmUp = async (thing) => renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
 let bringLate = async () => 0
 // Whose turn it is among the things a phone gets after the opening.
 export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce
@@ -393,6 +428,7 @@ export function twin(texture) {
   small.find((q) => q.textures.includes(texture))?.textures.push(copy)
   return copy
 }
+let sharpMatter
 // A phone on Mount Aragats has let go of the city, see cityGone.js.
 let cityHere = true
 export function cityOver() {
@@ -401,8 +437,13 @@ export function cityOver() {
 }
 // Called once people are in the city.
 export async function sharpen() {
+  if (sharpMatter) {
+    const url = sharpMatter
+    sharpMatter = null
+    await layMatter(async () => createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none' })).catch(() => {})
+  }
   if (!small.length) return 0
-  const order = ['aram', 'concrete_pavement_02', 'concrete_pavement_02_n', ...faces, ...closeAutos, ...trees]
+  const order = ['aram', 'concrete_pavement_02', 'concrete_pavement_02_n', ...faces, ...autos]
   const rank = ({ name }) => order.indexOf(name) + 1 || order.length + 1
   const basis = new KTX2Loader().setTranscoderPath('./basis/').detectSupport(renderer).setWorkerLimit(1)
   try {
@@ -410,18 +451,26 @@ export async function sharpen() {
       small.splice(0).sort((a, b) => rank(a) - rank(b)),
       {
         read: (q) => (q.url.endsWith('.ktx2') ? basis.loadAsync(q.url) : q.read(q.url)),
+        // The card has the picture after this, and all textures of a job share it.
+        before(q) {
+          for (const t of q.textures) if (!t.isCompressedTexture) photographs.known(t, () => q.read(q.url))
+        },
         show: (t) => renderer.initTexture(t),
         wanted: () => cityHere,
         // A phone unpacks one at a time and lets it go before the next.
-        ...(phone && { several: 1, apart: 300, before: (q) => shared.includes(q.name) || letPicturesGo(q.textures) }),
+        ...(phone && { several: 1, apart: 300 }),
       },
     )
   } finally {
     basis.dispose()
   }
 }
-// Somebody else still copies these, or makes something new from them.
-const shared = ['sky', 'concrete_pavement_02']
+// The careful shapes of the cars, 3 MB that nobody waits for. Phones never show them.
+export async function closeCars() {
+  const path = 'models/fleet-near.glb'
+  if (phone) return null
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(window.bundleFiles?.[path] || './' + path)
+}
 // Resolves when the city can be built. On a phone some files are still on their
 // way then. The city may be drawn once "rest" is done.
 export async function load(progress) {
@@ -449,7 +498,7 @@ export async function load(progress) {
   const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)
   const tex = new T.TextureLoader(manager)
   // The browser unpacks these pictures beside the game, already turned the way
-  // the graphics card wants them. Signs copy parts of the other three, so those
+  // the graphics card wants them. Signs copy parts of the other two, so those
   // stay ordinary pictures. Older Safari and Firefox do not turn them.
   const version = (name) => Number(navigator.userAgent.match(name)?.[1] ?? Infinity)
   const aside =
@@ -460,7 +509,7 @@ export async function load(progress) {
           colorSpaceConversion: 'none',
         })
       : null
-  const copied = ['shops', 'dining', 'ararat']
+  const copied = ['dining', 'ararat']
   async function picture(name, path, ordinary = copied.includes(name)) {
     if (!aside || ordinary) return tex.loadAsync(path)
     const t = new T.Texture(await aside.loadAsync(path))
@@ -500,12 +549,10 @@ export async function load(progress) {
     return t
   }
   const files = [
-    'sky',
-    'yerevantsis',
     'tuff',
     'republic',
-    'shops',
     'dining',
+    'aram-face',
     ...(import.meta.env.HOST_PORTRAIT ? ['armen'] : []),
     'ararat',
     'concrete_pavement_02',
@@ -515,25 +562,24 @@ export async function load(progress) {
     'leafy_grass',
     'grass_ground',
     'asphalt_02',
+    'insides',
+    'clouds',
   ]
   const glbs = [
     'aram',
-    ...trees,
-    ...new Set([...autos, ...closeAutos]),
+    'fleet',
+    ...autos,
     ...faces,
     'reindeer',
     'roe-deer',
     'wildflower-patch',
     'babajanyan',
-    // A phone shows the plainer of the two planes for both.
-  ].filter((name) => !expected.has(name) && !(lean && name === trees[0]))
+  ].filter((name) => !expected.has(name))
   const early = new Set(firstNames)
   const settings = (t, name) => {
     if (!name.endsWith('_n')) t.colorSpace = T.SRGBColorSpace
-    if (name !== 'sky') {
-      t.anisotropy = phone ? 2 : 8
-      t.wrapS = t.wrapT = T.RepeatWrapping
-    }
+    t.anisotropy = phone ? 2 : 8
+    t.wrapS = t.wrapT = T.RepeatWrapping
     return t
   }
   // The walls and pavements already get their texture. Its picture follows.
@@ -544,7 +590,7 @@ export async function load(progress) {
         t.flipY = !aside
       }
   let n = 0
-  const step = () => progress(++n / (glbs.length + files.length))
+  const step = () => progress(++n / (glbs.length + files.length + 1))
   const jobs = glbs.map((name) => {
     const path = './models/' + name + '.glb'
     return {
@@ -554,8 +600,8 @@ export async function load(progress) {
         const gltf = bytes ? await loader.parseAsync(bytes, './models/') : await loader.loadAsync(path)
         const { scene, animations } = gltf
         if (recovery) await lighten(scene)
-        if (lean) letPicturesGo(picturesOf(scene))
         models[name] = { scene, animations }
+        inFile(gltf, manager.resolveURL(path))
         const urls = later?.[path.slice(2)]
         if (urls) small.push(...modelPictures(gltf, urls).map((q) => ({ ...q, name, read: inside })))
         step()
@@ -563,7 +609,7 @@ export async function load(progress) {
     }
   })
   for (const name of files) {
-    const png = ['yerevantsis', 'tuff', 'republic', 'shops', 'dining', 'armen'].includes(name)
+    const png = ['tuff', 'republic', 'dining', 'armen', 'aram-face'].includes(name)
     const path = './textures/' + name + (png ? '.png' : '.jpg')
     jobs.push({
       path, name,
@@ -583,8 +629,16 @@ export async function load(progress) {
             t = textures[name]
             t.needsUpdate = true
           } else textures[name] = settings(t, name)
+          photographs.known(textures[name], () => picture(name, path))
+          if (name === 'clouds') {
+            // Data, not colours. It goes round the horizon and ends at the top.
+            t.colorSpace = T.NoColorSpace
+            t.wrapT = T.ClampToEdgeWrapping
+            t.generateMipmaps = false
+            t.minFilter = T.LinearFilter
+            hangClouds(t)
+          }
           if (lean && cut && !recovery) small.push({ url: path, name, read: (path) => picture(name, path, false), textures: [t] })
-          if (lean && !shared.includes(name)) letPicturesGo([t])
           const full = later?.[path.slice(2)]
           if (full) small.push({ url: full, name, read: (path) => picture(name, path, false), textures: [t] })
           step()
@@ -594,6 +648,17 @@ export async function load(progress) {
       },
     })
   }
+  // The grain of stone and asphalt goes to the card in its own way, see matter.js.
+  const surface = './textures/matter.jpg'
+  const grain = (blob) => async () => createImageBitmap(blob ?? (await (await fetch(manager.resolveURL(surface))).blob()), { colorSpaceConversion: 'none' })
+  jobs.push({
+    path: surface, name: 'matter',
+    async load(blob) {
+      await layMatter(grain(blob), phone ? 2 : 8)
+      if (later?.[surface.slice(2)]) sharpMatter = later[surface.slice(2)]
+      step()
+    },
+  })
   async function download() {
     const unpacking = basis.init()
     unpacking.catch(() => {})
@@ -625,6 +690,23 @@ export async function load(progress) {
     }
   }
   let rest
+  const others = late.map((name) => {
+    const path = './models/' + name + '.glb'
+    return {
+      async fetch() {
+        const response = await fetch(manager.resolveURL(path))
+        if (!response.ok) throw missing(path, response.status)
+        return response.arrayBuffer()
+      },
+      async show(bytes) {
+        if (!cityHere && cityOnly.includes(name)) return
+        const gltf = await loader.parseAsync(bytes, './models/')
+        inFile(gltf, manager.resolveURL(path))
+        if (recovery) await lighten(gltf.scene)
+        arrived(name, gltf)
+      },
+    }
+  })
   if (lean) {
     jobs.sort((a, b) => early.has(b.name) - early.has(a.name))
     let left = jobs.filter((q) => early.has(q.name)).length
@@ -639,45 +721,16 @@ export async function load(progress) {
     })
     rest = download()
     await Promise.race([buildable, rest])
-    models[trees[0]] = models[trees[1]]
     for (const name of late) if (soles[name]) models[name] = { scene: new T.Group().add(placeholder(name, figure('aram'))), animations: [] }
-    const others = late.map((name) => {
-      const path = './models/' + name + '.glb'
-      return {
-        async fetch() {
-          const response = await fetch(manager.resolveURL(path))
-          if (!response.ok) throw missing(path, response.status)
-          return response.arrayBuffer()
-        },
-        async show(bytes) {
-          if (!cityHere && cityOnly.includes(name)) return
-          const gltf = await loader.parseAsync(bytes, './models/')
-          if (recovery) await lighten(gltf.scene)
-          arrived(name, gltf)
-          letPicturesGo(picturesOf(gltf.scene))
-        },
-      }
-    })
     // The line is free while the city is being built. After an interrupted
     // launch memory comes first, so then they wait until it has opened.
     if (!recovery) rest.then(() => fetchAhead(others), () => {})
     bringLate = () => lateArrivals(others).finally(() => basis.dispose())
   } else await download()
-  const leaves = new Set()
-  for (const tree of trees) models[tree].scene.traverse((o) => {
-    if (o.isMesh) leaves.add(o.material)
-  })
-  leaves.forEach(frost)
   // The cinema draws the panorama on a sign, long after it was exchanged.
   textures.panorama = textures.ararat.image
-  const sky = textures.sky
-  sky.mapping = T.EquirectangularReflectionMapping
-  scene.environment = sky
-  scene.environmentIntensity = 0.38
-  scene.background = sky
-  scene.backgroundIntensity = 1.18
-  scene.backgroundRotation.y = 1.2
-  scene.environmentRotation.y = 1.2
+  // Rooms with windows are lit by the sky of a clear afternoon.
+  textures.sky = weather.daylight
   textures.stone = stoneTexture()
   textures.stone.wrapS = textures.stone.wrapT = T.RepeatWrapping
   const paving = textures.concrete_pavement_02
@@ -701,7 +754,7 @@ export async function load(progress) {
     bronze: std(0x49382f, { roughness: 0.32, metalness: 0.64 }),
     glass: std(0x394856, { roughness: 0.17, metalness: 0.5 }),
     bulb: flat(0xfff0c6),
-    water: std(0x25b7c2, { roughness: 0.18, metalness: 0.26 }),
+    water: std(0x3c8285, { roughness: 0.18, metalness: 0.26 }),
   })
   mat.flowerBed.onBeforeCompile = (s) => {
     s.uniforms.winter = winter
@@ -720,6 +773,14 @@ export async function load(progress) {
     [mat.road, 9],
   ]) {
     m.onBeforeCompile = (s) => {
+      if (m === mat.floor) {
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+           float pavingWeight=1.-smoothstep(8.,20.,length(vViewPosition));
+           ${pavingReliefGLSL}`,
+        )
+      }
       if (m === mat.grass || m === mat.slope) {
         s.uniforms.winter = winter
         s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(
@@ -747,9 +808,11 @@ export async function load(progress) {
   }
   const shade = paint(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
-    g.addColorStop(0, '#210f05c0')
-    g.addColorStop(0.48, '#21121974')
-    g.addColorStop(1, '#1c120f00')
+    // Dark and close under the feet, so that nobody floats in the shade of a house.
+    g.addColorStop(0, '#1b1512e0')
+    g.addColorStop(0.3, '#1c1613a8')
+    g.addColorStop(0.62, '#1c161340')
+    g.addColorStop(1, '#1c161300')
     c.fillStyle = g
     c.fillRect(0, 0, 128, 128)
   })
@@ -850,30 +913,14 @@ export function mesh(g, m, x = 0, y = 0, z = 0, shadows = true, parent = scene) 
   return obj
 }
 export const vegetation = []
+// Single trees at the sights. streetTrees.js draws them together with those of
+// the streets. What comes back only marks the place, and may be moved or stretched.
+export const planted = []
 export function tree(x, y, z, h, type = 1, angle = rnd(0, TAU), withCollider = true) {
-  const master = models[trees[type]].scene
-  if (!master.userData.ht) {
-    master.userData.ht = new T.Box3().setFromObject(master).getSize(V()).y
-    master.traverse((o) => {
-      if (o.isMesh && o.material.alphaTest) {
-        o.material.side = T.DoubleSide
-        o.material.alphaTest = 0.4
-        o.material.color.setRGB(1.26, 1.19, 1.06)
-      }
-    })
-  }
-  let scale = h / master.userData.ht
-  const inst = master.clone()
+  const inst = new T.Object3D()
   inst.position.set(x, y, z)
   inst.rotation.y = angle
-  inst.scale.setScalar(scale)
-  inst.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true
-      o.receiveShadow = true
-      if (o.name.includes('autumn')) o.visible = false
-    }
-  })
+  planted.push({ inst, h, type })
   scene.add(inst)
   vegetation.push(inst)
   if (y < 2) shade(x, y, z, 4, 4)

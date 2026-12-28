@@ -5,6 +5,7 @@ import { onKievyan, deckY, belowDeck } from './kievyanPlan.js'
 import { complexGrade } from './westHill.js'
 import { courtBounds, cathedralGrade } from './cathedralPlan.js'
 import { inGorge, gorgeHeight, onVictory } from './gorgePlan.js'
+import { nearReach, cutReach, onReachBridge, deckRise } from './hrazdanReach.js'
 const west = -6000 + kond.x0,
   north = 3000 + kond.z0
 const eastEdge = west + kond.cell * ((kond.width ?? kond.rows[0].length) - 1),
@@ -50,13 +51,11 @@ const northX = northern.x0 - 6000, northZ = northern.z0 + 3000
 const northMax = northX + northern.cell * ((northern.width ?? northern.rows[0].length) - 1)
 const joinZ = northZ + northern.cell * ((northern.height ?? northern.rows.length) - 1)
 
+const runOut = 700
+
 // Smoothed Skadi elevation samples on a 12 m grid. Return the downhill
 // components, in metres per metre, for the four independent suspension probes.
-export function elevation(x, z, wheel) {
-  if (extendedElevation) return extendedElevation(x, z, wheel, pilotElevation)
-  return pilotElevation(x, z, wheel)
-}
-function pilotElevation(x, z, wheel) {
+function land(x, z, wheel) {
   if (courtBounds(x, z)) return cathedralGrade(x, z, wheel)
   if (inGorge(x, z)) return gorgeHeight(x, z, wheel)
   if (touchesKond(x, z)) return gridFloor(x, z, wheel, kond, west, north)
@@ -89,6 +88,24 @@ function pilotElevation(x, z, wheel) {
     }
     return edge + mix * (sampled - edge)
   }
+  // Beside the northern survey its edge runs out into the coarse map. Without this
+  // the ground ended in a wall of thirty to sixty metres at x = -7152.
+  if (z < joinZ && x < northMax) {
+    const cx = Math.max(x, northX + 0.01),
+      cz = Math.max(z, northZ + 0.01),
+      d = 1 - Math.hypot(x - cx, z - cz) / runOut
+    if (d > 0) {
+      const row = Math.min(639.99999, (cx + 9840) / 12),
+        k = Math.floor(row),
+        first = sample(base, 0, k) + (sample(base, 0, k + 1) - sample(base, 0, k)) * (row - k)
+      const height = (p + (q - p) * a) / 10 + d * d * (3 - 2 * d) * (elevation(cx, cz) - first / 10)
+      if (wheel) {
+        wheel.gradeX = elevation(x - 0.5, z) - elevation(x + 0.5, z)
+        wheel.grade = elevation(x, z - 0.5) - elevation(x, z + 0.5)
+      }
+      return height
+    }
+  }
   const h1 = p + (q - p) * a,
     h2 = r + (s - r) * a
   if (wheel) {
@@ -101,6 +118,22 @@ function pilotElevation(x, z, wheel) {
     gradeCourt(x, z, gardenLevel(x, z, (h1 + (h2 - h1) * b) * 0.1, wheel), wheel),
     wheel,
   )
+}
+// The piece of the Hrazdan that the map leaves out is cut into all of that.
+export function elevation(x, z, wheel) {
+  if (extendedElevation) return extendedElevation(x, z, wheel, pilotElevation)
+  return pilotElevation(x, z, wheel)
+}
+function pilotElevation(x, z, wheel) {
+  const y = land(x, z, wheel)
+  if (!nearReach(x, z)) return y
+  const cut = cutReach(y, x, z)
+  if (wheel && cut !== y) {
+    const at = (u, v) => cutReach(land(u, v), u, v)
+    wheel.gradeX = at(x - 0.5, z) - at(x + 0.5, z)
+    wheel.grade = at(x, z - 0.5) - at(x, z + 0.5)
+  }
+  return cut
 }
 export function alignToRoad(car) {
   const { x, z } = car.pos,
@@ -135,6 +168,10 @@ export function streetFloor(x, z, wheel, y = Infinity) {
   if (y > -3.55 && onVictory(x, z)) {
     if (wheel) wheel.grade = wheel.gradeX = 0
     return 0
+  }
+  if (y > -1.2 && onReachBridge(x, z)) {
+    if (wheel) wheel.grade = wheel.gradeX = 0
+    return deckRise
   }
   const top = elevation(x, z, wheel)
   if (Math.abs(x - lambada.x) > 80 || Math.abs(z - lambada.z) > 99) return top

@@ -17,16 +17,16 @@ export const stoneSigns = [
 // Below them, dots are residential, bars are doors. A letter groups
 // neighbouring shop windows behind a fascia. Names stay at one address.
 const stone = new Map([
-  [48484741, [1, 0xc69b85, 'wwbwwbwgwwbwwwbwwbwwgwbwwwbwwbww', '..bb|..vv..|.rrraa', 0]],
-  [48484742, [1, 0xc59a83, 'wbwwwbwwpwwwbwwwbwwbw', 'bb..|.a..|vv', 1]],
+  [48484741, [1, 0xb59a83, 'wwbwwbwgwwbwwwbwwbwwgwbwwwbwwbww', '..bb|..vv..|.rrraa', 0]],
+  [48484742, [1, 0xbfa58a, 'wbwwwbwwpwwwbwwwbwwbw', 'bb..|.a..|vv', 1]],
   [49205980, [3, 0xbb926e, 'ggwggwwggwwggw', 'vvbb|aar', 2]],
-  [48430095, [1, 0xb78674, 'wpwwbwpwwbwwpww', 'rr..b|vv']],
-  [48430096, [1, 0xb68b79, 'wbgwwwwwbw', '..vbb|']],
+  [48430095, [1, 0xa98b78, 'wpwwbwpwwbwwpww', 'rr..b|vv']],
+  [48430096, [1, 0xb3937c, 'wbgwwwwwbw', '..vbb|']],
   [48483289, [1, 0xae806d, 'wwgwwbwwbwwgwwbwww', 'ggb|..ggrr|']],
-  [48426826, [3, 0xa67466, 'wbwwpwwbwwbwwbwwgwwbwwpwwbw', 'vvaa|.gg..rr|bb', 3]],
-  [48426822, [3, 0xad806d, 'wpwwbwwpwwbwwpwwpwwbwwgwwbw', 'vvaa..|rr..ggbb', 4]],
-  [48426830, [3, 0xa36a62, 'wbwwbwwbwwbwwbwwbwwbwwbwwbw', 'vvv.b|.aa..b|.rr', 5]],
-  [48430094, [3, 0x9d695e, 'wppwwgbwwbpwwppwww', 'aa..|.bb.vv', 6]],
+  [48426826, [3, 0x967c6c, 'wbwwpwwbwwbwwbwwgwwbwwpwwbw', 'vvaa|.gg..rr|bb', 3]],
+  [48426822, [3, 0xa48a76, 'wpwwbwwpwwbwwpwwpwwbwwgwwbw', 'vvaa..|rr..ggbb', 4]],
+  [48426830, [3, 0x917566, 'wbwwbwwbwwbwwbwwbwwbwwbwwbw', 'vvv.b|.aa..b|.rr', 5]],
+  [48430094, [3, 0x8d7466, 'wppwwgbwwbpwwppwww', 'aa..|.bb.vv', 6]],
 ])
 const colors = { b: 0x443431, r: 0x9c3830, v: 0x444445, g: 0x35594d, a: 0x593d34 }
 const zinc = 0x635552

@@ -537,7 +537,14 @@ def audit(folder,rows,excluded,data,port,check_views):
         elif r['height']:status='height only'
         elif large and wings[key]:status='mixed wings'
         else:status='estimate'
-        if r['levels'] and key not in ORIGINAL and any(p.get('floors')!=r['levels'] for p in parts):problems.append(f'Changed tag {key}')
+        # Main's per-outline façade notes can disagree with the original map.
+        # Keep both counts. A visual decision never verifies a storey count.
+        notes_by_plot=[(p['plot'],p['fact']) for p in parts if p.get('fact')]
+        changed=[p for p in parts if r['levels'] and key not in ORIGINAL and p.get('floors')!=r['levels']]
+        if any(not p.get('fact',{}).get('source') or p['fact'].get('floors')!=p.get('floors') for p in changed):
+            problems.append(f'Changed tag {key}')
+        if any(f.get('floors') and f['floors']!=p.get('floors') for p in parts if (f:=p.get('fact'))):
+            problems.append(f'Lost façade record {key}')
         if key in CHECKED and any(p.get('floors')!=CHECKED[key] for p in parts):problems.append(f'Stale checked floor count {key}')
         if model=='absent':problems.append(f'Missing {key}')
         shapes=[sh.Polygon(p['points']).buffer(0) for p in parts]
@@ -627,7 +634,10 @@ def audit(folder,rows,excluded,data,port,check_views):
             retained_pct=round(100*coverage,1),notes=' | '.join(notes),floor_basis=status,
             floors=floors,source_floors=r['levels'],cross_check=cross_check,
             reference=f'https://www.openstreetmap.org/node/{POINTS[key][3]}' if key in POINTS else reference[3] if reference else '',
-            floor_conflict=int(key in CONFLICTS),
+            floor_conflict=int(key in CONFLICTS or bool(changed)),
+            visual_sources=' | '.join(f"{plot} {f.get('source','')}" for plot,f in notes_by_plot),
+            visual_floors=' | '.join(f"{plot} {f['floors']}" for plot,f in notes_by_plot if f.get('floors')),
+            game_floors=' | '.join(str(p.get('floors') or '') for p in parts),
             municipal_floors=reference[2] if key in SCHEDULES or key in CONFLICTS else '',
             source_street=tags.get('addr:street',''),source_number=tags.get('addr:housenumber',''),
             part_tags=' | '.join(wings[key]),height_tag_m=r['height'],
@@ -695,9 +705,11 @@ def report(folder,summary,records,pending,excluded,problems):
     views='\n\n'.join(f'![{label}]({slug}.png)' for slug,label in [('adonts','Adonts Street'),('yeraz','Yeraz'),('komitas','Komitas Avenue'),('square','Republic Square')] if (folder/(slug+'.png')).exists())
     text=f"""# Arabkir building review
 
-**Local review only.** {len(pending):,} of {large:,} large source footprints lack a checked floor count. {len(CONFLICTS)} addresses have conflicting records, including {sum(r['floor_conflict'] for r in pending)} in that queue. {len(problems)} unexplained differences between the map and the game. Keep this district in review.
+**Local review only.** {len(pending):,} of {large:,} large source footprints lack a checked floor count. {sum(r['floor_conflict'] for r in records)} buildings have conflicting records, including {sum(r['floor_conflict'] for r in pending)} in that queue. {len(problems)} unexplained differences between the map and the game. Keep this district in review.
 
 ## Coverage
+
+Main supplies visual notes on {sum(bool(r['visual_sources']) for r in records)} buildings. The [building table](buildings.csv) keeps the plot keys, sources, original tags and rendered floor counts separately. The [conflict list](conflicts.csv) includes visual corrections where the rendered floors differ from the map. An approximate style, neighbourhood estimate or unsourced count cannot settle a conflict.
 
 The [pinned OpenStreetMap snapshot](https://www.openstreetmap.org/copyright) has {n:,} eligible IDs. The runtime contains {n-models['absent']:,} of them, including {models['kerb site']} hand-built roadside buildings and {models['Yeraz']} Yeraz houses. {split} source outlines have multiple pieces. Road clearance can split a wall. Each ID counts once. {models['alias']} extra source outlines are suppressed in favour of their owners. Two cover the same area as their relations and the third is a wing at Yeraz 4/3.
 
@@ -725,7 +737,7 @@ Six more buildings now preserve their mapped inner rings. Open the overhead view
 
 The [handover notice]({HANDOVER}) names the four 14-storey houses in the first phase of [Charagayt]({DEVELOPER}). The counts for 19/8-5 through 19/8-7 remain 18, 16 and 14. See [checked buildings](checked.csv) for the sources. At [Park Avenue](https://promgroup.am/en/project/park-avenue/) one outline spans different heights. It stays in review.
 
-The [2022]({SCHEDULE_70}) and [2023]({SCHEDULE_76}) municipal schedules and the [2024]({SCHEDULES[48473167][3]}), [2025]({SCHEDULES[52345376][3]}) and [2026]({SCHEDULES[440311043][3]}) tender documents list floor counts. Open the Armenian invitation and find the Arabkir tables. Use the building floor count, excluding elevator stops and any totals over multiple lifts. The [municipal review](municipal.csv) lists each applied change, its original tag where present and a separate address reference. [Unresolved disagreements](conflicts.csv) keep their original tag or provisional estimate. Aram Khachatryan 8 belongs to both the missing and disputed lists.
+The [2022]({SCHEDULE_70}) and [2023]({SCHEDULE_76}) municipal schedules and the [2024]({SCHEDULES[48473167][3]}), [2025]({SCHEDULES[52345376][3]}) and [2026]({SCHEDULES[440311043][3]}) tender documents list floor counts. Open the Armenian invitation and find the Arabkir tables. Use the building floor count, excluding elevator stops and any totals over multiple lifts. The [municipal review](municipal.csv) lists each applied change, its original tag where present and a separate address reference. Municipal disagreements keep their original tag or provisional estimate. The game keeps main’s individual façade corrections while their counts await review. Aram Khachatryan 8 belongs to both the missing and disputed lists.
 
 The 670.89 m² footprint at [6/1](https://www.openstreetmap.org/way/1231075952) matches the ramp-bearing section of the developer’s parking plan. The plan continues beyond this outline. Keep the extent open for inspection. The game already estimated five floors. The [nearby apartment block](https://www.openstreetmap.org/way/1147936319) has a different address in the snapshot. The [tower description](https://cbs-construction.am/en/նախագծեր/malkhasyants-6-1/) cannot settle its identity. Keep its estimate open.
 

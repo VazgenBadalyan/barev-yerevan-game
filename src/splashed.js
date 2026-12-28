@@ -1,13 +1,15 @@
 // What people do when you splash them: laugh, throw some back, or run after you.
 // Yerevan and Aragats share it.
 import { splashPose, replyPose } from './sleeves.js'
+import { winter } from './season.js'
 import { splashReplies, beginChase, chaseStep } from './splashReplies.js'
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
-export function splashed() {
-  const lines = splashReplies()
+// cold: this place has a winter. Mount Aragats is always in July.
+export function splashed(cold = false) {
+  const lines = splashReplies(Math.random, () => cold && winter.value)
   let runner
   function splash(person, p, carShot) {
     const line = lines.next()

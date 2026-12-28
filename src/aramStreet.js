@@ -443,10 +443,43 @@ function koghWall(f, w, h, busy) {
 
 // The museum and concert hall use permanent geometry in the square.
 // This is the Aram-facing return of each block, not the main entrance.
+// The back of the museum as on "Nalbandyan street, Yerevan 01" (23artashes, 2019, CC BY-SA 4.0):
+// pale limestone, almost blank, a line of small windows high up, a few arched ones below.
+const pale = 0xdfd5b8
+export function museumBlank(f, h) {
+  const w = f.width
+  f.panel(0, -0.17, h, 0.026, w + 0.03, pale, 34)
+  f.panel(0, -0.14, 0.9, 0.05, w + 0.04, 0xa39d8f, 34)
+  crown(f, 0, h, w, pale)
+  if (w < 8) return
+  const low = Math.max(2, Math.round(w / 5.4)),
+    high = Math.round(w / 2.1)
+  row(low, w, (x, i) => {
+    const gate = low > 2 && i === 1
+    f.panel(x, gate ? 0.2 : 5, gate ? 2.7 : 6.9, 0.07, gate ? 2.5 : 0.95, gate ? 0x2a2624 : 0x55504a, gate ? 21 : 50)
+    for (let j = 0; j < 5; j++) {
+      const a = (j * Math.PI) / 5,
+        b = a + Math.PI / 5,
+        r = gate ? 1.25 : 0.475,
+        y = gate ? 2.7 : 6.9
+      f.quad([[x + r * Math.cos(a), y + r * Math.sin(a), 0.07], [x + r * Math.cos(b), y + r * Math.sin(b), 0.07], [x, y, 0.07], [x, y, 0.07]], 21, 0x2a2624)
+    }
+  })
+  row(high, w - 1, (x) => f.panel(x, 10.4, 11.6, 0.07, 0.8, 0x4c4743, 50))
+}
 export function museumRear(f, h, concert) {
   const w = f.width
-  blocks(f, w, h, concert ? 0xffe5c6 : 0xe3b183, 1)
-  podium(f, w, 0.571, 0x815e4d)
+  if (!concert && w < 40) {
+    // Beside the old house: four tall dark windows and two smaller ones over them.
+    f.panel(0, -0.17, h, 0.026, w + 0.03, pale, 34)
+    f.panel(0, -0.14, 0.9, 0.05, w + 0.04, 0xa39d8f, 34)
+    crown(f, 0, h, w, pale)
+    row(4, w * 0.62, (x) => f.panel(x, 3.6, 7.4, 0.07, 2, 0x4c4743, 50))
+    row(2, w * 0.62, (x, i) => casement(f, x, 9.4, 1.3, 2.1, 0.111, i, bronze))
+    return
+  }
+  blocks(f, w, h, concert ? 0xffe5c6 : pale, concert ? 1 : 34)
+  podium(f, w, 0.571, concert ? 0x815e4d : 0xa39d8f, concert ? 22 : 34)
   row(concert ? 4 : 16, w, (x, i) => {
     if (!concert && (i === 6 || i === 7)) {
       bronzeDoor(f, x, 3.936, 2.903, iron)
@@ -456,7 +489,7 @@ export function museumRear(f, h, concert) {
     if (i % 4 === 2 || i === 3) ac(f, x + 1.091, 3.629)
     if (i % 5 === 3) ac(f, x + 0.957, 7.829)
   })
-  crown(f, 0, h, w, concert ? 0xc4a999 : 0xba906e)
+  crown(f, 0, h, w, concert ? 0xc4a999 : pale)
 }
 export const aramEdges = new Map([
   [217848044, [0]],

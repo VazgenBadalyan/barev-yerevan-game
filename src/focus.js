@@ -2,8 +2,11 @@
 export const capacity = 12
 export const rechargeTime = 1.04
 const interval = 0.157
+// In winter: six snowballs, thrown one after the other by hand.
+export const snowCapacity = 6
+const snowInterval = 0.46
 const blend = (x, y, s, dt) => y + (x - y) * Math.exp(-dt * s)
-export function focusState() {
+export function focusState(cold = () => false) {
   const state = {
     held: false,
     toggled: false,
@@ -20,6 +23,16 @@ export function focusState() {
     recharge: 0,
     pending: null,
     shots: 0,
+    snow: false,
+    since: 9,
+    get size() {
+      return this.snow ? snowCapacity : capacity
+    },
+    // How far the arm has swung: 0 drawn back, 1 stretched out after the throw.
+    get swing() {
+      const s = this.since
+      return s < 0.075 ? s / 0.075 : s < 0.17 ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, (s - 0.17) / 0.25))
+    },
     get aiming() {
       return this.held || this.toggled
     },
@@ -40,12 +53,18 @@ export function focusState() {
       this.pending = { mouse, precise: this.aiming }
     },
     reload() {
-      if (this.remaining === capacity || this.recharge > 0) return false
+      if (this.remaining === this.size || this.recharge > 0) return false
       this.recharge = rechargeTime
       this.pending = null
       return true
     },
     update(dt, repeat = false, mouse = null) {
+      if (this.snow !== !!cold()) {
+        this.snow = !this.snow
+        this.remaining = this.size
+        this.recharge = 0
+      }
+      this.since += dt
       this.linger = Math.max(0, this.linger - dt)
       this.cooldown = this.cooldown > 0 ? this.cooldown - dt : 0
       this.kick *= Math.exp(-dt * 15)
@@ -56,16 +75,17 @@ export function focusState() {
       if (this.recharge > 0) {
         this.recharge = Math.max(0, this.recharge - dt)
         if (this.recharge > 0) return
-        this.remaining = capacity
+        this.remaining = this.size
       }
       if (this.cooldown > 0 || (!repeat && !this.pending)) return
       const shot = this.pending || { mouse, precise: this.aiming }
       this.pending = null
-      this.cooldown = interval + (repeat ? Math.max(-0.04, this.cooldown) : 0)
+      this.cooldown = (this.snow ? snowInterval : interval) + (repeat ? Math.max(-0.04, this.cooldown) : 0)
       this.remaining--
       this.shots++
+      this.since = 0
       this.linger = 1.52
-      this.kick = Math.min(1, this.kick + 0.88)
+      this.kick = Math.min(1, this.kick + (this.snow ? 0.2 : 0.88))
       this.bloom = Math.min(1, this.bloom + 0.43)
       if (this.remaining === 0) this.reload()
       return shot

@@ -12,9 +12,14 @@ import { topped, frame, scaffold } from './yerazShells.js'
 export const base = 4.25,
   storeys = 8
 export { storey }
+// Surfaces of facadeMaterial.js: cast concrete, grey blocks and turned balusters.
+export const cast = 37,
+  blockwork = 39
+const turned = 45
+const roof = 30.01
 const trim = 0xf6e3d2,
   ivory = 0xfff3e2,
-  basalt = 0xc9c3ba,
+  basalt = 0xece6db,
   dressed = 0xe6e0d6,
   slate = 0x858a80,
   glass = 0xbcc8d2,
@@ -38,7 +43,7 @@ export function flat(b, perimeter, hole, y, color, kind = 21) {
   const height = typeof y === 'function' ? y : () => y
   for (const triangle of ShapeUtils.triangulateShape(vectors(perimeter), hole ? [vectors(hole)] : [])) {
     const [a, c, d] = triangle.map((i) => [points[i][0], height(points[i]), points[i][1]])
-    f.quad([a, d, c, c], kind, color, kind === 21 ? null : [a, d, c, c].map((p) => [p[0] / 4.8, p[2] / 4.8]))
+    f.quad([a, d, c, c], kind, color, kind === 21 ? null : [a, d, c, c].map((p) => [p[0] / 6.9, p[2] / 6.1]))
   }
 }
 // A floor or a roof slope. Its face must look up, or the sun draws stripes.
@@ -59,7 +64,7 @@ export function block(f, x, lo, hi, out, w, tint, kind = 1, from = 0) {
 }
 function balusters(f, x, lo, hi, z, w) {
   const n = Math.max(3, Math.round(w / 0.27))
-  f.quad([[x - w / 2, lo, z], [x + w / 2, lo, z], [x + w / 2, hi, z], [x - w / 2, hi, z]], 32, ivory, [
+  f.quad([[x - w / 2, lo, z], [x + w / 2, lo, z], [x + w / 2, hi, z], [x - w / 2, hi, z]], turned, ivory, [
     [0, 0],
     [n, 0],
     [n, 1],
@@ -153,7 +158,7 @@ export function groundFloor(s, q) {
     low = q.low - deck - 0.6
   const span = (l, r, lo, hi) => {
     if (r - l < 0.02) return
-    f.panel((l + r) / 2, lo, hi, 0, r - l, s.inner ? 0xddd2c6 : basalt, 27.3, 1)
+    f.panel((l + r) / 2, lo, hi, 0, r - l, s.inner ? 0xfaeee1 : basalt, 27.3, 1)
   }
   let from = -w / 2
   for (const g of s.gaps) {
@@ -388,7 +393,7 @@ export function passages(b, q, raw = false) {
         const across = Math.abs(dz * Math.cos(f.dir) - dx * Math.sin(f.dir)),
           turn = Math.abs(Math.sin(e.dir - f.dir))
         if (Math.abs(across - r) > 0.35 || turn > 0.12 || Math.hypot(dx, dz) > r + 2.4) return
-        e.panel(0, low, top, 0, e.width, raw ? 0xa5a198 : 0xd3b19c, raw ? 34 : 1, 0.72)
+        e.panel(0, low, top, 0, e.width, raw ? 0xa5a198 : 0xd3b19c, raw ? blockwork : 1, 0.72)
         if (raw) return
         e.panel(0, low, g.low - deck + 0.6, 0.02, e.width, 0x8a7d73, 27.1)
         const n = Math.max(2, Math.round(e.width / 4.4))

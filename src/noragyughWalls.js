@@ -1,6 +1,7 @@
 import { sash, rail, aircon } from './prospectWalls.js'
 import { drawEntries, wallEntries } from './entrances.js'
 import { arbor } from './noragyugh.js'
+import { dressWall } from './frontDress.js'
 
 const iron = 0x393534,
   cream = 0xeee1cb,
@@ -414,7 +415,10 @@ function concreteFrame(q, k, f, add, top, base) {
   f.panel(0, base - 0.2, base + 1.96, 0.29, w, 0xb9af95, 22)
 }
 
-export function noragyughWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function noragyughWall(...args) {
+  return dressWall(drawNoragyughWall, args)
+}
+function drawNoragyughWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const side = q.sides[k]
   if (!side || !side.replaceAll('-', '')) return
   if (q.kind === 'frame') return concreteFrame(q, k, f, add, top, base)

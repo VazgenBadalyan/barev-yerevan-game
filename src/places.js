@@ -10,10 +10,12 @@ import { albaHotel } from './albaHotel.js'
 import { hillside } from './demirchyan.js'
 import { lane18 } from './isahakyanPlan.js'
 import { backOfEighteen } from './isahakyanCourt.js'
+import { mother, motherSquare } from './sighthillsMother.js'
 import { makeKievyan } from './kievyanBridge.js'
 import { squareArt as aznavourArt } from './aznavourArt.js'
 import { zodiacGarden } from './zodiac.js'
 import { victoryBridge } from './victoryBridge.js'
+import { footbridges } from './reachBridges.js'
 import { operaSculptures } from './operaSculptures.js'
 import { shahumyan } from './shahumyan.js'
 import { fountainCourt } from './metroFountain.js'
@@ -116,153 +118,6 @@ function arch() {
   b.finish('Victory Park · carved gateway')
 }
 
-// Victory Park faces southwestern Yerevan. Sculpt the tapered robe using
-// elliptical cross sections, with a second, shallower fold at the waist.
-function statue() {
-  const copper = std(0x4a4437, { metalness: 0.52, roughness: 0.57 })
-  const base = 30
-  const rings = [
-    [0, 2.61, 1.56, 0],
-    [0.54, 2.57, 1.49, 0],
-    [2, 2.38, 1.43, 0.09],
-    [6.31, 2.13, 1.46, 0.1],
-    [9.42, 2.33, 1.58, 0],
-    [10.6, 2.27, 1.44, 0],
-    [11.73, 1.86, 1.24, 0],
-    [12.15, 1.99, 1.26, 0.08],
-    [13.8, 2.35, 1.59, 0.14],
-    [15.39, 2.86, 1.64, 0.1],
-    [16.51, 3.58, 1.27, 0],
-    [17.09, 2.99, 1.12, -0.14],
-    [17.53, 1.55, 0.94, -0.15],
-    [17.92, 1, 0.85, -0.12],
-  ]
-  const coords = [],
-    ix = [],
-    steps = 112
-  for (const [i, [y, w, d, dz]] of rings.entries())
-    for (let k = 0; k < steps; k++) {
-      const u = (k / steps) * TAU,
-        t = 1 + 0.068 * Math.sin(u * 15 - y * 0.18) + 0.028 * Math.cos(7 * u + y * 0.41)
-      coords.push(w * t * Math.sin(u), base + y, dz + d * t * Math.cos(u))
-      if (!i) continue
-      const a = i * steps + k,
-        b = i * steps + ((k + 1) % steps)
-      ix.push(a - steps, b - steps, b, a - steps, b, a)
-    }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
-  g.setIndex(ix)
-  g.computeVertexNormals()
-  mesh(g, copper)
-  function limb(a, b, r) {
-    const [x, y, z] = a,
-      [u, v, w] = b
-    const o = mesh(
-      new T.CylinderGeometry(r * 0.79, r, Math.hypot(u - x, v - y, w - z) + 0.11, 12),
-      copper,
-      (u + x) / 2,
-      base + (y + v) / 2,
-      (z + w) / 2,
-    )
-    o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(u - x, v - y, w - z).normalize())
-  }
-  cyl(copper, 0, base + 18.2, 0, 1, 2.16)
-  orb(copper, 0, base + 20, 0, 2.64, 3.62, 2.77)
-  orb(copper, 0, base + 19.28, 0.57, 2.29, 2.47, 1.83)
-  orb(copper, 0, base + 20.72, -0.33, 2.89, 2.36, 2.84)
-  orb(copper, 0, base + 19.2, -1.41, 2.12, 2.61, 1.47)
-  box(copper, 0, base + 19.49, 1.45, 0.32, 0.83, 0.45, null, -0.29)
-  for (const s of [-1, 1]) {
-    box(copper, s * 0.56, base + 19.96, 1.364, 0.95, 0.24, 0.32, null, 0, s * 0.3, s * 0.11)
-    const a = [s * 2.83, 16.08, 0.1],
-      b = [s * 4.14, 13.62, 0.93],
-      c = s > 0 ? [2.35, 14.45, 2.56] : [-4.98, 14.41, 2.48]
-    limb(a, b, 1.35)
-    orb(copper, b[0], base + b[1], b[2], 2.08, 1.93, 2)
-    limb(b, c, 0.87)
-    orb(copper, c[0], base + c[1], c[2], 1.42, 1.47, 1.43)
-    for (let j = 0; j < 4; j++) cyl(copper, c[0] + j * 0.234 - 0.33, base + 14.46, 3.13, 0.115, 0.81)
-  }
-  box(copper, 0.86, base + 14.32, 2.64, 13.25, 0.79, 0.47, null, 0, 0, 0.038)
-  box(0x73664a, 0.75, base + 14.53, 2.896, 12.14, 0.098, 0.04, null, 0, 0, 0.038)
-  box(copper, -3.66, base + 14.14, 2.64, 0.41, 2.68, 0.71)
-  orb(copper, -6, base + 14, 2.64, 0.98, 1.12, 0.98)
-}
-function memorial() {
-  const dark = 0x423936,
-    cap = 0x79604b
-  for (const k of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const x = k * (14.8 + 1.7 * i),
-        z = 16.8 + 7 * i
-      cyl(0x77746c, x, 4.88, z, 0.078, 9.76)
-      orb(0xcfaa69, x, 9.78, z, 0.24)
-      for (let n = 0; n < 3; n++)
-        box([0xd12525, 0x193aa4, 0xf09b18][n], x + 1.29, 9.426 - n * 0.435, z, 2.57, 0.443, 0.034)
-    }
-  }
-  for (let j = 0; j < 12; j++) box(dark, 0, j * 0.177 - 0.14, 15.84 - j * 0.5, 16.9, 0.36, 4.97)
-  box(dark, 0, 0.58, 0, 33.9, 2.7, 26.8)
-  box(dark, 0, 5.25, 0, 31.36, 6.6, 21.14)
-  for (let j = 0; j < 12; j++)
-    for (let i = -9; i <= 9; i++) {
-      const x = i * 1.611 + (j % 2) * 0.4
-      box(
-        [0x58463a, 0x4a3b35, 0x493833, 0x503f36][Math.abs(i * 5 + j * 7) % 4],
-        x,
-        2.19 + j * 0.55,
-        10.58,
-        1.6,
-        0.542,
-        0.064,
-      )
-    }
-  box(cap, 0, 8.54, 0, 31.64, 0.37, 21.49)
-  const b = stone()
-  for (let j = 0; j < 4; j++) {
-    const f = b.frame(0, 0, j * PI * 0.5)
-    f.box(dark, 0, 14.44, 6.71, 18.44, 23.09, 2.74)
-    for (const k of [-1, 1]) {
-      f.panel(6.11 * k, 2, 25.96, 8.1, 6.1, 0x755c49, 0)
-      for (let u = 0; u < 4; u++)
-        f.box(0x483932, k * (3.29 + u * 0.56), 14, 8.68 - u * 0.19, 0.5, 24.12, 0.94)
-      f.panel(9.46 * k, 2, 25.93, 8.12, 2.07, 0x5e4f47, 3)
-    }
-    f.panel(0, 8.3, 25.94, 8.16, 6, 0x6b5745, 0)
-    f.panel(0, 26.08, 27.52, 7.72, 16.08, 0x927154, 3)
-    f.panel(0, 27.7, 28.44, 6.73, 14.5, 0x9b7958, 2)
-  }
-  box(dark, 0, 15.54, 0, 16.22, 20.77, 16.22)
-  box(cap, 0, 25.93, 0, 20.92, 0.46, 20.92)
-  box(dark, 0, 26.8, 0, 15.34, 1.18, 15.34)
-  for (let i = 0; i < 5; i++)
-    box(i % 2 ? dark : cap, 0, 27.57 + i * 0.56, 0, 13.43 - 1.76 * i, 0.61, 13.43 - 1.76 * i)
-  for (let j = 0; j < 4; j++) {
-    const r = 3.39 - j * 0.577
-    for (let i = 0; i < 19; i++) {
-      const a = (PI * (i + 0.5)) / 19
-      box(
-        j % 2 ? dark : cap,
-        r * Math.cos(a),
-        4.61 + r * Math.sin(a),
-        10.71 + 0.23 * j,
-        0.59,
-        (r * PI) / 18,
-        0.57,
-        null,
-        0,
-        0,
-        a,
-      )
-    }
-    for (const s of [-1, 1]) box(j % 2 ? dark : cap, s * r, 3.22, 10.71 + 0.23 * j, 0.59, 2.8, 0.57)
-  }
-  box(0x160f0b, 0, 3.87, 10.678, 2.78, 4, 0.18)
-  for (const k of [-1, 1]) cyl(mat.gold, k * 0.18, 3.49, 10.85, 0.055, 0.92)
-  b.finish('Mother Armenia · military museum')
-  statue()
-}
 function hotel() {
   const wall = 0xe6cfaa,
     glass = std(0xad8d38, { roughness: 0.17, metalness: 0.62, envMapIntensity: 2.8 })
@@ -290,6 +145,7 @@ export async function places(pace) {
   approach()
   await pace(0.04)
   const ravine = victoryBridge(build)
+  const crossings = footbridges(build)
   const greatBridge = makeKievyan(build)
   await pace(0.08)
   const squareArt = operaSculptures(build)
@@ -363,7 +219,7 @@ export async function places(pace) {
   const sights = [
     build(lavash, 'Լավաշ · 21 Tumanyan', terrace),
     build(frame(east + 187, south - 1210, 2.2), 'Հաղթանակի զբոսայգի', arch),
-    build(frame(east + 824, south - 1128, 0.792), 'Մայր Հայաստան', memorial),
+    build(mother, 'Մայր Հայաստան', motherSquare),
     build(frame(east + 342, south - 1320, 0.817), 'Radisson Blu', hotel),
     build(bridgeSite, 'Լամբադա', bridge),
   ]
@@ -384,6 +240,7 @@ export async function places(pace) {
     updateHillside(p, t)
     updateGardens(p, t)
     ravine(p, t)
+    crossings(p)
     greatBridge(p, t)
     squareArt(p)
     historicParks(p, t)
@@ -398,7 +255,7 @@ export async function places(pace) {
     updateCivic(p, t)
     wheel(p, t)
     for (const [i, o] of sights.entries())
-      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, 840, 490, 650][i]
+      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, 2300, 490, 650][i]
   }
 }
 

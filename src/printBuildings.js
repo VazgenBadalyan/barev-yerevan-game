@@ -158,7 +158,7 @@ const rock = 0x544740
 // The seven outer facets face the avenue. The end by Press House is
 // solid stone with little punched windows, rather than a glazed bay.
 function crescent(f, outline, level, arch) {
-  const tuff = 0xc68b65,
+  const tuff = 0xbd9880,
     base = 0xa97151,
     cap = 0xa36446
   outline(15.44, tuff, (e, w) => {
@@ -199,7 +199,7 @@ function crescent(f, outline, level, arch) {
       for (const t of [0.903, 1.843]) e.box(0x454039, x, t, 0.258, r * 1.745, 0.083, 0.083)
       if (i < 3) {
         e.panel(x + bay * 0.5, 3.894, 4.262, 0.131, 0.48, 0x452d22, 21)
-        e.box(0x8f553b, x + bay * 0.5, 3.882, 0.187, 0.666, 0.128, 0.229)
+        e.box(0x80604f, x + bay * 0.5, 3.882, 0.187, 0.666, 0.128, 0.229)
       }
       // Continuous strips of glazing, separated only by thin spandrels.
       e.panel(x, 5.263, 14.821, 0.123, bay - 0.698, 0x443936, 21)

@@ -132,11 +132,12 @@ function show(){
   draw(r)
   el('source').textContent=r.kind+' · '+r.id+' · '+r.area_m2+' m²'
   el('address').textContent=address(r)
-  el('alert').textContent=[r.needs_floor_check?'Needs a verified floor count.':'',r.notes].filter(Boolean).join(' ')
+  el('alert').textContent=[r.needs_floor_check?'Needs a verified floor count.':'',r.floor_conflict?'Compare the original count with the other records before accepting it.':'',r.notes].filter(Boolean).join(' ')
   const label=r.floor_conflict?'Original tag':r.floor_basis==='checked wings'?'Highest section':'Checked floors'
   const data=[[r.source_street?'Source address':'Source number',sourceAddress(r)],['Evidence',r.floor_conflict?'Conflicting records':r.floor_basis],
     [label,r.floors||'Unknown'],['Municipal count',r.municipal_floors],['Parts',r.part_tags],
-    ['Provisional floors',r.provisional_floors],['Game height',r.rendered_m+' m'],['Outline retained',r.retained_pct+'%'],
+    ['Rendered floors',r.visual_floors ? r.game_floors : ''],['Neighbourhood estimate',r.provisional_floors],
+    ['Façade notes',r.visual_sources],['Game height',r.rendered_m+' m'],['Outline retained',r.retained_pct+'%'],
     ['Pieces',r.pieces],['Address',r.address],['Entrance',r.entrance],['Roof',r.roof],['Façade',r.facade]]
   el('facts').replaceChildren()
   for (const [name,v] of data) if(v){

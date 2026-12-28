@@ -26,6 +26,17 @@ export function squareFiles(index, squares) {
   return [...files]
 }
 
+// A map jump can retire a whole district between two animation frames.
+// Stop its unfinished walls and remove colliders before the new graph's
+// first frame. A tile shared with the new street stays exactly as it was.
+export function retireTiles(tiles, size, resident, dispose) {
+  for (const [key, slot] of tiles) {
+    if (resident((slot.i + .5) * size, (slot.j + .5) * size)) continue
+    dispose(slot)
+    tiles.delete(key)
+  }
+}
+
 export function nearBounds([left,top,right,bottom],x,z,radius) {
   const u=Math.max(0,left-x,x-right), v=Math.max(0,top-z,z-bottom)
   return u*u+v*v<=radius*radius
@@ -57,12 +68,14 @@ export function joinSquares(index, pages, squares, omitted) {
   data.profiles = blocks.map(row => row[3])
   data.details = blocks.map(row => row[4]).concat((byKind.supplements || []).map(row => row[3]))
   const roads = byKind.roads || []
+  data.roadRows = roads.map(row => row[0])
   data.markings = roads.map(row => row[3])
   data.roadClass = roads.map(row => row[4]).join('')
   const parkIndex = new Map((byKind.parks || []).map(([id], i) => [id, i]))
   data.gardens = index.gardens.flatMap(([id, name, hy, park, points]) =>
     parkIndex.has(park) ? [[id, name, hy, parkIndex.get(park), points]] : [])
-  return { data, boxes: items('boxes'), posts: items('posts'), surfaces: items('surfaces'), boards: items('boards') }
+  const streetDetail = Object.fromEntries(['living','works','fronts','terraces','plates'].map(k => [k, items(k)]))
+  return { data, streetDetail, boxes: items('boxes'), posts: items('posts'), surfaces: items('surfaces') }
 }
 
 // The source wall file uses column deltas over the whole map. Decode it just

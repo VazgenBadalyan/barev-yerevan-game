@@ -3,7 +3,7 @@ import { mesh, flat, PI, TAU, paint, paintNow, mat, std, orb } from './engine.js
 import { letters, stoneBox } from './stationBuildings.js'
 import { sectors } from './eastPlan.js'
 const cream = 0xefd4ac,
-  tuff = 0xb47669,
+  tuff = 0xd3a08e,
   dark = 0x433634,
   iron = 0x69645e,
   sides = [-1, 1]
@@ -103,6 +103,31 @@ export function goalFrames(f, end, center) {
     }
   }
 }
+// The curved wall to the street goes on in the rhythm of the west front: basalt foot,
+// a pier at every seam, a barred arch and small windows between them, two courses.
+function outerWall(f, a, b, i) {
+  const turn = (b[0] - a[0]) * (a[1] + 80) - (b[1] - a[1]) * a[0] < 0
+  const e = turn ? f.b.edge(b, a) : f.b.edge(a, b),
+    w = e.width
+  if (w < 3 || (a[1] > -40 && Math.abs(a[0]) < 47.1 && Math.abs(b[0]) < 47.1)) return
+  e.panel(0, 0, 1.42, 0.05, w, 0x77716c, 40)
+  e.panel(0, 1.42, 12.76, 0.02, w, 0xc39e8e, 32)
+  e.box(0xb18c7d, -w / 2, 6.38, 0.13, 0.86, 12.76, 0.42)
+  e.panel(0, 6.72, 7.08, 0.1, w - 0.86, 0xd8bba9, 36)
+  e.panel(0, 11.94, 12.76, 0.14, w - 0.86, 0xd8bba9, 36)
+  const half = 1.42,
+    spring = 4.1,
+    rim = half + 0.3
+  e.panel(0, 1.42, spring, 0.05, 2 * rim, 0xd8bba9, 36)
+  e.panel(0, 1.42, spring, 0.08, 2 * half, i % 3 ? 0x5b5450 : 0x6a5a4c, i % 3 ? 56 : 43)
+  const n = 8,
+    p = (k, r, z) => [Math.cos((k * PI) / n) * r, spring + Math.sin((k * PI) / n) * r, z]
+  for (let k = 0; k < n; k++) {
+    e.quad([[0, spring, 0.05], p(k, rim, 0.05), p(k + 1, rim, 0.05), [0, spring, 0.05]], 21, 0xd8bba9)
+    e.quad([[0, spring, 0.08], p(k, half, 0.08), p(k + 1, half, 0.08), [0, spring, 0.08]], 21, 0x3f3936)
+  }
+  for (const x of [-0.27, 0, 0.27]) e.panel(x * w, 8.32, 10.42, 0.06, 0.96, 0x6b625c, 50)
+}
 function stands(f) {
   for (const [i, { at, bt }] of sectors.entries()) {
     const arc = (end, r, y) => {
@@ -136,6 +161,7 @@ function stands(f) {
         )
     }
     strip(68.81, 0, 68.81, 12.761, tuff, 0)
+    outerWall(f, at(68.81), bt(68.81), i)
     strip(68.81, 12.761, 68.81, 14.18, cream)
     strip(68.81, 14.18, 69.11, 14.18, cream)
     strip(69.11, 14.18, 69.11, 16.662, 0x352f2c)
@@ -148,7 +174,8 @@ function stands(f) {
     }
     strip(42, 19.91, 72, 18.81, 0x4b4b4c)
     strip(42, 19.91, 42, 20.22, 0x958c87)
-    strip(42, 20.22, 72, 19.25, 0x8b827b)
+    // Light sheet metal, one field a little darker than the next.
+    strip(42, 20.22, 72, 19.25, i % 2 ? 0xb3b7b9 : 0xa9adb0)
     const e = f.b.edge(at(42), at(72))
     e.box(iron, 0, 18.992, 0, 30, 0.207, 0.186, -0.035)
     for (let j = 0; j < 10; j++)
@@ -157,7 +184,7 @@ function stands(f) {
   // Tunnel through the centre, open at both ends. The seats bridge its roof.
   for (const k of sides) {
     const e = f.shift(k * 4.709, -16.75, (k * PI) / 2)
-    e.panel(0, -0.23, 5.68, 0, 33.55, 0x8d6256, 0)
+    e.panel(0, -0.23, 5.68, 0, 33.55, 0xb08474, 0)
     e.box(cream, 0, 1.12, 0.036, 33.51, 0.19, 0.123)
     for (let j = 0; j < 7; j++) {
       const x = span(j, 7, 33.49)
@@ -217,7 +244,7 @@ function westStand(f, t) {
     f.box(iron, x, 17.426, -3.013, 0.257, 0.26, 16.69)
     f.box(mat.bulb, x, 17.137, 2.417, 2.659, 0.39, 0.634)
   }
-  f.box(0x564e4a, 0, 18.942, -4, 144, 0.361, 18.737)
+  f.box(0xa3a7aa, 0, 18.942, -4, 144, 0.361, 18.737)
   f.box(iron, 0, 17.373, 5.212, 142.834, 0.227, 0.235)
   for (let i = 0; i < 94; i++)
     f.box(cream, span(i, 94, 142.9), 18.094, 5.216, 2.112, 0.113, 0.145, i % 2 ? 0.788 : -0.788)

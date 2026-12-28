@@ -292,12 +292,28 @@ export function underpasses(build, stone) {
       f.box(0x605755, 0, 2.173, -0.916, 6.247, 4.788, 1.872)
       f.panel(0, -0.234, 4.623, 0.046, 6.236, 0xc4a488, 22)
       const r = 1.914
-      f.panel(0, -0.127, 2.184, 0.065, r * 2, 0x110f11, 21)
+      // The tunnel behind the arch, drawn as it is seen from the pavement: five lengths of
+      // vault, each smaller and darker, with a lamp in the crown.
+      const eye = 1.55,
+        far = [1, 0.74, 0.55, 0.41, 0.31, 0.23]
+      const rim = [[r, -0.127], ...Array.from({ length: 13 }, (_, k) => [r * Math.cos((k * PI) / 12), 2.183 + r * Math.sin((k * PI) / 12)]), [-r, -0.127]]
+      const inner = (k, j) => [rim[k][0] * far[j], eye + (rim[k][1] - eye) * far[j], 0.068]
+      const shade = (hex, by) => [16, 8, 0].reduce((sum, n) => sum | (Math.round(((hex >> n) & 255) * by) << n), 0)
+      for (let j = 0; j < 5; j++) {
+        const dark = [1, 0.74, 0.54, 0.38, 0.26][j]
+        for (let k = 0; k < rim.length; k++) {
+          const n = (k + 1) % rim.length,
+            floor = n === 0,
+            up = Math.sin((Math.min(12, Math.max(0, k - 0.5)) * PI) / 12)
+          f.quad([inner(k, j), inner(n, j), inner(n, j + 1), inner(k, j + 1)], 21, shade(floor ? 0x5b5751 : 0x7c6c5a, dark * (floor ? 1 : 0.72 + 0.28 * up)))
+        }
+      }
+      // Its far end lies in the dark.
+      for (let k = 0; k < rim.length; k++) f.quad([[0, eye, 0.068], inner(k, 5), inner((k + 1) % rim.length, 5), [0, eye, 0.068]], 21, 0x14110f)
       for (let k = 0; k < 24; k++) {
         const a = (k * PI) / 24,
           d = ((k + 1) * PI) / 24
         const at = (u, r, z) => [r * Math.cos(u), 2.183 + r * Math.sin(u), z]
-        f.quad([at(a, 0, 0.072), at(a, r, 0.072), at(d, r, 0.072), at(d, 0, 0.072)], 21, 0x110f11)
         f.quad(
           [at(a, r, 0.106), at(a, r + 0.371, 0.106), at(d, r + 0.371, 0.106), at(d, r, 0.106)],
           1,
@@ -318,8 +334,27 @@ export function underpasses(build, stone) {
         4.592,
         0.581,
       )
-      for (let i = 0; i < 6; i++)
-        f.box(0xe9cb8e, 0, 3.863 - i * 0.317, 0.106, 0.316 / (1 + i * 0.417), 0.049, 0.073)
+      for (let i = 0; i < 5; i++) {
+        const s = (far[i] + far[i + 1]) / 2
+        f.box(0xf3dca8, 0, eye + (2.183 + r - eye) * s, 0.075, 0.42 * s, 0.09 * s, 0.03)
+      }
+      // The back and the ends stand on the pavement of Saryan Street: the same stone, a
+      // darker foot, and on the back a walled up arch as wide as the open one in front.
+      const back = f.shift(0, -1.852, PI)
+      for (const [e, w] of [
+        [back, 6.236],
+        [f.shift(3.124, -0.916, -PI / 2), 1.86],
+        [f.shift(-3.124, -0.916, PI / 2), 1.86],
+      ]) {
+        e.panel(0, -0.234, 4.56, 0.026, w, 0xc4a488, 22)
+        e.panel(0, -0.234, 0.62, 0.05, w, 0x86705f, 22)
+      }
+      for (let k = 0; k < 14; k++) {
+        const [u, v] = [k, k + 1].map((n) => (n * PI) / 14)
+        const at = (a, r) => [r * Math.cos(a), 2.183 + r * Math.sin(a), 0.074]
+        back.quad([at(u, r), at(u, r + 0.371), at(v, r + 0.371), at(v, r)], 1, k % 2 ? 0xd4b599 : 0xae8e71)
+      }
+      for (let s of pair) back.panel(s * (r + 0.186), 0.62, 2.183, 0.074, 0.371, 0xc3a285, 1)
       b.finish('Pedestrian arch')
     }),
   )

@@ -4,8 +4,8 @@ import { cyl, orb, mat, label, solid } from './engine.js'
 // Sweep the stair nosings, letter band and turned balusters round a common centre.
 export function tufenkian(f, outline, arch) {
   const tuff = 0x6e6972,
-    trim = 0xbe7453,
-    copper = 0x965337,
+    trim = 0xa5796a,
+    copper = 0x825e50,
     coal = 0x403b42,
     steel = 0xbcb9ae
   outline(23.65, tuff, (e, w) => {
@@ -65,7 +65,7 @@ export function tufenkian(f, outline, arch) {
     for (const k of [-0.14, 0.14]) {
       const [x, z] = u.point(k, 0)
       cyl(trim, x, 5.835, z, 0.054, 0.805)
-      orb(0xd58860, x, 5.921, z, 0.173, 0.343, 0.173)
+      orb(0xae8a78, x, 5.921, z, 0.173, 0.343, 0.173)
       cyl(copper, x, 5.528, z, 0.085, 0.189)
     }
   }

@@ -1,7 +1,7 @@
 import { mat, box, cyl, label, decal, withSeed } from './engine.js'
 import { furnish } from './yerazPlay.js'
 import { uphill } from './yerazYards.js'
-import { ramps, level, yerazTrees } from './yerazPlan.js'
+import { ramps, level } from './yerazPlan.js'
 import { deck } from './yerazGround.js'
 
 const y = (x, z) => level(x, z) - deck
@@ -25,7 +25,6 @@ export function westGardens() {
   withSeed(3016, () => {
     furnish((x) => !uphill(x), 'Yeraz · west')
     for (const q of ramps.slice(0, 2)) ramp(q)
-    for (const [x, z] of yerazTrees) if (z === 97.3 && x < 392) box(mat.grass, x, 0.03, z, 1.3, 0.08, 1.3, 0x6f6249)
     for (const [x, z] of [[161.6, 38.2], [161.6, 32.8], [161.6, 70.2], [161.6, 75.4], [254.6, 30], [254.6, 35.8], [254.6, 69.2], [254.6, 74.6], [137.3, 33.8], [137.3, 39], [137.3, 70], [137.3, 75.4], [274.8, 27.4], [274.8, 32.8], [274.8, 72], [274.8, 77.4]]) {
       cyl(0xe2752b, x, 0.4, z, 0.075, 0.8)
       cyl(0xf3eee0, x, 0.66, z, 0.079, 0.1)

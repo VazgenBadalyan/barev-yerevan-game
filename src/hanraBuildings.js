@@ -2,12 +2,17 @@ import { frame } from './sites.js'
 import { box, cyl, orb, paint, std, decal, PI, TAU, shade } from './engine.js'
 import { Stone } from './stonework.js'
 import { glass, letters, plate } from './stationBuildings.js'
-import { mansionWalls, yardTrees, benches76, board76 } from './hanraPlan.js'
+import { mansionWalls, yardTrees, yard76, benches76, board76 } from './hanraPlan.js'
+import { roomForTree } from './treeSites.js'
+import { streets } from './streets.js'
 
 const both = [-1, 1],
   iron = 0x282528,
   sandstone = 0xe7b981,
   amber = 0xc68154,
+  // The bare sides: grey-brown plaster, no photo shows them.
+  flank = 0x7d6f65,
+  tin = 0x8a837b,
   ash = 0x635750,
   edge = 0x978573,
   wood = 0x593423
@@ -141,10 +146,12 @@ export function drawMansion(stone) {
     f = b.frame(0, 0)
   for (const v of mansionWalls) {
     if (v.carsOnly || v.top < 1) continue
-    box(v.x >= 0 ? ash : amber, v.x, v.top / 2 - 0.3, v.z, v.w * 2, v.top + 0.6, v.d * 2)
+    box(v.x >= 0 ? ash : flank, v.x, v.top / 2 - 0.3, v.z, v.w * 2, v.top + 0.6, v.d * 2)
+    if (v.x < 0 && v.top > 9) box(tin, v.x, v.top + 0.04, v.z, v.w * 2, 0.08, v.d * 2)
   }
-  box(amber, -1.475, 6.337, -3.1, 2.95, 6.025, 6.2)
-  box(amber, -0.4, 1.967 + 1.11, -4.08, 0.8, 0.685, 2.4)
+  box(flank, -1.475, 6.337, -3.1, 2.95, 6.025, 6.2)
+  box(tin, -1.475, 9.39, -3.1, 2.95, 0.08, 6.2)
+  box(flank, -0.4, 1.967 + 1.11, -4.08, 0.8, 0.685, 2.4)
   box(ash, 3.067, 5.514, -4.25, 6.145, 1.672, 8.49)
   f.panel(3.081, -0.32, 6.35, 0.021, 6.16, 0x615a55, 22)
   lace()
@@ -282,16 +289,16 @@ export function governorCorner(build, stone) {
       for (let i = 0; i < 22; i++) {
         const a = -1.42 + ((i + 0.5) * 1.56) / 22
         const segment = f.shift(0.67, -2.061, -a).shift(0, r)
-        segment.panel(0x594d48, 0, 8.517, 0.034, 0.18, 1)
-        segment.panel(0xf8e7d6, 8.517, 17.081, 0.021, 0.18, 24)
-        for (const y of [0.829, 3.82, 7.904, 8.353, 8.511, 16.725])
-          segment.box(0x887467, 0, y, 0.14, 0.228, 0.152, 0.291)
+        // Black tuff up to the parapet, red brown bands above, as on both wings.
+        segment.panel(0x594d48, 0, 9.42, 0.034, 0.18, 1)
+        segment.panel(0xf8e7d6, 9.42, 17.081, 0.021, 0.18, 24)
+        for (const y of [0.829, 3.82, 8.95, 9.4]) segment.box(0x51463f, 0, y, 0.14, 0.228, 0.152, 0.291)
+        for (const y of [13.87, 14.43, 16.47, 17.0]) segment.box(0x8e4b3b, 0, y, 0.14, 0.228, 0.14, 0.24)
         for (let j = 0; j < 18; j++) segment.box(0x3e3938, 0, 0.376 + j * 0.419, 0.053, 0.178, 0.018, 0.024)
         if (i === 10) {
           glass(segment, 0, 0.933, 1.093, 1.556, 0.148, 8, 2, wood)
           glass(segment, 0, 4.257, 1.294, 2.673, 0.142, 9, 2, wood)
-          for (let j = 0; j < 3; j++)
-            glass(segment, 0, 9.07 + 2.755 * j, 1.295, 1.961, 0.148, 9, 2, sandstone)
+          for (const [y, h] of [[9.95, 1.25], [11.75, 1.62], [14.75, 1.45]]) glass(segment, 0, y, 1.1, h, 0.148, 9, 2, wood)
         }
         segment.box(0x927f6e, 0, base, 0, 0.278, 0.184, 2.67)
         segment.box(0x63514b, 0, base - 0.137, 1.27, 0.293, 0.181, 0.156)
@@ -329,6 +336,8 @@ export function furnishGarden() {
   const green = 0x34574b,
     slat = 0xb67448
   for (const [x, z] of yardTrees) {
+    const p = yard76.world(x, z)
+    if (roomForTree(streets, p.x, p.z)) continue
     cyl(0xd8cec0, x, 0.522, z, 0.164, 1.062)
     shade(x, 0.063, z, 4.58, 3.743)
     for (let i = 0; i < 8; i++) {

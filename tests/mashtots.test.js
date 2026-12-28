@@ -1,3 +1,4 @@
+import { isMissing } from '../src/missingHouses.js'
 import { court, stairs, datum, museumName, streetLevel } from '../src/matenadaranPlan.js'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
@@ -30,7 +31,7 @@ import { postcards } from '../src/postcards.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const net = makeNetwork(data)
-const blocks = net.blocks.filter((b) => b.profile.en === 'Mesrop Mashtots Avenue')
+const blocks = net.blocks.filter((b) => b.profile.en === 'Mesrop Mashtots Avenue' && !isMissing(b.id))
 
 test('each Mashtots footprint has a civic model or a front with finite panels and positive trim dimensions', () => {
   assert.equal(blocks.length, 119)

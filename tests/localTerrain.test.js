@@ -36,3 +36,35 @@ for (const side of [288,576]) test('Local terrain includes every original height
   assert.equal(local.base.rows.length,0)
   assert.ok(Number.isFinite(local.sample(local.base,309,22)))
 })
+
+test('A narrow active window preserves exact values, empty gorge rows, and rollback',()=>{
+  const fraction=1988.9700676678854
+  const west={base:[122,7,[[120,121],[220,221]]],grade:[0,7,[[92,3,-4],[]]]}
+  const east={base:[129,7,[[fraction,130],[229,230]]],grade:[0,7,[[100,5],[]]]}
+  const restores=local.stageTerrain([west,east])()
+  try {
+    assert.equal(local.base.rows[7].length,9)
+    assert.equal(local.base.rows[7].byteLength,72)
+    assert.equal(local.base.rows[8].byteLength,72)
+    assert.equal(local.sample(local.base,7,122),120)
+    assert.equal(local.sample(local.base,7,129),fraction)
+    assert.equal(local.sample(local.base,8,130),230)
+    assert.ok(Number.isNaN(local.base.rows[7][3]))
+    assert.equal(local.grade.rows[7].length,9)
+    assert.equal(local.gorgeSample(7,93),-4)
+    assert.equal(local.gorgeSample(7,100),5)
+    assert.equal(local.gorgeSample(7,101),0)
+    assert.equal(local.gorgeSample(8,96),0)
+    const back=local.stageTerrain([east])()
+    assert.equal(local.base.rows[7].length,2)
+    assert.equal(local.gorgeSample(7,93),0)
+    back()
+    assert.equal(local.sample(local.base,7,122),120)
+    assert.equal(local.sample(local.base,7,129),fraction)
+    assert.equal(local.gorgeSample(7,93),-4)
+  } finally { restores() }
+  const rollback=local.stageTerrain([{grade:[0,7,[[],[]]]}])()
+  assert.equal(local.gorgeSample(7,93),0)
+  assert.equal(local.grade.rows[7].byteLength,0)
+  rollback()
+})

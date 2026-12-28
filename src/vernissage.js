@@ -20,7 +20,7 @@ import {
   pick,
   shade,
 } from './engine.js'
-import { market, runs, pools, stalls, counterBay } from './vernissagePlan.js'
+import { market, runs, pools, stalls, counterBay, carpetLines } from './vernissagePlan.js'
 import { goods } from './vernissageArt.js'
 
 const iron = 0x372f2d,
@@ -124,7 +124,14 @@ function materials() {
     ),
   }
 }
-function frameRoof({ x, start, end }, m) {
+// Every row has a roof sheet of its own, and the sellers hang light or coloured cloths
+// behind and over their tables, as on the photos of the market (Tamara Areshian, 2007,
+// acid holic, 2023).
+const sheets = [[0xb9ad93, 0xc0b59c], [0xa6b1b4, 0xb1bbbd], [0xb39f85, 0xbdaa92], [0x9aaa9d, 0xa6b5a8], [0xc4c0b6, 0xcdc9c0]]
+const cloths = [0xe9e3d6, 0x6f93ae, 0xefe9dc, 0xb4584a, 0xd9b978, 0xdde5e8, 0x5d8a82, 0xe6dcc8]
+function frameRoof({ x, start, end, row }, m) {
+  const lane = Math.round((x + 14.64) / 9.7),
+    tins = sheets[(row * 2 + lane * 3) % sheets.length]
   const mid = (start + end) / 2,
     len = end - start
   const n = Math.round(len / 3.9)
@@ -134,7 +141,7 @@ function frameRoof({ x, start, end }, m) {
       angle = Math.atan2(roof(b) - roof(a), 0.47)
     const y = (roof(a) + roof(b)) * 0.5
     box(
-      j % 2 ? 0xb9ad93 : 0xc0b59c,
+      tins[j % 2 ? 0 : 1],
       x + (a + b) * 0.5,
       y,
       mid,
@@ -196,14 +203,17 @@ function frameRoof({ x, start, end }, m) {
     const sign = +(s * x > 0)
     decal(m.tops[sign], x, 3.592, mid + s * (len / 2 + 0.244), 5.656, 1.27, s > 0 ? 0 : PI)
     box(iron, x + s * 2.801, 3.047, mid, 0.075, 0.176, len + 0.47)
-    if (s === 1) box(0x62422d, x, 1.65, mid, 0.102, 2.868, len)
+    if (s === 1) box(0x846349, x, 1.65, mid, 0.102, 2.868, len)
+    for (let j = 0; j < n; j++) box(cloths[(j * 3 + row * 5 + lane + (s > 0 ? 4 : 0)) % cloths.length], x + s * 0.068, 1.79, start + ((j + 0.5) * len) / n, 0.03, 1.98, len / n - 0.24)
     // Continuous counters and their sun-faded embroidered fronts.
     const q = x + s * 1.958
     box(wood, q, 0.431, mid, 0.885, 0.748, len)
     box(0xeed6ad, q, 0.839, mid, 0.961, 0.074, len + 0.066)
     for (let j = 0; j < n * 2; j++) {
       const z = start + ((j + 0.5) * len) / (2 * n)
-      decal(m.stripe, q + s * 0.45, 0.446, z, len / (2 * n) - 0.04, 0.647, (s * PI) / 2)
+      // A cloth hangs over the table, or the painted board shows.
+      if ((j + row + lane) % 3) box(cloths[(j * 5 + row * 3 + lane * 2 + (s > 0 ? 3 : 0)) % cloths.length], q + s * 0.46, 0.55, z, 0.035, 0.62, len / (2 * n) - 0.08)
+      else decal(m.stripe, q + s * 0.45, 0.446, z, len / (2 * n) - 0.04, 0.647, (s * PI) / 2)
     }
     for (const dir of sides) {
       const v = mid + dir * (len / 2 + 0.021),
@@ -345,6 +355,22 @@ function display(x, s, m, { z, i, key, type }) {
     decal(m.signs[p], u + s * 0.053, 2.622, z, 3.14, 0.443, (s * PI) / 2)
   }
 }
+// Walls of carpets that hang from a line between posts, as along the street.
+function carpets(m) {
+  const { x, step, spans } = carpetLines
+  for (const [from, to] of spans) {
+    const n = Math.floor((to - from) / step)
+    box(0x8d8f8e, x, 2.62, (from + to) / 2, 0.03, 0.03, to - from)
+    for (let k = 0; k <= n; k += 3) cyl(iron, x, 1.32, from + k * step, 0.035, 2.64)
+    for (let k = 0; k < n; k++) {
+      const z = from + (k + 0.5) * step,
+        h = 2.05 + 0.3 * Math.abs(Math.sin(k * 7.3)),
+        w = step - 0.1 - 0.22 * Math.abs(Math.sin(k * 3.1))
+      const item = m.runners[(k * 2 + Math.floor(k / 4)) % 3]
+      for (const s of sides) decal(item.material, x + s * (0.035 + 0.012 * (k % 2)), 2.6 - h / 2, z, w, h, (s * PI) / 2)
+    }
+  }
+}
 function goodsRow(run, m) {
   const { x, start, end } = run,
     count = Math.round((end - start) / 3.97)
@@ -418,6 +444,7 @@ export function fair(build) {
   const updateQuarter = quarter(build, m, (x, z, y) => spray(x, z, y, jets))
   const pavilions = build(market, 'Վերնիսաժ', () => {
     for (const run of runs) frameRoof(run, m)
+    carpets(m)
     for (const [x, z] of [
       [-7, 35],
       [7, 35],

@@ -90,12 +90,12 @@ const details = new Map([
       'Follow the tall rows of glass upwards to the arcade. Step back to see the outline against the sky.',
     ],
   ],
-  [472038311, ['Aram 2', 'Look across the blue parasols. The red awnings continue around the corner.']],
+  [472038311, ['Aram 2', 'Look across the blue parasols to the corner house. A row of arches runs under its roof.']],
   [
     476054435,
     ['Aram 64', 'A strip of glass runs up the taller part of the building above the columned frontage.'],
   ],
-  [475880208, ['Aram corner', 'Follow the red awnings around the corner and compare the two roof levels.']],
+  [475880208, ['Aram corner', 'Look up at the ten arches under the roof and compare the two roof levels.']],
   [
     476054437,
     [

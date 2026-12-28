@@ -1,11 +1,17 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { mesh, arrival, std, shade, PI } from './engine.js'
-import { pianoSite } from './babajanyanPlan.js'
+import { arrival, paint, std, shade } from './engine.js'
+import { pianoFloor, pianoPost, pianoSite } from './babajanyanPlan.js'
+import { winter } from './season.js'
 
-// The casting is a single stationary, meshopt-compressed sculpture. The
-// vertex channels are cavity, polish and casting texture from piano_bronze.py.
-const grain = `
+// The pianist, his broken granite piano and the slab come from tools/arno.py,
+// each once in full and once light. The vertex colours of the bronze are how
+// open a place is, how far hands have polished it, how green it is, and what
+// covers it: 0 metal, 0.5 cloth, 1 hair.
+// Those of the stone are its colour (as a square root) and its polish.
+// Metres at which the light version takes over.
+export const swap = 38
+const kit = `
 varying vec3 castingPos;
 float castHash(vec3 p){
   p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33);
@@ -16,333 +22,245 @@ float castNoise(vec3 p){
  vec3 s=vec3(1,0,0);
  return mix(mix(mix(castHash(a),castHash(a+s.xyy),v.x),mix(castHash(a+s.yxy),castHash(a+s.xxy),v.x),v.y),
  mix(mix(castHash(a+s.yyx),castHash(a+s.xyx),v.x),mix(castHash(a+s.yxx),castHash(a+1.),v.x),v.y),v.z);
-}`
-function surface(color, metal, rough, bronze = false) {
-  const m = std(color, { metalness: metal, roughness: rough, vertexColors: bronze })
-  m.customProgramCacheKey = () => (bronze ? 'swan-bronze' : 'swan-granite')
+}
+// Detail finer than a triangle: leans the normal along a height h in metres.
+vec3 castRelief(vec3 n, vec3 at, float h){
+ vec3 a=dFdx(at),b=dFdy(at),u=cross(b,n),v=cross(n,a);float d=dot(a,u);
+ return normalize(abs(d)*n-sign(d)*(dFdx(h)*u+dFdy(h)*v));
+}
+float castRidge(vec3 p){ return 1.-abs(2.*castNoise(p)-1.); }`
+const near = `
+   float closeup=1.-smoothstep(.0035,.013,length(fwidth(castingPos))), relief=0.;`
+const bronze = {
+  color: `
+   #include <color_fragment>${near}
+   float open=vColor.r, shine=vColor.g, broad=castNoise(castingPos*7.3), grain=.5, dark=1.;
+   float hair=smoothstep(.7,.9,vColor.a), cloth=smoothstep(.2,.4,vColor.a)*(1.-hair);
+   if(closeup>.01){
+     vec3 p=castingPos;
+     float curl=0.,crease=0.,cover=hair+cloth;
+     grain=mix(.5,castNoise(p*118.),closeup);
+     if(vColor.a>.1){
+       vec3 bend=vec3(castNoise(p*19.),castNoise(p*19.+5.1),castNoise(p*19.+9.7));
+       curl=castRidge(p*58.+2.3*bend); crease=castRidge(p*vec3(34.,6.,34.)+.9*bend); // short curls, thin wet cloth
+     }
+     relief=(1.-cover)*(.0011*castNoise(p*46.)+.0005*grain)+hair*.0055*curl*curl+cloth*(.0024*crease*crease+.0006*castNoise(p*90.));
+     dark=mix(1.,mix(1.,.45+.75*curl,hair)*mix(1.,.62+.50*crease,cloth),closeup);
+   }
+   // Rain draws green lines down the coat, the hands of visitors keep the lap and the nose golden.
+   float run=castNoise(castingPos*vec3(31.,2.1,31.));
+   float green=clamp(vColor.b*(.35+.75*broad+.55*run*run),0.,1.);
+   vec3 aged=mix(vec3(.070,.074,.082),vec3(.082,.146,.148),max(green,.55*cloth))*(.70+.42*broad+.15*(grain-.5));
+   diffuseColor.rgb=mix(aged,vec3(.40,.295,.18)*(.90+.20*grain),shine*shine*(1.5-.5*shine))*(.09+.97*open*open)*dark;`,
+  rough: `
+   #include <roughnessmap_fragment>
+   roughnessFactor=clamp(.54+.16*green+.16*(grain-.5)-.20*shine+.12*(1.-open)+.10*(hair+cloth),.27,.86);`,
+  normal: `
+   #include <normal_fragment_maps>
+   if(closeup>.01) normal=castRelief(normal,-vViewPosition,relief*closeup);`,
+}
+const stone = {
+  color: `
+   diffuseColor.rgb=vColor.rgb*vColor.rgb;${near}
+   // Three finishes: split granite (0), plain blocks (0.25) and mirror polish (1).
+   float polish=vColor.a, split=1.-smoothstep(.03,.10,polish), granite=max(split,smoothstep(.3,.45,polish));
+   float chip=.5, broad=castNoise(castingPos*2.1);
+   if(closeup>.01){
+     chip=castNoise(castingPos*136.); float quartz=castHash(floor(castingPos*190.));
+     diffuseColor.rgb*=mix(1.,.44+.66*chip+.48*quartz,closeup*(.25+.75*granite));
+     diffuseColor.rgb+=vec3(.060,.050,.046)*smoothstep(.72,.92,chip)*closeup*granite;
+     if(split>.01){ float pit=castNoise(castingPos*52.); relief=split*(.011*pit+.004*chip); diffuseColor.rgb*=mix(1.,.62+.62*pit,split*closeup); }
+   }
+   diffuseColor.rgb*=(.86+.28*broad)*mix(vec3(1.),vec3(.88,1.02,1.12),smoothstep(.5,.9,polish)); // the sun of the game is warm, the slab is a cold dark red
+   if(split>.01) diffuseColor.rgb*=mix(1.,.66+.68*castNoise(castingPos*23.),split*(1.-smoothstep(.02,.05,length(fwidth(castingPos)))));`,
+  rough: `
+   #include <roughnessmap_fragment>
+   roughnessFactor=mix(.92,.15,polish)+.10*(chip-.5);`,
+  normal: `
+   #include <normal_fragment_maps>
+   if(relief>0.) normal=castRelief(normal,-vViewPosition,relief*closeup);`,
+}
+function surface(name, code, metalness) {
+  const m = std(0xffffff, { metalness, roughness: 0.5, vertexColors: true })
+  m.customProgramCacheKey = () => 'arno-' + name
   m.onBeforeCompile = (s) => {
     s.vertexShader =
       'varying vec3 castingPos;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        `
-     #include <begin_vertex>
-     castingPos=mat3(modelMatrix)*position;
-   `,
+        '#include <begin_vertex>\n castingPos=mat3(modelMatrix)*position;',
       )
     s.fragmentShader =
-      grain +
+      kit +
       '\n' +
       s.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          bronze
-            ? `
-   float cavity=vColor.r, shine=smoothstep(.07,1.,vColor.g);
-   float broad=castNoise(castingPos*9.43),grain=castNoise(castingPos*121.);
-   float lines=castNoise(castingPos*vec3(106.,11.,120.));
-   float stain=smoothstep(.44,.83,.58*broad+.27*lines+.15*grain+.22*(1.-cavity));
-   vec3 aged=mix(vec3(.238,.209,.176),vec3(.127,.183,.162),stain);
-   diffuseColor.rgb=mix(aged,vec3(.46,.372,.246),shine*shine)*(.23+1.15*cavity*cavity)
-       *(.63+.38*grain+.22*lines+.13*vColor.b);
-   `
-            : `
-   float chip=castNoise(castingPos*136.);
-   float quartz=castHash(floor(castingPos*212.));
-   float closeup=1.-smoothstep(.004,.022,length(fwidth(castingPos)));
-   diffuseColor.rgb*=mix(1.,.46+.72*chip+.44*quartz,closeup);
-   diffuseColor.rgb+=vec3(.12,.105,.095)*smoothstep(.73,.92,chip)*closeup;
-   `,
-        )
-        .replace(
-          '#include <roughnessmap_fragment>',
-          `
-   #include <roughnessmap_fragment>
-   ` +
-            (bronze
-              ? 'roughnessFactor=clamp(.479+.135*stain+.095*(grain-.5)-shine*.24,.22,.65);'
-              : 'roughnessFactor+=.119*(chip-.5);'),
-        )
-        .replace(
-          '#include <normal_fragment_maps>',
-          `
-   #include <normal_fragment_maps>
-   ` +
-            (bronze
-              ? `
-   vec3 pat=vec3(castNoise(castingPos.zxy*93.),castNoise(castingPos.yzx*137.),grain)-.5;
-   normal=normalize(normal+pat*(.129-.071*shine));
-   `
-              : ''),
-        )
+        .replace('#include <color_fragment>', code.color)
+        .replace('#include <roughnessmap_fragment>', code.rough)
+        .replace('#include <normal_fragment_maps>', code.normal)
   }
   return m
 }
 
-// Incised, narrow Armenian capitals around the curved end. Each stroke
-// has two facets and a dark valley to catch the side light from the lake.
-function lettering(edge, side, add, light, dark) {
-  const strokes = {
-    Ա: [
-      [
-        [0, 1],
-        [0, 0.19],
-        [0.24, 0.07],
-        [0.49, 0.16],
-        [0.49, 0.99],
-      ],
-      [
-        [0.5, 0.15],
-        [0.7, 0.07],
-        [0.99, 0.16],
-        [0.99, 1],
-      ],
-    ],
-    Ռ: [
-      [
-        [0, 0.07],
-        [0, 0.88],
-        [0.31, 1],
-        [0.75, 0.94],
-        [0.9, 0.76],
-        [0.79, 0.54],
-        [0.55, 0.47],
-      ],
-      [
-        [0.41, 0.59],
-        [0.69, 0.28],
-        [1, 0.06],
-      ],
-    ],
-    Ն: [
-      [
-        [0, 1],
-        [0, 0.59],
-        [0.82, 0.59],
-      ],
-      [
-        [0.07, 0.12],
-        [0.45, 0.057],
-        [0.88, 0.16],
-        [0.88, 1],
-      ],
-    ],
-    Ո: [
-      [
-        [0, 0.05],
-        [0, 0.85],
-        [0.21, 0.99],
-        [0.69, 0.99],
-        [0.92, 0.86],
-        [0.92, 0.05],
-      ],
-    ],
-    Բ: [
-      [
-        [0.02, 0.06],
-        [0.02, 0.91],
-        [0.28, 1],
-        [0.76, 0.95],
-        [0.93, 0.76],
-        [0.77, 0.56],
-        [0.02, 0.56],
-      ],
-      [
-        [0.02, 0.43],
-        [0.94, 0.43],
-      ],
-    ],
-    Ջ: [
-      [
-        [0, 0.15],
-        [0.77, 0.2],
-        [0.92, 0.73],
-        [0.73, 0.97],
-        [0.24, 0.96],
-        [0.06, 0.7],
-        [0.14, 0.48],
-        [0.73, 0.53],
-      ],
-      [
-        [0.52, 0.31],
-        [0.97, 0.04],
-      ],
-    ],
-    Յ: [
-      [
-        [0.05, 0.98],
-        [0.78, 0.98],
-        [0.92, 0.86],
-        [0.21, 0.54],
-        [0.72, 0.57],
-        [0.9, 0.4],
-        [0.78, 0.16],
-        [0.44, 0.07],
-        [0, 0.16],
-      ],
-    ],
-  }
-  const path = (u, y, h) => {
-    const t = Math.min(1, Math.max(0, u)) * 0.84
-    const curve = t < 0.405 ? edge : side
-    const s = t < 0.405 ? 0.57 - (t / 0.405) * 0.57 : 1 - (t - 0.405) * 1.41
-    const p = curve.getPointAt(s),
-      d = curve.getTangentAt(s)
-    return [p.x - d.y * h, 1.033 + y * 0.246, -p.y - d.x * h]
-  }
-  const txt = 'ԱՌՆՈ ԲԱԲԱՋԱՆՅԱՆ'
-  let a = [],
-    b = []
-  for (let [j, ch] of [...txt].entries()) {
-    for (const stroke of strokes[ch] || []) {
-      for (let i = 1; i < stroke.length; i++) {
-        const [x, y] = stroke[i - 1],
-          [u, v] = stroke[i]
-        const dx = (u - x) * 0.56,
-          dv = v - y,
-          n = Math.hypot(dx, dv)
-        const pos = (x, y, s) =>
-          path(
-            (j + 0.24 + x * 0.66 + (s * 0.11 * dv) / n) / txt.length,
-            y - (s * 0.059 * dx) / n,
-            s ? 0.024 : 0.039,
-          )
-        for (let s of [-1, 1]) {
-          const p = pos(x, y, 0),
-            q = pos(u, v, 0),
-            l = pos(x, y, s),
-            r = pos(u, v, s)
-          ;(s === 1 ? a : b).push(...l, ...p, ...q, ...l, ...q, ...r)
+// Close to the monument the ground needs its real stones: big light squares with
+// small dark ones between them. They are too fine for the canvas of the ground.
+const stoneSize = 0.12
+function floor() {
+  const n = 10,
+    map = paint(640, 640, (c, w) => {
+      const s = w / n
+      c.fillStyle = '#aaa090'
+      c.fillRect(0, 0, w, w)
+      const tint = (x, y, k) => Math.abs(Math.sin((((x % n) + n) % n) * 12.9 + (((y % n) + n) % n) * 78.2 + k) * 43758.5) % 1
+      for (let i = -n; i < 2 * n; i++)
+        for (let j = -n; j < 2 * n; j++) {
+          const x = 2 * i - j,
+            y = i + 2 * j
+          if (x < -3 || y < -2 || x > n || y > n) continue
+          for (const [u, v, size, light, spread] of [
+            [x, y, 2, 141, 15],
+            [x + 2, y, 1, 100, 16],
+          ]) {
+            const q = light + spread * (tint(u, v, size) - 0.5)
+            c.fillStyle = `rgb(${q + 8},${q},${q - 9})`
+            c.fillRect((u + 0.035) * s, (v + 0.035) * s, (size - 0.07) * s, (size - 0.07) * s)
+          }
         }
+      for (let i = 0; i < 9000; i++) {
+        c.fillStyle = i % 2 ? '#0000000e' : '#ffffff10'
+        c.fillRect(tint(i, 3, 1) * w, tint(7, i, i * 0.37) * w, 3, 2)
       }
-    }
+    })
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.setScalar(1 / (n * stoneSize))
+  const shape = new T.Shape()
+  pianoFloor(shape)
+  // The shape is drawn flat with z as its second axis, so it has to look up.
+  const g = new T.ShapeGeometry(shape, 9).rotateX(Math.PI / 2)
+  g.index.array.reverse()
+  g.attributes.normal.array.fill(0)
+  for (let i = 0; i < g.attributes.normal.count; i++) g.attributes.normal.setY(i, 1)
+  const m = std(0xffffff, { map, roughness: 0.93, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+  // In winter it is swept like the walk round the lake: thin snow, the pattern stays visible.
+  m.onBeforeCompile = (q) => {
+    q.uniforms.winter = winter
+    q.fragmentShader = 'uniform float winter;\n' + q.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.6,.69,.8)*(.72+.5*diffuseColor.g),winter*.5);',
+    )
   }
-  for (const [arr, m] of [
-    [a, light],
-    [b, dark],
-  ]) {
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(arr, 3))
-    g.computeVertexNormals()
-    m.side = T.DoubleSide
-    add(g, m)
-  }
+  const mesh = new T.Mesh(g, m)
+  mesh.position.y = 0.007
+  mesh.receiveShadow = true
+  return mesh
 }
+// The lamp post behind the monument is painted with a stave, keys and small dancers.
+const cream = [0.3, 4.3]
+function lamps() {
+  const { x, z, side, height } = pianoPost,
+    tall = 1024,
+    patch = 24
+  const map = paint(256, tall, (c, w, h) => {
+    const long = cream[1] - cream[0],
+      up = (h - patch) / long
+    c.fillStyle = '#656d77'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = '#76787b'
+    c.fillRect(w / 2, h - patch, w / 2, patch)
+    for (const face of [0, 1]) {
+      c.save()
+      c.translate((face * w) / 2, 0)
+      c.scale(w / 2 / side, up) // from here on in metres, down from the top of the paint
+      c.fillStyle = '#c8ba97'
+      c.fillRect(0, 0, side, long)
+      c.fillStyle = c.strokeStyle = '#262322'
+      for (let y = 1.02; y < 3.1; y += 0.052) c.fillRect(0, y, side, 0.006)
+      for (let y = 2.02; y < 2.62; y += 0.075) c.fillRect(face ? 0 : side * 0.42, y, side * 0.58, 0.04)
+      const dot = (u, y, r) => {
+        c.beginPath()
+        c.ellipse(u, y, r, r * 0.8, -0.4, 0, 7)
+        c.fill()
+      }
+      const line = (width, ...p) => {
+        c.lineWidth = width
+        c.beginPath()
+        c.moveTo(p[0], p[1])
+        for (let i = 2; i < p.length; i += 4) c.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3])
+        c.stroke()
+      }
+      // Dancers above, birds and notes below.
+      for (const [y, k] of [[0.16, 1], [0.38, -1], [0.6, 1], [0.84, -1], [2.8, 1]]) {
+        const u = 0.105 + k * (face ? -0.02 : 0.02)
+        dot(u + 0.02 * k, y - 0.07, 0.017)
+        line(0.017, u + 0.015 * k, y - 0.05, u, y - 0.02, u - 0.01 * k, y + 0.02, u - 0.04 * k, y + 0.03, u - 0.035 * k, y + 0.085)
+        line(0.013, u - 0.01 * k, y + 0.02, u + 0.05 * k, y + 0.03, u + 0.035 * k, y + 0.08)
+        line(0.012, u - 0.05 * k, y - 0.055, u, y - 0.045, u + 0.06 * k, y - 0.012)
+      }
+      for (const [y, u] of [[1.18, 0.06], [1.34, 0.14], [1.5, 0.08], [3.02, 0.13], [3.25, 0.07]]) {
+        dot(u, y, 0.022)
+        c.fillRect(u + 0.013, y - 0.13, 0.008, 0.13)
+        line(0.014, u + 0.016, y - 0.13, u + 0.03, y - 0.08, u + 0.05, y - 0.075)
+      }
+      // The treble clef.
+      line(0.014, 0.085, 1.94, 0.045, 1.87, 0.1, 1.85, 0.16, 1.88, 0.11, 1.94, 0.03, 1.95, 0.05, 1.84, 0.12, 1.75, 0.105, 1.69, 0.08, 1.7, 0.09, 1.78, 0.12, 1.92, 0.115, 1.99, 0.1, 2.03, 0.075, 2)
+      c.restore()
+    }
+  })
+  // The strip below the paint holds two plain colours: the post and the lamps.
+  const from = patch / tall
+  const plain = (g, y, u) => {
+    const at = g.attributes.uv
+    for (let i = 0; i < at.count; i++) at.setXY(i, u, from / 2)
+    return g.toNonIndexed().translate(x, y, z)
+  }
+  const paper = new T.BoxGeometry(side, cream[1] - cream[0], side)
+  const at = paper.attributes.uv
+  for (let i = 0; i < at.count; i++) at.setXY(i, (at.getX(i) + (i >> 2 > 3 ? 1 : 0)) / 2, from + 0.002 + at.getY(i) * (0.996 - from))
+  const pieces = [
+    paper.toNonIndexed().translate(x, (cream[0] + cream[1]) / 2, z),
+    plain(new T.BoxGeometry(side + 0.004, cream[0], side + 0.004), cream[0] / 2, 0.25),
+    plain(new T.BoxGeometry(side, height - cream[1], side), (cream[1] + height) / 2, 0.25),
+  ]
+  // Two cone lamps and two floodlights.
+  for (const [u, v] of [[-0.42, 0.05], [0.4, -0.14]])
+    pieces.push(plain(new T.CylinderGeometry(0.03, 0.28, 0.4, 14).translate(u, 0, v), 6.12, 0.75))
+  for (const [u, y, v, turn] of [[-0.3, 5.66, 0.05, 0.35], [-0.27, 6.68, 0, -0.3], [0.02, 6.08, 0.3, 0]])
+    pieces.push(plain(new T.BoxGeometry(0.36, 0.28, 0.26).rotateZ(turn).translate(u, 0, v), y, 0.75))
+  const mesh = new T.Mesh(mergeGeometries(pieces), std(0xffffff, { map, roughness: 0.62, metalness: 0.05 }))
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
+}
+
 export function pianoMemorial() {
   const group = new T.Group()
   group.name = 'Առնո Բաբաջանյան · Swan Lake'
   group.position.set(pianoSite.origin.x, 0, pianoSite.origin.z)
   group.rotation.y = -pianoSite.angle
+  group.add(floor(), lamps())
+  const materials = { figure: surface('bronze', bronze, 0.42), stone: surface('granite', stone, 0.04) }
   arrival('babajanyan', ({ scene }) => {
-    const figure = scene.clone()
-    figure.traverse((o) => {
-      if (!o.isMesh) return
-      o.material = surface(0xffffff, 0.584, 0.41, true)
-      o.castShadow = o.receiveShadow = true
-    })
-    group.add(figure)
-  })
-  const slab = surface(0x896558, 0.061, 0.299),
-    granite = surface(0x957866, 0.085, 0.43),
-    polished = surface(0x674f47, 0.084, 0.328)
-  const base = surface(0x61514b, 0.018, 0.639),
-    metal = surface(0x3b3b36, 0.449, 0.365)
-  const pieces = new Map()
-  const add = (g, m) => {
-    if (!pieces.has(m)) pieces.set(m, [])
-    g.deleteAttribute('uv')
-    pieces.get(m).push(g.index ? g.toNonIndexed() : g)
-  }
-  const box = (m, x, y, z, w, h, d, rz = 0, ry = 0) =>
-    add(new T.BoxGeometry(w, h, d).rotateZ(rz).rotateY(ry).translate(x, y, z), m)
-  function shape(plan, low, h, r, m, warp) {
-    const g = new T.ExtrudeGeometry(plan, {
-      depth: h - 2 * r,
-      bevelEnabled: true,
-      bevelSegments: 3,
-      bevelSize: r,
-      bevelThickness: r,
-      curveSegments: 32,
-    })
-    g.rotateX(-PI / 2).translate(0, low + r, 0)
-    if (warp) {
-      const p = g.attributes.position
-      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + warp(p.getX(i), p.getZ(i)))
-      g.computeVertexNormals()
+    const lod = new T.LOD()
+    for (const [level, from] of [
+      ['near', 0],
+      ['far', swap],
+    ]) {
+      const part = new T.Group()
+      for (const name of ['figure', 'stone']) {
+        const piece = scene.getObjectByName(name + '-' + level).clone()
+        piece.material = materials[name]
+        piece.castShadow = piece.receiveShadow = true
+        part.add(piece)
+      }
+      lod.addLevel(part, from, 0.06)
     }
-    add(g, m)
-  }
-  const plinth = new T.Shape()
-  plinth.moveTo(-2.57, -1.36)
-  plinth.bezierCurveTo(-2.31, -1.68, -1.85, -1.19, -1.24, -1.24)
-  plinth.bezierCurveTo(-0.48, -1.29, 1.41, -1.57, 1.53, -0.42)
-  plinth.bezierCurveTo(1.86, 1.01, 0.14, 1.39, -1.4, 1.211)
-  plinth.lineTo(-2.57, -1.36)
-  const rise = (x, z) => 0.024 + 0.2 * Math.min(1, Math.max(0, 1 - (x + 0.862) * 0.132 - (z + 0.184) * 0.39))
-  shape(plinth, -0.258, 0.35, 0.016, base, rise)
-  shape(plinth, 0.069, 0.142, 0.014, slab, rise)
-  const tail = new T.Shape()
-  tail.moveTo(-0.58, 0.76)
-  tail.bezierCurveTo(0.53, 0.909, 0.947, 0.042, 1.76, 0.123)
-  tail.bezierCurveTo(3.04, 0.259, 3.093, -1.258, 2.054, -1.327)
-  tail.bezierCurveTo(1.568, -1.351, 1.13, -1.232, 0.6, -1.199)
-  tail.lineTo(-0.701, -0.977)
-  tail.lineTo(-0.58, 0.76)
-  // A narrow granite soundboard runs to the keys. The front face drops
-  // into the deep, round rim over the single metal pedestal.
-  shape(tail, 0.877, 0.179, 0.014, granite)
-  const rim = new T.Shape()
-  rim.moveTo(1.304, 0.064)
-  rim.lineTo(1.76, 0.123)
-  rim.bezierCurveTo(3.04, 0.259, 3.093, -1.258, 2.054, -1.327)
-  rim.bezierCurveTo(1.568, -1.351, 1.13, -1.232, 0.6, -1.199)
-  rim.lineTo(0.6, -1.046)
-  rim.bezierCurveTo(1.12, -1.06, 1.651, -1.211, 2.02, -1.185)
-  rim.bezierCurveTo(2.857, -1.135, 2.85, 0.103, 1.731, -0.013)
-  rim.lineTo(1.302, -0.07)
-  rim.closePath()
-  shape(rim, 0.893, 0.467, 0.016, polished)
-  lettering(rim.curves[2], rim.curves[1], add, std(0xdfcbb2, { roughness: 0.613 }), std(0x432f29))
-  // Rough-faced facets either side of the folded score.
-  box(granite, 0.387, 1.101, -0.063, 1.428, 0.119, 1.163, -0.125, 0.134)
-  box(polished, -0.262, 1.112, 0.12, 0.548, 0.083, 1.568, 0.263, 0.141)
-  box(granite, -0.537, 1.01, 0.11, 0.268, 0.114, 1.59, 0.147, 0.141)
-  box(metal, -0.638, 0.914, 0.111, 0.183, 0.079, 1.563, 0.069, 0.141)
-  for (let j = 0; j < 23; j++) {
-    const z = (j - 11) * 0.067
-    box(polished, -0.617 + 0.137 * z, 1.022, 0.146 + z, 0.206, 0.068, 0.064, 0.073, 0.138)
-  }
-  box(metal, 2.11, 0.032, 0.638, 0.551, 0.081, 0.559)
-  const turned = [
-    [0.124, 0.062],
-    [0.128, 0.113],
-    [0.098, 0.172],
-    [0.097, 0.586],
-    [0.123, 0.611],
-    [0.126, 0.642],
-    [0.109, 0.664],
-    [0.146, 0.685],
-    [0.149, 0.721],
-    [0.132, 0.742],
-    [0.171, 0.771],
-    [0.175, 0.841],
-    [0.231, 0.883],
-    [0.233, 0.907],
-  ]
-  add(
-    new T.LatheGeometry(
-      turned.map((q) => new T.Vector2(...q)),
-      40,
-    ).translate(2.11, 0, 0.638),
-    metal,
-  )
-  for (const [m, parts] of pieces) mesh(mergeGeometries(parts), m, 0, 0, 0, true, group)
-  for (const [x, z, w, d] of [
-    [-0.48, 0.041, 5.7, 4.6],
-    [2.11, 0.638, 1.29, 1.19],
+    group.add(lod)
+  })
+  // Soft shadows where the slab and the plate of the leg meet the paving.
+  for (const [x, z, w, d, turn] of [
+    [-1.05, -0.35, 6.3, 3.4, -0.12],
+    [4.3, -0.2, 1.35, 1.35, 0.3],
   ]) {
     const p = pianoSite.world(x, z)
-    shade(p.x, 0.01, p.z, w, d, -pianoSite.angle)
+    shade(p.x, 0.01, p.z, w, d, -pianoSite.angle + turn)
   }
   return group
 }

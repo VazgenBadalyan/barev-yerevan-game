@@ -4,7 +4,9 @@ import { cyl, mesh, orb, cone, paint, std, tree, vegetation, TAU } from './engin
 import { row, band, ledge, sides, iron } from './amiryanStone.js'
 import { pointed, treesInCourt, blueSite, pool, benches } from './bluePlan.js'
 
+// Bare red brick with light joints, glazed tiles only on the portal and domes.
 const clay = 0xbf8167,
+  brick = 0xb0745a,
   stone = 0xcdad95,
   dark = 0x613b28,
   honey = 0xb68143,
@@ -148,20 +150,19 @@ function cupola(f) {
 // Glazed borders and a real opening in the tile surround. The arc
 // coordinates are shared by the cutout, masonry reveal and wood trim.
 function portalTile(c, w, h) {
-  c.fillStyle = '#cb9a62'
+  // Yellow and blue stars on tiles of a pale grey green.
+  c.fillStyle = '#d3d6c6'
   c.fillRect(0, 0, w, h)
-  c.fillStyle = '#e7c980'
-  c.fillRect(0, 0, w, h * 0.541)
   for (let j = 0; j < 14; j++)
     for (let i = 0; i < 14; i++) {
       const x = i * 78 + (j % 2 ? 39 : 0),
         y = j * 77
-      c.strokeStyle = '#59477d'
-      c.lineWidth = 3
+      c.strokeStyle = '#cfa23f'
+      c.lineWidth = 7
       c.beginPath()
       c.arc(x, y, 42, 0, TAU)
       c.stroke()
-      star(c, x, y, 20, '#308887', gold)
+      star(c, x, y, 25, j % 2 ? '#2d5c97' : '#57a3a6', j % 2 ? '#dfe3d8' : gold)
     }
   const frame = (x, y, a, b, bg, edge, line) => {
     c.fillStyle = bg
@@ -172,17 +173,17 @@ function portalTile(c, w, h) {
   }
   for (let side of [0, 1]) {
     const x = side ? w - 151 : 0
-    frame(x, 8, 151, h - 8, '#b08653', lapis, 8)
-    frame(x + 22, 13, 107, h - 22, '#dcbd72', '#f1dc96', 6)
+    frame(x, 8, 151, h - 8, '#c3cdc4', '#2d5c97', 8)
+    frame(x + 22, 13, 107, h - 22, '#dfe2d5', '#cfa23f', 6)
     for (let j = 0; j < 12; j++) {
-      star(c, x + 75, 53 + 83 * j, 45, lapis, '#7fbeb0')
+      star(c, x + 75, 53 + 83 * j, 45, j % 2 ? '#2d5c97' : '#cfa23f', j % 2 ? '#e9deab' : '#2d5c97')
       star(c, x + 75, 97 + 83 * j, 13, '#e9deab', lapis)
     }
   }
-  frame(145, 34, w - 290, 172, '#b18f50', lapis, 9)
+  frame(145, 34, w - 290, 172, '#dfe2d5', '#2d5c97', 9)
   for (let s = 0; s < 2; s++) {
     const x = 159 + s * 359
-    frame(x, 48, 346, 139, '#338d9c', '#e2c771', 9)
+    frame(x, 48, 346, 139, '#2f6399', '#d9dccb', 7)
     motif(c, x + 173, 118, 59)
     for (let d of [-1, 1])
       for (let i = 1; i <= 2; i++) star(c, x + 173 + d * (i * 52 + 29), 118, 20, gold, lapis)
@@ -212,6 +213,11 @@ function doorway(f) {
     13.84,
     10.89,
   )
+  // A foot of dark basalt on both sides of the door.
+  for (const s of sides) {
+    f.box(0x5b5855, s * 6.02, 0.5, 1.02, 2.52, 1.06, 1.2)
+    f.box(0x716d69, s * 6.02, 1.06, 1.04, 2.58, 0.1, 1.26)
+  }
   ledge(f, 0, 11.098, 1.65, 14.852, 0.288, 0.79, 0xae7251, 1)
   ledge(f, 0, 10.857, 1.727, 14.934, 0.088, 0.84, cyan)
   const edge = (t, r, z) => [...pointed(t, r, 5.63, 2.48 + (r - 4.47) * 0.82), z]
@@ -257,10 +263,10 @@ function niche(e, x, w, h, i, warm) {
       b = (j + 1) / 5
     e.quad(
       [span(a, 0.099), span(b, 0.099), [x + b * r, 0.235, 0.099], [x + a * r, 0.235, 0.099]],
-      1,
-      warm ? 0x805142 : 0x674238,
+      41,
+      warm ? 0x9c6552 : 0x8f5b4a,
     )
-    e.quad([span(a, 0.101), span(b, 0.101), span(b, 0.459), span(a, 0.459)], 1, 0xb18371)
+    e.quad([span(a, 0.101), span(b, 0.101), span(b, 0.459), span(a, 0.459)], 41, 0xb87d63)
     e.quad(
       [span(a, 0.461), span(b, 0.461), span(b, 0.461, 0.194), span(a, 0.461, 0.194)],
       1,
@@ -280,13 +286,14 @@ function niche(e, x, w, h, i, warm) {
 }
 function wing(e, w, h) {
   const n = Math.max(1, Math.round(w / 4.971))
+  e.panel(0, -0.029, h, 0.051, w, brick, 41)
   if (w > 3.47) row(n, w, (x, i) => niche(e, x, w / n, h, i, Math.abs(e.z - 36) < 12))
   ledge(e, 0, h - 0.221, 0.533, w + 0.07, 0.291, 0.535, 0x91402e, 1)
   ledge(e, 0, h - 0.066, 0.602, w + 0.091, 0.098, 0.574, 0xb04b39)
 }
 function prayerHall(e, w, h) {
   const main = w > 42
-  e.panel(0, -0.029, h, 0.051, w, clay, 1)
+  e.panel(0, -0.029, h, 0.051, w, brick, 41)
   if (main)
     row(13, w, (x, i) => {
       if (i >= 5 && i <= 7 && e.z > -3) return

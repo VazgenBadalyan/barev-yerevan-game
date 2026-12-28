@@ -20,9 +20,9 @@ function reachable(glsl) {
 }
 
 test('Clothes made for one person can use the colours they were scanned with', () => {
-  const shared = source('complexion').match(/const pigment = `([^`]+)`/)[1],
+  const shared = source('peopleMaterial').match(/const pigment = `([^`]+)`/)[1],
     names = reachable(shared)
-  assert.ok(names.includes('strand'))
+  assert.ok(names.includes('folds'))
   for (const file of ['photographer', 'dvinGuests'])
     if (/\bnatural\./.test(source(file))) assert.ok(names.includes('natural'), `${file}: a person whose clothes cannot be drawn is not there at all`)
 })

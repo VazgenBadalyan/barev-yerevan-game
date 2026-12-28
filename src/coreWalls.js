@@ -1,6 +1,8 @@
+import { roadAhead } from './types/stalinPlan.js'
 import { noragyughWall } from './noragyughWalls.js'
 import { drawEntries, wallEntries } from './entrances.js'
 import { aircon, sash } from './prospectWalls.js'
+import { dressWall } from './frontDress.js'
 
 const iron = 0x413c37,
   sill = 0xdbc9b0,
@@ -47,7 +49,9 @@ export function loggia(f, add, x, y, w, h, d, seed, glazed, rose) {
   }
 }
 function leanTo(q, f, add, k, side, top, grade, base) {
-  const span = f.width / side.length
+  const span = f.width / side.length,
+    // The side of a low house may be bare towards the neighbours, not towards a street.
+    open = q.floors === 1 && k !== q.front && f.width > 7 && top - base > 2.6 && roadAhead(f.X, f.Z, f.sin, f.cos)
   for (let j = 0; j < side.length; j++) {
     const code = side[j]
     if (code === '-') continue
@@ -70,6 +74,13 @@ function leanTo(q, f, add, k, side, top, grade, base) {
       f.panel(x, high, high + 1.52, 0.062, spanX, 0xded7c8, 7 + (j % 3), 0.79)
       f.panel(x, high, high + 1.52, 0.084, 0.05, q.paint, 21)
       if (k === q.front || code === 'r') add(x, high - 0.097, 0.12, spanX + 0.31, 0.148, 0.225, 0x957766)
+    } else if (open && code !== 'g' && code !== 'r') {
+      if (side.length > 2 && (j + q.id) % 3 === 0) continue
+      const wide = Math.min(1.3, span * 0.5),
+        low = Math.max(base + 0.9, y + 0.7),
+        high = Math.min(low + 1.4, top - 0.45)
+      f.panel(x, low - 0.08, high + 0.08, 0.034, wide + 0.16, q.paint, 21)
+      f.panel(x, low, high, 0.062, wide, 0xded7c8, 48)
     } else if (code !== 'g' && (k === q.front || code === 'r')) {
       f.panel(x, top - 1.24, top - 0.43, 0.078, Math.min(1.14, span * 0.58), 0x8e918c, 8, 0.7)
     }
@@ -137,7 +148,10 @@ function yardFront(q, k, f, add, top, base, grade, side) {
 
 // Old Kond has short worn walls between larger courtyard galleries.
 // Keep small outbuildings and shared walls cheap in this very dense grid.
-export function coreWall(q, p, k, f, add, sign, top, base, grade, occupied) {
+export function coreWall(...args) {
+  return dressWall(drawCoreWall, args)
+}
+function drawCoreWall(q, p, k, f, add, sign, top, base, grade, occupied) {
   const side = q.sides[k]
   if (!side || !side.replaceAll('-', '')) return
   const entries = wallEntries(p, k, occupied)
