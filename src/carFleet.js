@@ -28,8 +28,12 @@ const shown = new Set(),
 const color = new T.Color(),
   m = new T.Matrix4(),
   one = new T.Vector3(1, 1, 1),
-  eye = new T.Vector3()
+  eye = new T.Vector3(),
+  box = new T.Box3(),
+  ball = new T.Sphere(),
+  nothing = () => {}
 
+const lists = () => [batch.geometry.index, ...Object.values(batch.geometry.attributes)]
 function begin() {
   table = carTable(most)
   batch = new T.BatchedMesh(most, corners, faces, carSurface(table))
@@ -80,7 +84,7 @@ function quiet() {
   const step = (time) => {
     do {
       const next = waiting[0]
-      if (!next) return
+      if (!next) return phone && letShapesGo()
       // The careful Niva takes a dozen steps of its own.
       if (bodies[next[0]].panels && next[1] < 2 && nivaStep(next[1] ? 'far' : 'near')) continue
       waiting.shift()
@@ -89,6 +93,20 @@ function quiet() {
     idle(step)
   }
   idle(step)
+}
+// A phone never gets another shape after these. The next time the cars have been drawn,
+// the graphics chip has all of them, and the page does not need a copy of 12 MB.
+function letShapesGo() {
+  // Whoever measures a car later finds the answer here.
+  for (const id of new Set(shapes.values())) {
+    batch.getBoundingBoxAt(id, box)
+    batch.getBoundingSphereAt(id, ball)
+  }
+  batch.onAfterRender = () => {
+    if (lists().some((q) => q.sent !== q.version)) return
+    batch.onAfterRender = nothing
+    for (const q of lists()) q.array = new q.array.constructor(0)
+  }
 }
 // The careful shapes come in a file of their own, long after the city has opened, and
 // only to computers. Until then the middle ones stand in for them.
@@ -115,6 +133,8 @@ function shapeOf(name, level) {
   made++
   const g = carGeometry(bodies[name], level, models.fleet, nearby)
   id = batch.addGeometry(g)
+  // The lists exist since the first shape. Each remembers what the chip has of it.
+  if (phone && made === 1) for (const q of lists()) q.onUpload(function () { this.sent = this.version })
   g.dispose()
   shapes.set(key, id)
   return id

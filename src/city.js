@@ -6,6 +6,7 @@ import { lawnGreen, lowerGarden } from './cascadeGarden.js'
 import * as T from 'three'
 import { skyGLSL, skyUniforms } from './air.js'
 import {
+  phone,
   textures,
   mat,
   box,
@@ -27,6 +28,7 @@ import {
   decal,
 } from './engine.js'
 import { cascade, flowers, lamp, pool, bench, fountains } from './cascade.js'
+import { mountainStrip, wholePhoto } from './mountainStrip.js'
 import ridge from './ridge.json'
 
 export const blocks = []
@@ -395,8 +397,10 @@ function skyline() {
   for (let i = 0; i < 64; i++) tree(rnd(-112, 112), 0, rnd(174, 205), rnd(9, 15), 1)
   // An infinitely distant horizon plate behind the 3D city. Only the mountains
   // of the photo are shown, the sky and the haze at their foot are our own.
+  const { map, cut } = phone ? mountainStrip(textures.panorama) : wholePhoto(textures.ararat)
+  if (phone) map.anisotropy = textures.ararat.anisotropy
   const m = new T.ShaderMaterial({
-    uniforms: { ...skyUniforms, panorama: { value: textures.ararat }, ridge: { value: ridge.heights }, dusk: evening },
+    uniforms: { ...skyUniforms, panorama: { value: map }, cut: { value: cut }, ridge: { value: ridge.heights }, dusk: evening },
     transparent: true,
     depthWrite: false,
     toneMapped: false,
@@ -406,7 +410,7 @@ function skyline() {
       // Behind everything, in front of the sky.
       gl_Position.z=gl_Position.w*.999999;
     }`,
-    fragmentShader: `uniform sampler2D panorama;uniform float dusk;uniform float ridge[${ridge.heights.length}];varying vec2 p;varying vec3 way;
+    fragmentShader: `uniform sampler2D panorama;uniform vec4 cut;uniform float dusk;uniform float ridge[${ridge.heights.length}];varying vec2 p;varying vec3 way;
    ${skyGLSL}
    void main(){
     // The outline of Little and Great Ararat, traced from the photo by tools/ridge.mjs.
@@ -419,8 +423,8 @@ function skyline() {
     // Below the slopes the photo shows houses. They are not ours, so the slopes go on.
     // Down there a small, soft version of the photo is enough, a sharp one would leave stripes.
     float plain=1.-smoothstep(.531,.56,p.y);
-    vec3 rock=pow(textureLod(panorama,vec2(p.x,max(p.y,.545)),7.).rgb,vec3(1./2.2));
-    rock=mix(pow(texture2D(panorama,p).rgb,vec3(1./2.2)),rock,plain);
+    vec3 rock=pow(textureLod(panorama,(vec2(p.x,max(p.y,.545))-cut.xy)/cut.zw,7.).rgb,vec3(1./2.2));
+    rock=mix(pow(texture2D(panorama,(p-cut.xy)/cut.zw).rgb,vec3(1./2.2)),rock,plain);
     // Snow takes the light of the hour. After sunset the mountain is a dark blue shape.
     float low=smoothstep(0.,.3,dusk), gone=smoothstep(.3,.72,dusk);
     // From late afternoon on the haze is golden, and so are the snow and the slopes.

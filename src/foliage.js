@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sentOnce } from './smallNumbers.js'
 import { winter } from './season.js'
 import { cells, columns, rows, paintAtlas, fillGaps } from './leafPaint.js'
 
@@ -29,6 +30,7 @@ export function leafPicture(phone = false) {
   picture.generateMipmaps = true
   // Also on phones: a tuft is three times as wide as high, without this it is a lump.
   picture.anisotropy = 4
+  if (phone) sentOnce(picture)
   picture.needsUpdate = true
   return picture
 }

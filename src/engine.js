@@ -64,6 +64,16 @@ export const renderer = new T.WebGLRenderer({
   antialias: false,
   powerPreference: 'high-performance',
 })
+// Safari keeps the text of every graphics program for as long as the program is used,
+// 12 MB for the city. Once a program is made nobody reads it again.
+if (phone) {
+  const chip = renderer.getContext(),
+    forget = chip.deleteShader
+  chip.deleteShader = function (part) {
+    if (part) chip.shaderSource(part, '')
+    return forget.call(chip, part)
+  }
+}
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 export const opening = openingView(renderer, scene)
@@ -239,7 +249,8 @@ sun.shadow.intensity = 0
 sun.shadow.autoUpdate = false
 export const finer = (dt) => comeUp(dt)
 scene.add(sun, sun.target, hemi)
-const weather = openAir(renderer, scene)
+// On a phone a car is a few centimetres long. The mirrored sky takes a quarter there.
+const weather = openAir(renderer, scene, { fine: phone ? 128 : 256 })
 weather.set({ morning: 0, noon: 0, evening: 0, winter: 0 })
 // Shadows of the houses beyond the sharp ones. A phone does without them.
 export const wide = phone || recovery ? null : wideShadows(renderer, scene, sun)
@@ -376,16 +387,18 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   bringMatterBack()
 })
 // The pictures of a model that travel inside its file, except those the graphics card
-// reads as they are.
-function inFile({ parser }, address) {
-  const { images = [], textures = [] } = parser.json
+// reads as they are. bytes: the file itself, if its packed pictures should stay at hand.
+function inFile({ parser }, address, bytes = null) {
+  const { images = [], textures = [] } = parser.json,
+    packed = new Map()
   for (const [texture, at] of parser.associations) {
     if (!texture?.isTexture || texture.isCompressedTexture || at.textures === undefined) continue
     const { extensions = {}, source } = textures[at.textures],
       n = extensions.EXT_texture_webp?.source ?? source
     if (images[n]?.bufferView === undefined) continue
+    if (bytes && !packed.has(n)) packed.set(n, pictureInside(bytes, n))
     photographs.known(texture, async () => {
-      const url = URL.createObjectURL(pictureInside(await (await fetch(address)).arrayBuffer(), n))
+      const url = URL.createObjectURL(packed.get(n) ?? pictureInside(await (await fetch(address)).arrayBuffer(), n))
       try {
         const next = new T.Texture(await new T.ImageBitmapLoader().loadAsync(url))
         next.flipY = false
@@ -402,7 +415,10 @@ function arrived(name, { scene, animations }) {
   models[name] = { scene, animations }
   if (empty) {
     dress(empty, figure(name))
-    for (const picture of Object.values(empty.material)) if (picture?.isTexture) photographs.adopt(picture)
+    const clothes = Object.values(empty.material).filter((q) => q?.isTexture)
+    for (const picture of clothes) photographs.adopt(picture)
+    // Whoever is in sight has been drawn by then. The clothes of the others can wait.
+    if (phone) setTimeout(() => photographs.fold(clothes), 1200)
   }
   const waiting = expected.get(name)
   expected.delete(name)
@@ -701,7 +717,7 @@ export async function load(progress) {
       async show(bytes) {
         if (!cityHere && cityOnly.includes(name)) return
         const gltf = await loader.parseAsync(bytes, './models/')
-        inFile(gltf, manager.resolveURL(path))
+        inFile(gltf, manager.resolveURL(path), phone && bytes)
         if (recovery) await lighten(gltf.scene)
         arrived(name, gltf)
       },

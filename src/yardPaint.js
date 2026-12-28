@@ -4,6 +4,7 @@
 // leaves and nets: is there at all). Black means: keeps the colour of the picture.
 import * as T from 'three'
 import { phone, renderer } from './engine.js'
+import { sentOnce } from './smallNumbers.js'
 import { bodies, span, tall, broad } from './yardCars.js'
 
 export const sheet = {
@@ -632,6 +633,7 @@ export function yardSheets() {
   stack.magFilter = T.LinearFilter
   stack.generateMipmaps = true
   stack.anisotropy = Math.min(phone ? 2 : 8, renderer.capabilities.getMaxAnisotropy())
+  if (phone) sentOnce(stack)
   stack.needsUpdate = true
   return stack
 }

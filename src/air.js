@@ -457,7 +457,8 @@ export function wideShadows(renderer, scene, sun) {
   }
 }
 
-export function openAir(renderer, scene) {
+// fine: how many points across the sky has where cars and windows mirror it.
+export function openAir(renderer, scene, { fine = 256 } = {}) {
   eye.value = clouds(renderer)
   photo.value ??= new T.DataTexture(new Uint8Array(4), 1, 1)
   photo.value.needsUpdate = true
@@ -498,7 +499,9 @@ export function openAir(renderer, scene) {
       if (step !== key) {
         key = step
         const old = light
-        light = maker.fromScene(studio, 0, 0.1, 10)
+        light = maker.fromScene(studio, 0, 0.1, 10, { size: fine })
+        // It is only written on while the next one is made, and as large as what it helps to make.
+        maker._pingPongRenderTarget?.dispose()
         scene.environment = light.texture
         // The rooms that have windows keep the first one.
         if (old && old !== first) old.dispose()

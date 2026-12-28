@@ -4,6 +4,8 @@ import { exchange } from './sharperPictures.js'
 // them again: 250 MB on a computer, 70 MB on a phone. So the unpacked picture goes
 // then, and a tiny one takes its place. When the card has lost everything, the tiny
 // one is seen for a moment, until the file has been read and unpacked again.
+// A phone also folds up what nobody has seen yet: the clothes of somebody who stands
+// around the corner are unpacked when they first come into the picture.
 const tiny = 32
 export function unpacked({ show, shrink = small, isUnpacked = (image) => typeof ImageBitmap === 'function' && image instanceof ImageBitmap }) {
   const known = new Map(), // texture, and how to read its picture again
@@ -21,7 +23,40 @@ export function unpacked({ show, shrink = small, isUnpacked = (image) => typeof 
     image.close()
     for (const q of same) gone.add(q)
   }
+  const withSame = (texture) => [...known.keys()].filter((q) => q.source === texture.source)
+  let turn = Promise.resolve()
+  function wake(texture) {
+    const same = withSame(texture).filter((q) => gone.delete(q))
+    for (const q of same) q.onUpdate = letGo
+    // One at a time, or a crowd would be unpacked all at once.
+    if (same.length) turn = turn.then(() => unfold(same))
+  }
+  async function unfold(same, tries = 3) {
+    try {
+      const next = await known.get(same[0])()
+      for (const q of same) {
+        shown.delete(q)
+        exchange(q, next)
+      }
+      for (const q of same) show(q)
+    } catch {
+      if (tries > 1) setTimeout(() => (turn = turn.then(() => unfold(same, tries - 1))), 3000)
+    }
+  }
   return {
+    fold(textures) {
+      for (const texture of textures) {
+        const image = texture.source.data,
+          same = withSame(texture)
+        if (!isUnpacked(image) || !image.width || !same.length || same.some((q) => shown.has(q))) continue
+        texture.source.data = shrink(image)
+        image.close()
+        for (const q of same) {
+          gone.add(q)
+          q.onUpdate = wake
+        }
+      }
+    },
     known(texture, read) {
       known.set(texture, read)
       shown.delete(texture)
