@@ -2,6 +2,7 @@ import { resident } from './residents.js'
 import * as T from 'three'
 import { box, cyl, flush, scene, shade, decal, label, std, PI } from './engine.js'
 import { track, trackLength, whistles, consist, stops, fittings } from './railwayPlan.js'
+import { carWall } from './carWalls.js'
 
 const crimson = 0xc22f21,
   black = 0x24222a,
@@ -279,6 +280,7 @@ function riders(cars) {
     }
   }
 }
+export const coachWall = (x, z, turn) => ({ x, z, w: 1.16, d: 4.75, c: Math.cos(turn), s: -Math.sin(turn), low: 0.4, top: 3 })
 export function heritageTrain() {
   const way = permanentWay()
   const coach = group(carriage)
@@ -286,12 +288,17 @@ export function heritageTrain() {
   scene.add(cars[1][0], cars[2][0])
   const animate = riders(cars)
   animate(0)
+  // tools/car-walls.js leaves out what drives. It stops a car wherever it is.
+  for (const [g] of cars) g.userData.moves = true
+  let last
   function place(s) {
     for (let [g, d] of cars) {
       const { x, z, yaw } = track(s + d)
       g.position.set(x, 0, z)
       g.rotation.y = PI - yaw
     }
+    if (s !== last) carWall.bring('train', cars.map(([{ position: { x, z }, rotation: { y } }]) => coachWall(x, z, y)))
+    last = s
   }
   return {
     place,

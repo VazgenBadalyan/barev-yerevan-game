@@ -34,6 +34,9 @@ export const breakables = {
   parkingSign: sign(22, 2.75, 0.3),
   speedSign: sign(26, 3.5, 0.32),
   stopPole: sign(28, 2.9, 0.23),
+  // The names of two streets on one post, see streetNames.js. The plates reach out over the
+  // pavement, each its own way, so every sign adds its own corners to this.
+  nameSign: sign(36, 3.09, 0.06),
   bench: { mass: 70, from: 20, size: [0.85, 0.94, 0.3], foot: [0.85, 0.26], middle: 0.42, sound: 'wood', what: 'bench' },
   bin: { mass: 26, from: 12, size: [0.22, 0.76, 0.22], foot: [0.2, 0.2], middle: 0.42, sound: 'tin', what: 'bin', litter: true },
   binSteel: { mass: 24, from: 12, size: [0.24, 0.86, 0.19], foot: [0.22, 0.18], middle: 0.42, sound: 'tin', what: 'bin', litter: true },

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { groundNet } from './groundMesh.js'
 import { kerbArrays, kerbRuns } from './kerbs.js'
+import { lay } from './kerbFeel.js'
 import { paintArrays, paintPlan } from './roadPaint.js'
 import { kerbMaterial, paintMaterial } from './groundMaterial.js'
 
@@ -32,6 +33,7 @@ export function dressRoads(ground, { x, z, size, cuts, network, others, joint, z
     shapes.push(...more.shapes)
     stonesHere.push(...more.stones)
   }
+  const lifted = lay(x, z, size, stonesHere)
   const parts = []
   const stones = kerbArrays(stonesHere, net, x, z)
   if (stones.index.length) {
@@ -56,6 +58,7 @@ export function dressRoads(ground, { x, z, size, cuts, network, others, joint, z
     }
   }
   ground.geometry.addEventListener('dispose', () => {
+    lifted()
     for (const { g, own } of parts) {
       g.dispose()
       own?.dispose()

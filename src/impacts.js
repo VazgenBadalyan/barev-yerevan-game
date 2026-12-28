@@ -9,6 +9,8 @@ import { carWall } from './carWalls.js'
 import * as T from 'three'
 import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, phone, std } from './engine.js'
 import { ground, tyreSurface } from './terrain.js'
+import { elevation } from './elevation.js'
+import { stoneUnder } from './kerbFeel.js'
 import { propel, recoil, skidOn, stallOn, stepCount, suspension, slideAlong } from './dynamics.js'
 import { clampTo, meet, strike } from './crash.js'
 import { dist } from './actors.js'
@@ -30,6 +32,9 @@ const forward = (a) => V(Math.sin(a), 0, -Math.cos(a))
 const carDir = (v) => forward(PI - v.group.rotation.y)
 function surface(x, z, wheel, y) {
   tyreSurface(x, z, wheel, y)
+  // Not on a bridge, on steps or in a court above or below the street.
+  const stone = inCentre(x) && stoneUnder(x, z)
+  if (stone && Math.abs(wheel.floor - elevation(x, z)) < 0.2) wheel.floor += stone
   if (lawn(x, z)) wheel.floor = 0.082
 }
 const ease = (a) => {

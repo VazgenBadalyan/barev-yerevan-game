@@ -34,6 +34,7 @@ const { interactions } = await alone('impacts.js', {
   sites: {}, season: { winter: false }, winterPlan: {}, sound: { actionSound: nothing, impact: nothing, knockSound: nothing }, city: { parks: [] },
   posts: { postAt }, breaking,
   streets: { inCentre: () => centre, streets: { contact, contains: () => true, nearest: () => ({ d: 9, edge: { street: { w: 2 } } }) } },
+  kerbFeel: { stoneUnder: () => 0 }, elevation: { elevation: () => 0 },
   carWalls: { carWall: Object.assign(() => null, { standsIn: () => false }) },
   terrain: { ground: () => 0, tyreSurface: (x, z, w) => Object.assign(w, { floor: 0, grade: 0, gradeX: 0 }) },
   dynamics, actors: { dist: (a, b) => a.distanceTo(b) },

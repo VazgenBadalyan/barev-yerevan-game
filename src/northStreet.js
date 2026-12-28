@@ -19,6 +19,7 @@ import {
   arrival,
   beginProp,
   endThing,
+  shape,
 } from './engine.js'
 import { size, streets } from './streets.js'
 import { kinds } from './treeShapes.js'
@@ -146,9 +147,10 @@ function glassEntrance({ v, length, width, lift }, glass, board, arch, crest, nu
 
 function light(x, z, ring) {
   const q = point(x, z)
+  beginProp()
   pole(0x343432, x, 3.32, z, 0.069, 6.64)
   pole(0x494846, x, 0.37, z, 0.147, 0.74)
-  mesh(ring, mat.dark, q.x, 6.59, q.z, false).rotation.x = PI / 2
+  shape(ring, mat.dark, q.x, 6.59, q.z, PI / 2)
   for (let j = 0; j < 4; j++) {
     const a = (j * PI) / 2
     slab(0x4a4b48, x + 0.31 * Math.cos(a), 6.56, z + 0.31 * Math.sin(a), 0.69, 0.062, 0.052, a)
@@ -156,6 +158,7 @@ function light(x, z, ring) {
     cyl(mat.bulb, p.x, 6.512, p.z, 0.119, 0.052)
   }
   shade(q.x, 0.002, q.z, 0.87, 0.87)
+  endThing(q.x, q.z, 0.29, 0.29, 0, 6.64, 'lamp')
 }
 function planter(x, z, i, patches) {
   const q = point(x, z)
@@ -310,8 +313,11 @@ export function promenadeStreet() {
       seat(x, v + 3.61)
       if (i % 2 === 0) light(x, v + 6.39, ring)
       if (i % 3 === 0) {
+        const q = point(x, v - 3)
+        beginProp()
         pole(0x433b34, x, 0.51, v - 3, 0.299, 1.02)
         pole(0x211b18, x, 1.03, v - 3, 0.224, 0.019)
+        endThing(q.x, q.z, 0.6, 0.6, 0, 1.04, 'bin')
       }
     }
   }

@@ -41,6 +41,17 @@ test('A car drives over what is low, under what is high and past a post', () => 
   assert.ok(hit(20.5, 0, 0.93, 0.7), 'a jump that is too low')
 })
 
+test('The list can be lifted out and put back, and the walls of a block stay', () => {
+  const hit = carWalls({ boxes: none(7), posts: [[500], [500], [0], [100]] })
+  hit.bring('block', [{ x: 9, z: 5, w: 0.2, d: 0.2, c: 1, s: 0, low: 0, top: 1 }])
+  const list = hit.take('list')
+  assert.equal(list.length, 1)
+  assert.equal(hit(5.5, 5, 0.93, 0), null)
+  assert.ok(hit(9.5, 5, 0.93, 0))
+  hit.bring('list', list)
+  assert.ok(hit(5.5, 5, 0.93, 0))
+})
+
 test('Things on the border of two squares of the map are found from both', () => {
   const hit = carWalls({ boxes: none(7), posts: [[800, -2400], [800, -805], [0, 0], [100, 100]] })
   for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {

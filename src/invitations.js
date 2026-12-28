@@ -37,6 +37,8 @@ export const springs = Object.assign(
 )
 // Fixtures are rounded to decimetres in the main map. The finer OSM
 // survey can round either way at a half-decimetre, so compare by position.
+// What a car runs into. Nobody knocks a pulpulak over.
+export const tapWall = ({ x, z }, y) => ({ x, z, w: 0.26, d: 0.26, c: 1, s: 0, low: y, top: y + 1 })
 export const workingTap = (x, z) => taps.some((q) => Math.abs(q.x - x) < 0.15 && Math.abs(q.z - z) < 0.15)
 export function nearestTap(p, except) {
   let best = null,

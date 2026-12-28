@@ -232,7 +232,7 @@ export async function places(pace) {
   for (const [site, offset, z, h, kind] of [
     [sarian, -9.45, 3.14, 8.65, 0],
     [sarian, 6.55, 3.24, 9.46, 1],
-    [dolmama, 7.63, 1.91, 7.45, 0],
+    [dolmama, 7.63, 0.7, 7.45, 0],
   ]) {
     const p = site.world(offset, z)
     const y = elevation(p.x, p.z)

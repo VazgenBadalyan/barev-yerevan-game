@@ -12,7 +12,8 @@ import { bodies, simpleOf } from '../src/yardCars.js'
 import { bodies as real } from '../src/carBodies.js'
 import { factor, members, zoneAt } from '../src/carMix.js'
 import { designed, planYard } from '../src/yardPlan.js'
-import { build, carShape, Heap, order, thing, things } from '../src/yardShapes.js'
+import { build, carShape, Heap, order, pipePosts, thing, things } from '../src/yardShapes.js'
+import { carWalls } from '../src/carWalls.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const net = makeNetwork(data)
@@ -226,6 +227,23 @@ test('walls and garages have something to bump into', () => {
     assert.ok(p.solids.length >= walls + garages + p.cars.length)
     for (const o of p.solids) assert.ok(o.top > elevation(o.x, o.z) + 0.3 && o.w > 0 && o.d > 0)
   }
+})
+
+test('a car stops at every post of a gas pipe, and drives under the pipe', () => {
+  let posts = 0
+  for (const plan of plans) {
+    const walls = carWalls({ boxes: [[], [], [], [], [], [], []], posts: [[], [], [], []] }),
+      list = pipePosts(plan)
+    walls.bring('pipes', list)
+    for (const { x, z } of list) assert.ok(walls(x + 0.3, z, 0.93, elevation(x + 0.3, z)), 'a post stops a car')
+    for (const { at } of plan.pipes)
+      for (const [x, z, h] of at) {
+        assert.ok(h > 2.4)
+        if (list.every((q) => Math.hypot(q.x - x, q.z - z) > 1)) assert.equal(walls(x, z, 0.93, elevation(x, z)), null)
+      }
+    posts += list.length
+  }
+  assert.ok(posts > 300, String(posts))
 })
 
 test('a tile is planned and built in a few milliseconds', () => {

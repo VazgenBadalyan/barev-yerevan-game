@@ -889,17 +889,25 @@ function fence(heap, f) {
     }
   }
 }
-// Gas for the houses: a pipe on thin posts that climbs over every gate.
-function pipe(heap, p) {
-  const r = 0.045
+// Gas for the houses: a pipe on thin posts that climbs over every gate. Its joints, as
+// x, height, z and how high that is above the ground.
+function joints(p) {
   const all = p.at.map(([x, z, h]) => [x, elevation(x, z) + h, z, h])
   // Straight stretches in one piece, but no longer than five metres.
-  const joint = all.filter((b, k) => {
+  return all.filter((b, k) => {
     const a = all[k - 1], c = all[k + 1]
     if (!a || !c || b[3] !== a[3] || b[3] !== c[3]) return true
     if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 0.02) return k % 4 === 0
     return Math.hypot(b[0] - c[0], b[2] - c[2]) > 0.02
   })
+}
+// Where it changes its height two joints stand above each other, on one post.
+const footed = (joint, k) => !k || k === joint.length - 1 || Math.hypot(joint[k][0] - joint[k - 1][0], joint[k][2] - joint[k - 1][2]) > 0.02
+// The posts, as things a car can hit, see carWalls.js. The pipe itself hangs higher than a car.
+export const pipePosts = (plan) => plan.pipes.flatMap((p) => joints(p).flatMap(([x, y, z, h], k, all) =>
+  footed(all, k) ? [{ x, z, w: 0.04, d: 0.04, c: 1, s: 0, low: y - h - 0.2, top: y }] : []))
+function pipe(heap, p) {
+  const r = 0.045, joint = joints(p)
   const tube = (a, b) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz)
     if (l < 0.02) return
@@ -918,6 +926,5 @@ function pipe(heap, p) {
     tube([x, y - joint[j][3] - 0.2, z], [x, y - 0.03, z])
   }
   for (let k = 1; k < joint.length; k++) tube(joint[k - 1], joint[k])
-  for (let k = 0; k < joint.length - 1; k++) if (!k || Math.hypot(joint[k][0] - joint[k - 1][0], joint[k][2] - joint[k - 1][2]) > 0.02) foot(k)
-  foot(joint.length - 1)
+  for (let k = 0; k < joint.length; k++) if (footed(joint, k)) foot(k)
 }

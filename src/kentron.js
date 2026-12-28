@@ -59,7 +59,7 @@ import { fallenLeaves } from './fallenLeaves.js'
 import { pigeons } from './pigeons.js'
 import { litterBins } from './litterBins.js'
 import { breeze } from './wind.js'
-import { clear as clearPosts, firm, plant, stems } from './posts.js'
+import { clear as clearPosts, firm, plant, stems, stepAside } from './posts.js'
 import { bringMade } from './madeThings.js'
 import { bring as bringBreakables, drawn as broken, take as takeBreakables, touched, world as crashes } from './breaking.js'
 import { pianoPaving } from './babajanyanPlan.js'
@@ -103,6 +103,7 @@ import { gardenPaving } from './gardens.js'
 import { clearGarden } from './gardenPlan.js'
 import { curbDetails } from './curbSites.js'
 import { yardLife } from './yardLife.js'
+import { pipePosts } from './yardShapes.js'
 import { openTrees } from './openLandTrees.js'
 import { paintLand } from './openLand.js'
 import { landUse, openSurface } from './openLandMap.js'
@@ -1851,6 +1852,11 @@ function treesAndLights(i, j, group, poles) {
   }
   // Species by place, then the hedges and bushes between the trees.
   assign(treesHere, streets, items)
+  stepAside(treesHere, {
+    net: streets, items,
+    free: (x, z, r, tree) => !streets.solid(x, z) && !streets.contact(x, z, r + 0.15, 0, false, true) && !visited(x, z, 1.2) &&
+      !treesHere.some((q) => q !== tree && Math.hypot(q[0] - x, q[1] - z) < 1.4) && !poles.some((q) => Math.hypot(q.x - x, q.z - z) < 0.8),
+  })
   treesHere.low = lowPlants(streets, i, j, items, { entries, taken: isTaken, trees: treesHere }).concat(wildPlants(streets, i, j, items, { entries, trees: treesHere })).filter(([x, z]) => openSite(x, z) && !swept(x, z) && !shown(x, z)).concat(southLow.filter(([x, z]) => owns(x, z)))
   treeThings(treesHere, looks, farTrees(group, treesHere.concat(treesHere.low)))
   const posts = poles.flatMap((p) => p.post ?? [])
@@ -1986,12 +1992,13 @@ export async function centreWorld(pace) {
     retail(i, j, group)
     const lamps = []
     const { wood, heads, things, wires } = treesAndLights(i, j, group, lamps)
-    // Trunks and lamp posts stop people too, so they are in posts.js.
-    carWall.bring(i * 2000 + j, standing((group.userData.boxes ?? []).flat(), elevation))
+    const boxes = (group.userData.boxes ?? []).flat()
     delete group.userData.boxes
     ground.userData.dress(wood)
     riverBanks(group, items, i, j, streets)
     const { plan } = yardLife(i, j, group, wood, lamps.concat(things))
+    // Trunks and lamp posts stop people too, so they are in posts.js.
+    carWall.bring(i * 2000 + j, standing(boxes, elevation).concat(pipePosts(plan)))
     plotsOn(ground, plan, remote)
     // The weeds along the fences, only for the trees and bushes close by.
     wood.low.push(...plan.plants ?? [])

@@ -24,7 +24,8 @@ export function carWalls({ boxes, posts }) {
     if (cells.has(key)) cells.get(key).push(item)
     else cells.set(key, [item])
   })
-  const add = (x, z, w, d, angle, low, top) => put({ x, z, w, d, c: Math.cos(angle), s: Math.sin(angle), low, top })
+  const listed = []
+  const add = (x, z, w, d, angle, low, top) => listed.push({ x, z, w, d, c: Math.cos(angle), s: Math.sin(angle), low, top })
   const along = (steps) => {
     let v = 0
     return steps.map((step) => (v += step) / 100)
@@ -96,7 +97,10 @@ export function carWalls({ boxes, posts }) {
       if (left.length) cells.set(key, left)
       else cells.delete(key)
     }
+    return [...gone]
   }
+  // The list itself is one block too: tools/car-walls.js lifts it out and looks at the rest.
+  contact.bring('list', listed)
   return contact
 }
 export const carWall = carWalls(data)

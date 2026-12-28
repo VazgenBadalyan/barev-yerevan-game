@@ -56,7 +56,7 @@ If something is worth more than the limit, open the pull request anyway, with th
 
 A wall you see and the barrier that stops a car are two separate things in the code. If they differ, a car sinks into the stone. Give a new wall, step, bench or column its own `solid(...)` with the same numbers as its `box(...)`.
 
-`src/carWalls.json` closes the places where that is missing. It stops only cars, so people walk as before. Renew it when you add, move or remove something solid, or cars will stop at a thing that is no longer there. The first lines of `tools/car-walls.js` say how. It takes about ten minutes.
+`src/carWalls.json` closes the places where that is missing. It stops only cars, so people walk as before. Renew it when you add, move or remove something solid, or cars will stop at a thing that is no longer there. The first lines of `tools/car-walls.js` say how. It takes about half an hour. `more()` there keeps the present list and only adds what is still open.
 
 ## Other contributions
 

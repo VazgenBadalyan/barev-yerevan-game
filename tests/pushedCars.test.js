@@ -13,6 +13,7 @@ const { interactions } = await alone('impacts.js', {
   albaPlan: {}, khorovats: {}, isahakyanPlan: {}, basin: {}, jet: {}, waterKit: { blaster: () => null },
   sites: {}, season: { winter: false }, winterPlan: {}, sound: {}, city: { parks: [] }, posts: {},
   streets: { inCentre: () => false, streets: {} },
+  kerbFeel: { stoneUnder: () => 0 }, elevation: { elevation: () => 0 },
   carWalls: { carWall: () => false },
   terrain: { ground: () => 0, tyreSurface: nothing },
   dynamics: { stepCount: () => 1, suspension: () => 0 },

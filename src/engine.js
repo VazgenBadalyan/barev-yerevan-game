@@ -899,6 +899,10 @@ export function cyl(m, x, y, z, r, h, rx = 0, ry = 0, rz = 0, tint, shadow = tru
 export function cone(m, x, y, z, r, h, rx = 0, ry = 0, rz = 0) {
   submit(coneG, m, x, y, z, 2 * r, h, 2 * r, rx, ry, rz)
 }
+// Any other shape that stands there more than once, in its own size.
+export function shape(g, m, x, y, z, rx = 0, ry = 0, rz = 0) {
+  submit(g, m, x, y, z, 1, 1, 1, rx, ry, rz)
+}
 export function shade(x, y, z, w, d, angle = 0) {
   submit(plane, mat.shade, x, y + 0.018, z, w, d, 1, -PI / 2, angle, 0, 0xffffff, false)
 }

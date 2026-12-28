@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { scene, std } from './engine.js'
 import { ground } from './terrain.js'
-import { taps } from './invitations.js'
+import { taps, tapWall } from './invitations.js'
+import { carWall } from './carWalls.js'
 
 // All visible drinking fountains share two draw calls. Rebuild instance
 // transforms only when crossing a street or travelling to another district.
@@ -74,6 +75,8 @@ export function streetSprings() {
         )
       }
     }
+    // They stop a car as well, and stay: nobody breaks a pulpulak.
+    carWall.bring('springs', near.filter((q) => !q.existing).map((q) => tapWall(q, ground(q.x, q.z))))
     stone.visible = !!stone.count
     water.visible = !!water.count
     if (stone.count) {

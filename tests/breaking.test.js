@@ -239,7 +239,8 @@ test('things made of boxes move with all their parts, and come back exactly', ()
 test('the table knows the real size of each shape, and nothing solid is larger than what falls', () => {
   const shapes = allShapes()
   for (const [kind, rule] of Object.entries(breakables)) {
-    if (['mast', 'tallMast', 'walkPost', 'litterBin'].includes(kind)) continue
+    // The signs with the names of streets are in shops.test.js.
+    if (['mast', 'tallMast', 'walkPost', 'litterBin', 'nameSign'].includes(kind)) continue
     const shape = shapes.get(kind)
     assert.ok(shape, `there is a shape ${kind}`)
     const real = outside(shape.attributes.position.array),

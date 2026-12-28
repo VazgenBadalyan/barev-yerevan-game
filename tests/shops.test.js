@@ -10,7 +10,10 @@ import { fonts, plan, row, sheetWidth } from '../src/shopLetters.js'
 import { design, doorOf, drawFront, lettersOf } from '../src/shopFronts.js'
 import { makers } from '../src/shopSheet.js'
 import { drawTerrace, planTerraces, solidsOf, standTerraces, wayBeside } from '../src/shopTerraces.js'
-import { drawStreetName, planStreetNames, plateText, plateWords } from '../src/streetNames.js'
+import { drawStreetName, fallingSign, planStreetNames, plateText, plateWords } from '../src/streetNames.js'
+import { corners, worth } from '../src/breakables.js'
+import { hit, take, bring, update, world } from '../src/breaking.js'
+import * as T from 'three'
 import { shopAlignment } from '../src/shopAlignment.js'
 import { archedDress, streetExtras, streetSigns } from '../src/shopPlan.js'
 import { shopColor } from '../src/dailyShops.js'
@@ -213,4 +216,43 @@ test('Names of streets hang on a post at the crossing of two streets, Armenian a
     assert.equal(boards.length, 8)
     assert.ok(boards.every((q) => q.tint === '#25479a'))
   }
+})
+
+test('A car knocks the sign of a street over instead of standing in it', () => {
+  // Where a piece of the sign really is, as storefronts.js draws it.
+  const cornersOf = (s) => {
+    const list = []
+    drawStreetName(({ x, z, nx, nz }) => makers((piece) => {
+      for (const [a, h, d] of piece) list.push(x + nz * a + nx * d, 7 + h, z - nx * a + nz * d)
+    }), s, sheet.find)
+    return list
+  }
+  for (const s of names) {
+    const place = cornersOf(s),
+      { rule } = fallingSign(s, 7, {}),
+      mine = corners(rule)
+    for (const [axis, at] of [s.x, 7, s.z].entries()) {
+      const ends = (list, from) => [Math.min, Math.max].map((f) => f(...list.filter((_, i) => i % 3 === axis)) - from)
+      const [a, b] = ends(place, at), [c, d] = ends(mine, 0)
+      assert.ok(Math.abs(a - c) < 0.17 && Math.abs(b - d) < 0.17, `${s.plates[0].en}: ${a.toFixed(2)} to ${b.toFixed(2)}, not ${c} to ${d}`)
+    }
+    // It falls from the pace of a slow car and never stops one.
+    assert.ok(rule.soft && worth(rule) < 10e3)
+  }
+  const s = names[0],
+    list = cornersOf(s),
+    skin = new T.BufferGeometry()
+  skin.setAttribute('position', new T.Float32BufferAttribute(list, 3))
+  skin.setAttribute('normal', new T.Float32BufferAttribute(list.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+  const q = fallingSign(s, 7, { skin, from: 0, count: list.length / 3 }),
+    before = world.ground
+  world.ground = () => 7
+  bring('sign', [q])
+  const lost = hit(s.x, s.z + 0.9, 0.93, 7, 1.32, { x: 0, z: -1 }, { x: 0, z: -12 }, 1285)
+  assert.ok(lost && lost.z < 2.5, 'the car drives on')
+  for (let t = 0; t < 14; t += 1 / 60) update(1 / 60, { x: s.x + 9, z: s.z }, [], () => true)
+  const heights = [...skin.attributes.position.array].filter((_, i) => i % 3 === 1)
+  assert.ok(Math.max(...heights) < 9.4 && Math.min(...heights) > 6.8, `it lies on the ground, ${Math.min(...heights)} to ${Math.max(...heights)}`)
+  take('sign')
+  world.ground = before
 })

@@ -3,7 +3,8 @@
 // walls, steps, benches or columns. With `npm run dev` open, play in a window you can see,
 // and run this in the browser console:
 //   await (await import('/tools/car-walls.js')).default()
-// It takes about ten minutes, moves the player around the city and downloads the new file.
+// It takes about half an hour, moves the player around the city and downloads the new file.
+// To look only for what the present list still misses, and add it, run more() instead.
 // Put it into src/, reload and run
 //   await (await import('/tools/car-walls.js')).check()
 // It takes about a minute and tells what is still open, and which ways the list closes.
@@ -16,6 +17,8 @@ const game = await (await fetch('/src/impacts.js')).text()
 const running = (file) => import(location.origin + game.match(new RegExp(`"(${file}[^"]*)"`))[1])
 const { carWall } = await running('/src/carWalls.js')
 const { ground } = await running('/src/terrain.js')
+const { postAt } = await running('/src/posts.js')
+const { all: breakable } = await running('/src/breaking.js')
 const { streets } = await running('/src/streets.js')
 
 // Long work in slices, so that the page keeps answering.
@@ -26,15 +29,38 @@ let last = performance.now()
 const breathe = async () => { if (performance.now() - last > 60) { await rest(); last = performance.now() } }
 const R = 0.93, S = 1.5
 const dirs = [...Array(12)].map((_, k) => [Math.cos((k * Math.PI) / 6), Math.sin((k * Math.PI) / 6)])
-// Whether the list in the game counts already.
-let listed = false
-const blocked = (x, z, g) => streets.contact(x, z, R, g) || (listed && carWall(x, z, R, g)) || streets.solid(x, z, g)
+// What a car can knock over stops it as well, or falls. See hit() in breaking.js.
+const loose = new Map(), cell = (x, z) => Math.floor(x / 6) + ',' + Math.floor(z / 6)
+function gather() {
+  loose.clear()
+  for (const e of breakable()) {
+    const k = cell(e.q.x, e.q.z)
+    if (e.q.down) continue
+    if (loose.has(k)) loose.get(k).push(e)
+    else loose.set(k, [e])
+  }
+}
+function falls(x, z, y) {
+  for (const i of [-6, 0, 6]) for (const j of [-6, 0, 6]) for (const { q, rule, c, s, w, d } of loose.get(cell(x + i, z + j)) ?? []) {
+    if (y > q.y + Math.max(1.3, Math.min(3.1, rule.size[1])) || y < q.y - 1.6) continue
+    const a = x - q.x, b = z - q.z, u = a * c - b * s, v = a * s + b * c
+    if (Math.hypot(u - Math.max(-w, Math.min(w, u)), v - Math.max(-d, Math.min(d, v))) < R + 0.06) return true
+  }
+  return false
+}
+// The same questions that the game asks for a car, see impacts.js.
+const blocked = (x, z, g) =>
+  streets.contact(x, z, R, g, true) || streets.solid(x, z, g, true) || carWall(x, z, R, g) || postAt(x, z, R, g, true) || falls(x, z, g)
 const free = (x, z, g) => !blocked(x, z, g)
 
-// Where a car can get to, in steps of a metre and a half.
-async function drivable() {
+function bounds() {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (const p of streets.outline) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z) }
+  return { x0, x1, z0, z1 }
+}
+// Where a car can get to, in steps of a metre and a half.
+async function drivable({ x0, x1, z0, z1 } = bounds()) {
+  gather()
   const w = Math.ceil((x1 - x0) / S) + 1, h = Math.ceil((z1 - z0) / S) + 1
   const level = new Float32Array(w * h).fill(NaN), dead = new Uint8Array(w * h)
   let list = []
@@ -91,23 +117,50 @@ function inside(b, x, y, z) {
   return Math.abs(c) <= 0.5 && (b.t === 'C' ? a * a + d * d <= 0.25 : Math.abs(a) <= 0.5 && Math.abs(d) <= 0.5)
 }
 const levels = [0.36, 0.5, 0.7, 0.95, 1.2]
-function box(b, reach) {
+// points: collects what a box can not say. That is a slanted beam, which stands somewhere else
+// than its middle, and the side of steps or of a terrace, whose top is ground for a car too.
+function box(b, reach, points = []) {
   const e = b.m, hy = 0.5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])), top = e[13] + hy, low = e[13] - hy
   if (!(e[12] < -1250)) return
-  const g0 = ground(e[12], e[14], top - 0.3)
-  if (top < g0 - 2 || low > g0 + 3) return
+  // A pillar under a bridge has two floors: the road on top of it, and the one it stands on.
+  const floors = Math.abs(ground(e[12], e[14], top - 0.3) - ground(e[12], e[14], low + 0.3)) > 1 ? [top - 0.3, low + 0.3] : [top - 0.3]
+  if (floors.every((y) => { const g = ground(e[12], e[14], y); return top < g - 2 || low > g + 3 })) return
   const L = [Math.hypot(e[0], e[2]), Math.hypot(e[8], e[10])]
   if (Math.max(...L) > 260) return
   const [nx, nz] = L.map((l) => (l < 0.5 ? 2 : Math.min(120, Math.ceil(l / 0.8) + 1)))
-  let best = 0, at = null, floor = Infinity
+  const leans = Math.hypot(e[4], e[6]) > 0.3 && Math.abs(e[5]) > 1
+  const point = (x, z, g) => {
+    const d = levels.some((h) => inside(b, x, g + h, z)) && depth(x, z, g, reach)
+    if (d) points.push({ x, z, y: g, best: d.best, at: d.at, lo: low, hi: top })
+  }
+  let best = 0, at = null
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     if (i && j && i < nx - 1 && j < nz - 1) continue
-    const u = (i / (nx - 1) - 0.5) * 0.98, w = (j / (nz - 1) - 0.5) * 0.98
-    const x = e[12] + e[0] * u + e[8] * w, z = e[14] + e[2] * u + e[10] * w, g = ground(x, z, top - 0.3)
-    if (!levels.some((h) => inside(b, x, g + h, z))) continue
-    const d = depth(x, z, g, reach, best)
-    if (d) { best = d.best; at = d.at }
-    floor = Math.min(floor, g)
+    let u = (i / (nx - 1) - 0.5) * 0.98, w = (j / (nz - 1) - 0.5) * 0.98
+    // The corners around something round are not in it.
+    const round = b.t === 'C' ? Math.min(1, 0.49 / Math.hypot(u, w)) : 1
+    u *= round
+    w *= round
+    const x = e[12] + e[0] * u + e[8] * w, z = e[14] + e[2] * u + e[10] * w
+    for (const y of floors) {
+      if (leans) {
+        // Where it is at the height of a bumper.
+        const foot = -0.5 * Math.sign(e[5]), g = ground(x + e[4] * foot, z + e[6] * foot, low + 0.5)
+        const v = (g + 0.7 - e[13] - e[1] * u - e[9] * w) / e[5]
+        point(x + e[4] * v, z + e[6] * v, g)
+        continue
+      }
+      const g = ground(x, z, y)
+      for (const [k, n, l, q, from] of [[i, nx, L[0], 0, u], [j, nz, L[1], 8, w]]) {
+        if (k && k < n - 1) continue
+        const far = (k ? 1 : -1) * (0.5 + 0.2 / (l || 1)) - from, beside = ground(x + e[q] * far, z + e[q + 2] * far, y)
+        // One step alone is no wall, a car drives up there.
+        if (g - beside > 0.3 && top - beside > 0.5) point(x, z, beside)
+      }
+      if (!levels.some((h) => inside(b, x, g + h, z))) continue
+      const d = depth(x, z, g, reach, best)
+      if (d) { best = d.best; at = d.at }
+    }
   }
   return at && { best, at, x: e[12], z: e[14], y: e[13], size: [L[0], 2 * hy, L[1]], up: top - at[2], low: low - at[2] }
 }
@@ -115,18 +168,28 @@ const hex = (r, g, b) => [r, g, b].map((v) => Math.round(255 * Math.sqrt(Math.mi
 const colour = (o, i) => { const a = o.instanceColor?.array, m = o.material.color || { r: 1, g: 1, b: 1 }; return a ? hex(a[i * 3] * m.r, a[i * 3 + 1] * m.g, a[i * 3 + 2] * m.b) : hex(m.r, m.g, m.b) }
 const name = (o) => [o.name, o.material?.name, o.material?.color?.getHexString?.(), o.geometry?.type].filter(Boolean).join('/')
 // Cars, trees and the sky are not part of the list. Trunks and lamp posts are in posts.js.
-const passing = /^(cars|Traffic|Trees nearby|Trees far|Grass|Petunias|Sky|Wide shadows|Snowfall|Far )/
-function things(root) {
+const passing = /^(cars|Traffic|Trees nearby|Trees far|Grass|Petunias|Sky|Wide shadows|Snowfall|Far |turf|shops|Living leaf|Yard|River bank)/
+// The houses of a street come and go with its block, so only those around the player are there.
+// Their columns, awnings and pipes are looked for stop by stop, see alongStreets().
+const housesOf = /^(Kentron · masonry and glazing|Living stone)/
+// area: only what stands in there, the houses too.
+function things(root, area) {
+  const here = (m) => !area || (Math.abs(m.elements[12] - area.x) < area.wide + 20 && Math.abs(m.elements[14] - area.z) < area.wide + 20)
   const { test } = window, skip = new Set()
   for (const list of [test.vehicles, test.cars?.fleet, test.garage, test.people?.crowd]) for (const v of Array.isArray(list) ? list : []) skip.add(v.group || v.body?.group || v.car?.group)
   skip.add(test.player.group)
   const boxes = [], others = []
   root.updateMatrixWorld(true)
   const walk = (o) => {
-    if (skip.has(o) || o.isBone || passing.test(name(o))) return
+    if (skip.has(o) || o.isBone || o.userData.moves || passing.test(name(o))) return
+    if (o.isMesh && !area && housesOf.test(o.name)) return o.children.forEach(walk)
+    // The wheels climb the stones of a kerb, see src/kerbFeel.js.
+    if (o.geometry?.attributes.stone) return
     // The boxes that ask the graphics card what is hidden are never drawn. Traffic lights,
     // bins and the like stop cars by themselves, see src/standing.js.
     if (o.isMesh && !o.isSkinnedMesh && !o.userData.stopsCars && [o.material].flat()[0].colorWrite !== false) {
+      // What is given a new place in every picture is no wall.
+      if (o.isInstancedMesh && o.instanceMatrix.usage !== 35044) return
       if (o.isInstancedMesh && /Box|Cylinder/.test(o.geometry.type)) {
         // Most of them are a metre wide and get their size from the matrix. Some do not.
         const { width, height, depth, radiusTop, radiusBottom } = o.geometry.parameters, round = 2 * Math.max(radiusTop, radiusBottom)
@@ -134,8 +197,9 @@ function things(root) {
         for (let i = 0; i < o.count; i++) {
           o.getMatrixAt(i, m)
           m.premultiply(o.matrixWorld)
+          if (!here(m)) continue
           m.scale(size)
-          boxes.push({ m: m.elements.slice(), t: o.geometry.type[0], id, c: colour(o, i), o })
+          boxes.push({ m: m.elements.slice(), t: o.geometry.type[0], id, c: colour(o, i), o, i, own: o.instanceMatrix.array.slice(16 * i, 16 * i + 16) })
         }
       } else others.push(o)
     }
@@ -144,17 +208,19 @@ function things(root) {
   walk(root)
   return { boxes, others }
 }
-async function scanBoxes(boxes, reach) {
+async function scanBoxes(boxes, reach, points) {
   const hits = []
   for (const b of boxes) {
-    const h = box(b, reach)
-    if (h) hits.push({ ...h, id: b.id, t: b.t, c: b.c, o: b.o, see: [b.o.material].flat()[0].transparent || undefined, m: Array.from(b.m, (v) => +v.toFixed(3)) })
+    const more = [], h = box(b, reach, more), see = [b.o.material].flat()[0].transparent || undefined
+    for (const q of more) points?.push({ ...q, id: b.id, o: b.o, c: b.c, see })
+    if (h) hits.push({ ...h, id: b.id, t: b.t, c: b.c, o: b.o, i: b.i, own: b.own, see, m: Array.from(b.m, (v) => +v.toFixed(3)) })
     await breathe()
   }
   return hits
 }
 // Everything that is not a plain box: cut its triangles at the height of a bumper.
-async function scanShapes(others, reach) {
+async function scanShapes(others, reach, area) {
+  const outside = (x, z, r = 0) => area && (Math.abs(x - area.x) > area.wide + r || Math.abs(z - area.z) > area.wide + r)
   const hits = [], seen = new Map()
   let a = 0
   for (const o of others) {
@@ -169,7 +235,7 @@ async function scanShapes(others, reach) {
       const m = o.matrixWorld.clone()
       if (o.isInstancedMesh) { o.getMatrixAt(c, m); m.premultiply(o.matrixWorld) }
       const e = m.elements, sphere = g.boundingSphere.clone().applyMatrix4(m)
-      if (sphere.center.x - sphere.radius > -1250 || !(sphere.radius < 6000)) continue
+      if (sphere.center.x - sphere.radius > -1250 || !(sphere.radius < 6000) || outside(sphere.center.x, sphere.center.z, sphere.radius)) continue
       if (sphere.radius < 60) {
         const y = ground(sphere.center.x, sphere.center.z, sphere.center.y)
         if (sphere.center.y - sphere.radius > y + 30 || sphere.center.y + sphere.radius < y - 30) continue
@@ -192,6 +258,7 @@ async function scanShapes(others, reach) {
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.hypot(nx, ny, nz)
         if (len < 1e-5 || Math.abs(ny) > 0.8 * len) continue
         const cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cz = (P[0][2] + P[1][2] + P[2][2]) / 3
+        if (outside(cx, cz)) continue
         const g0 = ground(cx, cz, lo + 0.3), slack = Math.hypot(ux, uz) + Math.hypot(vx, vz) > 6 ? 6 : 1
         if (lo > g0 + 1.2 + slack || hi < g0 + 0.36 - slack) continue
         for (const up of [0.5, 0.9]) {
@@ -230,7 +297,7 @@ async function scanShapes(others, reach) {
   return hits
 }
 // A box as pieces that lie flat: a sloping rail is low at one end and high at the other.
-function pieces(b, reach) {
+function pieces(b) {
   const e = b.m, side = Math.hypot(e[0], e[2]) >= Math.hypot(e[8], e[10])
   const [X, Z] = side ? [[e[0], e[2]], [e[8], e[10]]] : [[e[8], e[10]], [e[0], e[2]]]
   const rise = Math.abs(side ? e[1] : e[9]), n = rise > 0.3 ? Math.ceil(rise / 0.3) : 1
@@ -315,12 +382,16 @@ function pack(list, points) {
     grid.get(k).push(p)
     posts.push(p)
   }
-  // See src/carWalls.js for this shape.
+  return { boxes: [...kept], posts }
+}
+// See src/carWalls.js for this shape.
+function written({ boxes, posts }) {
   const cm = (v) => Math.round(v * 100), order = (a, b) => Math.floor(a.x / 50) - Math.floor(b.x / 50) || a.z - b.z
   const columns = (rows, steps, n) => Array.from({ length: n }, (_, k) => rows.map((r, i) => r[k] - (i && steps.includes(k) ? rows[i - 1][k] : 0)))
+  const up = (v) => Math.ceil(v * 100 - 0.01)
   return {
-    boxes: columns([...kept].sort(order).map((o) => [cm(o.x), cm(o.z), Math.ceil(o.w * 100), Math.ceil(o.d * 100), Math.round((turn(o.a) * 1800) / Math.PI), cm(o.low), cm(o.top) - cm(o.low)]), [0, 1, 5], 7),
-    posts: columns(posts.sort(order).map((p) => { const low = Math.max(p.lo, p.y - 0.5); return [cm(p.x), cm(p.z), cm(low), cm(Math.min(p.hi, p.y + 3) - low)] }), [0, 1, 2], 4),
+    boxes: columns([...boxes].sort(order).map((o) => [cm(o.x), cm(o.z), up(o.w), up(o.d), Math.round((turn(o.a) * 1800) / Math.PI), cm(o.low), cm(o.top) - cm(o.low)]), [0, 1, 5], 7),
+    posts: columns([...posts].sort(order).map((p) => { const low = Math.max(p.lo, p.y - 0.5); return [cm(p.x), cm(p.z), cm(low), cm(Math.min(p.hi, p.y + 3)) - cm(low)] }), [0, 1, 2], 4),
   }
 }
 // Plants give way. Everything else that reaches a bumper is hard.
@@ -335,7 +406,7 @@ function inLane(h) {
   })
 }
 const soft = (h) => (/Sphere|Icosahedron/.test(h.id) && green(h.c)) || h.see || h.gone || h.moves
-const hard = (h) => (h.size ? h.up > 0.42 && h.low < 1.15 : h.hi - h.at[2] > 0.42 && h.lo - h.at[2] < 1.15) && !soft(h) && !inLane(h)
+const hard = (h) => (h.size ? h.up > 0.35 && h.low < 1.15 : h.hi - h.at[2] > 0.42 && h.lo - h.at[2] < 1.15) && !soft(h) && !inLane(h)
 // The game hides what is far, what belongs to winter and what a mission brings along. And a
 // barrier arm lifts, a door opens when you come close. So stand next to everything once, and
 // see whether it is there and stays where it was.
@@ -391,24 +462,80 @@ async function visit(hits) {
   for (const h of all) if (!seen.has(h.o)) await go(h.at, 150)
   for (const h of hits) {
     if (!seen.has(h.o) && !/lod/.test(h.id)) h.gone = true
-    if (moved.has(h.o)) h.moves = true
+    if (moved.has(h.o) || h.own?.some((v, k) => Math.abs(v - h.o.instanceMatrix.array[16 * h.i + k]) > 0.02)) h.moves = true
   }
 }
 const root = () => { let o = window.test.player.group; while (o.parent) o = o.parent; return o }
-async function look() {
-  const map = await drivable(), { boxes, others } = things(root())
-  return { map, boxes: await scanBoxes(boxes, map.reach), shapes: await scanShapes(others, map.reach) }
+async function look(part = 0, parts = 1) {
+  const map = await drivable(), { boxes, others } = things(root()), mine = (_, i) => i % parts === part
+  const points = [], found = await scanBoxes(boxes.filter(mine), map.reach, points)
+  return { map, boxes: found, shapes: points.concat(await scanShapes(others.filter(mine), map.reach)) }
 }
-export default async function carWalls() {
-  listed = false
-  const { boxes, shapes } = await look(), all = () => [...boxes, ...shapes].filter(hard)
-  await visit(all())
-  const made = pack(boxes.filter(hard).flatMap((b) => pieces(b)), shapes.filter(hard))
+const plain = ({ id, x, z, y, best, at, lo, hi }) => ({ id, x: +x.toFixed(3), z: +z.toFixed(3), y, best, at, lo, hi })
+const result = (boxes, shapes) => ({ boxes: boxes.filter(hard).flatMap((b) => pieces(b).map((p) => ({ ...p, id: b.id + b.c }))), shapes: shapes.filter(hard).map(plain) })
+// What always stands. The work can be shared by several windows, each with its own part.
+export async function sights(part = 0, parts = 1) {
+  carWall.take('list')
+  const { boxes, shapes } = await look(part, parts)
+  await visit([...boxes, ...shapes].filter(hard))
+  return result(boxes, shapes)
+}
+// What is there only when you are near, from one stop to the next: the houses along the
+// streets, the rails of a bridge, a square that is laid out when somebody comes.
+export async function alongStreets(part = 0, parts = 1, wide = 216) {
+  const { x0, x1, z0, z1 } = bounds(), stops = [], out = { boxes: [], shapes: [] }, { test } = window, V = test.player.group.position.constructor
+  for (let x = x0 + wide; x < x1 + wide; x += 2 * wide) for (let z = z0 + wide; z < z1 + wide; z += 2 * wide)
+    if (streets.edges.some((e) => Math.abs((e.a.x + e.b.x) / 2 - x) < wide && Math.abs((e.a.z + e.b.z) / 2 - z) < wide)) stops.push([x, z])
+  // A car that only touches a wall is still beside it, as in src/carWalls.js.
+  for (const [x, z] of stops.filter((_, i) => i % parts === part)) {
+    const at = streets.nearest(x, z, true)
+    test.warp(new V(at.x, 0, at.z), 0)
+    // Until nothing new has come for a second.
+    for (let n = -1, same = 0, k = 0; same < 8 && k < 160; k++) {
+      await new Promise((r) => setTimeout(r, 125))
+      const now = test.renderer.info.memory.geometries
+      same = now === n ? same + 1 : 0
+      n = now
+    }
+    const area = { x, z, wide }, side = wide + 40, inside = (h) => hard(h) && h.best > 0.25 && Math.abs(h.x - x) <= wide && Math.abs(h.z - z) <= wide
+    const map = await drivable({ x0: x - side, x1: x + side, z0: z - side, z1: z + side }), { boxes, others } = things(root(), area)
+    const points = [], a = (await scanBoxes(boxes, map.reach, points)).filter(inside), b = points.concat(await scanShapes(others, map.reach, area)).filter(inside)
+    await visit([...a, ...b])
+    const found = result(a, b)
+    out.boxes.push(...found.boxes)
+    out.shapes.push(...found.shapes)
+  }
+  return out
+}
+function save(made) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(made) + '\n'], { type: 'application/json' }))
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(written(made)) + '\n'], { type: 'application/json' }))
   a.download = 'carWalls.json'
   a.click()
-  return { boxes: made.boxes[0].length, posts: made.posts[0].length }
+  return { boxes: made.boxes.length, posts: made.posts.length }
+}
+// Each list counts for the search of the next, so nothing is written down twice.
+const count = (made) => carWall.bring('list', [
+  ...made.boxes.map((o) => ({ ...o, c: Math.cos(o.a), s: Math.sin(o.a) })),
+  ...made.posts.map((p) => ({ x: p.x, z: p.z, w: 0, d: 0, c: 1, s: 0, low: Math.max(p.lo, p.y - 0.5), top: Math.min(p.hi, p.y + 3) })),
+])
+const joined = (a, b) => ({ boxes: [...a.boxes, ...b.boxes], posts: [...a.posts, ...b.posts] })
+export const packed = ({ boxes, shapes }) => pack(boxes, shapes)
+export default async function carWalls() {
+  const first = packed(await sights())
+  count(first)
+  return save(joined(first, packed(await alongStreets())))
+}
+// The present list, and what a car can still get into. found: what several windows have found.
+export async function more(found) {
+  const { boxes: b, posts: p } = await (await fetch('/src/carWalls.json')).json()
+  const sum = (steps) => { let v = 0; return steps.map((s) => (v += s) / 100) }
+  const [x, z, low] = [b[0], b[1], b[5]].map(sum), [px, pz, plow] = [p[0], p[1], p[2]].map(sum)
+  const present = {
+    boxes: x.map((_, i) => ({ x: x[i], z: z[i], w: b[2][i] / 100, d: b[3][i] / 100, a: (b[4][i] * Math.PI) / 1800, low: low[i], top: low[i] + b[6][i] / 100 })),
+    posts: px.map((_, i) => ({ x: px[i], z: pz[i], y: plow[i] + 0.5, lo: plow[i], hi: plow[i] + p[3][i] / 100 })),
+  }
+  return save(joined(present, packed(found ?? (await alongStreets()))))
 }
 
 // Unnamed lanes with something across them: can a car still get from one end to the other?
@@ -444,9 +571,8 @@ async function detours({ w, x0, z0, level }) {
   return out
 }
 export async function check() {
-  listed = false
-  const before = await drivable()
-  listed = true
+  const list = carWall.take('list'), before = await drivable()
+  carWall.bring('list', list)
   const { map, boxes, shapes } = await look()
   const open = [...boxes, ...shapes].filter(hard).filter((h) => h.best > 0.25)
   // Parked cars that something new holds from both sides.
