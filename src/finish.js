@@ -42,30 +42,45 @@ const cornersGLSL = `
    float turn=order*.3927, start=(mod(order*7.,16.)+.5)*.0625;
    vec2 shape=vec2(dot1.y/dot1.x,1.);
    shape.x=lens.y/lens.x;
-   float sum=0., slack=.012+.0022*z, r2=reach*reach;
+   float sum=0., known=0., slack=.012+.0022*z, r2=reach*reach;
    for(float i=0.;i<N;i++){
      float a=(i+start)/N, w=turn+a*31.4159;
      vec3 v=seen(here+vec2(cos(w),sin(w))*a*wide*shape)-p;
      float vv=dot(v,v), vn=dot(v,n)-slack, f=max(r2-vv,0.)/r2;
      sum+=f*f*max(vn,0.)/(vv+.02*r2)*reach;
+     // A car far in front hides what lies here behind it. That is not the open sky.
+     known+=1.-smoothstep(.7*reach,reach,v.z);
    }
-   float open=max(0.,1.-sum*1.55/N);
+   known/=N;
+   float open=max(0.,1.-sum*1.55/(N*max(known,.3)));
    open=mix(open,1.,smoothstep(.55,.98,share));
-   gl_FragColor=vec4(open,packed_,1.);
+   gl_FragColor=vec4(open,packed_,known);
  }`
 // The fourteen looks of one pixel are few. Sixteen neighbours looked in other directions,
 // and each of them is asked exactly once, or their pattern shows as dirt on the ground.
+// Whoever saw little, because something stands before it, asks further away, and those who
+// saw more count more. Without that the steps of the Cascade glow around every car.
 const softGLSL = `
  varying vec2 at; uniform sampler2D corners; uniform vec2 dot2;
  void main(){
    vec4 here=texture2D(corners,at);
-   float z=here.y+here.z/255., sum=0., all=0.;
+   float z=here.y+here.z/255., sum=0., all=0., seen=0.;
    for(float j=-2.;j<1.5;j++)for(float i=-2.;i<1.5;i++){
      vec4 q=texture2D(corners,at+vec2(i,j)*dot2);
      float w=max(.02,1.-abs(q.y+q.z/255.-z)/(.0022+.035*z));
-     sum+=q.x*w; all+=w;
+     sum+=q.x*w; seen+=q.a*w; all+=w;
    }
-   gl_FragColor=vec4(sum/all,here.yz,1.);
+   float open=sum/all, blind=1.-smoothstep(.55,.93,seen/all);
+   if(blind>.01){
+     sum=0.; all=0.;
+     for(float j=-3.;j<3.5;j++)for(float i=-2.;i<2.5;i++){
+       vec4 q=texture2D(corners,at+vec2(i*3.+mod(j,2.),j*3.)*dot2);
+       float w=max(.003,1.-abs(q.y+q.z/255.-z)/(.0022+.035*z))*(.01+q.a*q.a*q.a);
+       sum+=q.x*w; all+=w;
+     }
+     open=mix(open,sum/all,blind);
+   }
+   gl_FragColor=vec4(open,here.yz,1.);
  }`
 const lastGLSL = `
  varying vec2 at; uniform sampler2D photo, corners; uniform vec2 dot2; uniform float shade, dark;
@@ -87,7 +102,10 @@ const lastGLSL = `
        }
        float open=sum/all, light=dot(color,vec3(.3,.59,.11));
        // Lamps and sunlit walls are lit from one side and lose less in a corner.
-       color*=mix(vec3(1.),mix(open*vec3(open,open*1.01,mix(open,1.,.25)),vec3(1.),.10+.38*smoothstep(.35,.95,light)),shade);
+       // The sky fills corners with blue. Warm things, skin above all, fill them with their
+       // own colour, or a face looks bruised beside the hair.
+       vec3 fill=mix(open*vec3(open,open*1.01,mix(open,1.,.25)),pow(vec3(open),vec3(1.35,1.75,1.9)),smoothstep(.06,.26,color.r-color.b));
+       color*=mix(vec3(1.),mix(fill,vec3(1.),.10+.38*smoothstep(.35,.95,light)),shade);
      }
    }
    // The curve of a film: deeper shade, brighter light, and colours that stay clean.
@@ -101,20 +119,62 @@ const lastGLSL = `
    gl_FragColor=vec4(color,1.);
  }`
 
-export function finishing(renderer, dusk) {
-  const gl = renderer.getContext()
-  const size = new T.Vector2(),
-    half = new T.Vector2()
-  // The materials write the same colours here as on the screen. three.js does that for
-  // the pictures of a headset, and only for them.
+// During a conversation: the face stays sharp, the street behind it goes soft. This looks
+// at the finished picture, so nothing in the scene has to be prepared again for it. That
+// took two and a half seconds when a talk drew the scene in a way of its own.
+const softStreetGLSL = `
+ varying vec2 at; uniform sampler2D photo, depth; uniform vec2 dot1; uniform float near, edge;
+ float away(vec2 p){ return near/max(.0001,1.-texture2D(depth,p).x); }
+ // Light adds up, not its numbers on the screen. Lamps and bright windows stay bright discs.
+ vec3 light(vec2 p){ vec3 c=texture2D(photo,p).rgb; c*=c; return c/(1.6-c); }
+ vec3 screen(vec3 l){ return sqrt(1.6*l/(1.+l)); }
+ void main(){
+   float defocus=smoothstep(1.54,4.5,away(at));
+   vec3 color=texture2D(photo,at).rgb;
+   if(defocus>.01){
+     // A round opening, and what is near never bleeds into what is far.
+     vec2 axis=vec2(1.,0.), wide=defocus*.009*vec2(dot1.x/dot1.y,1.);
+     vec3 sum=light(at);
+     float weight=1.;
+     for(int i=1;i<=24;i++){
+       axis=mat2(-.737369,-.67549,.67549,-.737369)*axis;
+       vec2 tap=at+axis*sqrt(float(i)/24.)*wide;
+       float w=smoothstep(1.55,2.1,away(tap));
+       sum+=light(tap)*w;
+       weight+=w;
+     }
+     color=mix(color,screen(sum/weight),smoothstep(.01,.12,defocus));
+   }
+   vec2 off=at-.5;
+   color*=1.-edge*dot(off,off);
+   gl_FragColor=vec4(color,1.);
+ }`
+// A picture that gets the same colours as the screen. three.js does that for the pictures
+// of a headset, and only for them.
+export function screenLike(renderer, scenery = true) {
   const photo = new T.WebGLRenderTarget(1, 1, {
-    samples: Math.min(4, renderer.capabilities.maxSamples),
-    depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
+    samples: scenery ? Math.min(4, renderer.capabilities.maxSamples) : 0,
+    depthBuffer: scenery,
+    depthTexture: scenery ? new T.DepthTexture(1, 1, T.UnsignedIntType) : null,
     generateMipmaps: false,
   })
   photo.texture.internalFormat = 'RGBA8'
   photo.texture.colorSpace = T.SRGBColorSpace
   photo.isXRRenderTarget = true
+  return photo
+}
+export function softStreet(photo, depth, edge) {
+  const uniforms = { photo: { value: photo }, depth: { value: depth }, dot1: { value: new T.Vector2() }, near: { value: 0.1 }, edge: { value: edge } }
+  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: picture, fragmentShader: softStreetGLSL, uniforms, depthTest: false, depthWrite: false, toneMapped: false, fog: false }))
+  mesh.frustumCulled = false
+  return mesh
+}
+
+export function finishing(renderer, dusk) {
+  const gl = renderer.getContext()
+  const size = new T.Vector2(),
+    half = new T.Vector2()
+  const photo = screenLike(renderer)
   const small = () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
   const corners = small(),
     soft = small()
@@ -130,7 +190,13 @@ export function finishing(renderer, dusk) {
     shade = { value: 1 },
     last = step(lastGLSL, { photo: { value: photo.texture }, corners: { value: soft.texture }, shade, dark: dusk })
   const view = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  // The finished picture, only there once somebody has been talked to.
+  const sharp = screenLike(renderer, false),
+    blurred = softStreet(sharp.texture, photo.depthTexture, 0.21)
   return {
+    // A conversation: with the street behind it out of focus.
+    focus: false,
+    ready: () => renderer.compile(blurred, view),
     // Rooms that draw in several steps or only a part of the screen do it themselves.
     wanted: (camera) => camera.isPerspectiveCamera && renderer.getRenderTarget() === null && renderer.autoClear && !renderer.getScissorTest(),
     render(draw, scene, camera, deep) {
@@ -154,7 +220,8 @@ export function finishing(renderer, dusk) {
       common.range.value.set(camera.near, camera.far)
       const e = camera.projectionMatrix.elements
       common.lens.value.set(1 / e[0], 1 / e[5])
-      shade.value = deep ? 1 : 0
+      // Hair hangs a finger from a cheek and takes less light from it than this can know.
+      shade.value = deep ? (this.focus ? 0.55 : 1) : 0
       if (deep) {
         renderer.setRenderTarget(corners)
         draw(look, view)
@@ -162,7 +229,15 @@ export function finishing(renderer, dusk) {
         draw(even, view)
         renderer.setRenderTarget(null)
       }
-      draw(last, view)
+      if (this.focus) {
+        sharp.setSize(size.x, size.y)
+        renderer.setRenderTarget(sharp)
+        draw(last, view)
+        renderer.setRenderTarget(null)
+        blurred.material.uniforms.dot1.value.copy(common.dot1.value)
+        blurred.material.uniforms.near.value = camera.near
+        draw(blurred, view)
+      } else draw(last, view)
       renderer.shadowMap.enabled = shadows
     },
   }

@@ -119,7 +119,7 @@ resize()
 // Painted pictures, see shelf.js. It has to know when the renderer is asking.
 export const shelf = new Shelf()
 let pictures = 0
-const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
+export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
 for (const name of ['render', 'compile', 'initTexture']) {
   const plain = renderer[name]
   const draw = (...q) => plain.apply(renderer, q)
