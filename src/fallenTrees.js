@@ -44,6 +44,7 @@ export function treeRule(kind, h) {
       tall: true,
       rooted: true,
       leaves: true,
+      evergreen: !!species[name].evergreen,
     })
   }
   return rules.get(key)
@@ -98,19 +99,18 @@ function stump() {
   return g
 }
 export function stumps(scene) {
-  let mesh
-  const m = new T.Matrix4()
+  // Hidden until a tree falls, but there from the start, see debris.js.
+  const mesh = new T.InstancedMesh(stump(), new T.MeshLambertMaterial({ vertexColors: true }), most),
+    m = new T.Matrix4()
+  mesh.name = 'Tree stumps'
+  mesh.frustumCulled = false
+  mesh.receiveShadow = true
+  mesh.raycast = () => {}
+  mesh.count = 0
+  mesh.visible = false
+  scene.add(mesh)
   return () => {
     const fallen = moving.concat(lying).filter((e) => e.rule.rooted)
-    if (!mesh) {
-      if (!fallen.length) return
-      mesh = new T.InstancedMesh(stump(), new T.MeshLambertMaterial({ vertexColors: true }), most)
-      mesh.name = 'Tree stumps'
-      mesh.frustumCulled = false
-      mesh.receiveShadow = true
-      mesh.raycast = () => {}
-      scene.add(mesh)
-    }
     mesh.count = min(most, fallen.length)
     for (let k = 0; k < mesh.count; k++) {
       const { q, rule } = fallen[k],

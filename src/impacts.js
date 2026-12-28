@@ -99,7 +99,7 @@ export function pushedInto(car, cars, x, z, turn) {
   })
 }
 
-export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, { near = () => {}, fell: broke = () => {} } = {}) {
+export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onSplash, { onStartled = () => {}, onFall = () => {} } = {}) {
   const cars = garage.concat(fleet.map((v) => v.car))
   const props = new Set()
   const { effect, spark, tick: tickSparks } = sparks(scene)
@@ -168,7 +168,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       // Torn off, the top of a lamp comes down where the lamp stood.
       if (rule.tall && rule.mass > 50) makeWay(q, way, hinge ? 1 : 4, rule.size[1])
       impacts++
-      broke(rule.what)
+      onFall(rule.what)
     },
     // The trunk or the pole hits the ground.
     landed({ q, rule }) {
@@ -181,13 +181,13 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   })
   const bits = debris(scene, phone ? limits.phone : limits.computer, ground),
     few = (n) => Math.ceil(phone ? n * 0.45 : n)
-  // What comes down from a crown: leaves, or snow and twigs. The needles of a fir stay on.
-  function shed({ x, y, z, tree }, rule, high, many) {
-    const bare = winter.value > 0.5,
-      b = tree.thing.down.body,
+  // What comes down from a crown: leaves, or snow and twigs. A fir keeps its needles.
+  function shed({ y, down: { body: b } }, rule, high, many) {
+    const snow = winter.value > 0.5,
+      twigs = snow || rule.evergreen,
       out = { wide: rule.more[0] * 1.3, high: rule.more[0] * 1.6, spread: 2, up: 0.8 }
-    if (bare) bits.burst('snow', many, b.x, y + high, b.z, out)
-    bits.burst(bare ? 'twig' : 'leaf', bare ? Math.ceil(many / 3) : many, b.x, y + high, b.z, out)
+    if (snow) bits.burst('snow', many, b.x, y + high, b.z, out)
+    bits.burst(twigs ? 'twig' : 'leaf', twigs ? Math.ceil(many / 3) : many, b.x, y + high, b.z, out)
   }
   // Whoever walks where a pole or a tree comes down takes two quick steps to the side.
   let said = 0
@@ -202,7 +202,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       actor.dodge = { x: nz * side, z: -nx * side, left: (2.4 - Math.abs(beside)) / 3.4 }
       if (performance.now() - said < 9000) continue
       said = performance.now()
-      near(actor)
+      onStartled(actor)
     }
   }
   function stepAside(actor, dt) {
@@ -559,23 +559,23 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   }
   // The other cars that the own one is in, at this place and turned like this. As if each
   // were a wall, see slideAlong().
-  function bodies(car, near, x, z, d) {
-    if (!near.length) return []
+  function bodies(car, beside, x, z, d) {
+    if (!beside.length) return []
     const own = seen(car, x, z, Math.atan2(d.x, d.z))
-    return near.map((v) => {
+    return beside.map((v) => {
       const hit = meet(own, seen(v)),
         far = hit && Math.max(0.001, radius - hit.deep)
       return hit && { x: hit.nx * far, z: hit.nz * far }
     })
   }
-  function along(car, velocity, dir, before, h, free, near) {
+  function along(car, velocity, dir, before, h, free, beside) {
     const p = car.pos,
       pitch = Math.sin(car.group.rotation.x)
     const next = slideAlong(p, velocity, dir, before, h, probes, radius, (x, z, s, d) => [
       streets.contact(x, z, radius, p.y - pitch * s, true),
       trunkAt(x, z, p.y - pitch * s),
       !free && carWall(x, z, radius, p.y - pitch * s, p.x + before.x * s, p.z + before.z * s),
-      ...(s ? [] : bodies(car, near, x, z, d)),
+      ...(s ? [] : bodies(car, beside, x, z, d)),
     ])
     if (!next || probes.some((s) => !onMap(next.x + dir.x * s, next.z + dir.z * s, radius))) return false
     p.x = next.x

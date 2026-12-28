@@ -14,6 +14,8 @@ globalThis.matchMedia ??= () => ({ matches: false })
 globalThis.document ??= { querySelector: () => ({}), getElementById: () => ({}), createElement: () => ({ style: {} }), body: { append: nothing } }
 let wall = null,
   posts = []
+const obstacles = []
+let centre = true
 const contact = (x, z, r) => {
   if (!wall) return null
   const far = (x - wall.x) * wall.nx + (z - wall.z) * wall.nz
@@ -31,13 +33,13 @@ const { interactions } = await alone('impacts.js', {
   albaPlan: {}, khorovats: {}, isahakyanPlan: {}, basin: {}, jet: {}, waterKit: { blaster: () => null },
   sites: {}, season: { winter: false }, winterPlan: {}, sound: { actionSound: nothing, impact: nothing, knockSound: nothing }, city: { parks: [] },
   posts: { postAt }, breaking,
-  streets: { inCentre: () => true, streets: { contact, contains: () => true, nearest: () => ({ d: 9, edge: { street: { w: 2 } } }) } },
+  streets: { inCentre: () => centre, streets: { contact, contains: () => true, nearest: () => ({ d: 9, edge: { street: { w: 2 } } }) } },
   carWalls: { carWall: Object.assign(() => null, { standsIn: () => false }) },
   terrain: { ground: () => 0, tyreSurface: (x, z, w) => Object.assign(w, { floor: 0, grade: 0, gradeX: 0 }) },
   dynamics, actors: { dist: (a, b) => a.distanceTo(b) },
   snowballs: { thrownFX: drawing }, knocked: { sparks: drawing },
   engine: {
-    V, PI: Math.PI, obstacles: [], scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b, r, dt) => b + (a - b) * Math.exp(-r * dt),
+    V, PI: Math.PI, obstacles, scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b, r, dt) => b + (a - b) * Math.exp(-r * dt),
     mesh: () => new T.Object3D(), std: nothing, flat: nothing,
   },
 })
@@ -142,4 +144,27 @@ test('the push of a hard crash carries a parked car through a sign, and the sign
   assert.ok(parked.pos.z < -8.5)
   assert.ok(sign.down)
   breaking.take(1)
+})
+
+// The hills outside the centre have a plain list of solid things.
+const outsideTown = (what) => {
+  obstacles.push({ x: 0, z: -12, w: 3, d: 0.5, y: 0, top: 2 })
+  centre = false
+  try {
+    what()
+  } finally {
+    obstacles.length = 0
+    centre = true
+  }
+}
+test('a solid thing of the city stops the car, whatever else is told about the drive', () => {
+  const own = car(0, 0)
+  outsideTown(() => run(own, [], 14, 2))
+  assert.ok(own.pos.z > -11.5 + 1.32 && own.pos.z < -6, 'the nose at the wall, z ' + own.pos.z)
+})
+test('a car that was hit does not slide through it either', () => {
+  const own = car(0, 0),
+    other = car(0, -6)
+  outsideTown(() => run(own, [other], 22, 3))
+  assert.ok(other.pos.z < -6 && other.pos.z > -11.5, 'z ' + other.pos.z)
 })

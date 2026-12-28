@@ -15,8 +15,7 @@ const kinds = {
 export const limits = { phone: 90, computer: 220 }
 
 export function debris(scene, most, ground = () => 0) {
-  let mesh,
-    next = 0
+  let next = 0
   const pieces = [],
     m = new T.Matrix4(),
     p = new T.Vector3(),
@@ -24,18 +23,18 @@ export function debris(scene, most, ground = () => 0) {
     e = new T.Euler(),
     s = new T.Vector3(),
     color = new T.Color()
-  function start() {
-    mesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial(), most)
-    mesh.name = 'Leaves and splinters'
-    mesh.frustumCulled = false
-    mesh.raycast = () => {}
-    mesh.setColorAt(0, color)
-    mesh.count = 0
-    scene.add(mesh)
-  }
+  // There from the start and hidden, so that cityPrep.js can prepare it: otherwise the
+  // first hit stutters while the browser makes the graphics program.
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial(), most)
+  mesh.name = 'Leaves and splinters'
+  mesh.frustumCulled = false
+  mesh.raycast = () => {}
+  mesh.setColorAt(0, color)
+  mesh.count = 0
+  mesh.visible = false
+  scene.add(mesh)
   // many pieces of a kind from around (x, y, z), thrown along (vx, vz) metres a second.
   function burst(kind, many, x, y, z, { wide = 0.4, high = 0.4, vx = 0, vz = 0, up = 1.6, spread = 1.6 } = {}) {
-    if (!mesh) start()
     const { tones, lies } = kinds[kind],
       floor = ground(x, z, y)
     for (let k = 0; k < many; k++) {

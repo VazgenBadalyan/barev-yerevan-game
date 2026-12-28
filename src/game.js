@@ -621,8 +621,8 @@ export function game(world, home) {
     },
     (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
     {
-      near: (person) => replies.say(person, { hy: 'Կամա՛ց, ջան', en: 'Easy, dear!', mood: 'mad' }),
-      fell: (what) => !onDuty() && repairs.fell(what),
+      onStartled: (person) => replies.say(person, { hy: 'Կամա՛ց, ջան', en: 'Easy, dear!', mood: 'mad' }),
+      onFall: (what) => !onDuty() && repairs.fell(what),
     },
   )
   // What a wild drive would cost the city. Missions have their own cards.
