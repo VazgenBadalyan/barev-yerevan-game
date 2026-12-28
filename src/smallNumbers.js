@@ -59,3 +59,9 @@ export function handOver(geometry, ...changing) {
   }
   return geometry
 }
+
+// The same for a picture that was made here, dot by dot.
+export function sentOnce(texture) {
+  texture.onUpdate = () => (texture.image.data = null)
+  return texture
+}

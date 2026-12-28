@@ -153,7 +153,7 @@ class YardTile extends T.Object3D {
     take(this.key)
     this.mesh.geometry.dispose()
     this.remove(this.mesh)
-    this.mesh = null
+    this.mesh = this.parts = null
   }
   update(camera) {
     const e = camera.matrixWorld.elements

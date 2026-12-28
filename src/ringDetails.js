@@ -66,7 +66,7 @@ export function ringDetails(build, stone) {
         const b = new Stone(stone, true, 0, (x, z) => ({ x, z })),
           f = b.frame(0, 0)
         draw(f)
-        if (b.pos.length) b.finish(label)
+        if (b.vertexCount) b.finish(label)
       },
       0,
     )

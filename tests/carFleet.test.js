@@ -79,3 +79,40 @@ test('Of several Nivas with music one hears the nearest, and never the one in wh
   assert.equal(fleet.loudest(here, 46, own), null)
   for (const s of all) s.show(false)
 })
+
+test('A phone lets go of the numbers of the cars, but only once the chip has all of them', async () => {
+  const later = globalThis.requestIdleCallback,
+    steps = []
+  globalThis.requestIdleCallback = (f) => steps.push(f)
+  try {
+    const { fleet, T } = await roads({ phone: true })
+    const mountain = new T.Scene(),
+      camera = new T.PerspectiveCamera(60, 1.6, 0.1, 1000)
+    fleet.fleetGoes(mountain, camera)
+    const batch = mountain.getObjectByName('cars')
+    // Until every shape is there.
+    for (let i = 0; steps.length && i < 5000; i++) steps.shift()({ timeRemaining: () => 0 })
+    assert.equal(steps.length, 0)
+    const { geometry } = batch,
+      lists = [geometry.index, ...Object.values(geometry.attributes)]
+    const kept = () => lists.reduce((sum, q) => sum + q.array.byteLength, 0),
+      draw = () => batch.onAfterRender()
+    // What the renderer does with a list that has news for the chip.
+    const send = (q) => q.onUploadCallback()
+    const before = kept(),
+      bounds = batch.getBoundingSphereAt(0, new T.Sphere()).radius
+    assert.ok(before > 5e6)
+    draw()
+    assert.equal(kept(), before, 'nothing has been sent yet')
+    lists.slice(1).forEach(send)
+    draw()
+    assert.equal(kept(), before, 'one list is still on its way')
+    send(lists[0])
+    draw()
+    assert.equal(kept(), 0)
+    assert.equal(batch.getBoundingSphereAt(0, new T.Sphere()).radius, bounds, 'a car can still be measured')
+    assert.ok(geometry.index.count > 0 && geometry.index.array.BYTES_PER_ELEMENT >= 2, 'and drawn')
+  } finally {
+    globalThis.requestIdleCallback = later
+  }
+})

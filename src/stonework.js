@@ -1,6 +1,6 @@
 import { acquireWriter, linear, releaseWriter, seal } from './panelWriter.js'
 import { panelIndex } from './panelIndex.js'
-import { weld } from './weld.js'
+import { weldPanels } from './weld.js'
 import { detail, sortOut } from './frontCells.js'
 import { masonry } from './facadeMaterial.js'
 import { isStone, isWindow, layout, roofSheet, wallCode, windowCode } from './wallCode.js'
@@ -19,8 +19,7 @@ const rose = 0,
 const white = 0xffffff
 const clampTint = 0xebe0d5
 export { masonry }
-const corners = [0, 1, 2, 3],
-  triangles = [0, 1, 2, 0, 2, 3]
+const corners = [0, 1, 2, 3]
 const col = new T.Color()
 function letGo() {
   this.array = null
@@ -33,11 +32,6 @@ export class Stone {
     this.toWorld = toWorld
     this.map = material
     this.kind = pink ? rose : cream
-    if (indexed) return
-    this.pos = []
-    this.tex = []
-    this.ids = []
-    this.colors = []
   }
   frame(x, z, direction = 0) {
     return new Front(this, x, z, direction)
@@ -50,30 +44,32 @@ export class Stone {
     return f
   }
   get vertexCount() {
-    return this.indexed ? (this.writer?.count ?? 0) : this.ids.length
+    const count = this.writer?.count ?? 0
+    // Trim uses the offset in the six triangle indices, even on flat panels.
+    return this.indexed ? count : count / 4 * 6
   }
   // "again" is for walls that can be built once more: when the graphics card has them,
   // nobody needs their numbers, and after a lost picture the block is built anew.
   finish(name, again = false) {
     const geo = new T.BufferGeometry()
-    const b = this.writer ?? this
+    const b = this.writer
     const count = this.vertexCount
-    const sealed = this.writer && seal(b.pos, count)
-    const welded = this.indexed ? null : weld(b)
+    const sealed = this.indexed && b && seal(b.pos, count)
+    const welded = !this.indexed && b && weldPanels(b)
     if (welded) {
       for (const [key, n] of [['position', 3], ['uv', 2], ['patchID', 1], ['color', 3]]) geo.setAttribute(key, new T.BufferAttribute(welded[key], n))
       geo.setAttribute('normal', new T.BufferAttribute(welded.normal, 4, true))
       geo.setIndex(new T.BufferAttribute(welded.index, 1))
     } else
       for (const [key, data, n] of [
-        ['position', b.pos, 3],
-        ['uv', b.tex, 2],
-        ['patchID', b.ids, 1],
-        ['color', b.colors, 3],
+        ['position', b?.pos, 3],
+        ['uv', b?.tex, 2],
+        ['patchID', b?.ids, 1],
+        ['color', b?.colors, 3],
       ])
-        geo.setAttribute(key, !sealed ? new T.Float32BufferAttribute(data, n) : new T.BufferAttribute(n === 3 && data === b.pos ? sealed.position : data.slice(0, n * count), n))
+        geo.setAttribute(key, !sealed ? new T.Float32BufferAttribute([], n) : new T.BufferAttribute(n === 3 && data === b.pos ? sealed.position : data.slice(0, n * count), n))
     let cells = []
-    if (this.writer) {
+    if (sealed) {
       let index
       if (b.tiers) ({ index, coarse: this.coarseCount, cells } = sortOut(b))
       else {
@@ -89,16 +85,13 @@ export class Stone {
         geo.boundingBox = new T.Box3(new T.Vector3(...low), new T.Vector3(...high))
         for (const data of [...Object.values(geo.attributes), geo.index]) data.onUpload(letGo)
       }
-      releaseWriter(b)
-      this.writer = null
     } else {
       if (!welded) geo.computeVertexNormals()
       geo.computeBoundingSphere()
-      // The lists are four times as large as what was made of them.
-      this.pos = []
-      this.tex = []
-      this.ids = []
-      this.colors = []
+    }
+    if (b) {
+      releaseWriter(b)
+      this.writer = null
     }
     // The page of a phone opens anew when the card loses them, so nobody needs them twice.
     if (phone) handOver(smallNumbers(geo))
@@ -207,22 +200,10 @@ class Front {
     // 2 to 5 are carved strips, 41 is brick and keeps its red.
     const base = Math.floor(kind)
     linear(col, base < 6 || (isStone(base) && base !== 41) ? moulding(tint) : tint)
-    if (b.indexed) {
-      b.writer ??= acquireWriter()
-      for (const i of corners) {
-        const [x, y, z] = points[i]
-        b.writer.vertex(this, x, y, z, kind, col, i > 1 ? shade : 1, uv?.[i][0], uv?.[i][1])
-      }
-      return
-    }
-    for (const i of triangles) {
+    b.writer ??= acquireWriter()
+    for (const i of corners) {
       const [x, y, z] = points[i]
-      const light = i > 1 ? shade : 1
-      b.pos.push(this.X + x * this.cos + z * this.sin, y, this.Z - x * this.sin + z * this.cos)
-      b.colors.push(col.r * light, col.g * light, col.b * light)
-      b.ids.push(kind)
-      if (uv) b.tex.push(uv[i][0], uv[i][1])
-      else b.tex.push((x + z + this.x * 0.74 + this.z * 0.34) / 6.9, y / 6.1)
+      b.writer.vertex(this, x, y, z, kind, col, i > 1 ? shade : 1, uv?.[i][0], uv?.[i][1])
     }
   }
   panel(x, lo, hi, z, w, tint = white, kind = this.b.kind, shade = 1) {

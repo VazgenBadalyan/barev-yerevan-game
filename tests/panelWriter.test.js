@@ -49,3 +49,17 @@ test('A streamed tile retains its own attributes and indices when another uses t
   assert.deepEqual([...attribute.array], positions)
   releaseWriter(b)
 })
+
+test('the shared writer is used again right away, and let go when nobody builds for a while', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const first = acquireWriter()
+  releaseWriter(first)
+  t.mock.timers.tick(3000)
+  assert.equal(acquireWriter(), first)
+  releaseWriter(first)
+  t.mock.timers.tick(3000)
+  assert.equal(acquireWriter(), first, 'the clock starts anew each time')
+  releaseWriter(first)
+  t.mock.timers.tick(4001)
+  assert.notEqual(acquireWriter(), first)
+})

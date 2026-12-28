@@ -6,17 +6,28 @@
 export function weld({ pos, tex, ids, colors }) {
   const count = ids.length
   if (!count || count % 6 || pos.length !== count * 3 || tex.length !== count * 2 || colors.length !== count * 3) return null
-  const quads = count / 6,
+  return join({ pos, tex, ids, colors }, count / 6, 6)
+}
+
+// A landmark writes the four corners directly. Keep positions in doubles until
+// the two surface normals have been compared, including on folded mouldings.
+export function weldPanels(writer) {
+  return join(writer, writer.count / 4, 4)
+}
+
+function join({ pos, tex, ids, colors }, quads, stride) {
+  const count = quads * 6,
     // Two directions for each piece.
     turned = new Float32Array(quads * 6),
     folded = new Uint8Array(quads)
   let corners = quads * 4
   for (let q = 0; q < quads; q++) {
-    const i = q * 18
-    for (let k = 0; k < 3; k++) if (pos[i + k] !== pos[i + 9 + k] || pos[i + 6 + k] !== pos[i + 12 + k]) return null
+    const i = q * stride * 3
+    if (stride === 6)
+      for (let k = 0; k < 3; k++) if (pos[i + k] !== pos[i + 9 + k] || pos[i + 6 + k] !== pos[i + 12 + k]) return null
     const n = q * 6,
       one = turn(turned, n, pos, i, i + 3, i + 6),
-      two = turn(turned, n + 3, pos, i, i + 6, i + 15)
+      two = turn(turned, n + 3, pos, i, i + 6, i + (stride - 1) * 3)
     // A triangle without a surface is not seen, whatever its direction.
     if (!one) turned.copyWithin(n, n + 3, n + 6)
     else if (!two) turned.copyWithin(n + 3, n, n + 3)
@@ -44,15 +55,20 @@ export function weld({ pos, tex, ids, colors }) {
     return to++
   }
   for (let q = 0; q < quads; q++) {
-    const from = q * 6,
+    const from = q * stride,
       n = q * 6,
       a = put(from, n),
       b = put(from + 1, n),
       c = put(from + 2, n)
-    const again = folded[q] ? put(from + 3, n + 3) : a,
-      across = folded[q] ? put(from + 4, n + 3) : c,
-      d = put(from + 5, n + 3)
-    index.set([a, b, c, again, across, d], from)
+    const again = folded[q] ? put(from + (stride === 6 ? 3 : 0), n + 3) : a,
+      across = folded[q] ? put(from + (stride === 6 ? 4 : 2), n + 3) : c,
+      d = put(from + stride - 1, n + 3)
+    index[n] = a
+    index[n + 1] = b
+    index[n + 2] = c
+    index[n + 3] = again
+    index[n + 4] = across
+    index[n + 5] = d
   }
   return { position, uv, patchID, color, normal, index }
 }

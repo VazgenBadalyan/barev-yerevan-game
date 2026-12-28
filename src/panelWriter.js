@@ -197,7 +197,7 @@ export function linear(color, tint) {
   known.set(tint, [color.r, color.g, color.b])
   return color
 }
-let spare
+let spare, rest
 export function acquireWriter() {
   const storage = spare ?? new PanelWriter()
   spare = undefined
@@ -208,5 +208,10 @@ export function releaseWriter(storage) {
   if (storage.tiers) storage.tier.fill(0)
   storage.tiers = false
   // Avoid retaining a very large one-off landmark in the pool.
-  if (storage.capacity <= 262144) spare = storage
+  if (storage.capacity > 262144) return
+  spare = storage
+  // Somebody who stands still needs no new walls. The next tile makes a fresh one.
+  clearTimeout(rest)
+  rest = setTimeout(() => (spare = undefined), 4000)
+  rest.unref?.()
 }

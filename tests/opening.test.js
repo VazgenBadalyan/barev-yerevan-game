@@ -5,7 +5,7 @@ import { phoneScenery, reflectedScenery } from '../src/phoneScenery.js'
 import { openingView } from '../src/opening.js'
 import { soon } from '../src/finer.js'
 
-function stage(parallel = true, shadows = false) {
+function stage(parallel = true, shadows = false, tidy = null) {
   const sent = []
   const programs = []
   const drawn = []
@@ -34,7 +34,7 @@ function stage(parallel = true, shadows = false) {
   behind.position.z = 5000
   scene.add(seen, behind)
   scene.updateMatrixWorld(true)
-  const opening = openingView(renderer, scene, () => clock)
+  const opening = openingView(renderer, scene, () => clock, tidy)
   // Everything up to the first picture, and then what follows it while people walk.
   const arrived = []
   const arrive = { drive: () => arrived.push('drive'), shadows: () => arrived.push('shadows'), reflections: () => arrived.push('reflections') }
@@ -278,5 +278,24 @@ test('When the preparation breaks, a phone still waits for the turn of each extr
     assert.deepEqual(did, ['shadows', 'shadows done', 'reflections', 'reflections done'])
   } finally {
     console.warn = warn
+  }
+})
+
+test('A phone clears up before the pictures of the first view are sent, and goes on when that fails', async () => {
+  for (const end of ['resolve', 'reject']) {
+    let finish
+    const q = stage(true, false, () => new Promise((resolve, reject) => (finish = { resolve, reject })[end]).catch(() => {}))
+    q.opening.hold(q.camera)
+    q.programs.ready = true
+    for (let i = 0; i < 20; i++) {
+      assert.equal(q.opening.waiting, true)
+      q.tick(10)
+    }
+    assert.equal(q.sent.length, 0, 'the programs are ready, but no picture has left yet')
+    finish[end]()
+    await new Promise((ok) => setTimeout(ok))
+    for (let i = 0; i < 20 && q.opening.waiting; i++) q.tick(10)
+    assert.equal(q.opening.waiting, false)
+    assert.ok(q.sent.includes(q.map))
   }
 })

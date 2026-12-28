@@ -61,7 +61,9 @@ function shadowed(list) {
   }
 }
 
-export function openingView(renderer, scene, now = () => performance.now()) {
+// tidy: before the pictures are sent, a phone throws away what is left from building the
+// city. The programs are being made meanwhile, so that hardly takes longer.
+export function openingView(renderer, scene, now = () => performance.now(), tidy = null) {
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
   let state = parallel ? 'new' : 'open',
     since = 0,
@@ -69,6 +71,7 @@ export function openingView(renderer, scene, now = () => performance.now()) {
     total = 1,
     drawn = false,
     following = null,
+    tidied = null,
     sending = null,
     needed = new Set()
   // One that was thrown away meanwhile would never be ready.
@@ -315,6 +318,7 @@ export function openingView(renderer, scene, now = () => performance.now()) {
   }
   function step() {
     const start = now()
+    if (tidied === false) return
     while (textures.length && now() - start < share) renderer.initTexture(textures.pop())
     if (!textures.length && sending?.next().done) sending = null
     if (now() - since > patience || (!textures.length && !sending && !programs())) {
@@ -342,6 +346,10 @@ export function openingView(renderer, scene, now = () => performance.now()) {
       state = 'waiting'
       since = now()
       submit(camera)
+      if (tidy) {
+        tidied = false
+        tidy().finally(() => (tidied = true))
+      }
       return true
     },
     // Called after every picture. Brings what the first one went without: the

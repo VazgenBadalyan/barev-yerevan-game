@@ -3,6 +3,7 @@
 // how it dips, which lamps burn. Dust, lamps, rims and number plates are drawn here.
 import * as T from 'three'
 import { paint } from './engine.js'
+import { dots } from './dots.js'
 import { inkSheet, skinSheet } from './carSkins.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
@@ -495,8 +496,7 @@ export function carSurface(table) {
 
 // The soft dark place under a car, one picture for all.
 export function carShade() {
-  const map = paint(64, 128, (c, w, h) => {
-    const data = c.createImageData(w, h)
+  const map = paint(64, 128, (c, w, h) => dots(c, w, h, (data) => {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const dx = Math.max(0, Math.abs((x + 0.5) / w - 0.5) - 0.30) / 0.20,
@@ -504,15 +504,13 @@ export function carShade() {
         const k = Math.max(0, 1 - Math.hypot(dx, dy))
         data.data.set([10, 8, 7, 235 * k ** 1.7 * (2.7 - 1.7 * k)], (y * w + x) * 4)
       }
-    c.putImageData(data, 0, 0)
-  })
+  }))
   return new T.MeshBasicMaterial({ map, transparent: true, opacity: 0.66, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
 }
 
 // Two cones of light that melt into one, brightest a car's length ahead.
 export function carBeam() {
-  const map = paint(64, 128, (c, w, h) => {
-    const data = c.createImageData(w, h)
+  const map = paint(64, 128, (c, w, h) => dots(c, w, h, (data) => {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         // v runs from the car (0) to the far end (1).
@@ -523,7 +521,6 @@ export function carBeam() {
         const k = Math.min(1, cone * Math.min(1, v * 9) * (1 - v) ** 1.5 * 0.9) * Math.max(0, 1 - (Math.abs(u) / 2.6) ** 4)
         data.data.set([255 * k, 240 * k, 208 * k, 255], (y * w + x) * 4)
       }
-    c.putImageData(data, 0, 0)
-  })
+  }))
   return new T.MeshBasicMaterial({ map, transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
 }
