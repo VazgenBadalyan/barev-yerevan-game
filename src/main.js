@@ -19,7 +19,7 @@ import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
-import { tidyUp } from './tidyUp.js'
+import { keepTidy, tidyUp } from './tidyUp.js'
 import { watchPicture } from './lostPicture.js'
 import './mapSearch.css'
 import './phone.css'
@@ -181,6 +181,7 @@ async function init() {
     if (opening.open) {
       document.querySelector('#loading').hidden = true
       phoneStart?.opened()
+      if (phone) keepTidy()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
       startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
       window.cityOpened?.()

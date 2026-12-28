@@ -47,4 +47,11 @@ function askSafari() {
   }
 }
 // Only Safari, and every browser on an iPhone is Safari inside. Others clear up in time.
-export const tidyUp = typeof GestureEvent === 'undefined' ? async () => {} : tidying()
+const safari = typeof GestureEvent !== 'undefined'
+export const tidyUp = safari ? tidying() : async () => {}
+// Walking and driving leave as much behind: left alone, Safari lets 300 MB pile up before
+// it looks. Asked every two seconds it has little to do each time, so nobody waits for it,
+// and no frame takes longer than before.
+export function keepTidy({ every = 2000, ask = askSafari, here = safari } = {}) {
+  if (here) return setInterval(() => document.hidden || ask(), every)
+}

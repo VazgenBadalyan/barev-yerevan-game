@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tidying, tidyUp } from '../src/tidyUp.js'
+import { keepTidy, tidying, tidyUp } from '../src/tidyUp.js'
 
 // A browser that clears up after it was asked so many times.
 function browser(patience) {
@@ -49,7 +49,7 @@ test('every clean-up looks for a sign of its own', async () => {
 })
 test('an old Safari that leaves no sign gets a fixed moment', async () => {
   const { log, ...safari } = browser(1)
-  await tidying({ ...safari, Registry: undefined, blind: 500 })()
+  await tidying({ ...safari, Registry: null, blind: 500 })()
   assert.equal(log.waited, 500)
 })
 test('other browsers clear up by themselves and do not wait', async () => {
@@ -58,4 +58,22 @@ test('other browsers clear up by themselves and do not wait', async () => {
   await tidyUp()
   clearInterval(count)
   assert.equal(turns, 0)
+})
+test('during the game an iPhone is asked every two seconds, but not behind another page', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const before = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    let asked = 0
+    const ask = () => asked++
+    assert.equal(keepTidy({ ask }), undefined, 'other browsers are left alone')
+    keepTidy({ ask, here: true })
+    t.mock.timers.tick(6000)
+    assert.equal(asked, 3)
+    document.hidden = true
+    t.mock.timers.tick(6000)
+    assert.equal(asked, 3)
+  } finally {
+    globalThis.document = before
+  }
 })
