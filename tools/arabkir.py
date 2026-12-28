@@ -348,6 +348,11 @@ def check_points(rows,points,by_address):
 # still projects onto the same wall between its two original neighbours.
 # A corner cut away entirely or facing another house is not a match.
 SHIFTED_DOORS = {
+    56995024: (2, 'yes', {7816845129,7816845128}),  # Komitas 48Ա
+    50005042: (2, 'staircase', {11973573194,11973573203}),  # Komitas 20
+    82681422: (2, 'yes', {11594276872}),  # Baghramyan 2nd lane, 10
+    151533290: (9, 'yes', {13803297731}),  # Tolbukhin 3
+    119521901: (3, 'yes', {13516633939}),  # Vagharshyan 14
     49774743: (0, 'yes', {7657965068}),  # Komitas 24
     82662790: (3, 'staircase', {12471974268, 12471974269, 12471974270}),  # Hrachya Kochar 7
     117953326: (5, 'staircase', {9771012281}),  # Sose 2
@@ -385,17 +390,20 @@ def setback_entries(key,ring,sign,source,types,walls):
         entries.append(entry)
     return entries
 
-# Two original street walls end before their entrance node after the road
-# cut. Move the threshold just inside the surviving end. The closed garage
-# has a new angled face only wide enough for the leaves when centred.
+# Fit lost corners on the same wall, keyed to the surviving piece. At
+# Kievyan 1 the road cut split the house. Both pieces have a separate door.
+# The last two fields identify the first vertex and any pre-existing pin.
 CUT_FRONTS = {
-    1136634539: (10595627590, 'main', 1),  # Barbyus, end of the wall
-    1136634542: (10908711410, 'yes', 6),   # Barbyus, start of the wall
-    1295604909: (12005712989, 'garage', 2),  # Aram Khachatryan
+    1136634539: (10595627590, 'main', 1, [-26894,-8397], 0),  # Barbyus
+    1136634542: (10908711410, 'yes', 6, [-26941,-8764], 0),
+    117953300: (14079321133, 'main', 3, [-25142,-9496], 0),  # Kievyan 1
+    117953371: (11473057740, 'staircase', 0, [-19246,-13416], 79),  # Kievyan 30
+    1295604909: (12005712989, 'garage', 2, [-18745,-19917], 0),  # Aram Khachatryan
+    1296646242: (12061042785, 'garage', 1, [-13995,-19086], 0),  # Vagharshyan
 }
 
 def fit_cut_front(key,ring,profile,source,types,walls):
-    node,kind,edge=CUT_FRONTS[key]
+    node,kind,edge,_,pin=CUT_FRONTS[key]
     i=source['nodes'].index(node)
     x,z=source['ring'][i]
     (a,b),(u,v)=ring[edge],ring[(edge+1)%len(ring)]
@@ -403,9 +411,15 @@ def fit_cut_front(key,ring,profile,source,types,walls):
     dx,dz=(u-a)/length,(v-b)/length
     along=dx*(x-a)+dz*(z-b)
     setback=dx*(z-b)-dz*(x-a)
-    if types[node]!=kind or profile[6]!=edge or profile[8]!=1 or profile[9]:
+    if types[node]!=kind or profile[6]!=edge or profile[8]!=1 or profile[7]!=pin:
         raise ValueError(f'Review primary entrance {node}')
-    if kind=='garage':
+    if key==1296646242:
+        # Two closed bays share the wall. Keep the surveyed left bay and
+        # move the right one inward only enough for its leaves to fit.
+        if not (5.12<length<5.16 and .85<length-along<.95 and abs(setback)<.06):
+            raise ValueError(f'Review paired garage frontage at {node}')
+        entry=[edge,round(length*100)-116,6]
+    elif kind=='garage':
         if not (2.35<length<2.4 and abs(along-length/2)<.2 and 2.5<setback<2.55):
             raise ValueError(f'Review garage frontage at {node}')
         # The existing single bay already has a fitted gate and wicket.
@@ -416,11 +430,13 @@ def fit_cut_front(key,ring,profile,source,types,walls):
         span=math.dist(before,after)
         parallel=abs(dx*(after[0]-before[0])+dz*(after[1]-before[1]))/span
         overrun=max(-along,along-length)
-        if parallel<.999 or abs(setback)>.06 or not 1.1<overrun<2.75 or length<6:
+        # Endpoints rounded to decimetres can move 5 cm on each axis.
+        if parallel<.999 or abs(setback)>math.hypot(.05,.05) or not 1.1<overrun<2.75 or length<6:
             raise ValueError(f'Review clipped corner at {node}')
         # Leave the corner gas meter, canopy and step clear of one another.
         cm=130 if along<0 else round(length*100)-130
-        entry=[edge,cm,1 if kind=='main' else 0,'front']
+        entry=[edge,cm,{'yes':0,'main':1,'staircase':2}[kind]]
+        if key in (1136634539,1136634542):entry.append('front')
     centre=entry[1]/100
     approach=sh.LineString([(a+dx*centre-dz*d,b+dz*centre+dx*d) for d in (.55,2)])
     if len(walls.query(approach,predicate='dwithin',distance=.4)):
@@ -445,7 +461,7 @@ def extra_entries(rows,types,raw):
         ring=coordinates(c)
         sign=raw['profiles'][i][8]
         entries=setback_entries(key,ring,sign,rows[key],types,walls) if key in SHIFTED_DOORS else []
-        if key in CUT_FRONTS:
+        if key in CUT_FRONTS and c[:2]==CUT_FRONTS[key][3]:
             entries.append(fit_cut_front(key,ring,raw['profiles'][i],rows[key],types,walls))
         for x,z,kind in candidates.get(key,[]):
             options=[]
@@ -566,16 +582,63 @@ def external_map(row):
     pos=f'{lon:.7f}%2C{lat:.7f}'
     return f'https://yandex.com/maps/?ll={pos}&z=19&pt={pos}'
 
-def review_page(folder,records,rows,recorded,port,survey):
+# A mapped doorway at a wall joint is ambiguous without a street view.
+# Keep individual missing nodes in the review even when the house has a
+# second entrance. Keys below refer to the pinned source, never a street name.
+OPEN_DOORS = {
+    12323984413: 'At the shop corner. Confirm which shop front has the opening.',
+    1140982000: 'Office wall changes direction at the node. Confirm the bay.',
+    4810494976: 'The inside corner of the house blocks the landing.',
+    5029952801: 'Service door at the end of a short return. Confirm the side.',
+    11985181016: 'Road cut removed two adjoining openings. Check the surviving frontage.',
+    11974927710: 'Road cut removed two adjoining openings. Check the surviving frontage.',
+    628893104: 'The approach overlaps building 1289326673.',
+    1327730825: 'The landing on the retained wall would extend into the road.',
+    9635370327: 'Inside the two-storey footprint 403402409 at street level.',
+    11155601789: 'The remaining garage frontage turns sharply. Check which wall takes the gate.',
+}
+
+def match_entrances(r,q,parts,entrances):
+    # Match within one original outline, including all its surviving pieces.
+    # Do not assign a distant, ambiguous or already-used node to make up a count.
+    nodes={n:(round(x,2),round(z,2)) for (x,z),n in zip(q['ring'][:-1],q['nodes'][:-1],strict=True)
+           if n in entrances}
+    moved=r['id'] in SHIFTED_DOORS or r['id'] in CUT_FRONTS
+    pairs={}
+    for part in parts:
+        for pt in part['thresholds']:
+            ranked=sorted((math.dist(xy,pt),n) for n,xy in nodes.items())
+            distance,n=ranked[0]
+            if (n in pairs or distance>(4.1 if moved else 1.25)
+                    or len(ranked)>1 and ranked[1][0]-distance<.1):
+                raise ValueError(f"Review ambiguous entrance {n} at {r['id']}")
+            pairs[n]=(*pt,round(distance,2),part['plot'])
+    checked=[]
+    for n,(x,z) in nodes.items():
+        u,v,delta,plot=pairs.get(n,('','','',''))
+        checked.append(dict(id=r['id'],street=r['street'],number=r['number'],node=n,kind=entrances[n],
+            source=f'https://www.openstreetmap.org/node/{n}',plot=plot,x=x,z=z,game_x=u,game_z=v,
+            distance_m=delta,review=OPEN_DOORS.get(n,'')))
+    return checked
+
+def review_page(folder,records,rows,recorded,port,survey,entrances):
     # Static, self-contained fieldwork aid. Nothing in this page or the CSVs
     # is served with the game. Escape source-provided names before embedding.
     compact=[]
+    doors=[]
     for r in records:
         q=rows[r['id']]
         rings=[q['ring'],*q['holes']]
         coords=[[[round(x,2),round(z,2)] for x,z in ring] for ring in rings]
         parts=recorded[r['id']]
         item=dict(r,sourceRings=coords,drawn=[ring for p in parts for ring in [p['points'],*p.get('inner',[])]])
+        if r['entrance']=='mapped':
+            matches=match_entrances(r,q,parts,entrances)
+            doors.extend(matches)
+            item['nodes']=[[d['x'],d['z'],d['node'],d['game_x'],d['game_z']] for d in matches]
+            item['openDoors']=[d['review'] for d in matches if not d['plot']]
+            item['adjusted']=r['id'] in SHIFTED_DOORS or r['id'] in CUT_FRONTS
+        if r['id'] in SINGLE_UNITS:item['singleUnit']=True
         if r['id'] in YERAZ:
             # Place labels inside the actual roof sections. A centroid can
             # fall in a garden, especially on the longer C-shaped wings.
@@ -598,12 +661,18 @@ def review_page(folder,records,rows,recorded,port,survey):
             rest=sh.Polygon(q['ring']).difference(sh.union_all([survey[k] for k in PARTIAL]))
             item['labels'].append([*sh.maximum_inscribed_circle(rest,tolerance=.05).coords[0],'?',None])
         compact.append(item)
+    open_doors=[d for d in doors if not d['plot']]
+    if {d['node'] for d in open_doors}!=OPEN_DOORS.keys():
+        raise ValueError('Check the outstanding entrance nodes against the survey')
+    save_csv(folder/'entrances.csv',doors,doors[0].keys())
+    save_csv(folder/'open-entrances.csv',open_doors,doors[0].keys())
     text=json.dumps(compact,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
     page=(ROOT/'tools/arabkir-review.html').read_text()
     if not 1<=port<=65535:raise ValueError('Expected a local port')
     local=f'http://127.0.0.1:{port}/play.html'
     page=page.replace('__GAME__',local).replace('__RECORDS__',text)
     (folder/'review.html').write_text(page)
+    return len(doors),len(open_doors)
 
 # Check the finished houseFacts models against independent evidence.
 # Keep the original tags intact for comparison.
@@ -864,11 +933,12 @@ def audit(folder,rows,excluded,data,port,check_views):
         if counts['checked']!=len(keys) or counts['issues']:
             raise ValueError('Incomplete check of streamed street views')
         print(counts['checked'],'street views checked in',counts['groups'],'distinct regions')
-    review_page(folder,records,rows,recorded,port,survey)
-    report(folder,summary,records,pending,excluded,problems)
+    counts=review_page(folder,records,rows,recorded,port,survey,dict(data[2]))
+    report(folder,summary,records,pending,excluded,problems,counts)
     if problems:raise ValueError(problems[:8])
 
-def report(folder,summary,records,pending,excluded,problems):
+def report(folder,summary,records,pending,excluded,problems,counts):
+    nodes,unmatched=counts
     n=len(records)
     basis=Counter(r['floor_basis'] for r in records)
     views_ready=sum(bool(r['street_views']) for r in records)
@@ -937,7 +1007,9 @@ The last large building with partial wing evidence still needs a floor check. At
 
 {placed} of {mapped} buildings with mapped entrances have an entrance in the game. A match here means that at least one entrance is represented. The [exceptions](exceptions.csv) flag {mapped-placed} without a safe match. A garage door is exterior detail and stays closed.
 
-Road clearance moved five entrances back with the walls at Komitas 24, Hrachya Kochar 7 and Sose 2. The door at Komitas and the staircase at Sose keep their own façade designs. Three more positions are approximate. Two doors near Barbyus Street sit 1.30 m inside the surviving ends of their original walls. The closed garage near Aram Khachatryan Street uses the centre of the remaining front. The node on Adonts lies inside the adjacent two-storey footprint, so there is no exterior door there.
+The [entrance table](entrances.csv) matches {nodes-unmatched} of {nodes} source nodes to distinct registered positions on the same building. Select **Entrances needing review** to inspect the [remaining {unmatched} nodes](open-entrances.csv), including those on buildings with another door. Circles mark the original points and squares show game positions. The distances are horizontal metres. The game records positions before shop openings and custom façades are drawn, so check the actual street view as well.
+
+Road clearance moved twelve entrances back with the walls at Komitas 20, 24 and 48Ա, Hrachya Kochar 7, Sose 2, Baghramyan 2nd lane 10, Tolbukhin 3 and Vagharshyan 14. The door at Komitas and the staircase at Sose keep their own façade designs. Six more positions are approximate. The two doors near Barbyus Street and the openings at Kievyan 1 and 30 sit 1.30 m inside the surviving ends of their original walls. The garage near Aram Khachatryan Street keeps the existing central gate. Near Vagharshyan Street both garage doors fit inside the shared wall. The node on Adonts lies inside the adjacent two-storey footprint, so there is no exterior door there.
 
 {count('address_missing'):,} addresses are incomplete. {count('entrance_unknown'):,} have no identified entrance and {count('roof_unknown'):,} lack a roof type or study. {count('facade_unverified'):,} façades are unverified. A custom model or material tag alone cannot confirm a street view.
 

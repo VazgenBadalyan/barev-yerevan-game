@@ -25,6 +25,10 @@ const records = city.blocks.filter(b=>ids.has(b.id)).map(b=>{
     fact:b.fact && {source:b.fact.source, floors:b.fact.floors, type:b.fact.type, design:b.fact.design},
     study:p.court?.floors, id:b.id, plot, visit, height:b.h, floors:p.floors, estimate:p.estimate,
     street:p.en || p.hy, number:p.number, entrance:!!(p.pin || p.entrances?.length || house?.portals.length),
+    // Only export recorded thresholds. The generated middle of an
+    // unmarked frontage is not evidence that a door is there.
+    thresholds:(p.entrances ?? (p.pin && p.door ? [p.door] : [])).map(q=>
+      [+(q.x-east).toFixed(2),+(q.z-south).toFixed(2)]),
     roof:p.roof || (b.earlierRoof || b.roofSurvey ? 'survey' : ''),
     model:doubled.has(b.id)?'alias':house?'Yeraz':b.curb?'kerb site':'block',
     points:b.pts.map(p=>[+(p.x-east).toFixed(3),+(p.z-south).toFixed(3)]),

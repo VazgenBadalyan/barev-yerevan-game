@@ -349,9 +349,13 @@ export function finishBuildings(data, overrides) {
     if (Object.keys(fields).length) detail.profile = fields
     const extra = arabkir.entries[siteKey]
     if (extra) {
-      if (pts !== originalRing || extra.some(([edge]) => entries?.some(([k]) => edge === k)))
-        throw Error('Review surveyed entrances at ' + siteKey)
-      detail.entries = entries ? [...entries, ...extra].sort(([a], [b]) => a - b) : extra
+      // A road cut can move only part of a long wall. Compare new
+      // openings with the existing survey before joining the two lists.
+      const radius = type => type === 6 ? 115 : 76
+      const clashes = extra.some(([edge, x, type]) => entries?.some(([k, y, other]) =>
+        edge === k && Math.abs(x - y) < radius(type) + radius(other)))
+      if (pts !== originalRing || clashes) throw Error('Review surveyed entrances at ' + siteKey)
+      detail.entries = entries ? [...entries, ...extra].sort(([a, x], [b, y]) => a - b || x - y) : extra
     } else if (entries) detail.entries = entries
     if (pts !== originalRing) detail.outline = pts
     if (pts[0] !== originalRing[0]) detail.plotOrigin = originalRing[0]

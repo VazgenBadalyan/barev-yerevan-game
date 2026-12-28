@@ -30,6 +30,17 @@ figcaption span+span:before{border-top:dashed 3px #a04320}
 dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:10px 0 20px}
 dt{color:#466562}dd{margin:0;overflow-wrap:anywhere}
 #alert{color:#873d19;font-size:.92rem}
+#block{margin-top:20px;border-top:1px solid #ccd3cb;padding-top:14px}
+#block h3{margin:0 0 7px;font-size:1rem}
+#block p{font-size:.86rem;margin:8px 0;color:#466562;min-height:2.9em}
+#block path{stroke-width:1}
+#block a:is(:focus,:hover) path{fill:#9dd2cd;stroke:#123f3a;stroke-width:2}
+#block svg{background:#eef1e9}
+#markers{display:flex;gap:12px;flex-wrap:wrap;font-size:.84rem;margin-top:8px}
+#markers span:before{content:"";display:inline-block;background:#196760;height:9px;width:9px;margin-right:7px;border-radius:50%}
+#markers span+span:before{background:#a04320;border-radius:0}
+#markers p{width:100%;margin:0;color:#466562}
+#self{font-size:.87rem}
 footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 [hidden]{display:none}
 @media(max-width:760px){main{padding-top:18px}article{grid-template-columns:1fr}figure{max-width:500px}button{padding:9px}}
@@ -37,7 +48,7 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <main>
 <header><div><small>BAREV, YEREVAN! &nbsp; / &nbsp; LOCAL REVIEW</small><h1>Arabkir buildings</h1></div><div id="totals"></div></header>
 <div class="tools">
-<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="unresolved">All open floor checks</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="checked">Checked buildings</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
+<label>Review<select id="filter"><option value="pending">Large buildings needing floors</option><option value="unresolved">All open floor checks</option><option value="conflict">Conflicting floor counts</option><option value="mixed">Mixed storeys</option><option value="checked">Checked buildings</option><option value="adjusted">Adjusted entrances</option><option value="gaps">Entrances needing review</option><option value="unplaced">No matched entrance</option><option value="doors">All mapped entrances</option><option value="clip">Clipped outlines</option><option value="changed">Special cases</option><option value="all">All buildings</option></select></label>
 <label>Street or nearby road<select id="street"></select></label>
 <label>Search<input type="search" id="query" placeholder="Address or source ID"></label>
 </div>
@@ -52,13 +63,26 @@ footer{border-top:1px solid #ccd3cb;padding:12px 0;font-size:.85rem}
 <path id="observed" stroke="#196760" fill="none"/>
 <path id="raised" stroke="#a04320" stroke-dasharray="7 4" fill="#df8b372f"/>
 <g id="wings" fill="#123f3a" text-anchor="middle" font-size="15" font-weight="700"></g>
+<g id="pins"></g>
 <text fill="#466562" x="22" y="31">↑ N</text>
 <path id="scale" stroke="#466562" fill="none"/><text id="unit" x="22" y="374" font-size="13" fill="#466562"></text>
 </svg>
 <figcaption><span>Source geometry</span><span>Game outline</span></figcaption>
+<div id="markers" hidden>
+<span>Mapped entrance</span><span id="registered">Game position</span>
+<p id="note"></p>
+</div>
+<div id="block">
+<h3>Nearby buildings</h3>
+<svg viewBox="0 0 530 278" aria-label="Nearby source outlines, north up">
+<g id="neighbours" fill-rule="evenodd"></g>
+<g fill="#466562" font-size="14" pointer-events="none"><rect width="90" height="32" fill="#faf8f1"/><text id="distance" x="9" y="21"></text></g>
+</svg>
+<p id="hint" aria-live="polite"></p>
+</div>
 </figure>
 <section>
-<small id="source"></small><h2 id="address"></h2>
+<small id="source"></small> &nbsp; <a id="self">Link to building</a><h2 id="address"></h2>
 <p id="alert"></p>
 <dl id="facts"></dl>
 <div class="links"><span id="visits" class="links"></span><a id="cross" target="_blank" rel="noopener" hidden>Cross-check ↗</a><a id="reference" target="_blank" rel="noopener" hidden>Floor reference ↗</a><a id="original" target="_blank" rel="noopener">OpenStreetMap ↗</a><a id="yandex" target="_blank" rel="noopener noreferrer" title="Look for panoramas near this OpenStreetMap footprint">Yandex Maps ↗</a></div>
@@ -75,20 +99,87 @@ el('totals').textContent=records.length.toLocaleString()+' IDs · '+records.filt
 // search hint only, even when the source has an isolated house number.
 const sourceAddress=r=>[r.source_street,r.source_number].filter(Boolean).join(' ')
 const address=r=>(r.grouping==='nearest road'?'Near '+r.street:[r.street,r.number].filter(Boolean).join(' '))
+// Two English spellings share the same source street. Keep the original
+// address as evidence and make either spelling find the entire street.
+const roadName=s=>s.replace('Hrachya Qochar Street','Hrachya Kochar Street')
+const normal=s=>s.toLowerCase().replace(/\bqochar\b/g,'kochar').replace(/\s+street\b/g,'').trim()
 const counts=new Map()
-for(const r of records)counts.set(r.street,(counts.get(r.street)||0)+1)
+for(const r of records){
+  const road=roadName(r.street)
+  counts.set(road,(counts.get(road)||0)+1)
+  r.search=[address(r),sourceAddress(r),String(r.id)].map(normal)
+  const ring=r.sourceRings[0],xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1])
+  r.box=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]
+}
 el('street').add(new Option('All roads',''))
 for(const [road,n] of counts)el('street').add(new Option(road+' ('+n+')',road))
 let list=[],index=0
-function search(){
-  const mode=el('filter').value,street=el('street').value,term=el('query').value.trim().toLowerCase()
-  list=records.filter(r=>(!street||street===r.street)&&
-    [address(r),sourceAddress(r),String(r.id)].some(s=>s.toLowerCase().includes(term))&&
+function search(exact){
+  const mode=el('filter').value,street=el('street').value,term=normal(el('query').value)
+  list=typeof exact==='number'?records.filter(r=>r.id===exact):records.filter(r=>(!street||street===roadName(r.street))&&
+    r.search.some(s=>s.includes(term))&&
     (mode==='all'||(mode==='unresolved'&&(r.needs_floor_check||r.floor_conflict))||
       (mode==='conflict'&&r.floor_conflict)||(mode==='pending'&&r.needs_floor_check)||(mode==='mixed'&&r.floor_basis.endsWith('wings'))||
+      (mode==='gaps'&&r.openDoors?.length)||(mode==='adjusted'&&r.adjusted)||(mode==='unplaced'&&r.nodes&&!r.entrance_in_game)||(mode==='doors'&&r.nodes)||
       (mode==='checked'&&r.floor_basis.startsWith('checked '))||(mode==='clip'&&r.notes.includes('clipped'))||(mode==='changed'&&r.notes)))
   index=0
   show()
+}
+function shape(name,attrs){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',name)
+  for(const key in attrs)node.setAttribute(key,attrs[key])
+  return node
+}
+function neighbourhood(r){
+  const g=el('neighbours'),hint=el('hint')
+  const help='Selected building in green. Amber marks open floor checks. Choose another outline to open its record in a new tab.'
+  hint.textContent=help
+  g.replaceChildren()
+  const [l,t,u,b]=r.box,x=(l+u)/2,z=(t+b)/2
+  const w=Math.max(250,Math.ceil(Math.max((u-l)*1.45,(b-t)*2.7)/50)*50)
+  const k=530/w,h=139/k
+  el('distance').textContent='↑ N · '+w+' m'
+  const pt=([a,c])=>[(265+(a-x)*k).toFixed(1),(139+(c-z)*k).toFixed(1)]
+  const outline=(q,fill,stroke)=>shape('path',{d:q.sourceRings.map(ring=>'M'+ring.map(pt).join('L')+'Z').join(' '),fill,stroke})
+  for(const q of records){
+    const [left,top,right,bottom]=q.box
+    if(q===r||right<x-w/2||left>x+w/2||bottom<z-h||top>z+h)continue
+    const open=q.needs_floor_check||q.floor_conflict
+    const status=q.floor_conflict?'Conflicting counts':q.floors?q.floors+' floors':'Unverified'
+    const title=address(q)+' · '+q.id+' · '+status
+    const a=shape('a',{href:'#'+q.id,target:'_blank',rel:'noopener','aria-label':title})
+    a.append(outline(q,open?'#ebc281':'#d4ded1',open?'#996322':'#8eaa9a'))
+    a.onpointerenter=a.onfocus=()=>{hint.textContent=title}
+    a.onpointerleave=a.onblur=()=>{hint.textContent=help}
+    g.append(a)
+  }
+  g.append(outline(r,'#21746c','#113b35'))
+}
+function markers(r,project){
+  const layer=el('pins')
+  layer.replaceChildren()
+  el('markers').hidden=!r.nodes
+  if(!r.nodes)return
+  el('registered').hidden=!r.entrance_in_game
+  el('note').textContent=r.openDoors.length?
+    r.openDoors.length+' unmatched of '+r.nodes.length+'. '+[...new Set(r.openDoors)].join(' '):
+    r.adjusted?'Game positions follow the wall after road clearance.':
+    'Squares show the positions registered in the game.'
+  for(const [x,z,id,u,v] of r.nodes){
+    const [cx,cy]=project([x,z])
+    if(u!==''){
+      const [a,b]=project([u,v])
+      layer.append(shape('line',{x1:cx,y1:cy,x2:a,y2:b,stroke:'#a04320','stroke-width':2}))
+      layer.append(shape('rect',{x:a-4,y:b-4,width:8,height:8,fill:'#a04320',stroke:'white'}))
+    }else{
+      layer.append(shape('circle',{cx,cy,r:11,fill:'none',stroke:'#be5c0b','stroke-width':3}))
+    }
+    const dot=shape('circle',{cx,cy,r:7,fill:'#196760',stroke:'white','stroke-width':2})
+    const title=shape('title',{})
+    title.textContent='OpenStreetMap node '+id
+    dot.append(title)
+    layer.prepend(dot)
+  }
 }
 function draw(r){
   const xy=[...r.sourceRings,...r.drawn].flat(),xs=xy.map(p=>p[0]),zs=xy.map(p=>p[1])
@@ -96,6 +187,8 @@ function draw(r){
   const scale=Math.min(460/(right-left),314/(bottom-top))
   const project=([x,z])=>[(265+(x-(left+right)/2)*scale).toFixed(2),(200+(z-(top+bottom)/2)*scale).toFixed(2)]
   const d=rings=>rings.map(ring=>'M'+ring.map(project).join('L')+'Z').join(' ')
+  markers(r,project)
+  neighbourhood(r)
   const layer=el('wings')
   layer.replaceChildren()
   for(const [x,z,floors,id] of r.labels||[]){
@@ -130,13 +223,14 @@ function show(){
   if(!list.length)return
   const r=list[index]
   draw(r)
+  el('self').href='#'+r.id
   el('source').textContent=r.kind+' · '+r.id+' · '+r.area_m2+' m²'
   el('address').textContent=address(r)
   el('alert').textContent=[r.needs_floor_check?'Needs a verified floor count.':'',r.floor_conflict?'Compare the original count with the other records before accepting it.':'',r.notes].filter(Boolean).join(' ')
   const label=r.floor_conflict?'Original tag':r.floor_basis==='checked wings'?'Highest section':'Checked floors'
   const data=[[r.source_street?'Source address':'Source number',sourceAddress(r)],['Evidence',r.floor_conflict?'Conflicting records':r.floor_basis],
     [label,r.floors||'Unknown'],['Original map tag',r.source_floors&&r.source_floors!==r.floors?r.source_floors:''],['Municipal count',r.municipal_floors],['Parts',r.part_tags],
-    ['Rendered floors',r.visual_floors ? r.game_floors : ''],['Neighbourhood estimate',r.provisional_floors],
+    ['Rendered floors',r.visual_floors ? r.game_floors : ''],[r.singleUnit?'Single-unit estimate':'Neighbourhood estimate',r.provisional_floors],
     ['Façade notes',r.visual_sources],['Game height',r.rendered_m+' m'],['Outline retained',r.retained_pct+'%'],
     ['Pieces',r.pieces],['Address',r.address],['Entrance',r.entrance],['Roof',r.roof],['Façade',r.facade]]
   el('facts').replaceChildren()
@@ -176,6 +270,17 @@ function show(){
 for(const id of ['query','filter','street'])el(id).addEventListener('input',search)
 el('prev').onclick=()=>{if(index>0){index--;show()}}
 el('next').onclick=()=>{if(index+1<list.length){index++;show()}}
-search()
+function openBuilding(){
+  const key=location.hash.slice(1)
+  if(records.some(r=>String(r.id)===key)){
+    el('filter').value='all'
+    el('street').value=''
+    el('query').value=key
+    return search(Number(key))
+  }
+  search()
+}
+window.addEventListener('hashchange',openBuilding)
+openBuilding()
 </script>
 </html>

@@ -259,12 +259,14 @@ test('Aram Khachatryan 3 keeps its open question and only the tower rises above 
 
 test('Mapped home, staircase, office and garage entrances fit the exported wall and face clear ground',()=>{
   const plots=Object.entries(pilot.entries)
-  assert.equal(plots.length,28)
-  assert.equal(plots.flatMap(([,q])=>q).length,37)
-  assert.equal(plots.flatMap(([,q])=>q).filter(q=>q[2]===6).length,16)
+  assert.equal(plots.length,35)
+  assert.equal(plots.flatMap(([,q])=>q).length,47)
+  assert.equal(plots.flatMap(([,q])=>q).filter(q=>q[2]===6).length,17)
   for (const [key,entries] of plots) {
-    const [id]=key.split(',').map(Number)
-    const b=net.blocks.find(b=>b.id===id)
+    const [id,east,south]=key.split(',').map(Number)
+    const b=net.blocks.find(b=>b.id===id && Math.round((b.pts[0].x+6000)*10)===east &&
+      Math.round((b.pts[0].z-3000)*10)===south)
+    assert.ok(b,key)
     for (const [edge,cm,type] of entries) {
       const a=b.pts[edge]
       const q=b.profile.entrances.find(p=>p.edge===edge && p.type===type &&
@@ -318,11 +320,39 @@ test('Cut street corners keep one fitted entrance, clear of the adjacent buildin
   }
 })
 
+test('Both halves of Kievyan 1 retain their own main entrance after the road cut', () => {
+  const parts = net.blocks.filter(b => b.id === 117953300)
+  assert.equal(parts.length, 2)
+  for (const {profile} of parts) {
+    assert.equal(profile.entrances.length, 1)
+    const [entry] = profile.entrances
+    assert.equal(entry.type, 1)
+    assert.equal(entry.edge, profile.front)
+    assert.ok(!net.contact(entry.x + entry.nx, entry.z + entry.nz, .4, elevation(entry.x,entry.z)))
+  }
+})
+
 test('The Adonts entrance node lies inside the two-storey footprint at street level', () => {
   const b = net.blocks.find(b => b.id === 403402406)
   assert.ok(!b.profile.entrances?.length)
   const x = -5452.92, z = -187.57
   assert.ok(net.solid(x + 1, z, elevation(x, z)))
+})
+
+test('Fitted doors join the original survey in order on both sides of the building', () => {
+  for (const [id, expected] of [
+    [117953371, [[0,130],[0,1268],[0,2697]]],
+    [1296646242, [[1,175],[1,398]]],
+    [56995024, [[2,902],[2,2236],[2,4022],[2,5699],[2,7525],[2,9102]]],
+    [50005042, [[0,1801],[0,3460],[2,941],[2,2538],[5,552],[5,2318],[5,3882]]],
+    [82681422, [[2,614],[2,2722]]],
+    [151533290, [[5,767],[9,1831]]],
+    [119521901, [[0,1119],[3,905]]],
+  ]) {
+    const {profile,pts} = net.blocks.find(b => b.id === id)
+    assert.deepEqual(profile.entrances.map(({edge,x,z}) =>
+      [edge, Math.round(100 * Math.hypot(x - pts[edge].x, z - pts[edge].z))]), expected)
+  }
 })
 
 test('Setback surveys position existing portals and three separate Kochar staircases', () => {
@@ -391,4 +421,37 @@ test('Sose 2 keeps one designed stair door on its own grade without moving the w
   assert.equal(moved.doors[0].at(-1), entry.offset*.01)
   assert.deepEqual(old.doors[0].slice(1,-1), moved.doors[0].slice(1,-1))
   assert.deepEqual(old.sashes, moved.sashes)
+})
+
+test('Registered thresholds have a ground-level panel on the actual rendered frontage', async () => {
+  const {city} = await import('./typeBench.js')
+  const {houses, draw, elevation} = await city()
+  const plots = new Map(houses.map(row => {
+    const {id, pts:[a]} = row[0]
+    return [[id,Math.round((a.x+6000)*10),Math.round((a.z-3000)*10)].join(','),row]
+  }))
+  for (const [key,entries] of Object.entries(pilot.entries)) {
+    const [b,style] = plots.get(key)
+    // The stair at Sose 2 is checked above with its custom cliff front.
+    if (b.id === 117953326) continue
+    for (const [edge,cm] of entries) {
+      const a = b.pts[edge]
+      const {x,z,nx,nz} = b.profile.entrances.find(q =>
+        q.edge === edge && Math.round(Math.hypot(q.x-a.x,q.z-a.z)*100) === cm)
+      const y = elevation(x,z)
+      const {panels} = draw(b,style,[edge])
+      // A registered point alone cannot catch a shop, trim or a different
+      // façade generator suppressing the entire door at render time.
+      assert.ok(panels.some(({pts}) => {
+        const u = pts.reduce((sum,p) => sum+p[0]-x,0)/4
+        const v = pts.reduce((sum,p) => sum+p[2]-z,0)/4
+        const depth = nx*u+nz*v
+        if (depth <= 0 || depth > .5 || Math.abs(u*nz-v*nx) > .03) return false
+        const heights = pts.map(p => p[1]-y)
+        const along = pts.map(([a,,c]) => (a-x)*nz-(c-z)*nx)
+        const width = Math.max(...along)-Math.min(...along)
+        return width > .7 && width < 3.5 && Math.min(...heights) < .3 && Math.max(...heights) > 1.75
+      }), key+' edge '+edge+' at '+cm+' cm')
+    }
+  }
 })
