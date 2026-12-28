@@ -27,7 +27,8 @@ export function searchNames(typed, { places, streets, houses = new Map(), shops 
     const text = plain(name)
     if (text.startsWith(raw) || (short.length > 1 && key(text).startsWith(short))) return group
     if (raw.length < 2) return 0
-    if (text.includes(' ' + raw) || text.includes('-' + raw)) return group + 4
+    // Mount Aragats comes before every house of Aragats Street, a shop does not.
+    if (text.includes(' ' + raw) || text.includes('-' + raw)) return group < 3 ? 2 + group / 10 : group + 4
     return text.includes(raw) ? group + 8 : 0
   }
   for (const [list, group] of [[streets, 1], [places, 2], [shops, 4]])

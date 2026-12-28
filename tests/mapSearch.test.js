@@ -6,7 +6,7 @@ import { key } from '../src/address.js'
 
 const opera = { id: 1 }, cascade = { id: 2 }, cafe = { id: 3 }
 const house = (name, hy) => ({ name, hy })
-const homes = [house('Abovyan 1', 'Աբովյան 1'), house('Abovyan 10', 'Աբովյան 10'), house('Abovyan 2', 'Աբովյան 2'), house('Mashtots 5', 'Մաշտոց 5')]
+const homes = [house('Abovyan 1', 'Աբովյան 1'), house('Abovyan 10', 'Աբովյան 10'), house('Abovyan 2', 'Աբովյան 2'), house('Mashtots 5', 'Մաշտոց 5'), house('Aragats Street 1', 'Արագածի փողոց 1')]
 const offers = {
   places: [['Opera Theatre', opera], ['Օպերա', opera], ['The Cascade', cascade], ['Mount Aragats', 'Mount Aragats']],
   streets: [['Abovyan Street', { e: 1 }], ['Աբովյան փողոց', { e: 2 }], ['Mashtots Avenue', { e: 3 }]],
@@ -20,6 +20,7 @@ test('Typing on the map offers streets, places, houses and shops, the best first
   assert.deepEqual(searchNames('1 abovyan', offers).slice(0, 2), ['Abovyan 1', 'Abovyan 10'])
   assert.deepEqual(searchNames('casc', offers), ['The Cascade'])
   assert.deepEqual(searchNames('mount', offers), ['Mount Aragats'])
+  assert.deepEqual(searchNames('aragats', offers), ['Mount Aragats', 'Aragats Street 1'])
   assert.deepEqual(searchNames('', offers), [])
   assert.deepEqual(searchNames('zzz', offers), [])
 })
