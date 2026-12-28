@@ -86,6 +86,17 @@ async function inspect(page,{url, folder, phone}) {
     await pageToTest.waitForFunction(()=>window.test && !window.test.aragats.active && document.querySelector('#loading')?.hidden,null,{timeout:30000})
     await reach(false)
     await snapshot('mountain-return')
+    // From the north, entering Kentron at Abovyan 8 leaves Shahumyan
+    // fountains deferred. Samples for their reflections must wait too.
+    await pageToTest.goto(new URL('?start=komitas',url).href,{waitUntil:'domcontentloaded'})
+    await ready()
+    await pageToTest.evaluate(()=>window.test.centreTravel({x:-5997.863,z:3497.862,name:'Abovyan 8',visit:true,yaw:2.313,pitch:.16}))
+    await ready()
+    await snapshot('first-abovyan')
+    await key('g')
+    await reach(false)
+    await pageToTest.waitForTimeout(600)
+    await snapshot('first-fountains')
     return {results,errors:errors.slice(0,3),centre:requests.includes('/map/city/centre.json')}
   }catch(e){
     await pageToTest.screenshot({path:shot('problem')})
@@ -111,5 +122,6 @@ for (const phone of [false,true]) {
     || !r.failure.busy || !r.offline.busy || r.offline.p[2]!==r.square.p[2] || !r.loading.busy || r.loading.p[2]!==r.square.p[2]
     || r['return'].p[2]!==r.square.p[2] || r.rapid.p[2]!==r.adonts.p[2]
     || r.komitas.p[2]!==807 || Math.abs(r['saved-return'].p[2]+20.46)>.1
-    || r['mountain-return'].p[2]<3500)process.exitCode=1
+    || r['mountain-return'].p[2]<3500 || Math.abs(r['first-abovyan'].p[2]-3497.862)>.1
+    || r['first-fountains'].p[2]<3500)process.exitCode=1
 }
