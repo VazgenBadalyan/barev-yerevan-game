@@ -85,7 +85,7 @@ import { isakovStops } from './noragyughPlan.js'
 import { eastGardens } from './norkPlan.js'
 import noragyughTrees from './noragyughTrees.json' with { type: 'json' }
 import { metronomeId, upperSites, upperPlazas } from './upperPlan.js'
-import { court } from './matenadaranPlan.js'
+import { court, drawnCourt } from './matenadaranPlan.js'
 import { plots } from './baghramyanPlan.js'
 import { gallery } from './tashir.js'
 import { gardenPaving } from './gardens.js'
@@ -111,14 +111,18 @@ import { insidePolygon } from './streets.js'
 import deghatanTrees from './deghatanTrees.json' with { type: 'json' }
 import kondGardens from './kondGardens.json' with { type: 'json' }
 import { elevation, touchesKond, touchesNoragyugh, touchesNork } from './elevation.js'
+import { touchesBrink, drawnRise } from './saryanRise.js'
 import { shopBatches } from './storefronts.js'
 import { livingStreets } from './living/index.js'
+import { paintedWalls } from './murals.js'
 import { furnish, isTaken, livingDoors, livingTrees, pavedByHand, paveLiving, shopTaken } from './living/plan.js'
 import { yard, inCourt, neighbourCourt, hill, arcadeBlock, onSteps } from './sites.js'
 import { streetArt } from './streetArt.js'
 import { swanLake } from './swanLake.js'
 import { winterCity } from './winterCity.js'
 import { alley, approaches, forumLamps, lakeLawn, offAlley, parades, wingWalks } from './sightcentreReserve.js'
+import { letterBed, letterGround } from './alphabetWallPlan.js'
+import { gerdaGround } from './gerdaMemorialPlan.js'
 import { avenueCoords, northBuildings } from './northPlan.js'
 import { northernFacades } from './northBuildings.js'
 import { paveNorth, northCrossings, promenadeStreet } from './northStreet.js'
@@ -403,9 +407,9 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.translate(east + u, south + v)
       c.rotate(angle)
       // The ground before the Matenadaran is grey basalt like its walls.
-      c.fillStyle = u === 501.75 ? keys.basalt : '#c2b5a7'
+      c.fillStyle = angle === 0.768 ? keys.basalt : '#c2b5a7'
       c.fillRect(-width / 2, -1, width, depth)
-      c.fillStyle = u === 501.75 ? '#6f6d69' : '#938779'
+      c.fillStyle = angle === 0.768 ? '#6f6d69' : '#938779'
       for (const k of [-1, 1]) c.fillRect(k * (width / 2 - 1), 0, 0.36, depth)
       c.restore()
     }
@@ -501,6 +505,14 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
           c.stroke()
         }
       }
+    // The pavement before the wall of the Armenian letters.
+    c.fillStyle = keys.wave
+    c.fill(new Path2D(letterGround))
+    c.fillStyle = keys.yard
+    c.fill(new Path2D(letterBed))
+    // The slabs before the memorial for Gerda.
+    c.fillStyle = keys.basalt
+    c.fill(new Path2D(gerdaGround))
     // Where a path crosses a pavement it has the same stones.
     for (const key of designed ? [] : new Set(stones.map((q) => q.key))) {
       if (key === keys.lawn) continue
@@ -931,7 +943,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
   const byCourt =
     Math.abs(x + size / 2 - court.origin.x) < size / 2 + 46 &&
     Math.abs(z + size / 2 - court.origin.z) < size / 2 + 46
-  const cuts = courtBounds(x + size / 2, z + size / 2, size / 2)
+  const cuts = courtBounds(x + size / 2, z + size / 2, size / 2) || touchesBrink(x + size / 2, z + size / 2, size / 2)
     ? 96
     : inGorge(x + size / 2, z + size / 2, size / 2)
       ? 72
@@ -951,7 +963,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     for (let n = 0; n < pos.count; n++) {
       const u = x + size / 2 + pos.getX(n),
         v = z + size / 2 - pos.getY(n)
-      const h = elevation(u, v)
+      const h = drawnRise(u, v, drawnCourt(u, v, elevation))
       const local = hill.local(u, v)
       const underSteps = Math.abs(local.x) < 26.5 && local.z < 1 && local.z > -304
       pos.setZ(n, underSteps ? Math.min(h, Math.max(0, (-local.z - 50) * 0.231)) : h)
@@ -1883,6 +1895,7 @@ export async function centreWorld(pace) {
     roofs = roofCover()
   await pace(0.98)
   const updateLiving = await livingStreets()
+  const updateMurals = paintedWalls()
   const retail = shopBatches()
   const halos = streetHalos(scene)
   const updateFurniture = streetFurniture(scene)
@@ -1978,6 +1991,7 @@ export async function centreWorld(pace) {
   return (p, t) => {
     const began = performance.now()
     updateLiving(p, tiles)
+    updateMurals(p)
     underground(p, t)
     updatePlanters(p)
     updateDining(p, t)

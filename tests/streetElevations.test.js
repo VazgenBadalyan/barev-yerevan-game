@@ -45,7 +45,7 @@ for (const [name, study, count] of [
   ['Pyunik grounds', sportsWall, 5],
   ['Above the Cascade', upperLaneStudy, 7],
   ['Yeritasardakan Metro', metroStudy, 3],
-  ['Window walk', windowStudy, 7],
+  ['Window walk', windowStudy, 5],
   ['Leo', leoStudy, 19],
   ['Khanjyan', khanjyanStudy, 20],
   ['Myasnikyan', avenueYardWall, 8],

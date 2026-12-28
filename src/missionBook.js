@@ -49,6 +49,13 @@ export const encounters = [
     'Skip fast travel after the first stop.',
   ],
   [
+    'paws',
+    'Water for a friend',
+    'A street dog near you',
+    'The dogs of Yerevan know every fountain, but company is nicer. Find one of them, share some food and walk to the water together.',
+    'Never leave your friend behind on the way.',
+  ],
+  [
     'aragats',
     'While the khash is hot',
     'Mount Aragats',

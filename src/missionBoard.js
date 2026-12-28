@@ -8,7 +8,7 @@ const src = (id) => {
   return window.bundleFiles?.[path] || './' + path
 }
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
-export function missionBoard(panel, { scores, book, last, choose, close, trail, near }) {
+export function missionBoard(panel, { scores, book, last, choose, close, trail, quest, near }) {
   const count = Object.values(scores).reduce((a, b) => a + b, 0)
   const pending = trail.pending
   const start = near && !book.done.has('water') ? tapName(near) : 'Seven Springs'
@@ -23,7 +23,7 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
           const data = shortcut
             ? 'data-travel="Digit' + shortcut + '"'
             : 'data-invite="' + id + '"'
-          const status = id === 'water' ? (pending ? progress : start) : area
+          const status = id === 'water' ? (pending ? progress : start) : id === 'paws' && quest?.pending ? quest.progress : area
           return (
             '<button ' +
             data +
@@ -63,8 +63,7 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
   const options = find('.trailActions'), jump = find('[data-jump]'), leave = find('[data-leave]')
   jump.hidden = !trail.canJump(near)
   jump.onclick = () => choose('water', 'jump')
-  leave.textContent = trail.active ? 'Leave trail' : 'Start over'
-  leave.onclick = () => choose('water', trail.active ? 'leave' : 'restart')
+  leave.onclick = () => (current.dataset.job === 'paws' ? choose('paws', 'leave') : choose('water', trail.active ? 'leave' : 'restart'))
   let current
   function preview(btn) {
     if (current === btn) return
@@ -76,8 +75,12 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
     img.src = src(id)
     const water = id === 'water'
     const continuing = water && pending
-    options.hidden = !continuing
-    find('.scene span').textContent = water ? (continuing ? trail.target : start) : location
+    // The dog that waits for him.
+    const friend = id === 'paws' && quest?.pending
+    options.hidden = !continuing && !friend
+    jump.hidden = !continuing || !trail.canJump(near)
+    leave.textContent = friend ? 'Say goodbye' : trail.active ? 'Leave trail' : 'Start over'
+    find('.scene span').textContent = water ? (continuing ? trail.target : start) : friend ? quest.place : location
     find('.brief small').textContent = scores[id]
       ? 'BEST　' + stars(scores[id])
       : id === 'cake'
@@ -93,7 +96,7 @@ export function missionBoard(panel, { scores, book, last, choose, close, trail, 
       ? '<strong>' + stars(trail.stars) + '</strong> ' + (jump.hidden ? 'Follow the gold route.' : 'Fast travel costs one star.')
       : '<strong>★★★</strong> ' + target
     play.textContent =
-      (continuing ? (trail.active ? 'Continue' : 'Resume trail')
+      (friend || continuing ? (friend || trail.active ? 'Continue' : 'Resume trail')
         : water && near && !book.done.has('water') ? 'Start here'
           : scores[id] ? 'Replay' : 'Start mission') + '　→'
   }

@@ -100,7 +100,7 @@ export function beastSurface(table, { winter = { value: 0 }, night = { value: 0 
             }
             else if(kind==${stuff.claw}){ tone=vec3(.045,.038,.032); beastRough=.5; }
             else if(kind==${stuff.mouth}){ tone=vec3(.36,.105,.10); beastRough=.4; }
-            else if(kind==${stuff.inner}){ tone=mix(vec3(.30,.17,.135),beast0.rgb,.45); beastRough=.8; }
+            else if(kind==${stuff.inner}){ tone=mix(vec3(.245,.180,.158),beast0.rgb,.5); beastRough=.8; }
             else if(kind==${stuff.tag}){ tone=tagTone(); beastRough=.42; }
             else if(kind==${stuff.beak}){ tone=mix(beast3.rgb,vec3(.02),beastZone.x); beastRough=.42; }
             else if(kind==${stuff.leg}){ tone=beast6.rgb; beastRough=.6; }

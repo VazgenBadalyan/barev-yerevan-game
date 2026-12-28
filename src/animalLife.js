@@ -72,6 +72,7 @@ export class Creature {
     this.moodNow = 0
     this.lie = 0
     this.lid = 0 // 1: eyes shut
+    this.bliss = 0 // half shut, because somebody strokes it
     this.blink = Math.random() * 6
     this.extra = null // (numbers, time) => more movement on top, such as scratching
     this.awake = 1
@@ -236,7 +237,7 @@ export class Creature {
     this.extra?.(p, dt, this)
     const b = this.beast
     // The eyes fall shut in its sleep, open a little when somebody comes, and blink.
-    this.lid += ((sleepy && this.settled ? (this.gaze ? 0.5 : 1) : 0) - this.lid) * min(1, dt * 3)
+    this.lid += (max(sleepy && this.settled ? (this.gaze ? 0.5 : 1) : 0, this.bliss) - this.lid) * min(1, dt * 3)
     this.blink -= dt
     if (this.blink < -0.16) this.blink = 1.5 + Math.random() * 5
     b.lid = this.blink < 0 ? max(this.lid, sin((-this.blink / 0.16) * PI)) : this.lid

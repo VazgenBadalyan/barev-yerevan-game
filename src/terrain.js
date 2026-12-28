@@ -30,6 +30,7 @@ import { metroFloor } from './metroCourt.js'
 import { kondTread, onSimeonStair } from './kondSteps.js'
 import { gardenWalk } from './gardenPlan.js'
 import { approachHeight } from './civicPlan.js'
+import { courtFloor } from './matenadaranPlan.js'
 import { streetFloor } from './elevation.js'
 import { hill, onSteps, inCentre } from './sites.js'
 import { swanWalk } from './northPlan.js'
@@ -130,6 +131,7 @@ export function tyreSurface(x, z, wheel, y) {
         return
       }
       if (poolFloor(x, z) != null || bank21Floor(x, z, wheel) != null) return
+      if (courtFloor(x, z, wheel) != null) return
       if (forecourtFloor(x, z, wheel) != null) return
       if (saryanFloor(x, z, wheel) != null) return
       if (bakeryFloor(x, z, wheel) != null) return

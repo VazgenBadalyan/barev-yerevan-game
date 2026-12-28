@@ -7,6 +7,8 @@ let enabled = true,
   pace = 0,
   bird = 3
 export const audioOn = () => enabled
+// For the quiet sounds of animalCareSound.js.
+export const soundRoom = () => (ctx && enabled && !menuOpen ? { ctx, master, noise: noiseBuf } : null)
 export function toggleAudio() {
   enabled = !enabled
   if (master) master.gain.setTargetAtTime(enabled && !menuOpen ? 0.46 : 0, ctx.currentTime, 0.08)

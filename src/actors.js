@@ -512,9 +512,9 @@ export function population() {
   }
   // Opposite Pushkin, leave one entire lane for the player to climb.
   for (const [i, x, z, to, name, line] of [
-    [5, 1.26, -8.3, 6.29, 'Mariam', 'Բարև՜։ Everyone’s meeting on Saryan tonight.'],
-    [4, 2.46, 5.6, -10.6, 'Arsen', 'You made it! Come up, the whole street is out.'],
-    [3, -4.22, 4.43, 4.43, 'Anahit', 'The old shortcut? Right up there. You still remember!'],
+    [5, 1.26, -17.4, 5.7, 'Mariam', 'Բարև՜։ Everyone’s meeting on Saryan tonight.'],
+    [4, 2.9, 5.2, -17.9, 'Arsen', 'You made it! Come up, the whole street is out.'],
+    [3, -4.1, 5.5, 5.5, 'Anahit', 'The old shortcut? Right up there. You still remember!'],
   ]) {
     const a = saryanStair.world(x, z),
       b = saryanStair.world(x, to)

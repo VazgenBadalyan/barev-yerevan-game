@@ -1,5 +1,5 @@
 import { isMissing } from '../src/missingHouses.js'
-import { court, stairs, datum, museumName, streetLevel } from '../src/matenadaranPlan.js'
+import { court, datum, flights, landing, lanes, museumName, streetLevel } from '../src/matenadaranPlan.js'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
@@ -126,27 +126,46 @@ test('each Shahumyan School tread supports walking and vehicle contact at the vi
   }
 })
 
-test('both Matenadaran side flights climb onto the same terrace and the final flight reaches the carved doors', () => {
+test('both Matenadaran lanes climb round their hairpins onto one terrace, and two flights reach the carved door', () => {
   const y = elevation(court.origin.x, court.origin.z)
   assert.ok(Math.abs(y - datum) < 0.00001)
-  for (const [u, , start, base, top, n, step] of stairs) {
-    const foot = court.world(u, start + n * step + 0.01)
-    let last = ground(foot.x, foot.z)
-    assert.ok(Math.abs(last - base - y) < 0.0001)
-    for (let k = n - 1; k >= 0; k--) {
-      const p = court.world(u, start + (k + 0.5) * step)
-      const h = ground(p.x, p.z),
+  const free = (u, v, name) => {
+    const p = court.world(u, v),
+      h = ground(p.x, p.z)
+    assert.ok(!net.solid(p.x, p.z, h) && !net.contact(p.x, p.z, 0.4, h), name + ' ' + [u, v])
+    return h - y
+  }
+  const [from, to] = lanes.centre
+  for (const k of [-1, 1]) {
+    // From the court over the lower lane, round the bend and back along the upper lane.
+    const bend = lanes.end + 1.9
+    const way = [[9, 24], [9.4, 21.2], [10.5, 19], [from, 17.7], [from + 4, 17.5], [bend - 1, 17.6], [bend + 1.5, 16.2], [bend + 1.5, 14.2], [bend - 1, 12.7], [from, 12.6], [5, 12.6], [2.6, 11.6], [0, 8]]
+    let last = free(k * way[0][0], way[0][1], 'court')
+    assert.ok(Math.abs(last - streetLevel) < 0.001)
+    for (let i = 1; i < way.length; i++) {
+      const [a, b] = [way[i - 1], way[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.15)
+      for (let j = 1; j <= n; j++) {
+        const h = free(k * (a[0] + ((b[0] - a[0]) * j) / n), a[1] + ((b[1] - a[1]) * j) / n, 'lane')
+        assert.ok(h > last - 0.08 && h - last < 0.2, 'no step on the lane ' + [i, j, h, last])
+        last = h
+      }
+    }
+    assert.ok(Math.abs(last - landing) < 0.001)
+  }
+  assert.ok(to > from)
+  let last = landing
+  for (const { foot, tread, count, base, top } of [flights.main, flights.upper])
+    for (let k = 0; k < count; k++) {
+      const h = free(0, foot - (k + 0.5) * tread, 'step'),
+        p = court.world(0, foot - (k + 0.5) * tread),
         wheel = {}
       assert.ok(h > last && h - last < 0.2)
-      assert.ok(Math.abs(h - (y + top - (k * (top - base)) / n)) < 0.0001)
-      assert.ok(!net.solid(p.x, p.z, h) && !net.contact(p.x, p.z, 0.52, h))
+      assert.ok(Math.abs(h - landing - base - ((k + 1) * (top - base)) / count) < 0.0001)
       tyreSurface(p.x, p.z, wheel)
-      assert.ok(Math.abs(wheel.floor - h - 0.008) < 0.001)
+      assert.ok(Math.abs(wheel.floor - h - y - 0.008) < 0.001)
       last = h
     }
-    if (u) clear(court.world(u, 11), court.world(0, 11), 'upper landing')
-  }
-  const plinth = court.world(0, 16)
+  const plinth = court.world(0, 15.3)
   assert.ok(net.solid(plinth.x, plinth.z, y + streetLevel))
   const statue = court.world(0, 20)
   assert.equal(museumName(statue.x, statue.z), 'Mashtots & Koryun')

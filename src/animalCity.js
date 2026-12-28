@@ -14,6 +14,8 @@ import { kinds } from './birdPostures.js'
 import { Beast } from './animalHerd.js'
 import { animals } from './animalFacts.js'
 import { stones } from './animalStones.js'
+import { gerdaWater } from './gerdaMemorialPlan.js'
+import { bowing } from './animalBowl.js'
 
 const { sin, cos, hypot, min, max, PI, random, ceil, abs, sqrt } = Math
 const wake = 125,
@@ -61,8 +63,10 @@ export function animalCity(city, plan) {
   const world = {
     player,
     winter: false,
+    time: 0, // seconds in this city, for what an animal remembers
     night: 0,
     away: false, // nobody is in the street: a visit indoors, a film
+    tending: null, // the one he strokes or feeds; the other dogs only watch
     ground: city.ground,
     // Room for paws: pavement, square or lawn, no wall, no car, never the carriageway or a pool.
     open(x, z, r = 0.28) {
@@ -70,6 +74,13 @@ export function animalCity(city, plan) {
       if (kerbField(streets, x, z, field).d < 0.25 + r * 0.5) return false
       const y = city.ground(x, z)
       return Number.isFinite(y) && !inPond(x, z) && !stones.at(x, z, r) && !city.blocked(x, z, r, y) && !(city.deck(x, z, r) > y + 0.15)
+    },
+    // On a street, or so near its kerb that a car would touch it.
+    road: (x, z) => kerbField(streets, x, z, field).d < 0.35,
+    // Like open, but also in the middle of a street: for the way across.
+    bare(x, z, r = 0.2) {
+      const y = city.ground(x, z)
+      return streets.contains(x, z) && Number.isFinite(y) && !inBasin(x, z) && !stones.at(x, z, r) && !city.blocked(x, z, r, y) && !(city.deck(x, z, r) > y + 0.15)
     },
     clear(x0, z0, x1, z1, but = 0, r = 0.24) {
       const l = hypot(x1 - x0, z1 - z0), n = ceil((l - but) / 0.4)
@@ -150,9 +161,18 @@ export function animalCity(city, plan) {
     // Where this animal can drink nearby: { x, z, yaw } to stand there, y the height of the
     // water, and stone when the water is up on a rim it can only reach on its hind legs.
     tap(me, reach) {
-      const q = city.taps(me.x, me.z, reach)
+      const q = (me.facts.wings ? null : gerdaWater(me.x, me.z, reach, city.ground)) ?? city.taps(me.x, me.z, reach)
       if (!q) return null
       const here = Math.atan2(me.x - q.x, me.z - q.z)
+      // A bowl made for them: the mouth comes to the water behind the rim, cats use it too.
+      if (q.bowl) {
+        const bow = (me.bow ??= bowing(me, q.water)), d = bow.ahead + Math.min(0.16, max(0.11, 0.43 - bow.ahead))
+        for (const turn of [0, 0.5, -0.5, 1, -1, 1.7, -1.7, 2.4, -2.4]) {
+          const a = here + turn, x = q.x + sin(a) * d, z = q.z + cos(a) * d
+          if (world.open(x, z, 0.14) && world.clear(me.x, me.z, x, z, 0.1, 0.16)) return { x, z, yaw: a + PI, y: q.ground + q.water, stone: null, bow }
+        }
+        return null
+      }
       // A dog gets its paws up to twice its height, where the stone is not too wide. Into a
       // low basin it just bows.
       const low = q.rim < me.high * 1.05
@@ -194,7 +214,7 @@ export function animalCity(city, plan) {
         }
         awake.set(q, it)
         it.beast.show(true)
-      } else if (a && d > sleep) {
+      } else if (a && d > sleep && !q.kept) {
         a.beast.show(false)
         awake.delete(q)
       }
@@ -223,6 +243,7 @@ export function animalCity(city, plan) {
       world.winter = !!winter.value
       world.night = evening.value
       world.away = away
+      world.time += dt
       look()
       city.others.length = 0
       for (const a of awake.values()) {
@@ -239,7 +260,7 @@ export function animalCity(city, plan) {
     // Nobody steps on a dog: how far somebody of this width has to move aside, or nothing.
     aside(x, z, y, r = 0.24) {
       for (const a of awake.values()) {
-        if (abs(a.x - x) > 1.6 || abs(a.z - z) > 1.6 || a.speed > 0.5 || a.perch != null || a.high < 0.24 || y > a.y + a.high) continue
+        if (abs(a.x - x) > 1.6 || abs(a.z - z) > 1.6 || a.speed > 0.5 || a.perch != null || a.care || a.high < 0.24 || y > a.y + a.high) continue
         const u = sin(a.yaw), w = cos(a.yaw), t = max(-0.6 * a.high, min(0.75 * a.high, (x - a.x) * u + (z - a.z) * w))
         const dx = x - a.x - u * t, dz = z - a.z - w * t, d = hypot(dx, dz), room = r + a.high * 0.3
         if (d >= room || d < 1e-4) continue

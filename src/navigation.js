@@ -1,3 +1,5 @@
+import { streetArt } from './muralGuide.js'
+import { letterVisit } from './matenadaranVisits.js'
 import { english, say } from './words.js'
 import { taps } from './invitations.js'
 import { arabkirArea, arabkirNote } from './sites.js'
@@ -379,6 +381,8 @@ export function navigation() {
     ...kogh,
     ...railTour,
     ...westTour,
+    ...streetArt,
+    letterVisit,
   ]
   let addresses, nearYards
   let destination = null,
@@ -550,7 +554,7 @@ export function navigation() {
    <input list="roads" id="street" placeholder="Street, address or place…" aria-label="Find a street or place"><datalist id="roads"></datalist>
    <button id="less" aria-label="Zoom out">−</button><button id="more" aria-label="Zoom in">+</button></div>
    <div class="mapSurface"><canvas id="atlas" width="1680" height="822" aria-label="Select a road for a route"></canvas><span id="districtNote" hidden></span></div>
-   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
+   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="streetArt">Street art</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
    <div class="actions"><button class="primary" id="go">Set route</button><button id="visit" hidden>Visit on foot</button><button id="jump">Drive here</button><button id="clear">Clear route</button><button id="story">Story &amp; activities</button><button id="back">Resume</button></div>
    <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a id="data" download="kentron.json">Map data</a> · <a id="riverData" href="#" download="gorgeGrade.json">River</a> · <a id="squareData" href="#" download="aznavourSurvey.json">Square</a> · <a id="yardData" href="#" download="noragyughEdges.json">Yards</a> · <a id="ridgeData" href="#" download="norkWalls.json">Nork</a> · <a id="pressData" href="#" download="southernWalls.json">South</a> · ODbL 1.0 · Some shop names: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a></footer></article>`
     const get = (id) => panel.querySelector('#' + id)
@@ -633,6 +637,8 @@ export function navigation() {
       ...kogh,
       ...railTour,
       ...westTour,
+      ...streetArt,
+      letterVisit,
       ...nearYards,
     ])
       for (const name of [d.name, d.hy, ...(d.aliases || [])]) if (name) localNames.set(name, d)
@@ -872,6 +878,7 @@ export function navigation() {
               kond.includes(pos) ||
               saryan.includes(pos) ||
               tashirEntrances.includes(pos) ||
+              streetArt.includes(pos) ||
               ringWalk.includes(pos) ||
               charents.includes(pos) ||
               hanra.includes(pos) ||
@@ -989,6 +996,7 @@ export function navigation() {
       railTour,
       westTour,
       tashir: tashirEntrances,
+      streetArt,
       parks: streets.gardens,
       wishes: cardStops(p),
     }
@@ -1030,6 +1038,7 @@ export function navigation() {
           railTour,
           westTour,
           tashirEntrances,
+          streetArt,
           streets.gardens,
         ].find((list) => list.includes(q)) || pins
       )
@@ -1069,6 +1078,7 @@ export function navigation() {
             list === gorge ||
             list === moskovyan ||
             list === tashirEntrances ||
+            list === streetArt ||
             list === saryan ||
             list === khorenatsi ||
             list === vernissage ||
@@ -1133,6 +1143,7 @@ export function navigation() {
       ['cathedral', 100, 1616, 0.641],
       ['gorge', -1294, 1050, 0.736],
       ['tumanyan', 98, 195],
+      ['streetArt', -560, 330, 0.5],
     ]) {
       get(id).onclick = () => {
         x = east + centreX

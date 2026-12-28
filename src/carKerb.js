@@ -10,6 +10,7 @@ import { raisedRoad } from './gorgePlan.js'
 import { chance, lookOf, pickCar, zoneAt } from './carMix.js'
 import { bodies } from './carBodies.js'
 import { bayLook } from './cyberWatch.js'
+import { beforeSteps } from './saryanStairPlan.js'
 
 export const pitch = 6 // metres of kerb for one car, like the red frames
 const { min, max, abs, hypot, floor, round } = Math
@@ -180,6 +181,7 @@ export function kerbPlan(net, garage = []) {
         if (chance(seed, 1) > busy) continue
         const x = edge.a.x + edge.nx * s - edge.nz * d,
           z = edge.a.z + edge.nz * s + edge.nx * d
+        if (beforeSteps(x, z)) continue
         if (crossings.some((q) => abs((q.x - x) * edge.nx + (q.z - z) * edge.nz) < 8.2 && hypot(q.x - x, q.z - z) < f.w / 2 + 11)) continue
         if (halts.some((q) => q.dir === dir && within(s, dir > 0 ? q.along : length - q.along, dir))) continue
         if (garage.some((c) => abs(c.x - x) < 7 && abs(c.z - z) < 7 && hypot(c.x - x, c.z - z) < 6.4)) continue

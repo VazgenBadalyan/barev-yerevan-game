@@ -5,6 +5,7 @@ import { Creature, turnTo } from './animalLife.js'
 import { postures } from './animalPostures.js'
 import { at, clamp, ease } from './animalPose.js'
 import { reaching, stepping } from './animalDrink.js'
+import { closer, sipping } from './animalBowl.js'
 import { skeletonOf } from './animalHerd.js'
 
 const { sin, cos, atan2, hypot, min, PI, abs, random } = Math
@@ -32,6 +33,10 @@ export class Dog extends Creature {
     this.bored = some(4, 20) // until it cares about the player again
     this.close = 0
     this.pace = 0.82 + 0.35 * this.high
+  }
+  // Has he given it food not long ago? See animalCare.js.
+  get known() {
+    return this.plan.known > this.world.time
   }
   // The first moment: it has been here for a long time already.
   settle() {
@@ -170,6 +175,7 @@ export class Dog extends Creature {
   }
   // Somebody pushes against it. For a while it does not care, then it makes room.
   touched() {
+    if (this.lead) return
     this.pushed = (this.pushed ?? 0) + 1
     if (this.pushed < 45 || this.doing === 'flee' || !this.settled) return
     this.pushed = 0
@@ -177,10 +183,10 @@ export class Dog extends Creature {
   }
   // The player and what the dog thinks of him.
   meet(dt) {
-    const w = this.world, p = w.player, d = hypot(p.x - this.x, p.z - this.z), quick = p.speed
+    const w = this.world, temper = this.known ? 'friendly' : this.temper, p = w.player, d = hypot(p.x - this.x, p.z - this.z), quick = p.speed
     this.away = d
     if (this.bored > 0) this.bored -= dt
-    if (w.away) return
+    if (w.away || w.tending) return
     // Cars and runners that come straight at it.
     const coming = p.vx * (this.x - p.x) + p.vz * (this.z - p.z) > 0.55 * d * quick
     if (coming && d < (p.driving ? 3 + quick * 0.7 : 1.1 + quick * 0.28) && quick > (p.driving ? 1.2 : 3.4)) return this.startle(p.x, p.z, p.driving ? 5 : 3, p.driving ? 3.6 : 2.2)
@@ -208,11 +214,11 @@ export class Dog extends Creature {
     if (d < 7 && (this.doing === 'rest' || this.doing === 'watch' || this.doing === 'sniff') && this.bored < 8) {
       this.watching = true
       this.gaze = eyes
-      this.ears = this.temper === 'shy' ? -0.4 : 0.7
-      this.wag = this.temper === 'friendly' && d < 4.5 ? 0.75 : this.temper === 'calm' && d < 2.5 ? 0.35 : 0
+      this.ears = temper === 'shy' ? -0.4 : 0.7
+      this.wag = temper === 'friendly' && d < 4.5 ? 0.75 : temper === 'calm' && d < 2.5 ? 0.35 : 0
       if (this.name === 'rest' && d < 5 && this.settled) this.take('lie')
-      if (this.temper === 'shy' && d < 1.7) return this.startle(p.x, p.z, 3.5, 1.5)
-      if (this.temper !== 'shy' && this.close > (this.temper === 'friendly' ? 1.6 : 4.5) && d < 5 && quick < 1 && this.bored <= 0 && w.clear(this.x, this.z, p.x, p.z, 1)) {
+      if (temper === 'shy' && d < 1.7) return this.startle(p.x, p.z, 3.5, 1.5)
+      if (temper !== 'shy' && this.close > (temper === 'friendly' ? 1.6 : 4.5) && d < 5 && quick < 1 && this.bored <= 0 && w.clear(this.x, this.z, p.x, p.z, 1)) {
         this.doing = 'greet'
         this.extra = null
         this.time = some(9, 17)
@@ -284,7 +290,8 @@ export class Dog extends Creature {
     this.home = { x: this.x, z: this.z }
     this.decide()
   }
-  update(dt) {
+  // One moment of its own life.
+  live(dt) {
     this.meet(dt)
     if (this.drank > 0) this.drank -= dt
     else this.drank = 0
@@ -307,14 +314,18 @@ export class Dog extends Creature {
         }
       }
     }
+  }
+  update(dt) {
+    // Under his hand, on the way with him (animalQuest.js), or its own life.
+    this.care ? this.care(dt) : this.lead ? this.lead(dt) : this.live(dt)
     // Somebody in the way: wait a moment, then another idea.
     if (this.goal && this.speed > 0.1) {
       this.feel = (this.feel ?? 0) - dt
       if (this.feel < 0) {
         this.feel = 0.22
         const l = min(0.45 + this.high * 0.6 + this.speed * 0.25, this.left), x = this.x + sin(this.yaw) * l, z = this.z + cos(this.yaw) * l
-        if (this.world.somebody(x, z, 0.42, this)) this.speed *= 0.35
-        else if (!this.world.open(x, z, 0.16)) {
+        if (!this.care && this.world.somebody(x, z, 0.42, this)) this.speed *= 0.35
+        else if (!this.bold && !this.world.open(x, z, 0.16)) {
           this.stop()
           this.speed *= 0.3
           if (this.doing === 'walk') this.then = null
@@ -329,7 +340,7 @@ export class Dog extends Creature {
     return reaching(skeletonOf(this.body), this.size, { edge: d - q.edge(a), water: d, rim: q.ground + q.rim - this.y, high: q.ground + min(q.water, q.rim + 0.13) - this.y })
   }
   drinking(dt) {
-    if (this.facing != null || !this.water) return
+    if (!closer(this, this.water, dt) || this.facing != null || !this.water) return
     const up = this.own && (this.name === 'rise' || this.name === 'over'), busy = up || this.name === 'drink'
     if (!busy && this.time > 1) {
       this.own = this.water.stone ? this.upTo(this.water.stone) : null
@@ -350,12 +361,12 @@ export class Dog extends Creature {
       } else {
         this.take('drink')
         const wet = this.water.y - this.y
-        this.extra = (p, _, me) => lapping(p, wet, me)
+        this.extra = this.water.bow ? sipping(this.water.bow) : (p, _, me) => lapping(p, wet, me)
       }
     }
     this.lap = (this.lap ?? 0) + dt * 17
     if (this.time < 1 && busy && this.settled) {
-      if (!up) this.extra = null
+      if (!up && !this.water.bow) this.extra = null
       this.take('stand')
     }
     if ((this.time -= dt) < 0 && this.name === 'stand' && this.settled) {

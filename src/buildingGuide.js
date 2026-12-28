@@ -26,6 +26,9 @@ import { centreShops, centreSites } from './centrePlan.js'
 import { hillLookouts } from './paronyanPlan.js'
 import { westShops } from './kondPlan.js'
 import { church } from './cathedralPlan.js'
+import { gerdaCard, gerdaSite } from './gerdaMemorialPlan.js'
+import { muralCards } from './muralGuide.js'
+import { matenadaranCards } from './matenadaranVisits.js'
 import { ground } from './terrain.js'
 
 const front = (q) => frame(q.x - 6000, q.z + 3000, q.angle)
@@ -250,6 +253,9 @@ const entries = [
     'Թումանյան 21',
     'Look for the planters along the terrace. Enter and follow the aisle through the dining room to find Armen and his khinkali.',
   ],
+  [gerdaSite.world(0, 0), 1.45, gerdaCard.name, gerdaCard.hy, gerdaCard.story, gerdaCard.more],
+  ...muralCards,
+  ...matenadaranCards,
   [
     sarian.world(-3.49, 1),
     5.5,
@@ -344,7 +350,7 @@ export function buildingGuide(camera, streets, open) {
   const root = document.getElementById('buildingGuide')
   const view = new Vector3(),
     dir = new Vector3()
-  const places = entries.map(([p, h, name, hy, story]) => {
+  const places = entries.map(([p, h, name, hy, story, more]) => {
     const pin = document.createElement('button')
     pin.textContent = 'i'
     pin.title = name + ' · N for the central marker'
@@ -357,6 +363,7 @@ export function buildingGuide(camera, streets, open) {
       name,
       hy,
       story,
+      more,
       range: h >= 8 ? 124 : h >= 5 ? 66 : 36,
     }
     pin.onclick = () => open(entry)

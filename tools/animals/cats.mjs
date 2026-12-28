@@ -440,7 +440,7 @@ function cat(own) {
   for (const side of [1, -1])
     [[0.0130, -0.0125, 0.35, 0.10], [0.0140, -0.0150, 0.15, -0.02], [0.0130, -0.0170, 0.30, -0.16], [0.0145, -0.0135, -0.10, 0.04], [0.0142, -0.0165, -0.05, -0.12]].forEach(([x, y, ahead, up], i) => {
       const from = onFace(x, y, -0.0005), dir = norm([1, up, ahead - 0.35]), long = (0.033 + 0.0045 * ((i * 3) % 4)) * hs, points = [], faces = []
-      for (const [t, half] of [[0, 0.00020], [0.5, 0.00016], [1, 0]]) for (const s of [-1, 1]) {
+      for (const [t, half] of [[0, 0.00042], [0.5, 0.00034], [1, 0]]) for (const s of [-1, 1]) {
         const p = add(add(from, dir, long * t), [0, -0.007 * hs, -0.004 * hs], t * t)
         points.push([[p[0] * side, p[1] + s * half * hs, p[2]], [0.3 * side, 0.7, 0.6], {}])
       }

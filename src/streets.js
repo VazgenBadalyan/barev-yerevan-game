@@ -94,7 +94,7 @@ import { shadeId, eave, shadeColumns, shopRow, dentist, shopWalls, clinicWalls, 
 import { gateStop, office, officeWalls, serviceWalls } from './moskovyanGardens.js'
 import { service, serviceId, serviceStop, serviceFloor, lintel } from './moskovyanCourts.js'
 import { washId, washFootprint, soffit } from './saryanWash.js'
-import { saryanHeights, saryanWalk, saryanWalls, museumFootprint, museumId } from './saryanPlan.js'
+import { saryanHeights, saryanWalk, saryanWalls, museumFootprint, museumId, oldDrive, yardGround } from './saryanPlan.js'
 import { bakeryStop, terraceStop, terraceWall, cafeFurniture } from './moskovyanLane.js'
 import { yardObstacles } from './sayatYards.js'
 import { pushkinGate, pushkinWalls, pushkinHeights, zoravorId } from './pushkinPlan.js'
@@ -165,7 +165,7 @@ import { writersCourt, writersId, writersStop, writersWalls } from './writersCou
 import { courtView } from './abovyanCourt.js'
 import { administration, adminHeight, hallHeight, upperAdministration } from './medicalPlan.js'
 import { metronomeId, upperHeights, abovyanStops } from './upperPlan.js'
-import { court, courtWalls } from './matenadaranPlan.js'
+import { court, courtWalls, frontHall } from './matenadaranPlan.js'
 import { mashtotsStops, mashtotsHeights } from './mashtotsPlan.js'
 import {
   plots,
@@ -181,6 +181,8 @@ import { gardenWalk, pond, aragast, bridges } from './gardenPlan.js'
 import { civicPins, mosquePassage } from './civicPlan.js'
 import { houseProfile } from './address.js'
 import { elevation } from './elevation.js'
+import { kiosk, solids as letterWalls, letterSite } from './alphabetWallPlan.js'
+import { gerdaSite, gerdaStop, gerdaWalls } from './gerdaMemorialPlan.js'
 import {
   frame,
   arabkirArea,
@@ -286,7 +288,7 @@ export const mashtots = mashtotsStops(east, south, pins)
 export const boulevard = [...pins.filter((q) => avenueIds.has(q.id)), ...housePins(east, south)].sort(
   (a, b) => b.x - a.x + 0.62 * (b.z - a.z),
 )
-pins.push(arnoStop)
+pins.push(arnoStop, gerdaStop)
 for (const pin of pins) {
   if (pin.name === 'Lavash') Object.assign(pin, { hy: 'Լավաշ', walk: [lavashDoor] })
   if (pin.name === 'Mother Armenia') Object.assign(pin, { hy: 'Մայր Հայաստան', walk: [motherView] })
@@ -361,7 +363,9 @@ export function makeNetwork(data) {
   const travel = { A: 1, B: 1.09, C: 1.22, D: 1.34, E: 1.57 }
   for (const [index, [n, w, one, coords]] of data.roads.entries()) {
     const [en, hy] = data.names[n],
-      pts = expand(coords).map(vertex)
+      line = expand(coords)
+    if (oldDrive(line)) continue
+    const pts = line.map(vertex)
     const street = { type: 'road', en, hy, pts, w, one, marking: layout(w, one, data.markings?.[index]) }
     street.cost = arabkirArea(pts[0]) ? (travel[data.roadClass?.[index]] ?? 1) : 1
     // Underground parking aisles at Freedom Square belong below the promenade.
@@ -425,6 +429,7 @@ export function makeNetwork(data) {
       pts = rings[0]
     addTo(features, size, pts, 3, { type: 'surface', kind, pts, rings })
   }
+  addTo(features, size, yardGround[0], 3, { type: 'surface', kind: 'asphalt', pts: yardGround[0], rings: yardGround })
   const hallPools = []
   let lovers = [],
     poplavok = [],
@@ -719,7 +724,8 @@ export function makeNetwork(data) {
     // passage left open, follow below.
     if (houseAt.has(id) || doubled.has(id)) continue
     if (id === chalet.id) building.h = chalet.h
-    if (id === chalet.id || id === sail) building.custom = true
+    if (id === kiosk.id) building.h = kiosk.h
+    if (id === chalet.id || id === sail || id === kiosk.id) building.custom = true
     // Keep the footprint and address. The stadium's stands get their own
     // collisions, while the library and shopping gallery are underground.
     if (id === 15806889 || id === 18474969 || id === stadiumId || id === libraryId || id === metronomeId)
@@ -785,6 +791,7 @@ export function makeNetwork(data) {
       }
       for (const roof of plan.soffits) suspend(roof, plan.top, { ceiling: plan.ceiling })
     }
+    if (frontHall(id, pts, plan)) continue
     if (building.courts) {
       const top = Math.max(...pts.map((p) => elevation(p.x, p.z))) + building.h
       for (const { pts: ring } of building.courts) {
@@ -958,6 +965,8 @@ export function makeNetwork(data) {
   registerSite(toumanian, gardenBanks)
   registerSite(office, officeWalls)
   registerSite(service, serviceWalls)
+  registerSite(letterSite, letterWalls(elevation))
+  registerSite(gerdaSite, gerdaWalls(elevation(gerdaSite.origin.x, gerdaSite.origin.z)))
   registerSite(shopRow, shopWalls)
   registerSite(dentist, clinicWalls)
   registerSite(fruitStand, fruitWalls)

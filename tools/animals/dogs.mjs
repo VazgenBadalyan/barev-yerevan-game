@@ -204,7 +204,7 @@ const sheetFaces = (rows, columns, from = 0, turn = false) => {
 }
 // The seen part of an eyeball: a cap that knows how far each point is from the pupil, and
 // how high it is, for the lid.
-function eyeCap(eye, side, level) {
+export function eyeCap(eye, side, level) {
   const at = [eye.at[0] * side, eye.at[1], eye.at[2]], look = [eye.look[0] * side, eye.look[1], eye.look[2]]
   const a = flat([0, 1, 0], look), b = cross(look, a), seg = [16, 10, 6][level], rings = [[0.3, 0.42, 0.75, 1, 1.35], [0.45, 1, 1.35], [1.2]][level]
   const points = [{ p: add(at, look, eye.r), n: look, held: [['head', 1]], zone: [0, 0.5, 0, 0] }], faces = []
@@ -221,7 +221,7 @@ function eyeCap(eye, side, level) {
 }
 // The dark rim of the lids: an almond opening over the ball, thicker above, with a point
 // towards the nose.
-function lids(eye, side, level) {
+export function lids(eye, side, level) {
   const r = eye.r, seg = [18, 10][level], at = [eye.at[0] * side, eye.at[1], eye.at[2]], look = [eye.look[0] * side, eye.look[1], eye.look[2]]
   const up0 = flat([0, 1, 0], look), out0 = cross(look, up0), out = out0[0] * side > 0 ? out0 : out0.map((v) => -v), t = eye.slant ?? 0.2
   const along = unit(add(out, up0, t)), up = flat(up0, along)
@@ -342,7 +342,7 @@ function tag(s, e, level) {
   return made(points.map((q) => ({ ...q, p: [-q.p[0], q.p[1], q.p[2]], n: [-q.n[0], q.n[1], q.n[2]] })), faces.map(([a, b2, c]) => [a, c, b2]), level, stuff.tag)
 }
 // Claws and teeth: small bent cones.
-function cones(list, level, what, seg = 5) {
+export function cones(list, level, what, seg = 5) {
   const points = [], faces = []
   for (const { at, way, long, wide, joint, side = 1 } of list) {
     const from = points.length, a = flat([0.3, 1, 0.2], way), b = cross(way, a), m = (q) => [q[0] * side, q[1], q[2]], held = [[joint, 1]]
@@ -676,7 +676,7 @@ const chinRows = [
 ]
 // size = back of the skull to the nose. stop = where the muzzle begins (share of the size). The
 // others say how much higher or wider than the first head: skull, cheeks, muzzle, lips, chin, step.
-function headOf({ size, at, lean, stop = 0.505, skullHigh = 1, skullWide = 1, cheek = 1, muzzleHigh = 1, muzzleWide = 1, tip = 1, lip = 1, chin = 1, brow = 1, eye = {}, nose = {} }) {
+export function headOf({ size, at, lean, stop = 0.505, skullHigh = 1, skullWide = 1, cheek = 1, muzzleHigh = 1, muzzleWide = 1, tip = 1, lip = 1, chin = 1, brow = 1, eye = {}, nose = {} }) {
   const k = size / 0.228, along = between([0, 0.505, 1], [0, stop, 1]), U = (u) => along(u / 0.228) * size
   const isSkull = (u) => 1 - step(0.095, 0.135, u), front = (u) => lerp(1, tip, step(0.14, 0.215, u))
   const row = ([u, up, down, half, square, wide]) => {

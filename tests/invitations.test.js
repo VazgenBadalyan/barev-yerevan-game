@@ -22,7 +22,7 @@ import { tableStory } from '../src/tableStories.js'
 import { breakfast } from '../src/charentsPlan.js'
 const map = makeNetwork(data)
 test('All invitations are distinct and the meal locations are reachable from free roam', () => {
-  assert.equal(new Set(invitations.map((q) => q.id)).size, 4)
+  assert.equal(new Set(invitations.map((q) => q.id)).size, 5)
   for (const q of invitations) {
     if (!q.spot) continue
     const { x, z } = q.spot,

@@ -37,7 +37,7 @@ export async function pack({ rows, index }) {
     index: code(new Uint16Array(list), 2, 'TRIANGLES', list.length),
   }
 }
-const kinds = { POSITION: [5122, 'VEC3', false], NORMAL: [5120, 'VEC3', true], _FLOW: [5120, 'VEC3', true], _JOINT: [5121, 'VEC4', false], _WEIGHT: [5121, 'VEC4', true], _ZONE: [5121, 'VEC4', true], _MARK: [5121, 'VEC4', true] }
+const kinds = { POSITION: [5122, 'VEC3', false], NORMAL: [5120, 'VEC3', true], _FLOW: [5120, 'VEC3', true], _JOINT: [5121, 'VEC4', false], _WEIGHT: [5121, 'VEC4', true], _ZONE: [5121, 'VEC4', true], _MARK: [5121, 'VEC4', true], COLOR_0: [5121, 'VEC4', true] }
 
 export function file(meshes) {
   const need = ['EXT_meshopt_compression', 'KHR_mesh_quantization']

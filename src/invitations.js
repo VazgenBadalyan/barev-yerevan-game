@@ -91,6 +91,7 @@ export const invitations = [
     title: 'Pulpulak trail',
     hint: 'Drink from three different fountains. Start at Seven Springs.',
   },
+  { id: 'paws', title: 'Water for a friend', hint: 'Feed a street dog and walk to the nearest pulpulak together.' },
 ]
 export function invitationAt(p) {
   return invitations.find((q) => {

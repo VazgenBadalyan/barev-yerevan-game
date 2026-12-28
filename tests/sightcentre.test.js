@@ -11,7 +11,7 @@ import { reserve } from '../src/civicPlan.js'
 import { inGarden, onBank, onLakeStone, sightReserve } from '../src/sightcentreReserve.js'
 import {
   avenueFloor, avenuePieces, bowl, carpet, cinemaFloor, forecourt, kinds, laneRings, lakeFloor, lawns,
-  matenadaranFloor, philharmonicCourt, squareFloor, terrace, zebras,
+  philharmonicCourt, squareFloor, terrace, zebras,
 } from '../src/sightcentrePlan.js'
 import { castNames, isStone, knead } from '../src/sightcentreFigures.js'
 import { clippedRows } from '../src/sightcentrePlan.js'
@@ -55,7 +55,6 @@ test('The stone floors of the centre face upwards and stay light', () => {
   sound('Northern Avenue', avenueFloor(crossings), 240)
   sound('Tamanyan', forecourt(), 40)
   sound('Khachaturian', philharmonicCourt(), 300)
-  sound('Matenadaran', matenadaranFloor(-6.32), 160)
   sound('Moscow cinema', cinemaFloor(), 40)
   sound('Swan Lake', lakeFloor(map.lake, lakeCentre), 1600)
 })
@@ -121,7 +120,7 @@ test('No grass, posts and planted trees on the stone courts, the city around kee
 })
 
 test('Every figure is one closed casting of a sane size and weight', { timeout: 120000 }, () => {
-  assert.equal(castNames.length, 14)
+  assert.equal(castNames.length, 17)
   for (const name of castNames) {
     const { position, normal, light, index } = knead(name, false)
     const count = position.length / 3
@@ -142,7 +141,7 @@ test('Every figure is one closed casting of a sane size and weight', { timeout: 
     assert.ok(tall > 1 && tall < 2.4, `${name} is ${tall.toFixed(2)} m tall`)
   }
   // The group before the Matenadaran and Saryan are cut from stone, the others are bronze.
-  for (const name of ['mashtots', 'koryun', 'scholar0', 'eagle', 'saryan']) assert.ok(isStone(name))
+  for (const name of ['mashtots', 'koryun', 'eagle', 'roslin', 'tatevatsi', 'shirakatsi', 'khorenatsi', 'gosh', 'frik', 'saryan']) assert.ok(isStone(name))
   for (const name of ['tumanyan', 'spendiaryan', 'khachaturian', 'saroyan', 'abovyan', 'bastien']) assert.ok(!isStone(name))
 })
 

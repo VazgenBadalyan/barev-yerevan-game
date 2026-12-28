@@ -3,6 +3,7 @@
 import { Creature } from './animalLife.js'
 import { postures } from './catPostures.js'
 import { at, clamp } from './animalPose.js'
+import { closer, sipping } from './animalBowl.js'
 
 const { sin, cos, atan2, hypot, min, PI, random } = Math
 const some = (a, b) => a + (b - a) * random()
@@ -28,6 +29,9 @@ export class Cat extends Creature {
     this.doing = 'rest'
     this.close = 0
     this.bored = some(3, 15)
+  }
+  get known() {
+    return this.plan.known > this.world.time
   }
   settle() {
     const w = this.world
@@ -83,6 +87,8 @@ export class Cat extends Creature {
       this.drank = 120
       this.then = () => {
         this.facing = tap.yaw
+        this.water = tap
+        this.sip = tap.bow ? sipping(tap.bow) : lapping
         this.doing = 'drinking'
         this.time = some(6, 12)
       }
@@ -148,8 +154,8 @@ export class Cat extends Creature {
     this.away = d
     if (this.bored > 0) this.bored -= dt
     if (this.world.away || this.doing === 'flee' || this.doing === 'leap') return
-    const scare = this.temper === 'tame' ? 0.6 : 1.5, quick = p.speed
-    if (d < scare + quick * (p.driving ? 0.5 : 0.45) && (quick > 0.6 || (this.temper !== 'tame' && d < 1.1))) return this.startle(p.x, p.z)
+    const tame = this.temper === 'tame' || this.known, scare = tame ? 0.6 : 1.5, quick = p.speed
+    if (d < scare + quick * (p.driving ? 0.5 : 0.45) && (quick > (tame ? 2.2 : 0.6) || (!tame && d < 1.1))) return this.startle(p.x, p.z)
     const dog = this.world.dogNear(this.x, this.z, 3.2)
     if (dog && this.doing !== 'drinking') return this.startle(dog.x, dog.z, 8)
     if (d < 7 && !p.driving && this.name !== 'curl' && this.name !== 'side') {
@@ -157,7 +163,7 @@ export class Cat extends Creature {
       this.gaze = { x: p.x, y: p.y + 1.6, z: p.z }
       this.ears = 0.6
       this.close += dt
-      if (this.temper === 'tame' && d < 4.5 && quick < 0.6 && this.close > 3 && this.bored <= 0 && this.world.clear(this.x, this.z, p.x, p.z, 0.8)) {
+      if (tame && d < 4.5 && quick < 0.6 && this.close > 3 && this.bored <= 0 && this.world.clear(this.x, this.z, p.x, p.z, 0.8)) {
         // Tail up, once around the legs, and gone again.
         this.bored = some(50, 120)
         this.doing = 'walk'
@@ -177,8 +183,29 @@ export class Cat extends Creature {
       this.close = 0
     }
   }
-  update(dt) {
-    if (this.leap) return this.jump(dt)
+  // It has had enough: some steps away, and it washes as if nothing had been.
+  leave(x, z) {
+    const w = this.world, away = atan2(this.x - x, this.z - z)
+    this.bored = 60
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8])
+      for (const d of [3, 1.8]) {
+        const q = { x: this.x + sin(away + turn) * d, z: this.z + cos(away + turn) * d }
+        if (!w.open(q.x, q.z, 0.2) || !w.clear(this.x, this.z, q.x, q.z)) continue
+        this.doing = 'walk'
+        this.ears = -0.3
+        this.time = 20
+        this.then = () => {
+          this.doing = 'wash'
+          this.take('sit')
+          this.time = some(8, 14)
+          this.wash = this.ears = 0
+          this.extra = washing
+        }
+        return this.go(q.x, q.z, 0.75)
+      }
+    this.decide()
+  }
+  live(dt) {
     this.meet(dt)
     if (this.drank > 0) this.drank -= dt
     else this.drank = 0
@@ -188,14 +215,18 @@ export class Cat extends Creature {
       this.then = null
       then ? then() : this.decide()
     } else if (this.doing === 'drinking') {
-      if (this.facing == null && this.name !== 'drink' && this.time > 1) this.take('drink')
+      if (closer(this, this.water, dt) && this.facing == null && this.name !== 'drink' && this.time > 1) this.take('drink')
       this.lap = (this.lap ?? 0) + dt * 22
-      this.extra = lapping
+      this.extra = this.sip ?? lapping
       if (this.time < 0) this.decide()
     } else if (this.time < 0 && this.settled) {
       this.stop()
       this.decide()
     }
+  }
+  update(dt) {
+    if (this.leap) return this.jump(dt)
+    this.care ? this.care(dt) : this.live(dt)
     if (this.goal && this.speed > 0.1) {
       this.feel = (this.feel ?? 0) - dt
       if (this.feel < 0) {
