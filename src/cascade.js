@@ -156,8 +156,8 @@ export function flowers(x, y, z, w, d, petal = 0xe52437, thick = 1) {
   }
 }
 export function lamp(x, y, z, sign = 1) {
-  shade(x, y, z, 1.4, 1.25)
   beginProp()
+  shade(x, y, z, 1.4, 1.25)
   cyl(mat.dark, x, y + 0.12, z, 0.23, 0.24)
   cyl(mat.dark, x, y + 0.6, z, 0.126, 1.15)
   cyl(mat.dark, x, y + 2.36, z, 0.066, 4.7)
@@ -173,8 +173,8 @@ export function lamp(x, y, z, sign = 1) {
   endProp(x, z, 0.25, 0.25, y, 4, 'lamp')
 }
 export function bench(x, y, z, sign) {
-  shade(x, y, z, 1.75, 3.1)
   beginProp()
+  shade(x, y, z, 1.75, 3.1)
   for (const i of [-1, 1]) {
     box(mat.dark, x, y + 0.25, z + i * 0.85, 0.51, 0.43, 0.12)
     box(mat.dark, x + sign * 0.25, y + 0.61, z + i * 0.85, 0.07, 0.85, 0.09, null, 0, 0, -0.1 * sign)

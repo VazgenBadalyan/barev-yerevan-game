@@ -44,16 +44,16 @@ export function smallNumbers(geometry) {
 
 // Once the graphics chip has a wall, nobody reads its numbers again. Keeping them
 // would hold every wall twice. The page starts anew if the chip ever loses them,
-// see lostPicture.js. "changing" is a list of the shape that still gets new numbers.
+// see lostPicture.js. "changing" are lists of the shape that still get new numbers.
 function letGo() {
   this.array = new this.array.constructor(0)
 }
-export function handOver(geometry, changing) {
+export function handOver(geometry, ...changing) {
   // Whoever asks for these later would find nothing to measure.
   geometry.boundingBox ?? geometry.computeBoundingBox()
   geometry.boundingSphere ?? geometry.computeBoundingSphere()
   for (const q of [geometry.index, ...Object.values(geometry.attributes)]) {
-    if (q === changing) continue
+    if (changing.includes(q)) continue
     const kept = q?.data ?? q
     kept?.onUpload(letGo)
   }

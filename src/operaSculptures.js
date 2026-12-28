@@ -1,4 +1,4 @@
-import { mat, scene, box, orb, cyl, mesh, solid, paint, std, decal, shade, tree, warmUp, phone, TAU, label } from './engine.js'
+import { mat, scene, box, orb, cyl, mesh, solid, paint, std, decal, shade, tree, warmUp, phone, TAU, label, beginProp, endThing } from './engine.js'
 import { monuments } from './museumPlan.js'
 import { figure, granite, plinth } from './sightcentreMonuments.js'
 import { lawnGreen } from './cascadeGarden.js'
@@ -16,6 +16,7 @@ function bench(x, z, turn = 0) {
     const [a, b] = at(u, v)
     box(color, a, y, b, w, h, d, null, lean, turn)
   }
+  beginProp()
   for (const s of pair) {
     put(metal, s * 0.84, 0.304, 0, 0.09, 0.608, 0.5)
     put(metal, s * 0.84, 0.72, -0.23, 0.08, 0.688, 0.1)
@@ -25,6 +26,7 @@ function bench(x, z, turn = 0) {
     if (i < 3) put(0x794829, 0, 0.746 + 0.14 * i, -0.2, 2.26, 0.108, 0.05)
   }
   shade(x, 0.045, z, 2.6, 0.94, turn)
+  endThing(x, z, 2.26, 0.56, 0, 1.08, 'bench', turn)
 }
 // Forecourt on the Moskovyan side of the Cascade. Keep the north-south
 // promenade and the city plan accessible from both crossings.

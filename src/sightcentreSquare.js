@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { flat, mat, paint, phone, PI, scene, shade, std, TAU } from './engine.js'
+import { flat, mat, paint, phone, PI, scene, shade, std, TAU, beginProp, endThing } from './engine.js'
 import { leafPicture } from './foliage.js'
 import { cells, columns, rows } from './leafPaint.js'
 import { cityPoint, plazaPoint, angle } from './republicPlan.js'
@@ -121,13 +121,17 @@ export function lamp(x, z, turn = 0) {
     })
   }
   const p = cityPoint(x, z), m = new T.Matrix4().makeRotationY(-angle - turn).setPosition(p.x, 0, p.z)
+  beginProp()
+  shade(p.x, 0.008, p.z, 1.35, 1.35)
+  const post = endThing(p.x, p.z, 0.36, 0.36, 0, 5.7, 'lamp', -angle - turn)
   for (const all of lanterns) {
+    // Each lantern is one instance of its own, see flush() in engine.js.
+    post.parts.push({ mesh: all, i: all.count, matrix: m, glow: all.material === mat.bulb })
     all.setMatrixAt(all.count++, m)
     // Measured again with the next picture, so that nobody pays for them elsewhere.
     all.boundingSphere = null
   }
-  shade(p.x, 0.008, p.z, 1.35, 1.35)
-  lampAt(p.x, p.z)
+  post.light = lampAt(p.x, p.z)
 }
 
 // Petunias in rows. Two leaning ribbons a row carry a painted picture of the

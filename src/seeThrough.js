@@ -2,9 +2,13 @@ import { hairOf } from './peopleHair.js'
 
 // Somebody between the camera and the player would hide the player. They used to be
 // gone at once, and whoever one walked up to on the steps of the Cascade as well. Now
-// one sees through them, and only somebody the camera stands in is not drawn.
+// whoever passes stays whole, half a person walking by looks like a ghost. Only through
+// somebody who stays in the way one sees, and somebody the camera stands in is not drawn.
 export const through = 0.34 // this much is left of somebody in front of the player
-const inside = 0.36, clear = 0.72 // metres from the camera to the middle of a body
+export const patience = 2.5 // seconds that somebody may hide the player
+// Metres from the camera to the middle of a body. Whoever comes closer than the first goes
+// from the picture at once, dots would cover half of it, and is back at the second.
+const inside = 0.55, clear = 0.7
 const tall = 1.86
 
 // How far beside the line from the player to the camera a body stands, in metres.
@@ -19,9 +23,10 @@ function beside(body, p, eye) {
 }
 const between = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)))
 // How much of a body is to be seen, from 0 to 1. Without a player nobody is in the way.
-export function toBeSeen(body, player, eye) {
+// now: how much of it is there already.
+export function toBeSeen(body, player, eye, now = 1) {
   const up = eye.y - body.y
-  const left = up > -0.2 && up < tall + 0.2 ? between(Math.hypot(body.x - eye.x, body.z - eye.z), inside, clear) : 1
+  const left = up > -0.2 && up < tall + 0.2 && Math.hypot(body.x - eye.x, body.z - eye.z) < (now < 0.5 ? clear : inside) ? 0 : 1
   return player ? Math.min(left, through + (1 - through) * between(beside(body, player, eye), 0.34, 0.5)) : left
 }
 
@@ -53,7 +58,7 @@ export function seeThrough(ask) {
   function about(group) {
     let it = known.get(group)
     if (it) return it
-    it = { left: 1, value: { value: 1 }, looks: new Map(), changed: [], ready: false }
+    it = { left: 1, stays: 0, quick: false, value: { value: 1 }, looks: new Map(), changed: [], ready: false }
     known.set(group, it)
     const things = []
     group.traverse((o) => {
@@ -84,18 +89,24 @@ export function seeThrough(ask) {
     }
   }
   return {
+    // How much of somebody is there now.
+    left: (group) => known.get(group)?.left ?? 1,
     // Somebody comes near.
     expect: (group) => void about(group),
     // Asked for every picture. The answer is whether they are drawn at all.
     show(group, target, dt) {
       const before = known.get(group)
+      if (target >= 1 && before) before.stays = 0
       if (target >= 1 && (!before || before.left === 1)) return true
       const it = about(group)
+      // Less than that is asked for when the camera is inside of them.
+      if (target >= through && target < 1 && (it.stays += dt) < patience) target = 1
       if (!it.ready) {
         it.left = 1
         return target > 0.3
       }
-      it.left += (target - it.left) * (1 - Math.exp(-11 * dt))
+      it.quick = target < through / 2 || (it.quick && it.left < 1)
+      it.left += (target - it.left) * (1 - Math.exp((it.quick ? -34 : -11) * dt))
       if (Math.abs(target - it.left) < 0.01) it.left = target
       it.value.value = it.left
       dress(group, it, it.left < 1)

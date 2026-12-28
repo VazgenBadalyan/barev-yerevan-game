@@ -1208,6 +1208,19 @@ export function makeNetwork(data, room = roadRoom) {
   const itself = (q, x, z) => q.post && Math.hypot(q.post.x - x, q.post.z - z) < 0.3
   // moving: the player, a car or something thrown. Only they meet the stalls of the
   // winter fair and may walk on the ice. Whoever plants trees sees the city as it is.
+  // Walls that belong to a thing a car can knock over, see breaking.js. They go when it
+  // falls. A trunk stops a car itself, see posts.js. Whoever plans asks without moving.
+  const fallen = ({ site }, r) => site?.of && (site.of.down || (r > 0.63 && site.of.kind === 'tree'))
+  // The thing q takes along what lies within half a width and half a depth around it.
+  function claim(q, w, d) {
+    const c = Math.cos(q.angle ?? 0), s = Math.sin(q.angle ?? 0), found = new Map()
+    const within = (p) => {
+      const x = p.x - q.x, z = p.z - q.z
+      return Math.abs(x * c - z * s) <= w && Math.abs(x * s + z * c) <= d
+    }
+    for (const { a, b, site } of query(walls, q.x, q.z, 24)) if (site) found.set(site, found.get(site) !== false && within(a) && within(b))
+    for (const [site, all] of found) if (all) site.of = q
+  }
   function contact(x, z, r, y = 0, moving = false, own = false) {
     const fir = treeContact(x, z, r, y) || (moving && winterContact(x, z, r, y))
     if (fir) return fir
@@ -1219,6 +1232,7 @@ export function makeNetwork(data, room = roadRoom) {
     for (let k = 0; k < near.length; k++) {
       const edge = near[k]
       if (own && itself(edge, x, z)) continue
+      if (moving && fallen(edge, r)) continue
       if (edge.site?.deck && y < edge.h - 3.5) continue
       if (beneath(edge.site, x, z, y)) continue
       if ((edge.site?.carsOnly && r < 0.63) || (edge.site?.ledge && y > edge.h - 0.37)) continue
@@ -1249,6 +1263,7 @@ export function makeNetwork(data, room = roadRoom) {
     return query(buildings, x, z, 32).some(
       (b) =>
         !(own && itself(b, x, z)) &&
+        !(moving && b.site?.of?.down) &&
         (!b.site ||
           (!beneath(b.site, x, z, y) &&
             (!b.site.deck || y > b.h - 3.5) &&
@@ -1387,6 +1402,7 @@ export function makeNetwork(data, room = roadRoom) {
     solid,
     nearest,
     contact,
+    claim,
     rayDistance,
     route,
     signals: junctions(signals, (x, z) => query(roads, x, z, 64), marked),

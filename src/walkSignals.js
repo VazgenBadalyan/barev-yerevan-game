@@ -3,6 +3,7 @@ import { elevation } from './elevation.js'
 import { paint } from './engine.js'
 import { crossingsOf, faceValues } from './walkPlan.js'
 import { streets } from './streets.js'
+import { drawn } from './breaking.js'
 
 // A light on each side of the crossing, on the far pavement, facing the people
 // who are about to walk. Seconds on top, the red figure, the green figure.
@@ -17,17 +18,18 @@ function post(c, k) {
 
 export const walkPosts = (owns) => crossingsOf(streets).flatMap((c) => c.posts.filter((q) => q && owns(q.x, q.z)))
 
-// Poles and housings join the street furniture of their tile.
+// Poles and housings join the street furniture of their tile. Each pole is one thing that a
+// car can knock over (breaking.js).
 export function signalPosts(lamps, owns) {
   for (const c of crossingsOf(streets)) for (let k = 0; k < 2; k++) {
     if (!c.posts[k]) continue
     const { x, z, fx, fz } = post(c, k), yaw = Math.atan2(fx, fz)
     if (!owns(x, z)) continue
-    lamps.push([x, 1.62, z, 0.09, 3.24, 0.09, yaw, 0x3a3f40], [x, 0.16, z, 0.19, 0.32, 0.19, yaw, 0x34393a])
-    const level = elevation(x, z)
+    const level = elevation(x, z), pole = Object.assign(c.posts[k], { kind: 'walkPost', y: level, parts: [] })
+    lamps.push([x, 1.62, z, 0.09, 3.24, 0.09, yaw, 0x3a3f40, 0, pole], [x, 0.16, z, 0.19, 0.32, 0.19, yaw, 0x34393a, 0, pole])
     function box(out, y, w, h, d) {
       const px = x + fx * out, pz = z + fz * out
-      lamps.push([px, level + y - elevation(px, pz), pz, w, h, d, yaw, dark])
+      lamps.push([px, level + y - elevation(px, pz), pz, w, h, d, yaw, dark, 0, pole])
     }
     box(0.13, 2.72, side + 0.05, side * 3 + 0.06, 0.15)
     // Small hoods over the lenses.
@@ -149,11 +151,11 @@ const fragmentShader = `
   }`
 
 export function walkSignals(scene) {
-  let mesh, all, lastX = Infinity, lastZ = Infinity
+  let mesh, all, lastX = Infinity, lastZ = Infinity, fallen = 0
   const clock = { value: 0 }
   function build() {
     all = []
-    for (const c of crossingsOf(streets)) for (let k = 0; k < 2; k++) if (c.posts[k]) all.push([c, post(c, k)])
+    for (const c of crossingsOf(streets)) for (let k = 0; k < 2; k++) if (c.posts[k]) all.push([c, post(c, k), c.posts[k]])
     const geometry = new T.PlaneGeometry(side, side * 3)
     geometry.setAttribute('phase', new T.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(T.DynamicDrawUsage))
     const uniforms = T.UniformsUtils.clone(T.UniformsLib.fog)
@@ -173,11 +175,12 @@ export function walkSignals(scene) {
     }
     if (!mesh) build()
     clock.value = streets.signals.time % 240
-    if (Math.hypot(p.x - lastX, p.z - lastZ) < 8) return
+    if (Math.hypot(p.x - lastX, p.z - lastZ) < 8 && fallen === drawn.signals) return
+    fallen = drawn.signals
     lastX = p.x
     lastZ = p.z
     let n = 0
-    const near = all.filter(([, q]) => Math.abs(q.x - p.x) < reach && Math.abs(q.z - p.z) < reach)
+    const near = all.filter(([, q, pole]) => !pole.down && Math.abs(q.x - p.x) < reach && Math.abs(q.z - p.z) < reach)
       .sort(([, a], [, b]) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
     for (const [c, { x, z, fx, fz }] of near.slice(0, most)) {
       t.position.set(x + fx * 0.207, elevation(x, z) + 2.72, z + fz * 0.207)

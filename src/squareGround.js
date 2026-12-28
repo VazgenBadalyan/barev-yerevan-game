@@ -1,6 +1,6 @@
 import { inShahumyan } from './shahumyanPlan.js'
 import { centre, angle, cityPoint } from './republicPlan.js'
-import { box, cyl, PI, shade, tree, orb } from './engine.js'
+import { box, cyl, PI, shade, tree, orb, beginProp, endThing, planted } from './engine.js'
 import { streets } from './streets.js'
 import { keys } from './groundCover.js'
 import { kinds as plants } from './treeShapes.js'
@@ -120,6 +120,7 @@ function bench(x, z, ry) {
   function seat(m, y, d, w, h, l, v = 0) {
     box(m, p.x + Math.sin(a) * d, y, p.z + Math.cos(a) * d, w, h, l, null, v, a)
   }
+  beginProp()
   for (let i = 0; i < 5; i++) seat(i % 2 ? 0x935539 : 0xb87a4b, 0.48, -0.22 + i * 0.105, 2.24, 0.065, 0.094)
   for (let i = 0; i < 3; i++) seat(0x985c38, 0.65 + i * 0.123, -0.24 - i * 0.02, 2.24, 0.103, 0.05, -0.18)
   for (const k of [-1, 1]) {
@@ -131,10 +132,12 @@ function bench(x, z, ry) {
     shade(X, 0.009, Z, 0.36, 0.78, a)
   }
   shade(p.x, 0.007, p.z, 2.75, 1.18, a)
+  endThing(p.x, p.z, 2.24, 0.56, 0, 0.97, 'bench', a)
 }
 // A box of oak boards with a clipped bush.
 function planter(x, z) {
   const p = cityPoint(x, z)
+  beginProp()
   shade(p.x, 0.007, p.z, 1.64, 1.64)
   box(0x4a3626, p.x, 0.36, p.z, 0.66, 0.6, 0.66, null, 0, -angle)
   for (let i = 0; i < 4; i++) {
@@ -143,7 +146,10 @@ function planter(x, z) {
       box(k % 2 ? 0x8a6440 : 0x9c734a, p.x + Math.sin(a) * 0.35 + Math.cos(a) * k * 0.148, 0.38, p.z + Math.cos(a) * 0.35 - Math.sin(a) * k * 0.148, 0.136, 0.7, 0.04, null, 0, a)
   }
   box(0x3a2c22, p.x, 0.69, p.z, 0.64, 0.05, 0.64, null, 0, -angle)
+  const pot = endThing(p.x, p.z, 0.74, 0.74, 0, 0.73, 'tub', -angle)
   tree(p.x, 0.66, p.z, 1.15, plants.bush, x, false)
+  // The bush goes where the box goes.
+  pot.bush = planted.at(-1)
 }
 function signals(x, z, a) {
   const p = cityPoint(x, z)

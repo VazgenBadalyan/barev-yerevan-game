@@ -6,6 +6,7 @@ import { paint } from './engine.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
 import { allShapes, shelterGlass, cells, sheet } from './streetFurnitureShapes.js'
+import { drawn, poseOf, touched } from './breaking.js'
 
 // How far each thing is drawn, in metres. Lamps change to a plain shape first.
 const lamps = new Set(['avenue', 'double', 'trolley', 'single', 'classic', 'crown', 'globe', 'disc', 'wood', 'concrete'])
@@ -57,7 +58,23 @@ export function streetFurniture(scene) {
     one = new T.Vector3(1, 1, 1),
     color = new T.Color()
   let used = 0,
-    last = { x: Infinity, z: Infinity, mark: 0, smooth: null }
+    last = { x: Infinity, z: Infinity, mark: 0, smooth: null, broken: 0 }
+  // Light that has gone out: a negative colour tells the material, see solidMaterial().
+  // For a moment after the hit it flickers.
+  function shade(t, n) {
+    color.setHex(t.tint ?? 0xffffff)
+    if (t.down && lamps.has(t.kind) && (t.down.time > 0.5 || Math.random() < 0.55)) color.multiplyScalar(-1)
+    batch.setColorAt(n, color)
+  }
+  function moved() {
+    for (const t of touched) {
+      if (t.at === undefined || t.at < 0) continue
+      if (t.down || t.bent) poseOf(t, m.elements)
+      else m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.angle, t.roll ?? 0)), one)
+      batch.setMatrixAt(t.at, m)
+      if (lamps.has(t.kind)) shade(t, t.at)
+    }
+  }
   function fill(eye, tiles, smooth) {
     const near = smooth ? 0.62 : 1,
       plain = plainFrom * near
@@ -65,19 +82,26 @@ export function streetFurniture(scene) {
       glass = 0,
       w = 0
     const { position, bold } = wires.geometry.attributes
-    for (const slot of tiles.values()) {
-      for (const t of slot.things ?? []) {
-        const d = Math.hypot(t.x - eye.x, t.z - eye.z)
-        if (n === most || d > reachOf(t.kind) * near) continue
+    const put = (t) => {
+      // Where to find it again when a car knocks it over, see moved().
+      t.at = -1
+      const d = Math.hypot(t.x - eye.x, t.z - eye.z)
+      if (n === most || d > reachOf(t.kind) * near || t.down?.gone) return
+      if (t.down || t.bent) poseOf(t, m.elements)
+      else {
         p.set(t.x, t.y, t.z)
         m.compose(p, q.setFromEuler(e.set(0, t.angle, t.roll ?? 0)), one)
-        batch.setGeometryIdAt(n, ids.get(lamps.has(t.kind) && d > plain ? t.kind + ' far' : t.kind))
-        batch.setMatrixAt(n, m)
-        batch.setColorAt(n, color.setHex(t.tint ?? 0xffffff))
-        if (n >= used) batch.setVisibleAt(n, true)
-        n++
-        if (t.kind === 'shelter' && glass < 24) panes.setMatrixAt(glass++, m)
       }
+      batch.setGeometryIdAt(n, ids.get(lamps.has(t.kind) && d > plain ? t.kind + ' far' : t.kind))
+      batch.setMatrixAt(n, m)
+      shade(t, n)
+      if (n >= used) batch.setVisibleAt(n, true)
+      t.at = n++
+      if (t.kind === 'shelter' && glass < 24) panes.setMatrixAt(glass++, m)
+    }
+    for (const slot of tiles.values()) {
+      for (const t of slot.things ?? []) if (t.split) t.split.forEach(put)
+        else put(t)
       const list = slot.wires
       if (!list?.length) continue
       for (let k = 0; k < list.length && w < mostWires; k += 7) {
@@ -101,12 +125,13 @@ export function streetFurniture(scene) {
       a.needsUpdate = true
     }
   }
-  // Call every frame. It works only after six metres or when a tile came or went.
+  // Call every frame. All of it is drawn anew only after six metres, when a tile came or
+  // went, or when a car has taken a row of posts apart. What just falls is only moved.
   return (eye, tiles, smooth = false) => {
     let mark = tiles.size
     for (const key of tiles.keys()) mark = (mark * 31 + key) | 0
-    if (mark === last.mark && smooth === last.smooth && Math.hypot(eye.x - last.x, eye.z - last.z) < 6) return
-    last = { x: eye.x, z: eye.z, mark, smooth }
+    if (mark === last.mark && smooth === last.smooth && drawn.mark === last.broken && Math.hypot(eye.x - last.x, eye.z - last.z) < 6) return touched.size ? moved() : undefined
+    last = { x: eye.x, z: eye.z, mark, smooth, broken: drawn.mark }
     fill(eye, tiles, smooth)
   }
 }
@@ -119,7 +144,7 @@ function solidMaterial() {
     s.uniforms.winter = winter
     s.vertexShader =
       'attribute float glow; varying float vGlow; varying float vTop;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow=glow; vTop=normal.y;')
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow=vColor.r+vColor.g+vColor.b<0. ? 0. : glow; vColor=abs(vColor); vTop=normal.y;')
     s.fragmentShader =
       'uniform float dusk; uniform float winter; varying float vGlow; varying float vTop;\n' +
       s.fragmentShader

@@ -857,16 +857,27 @@ const plane = new T.PlaneGeometry(1, 1)
 const tmp = new T.Object3D(),
   color = new T.Color(),
   batches = new Map()
-// Keep transforms for movable street furniture without splitting the draw batches.
+// Keep transforms for movable street furniture without splitting the draw batches. In the
+// city madeThings.js makes things out of these that a car can knock over.
 let parts
+export const loose = []
 export function beginProp() {
   parts = []
 }
-export function endProp(x, z, w, d, y, height, kind) {
-  const object = solid(x, z, w, d, y, height)
-  object.kind = kind
-  object.parts = parts
+// turn: around the vertical, when its boxes are turned like that.
+export function endProp(x, z, w, d, y, height, kind, turn = 0) {
+  return keep(solid(x, z, w, d, y, height), height, kind, turn)
+}
+// The same for what had no wall of its own: people walk past it as before.
+export function endThing(x, z, w, d, y, height, kind, turn = 0) {
+  return keep({ x, z, w: w / 2, d: d / 2, y, top: y + height }, height, kind, turn)
+}
+function keep(object, high, kind, turn) {
+  if (turn) object.angle = -turn
+  Object.assign(object, { kind, high, parts })
+  loose.push(object)
   parts = null
+  return object
 }
 function submit(g, m, x, y, z, w, h, d, rx, ry, rz, tint, shadow = true) {
   if (typeof m === 'string' || typeof m === 'number') {
@@ -909,7 +920,7 @@ export function flush() {
   for (const { g, m, list, shadow } of batches.values()) {
     const mesh = new T.InstancedMesh(g, m, list.length)
     list.forEach(([matrix, tint, prop], i) => {
-      if (prop) prop.push({ mesh, i, matrix })
+      if (prop) prop.push({ mesh, i, matrix, flat: m === mat.shade, glow: m === mat.bulb })
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, tint)
     })

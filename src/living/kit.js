@@ -153,6 +153,7 @@ export class Spot {
   solid({ x = 0, z = 0, w, d, h = 1, turn = 0, name = '' }) {
     const p = this.at(x, z)
     this.kit.solids.push({
+      high: h,
       x: p.x,
       z: p.z,
       w: w / 2,
@@ -411,19 +412,21 @@ export class Spot {
     for (let i = 0; i < columns; i++)
       for (let j = 0; j < rows; j++) {
         const t = s.spot((i - (columns - 1) / 2) * gap, (j - (rows - 1) / 2) * gap, (noise(s.seed + i * 3 + j) - 0.5) * 8)
-        t.solid({ w: 1.75, d: 0.8, h: 0.95, name: 'table' })
-        if (umbrella != null) t.umbrella({ tone: umbrella })
-        if (this.kit.pen.dry) continue
-        t.disc({ y: 0.74, r: 0.42, tone: top, kind: 'wood', level: MIDDLE })
-        t.post({ y: 0.7, r: 0.42, h: 0.04, tone: top, sides: 8, level: NEAR })
-        t.post({ r: 0.03, h: 0.72, tone: 'iron', sides: 4, level: NEAR })
-        t.box({ z: -0.2, w: 0.4, h: 0.03, d: 0.4, tone: 'iron', level: NEAR })
-        for (const k of pair) {
-          const c = t.spot(k * 0.72, 0, k * 90)
-          c.box({ y: 0.43, z: -0.2, w: 0.42, h: 0.045, d: 0.42, tone: chair, faces: 'flrt', level: MIDDLE })
-          c.box({ y: 0.5, z: 0.19, w: 0.4, h: 0.38, d: 0.035, tone: chair, faces: 'fkt', level: MIDDLE })
-          for (const a of pair) for (const b of pair) c.box({ x: a * 0.18, z: b * 0.17 - 0.015, w: 0.035, h: 0.44, d: 0.035, tone: chair, faces: 'flrk', level: NEAR })
-        }
+        this.kit.loose('set', () => {
+          t.solid({ w: 1.75, d: 0.8, h: 0.95, name: 'table' })
+          if (umbrella != null) t.umbrella({ tone: umbrella })
+          if (this.kit.pen.dry) return
+          t.disc({ y: 0.74, r: 0.42, tone: top, kind: 'wood', level: MIDDLE })
+          t.post({ y: 0.7, r: 0.42, h: 0.04, tone: top, sides: 8, level: NEAR })
+          t.post({ r: 0.03, h: 0.72, tone: 'iron', sides: 4, level: NEAR })
+          t.box({ z: -0.2, w: 0.4, h: 0.03, d: 0.4, tone: 'iron', level: NEAR })
+          for (const k of pair) {
+            const c = t.spot(k * 0.72, 0, k * 90)
+            c.box({ y: 0.43, z: -0.2, w: 0.42, h: 0.045, d: 0.42, tone: chair, faces: 'flrt', level: MIDDLE })
+            c.box({ y: 0.5, z: 0.19, w: 0.4, h: 0.38, d: 0.035, tone: chair, faces: 'fkt', level: MIDDLE })
+            for (const a of pair) for (const b of pair) c.box({ x: a * 0.18, z: b * 0.17 - 0.015, w: 0.035, h: 0.44, d: 0.035, tone: chair, faces: 'flrk', level: NEAR })
+          }
+        })
       }
   }
   // An existing car model, parked with its nose to the right. It is scenery. With
@@ -439,9 +442,11 @@ export class Spot {
     const s = this.spot(x, z, turn)
     for (let i = 0; i < count; i++) {
       const u = (i - (count - 1) / 2) * gap
-      s.solid({ x: u, w: 0.2, d: 0.2, h: 0.85, name: 'bollard' })
-      s.post({ x: u, r: 0.075, h: 0.8, tone: colour, kind: 'metal', level: MIDDLE })
-      s.post({ x: u, y: 0.8, r: 0.095, top: 0.05, h: 0.08, tone: colour, kind: 'metal', level: NEAR })
+      this.kit.loose('bollard', () => {
+        s.solid({ x: u, w: 0.2, d: 0.2, h: 0.85, name: 'bollard' })
+        s.post({ x: u, r: 0.075, h: 0.8, tone: colour, kind: 'metal', level: MIDDLE })
+        s.post({ x: u, y: 0.8, r: 0.095, top: 0.05, h: 0.08, tone: colour, kind: 'metal', level: NEAR })
+      })
     }
   }
   bin({ x = 0, z = 0, tone: colour = 'graphite' } = {}) {
@@ -468,6 +473,14 @@ export class Spot {
         s.leaves([[u - c, h - 0.08, -e], [u + c, h - 0.08, e], [u + c, h + 0.46, e], [u - c, h + 0.46, -e]], plants, 'twigs', MIDDLE)
       }
     }
+  }
+}
+
+// These are one thing each.
+for (const kind of ['bench', 'advert', 'bin', 'planter']) {
+  const draw = Spot.prototype[kind]
+  Spot.prototype[kind] = function (...how) {
+    this.kit.loose(kind, () => draw.apply(this, how))
   }
 }
 
@@ -878,6 +891,7 @@ export class Kit {
     Object.assign(this, { net, elevation, pen, find })
     this.levels = { ALWAYS, MIDDLE, NEAR, FAR, CAST }
     this.solids = []
+    this.props = []
     this.trees = []
     this.lanterns = []
     this.cars = []
@@ -900,6 +914,16 @@ export class Kit {
   // A place on the pavement. look: the compass direction you face, 0 north, 90 east.
   ground(x, z, look = 0) {
     return new Spot(this, x, z, look)
+  }
+  // Something a car can knock over: its solid part and all faces that draw() makes, which
+  // follow each other in the pen. tiles.js hands these to breaking.js.
+  loose(kind, draw) {
+    const { pen, solids, props } = this,
+      first = solids.length,
+      from = pen.marks
+    draw()
+    if (pen.dry || !solids[first]) return
+    props.push({ kind, wall: solids[first], from, to: pen.marks })
   }
   finish() {
     for (const w of this.walls) w.finish()

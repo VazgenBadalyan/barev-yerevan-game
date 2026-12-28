@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { box, orb, cyl, solid, mesh, label, decal, std, flat, PI, TAU } from './engine.js'
+import { box, orb, cyl, solid, mesh, label, decal, std, flat, PI, TAU, beginProp, endThing } from './engine.js'
 import { pondCounter } from './moskovyanWalk.js'
 import { coffeeTables } from './pondTerrace.js'
 import { diner } from './diners.js'
@@ -95,6 +95,8 @@ function jazzCafe(update) {
   ]
   let serial = 0
   function table(x, y, z, busy = false) {
+    // Where somebody sits and eats it stays.
+    if (!busy) beginProp()
     cyl(oak, x, y + 0.747, z, 0.56, 0.072)
     cyl(graphite, x, y + 0.383, z, 0.074, 0.717)
     cyl(0x727250, x, y + 0.887, z, 0.09, 0.194)
@@ -122,6 +124,7 @@ function jazzCafe(update) {
         serial++
       }
     }
+    if (!busy) endThing(x, z, 2.1, 1.1, y, 0.98, 'set')
   }
   for (let i = 0; i < 5; i++) table(0.88 + i * 3.56, 0.332, 12.69, i % 2 === 0)
   for (let i = 0; i < 13; i++) table(-15.46 + i * 3.15, 3.85, 2.26)

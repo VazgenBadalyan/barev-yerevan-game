@@ -169,7 +169,7 @@ export class Heap {
   item(x, z) {
     const at = this.index.map((l) => l.n)
     this.close()
-    this.items.push({ x, z, from: at, to: at })
+    this.items.push({ x, z, from: at, to: at, corner: this.n })
   }
   close() {
     if (this.items.length) this.items.at(-1).to = this.index.map((l) => l.n)
@@ -609,6 +609,8 @@ export function build(plan, heap) {
   for (const t of plan.things) {
     heap.item(t.x, t.z)
     put(heap, t)
+    // Where its corners are, for a car that knocks it over.
+    t.corners = [heap.items.at(-1).corner, heap.n]
   }
   for (const f of plan.fences) {
     heap.item(f.ax ?? f.x, f.az ?? f.z)

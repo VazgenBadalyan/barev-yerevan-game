@@ -591,6 +591,31 @@ export function actionSound(kind, strength = 1) {
   }
 }
 
+// Something that a car knocks over: a dull thump of the bumper and the ring of what it hit.
+// Each time a little higher or lower, and never more than two in a tenth of a second, or a
+// row of bins would be noise. Only the hit itself sounds, not every bounce.
+const ring = {
+  metal: [[212, 0.9, 0.2, 'triangle', 178], [553, 0.62, 0.085, 'sine', 505], [1190, 0.3, 0.05, 'sine', 1080]],
+  plate: [[720, 0.34, 0.1, 'triangle', 610], [1730, 0.2, 0.05, 'sine', 1500]],
+  tin: [[318, 0.24, 0.16, 'square', 190], [860, 0.18, 0.06, 'triangle', 620]],
+  wood: [[186, 0.13, 0.32, 'triangle', 92], [430, 0.07, 0.12, 'triangle', 240]],
+  plastic: [[262, 0.09, 0.2, 'triangle', 150], [610, 0.06, 0.08, 'triangle', 330]],
+  stone: [[118, 0.17, 0.3, 'triangle', 60]],
+  thud: [[88, 0.34, 0.5, 'triangle', 34], [230, 0.12, 0.14, 'triangle', 90]],
+  tree: [[142, 0.2, 0.42, 'triangle', 58], [390, 0.08, 0.2, 'square', 130], [270, 0.1, 0.2, 'square', 90]],
+}
+let knocked = []
+export function knockSound(kind, strength = 1) {
+  if (!ctx || !enabled) return
+  const now = ctx.currentTime
+  knocked = knocked.filter((t) => now - t < 0.1)
+  if (knocked.length > 1) return
+  knocked.push(now)
+  const pitch = 0.88 + Math.random() * 0.24
+  tone(94, 0.16, 0.5 * strength, 'triangle', 0, 38)
+  ring[kind]?.forEach(([hz, duration, gain, wave, end], i) => tone(hz * pitch, duration, gain * strength, wave, 0.006 + i * 0.012, end * pitch))
+}
+
 // Separate loop for the square, so entering the GT keeps the radio selection.
 let dance,
   loadingDance = false,

@@ -45,6 +45,10 @@ export class Pen {
     this.leaf = new Sheet(1)
     this.texts = []
   }
+  // How many corners each sheet has by now.
+  get marks() {
+    return { stone: this.stone.count, glass: this.glass.count, sign: this.sign.count, leaf: this.leaf.count }
+  }
   // points: lower left, lower right, upper right, upper left as seen from the
   // side it is looked at. frame: { X, Y, Z, cos, sin }, see Spot in kit.js.
   // round: a point the shading turns around, for the crowns of trees.

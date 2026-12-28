@@ -47,11 +47,11 @@ import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { atTheStart } from './roofRange.js'
 import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
-import { phone, renderer, smoothGraphics } from './engine.js'
+import { phone, renderer, smoothGraphics, loose } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
-import { mastOf, signalHeads } from './signalHeads.js'
+import { signalHeads } from './signalHeads.js'
 import { signalPosts, walkPosts, walkSignals } from './walkSignals.js'
 import { standing } from './standing.js'
 import { carWall } from './carWalls.js'
@@ -59,7 +59,9 @@ import { fallenLeaves } from './fallenLeaves.js'
 import { pigeons } from './pigeons.js'
 import { litterBins } from './litterBins.js'
 import { breeze } from './wind.js'
-import { clear as clearPosts, firm, plant, trunk } from './posts.js'
+import { clear as clearPosts, firm, plant, stems } from './posts.js'
+import { bringMade } from './madeThings.js'
+import { bring as bringBreakables, drawn as broken, take as takeBreakables, touched, world as crashes } from './breaking.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
 import { courtPavers } from './abovyanCourt.js'
@@ -78,7 +80,8 @@ import { printPaving } from './printPlan.js'
 import { paving } from './aznavourPlan.js'
 import { courtBounds, church } from './cathedralPlan.js'
 import { gardenPlanting } from './tamanyanHomes.js'
-import { farTrees, forest, treeRange } from './streetTrees.js'
+import { farTrees, forest, looks, treeRange } from './streetTrees.js'
+import { hideCard, treeThings } from './fallenTrees.js'
 import { paintWatered } from './watered.js'
 import { assign, gardenTrees as fruitTrees, lowPlants, paving as hardGround, wildPlants, streetRows } from './treePlan.js'
 import { davtashen } from './davtashenPlan.js'
@@ -1296,13 +1299,18 @@ function boxes(group, list, absolute = false, material = mat.plain) {
   const t = new T.Object3D(),
     color = new T.Color()
   for (let k = 0; k < list.length; k++) {
-    const [x, y, z, w, h, d, angle, rgb, roll = 0] = list[k]
+    const [x, y, z, w, h, d, angle, rgb, roll = 0, of] = list[k]
     t.position.set(x, absolute ? y : y + elevation(x, z), z)
     t.scale.set(w, h, d)
     t.rotation.set(0, angle, roll, 'YXZ')
     t.updateMatrix()
     batch.setMatrixAt(k, t.matrix)
     batch.setColorAt(k, color.setHex(rgb))
+    // A thing that a car can knock over knows its boxes, see breaking.js.
+    if (!of) continue
+    const last = of.parts.at(-1)
+    if (last?.batch === batch && last.from + last.count === k) last.count++
+    else of.parts.push({ batch, from: k, count: 1 })
   }
   batch.castShadow = batch.receiveShadow = true
   group.add(batch)
@@ -1833,7 +1841,7 @@ function treesAndLights(i, j, group, poles) {
   firdusDetail(lamps, treesHere, poles, owns)
   sarmenKerb(lamps, poles, owns)
   eminKerb(lamps, owns)
-  signalHeads(group, lamps, owns)
+  const masts = signalHeads(group, lamps, owns)
   signalPosts(lamps, owns)
   // The strips that the rebuilt streets clear stay clear of the new things too.
   const swept = (x, z) => {
@@ -1844,7 +1852,7 @@ function treesAndLights(i, j, group, poles) {
   // Species by place, then the hedges and bushes between the trees.
   assign(treesHere, streets, items)
   treesHere.low = lowPlants(streets, i, j, items, { entries, taken: isTaken, trees: treesHere }).concat(wildPlants(streets, i, j, items, { entries, trees: treesHere })).filter(([x, z]) => openSite(x, z) && !swept(x, z) && !shown(x, z)).concat(southLow.filter(([x, z]) => owns(x, z)))
-  farTrees(group, treesHere.concat(treesHere.low))
+  treeThings(treesHere, looks, farTrees(group, treesHere.concat(treesHere.low)))
   const posts = poles.flatMap((p) => p.post ?? [])
   const things = streetThings({
     i, j, items, crossings, entries: entries.concat(livingDoors(i * 2000 + j)), owns, posts: poles, trees: treesHere, boxes: lamps, recorded: mapped, shopTaken,
@@ -1852,7 +1860,7 @@ function treesAndLights(i, j, group, poles) {
   })
   // Bins where people sit and wait, when none stands near. Last, so that trees, poles,
   // doors and crossings keep their room.
-  litterBins(lamps, streets, i, j, (x, z) => {
+  const litter = litterBins(lamps, streets, i, j, (x, z) => {
     const [cross, along] = avenueCoords({ x, z }), [u, v] = plazaPoint({ x, z })
     return treesHere.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.2) ||
       things.some((q) => Math.hypot(q.x - x, q.z - z) < (q.kind === 'bin' || q.kind === 'binSteel' ? 14 : 1.1)) ||
@@ -1865,14 +1873,16 @@ function treesAndLights(i, j, group, poles) {
   boxes(group, lamps)
   const wires = tileWires(items, posts, owns, (x, z) => openSite(x, z) && !swept(x, z))
   const heads = lampHeads(lamps, elevation).concat(lightHeads(posts), poles.flatMap((p) => p.bright ?? []))
-  for (const p of poles) if (p.post) Object.assign(p, poolOf(p.post))
   // What the player cannot walk or drive through.
-  const masts = streets.signals.arms.filter((a) => owns(a.x, a.z)).flatMap((a) => mastOf(a) ?? [])
-  const solid = [
-    ...treesHere.map(([x, z, h, kind]) => [x, z, trunk(kind, h)]),
-    ...poles.concat(masts, walkPosts(owns)).map(({ x, z }) => [x, z, 0.12]),
-  ]
-  plant(i * 2000 + j, firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r]) => [x, z, r, elevation(x, z)]))
+  const solid = stems(treesHere, poles.concat(masts, walkPosts(owns)))
+  const planted = firm(solid, { net: streets, items, entries, open: (x, z) => !visited(x, z, 1.2) }).map(([x, z, r, what, cars]) => [x, z, r, elevation(x, z), what.thing ?? what, cars])
+  // The single lights at small crossings stop only cars.
+  for (const q of things) if (q.kind === 'signal') planted.push([q.x, q.z, 0.1, q.y, q, true])
+  plant(i * 2000 + j, planted)
+  // What a car can knock over. A pole that stops nobody cannot fall either.
+  bringBreakables(i * 2000 + j, planted.flatMap((q) => (q[4].kind && q[4].kind !== 'signal' ? q[4] : [])).concat(things, litter))
+  // From here on a pole stands for its pool of light, which lies below the lamp.
+  for (const p of poles) if (p.post) Object.assign(p, poolOf(p.post))
   for (const b of items) if (b.curb?.lit) {
     const { x, z } = b.curb.site.origin
     if (owns(x,z)) {
@@ -1914,6 +1924,7 @@ export async function centreWorld(pace) {
   const retail = shopBatches()
   const halos = streetHalos(scene)
   const updateFurniture = streetFurniture(scene)
+  crashes.lights = lightsChanged
   // How far away blocks still stand in full detail. The far city is behind them. All that
   // Safari sends to the graphics chip counts as memory of the page, and the detailed walls
   // are most of it, so a phone changes over to the plain houses a little sooner.
@@ -1939,7 +1950,8 @@ export async function centreWorld(pace) {
     tiles,
   )
   let firstSquare = !new URLSearchParams(location.search).get('start')
-  let lastSmooth = smoothGraphics,
+  let lastTrees = 0,
+    lastSmooth = smoothGraphics,
     lastX = Infinity,
     lastZ = Infinity,
     rested = 0
@@ -1996,6 +2008,7 @@ export async function centreWorld(pace) {
     perf.changed()
     tileStands(slot.i, slot.j, false)
     clearPosts(slot.i * 2000 + slot.j)
+    takeBreakables(slot.i * 2000 + slot.j)
     scene.remove(slot.group)
     for (const obj of slot.group.children) {
       if (obj.isInstancedMesh) obj.dispose()
@@ -2004,6 +2017,27 @@ export async function centreWorld(pace) {
     const surface = slot.ground.material.map
     surface.dispose()
     slot.ground.material.dispose()
+  }
+  // Trees at the sights belong to no block. They stand from when their place is built.
+  let groves = 0
+  function plantSights() {
+    const come = woods.arrivals()
+    if (!come.length) return
+    const blocks = new Map()
+    for (const t of come) {
+      if (!t.thing || !inCentre(t[0])) continue
+      const key = Math.floor(t[0] / size) + ' ' + Math.floor(t[1] / size)
+      if (blocks.has(key)) blocks.get(key).push(t)
+      else blocks.set(key, [t])
+    }
+    for (const [key, list] of blocks) {
+      const rows = firm(stems(list, []), { net: streets, items: streets.features(...key.split(' ').map(Number)), open: (x, z) => !visited(x, z, 1.2) })
+      if (!rows.length) continue
+      const name = 'sights ' + ++groves
+      plant(name, rows.map(([x, z, r, { thing }, cars]) => [x, z, r, thing.y, thing, cars]))
+      bringBreakables(name, rows.map(([, , , { thing }]) => thing))
+      for (const [, , , { thing }] of rows) streets.claim(thing, 0.42, 0.42)
+    }
   }
   // The walls of a block are only kept by the graphics card (stonework.js). When it
   // has lost them, the blocks are built again, those close by before the next picture.
@@ -2038,6 +2072,8 @@ export async function centreWorld(pace) {
     waterTime.value = t
     updateBanks(p)
     woods.update(p, t, active && streets, forGrass)
+    plantSights()
+    if (loose.length) bringMade(loose, { bring: bringBreakables, claim: streets.claim })
     if (!active && !tiles.size) {
       if (Math.hypot(lastX - p.x, lastZ - p.z) >= 7) {
         lastX = p.x
@@ -2109,8 +2145,11 @@ export async function centreWorld(pace) {
     birds(p, t, smoothGraphics)
     updateLights(p, tiles, halos)
     updateFurniture(p, tiles, smoothGraphics)
-    if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !done && smoothGraphics === lastSmooth) return
+    touched.clear()
+    if (Math.hypot(lastX - p.x, lastZ - p.z) < 7 && !done && smoothGraphics === lastSmooth && broken.trees === lastTrees) return
     lastSmooth = smoothGraphics
+    if (broken.trees !== lastTrees) for (const slot of tiles.values()) for (const t of slot.wood) if (t.thing) hideCard(t.thing)
+    lastTrees = broken.trees
     const seen = treeRange()
     const nearby = []
     for (const [key, slot] of tiles) {

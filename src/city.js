@@ -211,8 +211,8 @@ function cafe(x, z) {
     box(0x9e613c, x, 0.78, z + sign * 1.24, 0.52, 0.54, 0.067)
     cyl(0xfef1da, x + 0.15, 0.96, z + sign * 0.27, 0.064, 0.18)
   }
-  endProp(x, z, 1.44, 2.55, 0, 1.46, 'table')
   shade(x, 0.002, z, 3, 4)
+  endProp(x, z, 1.44, 2.55, 0, 1.46, 'table')
 }
 function avenue() {
   box(mat.floor, 0, -0.155, 91, 255, 0.299, 182)
@@ -284,8 +284,8 @@ function avenue() {
       beginProp()
       cyl(mat.dark, j, 0.37, z, 0.089, 0.74)
       cyl(mat.gold, j, 0.61, z, 0.092, 0.061)
-      endProp(j, z, 0.18, 0.18, 0, 0.74, 'post')
       shade(j, 0.005, z, 0.6, 0.5)
+      endProp(j, z, 0.18, 0.18, 0, 0.74, 'post')
     }
   }
 }
