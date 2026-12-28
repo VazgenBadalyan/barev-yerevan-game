@@ -7,7 +7,7 @@ import { streets, east, south, distance } from './streets.js'
 import { reflectingSurface } from './squareWater.js'
 import { elevation } from './elevation.js'
 import { frame } from './sites.js'
-import { PI, TAU, box, cyl, solid, orb, mesh, std, cone, scene, label, decal } from './engine.js'
+import { PI, TAU, box, cyl, solid, orb, mesh, std, cone, scene, label, decal, beginProp, endThing } from './engine.js'
 
 const dark = 0x3b3a34,
   oak = 0x996037,
@@ -33,10 +33,12 @@ function bank(x, z, r, low = 0.05) {
   )
 }
 function gardenLamp(x, z, base = 0) {
+  beginProp()
   cyl(dark, x, base + 1.52, z, 0.054, 3.08)
   cyl(dark, x, base + 0.2, z, 0.13, 0.4)
   cyl(dark, x, base + 3.04, z, 0.188, 0.13)
   orb(0xfdf3d9, x, base + 3.24, z, 0.345, 0.424, 0.345)
+  endThing(x, z, 0.26, 0.26, base, 3.45, 'lamp')
 }
 function plank(a, b, w, y, color) {
   const dx = b[0] - a[0],

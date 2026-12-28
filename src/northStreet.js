@@ -17,6 +17,8 @@ import {
   V,
   tree,
   arrival,
+  beginProp,
+  endThing,
 } from './engine.js'
 import { size, streets } from './streets.js'
 import { kinds } from './treeShapes.js'
@@ -205,10 +207,13 @@ function plant(patches, model, beds, place) {
   })
 }
 function seat(x, z) {
+  // Blocks of granite carry it, so it only slides in a really hard hit.
+  beginProp()
   for (const k of [-1, 1]) slab(0xcca68d, x, 0.181, z + k * 1.02, 0.71, 0.36, 0.33)
   for (let j = -2; j <= 2; j++) slab(j % 2 ? 0x8e522f : 0xa8693b, x + j * 0.135, 0.417, z, 0.126, 0.108, 2.69)
   const p = point(x, z)
   shade(p.x, 0.002, p.z, 1.51, 3.07, -angle)
+  endThing(p.x, p.z, 0.71, 2.69, 0, 0.47, 'benchStone', -angle)
 }
 export function promenadeStreet() {
   pavingMesh('Stone floor of Northern Avenue', avenueFloor(crossings))

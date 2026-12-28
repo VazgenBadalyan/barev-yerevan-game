@@ -1,6 +1,6 @@
 import { collectiveFront } from './pushkinDining.js'
 import { sherep } from './amiryanSquare.js'
-import { orb, cyl, solid, label, mat } from './engine.js'
+import { orb, cyl, solid, label, mat, beginProp, endProp } from './engine.js'
 import { letters, plate, glass, windows, stoneBox } from './stationBuildings.js'
 
 const ivory = 0xf4dfbf,
@@ -618,6 +618,7 @@ function bottles(f, x, y, z, n) {
 // entrance at the counter still works with the forecourt occupied.
 function cafeTable(f, x, z, green) {
   const edge = green ? 0xcd8a36 : 0x775334
+  beginProp()
   post(f, iron, x, 0.362, z, 0.041, 0.724)
   post(f, iron, x, 0.033, z, 0.27, 0.067)
   if (green) {
@@ -646,7 +647,7 @@ function cafeTable(f, x, z, green) {
   post(f, 0x835133, x, 0.924, z - 0.206, 0.069, 0.218)
   for (let k = -1; k < 2; k++)
     ball(f, k ? 0xd84328 : 0xf9d548, x + k * 0.063, 1.063 - 0.033 * Math.abs(k), z - 0.188, 0.062)
-  solid(x, z, 1.99, 1.003, 0, 0.937)
+  endProp(x, z, 1.99, 1.003, 0, 0.937, 'set')
 }
 function cascadeDining(f, green) {
   const wall = green ? 0xbc8450 : 0x99674f,

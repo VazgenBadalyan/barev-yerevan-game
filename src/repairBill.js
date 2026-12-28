@@ -15,6 +15,9 @@ export const prices = {
   chain: ['Chain post', 12000],
   table: ['Café furniture', 20000],
   tree: ['Tree', 100000],
+  coffee: ['Coffee machine', 1200000],
+  cabinet: ['Electric box', 250000],
+  poster: ['Poster stand', 300000],
 }
 export const dram = (n) => '֏' + n.toLocaleString('en-US')
 

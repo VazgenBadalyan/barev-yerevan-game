@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bring, hit, moving, take, update, world } from '../src/breaking.js'
+import { bring, hit, moving, poseOf, take, update, world } from '../src/breaking.js'
 import { hideCard, speedFor, treeRule, treeThings } from '../src/fallenTrees.js'
 import { kinds, species } from '../src/treeShapes.js'
 import { trunk } from '../src/posts.js'
@@ -27,7 +27,7 @@ test('the thicker the trunk, the faster the car must be', () => {
 
 test('an apricot tree never breaks, however fast the car is', () => {
   for (let h = 2; h < 9; h += 0.5) {
-    assert.equal(treeRule(kinds.fruit, h), null)
+    assert.equal(treeRule(kinds.fruit, h).from, Infinity)
     assert.equal(drive(250, [0, 0, h, kinds.fruit]).fell, false)
   }
 })
@@ -40,6 +40,24 @@ test('a young tree falls at 40, a thick plane tree stands at 200', () => {
   assert.ok(cm > 20 && cm < 30)
   assert.ok(!drive(speedFor(Math.round(cm)) - 3, [0, 0, 7, kinds.elm]).fell)
   assert.ok(drive(speedFor(Math.round(cm)) + 3, [0, 0, 7, kinds.elm]).fell)
+  take(1)
+})
+
+test('a tree that no car can fell trembles, lets nothing go and stands as before', () => {
+  let shook = 0
+  world.shook = (e, speed) => (shook = speed)
+  const { fell, thing } = drive(70, [0, 0, 20, kinds.oldPlane])
+  world.shook = () => {}
+  assert.ok(!fell && shook > 19)
+  const lean = () => { const m = poseOf(thing, []); return Math.hypot(m[4], m[6]) }
+  let most = 0
+  for (let t = 0; t < 1.5; t += 1 / 60) {
+    update(1 / 60, { x: 0, z: 0 }, [], () => false)
+    most = Math.max(most, lean())
+  }
+  assert.ok(most > 0.005 && most < 0.03, 'a little: ' + most)
+  for (let t = 0; t < 1; t += 1 / 60) update(1 / 60, { x: 0, z: 0 }, [], () => false)
+  assert.ok(lean() < 1e-6, 'straight again')
   take(1)
 })
 
@@ -74,6 +92,6 @@ test('a fallen tree has no picture far away until it stands again', () => {
 test('trees of one size share their rule', () => {
   const seen = new Set()
   for (let k = 0; k < 40000; k++) seen.add(treeRule(Math.floor(Math.random() * 13), 3 + Math.random() * 14))
-  assert.ok(seen.size < 600, seen.size + '')
+  assert.ok(seen.size < 850, seen.size + '')
   assert.ok(Object.keys(species).length)
 })

@@ -1,6 +1,6 @@
 // Which trees a car can knock over, and what stays of them. The trunk decides: a young tree
 // breaks at 30 km/h, one of 40 cm only at 175, and thicker ones stop every car. Fruit trees
-// never break, above all the apricots.
+// never break, above all the apricots. Those that stand still tremble, see shaken().
 import * as T from 'three'
 import { species, nameOf } from './treeShapes.js'
 import { trunk } from './posts.js'
@@ -23,16 +23,16 @@ const rules = new Map()
 export function treeRule(kind, h) {
   const name = nameOf(kind),
     r = trunk(kind, h)
-  if (!r || name === 'fruit') return null
+  if (!r) return null
   const cm = round(r * 200),
     high = round(h),
     key = name + ' ' + cm + ' ' + high
   if (!rules.has(key)) {
-    const from = speedFor(cm),
+    const from = name === 'fruit' ? Infinity : speedFor(cm),
       wide = (species[name].wide * h) / species[name].h
     // The boughs give way: a fallen tree lies a bit lower than its crown is wide.
     const ring = (y, w) => [[w, y, 0], [-w, y, 0], [0, y, w], [0, y, -w]]
-    rules.set(key, from === Infinity ? null : {
+    rules.set(key, {
       from,
       mass: Math.max(16, 520 * PI * r * r * h),
       size: [r, h * 0.94, r],
@@ -50,14 +50,14 @@ export function treeRule(kind, h) {
   return rules.get(key)
 }
 
-// Every tree that can fall gets a thing for breaking.js. cards: their pictures far away, in
-// the order of the list.
-export function treeThings(list, looks, cards) {
+// Every tree with a trunk gets a thing for breaking.js. cards: their pictures far away, in
+// the order of the list, and from: the place of the first one there.
+export function treeThings(list, looks, cards, from = 0) {
   list.forEach((tree, nth) => {
     const rule = treeRule(tree[3], tree[2])
     if (!rule) return
     const { x, y, z, turn } = looks(tree)
-    tree.thing = { kind: 'tree', x, y, z, angle: turn, rule, tree, cards, nth }
+    tree.thing = { kind: 'tree', x, y, z, angle: turn, rule, tree, cards, nth: from + nth }
   })
 }
 // Far away a tree is a picture that always looks to the camera, so a fallen one has none.

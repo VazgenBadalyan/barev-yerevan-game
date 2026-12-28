@@ -47,7 +47,7 @@ import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { atTheStart } from './roofRange.js'
 import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
-import { phone, renderer, smoothGraphics } from './engine.js'
+import { phone, renderer, smoothGraphics, loose } from './engine.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
@@ -60,6 +60,7 @@ import { pigeons } from './pigeons.js'
 import { litterBins } from './litterBins.js'
 import { breeze } from './wind.js'
 import { clear as clearPosts, firm, plant, stems } from './posts.js'
+import { bringMade } from './madeThings.js'
 import { bring as bringBreakables, drawn as broken, take as takeBreakables, touched, world as crashes } from './breaking.js'
 import { pianoPaving } from './babajanyanPlan.js'
 import { nearFlight } from './khanjyanBridge.js'
@@ -2013,6 +2014,25 @@ export async function centreWorld(pace) {
     surface.dispose()
     slot.ground.material.dispose()
   }
+  // Trees at the sights belong to no block. They stand from when their place is built.
+  let groves = 0
+  function plantSights() {
+    const blocks = new Map()
+    for (const t of woods.arrivals()) {
+      if (!t.thing || !inCentre(t[0])) continue
+      const key = Math.floor(t[0] / size) + ' ' + Math.floor(t[1] / size)
+      if (blocks.has(key)) blocks.get(key).push(t)
+      else blocks.set(key, [t])
+    }
+    for (const [key, list] of blocks) {
+      const rows = firm(stems(list, []), { net: streets, items: streets.features(...key.split(' ').map(Number)), open: (x, z) => !visited(x, z, 1.2) })
+      if (!rows.length) continue
+      const name = 'sights ' + ++groves
+      plant(name, rows.map(([x, z, r, { thing }, cars]) => [x, z, r, thing.y, thing, cars]))
+      bringBreakables(name, rows.map(([, , , { thing }]) => thing))
+      for (const [, , , { thing }] of rows) streets.claim(thing, 0.42, 0.42)
+    }
+  }
   // The walls of a block are only kept by the graphics card (stonework.js). When it
   // has lost them, the blocks are built again, those close by before the next picture.
   renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -2046,6 +2066,8 @@ export async function centreWorld(pace) {
     waterTime.value = t
     updateBanks(p)
     woods.update(p, t, active && streets, forGrass)
+    plantSights()
+    if (loose.length) bringMade(loose, { bring: bringBreakables, claim: streets.claim })
     if (!active && !tiles.size) {
       if (Math.hypot(lastX - p.x, lastZ - p.z) >= 7) {
         lastX = p.x

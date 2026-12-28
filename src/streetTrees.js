@@ -9,8 +9,8 @@ import { east, size as tile, south } from './streets.js'
 import { furnished } from './yardPlan.js'
 import { cinemaFloor } from './sightsouthGround.js'
 import { railFloor } from './railwayPlan.js'
-import { poseOf, touched } from './breaking.js'
-import { stumps } from './fallenTrees.js'
+import { drawn, poseOf, touched } from './breaking.js'
+import { hideCard, stumps, treeThings } from './fallenTrees.js'
 import { cardGeometry, cardMaterial, foliageMaterial, foliageShadow, leafGeometry, leafPicture, photographer, reach, views, wind } from './foliage.js'
 
 // All trees, hedges and bushes of the city. Those around the player share one
@@ -111,10 +111,11 @@ const at = new T.Vector3(),
   angles = new T.Euler()
 const t = new T.Object3D(),
   tint = new T.Color(),
-  leaning = new Array(16)
+  leaning = new Array(16),
+  risen = new T.Matrix4()
 export function forest() {
-  let batch, ids, landmarks, known = 0
-  const spots = []
+  let batch, ids, landmarks, known = 0, felled = 0
+  const spots = [], arrived = []
   const kinds = new Map()
   function geometry(i, middle) {
     const key = i * 2 + (middle ? 1 : 0)
@@ -146,7 +147,10 @@ export function forest() {
   // The matrix of a tree that a car has knocked over or shaken.
   function lean(q) {
     const l = plan(q)
-    t.matrix.fromArray(poseOf(q.thing, leaning)).scale(size.set(l.long, l.scale * l.stretch, l.scale))
+    t.matrix.fromArray(poseOf(q.thing, leaning))
+    // A bush stands in a pot, and that is what fell.
+    if (q.rise) t.matrix.multiply(risen.makeTranslation(0, q.rise, 0))
+    t.matrix.scale(size.set(l.long, l.scale * l.stretch, l.scale))
   }
   function fallen() {
     for (const { tree, ids: places } of touched) {
@@ -207,17 +211,26 @@ export function forest() {
     known = planted.length
     landmarks?.parent?.remove(landmarks)
     landmarks?.dispose()
-    const group = new T.Group()
-    for (const { inst, h, type } of planted.slice(spots.length)) {
+    const group = new T.Group(), first = spots.length
+    for (const mark of planted.slice(first)) {
+      const { inst, h, type } = mark
       inst.updateWorldMatrix(true, false)
       inst.matrixWorld.decompose(at, facing, size)
       const { x, y, z } = at,
         kind = type === 1 ? leafy[Math.floor(chance(x * 0.31 + z) * leafy.length)] : type
-      spots.push(Object.assign([x, z, capped(kind, h * size.x), kind, 0], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x }))
+      spots.push(Object.assign([x, z, capped(kind, h * size.x), kind, 0], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x, mark }))
+      mark.spot = spots.at(-1)
     }
     landmarks = farTrees(group, spots)
     landmarks.frustumCulled = false
     scene.add(landmarks)
+    // Those that stood already have a new picture, and what lies there has none.
+    for (const [nth, { thing, rise }] of spots.entries()) if (thing && !rise) hideCard(Object.assign(thing, { cards: landmarks, nth }))
+    const fresh = spots.slice(first)
+    treeThings(fresh, looks, landmarks, first)
+    // In winter the city hangs lights into some of them.
+    for (const { thing, mark } of fresh) if (thing) Object.defineProperty(thing, 'cabled', { get: () => mark.lit && winter.value > 0.5 })
+    arrived.push(...fresh)
   }
   const tufts = grass()
   return {
@@ -228,9 +241,13 @@ export function forest() {
     get count() {
       return used
     },
+    // Trees at the sights that have come since somebody last asked, see plantSights().
+    arrivals: () => arrived.splice(0),
     // "net" is there when the player is in the city, "open" tells which places are free.
     update(p, time, net, open) {
       sights()
+      if (felled !== drawn.trees) for (const { thing, rise } of spots) if (thing && !rise) hideCard(thing)
+      felled = drawn.trees
       if (touched.size) fallen()
       wind.value = time
       reach.value.set(p.x, p.z, smoothGraphics ? 20 : 34, smoothGraphics ? 54 : 94)

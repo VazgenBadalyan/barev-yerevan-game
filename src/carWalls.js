@@ -65,6 +65,18 @@ export function carWalls({ boxes, posts }) {
     }
     return found
   }
+  // Walls that stand for a thing a car can knock over go when it falls, see breaking.js.
+  // The thing q takes those along that lie within half a width and half a depth around it.
+  contact.claim = (q, w, d) => {
+    const c = Math.cos(q.angle ?? 0), s = Math.sin(q.angle ?? 0), near = new Set()
+    for (const i of [-2, 0, 2]) for (const j of [-2, 0, 2]) for (const o of cells.get(cell(q.x + i, q.z + j)) ?? []) near.add(o)
+    for (const o of near) {
+      if (o.of || Math.abs(o.low - q.y) > 1.5) continue
+      const x = o.x - q.x, z = o.z - q.z, turned = Math.abs(o.c * s + o.s * c) > 0.7
+      const [a, b] = turned ? [o.d, o.w] : [o.w, o.d]
+      if (Math.abs(x * c - z * s) + a <= w && Math.abs(x * s + z * c) + b <= d) o.of = q
+    }
+  }
   contact.standsIn = (x, z, r, y) => (cells.get(cell(x, z)) || []).some((o) => inTheWay(o, y) && deep(o, x, z, r))
   // Traffic lights, benches and the like come with their block of the city and go with it,
   // see standing.js. So the list holds only what no block brings along.

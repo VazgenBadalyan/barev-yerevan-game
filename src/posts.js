@@ -19,8 +19,8 @@ export const stems = (trees, poles) =>
   trees.map((t) => [t[0], t[1], trunk(t[3], t[2]), t]).concat(poles.map((p) => p.post ?? p).map((q) => [q.x, q.z, 0.12, q]))
 
 // Which of [x, z, radius, what stands there] may stop somebody, as [x, z, radius, what,
-// cars only]. None on a road or a drive, none where a story puts the player. On a path of
-// the map and in front of a door people pass, but a car hits what it sees.
+// cars only]. None on a road or a drive. On a path of the map, in front of a door and where a
+// story puts the player people pass, but a car hits what it sees.
 export function firm(list, { net, items, entries = [], open = () => true }) {
   const ways = items.filter((f) => f.type === 'path' || f.type === 'driveway' || (f.type === 'road' && f.w < 4.3))
   const near = (pts, x, z, room) =>
@@ -34,12 +34,12 @@ export function firm(list, { net, items, entries = [], open = () => true }) {
       return hypot(x - a.x - t * dx, z - a.z - t * dz) < room
     })
   return list.flatMap(([x, z, r, what]) => {
-    if (!r || !open(x, z)) return []
+    if (!r) return []
     const { d, edge } = net.nearest(x, z)
     if (d < edge.street.w / 2 + r) return []
     // A car needs two metres to get into a yard.
     if (ways.some((f) => f.type !== 'path' && near(f.pts, x, z, max(f.w / 2, 1.2) + r + 0.2))) return []
-    const people = ways.some((f) => f.type === 'path' && near(f.pts, x, z, f.w / 2 + 0.15)) || entries.some((e) => {
+    const people = !open(x, z) || ways.some((f) => f.type === 'path' && near(f.pts, x, z, f.w / 2 + 0.15)) || entries.some((e) => {
       const u = x - e.x,
         v = z - e.z
       return abs(u * e.nz - v * e.nx) < 1.1 && abs(u * e.nx + v * e.nz) < 3

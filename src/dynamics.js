@@ -19,6 +19,8 @@ export function chassis() {
     clearance: 0,
     // After a crash the tyres slide for a moment, 1 is not to hold anything. See skidOn().
     skid: 0,
+    // A hard stop chokes the engine for this many seconds, so the car rolls back a little.
+    stall: 0,
     // See landedAmong() in impacts.js.
     jumped: false,
     among: false,
@@ -30,6 +32,12 @@ export const skidOn = (body, closing) => {
   body.skid = Math.max(body.skid ?? 0, Math.min(1, (closing - 1.5) / 7))
 }
 
+// Wood and steel posts bend and push the car back, a tree more than the metal can take up.
+export const recoil = (closing) => 0.13 * limit((closing - 2) / 5, 1) * (closing > 2)
+export const stallOn = (body, closing) => {
+  if (closing > 4) body.stall = Math.max(body.stall ?? 0, Math.min(0.55, closing * 0.035))
+}
+
 // Resolve longitudinal speed and side-slip separately. Steering and motor torque
 // require tyre contact. A free vehicle retains its world-space velocity.
 export function propel(body, velocity, yaw, steer, throttle, boost, drift, h, gt = false) {
@@ -37,6 +45,10 @@ export function propel(body, velocity, yaw, steer, throttle, boost, drift, h, gt
     skid = body.skid ?? 0,
     hold = grip * (1 - 0.86 * skid)
   if (skid) body.skid = Math.max(0, skid - h)
+  if (body.stall > 0) {
+    body.stall -= h
+    throttle = 0
+  }
   if (grip === 0) {
     body.yawRate = approach(body.yawRate, 0, 0.32, h)
     return yaw + body.yawRate * h

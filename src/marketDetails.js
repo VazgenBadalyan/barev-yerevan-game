@@ -1,6 +1,6 @@
 import { khachkarPark } from './khachkarPark.js'
 import * as T from 'three'
-import { box, orb, mesh, cyl, cone, shade, decal, paint, std, flat, label, mat, PI, TAU } from './engine.js'
+import { box, orb, mesh, cyl, cone, shade, decal, paint, std, flat, label, mat, PI, TAU, beginProp, endThing } from './engine.js'
 import { market } from './vernissagePlan.js'
 import { pitch, netting, neighbourBalcony } from './marketQuarter.js'
 import { gameOfThree } from './yardShot.js'
@@ -16,6 +16,7 @@ function bench(x, z, dir = 0) {
   const across = dir === 0
   const slat = (m, u, y, v, w, h, d) =>
     across ? box(m, x + u, y, z + v, w, h, d) : box(m, x - v * dir, y, z + u, d, h, w)
+  beginProp()
   for (const s of both) {
     slat(iron, s * 0.73, 0.24, 0, 0.089, 0.46, 0.43)
     slat(iron, s * 0.73, 0.68, -0.244, 0.07, 0.57, 0.06)
@@ -24,6 +25,7 @@ function bench(x, z, dir = 0) {
   for (let j = 0; j < 4; j++) slat(oak, 0, 0.466, j * 0.123 - 0.18, 2, 0.066, 0.11)
   for (let j = 0; j < 3; j++) slat(0x9d603e, 0, 0.6 + 0.138 * j, -0.214, 2, 0.12, 0.046)
   shade(x, 0.016, z, across ? 2.74 : 1.1, across ? 1.18 : 2.78)
+  endThing(x, z, across ? 2 : 0.56, across ? 0.56 : 2, 0, 0.94, 'bench')
 }
 function cup(x, y, z) {
   cyl(cream, x, y + 0.013, z, 0.083, 0.017)

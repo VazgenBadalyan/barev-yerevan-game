@@ -7,7 +7,9 @@
 // size: half width, height, half depth. x runs along the kerb and z to the road, as in
 //   streetFurnitureShapes.js. more: what stands out of that box. foot: half width and half
 //   depth of what a car runs into. middle: height of the centre of mass, as a part of the height.
-// Never here: whatever carries cables, stone and concrete, kiosks, shelters, cabinets, posters.
+// rocks: when the hit is too weak it shakes, like a pole does.
+// Never here: whatever carries cables, walls and flower beds of stone, concrete barriers,
+//   kiosks, shelters and the large billboards. They stand on foundations.
 const thin = [0.05, 0.05],
   pole = (mass, height, more, rest = {}) => ({ mass, from: 45, size: [0.12, height, 0.12], more, foot: [0.09, 0.09], middle: 0.48, sound: 'metal', what: 'lamp', tall: true, ...rest }),
   sign = (mass, height, half) => ({ mass, from: 12, soft: true, size: [half, height, 0.05], foot: thin, middle: 0.62, sound: 'plate', what: 'sign', tall: true }),
@@ -45,9 +47,25 @@ export const breakables = {
   bollard: { mass: 24, from: 14, soft: true, size: [0.08, 0.87, 0.08], foot: thin, middle: 0.45, sound: 'plate', what: 'bollard' },
   chainPost: { mass: 14, from: 12, soft: true, size: [0.055, 0.9, 0.055], more: [[1.45, 0.74, 0]], foot: thin, middle: 0.5, sound: 'plate', what: 'chain' },
   chainEnd: { mass: 12, from: 12, soft: true, size: [0.055, 0.9, 0.055], foot: thin, middle: 0.5, sound: 'plate', what: 'chain' },
+  // Heavy: it takes a hard hit, and then they tip over or slide.
+  coffee: { mass: 160, from: 32, size: [0.48, 2.1, 0.42], foot: [0.48, 0.42], middle: 0.42, sound: 'plate', what: 'coffee', rocks: true },
+  cabinet: { mass: 140, from: 42, size: [0.56, 1.4, 0.2], foot: [0.56, 0.2], middle: 0.45, sound: 'plate', what: 'cabinet', rocks: true },
+  benchStone: { mass: 420, from: 48, size: [0.88, 0.5, 0.22], foot: [0.88, 0.22], middle: 0.5, sound: 'stone', what: 'bench', rocks: true },
   cafeTable: { mass: 20, from: 10, size: [0.34, 0.75, 0.34], foot: [0.3, 0.3], middle: 0.55, sound: 'wood', what: 'table' },
   cafeChair: { mass: 7, from: 10, size: [0.21, 0.9, 0.21], foot: [0.2, 0.2], middle: 0.5, sound: 'wood', what: 'table' },
 }
+
+// For what was built by hand and has its own measures, see madeThings.js: a tub with a bush,
+// a table with its two seats in one piece, a board with the menu, a grill in a yard.
+export const made = {
+  poster: { mass: 240, from: 55, size: [0.65, 2.3, 0.1], foot: [0.65, 0.1], middle: 0.45, sound: 'metal', what: 'poster', rocks: true },
+  tub: { mass: 300, from: 42, size: [0.35, 0.73, 0.35], foot: [0.35, 0.35], middle: 0.45, sound: 'wood', what: 'planter', leaves: true, rocks: true },
+  set: { mass: 80, from: 16, size: [0.85, 0.85, 0.85], foot: [0.85, 0.85], middle: 0.45, sound: 'wood', what: 'table' },
+  board: { mass: 14, from: 10, size: [0.35, 1.08, 0.09], foot: [0.34, 0.09], middle: 0.5, sound: 'wood', what: 'table' },
+  grill: { mass: 22, from: 12, size: [0.45, 0.85, 0.2], foot: [0.45, 0.2], middle: 0.7, sound: 'plate', what: 'table' },
+}
+for (const kind of ['poster0', 'poster1', 'poster2', 'poster3']) breakables[kind] = made.poster
+for (const kind of ['posterOld0', 'posterOld1']) breakables[kind] = { ...made.poster, size: [0.65, 2.6, 0.1] }
 
 // Some are drawn as one shape and still come apart: a car takes along the posts it hits and
 // leaves the others. kind, along the kerb, to the road, turn.

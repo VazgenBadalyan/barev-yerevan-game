@@ -32,11 +32,12 @@ export function push(o, x, z) {
 }
 // a hits b. (nx, nz) is one metre long and points from b to a. Changes both and returns how
 // fast they closed in, 0 when they were moving apart already.
-export function strike(a, b, nx, nz, rub = 0.45) {
+// more: what comes back on top of that, from something that bends.
+export function strike(a, b, nx, nz, rub = 0.45, more = () => 0) {
   const speed = (x, z) => (a.x - a.w * a.rz - b.x + b.w * b.rz) * x + (a.z + a.w * a.rx - b.z - b.w * b.rx) * z
   const closing = -speed(nx, nz)
   if (closing <= 0) return 0
-  const hard = (closing * (1 + bounce(closing))) / (ease(a, nx, nz) + ease(b, nx, nz))
+  const hard = (closing * (1 + bounce(closing) + more(closing))) / (ease(a, nx, nz) + ease(b, nx, nz))
   push(a, nx * hard, nz * hard)
   push(b, -nx * hard, -nz * hard)
   // Scraping along each other, never more than the push allows.

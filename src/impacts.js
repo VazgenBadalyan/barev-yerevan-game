@@ -9,7 +9,7 @@ import { carWall } from './carWalls.js'
 import * as T from 'three'
 import { camera, obstacles, V, PI, clamp, damp, scene, flat, mesh, phone, std } from './engine.js'
 import { ground, tyreSurface } from './terrain.js'
-import { propel, skidOn, stepCount, suspension, slideAlong } from './dynamics.js'
+import { propel, recoil, skidOn, stallOn, stepCount, suspension, slideAlong } from './dynamics.js'
 import { clampTo, meet, strike } from './crash.js'
 import { dist } from './actors.js'
 import { blaster } from './waterKit.js'
@@ -171,6 +171,15 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       if (speed > 3.5) impacts++
       onFall(rule.what)
     },
+    // It stands, but the crown lets go of some leaves, or of its snow.
+    shook({ q, rule }, speed) {
+      if (!rule.rooted || speed < 4) return
+      const wide = rule.more[0] || 1,
+        out = { wide: wide * 1.4, high: wide * 1.4, spread: 0.7, up: 0.2 },
+        many = few(clamp(speed * 1.1, 5, 20)),
+        kind = winter.value > 0.5 ? 'snow' : rule.evergreen ? 'twig' : 'leaf'
+      bits.burst(kind, many, q.x, q.y + rule.size[1] * 0.62, q.z, out)
+    },
     // The trunk or the pole hits the ground.
     landed({ q, rule }) {
       const { x, y, z } = q.down.body,
@@ -260,7 +269,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           o.z + z * shift,
         ),
       )
-      for (const { mesh, i, matrix } of o.parts) {
+      for (const { mesh, i, matrix, flat } of o.parts) {
+        if (flat) continue
         mesh.setMatrixAt(i, part.multiplyMatrices(transform, matrix))
         mesh.instanceMatrix.needsUpdate = true
       }
@@ -650,10 +660,11 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     }
     // Twice, because the push at one end can press the other end against the wall.
     for (let round = 0; round < 2; round++)
-      for (const { s, normal: n, y } of walls) {
+      for (const { s, normal: n, y, post } of walls) {
         own.rx = dir.x * s - n.x * radius
         own.rz = dir.z * s - n.z * radius
-        const closing = strike(own, { light: 0, x: 0, z: 0, w: 0, rx: 0, rz: 0 }, n.x, n.z)
+        const closing = strike(own, { light: 0, x: 0, z: 0, w: 0, rx: 0, rz: 0 }, n.x, n.z, 0.45, post ? recoil : undefined)
+        if (post) stallOn(b, closing)
         if (closing) hit(closing, V(x + dir.x * s - n.x * 0.8, y + 0.59, z + dir.z * s - n.z * 0.8), Math.sign(s))
       }
     if (!touched) return false
@@ -692,7 +703,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
         // First what gives way, then what stops the car. The other way round it would hit an
         // invisible wall where the lamp is already falling.
         if (inCentre(X)) breakThrough(car, X, Y, Z, s, dir, velocity)
-        let normal = null
+        let normal = null,
+          post = false
         if (!onMap(X, Z, radius)) {
           normal = V(
             !onMap(X, oz, radius) ? Math.sign(ox - X) : 0,
@@ -707,8 +719,8 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           normal =
             into(streets.contact(X, Z, radius, Y, true)) ||
             into(!free && carWall(X, Z, radius, Y, ox, oz)) ||
-            normal ||
-            into(postAt(X, Z, radius, Y, true))
+            normal
+          if (!normal) post = !!(normal = into(postAt(X, Z, radius, Y, true)))
         } else
           for (const o of obstacles) {
             if (o.down || !near(X, Z, o, radius) || !overlapsHeight(o, Y)) continue
@@ -726,7 +738,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
               break
             }
           }
-        if (normal) walls.push({ s, normal, y: Y })
+        if (normal) walls.push({ s, normal, y: Y, post })
         else knockDown(X, Y, Z, motion, force, velocity)
       }
       const beside = cars.filter((v) => v !== car && Math.abs(v.pos.x - x) < 14 && Math.abs(v.pos.z - z) < 14 && Math.abs(v.pos.y - p.y) < 1.65 && Math.hypot(v.pos.x - x, v.pos.z - z) < ((v.long ?? 4.6) + (car.long ?? 4.6)) / 2 + 1)

@@ -29,9 +29,13 @@ export function drawPlace(place, small = phone) {
   for (const t of place.things) o.at(t.x, t.y, t.z, t.yaw, () => draw[t.make](o, t.o))
   for (const s of place.strings ?? []) o.string(s.a, s.b, { sag: s.sag, colour: colours[s.colour ?? 'honey'], step: small ? 0.7 : 0.42, size: 0.5 })
   if (place.grove)
-    for (const { inst, h, type } of planted) {
+    for (const tree of planted) {
+      const { inst, h, type } = tree
       const q = place.frame.local(inst.position.x, inst.position.z)
-      if (type !== 3 && h > 5 && place.grove(q.x, q.z)) o.at(q.x, 0, q.z, 0, () => draw.woundTree(o, { h, r: 0.022 * h }))
+      if (type === 3 || h <= 5 || !place.grove(q.x, q.z)) continue
+      // A car cannot fell what carries lights.
+      tree.lit = true
+      o.at(q.x, 0, q.z, 0, () => draw.woundTree(o, { h, r: 0.022 * h }))
     }
   if (place.museum) gallery(o, small)
   if (place.rink) boards(o)

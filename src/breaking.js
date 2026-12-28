@@ -11,7 +11,7 @@ const { abs, asin, cos, exp, floor, hypot, max, min, random, sign, sin, sqrt } =
 // The city around it: the ground, the way out of a wall like streets.contact(), whether
 // cars drive there, how many things move at once, and who wants to know that one fell or
 // that a tall one has come down.
-export const world = { ground: () => 0, wall: () => null, lane: () => false, most: 24, fell: () => {}, landed: () => {}, lights: () => {} }
+export const world = { ground: () => 0, wall: () => null, lane: () => false, most: 24, fell: () => {}, landed: () => {}, shook: () => {}, lights: () => {} }
 
 const clamp = (v, most) => max(-most, min(most, v))
 const size = 8,
@@ -88,13 +88,15 @@ function forget(e) {
   without(lying, e)
   swaying.delete(e)
   home(q)
+  bulbs(q, true)
   q.down = undefined
   toldLights(e)
 }
-function toldLights({ rule }) {
+function toldLights({ q, rule }) {
   if (rule.what === 'lamp') world.lights()
   if (rule.what === 'signal') drawn.signals++
-  if (rule.what === 'tree') drawn.trees++
+  // Or a bush that grows in it.
+  if (rule.what === 'tree' || q.bush) drawn.trees++
 }
 // It stands again as if nothing had happened.
 function restore(e) {
@@ -158,7 +160,7 @@ export function hit(X, Z, r, y, s, nose, velocity, mass, twist = 2) {
     if (closing < 0.5) continue
     const energy = worth(rule)
     if (q.cabled || (!rule.soft && mass * closing * closing < 2 * energy)) {
-      if (rule.tall && closing > 1.8) shaken(e, nx, nz, closing)
+      if ((rule.tall || rule.rocks) && closing > 1.8) shaken(e, nx, nz, closing)
       continue
     }
     // Part of the energy breaks it, and the rest pushes both on.
@@ -228,6 +230,7 @@ function fall(e, nx, nz, speed, x, z, side) {
     b.wy += (random() - 0.5) * min(4, speed * 0.25)
   }
   keepHome(q)
+  bulbs(q, false)
   moving.push(e)
   touched.add(q)
   toldLights(e)
@@ -253,20 +256,23 @@ function clearWay(q, x, z, high) {
   return best
 }
 
-// Too slow to break it: the pole swings, and one without cables stays a little crooked.
+// Too slow to break it: the pole swings, and one without cables stays a little crooked. A
+// tree that no car can fell trembles for a moment and then stands as before.
 const swaying = new Set()
 function shaken(e, nx, nz, speed) {
   const { q } = e
   if (q.bent?.time < 0.25) return
   if (e.rule.what === 'tree' && !q.bent) drawn.trees++
   const was = q.bent ?? { x: 0, z: 0 },
-    more = q.cabled ? 0 : min(0.022, speed * 0.0022),
+    firm = e.rule.from === Infinity,
+    more = q.cabled || firm ? 0 : min(0.022, speed * 0.0022),
     x = was.x + nx * more,
     z = was.z + nz * more,
     k = min(1, 0.075 / (hypot(x, z) || 1))
-  q.bent = { x: x * k, z: z * k, time: 0, far: min(0.045, speed * 0.004), nx, nz }
+  q.bent = { x: x * k, z: z * k, time: 0, far: firm ? min(0.028, speed * 0.0016) : min(0.045, speed * 0.004), nx, nz }
   swaying.add(e)
   keepHome(q)
+  world.shook(e, speed)
 }
 
 // ---------------------------------------------------------------- where it is now
@@ -318,25 +324,105 @@ export function poseOf(q, m) {
   return m
 }
 
-// Things made of boxes are part of a batch of their block: q.parts is a list of
-// { batch, from, count }. They move together, each box from where it was at home.
+// Whatever is not drawn thing by thing is a part of something larger. q.parts is a list of
+// { batch, from, count }, boxes in a batch, or { skin, from, count }, corners of a mesh. They
+// move together, each from where it was at home. flat: a shadow painted on the ground, which
+// goes when the thing does. q.frame: the matrix of what holds them, or nothing.
+const lists = (p) => (p.batch ? [[p.batch.instanceMatrix, 16]] : [[p.skin.attributes.position, 3], [p.skin.attributes.normal, p.skin.attributes.normal.itemSize]])
 function keepHome(q) {
-  for (const p of q.parts ?? []) p.home ??= p.batch.instanceMatrix.array.slice(p.from * 16, (p.from + p.count) * 16)
+  for (const p of q.parts ?? []) {
+    p.home ??= lists(p).map(([list, size]) => list.array.slice(p.from * size, (p.from + p.count) * size))
+    // It may come to lie outside of what it belongs to, and must still be drawn there.
+    const all = p.batch ?? p.skin
+    if (all.wide) continue
+    all.wide = true
+    if (!all.boundingSphere) all.computeBoundingSphere()
+    all.boundingSphere.radius += 25
+  }
+}
+// The bulbs of a lamp that was knocked over go out.
+function bulbs(q, on) {
+  for (const p of q.parts ?? []) {
+    const tones = p.glow && p.batch.instanceColor
+    if (!tones) continue
+    if (!on) p.lit ??= tones.array.slice(p.from * 3, (p.from + p.count) * 3)
+    if (!p.lit) continue
+    for (let i = 0; i < p.lit.length; i++) tones.array[p.from * 3 + i] = p.lit[i] * (on ? 1 : 0.3)
+    tones.addUpdateRange(p.from * 3, p.count * 3)
+    tones.needsUpdate = true
+  }
 }
 function home(q) {
   for (const p of q.parts ?? []) {
     if (!p.home) continue
-    p.batch.instanceMatrix.array.set(p.home, p.from * 16)
+    for (const [k, [list, size]] of lists(p).entries()) list.array.set(p.home[k], p.from * size)
     sent(p)
     p.home = null
   }
 }
 function sent(p) {
-  p.batch.instanceMatrix.addUpdateRange(p.from * 16, p.count * 16)
-  p.batch.instanceMatrix.needsUpdate = true
+  for (const [list, size] of lists(p)) {
+    list.addUpdateRange(p.from * size, p.count * size)
+    list.needsUpdate = true
+  }
 }
-const pose = new Float32Array(16)
+// Matrices that turn and move, as 16 numbers by columns.
+const times = (a, b, out) => {
+  for (let c = 0; c < 16; c += 4) for (let r = 0; r < 4; r++) out[c + r] = a[r] * b[c] + a[4 + r] * b[c + 1] + a[8 + r] * b[c + 2] + a[12 + r] * b[c + 3]
+  return out
+}
+const back = (m, out) => {
+  for (let c = 0; c < 3; c++) {
+    for (let r = 0; r < 3; r++) out[c * 4 + r] = m[r * 4 + c]
+    out[c * 4 + 3] = 0
+    out[12 + c] = -(m[c * 4] * m[12] + m[c * 4 + 1] * m[13] + m[c * 4 + 2] * m[14])
+  }
+  out[15] = 1
+  return out
+}
+const pose = new Float32Array(16),
+  way = new Float64Array(16),
+  one = new Float64Array(16),
+  two = new Float64Array(16)
+// From where a corner of a part is at home to where it is now.
+function moved(q) {
+  poseOf(q, pose)
+  poseOf({ x: q.x, y: q.y, z: q.z, angle: q.angle, roll: q.roll, bent: still }, one)
+  times(pose, back(one, two), way)
+  if (!q.frame) return way
+  times(way, q.frame, one)
+  return times(back(q.frame, two), one, way)
+}
+const still = { x: 0, z: 0, time: 9, far: 0, nx: 0, nz: 0 }
+function carryPart(p, m, none, down) {
+  if (p.batch) {
+    const to = p.batch.instanceMatrix.array,
+      from = p.home[0]
+    for (let i = 0; i < p.count * 16; i += 4) {
+      const [x, y, z, w] = [from[i], from[i + 1], from[i + 2], from[i + 3]],
+        o = p.from * 16 + i
+      for (let r = 0; r < 3; r++) to[o + r] = none || (p.flat && down) ? 0 : m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r] * w
+    }
+    return sent(p)
+  }
+  const [[places, three], [normals, size]] = lists(p),
+    [from, turned] = p.home
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [from[i * 3], from[i * 3 + 1], from[i * 3 + 2]],
+      [a, b, c] = [turned[i * size], turned[i * size + 1], turned[i * size + 2]]
+    for (let r = 0; r < 3; r++) {
+      places.array[(p.from + i) * three + r] = none ? 0 : m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]
+      normals.array[(p.from + i) * size + r] = m[r] * a + m[4 + r] * b + m[8 + r] * c
+    }
+  }
+  sent(p)
+}
 function carry(q) {
+  if (q.frame || q.parts[0].skin) {
+    const m = moved(q)
+    for (const p of q.parts) carryPart(p, m, q.down?.gone, !!q.down)
+    return
+  }
   poseOf(q, pose)
   const none = q.down?.gone
   for (const p of q.parts) {
@@ -346,10 +432,10 @@ function carry(q) {
         o = p.from * 16 + from
       for (let c = 0; c < 16; c += 4) {
         // The thing stood at q without a turn of its own, see upright().
-        const w = p.home[from + c + 3],
-          x = p.home[from + c] - w * q.x,
-          y = p.home[from + c + 1] - w * q.y,
-          z = p.home[from + c + 2] - w * q.z
+        const w = p.home[0][from + c + 3],
+          x = p.home[0][from + c] - w * q.x,
+          y = p.home[0][from + c + 1] - w * q.y,
+          z = p.home[0][from + c + 2] - w * q.z
         for (let r = 0; r < 3; r++) to[o + c + r] = none ? 0 : pose[r] * x + pose[4 + r] * y + pose[8 + r] * z + pose[12 + r] * w
       }
     }
