@@ -1,6 +1,6 @@
 // Playwright CLI run-code entry. A fresh context per sample keeps caches, visited
 // places and graphics settings independent. Includes the home's cold boot.
-export async function measureCity(page, options) {
+export async function measureCity(page, options, sizeOf = textureStorage) {
   const { url, phone, course, speed = 34, jumps = 0, shot, preset = 'Sharp' } = options
   const viewport = phone ? { width: 915, height: 412 } : { width: 1280, height: 720 }
   const browser = page.context().browser()
@@ -21,6 +21,7 @@ export async function measureCity(page, options) {
     game.on('response', r => {
       if (r.status() >= 400) errors.push([r.status(), new URL(r.url()).pathname])
     })
+    await game.addInitScript({content:'window.cityTextureStorage=('+sizeOf.toString()+')'})
     await game.addInitScript(mode => {
       performance.setResourceTimingBufferSize(10000)
       localStorage.setItem('yerevan.graphics',mode)
@@ -64,7 +65,7 @@ export async function measureCity(page, options) {
       const scene = t?.player.group.parent
       // Scene-owned storage estimate, separate from browser RSS. Count an
       // interleaved/instanced array or shared texture source only once.
-      let geometry=0,textures=0,farGround=0
+      let geometry=0,textures=0,farGround=0,deferred=0
       const seen=new Set()
       function attribute(a) {
         const array=a?.array??a?.data?.array
@@ -75,10 +76,9 @@ export async function measureCity(page, options) {
       function texture(t) {
         if(!t?.isTexture||seen.has(t.source))return
         seen.add(t.source)
-        if (t.mipmaps?.length && t.mipmaps[0].data) {
-          for(const m of t.mipmaps)textures+=m.data.byteLength
-        } else for(const image of [t.image].flat()) if (image?.width && image?.height)
-          textures+=image.width*image.height*4*(t.generateMipmaps?4/3:1)
+        const bytes=window.cityTextureStorage(t)
+        if (bytes==null) deferred++
+        else textures+=bytes
       }
       scene?.traverse(o=>{
         objects++
@@ -133,7 +133,7 @@ export async function measureCity(page, options) {
         position:t?.state().position,
         blocks:t?.streets?.blocks?.length, roads:t?.streets?.edges?.length,
         squares:t?.streets?.activeSquares,
-        stream:t?.streamStats?.(),gpuBytes:t&&{geometry,textures:Math.round(textures),farGround:Math.round(farGround)},
+        stream:t?.streamStats?.(),gpuBytes:t&&{geometry,textures:Math.round(textures),deferred,farGround:Math.round(farGround)},
         draw:t&&{...t.renderer.info.render},gpu:t && {...t.renderer.info.memory}, programs:t?.renderer.info.programs.length,
         heap:performance.memory?.usedJSHeapSize, width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       }
@@ -249,4 +249,22 @@ export async function measureCity(page, options) {
   } finally {
     await context.close()
   }
+}
+
+// Reading Texture.image can paint a sign and keep its canvas alive. Inspect
+// plain sources only. Report deferred sources separately, even after upload.
+// This function is also serialized into the browser by run-city-bench.
+export function textureStorage(texture) {
+  if (texture.mipmaps?.[0]?.data)
+    return texture.mipmaps.reduce((sum,level)=>sum+level.data.byteLength,0)
+  const source=texture.source
+  if (!source) return null
+  const property=Object.getOwnPropertyDescriptor(source,'data')
+  if (!property || !Object.hasOwn(property,'value')) return null
+  let bytes=0
+  for (const image of [property.value].flat()) {
+    if (!image?.width || !image?.height) continue
+    bytes+=image.width*image.height*(image.depth||1)*4*(texture.generateMipmaps?4/3:1)
+  }
+  return bytes
 }

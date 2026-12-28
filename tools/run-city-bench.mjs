@@ -1,6 +1,6 @@
 // Run from the game checkout. Supply the CLI wrapper in PWCLI and open a named
 // session beforehand. Results and temporary scripts stay outside the bundle.
-import { measureCity } from './city-bench.mjs'
+import { measureCity, textureStorage } from './city-bench.mjs'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
@@ -25,7 +25,7 @@ for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=
     transfer, collect:variant==='retained',
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'
-  writeFileSync(file,'async page => ('+measureCity.toString()+')(page,'+JSON.stringify(options)+')')
+  writeFileSync(file,'async page => ('+measureCity.toString()+')(page,'+JSON.stringify(options)+','+textureStorage.toString()+')')
   const result=execFileSync(process.env.PWCLI,['run-code','--filename='+file],{encoding:'utf8',maxBuffer:16*1024*1024})
   const line=result.split('### Result')[1]?.trim().split('\n')[0]
   if(!line) throw Error(result.slice(0,420))
