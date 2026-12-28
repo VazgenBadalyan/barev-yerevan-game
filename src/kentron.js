@@ -1,6 +1,6 @@
 import { sight } from './sightIds.js'
 import { retireTiles } from './citySquares.js'
-import { onRegion, setCentreBuilder, setSurfaceBuilder } from './cityStream.js'
+import { onRegion, setCentreBuilder, setSurfaceBuilder, distantFiles } from './cityStream.js'
 import { buildPlace } from './buildPlace.js'
 import { makeDavtashen } from './davtashenBridge.js'
 import { lanePlanting } from './moskovyanLane.js'
@@ -2005,8 +2005,8 @@ export async function centreWorld(pace) {
       setCentreBuilder(null)
     }).catch(error=>{making=null;throw error}))
   }
-  const updateGround = farGround(),
-    farHouses = farCity()
+  const updateGround = farGround(distantFiles),
+    farHouses = farCity(distantFiles)
   return (p, t) => {
     const began = performance.now()
     breeze.value = t

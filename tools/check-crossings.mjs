@@ -1,3 +1,4 @@
+import { readCity } from './read-city.mjs'
 // Check the combined checkout against a clean checkout of the detailed city.
 // node --conditions=regional tools/check-crossings.mjs /combined /main
 import { strict as assert } from 'node:assert'
@@ -17,7 +18,7 @@ const {nextRegion}=await load(combined,'nextRegion')
 const {squareAt}=await load(combined,'citySquares')
 const {routeGraph}=await load(combined,'routeGraph')
 const graph=routeGraph(read(combined,'public/map/routes.json'))
-const page=name=>read(combined,'public/map/city/'+name+'.json')
+const page=name=>readCity(resolve(combined,'public/map/city'),name)
 const index=page('index'),common=page('shared'),centre=page('centre')
 const {planStreetNames}=await load(other,'streetNames')
 const {squareFiles,joinSquares}=await load(combined,'citySquares')

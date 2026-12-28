@@ -1,13 +1,13 @@
+import { readCity } from './read-city.mjs'
 // Compare the live survey buffers to full-width, double precision rows.
 // Run after npm run squares. Count typed-array bytes separately from JS heap.
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import * as local from '../src/localTerrain.js'
 import { arrivalSite } from '../src/arrival.js'
 import { nextRegion } from '../src/nextRegion.js'
 const root=resolve(process.argv[2]??'public/map/city')
-const read=name=>JSON.parse(readFileSync(resolve(root,name+'.json')))
+const read=name=>readCity(root,name)
 const index=read('index'), pages=new Map()
 for(const [key,entry] of Object.entries(index.squares))
   if(entry.local) pages.set(key,read(key).ground)

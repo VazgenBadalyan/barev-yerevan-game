@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { squareAt, squareSide, squaresInBounds, wallRows } from '../src/citySquares.js'
@@ -119,10 +120,10 @@ export function splitCity({data, roofs, walls, surfaces}, side = squareSide, det
 
 export function writeCity(dir, city) {
   mkdirSync(dir,{recursive:true})
-  const write = (name,data) => writeFileSync(resolve(dir,name+'.json'), stringify(data))
+  const write = (name,data) => writeFileSync(resolve(dir,name+'.bin'), gzipSync(stringify(data),{level:9}))
   for (const [name,records] of city.files) write(name,records)
   for (const [name,records] of city.late) write(name+'-roofs',records)
-  write('index',city.index)
+  writeFileSync(resolve(dir,'index.json'),stringify(city.index))
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const city = splitCity(sourceCity(),Number(process.argv[3] || squareSide))

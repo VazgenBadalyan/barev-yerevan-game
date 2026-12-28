@@ -59,13 +59,14 @@ export function nextRegion(index,p,motion,route,latency=900) {
 export function canReuse(key,covered,plan,active,index) {
   if(key===plan.key) return true
   if(!key?.startsWith(plan.scope)) {
-    // Avoid rebuilding the whole network just to shed a single rear
-    // square while moving. It must still touch the local parcel radius.
-    // Never delay an addition, a centre change or a newly visible parcel.
-    if(!key || plan.points.length < 2 || active?.length !== plan.active.length+1 ||
-       key.includes('/centre|') !== plan.centre || !plan.active.every(id=>active.includes(id)))return false
-    const {x,z}=plan.points[0]
-    const local=areaAt(index,x,z,parcelRadius)
+    // A turn can leave two rear squares behind at once. Let the next
+    // addition retire them together, at most one 144 m tile beyond the
+    // 610 m ring. Stop, change centre or approach a new square and rebuild.
+    const extra = active?.length - plan.active.length
+    if (!key || plan.points.length < 2 || !(extra === 1 || extra === 2) ||
+        key.includes('/centre|') !== plan.centre || !plan.active.every(id => active.includes(id))) return false
+    const { x, z } = plan.points[0]
+    const local = areaAt(index, x, z, 610 + 144)
     if(!active.every(id=>local.includes(id)))return false
   }
   return plan.points.every(q=>covered(q.x,q.z,620))
@@ -78,8 +79,11 @@ export function hasRoad(index,squares,p,pad=30) {
   return squares.includes(here) && areaAt(index,x,z,pad).every(id=>squares.includes(id))
 }
 
-// Cache bytes only, never a second set of decoded geometry. The byte limit
-// includes roofs and edge pages. Older pages fall through to HTTP caching.
+// Retain compressed files only. Roofs, edges and parcels share the
+// street budget. Distant views and ground cannot displace an active road.
+export const streetCacheBytes = phone => (phone ? 1 : 1.5) * 1048576
+export const skylineCacheBytes = 1.5 * 1048576
+
 export function byteCache(limit) {
   let size=0,hits=0
   const values=new Map()

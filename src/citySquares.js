@@ -12,6 +12,29 @@ export function squaresInBounds([left, top, right, bottom], side = squareSide) {
   return out
 }
 
+export function squareCoverage(active, side = squareSide) {
+  // Check thousands of candidate walls without building a string key for
+  // every contact. Rows are sparse and may cross zero in either direction.
+  const columns = new Map()
+  for (const key of active) {
+    const [i, j] = key.split('_').map(Number)
+    if (!columns.has(i)) columns.set(i, new Set())
+    columns.get(i).add(j)
+  }
+  const cell = x => Math.floor(x / side)
+  const contains = (x, z) => columns.get(cell(x))?.has(cell(z)) ?? false
+  const overlaps = (left, top, right, bottom) => {
+    for (let i = cell(left); i <= cell(right); i++) {
+      const column = columns.get(i)
+      if (!column) continue
+      for (let j = cell(top); j <= cell(bottom); j++)
+        if (column.has(j)) return true
+    }
+    return false
+  }
+  return { contains, overlaps }
+}
+
 // Each record lives in one file. When it spans a boundary, its owner keeps it
 // in a separate file so the adjacent square can read just the shared geometry.
 // References never require fetching the entire next square or following a chain.

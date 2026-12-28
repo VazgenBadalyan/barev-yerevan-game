@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Texture, TextureLoader } from 'three'
 import { groundStream } from '../src/groundStream.js'
+import { byteCache } from '../src/nextRegion.js'
 import { groundFrame } from '../src/groundPages.js'
 
 // Feed the same nonblocking query lifecycle as WebGL. A late decode must
@@ -39,7 +40,8 @@ test('Far ground keeps a fallback during occlusion, travel, decode and context r
   const renderer = {domElement,getContext:()=>gl}
   const camera = {far:1180}
   const material = texture => ({texture, dispose(){this.disposed=true}})
-  const ground = groundStream(renderer, camera, true, material)
+  const cache = byteCache(16)
+  const ground = groundStream(renderer, camera, true, material, cache)
   const mesh = {material:ground.coarse}, here = {x:groundFrame.x,z:groundFrame.z}, away = {x:-5000,z:4000}
   const draw = (view=camera) => {
     mesh.onBeforeRender(renderer,null,view)
@@ -94,6 +96,7 @@ test('Far ground keeps a fallback during occlusion, travel, decode and context r
   late()
   await new Promise(setImmediate)
   assert.equal(mesh.material,ground.coarse)
+  assert.equal(cache.stats().files, 0)
   const finish = await load()
   finish()
   await new Promise(setImmediate)
@@ -108,5 +111,14 @@ test('Far ground keeps a fallback during occlusion, travel, decode and context r
   ground.update(away,true)
   assert.ok(released && detail.disposed)
   assert.equal(mesh.material,ground.coarse)
+  assert.equal(cache.stats().size, 1)
+  const again = await load()
+  again()
+  await new Promise(setImmediate)
+  assert.equal(requests.length, 2)
+  assert.equal(cache.stats().hits, 1)
+  assert.notEqual(mesh.material, detail)
+  assert.notEqual(mesh.material, ground.coarse)
+  ground.update(away,true)
   clock.mock.restore()
 })

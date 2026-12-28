@@ -698,12 +698,20 @@ export function makeNetwork(data, room = roadRoom) {
       if (frame === yard && o.y > 3) continue
       const c = Math.cos(o.angle || 0),
         s = Math.sin(o.angle || 0)
-      const pts = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([a, b]) => frame.world(o.x + a * o.w * c - b * o.d * s, o.z + a * o.w * s + b * o.d * c))
+      // Use exactly the same transformed corners as the mesh, including
+      // custom site transforms. Skip remote sites before constructing four
+      // wall records, posts or terrain samples. A wall reaches 2 m past
+      // its edge in the collision grid, including across a square seam.
+      const ux = o.w * c, uz = o.w * s, vx = o.d * s, vz = o.d * c
+      const p0 = frame.world(o.x - ux + vx, o.z - uz - vz)
+      const p1 = frame.world(o.x + ux + vx, o.z + uz - vz)
+      const p2 = frame.world(o.x + ux - vx, o.z + uz + vz)
+      const p3 = frame.world(o.x - ux - vx, o.z - uz + vz)
+      if (data.overlaps && !data.overlaps(
+        Math.min(p0.x, p1.x, p2.x, p3.x) - 2, Math.min(p0.z, p1.z, p2.z, p3.z) - 2,
+        Math.max(p0.x, p1.x, p2.x, p3.x) + 2, Math.max(p0.z, p1.z, p2.z, p3.z) + 2,
+      )) continue
+      const pts = [p0, p1, p2, p3]
       const h = o.top + (frame === yard ? elevation(pts[0].x, pts[0].z) : 0)
       // As thin as a trunk. See roomForTree in treeSites.js.
       const post = Math.max(o.w, o.d) < 0.36 ? frame.world(o.x, o.z) : null

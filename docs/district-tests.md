@@ -41,6 +41,17 @@ The compressed entry script plus map changed from 5,224,870 to 5,210,197 bytes. 
 
 Use `node tools/split-city.mjs work/city 576` or choose 288 for comparison. The runtime default lives in `src/citySquares.js`. Coordinates use the game's world origin and floor division. A square has a local file and pointers to shared files. Each oversize feature has one owner at the centre of its bounds. Other squares reference the owner's shared file directly. Its records list the squares they touch. A crossing therefore does not pull in the adjacent square's local buildings. Roof files use the same owners. Original row order and source rings survive assembly.
 
+### Checking the current street files
+
+Rebuild the squares after changing streets or verified heights. The browser, packaged site and single-file game use the same data. The index and shared records are JSON. Street, edge, parcel and roof files use gzip with a `.bin` extension. Each visit gets a fresh decompressed buffer. Use `readCity` in `tools/read-city.mjs` for street and roof files in local tools. Keep the extension out of the key.
+
+The street cache holds 1 MiB on touch screens or 1.5 MiB on desktop. Distant buildings and ground images share another 1.5 MiB. Never cache decoded views because restoring the triangle indices changes their buffer. Check that a failed or cancelled request leaves space for a valid retry.
+
+- Run `node --test tests/packedCity.test.js tests/groundStream.test.js tests/nextRegion.test.js tests/citySquares.test.js` for cache, collision and boundary tests.
+- Run `node --conditions=regional --expose-gc tools/region-memory.mjs public/map/city`. Each start reports the measured network separately from estimates with both caches full.
+- Run `node --conditions=regional --expose-gc tools/load-course.mjs public/map/city --driving`. Repeat with `--phone`, then with `--arabkir` on each layout. Use `peakWithSkylineCache` for the 40 MiB check. The measured street network already includes resident street files. The command adds the full distant cache allowance. The file totals measure payloads on disk. Use the browser for actual transfer sizes and frame times.
+- Run `node --conditions=regional tools/check-crossings.mjs . /path/to/main` to compare contacts, junctions, camera rays and hand-built stretches. Test immediate reversals as well. While moving, at most two trailing squares can wait for the next rebuild within one drawing tile of the 610 m ring. Stop, add a square or approach a skipped building and the normal checks apply immediately.
+
 The checked-in car collision file stays the survey source. For a local rescan pass `{ i, j }` to the default export of `tools/car-walls.js` in the development browser. Only boxes and posts centred in that square are replaced. The scan uses an extra 80 m around the edges. Inspect the merged file before replacing the original, then rebuild the squares.
 
 Run `node --test tests/citySquares.test.js tests/cityRecords.test.js` for a round trip through both formats and a check of shared geometry, parcel links and collision order. Numeric labels, sign placements, shopping bays and walking endpoints are derived from the full city when building. Detailed building lookups and the guide follow the active region. The full-map path remains available for comparison.

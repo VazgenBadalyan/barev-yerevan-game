@@ -5,7 +5,7 @@ import { mapData } from './mapData.js'
 // Always draw the overview. Ask the GPU which pieces of ground actually
 // showed through the streets, then bring just those up to full resolution.
 // Never wait on a query, including on turns, travel and context recovery.
-export function groundStream(renderer, camera, phone, material) {
+export function groundStream(renderer, camera, phone, material, cache) {
   const layout = groundLayout(phone)
   const gl = renderer.getContext()
   const path = 'map/city/' + layout.name + '.webp'
@@ -30,12 +30,14 @@ export function groundStream(renderer, camera, phone, material) {
     pending++
     try {
       const { name, uv } = layout.patch(page.id)
-      const bytes = await mapData('city/' + name, signal, true, 'webp')
+      const cached = cache?.take(name)
+      const bytes = cached ?? await mapData('city/' + name, signal, true, 'webp')
       if (signal.aborted) return
       const image = new Image()
       image.src = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }))
       try { await image.decode() } finally { URL.revokeObjectURL(image.src) }
       if (signal.aborted) return
+      if (!cached) cache?.put(name, bytes)
       const texture = page.texture = configure(new Texture(image))
       texture.needsUpdate = true
       page.mesh.material = material(texture, overview, uv)

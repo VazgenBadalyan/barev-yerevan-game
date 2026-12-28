@@ -4,10 +4,10 @@ import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
 import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
-import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
+import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, streetCacheBytes, skylineCacheBytes, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
 import { nearCentre } from './region.js'
 import { inCentre } from './sites.js'
-import { joinSquares, squareAt, squareFiles, wallColumns, nearBounds } from './citySquares.js'
+import { joinSquares, squareAt, squareCoverage, squareFiles, wallColumns, nearBounds } from './citySquares.js'
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
 import { networkSteps, streets, useStreets } from './streets.js'
@@ -15,25 +15,22 @@ import { carWalls, useCarWalls } from './carWalls.js'
 
 const decode=new TextDecoder()
 let cache
+export const distantFiles=byteCache(skylineCacheBytes)
 async function readPages(names, signal, concurrency = 6, progress, paced=false, wanted) {
   const pages = new Map()
   let next = 0, batch=performance.now()
+  async function parse(plain) {
+    if(paced && performance.now()-batch>2.5) {
+      await nextFrame()
+      signal.throwIfAborted()
+      batch=performance.now()
+    }
+    return JSON.parse(decode.decode(plain))
+  }
   async function worker() {
     while (next < names.length) {
       const name = names[next++]
-      signal?.throwIfAborted()
-      let bytes = cache.take(name)
-      if(!bytes) {
-        bytes=await mapData('city/'+name,signal,true)
-        signal.throwIfAborted()
-        cache.put(name,bytes,wanted)
-      }
-      if(paced && performance.now()-batch>2.5) {
-        await nextFrame()
-        signal.throwIfAborted()
-        batch=performance.now()
-      }
-      pages.set(name,JSON.parse(decode.decode(bytes)))
+      pages.set(name,await packedMap(name,signal,cache,wanted,parse))
       progress?.(pages.size,names.length)
     }
   }
@@ -69,14 +66,8 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   const activate=stageTerrain(active.map(key=>files.get(key)?.ground))
   data.surfaces = surfaces
   data.works = streetDetail.works
-  const resident = new Set(active)
-  const contains = (x,z) => resident.has(squareAt(x,z,index.side))
-  data.overlaps = (left,top,right,bottom) => {
-    for(let i=Math.floor(left/index.side);i<=Math.floor(right/index.side);i++)
-      for(let j=Math.floor(top/index.side);j<=Math.floor(bottom/index.side);j++)
-        if(resident.has(i+'_'+j)) return true
-    return false
-  }
+  const {contains, overlaps} = squareCoverage(active, index.side)
+  data.overlaps = overlaps
   yield
   const builder=networkSteps(data)
   let net
@@ -166,13 +157,14 @@ function install(region) {
 export function setSurfaceBuilder(build) { prepareSurface=build }
 export function setCentreBuilder(build) { prepareCentre=build }
 export function streamStats() {
-  return {cache:cache?.stats(),latency,swaps,cancelled,sites:scenery.size,loading:!!pending,
+  return {cache:cache?.stats(),distant:distantFiles.stats(),latency,swaps,cancelled,sites:scenery.size,loading:!!pending,
     active:current?.net.activeSquares,failed:failure?.error.message}
 }
 export function stopStreaming() {
   cancelRegion()
   current?.controller.abort()
   cache?.clear()
+  distantFiles.clear()
   scenery.clear()
   observers.clear()
   current=shared=central=prepareCentre=prepareSurface=last=failure=undefined
@@ -200,7 +192,8 @@ export async function loadLocalRoofs(region = current, patience = 8000) {
 }
 
 export async function startCity(phone=false) {
-  cache=byteCache((phone?1.5:2)*1048576)
+  distantFiles.clear()
+  cache=byteCache(streetCacheBytes(phone))
   let spawn
   const controller=new AbortController()
   const manifest=window.cityMap ? window.cityMap.then(res=>res.json()) : mapData('city/index')

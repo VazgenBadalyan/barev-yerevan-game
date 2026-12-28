@@ -68,7 +68,7 @@ let saved = 0
 for (const [folder, accepts] of Object.entries({
   nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^(kentron|roofs|aragats|districts|routes)\.json$/,
   'map/search':/^(index|[0-9a-f]+)\.json$/,
-  'map/city':/^(?:(index|river|centre|shared|-?\d+_-?\d+(-edge|-d[0-9]+)?(-roofs)?)\.json|(?:view-?\d+_-?\d+|land)\.bin|ground(?:-small)?(?:-[0-9]+)?\.webp)$/,
+  'map/city':/^(?:(index|river|centre|shared)\.json|(?:-?\d+_-?\d+(-edge|-d[0-9]+)?(-roofs)?|view-?\d+_-?\d+|land)\.bin|ground(?:-small)?(?:-[0-9]+)?\.webp)$/,
   cards:/\.json$/, notes:/\.json$/, photos:/\.jpg$/, basis:/^basis_transcoder\.(wasm|js)$/, models:/^(?!woman-|man-|older-man-).*\.glb$/,
   textures:/\.(png|jpg|webp)$/
 })) {

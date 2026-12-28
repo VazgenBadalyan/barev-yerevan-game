@@ -12,8 +12,9 @@ async function inspect(page,{url, folder, phone}) {
   const errors=[],requests=[],results=[]
   pageToTest.on('pageerror',e=>errors.push(e.message.slice(0,165)))
   let hold=false,fail=false
-  await pageToTest.route('**/map/city/*.json',async route=>{
+  await pageToTest.route('**/map/city/*',async route=>{
     const name=new URL(route.request().url()).pathname
+    if (!name.endsWith('.json') && !/^\/map\/city\/-?\d+_.*\.bin$/.test(name)) return route.continue().catch(()=>{})
     requests.push(name)
     if(fail && /-?\d+_/.test(name))return route.fulfill({status:404,body:'missing'})
     if(hold)await new Promise(r=>setTimeout(r,80))

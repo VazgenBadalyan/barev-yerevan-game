@@ -1,4 +1,4 @@
-import { decodeVista, packedMap } from './vistaData.js'
+import { decodeVista, packedVista } from './vistaData.js'
 import * as T from 'three'
 import { vistaLens } from './vistaRange.js'
 import { groundStream } from './groundStream.js'
@@ -155,7 +155,7 @@ function treeMaterial(original) {
 
 const near = (p, s) => Math.hypot(Math.max(0, Math.abs(p.x - s.x) - span / 2), Math.max(0, Math.abs(p.z - s.z) - span / 2))
 
-export function farCity() {
+export function farCity(compressed) {
   const group = new T.Group(),
     material = houseMaterial()
   group.name = 'Far city'
@@ -220,7 +220,7 @@ export function farCity() {
   function request(s) {
     const controller = s.request = new AbortController()
     pending++
-    packedMap('view'+s.key, controller.signal).then(bytes => {
+    packedVista('view'+s.key, controller.signal, compressed).then(bytes => {
       if (!controller.signal.aborted) s.ready = bytes
     }).catch(error => {
       if (controller.signal.aborted) return
@@ -271,6 +271,7 @@ export function farCity() {
         inactive ??= now
         if (lastX !== Infinity && now - inactive > 5000) {
           for (const s of sectors.values()) retire(s)
+          compressed.clear()
           nearby = []
           lastX = Infinity
         }
@@ -324,7 +325,7 @@ export function farCity() {
 
 // Streets, water and the shade of the houses in one picture from above, five
 // metres for each dot. Red, green and blue are painted on top of each other.
-export function farGround() {
+export function farGround(compressed) {
   const plane = new T.PlaneGeometry(plot.w, plot.d, 288, 297).translate(0, south - plot.z - plot.d / 2, 0)
   const at = plane.attributes.position,
     { widthSegments: across, heightSegments: down } = plane.parameters
@@ -349,7 +350,7 @@ export function farGround() {
   const base = new T.Group()
   base.position.set(east, -0.08, south)
   base.rotation.x = -Math.PI / 2
-  const stream = groundStream(renderer, camera, phone, groundMaterial)
+  const stream = groundStream(renderer, camera, phone, groundMaterial, compressed)
   for (const [id, tile] of terrainTiles(plane, across / groundColumns, down / groundRows).entries()) {
     const mesh = new T.Mesh(tile, stream.coarse)
     stream.attach(mesh, id)

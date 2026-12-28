@@ -1,3 +1,4 @@
+import { readCity, readPacket, decodePacket } from './read-city.mjs'
 import { unpackLand } from '../src/openLandMap.js'
 // node --conditions=regional --expose-gc tools/load-course.mjs path/to/map/city
 // Replay only the fetching, decoding and indexing part of a recorded drive.
@@ -5,19 +6,18 @@ import { unpackLand } from '../src/openLandMap.js'
 // time per replacement, i.e. an upper bound on a main-thread stall.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { gzipSync, gunzipSync } from 'node:zlib'
+import { gunzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
 import { squareFiles, nearBounds } from '../src/citySquares.js'
 import { prepareRegion } from '../src/cityStream.js'
-import { nextRegion, canReuse, byteCache, batchFiles } from '../src/nextRegion.js'
+import { nextRegion, canReuse, byteCache, streetCacheBytes, skylineCacheBytes, batchFiles } from '../src/nextRegion.js'
 import { routeGraph } from '../src/routeGraph.js'
 
 if (!global.gc || !process.execArgv.includes('--conditions=regional')) throw Error('Use --conditions=regional --expose-gc')
 const root=resolve(process.argv[2])
 const driving=process.argv.includes('--driving')
-const read=name=>readFileSync(resolve(root,name+'.json'))
-const parse=name=>JSON.parse(read(name))
+const parse=name=>readCity(root,name)
 const samples=[]
 const course=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',
   "import {districtCourse} from './tools/district-route.mjs';console.log(JSON.stringify(districtCourse(process.argv[1])))",
@@ -37,18 +37,18 @@ function measure() {
 }
 const base=measure()
 const phone=process.argv.includes('--phone')
-const cache=byteCache((phone?1.5:2)*1048576)
+const cache=byteCache(streetCacheBytes(phone))
 let wanted,transfers=0,received=0
 function fileData(file){
   if(!driving)return parse(file)
   let bytes=cache.take(file)
   if(!bytes) {
-    bytes=read(file)
+    bytes=readPacket(root,file)
     cache.put(file,bytes,wanted)
     transfers++
     received+=bytes.byteLength
   }
-  return JSON.parse(bytes)
+  return decodePacket(bytes)
 }
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
 shared.land=unpackLand(gunzipSync(readFileSync(resolve(root,'land.bin'))))
@@ -84,16 +84,17 @@ for(const [i,row] of samples.entries()) {
   old?.forget()
   const ms=performance.now()-then
   const mib=measure()-base
-  if (driving && mib>40)process.exitCode=1
+  if (driving && mib+skylineCacheBytes/1048576>40)process.exitCode=1
   results.push({...row,ms,mib,blocks:live.net.blocks.length,files:asked.size})
 }
 let unused=0
 for(const file of asked) {
-  const size=gzipSync(read(file)).length
+  const size=readPacket(root,file).length
   bytes+=size
   if(!used.has(file)) unused+=size
 }
 const frames=results.map(q=>q.ms).sort((a,b)=>a-b)
 console.log(JSON.stringify({side:index.side,driving,phone,transfers,received,cache:cache.stats(),requests:asked.size,bytes,unused,
-  peak:Math.max(...results.map(q=>q.mib)),loads:results.length,
+  peak:Math.max(...results.map(q=>q.mib)),
+  peakWithSkylineCache:Math.max(...results.map(q=>q.mib))+skylineCacheBytes/1048576,loads:results.length,
   p95:frames[Math.ceil(.95*frames.length)-1],worst:frames.at(-1),over100:frames.filter(t=>t>100).length,results}))

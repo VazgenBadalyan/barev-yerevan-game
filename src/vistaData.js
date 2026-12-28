@@ -1,18 +1,42 @@
 import { mapData } from './mapData.js'
 
-// The standalone edition also contains these compressed bytes. Give every
-// distance mesh one backing buffer and release it with its sector.
-export async function packedMap(name, signal) {
-  const packed = await mapData('city/' + name, signal, true, 'bin')
-  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Response(stream).arrayBuffer()
+// Only cache compressed files. Inflation must give each reader a fresh
+// buffer, since decodeVista restores index deltas in place.
+export async function packedMap(name, signal, cache, wanted, parse) {
+  signal?.throwIfAborted()
+  const cached = cache?.take(name)
+  const bytes = cached ?? await mapData('city/' + name, signal, true, 'bin')
+  signal?.throwIfAborted()
+  const stream = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))
+  const plain = await new Response(stream).arrayBuffer()
+  signal?.throwIfAborted()
+  const data = parse ? await parse(plain) : plain
+  signal?.throwIfAborted()
+  if (!cached) cache?.put(name, bytes, wanted)
+  return data
 }
 
-export function decodeVista(bytes, x, z) {
-  const [version, base, count, n, a, b, c] = new Int32Array(bytes,0,7)
+function vistaHeader(bytes) {
+  const header = new Int32Array(bytes,0,7)
+  const [version, , count, n, a, b, c] = header
   const Index = count < 65536 ? Uint16Array : Uint32Array
   if (version !== 2 || a < 0 || b < a || c < b || count < 0 || n < 0 || bytes.byteLength !== 28+24*count+Index.BYTES_PER_ELEMENT*c+14*n)
     throw Error('Invalid far city sector')
+  return header
+}
+
+// Reject stale or damaged sectors while the request can still retry.
+// Restore the indices later, within the normal per-frame build budget.
+export function packedVista(name, signal, cache) {
+  return packedMap(name, signal, cache, null, bytes => {
+    vistaHeader(bytes)
+    return bytes
+  })
+}
+
+export function decodeVista(bytes, x, z) {
+  const [, base, count, n, a, b, c] = vistaHeader(bytes)
+  const Index = count < 65536 ? Uint16Array : Uint32Array
   let offset = 28
   const take = (Type, length) => {
     const data = new Type(bytes, offset, length)

@@ -2,9 +2,10 @@
 // Group equivalent starts so each distinct set of downloads is built once.
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
+import {readCity} from './read-city.mjs'
 const load=name=>import(resolve('src',name+'.js'))
 const read=name=>JSON.parse(readFileSync('public/map/'+name+'.json'))
-const page=name=>read('city/'+name)
+const page=name=>readCity('public/map/city',name)
 if(!process.execArgv.includes('--conditions=regional'))throw Error('Choose regional terrain and obstacles')
 const {east,south}=await load('streets')
 const {elevation}=await load('elevation')

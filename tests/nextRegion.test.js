@@ -119,6 +119,47 @@ test('one retreating square can wait for the next rebuild without delaying new s
   assert.ok(!keep(b,undefined,a.active.map(id=>id==='1_0'?'4_0':id)))
   assert.ok(!keep(b,undefined,a.active,a.key.replace('|','/centre|')))
   assert.ok(!keep(plan(1200,0)))
-  assert.ok(!keep(plan(1280)))
+  assert.ok(keep(plan(1280)))
+  assert.ok(keep(plan(576+610+144-.01)))
+  assert.ok(!keep(plan(576+610+144+.01)))
   assert.ok(!keep(plan(1700)))
+})
+
+test('Retire two nearby squares together, never hold a third or miss a needed one', () => {
+  const index = {side:576, squares:{}}
+  for (let i=-2;i<=2;i++) for (let j=-2;j<=2;j++) index.squares[i+'_'+j]={local:true,shared:[]}
+  const p = {x:120,z:120}, motion = {x:24,z:24}
+  const plan = nextRegion(index, p, motion)
+  const behind = ['-2_0','0_-2','-2_-1']
+  const active = [...plan.active, ...behind.slice(0,2)]
+  const keep = (ids,b=plan,f=()=>true) => canReuse(ids.join('/')+'|',f,b,ids,index)
+  assert.ok(behind.every(key=>!plan.active.includes(key)))
+  assert.ok(keep(active))
+  assert.ok(!keep(active.concat(behind[2])))
+  assert.ok(!keep(active.slice(1)))
+  assert.ok(!keep(active,plan,()=>false))
+  assert.ok(!keep(active,nextRegion(index,p,{x:0,z:0})))
+  assert.ok(!keep(active,nextRegion(index,{x:200,z:120},motion)))
+})
+
+test('A rotated site just outside the square can still block a car inside', () => {
+  const {index, files} = splitCity(sourceCity())
+  const p = {x:-6830, z:2305}
+  const active = areaAt(index, p.x, p.z)
+  const pages = new Map(squareFiles(index,active).map(id => [id,files.get(id)]))
+  const {net} = prepareRegion(index, pages, active, routeGraph(routes), {}, p)
+  const [i,j] = active.map(k => k.split('_').map(Number)).sort((a,b) => b[0]-a[0])[0]
+  const edge = (i + 1) * index.side, z = (j + .5) * index.side
+  const frame = {world:(x,z) => ({x,z})}
+  // Use a height clear of real buildings. The centre and all four
+  // corners are outside, but the two-metre wall margin crosses the edge.
+  const obstacle = {x:edge+1.2, z, w:1, d:.5, angle:Math.PI/2, y:0, top:1010}
+  const contact = () => net.contact(edge-.1, z, .93, 1000)
+  assert.equal(contact(), null)
+  net.registerSite(frame,[{...obstacle, x:edge+6}])
+  assert.equal(net.contact(edge+5.3, z, .93, 1000), null)
+  net.registerSite(frame,[obstacle])
+  assert.ok(Math.abs(contact().x + .8) < 1e-9)
+  assert.ok(!net.solid(edge+1.2, z, 1000))
+  net.forget()
 })

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sourceCity, splitCity } from '../tools/split-city.mjs'
 import { stringify } from '../tools/build-map.mjs'
-import { squareAt, squareFiles, joinSquares, wallColumns } from '../src/citySquares.js'
+import { squareAt, squareFiles, joinSquares, wallColumns, squareCoverage } from '../src/citySquares.js'
 import { east, south } from '../src/streets.js'
 
 const city = sourceCity()
@@ -80,4 +80,18 @@ test('A new car survey changes only walls owned by that square', async () => {
   assert.deepEqual(wallRows(merged.posts),[[-1,0,10,100],[1,0,-20,100],[57600,0,10,100]])
   assert.deepEqual(wallRows(merged.boxes),[box])
   assert.deepEqual(replaceWalls(city.walls,city.walls,'-11_6'),city.walls)
+})
+
+test('Regional collision coverage keeps seam contacts and empty spaces between squares', () => {
+  const { contains, overlaps } = squareCoverage(['-1_0','0_-1','0_1'],576)
+  assert.ok(contains(-.01,0))
+  assert.ok(!contains(0,0))
+  assert.ok(contains(0,-.01))
+  assert.ok(!contains(576,576))
+  assert.ok(!overlaps(0,0,575,575))
+  assert.ok(overlaps(0,0,575,576))
+  assert.ok(overlaps(-.01,0,575,575))
+  assert.ok(overlaps(-600,-1200,600,1200))
+  assert.ok(!overlaps(-1200,0,-576.001,575))
+  assert.ok(overlaps(-1200,0,-576,575))
 })
