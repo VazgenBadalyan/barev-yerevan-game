@@ -644,11 +644,37 @@ test('A page that was killed is reported when the browser opens it again', () =>
   const next = loader({ counts: true, phone: true, data: short })
   assert.deepEqual(next.events()[0], { event: 'city crashed', seconds: 0 })
   assert.equal(next.sent[0].properties.lighter, false)
+  assert.equal(next.sent[0].properties.late, false)
   // One that opened and was left leaves nothing behind.
   const calm = new Map(), good = loader({ counts: true, data: calm })
   good.win.cityOpened()
   good.win.dispatchEvent(new Event('pagehide'))
   assert.equal(loader({ counts: true, data: calm }).events().length, 1)
+})
+
+test('A phone that gives up long after the opening tells what it was doing', () => {
+  const data = new Map(), first = loader({ counts: true, phone: true, data })
+  first.win.cityOpened()
+  first.win.cityState = () => ({ doing: 'driving', moved: 310, refused: 2 })
+  first.win.cityCounts.add('activity started', { activity: 'piano' })
+  first.page.tick()
+  const key = 'yerevan.loading.v1', kept = JSON.parse(data.get(key))
+  assert.equal(kept.build ?? '', first.win.cityBuild)
+  // It stood for three minutes, and then the page was silent for seven seconds.
+  data.set(key, JSON.stringify({ ...kept, city: 180, at: Date.now() - 7000 }))
+  const told = loader({ counts: true, phone: true, data }).sent[0]
+  assert.equal(told.event, 'city crashed')
+  const { seconds, late, silent, doing, moved, refused, pause, last, screen } = told.properties
+  assert.deepEqual({ seconds, late, silent, doing, moved, refused, pause, last, screen },
+    { seconds: 180, late: true, silent: 7, doing: 'driving', moved: 310, refused: 2, pause: 0, last: 'piano', screen: '375x667@1' })
+  // Somebody who looks at another app, or leaves, did not see it give up.
+  for (const [type, how] of [['visibilitychange', (q) => { q.document.hidden = true; q.document.dispatchEvent(new Event('visibilitychange')) }], ['pagehide', (q) => q.win.dispatchEvent(new Event('pagehide'))]]) {
+    const calm = new Map(), one = loader({ counts: true, phone: true, data: calm })
+    one.win.cityOpened()
+    one.page.tick()
+    how(one)
+    assert.equal(calm.has(key), false, type)
+  }
 })
 
 test('A page that loads anew still knows what brought the visitor', () => {

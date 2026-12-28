@@ -1,6 +1,8 @@
 // A phone cannot hold the whole city at once. A place far from the start is only
 // an empty group with a name until the player comes near. The code that shows and
 // hides the places stays as it is: showing one for the first time builds it.
+// How many have come so far, for phoneLog.js.
+export const arrivals = { count: 0 }
 export function whenNear(group, build) {
   let built = false,
     shown = false
@@ -8,6 +10,7 @@ export function whenNear(group, build) {
   const arrive = (group.userData.arrive = () => {
     if (built) return
     built = true
+    arrivals.count++
     build()
     group.userData.finish?.()
   })

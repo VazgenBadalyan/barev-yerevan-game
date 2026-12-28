@@ -145,6 +145,7 @@ canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 
 function boot() {
   const file = document.currentScript.dataset.game
+  window.cityBuild = /-([\w-]+)\.js$/.exec(file)?.[1] || ''
   if (!phone) return start(file)
   window.phoneStart = watchPhoneStart(window)
   if (window.phoneStart.interrupted) return window.cityLoadFailed({ type: 'interrupted' })

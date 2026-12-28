@@ -5022,6 +5022,8 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
+    // For phoneLog.js.
+    going: () => ({ driving: !!driving, x: p.x, z: p.z }),
     spot: () => ({ ...spot.here(), ...pockets() }),
     back: back && (back.from ?? 'here'),
   }
