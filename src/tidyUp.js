@@ -39,12 +39,18 @@ export function tidying({
     } else await wait(blind)
   }
 }
+// What became of it, for phoneLog.js: how often there was no room, and the longest wait.
+export const tidied = { asked: 0, refused: 0, held: 0 }
 function askSafari(much = pieces) {
+  const start = performance.now()
+  tidied.asked++
   try {
     for (let i = 0; i < much; i++) new WebAssembly.Memory({ initial: pages })
   } catch {
     // No room for it. Then Safari has just cleared up to find some.
+    tidied.refused++
   }
+  tidied.held = Math.max(tidied.held, Math.round(performance.now() - start))
 }
 // Only Safari, and every browser on an iPhone is Safari inside. Others clear up in time.
 const safari = typeof GestureEvent !== 'undefined'

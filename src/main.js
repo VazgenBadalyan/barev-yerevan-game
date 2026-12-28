@@ -10,7 +10,7 @@ import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
 import { herdArrives, herdStaysAway } from './animalHerd.js'
-import { load, sharpen, closeCars, animalBodies, shelf, flush, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, scene, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
@@ -20,7 +20,9 @@ import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
-import { keepTidy, tidyUp } from './tidyUp.js'
+import { keepTidy, tidied, tidyUp } from './tidyUp.js'
+import { arrivals } from './whenNear.js'
+import { phoneLog } from './phoneLog.js'
 import { watchPicture } from './lostPicture.js'
 import './mapSearch.css'
 import './phone.css'
@@ -184,6 +186,7 @@ async function init() {
       phoneStart?.opened()
       if (phone) keepTidy()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
+      if (phone) window.cityState = phoneLog({ renderer, going: first.going, arrivals, tidied })
       startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
       window.cityOpened?.()
       shelf.open = true
