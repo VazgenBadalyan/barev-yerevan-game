@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { keepTidy, tidying, tidyUp } from '../src/tidyUp.js'
+import { readFileSync } from 'node:fs'
+import { tidying, tidyUp } from '../src/tidyUp.js'
 
 // A browser that clears up after it was asked so many times.
 function browser(patience) {
@@ -59,47 +60,9 @@ test('other browsers clear up by themselves and do not wait', async () => {
   clearInterval(count)
   assert.equal(turns, 0)
 })
-test('during the game an iPhone is asked every two seconds, but not behind another page', (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] })
-  const before = globalThis.document
-  globalThis.document = { hidden: false }
-  try {
-    let asked = 0
-    const ask = () => asked++
-    assert.equal(keepTidy({ ask }), undefined, 'other browsers are left alone')
-    keepTidy({ ask, here: true })
-    t.mock.timers.tick(6000)
-    assert.equal(asked, 3)
-    document.hidden = true
-    t.mock.timers.tick(6000)
-    assert.equal(asked, 3)
-  } finally {
-    globalThis.document = before
-  }
-})
-
-test('a phone that has to wait for its clean-ups during the game is asked less often', (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] })
-  const before = globalThis.document
-  globalThis.document = { hidden: false }
-  try {
-    const count = (held) => {
-      let clock = 0,
-        asked = 0
-      const timer = keepTidy({ here: true, now: () => clock, ask: () => (asked++, (clock += held)) })
-      for (let i = 0; i < 60; i++) {
-        clock += 2000
-        t.mock.timers.tick(2000)
-      }
-      clearInterval(timer)
-      return asked
-    }
-    // Two minutes of play.
-    assert.equal(count(2), 60, 'nobody notices these')
-    assert.equal(count(38), 15, 'every eight seconds')
-    assert.equal(count(150), 15, 'and never more seldom than that')
-    assert.equal(count(20), 30, 'a short wait only takes a short rest')
-  } finally {
-    globalThis.document = before
-  }
+test('nobody asks Safari to clear up during the game: iPhones gave up more often with it', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  // Twice while the city is built: between its parts, and before the first picture.
+  assert.equal(main.match(/tidyUp\(\)/g).length, 2)
+  assert.doesNotMatch(readFileSync(new URL('../src/tidyUp.js', import.meta.url), 'utf8'), /setInterval/)
 })

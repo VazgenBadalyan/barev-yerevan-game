@@ -22,7 +22,7 @@ import { eraz } from './eraz.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
-import { keepTidy, tidied, tidyUp } from './tidyUp.js'
+import { tidied, tidyUp } from './tidyUp.js'
 import { arrivals } from './whenNear.js'
 import { phoneLog } from './phoneLog.js'
 import { watchPicture } from './lostPicture.js'
@@ -186,7 +186,6 @@ async function init() {
     if (opening.open) {
       document.querySelector('#loading').hidden = true
       phoneStart?.opened()
-      if (phone) keepTidy()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
       if (phone) window.cityState = phoneLog({ renderer, going: first.going, arrivals, tidied })
       startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
