@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Bone, Group, Vector3 } from 'three'
 import { canFall, ragdoll } from '../src/ragdoll.js'
+import { falling } from '../src/falling.js'
 
 // The joints of residents.js, standing.
 function person(scale = 0.95, yaw = 0) {
@@ -129,5 +130,21 @@ test('A car does not drive through somebody it hit', () => {
     }
     assert.ok(done && through < 4, `${speed} m/s: ${through} pictures inside`)
     assert.ok(high < 2.8 && doll.points[0].y < 0.4)
+  }
+})
+
+test('Getting up beside a wall never puts him inside it', () => {
+  const shut = (z) => z > 0.4
+  for (let i = 0; i < 12; i++) {
+    const p = person(0.95, i * 0.52), at = p.group.position
+    const player = { bones: Object.values(p.bones), named: p.bones, group: p.group, fitSleeves() {} }
+    const faller = falling(player, { free: (x, z) => !shut(z), floor: () => 0 })
+    assert.equal(faller.land(5, new Vector3(0, 0, 3)), 'crash')
+    for (let k = 0; k < 720 && faller.down; k++) {
+      p.stand()
+      faller.pose(1 / 60, at)
+      p.group.updateMatrixWorld(true)
+    }
+    assert.ok(!faller.down && !shut(at.z), 'ended at ' + at.z)
   }
 })

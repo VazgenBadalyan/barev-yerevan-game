@@ -218,3 +218,13 @@ test('The wedding day speaks Russian and Armenian', () => {
     assert.deepEqual(bad, [], lang)
   }
 })
+
+test('A roof of the wedding day holds him up, also while he walks on it', () => {
+  const game = readFileSync('src/game.js', 'utf8')
+  assert.match(game, /let support = .*day\.top\(p\.x, p\.z, p\.y\)/)
+  for (const b of suit.blocks.slice(0, 4)) for (const k of [-0.45, 0, 0.45]) {
+    const u = b.u - Math.abs(k) * b.w, v = b.v + k * b.d
+    assert.equal(suit.topAt(u, v, b.top), b.top)
+    assert.ok(!suit.solidAt(u, v, 0, b.top) || b.kind === 'shed')
+  }
+})

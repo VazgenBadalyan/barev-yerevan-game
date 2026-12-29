@@ -3593,7 +3593,7 @@ export function game(world, home) {
     const floor = shopping() ? galleryFloor : upstairs(p) ? F : ground(p.x, p.z, p.y)
     // His foot is still on the edge of the ledge he stepped onto.
     if (perch !== null && (Math.abs(p.y - perch) > 0.05 || air > 0 || !overlaps(p.x, p.z, perch - 0.1))) perch = null
-    let support = shopping() || upstairs(p) ? floor : Math.max(floor, topAt(p.x, p.z, p.y), perch ?? -Infinity),
+    let support = shopping() || upstairs(p) ? floor : Math.max(floor, topAt(p.x, p.z, p.y), day.top(p.x, p.z, p.y), perch ?? -Infinity),
       vehicleBelow = null
     for (const v of contacts.cars) {
       if (Math.abs(p.x - v.pos.x) > 3 || Math.abs(p.z - v.pos.z) > 3) continue
