@@ -3,7 +3,7 @@
 // houses, blue works, garages and halls. 0 where nobody lives. Worked out from the
 // outlines of the houses once at the start. Near tiles, the far ground and the plans
 // for trees and plots all read it, so the land has the same use from any distance.
-export const landFrame = { x: -11940, z: -3890, width: 1188, height: 930, spacing: 12 }
+export const landFrame = { x: -17124, z: -3890, width: 1620, height: 930, spacing: 12 }
 
 const labour = new Set(['garage', 'garages', 'industrial', 'service', 'hangar', 'warehouse', 'substation', 'transportation', 'train_station', 'commercial'])
 const family = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'outbuilding'])
@@ -89,15 +89,24 @@ const maps = new WeakMap()
 export const reduction = 3, localSide = 192, halo = 8
 export const overviewWidth = landFrame.width / reduction
 export const overviewHeight = landFrame.height / reduction
-export const sheetHeight = overviewHeight + localSide
+// A 256-cell crop covers 4.6 km from its centre. This leaves a full
+// kilometre beyond the 3.4 km camera, even while the street window turns.
+// Retain the source overview once, never another copy per street swap.
+export const sheetWidth = 256, sheetHeight = sheetWidth + localSide
 
 export function landWindow(overview, files, active, side, spawn) {
   if (overview.length !== overviewWidth * overviewHeight * 3) throw Error('Invalid land overview')
   const {x,z,spacing}=landFrame
   const left=Math.floor((spawn.x-x)/spacing)-localSide/2
   const top=Math.floor((spawn.z-z)/spacing)-localSide/2
-  const pixels=new Uint8Array(overviewWidth*sheetHeight*3)
-  pixels.set(overview,localSide*overviewWidth*3)
+  const pixels=new Uint8Array(sheetWidth*sheetHeight*3)
+  const origin=(offset,size)=>Math.max(0,Math.min(size-sheetWidth,
+    Math.floor((offset+localSide/2)/reduction)-sheetWidth/2))
+  const farLeft=origin(left,overviewWidth), farTop=origin(top,overviewHeight)
+  for(let v=0;v<sheetWidth;v++) {
+    const start=((v+farTop)*overviewWidth+farLeft)*3
+    pixels.set(overview.subarray(start,start+sheetWidth*3),(v+localSide)*sheetWidth*3)
+  }
   const n=side/spacing+2*halo
   for (const id of active) {
     const encoded=files.get(id)?.land
@@ -109,7 +118,7 @@ export function landWindow(overview, files, active, side, spawn) {
     const dz=Math.floor((j*side-z)/spacing)-halo-top
     const end=Math.min(n,localSide-dx)
     for(let v=Math.max(0,-dz); v<Math.min(n,localSide-dz); v++) {
-      const row=(v+dz)*overviewWidth+dx
+      const row=(v+dz)*sheetWidth+dx
       for(let u=Math.max(0,-dx);u<end;u++) {
         const at=v*n+u, to=(row+u)*3
         pixels[to]=bytes.charCodeAt(at)
@@ -118,7 +127,7 @@ export function landWindow(overview, files, active, side, spawn) {
       }
     }
   }
-  return {pixels,left,top}
+  return {pixels,left,top,farLeft,farTop}
 }
 
 // The three uses at a place, 0 to 1. Between the dots as the graphics card does it.
@@ -130,15 +139,15 @@ export function landUse(net, x, z) {
     v = Math.max(0, Math.min(height - 1.001, (z - z0) / spacing - 0.5))
   let stride = width
   if (data.pixels) {
-    stride=overviewWidth
+    stride=sheetWidth
     const dx=u-data.left, dz=v-data.top
     // The eight-cell apron extends beyond the 610 metre selection radius.
     if ((dx-localSide/2)**2+(dz-localSide/2)**2 <= (660/spacing)**2) {
       u=dx
       v=dz
     } else {
-      u=Math.max(0,Math.min(overviewWidth-1.001,(u+.5)/reduction-.5))
-      v=localSide+Math.max(0,Math.min(overviewHeight-1.001,(v+.5)/reduction-.5))
+      u=Math.max(0,Math.min(sheetWidth-1.001,(u+.5)/reduction-.5-data.farLeft))
+      v=localSide+Math.max(0,Math.min(sheetWidth-1.001,(v+.5)/reduction-.5-data.farTop))
     }
     data=data.pixels
   }
