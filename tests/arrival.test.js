@@ -50,7 +50,10 @@ test('Nor Nork links and recovery select the eastern streets while the story kee
     assert.equal(home.use(q,{}),false)
     const at=packSpot(q).join(',')
     assert.deepEqual(arrivalSite({search:'?start=wish&at='+at},{}),{x,z})
-    const page={sessionStorage:{getItem:()=>JSON.stringify({...q,kept:Date.now()})}}
+    // Store the record before peekSpot reads its comparison clock.
+    // A lazy timestamp inside getItem can put the save in the future.
+    const saved=JSON.stringify({...q,kept:Date.now()})
+    const page={sessionStorage:{getItem:()=>saved}}
     assert.deepEqual(arrivalSite({search:''},page),{x,z})
   }
   assert.equal(builds,0)
@@ -85,7 +88,10 @@ test('Nor Nork links and recovery select the eastern streets while the story kee
 test('Apartment recovery selects the mapped lift while an Avan visit at the same x,z stays on its hill',async()=>{
   const {entrance,savedApartment}=await import('../src/sites.js')
   const loc = {x:208,z:26}
-  const back = q=>arrivalSite({search:''},{sessionStorage:{getItem:()=>JSON.stringify({...loc,...q,kept:Date.now()})}})
+  const back = q=>{
+    const saved=JSON.stringify({...loc,...q,kept:Date.now()})
+    return arrivalSite({search:''},{sessionStorage:{getItem:()=>saved}})
+  }
   assert.deepEqual(back({scene:'apartment'}),entrance)
   assert.deepEqual(back({y:16.85}),entrance)
   assert.deepEqual(back({}),loc)
