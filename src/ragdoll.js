@@ -106,7 +106,8 @@ export function ragdoll(body, velocity) {
     const across = i > HEAD ? (p.x - points[NECK].x) * velocity.z - (p.z - points[NECK].z) * velocity.x : 0
     const spin = (twist * across) / (speed * wide || 1)
     const go = (share[i] + hard * whip[i]) * leg * (1 + chance(0.08)) + (spin * (i < HIP[0] ? 1 : 0.4)) / speed
-    const up = lift * upward[i] * (side ? 1 + chance(0.35) : 1)
+    // Who comes down from high up has his own speed, everybody else is lifted by the bumper.
+    const up = velocity.y || lift * upward[i] * (side ? 1 + chance(0.35) : 1)
     return p.clone().sub(V(velocity.x * go, up, velocity.z * go).multiplyScalar(1 / 120))
   })
   const d = V(), x = V(), y = V(), z = V(), q = new Quaternion(), m = new Matrix4()

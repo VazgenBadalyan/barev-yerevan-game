@@ -2,9 +2,9 @@
 // their heights already, so nothing is placed by hand.
 // clear(x, z, y): is there room for him with his feet at y? floor(x, z, y): what he stands on there.
 
-// Lower than `step` he walks up. A jump gets his hands to a ledge of `top`, and he lets himself
-// down as far as he could climb back. Thin walls up to `vault` he takes in one go.
-export const step = 0.62, vault = 1.3, highest = 2.45
+// Lower than `step` he walks up. A jump gets his hands to a ledge of `highest`. Thin walls up to
+// `vault` he takes in one go. Behind the wall it may go down as far as `deepest`.
+export const step = 0.62, vault = 1.3, highest = 2.45, deepest = 7
 const body = 0.298
 
 function distance(p, angle, clear, most, side = 0) {
@@ -43,16 +43,21 @@ export function climbPlan(p, facing, { clear, floor }, reach = 0.6) {
   const top = Math.max(high, floor(...over, high + step))
   const height = top - p.y
   if (height < 0.3 || height > highest) return null
+  // Never onto the rail of a bridge, or over it.
+  if (floor(...at(edge + 2.2), top + 0.03) < top - deepest) return null
   // Along the top until he can stand, on it or behind it.
-  for (let d = 0.2; d < 1.6; d += 0.08) {
+  // With something higher close behind, the narrow top in front of it will do.
+  let narrow = null
+  for (let d = 0.12; d < 1.6; d += 0.08) {
     const spot = at(edge + d)
-    if (!clear(...spot, top + 0.03)) return null
+    if (!clear(...spot, top + 0.03)) return narrow
     const y = floor(...spot, top + 0.03)
-    if (y > top + 0.4 || top - y > highest) return null
+    if (y > top + 0.4 || top - y > deepest) return null
     const onTop = y > top - 0.35
-    if (onTop && d < 0.34) continue
     if (!clear(...spot, y + 0.02)) continue
-    return { angle, edge, height, top, x: spot[0], z: spot[1], y, far: d, onTop }
+    const found = { angle, edge, height, top, x: spot[0], z: spot[1], y, far: d, onTop }
+    if (!onTop || d > 0.34) return found
+    narrow = found
   }
   return null
 }

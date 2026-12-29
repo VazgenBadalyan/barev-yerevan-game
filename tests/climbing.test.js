@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { climbPlan, highest } from '../src/climbPlan.js'
 import { curve, moves } from '../src/climbing.js'
+import { fixes } from '../tools/wallMeasure.mjs'
+import { kneel, landing, recover } from '../src/falling.js'
 
 // A wall across the way from z = 1, `thick` metres deep and `top` high, and the ground behind it.
 const wall = (top, thick, behind = 0) => {
@@ -33,7 +35,7 @@ test('Higher ground behind a wall is climbed too', () => {
 test('What is too high, too far, too deep behind or not there is left alone', () => {
   assert.equal(climbPlan(from, 0, wall(highest + 0.3, 0.1)), null)
   assert.equal(climbPlan({ x: 0, y: 0, z: -2 }, 0, wall(1.1, 0.1)), null)
-  assert.equal(climbPlan(from, 0, wall(1.1, 0.1, -4)), null)
+  assert.equal(climbPlan(from, 0, wall(1.1, 0.1, -9)), null)
   assert.equal(climbPlan(from, Math.PI, wall(1.1, 0.1)), null)
 })
 
@@ -60,4 +62,25 @@ test('Every way over ends where he can stand, and the feet are there by then', (
     assert.equal(curve(how.h, 1), how.end)
     assert.ok(plan.top + how.end - 0.88 >= plan.y - 1e-9, 'not under the ground')
   }
+})
+
+test('A jump lands as always, a tall wall brings him to his knee, more knocks him down', () => {
+  assert.equal(landing(1.2), null)
+  assert.equal(landing(1.9), null)
+  assert.equal(landing(2.4), 'heavy')
+  assert.equal(landing(6), 'crash')
+  assert.ok(kneel(0.2) > 0.98)
+  assert.equal(kneel(recover), 0)
+})
+
+test('A wall that is drawn lower than it is solid gets its real height, a trunk or a parasol does not', () => {
+  const box = (wide, deep) => [{ x: 0, z: 0 }, { x: wide, z: 0 }, { x: wide, z: deep }, { x: 0, z: deep }]
+  const wall = (wide, deep, stored, ...drawn) => ({ site: {}, h: stored, pts: box(wide, deep), at: drawn.map((d) => ({ floor: 0, stored, drawn: d })) })
+  const tops = (w) => Object.values(fixes([w], () => 'k'))[0]
+  assert.deepEqual(tops(wall(4, 0.5, 2, 1, 1.02)), [102])
+  assert.deepEqual(tops(wall(4, 0.5, 5, 1, 3)), [100, 300], 'a rail up a flight of steps')
+  assert.equal(tops(wall(4, 0.5, 1, 1.05, 1.02)), undefined)
+  assert.equal(tops(wall(1.8, 0.8, 0.95, 2.9)), undefined, 'a parasol over a table')
+  assert.equal(tops(wall(0.4, 0.4, 3.9, 0.9)), undefined, 'a trunk')
+  assert.equal(tops(wall(4, 0.5, 2, 0.06, 0.06)), undefined, 'nothing to see')
 })

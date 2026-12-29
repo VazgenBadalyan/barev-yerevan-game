@@ -165,6 +165,7 @@ import { herdComes, herdLeaves } from './animalHerd.js'
 import { animalCity } from './animalCity.js'
 import { animalName } from './animalName.js'
 import { climbing } from './climbing.js'
+import { falling } from './falling.js'
 import { animalCare } from './animalCare.js'
 import { animalQuest } from './animalQuest.js'
 import animalPlan from './animalPlan.json' with { type: 'json' }
@@ -2341,6 +2342,7 @@ export function game(world, home) {
     )
   }
   function interact() {
+    if (climber.active || faller.down) return
     if (scooter.falling) return
     if (scooter.active) return scooter.leave()
     if (el('prompt').dataset.text === 'Ride the scooter' && scooter.take(p)) {
@@ -2918,7 +2920,7 @@ export function game(world, home) {
       people.greet(p, replies.say)
     }
     if (k === 'KeyV') el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
-    if (k === 'Space' && !scooter.falling && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0 && !climber.active) {
+    if (k === 'Space' && !scooter.falling && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0 && !climber.active && !faller.down && !faller.kneeling) {
       roof = null
       if (climbs(0.45 + footSpeed * 0.12)) return
       // Wheels do not lift off as easily as shoes.
@@ -3205,18 +3207,18 @@ export function game(world, home) {
       if (!o.carsOnly && !o.down && o.top <= y + 0.32 && o.top > top && Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.d) top = o.top + 0.01
     return top
   }
-  const climber = climbing(player, {
-    clear: (x, z, y) => !overlaps(x, z, y) && !postAt(x, z, 0.24, y),
-    floor(x, z, y) {
-      let top = Math.max(ground(x, z, y), topAt(x, z, y))
-      for (const v of contacts.cars) {
-        if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3) continue
-        const deck = carDeck(v, x, z, 0.095)
-        if (deck <= y + 0.32) top = Math.max(top, deck)
-      }
-      return top
-    },
-  })
+  // What holds him up at this place, with his feet at y or a little lower.
+  function underfoot(x, z, y) {
+    let top = Math.max(ground(x, z, y), topAt(x, z, y))
+    for (const v of contacts.cars) {
+      if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3) continue
+      const deck = carDeck(v, x, z, 0.095)
+      if (deck <= y + 0.32) top = Math.max(top, deck)
+    }
+    return top
+  }
+  const climber = climbing(player, { clear: (x, z, y) => !overlaps(x, z, y) && !postAt(x, z, 0.24, y), floor: underfoot })
+  const faller = falling(player, { free: (x, z) => !overlaps(x, z) && !postAt(x, z, 0.24, p.y), floor: underfoot })
   const climbs = (reach) => !scooter.active && !shopping() && !upstairs(p) && !diningCoords(p) && !inside(p) && climber.start(p, player.group.rotation.y, reach)
   // The dogs and cats of the streets. They walk where the player could, never on the road.
   const animals = animalCity(
@@ -3456,6 +3458,8 @@ export function game(world, home) {
     p.y = Math.max(support, height)
     air = p.y - support
     roof = air === 0 ? vehicleBelow : null
+    const drop = faller.watch(p.y, air, jumpV)
+    if (drop && !wading(p) && !shopping() && !upstairs(p) && !scooter.active && faller.land(drop, velocity)) velocity.multiplyScalar(0.15)
     if (air === 0) {
       if (jumpV < -thud && !wading(p)) {
         impact()
@@ -5321,8 +5325,15 @@ export function game(world, home) {
       velocity.set(0, 0, 0)
       footSpeed = air = jumpV = 0
       soundscape(dt, 0, false, 0, false)
-    } else if (climber.active) climb(dt)
+    }
+    else if (climber.active) climb(dt)
+    else if (faller.down) {
+      velocity.set(0, 0, 0)
+      footSpeed = footSlope = air = jumpV = wave = 0
+      soundscape(dt, 0, false, 0, false)
+    }
     else {
+      if (faller.kneeling) u = v = 0
       move(dt, u, v, (shift || stick.run) && !walk && !tending)
       // In the air and against a wall: his hands find the edge.
       if (air > 0.25 && (u || v)) climbs(0.2)
@@ -5446,6 +5457,8 @@ export function game(world, home) {
     if (!driving && !focus.aiming) gameOfThree.pose(t, player)
     care.pose(dt, photo ? null : camera, yaw)
     if (climber.active) climber.pose()
+    else if (!driving && !scooter.active && !scooter.falling) faller.pose(dt, p)
+    else faller.stop()
     festival.update(dt, p, heading)
     contacts.jolt()
     messageTick(dt)

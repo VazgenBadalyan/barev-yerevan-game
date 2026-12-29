@@ -1,5 +1,6 @@
 import { finishProfile } from './finishedProfile.js'
 import { plotId } from './plotVisit.js'
+import drawnHeights from './drawnHeights.json' with { type: 'json' }
 import { CellMap } from './cellMap.js'
 import { ysu, universityStop, hallBarriers } from './ysuCourt.js'
 import { curbSites, gateId, serviceGate, stopId } from './curbSites.js'
@@ -282,6 +283,19 @@ class SiteWall extends Wall {
 }
 const wallOf = (a, b, more) =>
   more.site || more.post || more.garden || more.lake ? new SiteWall(a, b, more) : new Wall(a, b, more.h)
+// Some walls were put in with a height that is only roughly right. tools/wall-heights.js
+// measures what is drawn, and the wall then stops people exactly that high.
+export const wallKey = ([a, , c], h) => [(a.x + c.x) * 5, (a.z + c.z) * 5, h * 10].map(Math.round).join(' ')
+function inPieces(pts, tops) {
+  if (tops.length === 1) return [[pts, tops[0] / 100]]
+  const [a, b, c, d] = pts, wide = Math.hypot(b.x - a.x, b.z - a.z) > Math.hypot(c.x - b.x, c.z - b.z)
+  const [p, q, r, s] = wide ? [a, b, c, d] : [b, c, d, a]
+  const at = (from, to, t) => ({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t })
+  return tops.map((top, i) => {
+    const t = i / tops.length, u = (i + 1) / tops.length
+    return [[at(p, q, t), at(p, q, u), at(s, r, u), at(s, r, t)], top / 100]
+  })
+}
 function addTo(gridMap, s, pts, pad, value) {
   let minX = Infinity,
     minZ = Infinity,
@@ -781,15 +795,14 @@ export function makeNetwork(data, room = roadRoom) {
       )) continue
       const pts = [p0, p1, p2, p3]
       const h = o.top + (frame === yard ? elevation(pts[0].x, pts[0].z) : 0)
+      const real = drawnHeights[wallKey(pts, h)]
       // As thin as a trunk. See roomForTree in treeSites.js.
       const post = Math.max(o.w, o.d) < 0.36 ? frame.world(o.x, o.z) : null
-      if (!o.carsOnly) addTo(buildings, 32, pts, 0, { pts, h, site: o, post })
       if (o.w > 2 && o.d > 2 && o.top > 4 && o.y < 1)
         addTo(features, size, pts, 0, { pts, h, type: 'block', custom: true })
-      for (let j = 0; j < 4; j++) {
-        const a = pts[j],
-          b = pts[(j + 1) % 4]
-        addWall(walls, wallOf(a, b, { h, site: o, post }))
+      for (const [ring, top] of real ? inPieces(pts, real) : [[pts, h]]) {
+        if (!o.carsOnly) addTo(buildings, 32, ring, 0, { pts: ring, h: top, site: o, post })
+        for (let j = 0; j < 4; j++) addWall(walls, wallOf(ring[j], ring[(j + 1) % 4], { h: top, site: o, post }))
       }
     }
   }
@@ -1106,15 +1119,15 @@ export function makeNetwork(data, room = roadRoom) {
   }
   // Every box and low wall that was put in by hand, once. See tools/wall-heights.js.
   function placed() {
-    const all = new Map()
-    for (const list of buildings.values) for (const b of list ?? []) if (b.site) all.set(b.site, b)
-    return [...all.values()]
+    const all = new Set()
+    for (const list of buildings.values) for (const b of list ?? []) if (b.site) all.add(b)
+    return [...all]
   }
   // The top of the box or low wall under these feet, for whoever climbed or jumped onto it.
   function topAt(x, z, y) {
     let top = -Infinity
     for (const b of query(buildings, x, z, 32))
-      if (b.site && !b.site.of?.down && b.h > top && b.h <= y && insidePolygon(b.pts, x, z)) top = b.h
+      if (b.site && !b.site.of?.down && b.h > top && b.h <= y && !beneath(b.site, x, z, y) && insidePolygon(b.pts, x, z)) top = b.h
     return top
   }
   function rayDistance(p, d, limit) {
