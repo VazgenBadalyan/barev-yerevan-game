@@ -976,10 +976,12 @@ export function game(world, home) {
     if (!winter.value) return go()
     keys.clear()
     input.reset()
+    // The car you sit in and the radio wait too.
+    quiet(true)
     aragats.snowedIn(() => {
       changeSeason(p, 0)
       go()
-    })
+    }, () => quiet(false))
   }
   function visitAragats(byTaxi = false, mission = null, at = null, how) {
     leaveStory()
@@ -4850,7 +4852,8 @@ export function game(world, home) {
     flicker(now * 0.001)
     if (metro.active) return metro.tick(dt)
     if (aragats.active) {
-      if (quality.sample(elapsed)) resize(quality)
+      // A page that stands still says nothing about how fast the drawing is.
+      if (aragats.home && quality.sample(elapsed)) resize(quality)
       return aragats.tick(dt)
     }
     if (feast) return feast.tick(dt)

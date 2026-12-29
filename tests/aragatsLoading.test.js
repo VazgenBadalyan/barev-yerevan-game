@@ -104,7 +104,11 @@ test('In winter the road is closed until you make it summer', () => {
   assert.match(q.page.querySelector('.middle').innerHTML, /The road is closed\..*In winter it lies under snow\./)
   assert.equal(q.page.querySelector('.back').textContent, 'Stay in Yerevan')
   assert.equal(q.page.querySelector('img').src, './textures/aragats-wide-winter.webp')
-  assert.equal(q.page.added.filter((part) => part.className === 'snow').length, 2)
+  const [snow] = q.page.added
+  assert.equal(snow.className, 'snow')
+  // Small ones only: a layer larger than the screen costs a phone about 50 MB.
+  const sizes = [...snow.innerHTML.matchAll(/width:([\d.]+)px/g)].map(([, px]) => +px)
+  assert.ok(sizes.length > 30 && Math.max(...sizes) < 8)
   const button = q.page.added.at(-1)
   assert.equal(button.textContent, 'Switch to summer and travel to Aragats')
   button.onclick()

@@ -5,13 +5,22 @@ import { aragatsLoading } from './aragatsLoading.js'
 import { whyClosed } from './whyClosed.js'
 import './aragats.css'
 
+const load = () => import('./aragatsVisit.js')
+// A browser does not ask twice for a script that did not arrive, and Safari not even after
+// the page was loaded anew. So the next try is an address it has not seen, as in web/load.js.
+// Only the built import knows the name of the file.
+function loadAgain(times) {
+  const name = /aragatsVisit[\w-]*\.js/.exec(String(load))?.[0]
+  return name ? import(/* @vite-ignore */ new URL(name + '?again=' + times, import.meta.url).href) : load()
+}
+
 export function aragatsTrip(options) {
-  let trip = null, visit = null, code = null, cleared = Promise.resolve(), told = null, homeward = false
+  let trip = null, visit = null, code = null, lost = 0, cleared = Promise.resolve(), told = null, homeward = false
   const hud = document.getElementById('hud')
   const loading = aragatsLoading({ leave: () => self.leave() })
-  // A failed download may be tried again.
-  const fetchCode = () => (code ??= import('./aragatsVisit.js').catch((error) => {
+  const fetchCode = () => (code ??= (lost ? loadAgain(lost) : load()).catch((error) => {
     code = null
+    lost++
     throw error
   }))
   // There is nothing to press in front of the loading page.
@@ -62,21 +71,27 @@ export function aragatsTrip(options) {
   }
   const upAnew = () => restart(null, trip.way)
   // The mountain did not open. A page from before a release asks for files that are no
-  // more, and only a new page knows the new ones: it brings you straight up here. That
-  // happens by itself just once. Otherwise you say when to try again.
+  // more, and only a new page knows the new ones: it brings you straight up here. When the
+  // site is there and nothing is new, one more try often helps. Each happens by itself just
+  // once. After that you say when to try again.
   async function stuck(error) {
     console.error(error)
     const mine = trip, why = await whyClosed()
     if (trip !== mine || homeward) return
     options.closed?.(why, error)
-    if (!mine.anew && (why === 'renewed' || (mine.again && why === 'here'))) return upAnew()
-    loading.failed(why === 'dropped' ? 'The connection dropped.' : 'Mount Aragats didn’t open.', () => {
-      if (trip !== mine) return
-      if (why !== 'dropped' || options.alone?.()) return upAnew()
+    // A phone that has let go of Yerevan has no way to begin anew on the same page.
+    const here = !options.alone?.() && (why === 'dropped' || (why === 'here' && !mine.again))
+    const again = async () => {
+      // Without a connection a new page would stay empty.
+      if (!here && why === 'dropped' && (await whyClosed()) === 'dropped') return
+      if (trip !== mine || homeward) return
+      if (!here) return upAnew()
       endVisit()
       trip = null
-      self.begin(...mine.way, { ...mine, again: true })
-    })
+      self.begin(...mine.way, { anew: mine.anew, again: why === 'here' })
+    }
+    if (why === 'here' ? here : why === 'renewed' && !mine.anew) return again()
+    loading.failed(why === 'dropped' ? 'The connection dropped.' : 'Mount Aragats didn’t open.', again)
   }
   const self = {
     // Somebody is about to go there: a taxi is on its way.
@@ -85,13 +100,13 @@ export function aragatsTrip(options) {
       return fetchCode().catch(() => {})
     },
     // You have not left the city yet. The mountain's code comes while you decide.
-    snowedIn(go) {
+    // over: the page is gone, whatever you chose.
+    snowedIn(go, over = () => {}) {
       if (trip) return
-      const mine = (trip = { snowedIn: true })
+      const mine = (trip = { over })
       loading.snowed(() => {
         if (trip !== mine) return
-        trip = null
-        open()
+        self.leave()
         go()
       })
       hud.hidden = true
@@ -123,6 +138,13 @@ export function aragatsTrip(options) {
     close(next) {
       if (!trip) return true
       if (homeward) return false
+      if (trip.over) {
+        const { over } = trip
+        trip = null
+        open()
+        over()
+        return true
+      }
       if (options.alone?.()) {
         goHome(next)
         return false
@@ -136,18 +158,14 @@ export function aragatsTrip(options) {
       return true
     },
     leave(next) {
-      if (trip?.snowedIn) {
-        trip = null
-        open()
-        return true
-      }
-      const back = self.close(next)
-      if (back) options.leave()
+      const away = !trip?.over, back = self.close(next)
+      if (back && away) options.leave()
       return back
     },
     // A mission up here, chosen up here: no way home and back in between.
     again(mission) {
       if (!visit || homeward) return
+      trip.way = [false, mission, null]
       visit.close()
       return visit.begin(false, mission)
     },

@@ -52,12 +52,12 @@ test('A tab from before a release opens the new game and goes straight up, but o
   assert.deepEqual(old.reopened, [[null, [false, 'storm', at]]], 'to the same mission and message')
   assert.deepEqual(old.seen, ['counted renewed'])
   // The new page did not help: it never goes round in circles.
-  const anew = await walk({ answers: ['renewed', 'here'] })
+  const anew = await walk({ answers: ['renewed'] })
   await anew.trip.begin(false, 'storm', at, { anew: true })
   await anew.rest()
   assert.deepEqual(anew.reopened, [])
   assert.deepEqual(anew.seen, ['counted renewed', 'Mount Aragats didn’t open.'])
-  anew.again()
+  await anew.again()
   await anew.rest()
   assert.equal(anew.reopened.length, 1, 'unless you ask for it')
 })
@@ -78,14 +78,35 @@ test('After a lost connection you try again on the same page', async (t) => {
     assert.equal(q.seen.filter((s) => s === 'free').length, inside ? 2 : 0)
   }
 })
-test('A browser that never asks twice for the same file gets a new page', async (t) => {
+test('When the site is there, one more try happens by itself, and then you decide', async (t) => {
   quiet(t)
-  const q = await walk({ answers: ['dropped', 'here'] })
-  await q.trip.begin()
-  q.again()
-  await q.rest()
-  assert.deepEqual(q.reopened, [[null, [false, null, null]]])
-  assert.equal(q.trip.leave(), false, 'the new page is on its way')
+  // A browser that never asks twice for the same file, right after the connection is back.
+  const safari = await walk({ answers: ['dropped', 'here'], opens: [false, false, true] })
+  await safari.trip.begin(false, 'storm')
+  safari.again()
+  await safari.rest()
+  assert.deepEqual(safari.seen.at(-1), ['up', false, 'storm', null])
+  assert.deepEqual(safari.reopened, [])
+  // Also right after the page was opened anew.
+  const anew = await walk({ answers: ['here'], opens: [false, true] })
+  await anew.trip.begin(false, null, null, { anew: true })
+  await anew.rest()
+  assert.deepEqual(anew.seen.at(-1), ['up', false, null, null])
+  const broken = await walk({ answers: ['here', 'here'] })
+  await broken.trip.begin()
+  await broken.rest()
+  assert.deepEqual(broken.seen, ['counted here', 'counted here', 'Mount Aragats didn’t open.'])
+  await broken.again()
+  await broken.rest()
+  assert.deepEqual(broken.reopened, [[null, [false, null, null]]])
+  assert.equal(broken.trip.leave(), false, 'the new page is on its way')
+})
+test('The next try asks for the built file under an address the browser has not seen', () => {
+  const code = readFileSync('src/aragats.js', 'utf8')
+  const name = code.match(/const name = (\/.*\/)\.exec/)[1]
+  const built = '()=>XU0(()=>import("./aragatsVisit-ZP_juo-B.js"),[],import.meta.url)'
+  assert.equal(new RegExp(name.slice(1, -1)).exec(built)[0], 'aragatsVisit-ZP_juo-B.js')
+  assert.match(code, /new URL\(name \+ '\?again=' \+ times, import\.meta\.url\)/)
 })
 test('Whoever turns back meanwhile stays in the city', async (t) => {
   quiet(t)
@@ -101,9 +122,12 @@ test('Whoever turns back meanwhile stays in the city', async (t) => {
 })
 test('A phone that has let go of Yerevan needs a new page to try again', async (t) => {
   quiet(t)
-  const q = await walk({ answers: ['dropped'], opens: [false], inside: true, alone: true })
+  const q = await walk({ answers: ['dropped', 'dropped', 'here'], opens: [false], inside: true, alone: true })
   await q.trip.begin(false, 'aragats')
-  q.again()
+  await q.again()
+  await q.rest()
+  assert.deepEqual(q.reopened, [], 'a new page would stay empty without a connection')
+  await q.again()
   await q.rest()
   assert.deepEqual(q.reopened, [[null, [false, 'aragats', null]]])
   assert.deepEqual(q.seen.slice(-2), ['close', 'free'])
@@ -111,17 +135,22 @@ test('A phone that has let go of Yerevan needs a new page to try again', async (
 test('In winter you make it summer first, or stay where you are', async () => {
   const q = await walk({ answers: [], opens: [true, true] })
   const go = () => { seen.push('summer'); q.trip.begin(false, 'storm') }, { seen } = q
-  q.trip.snowedIn(go)
+  const over = () => seen.push('over')
+  q.trip.snowedIn(go, over)
   assert.equal(q.trip.active, true)
   q.trip.press('Escape')
   assert.equal(q.trip.active, false)
-  assert.deepEqual(seen, ['snow', 'hide'], 'nobody was away, so nobody is back')
+  assert.deepEqual(seen, ['snow', 'hide', 'over'], 'nobody was away, so nobody is back')
   q.again()
-  assert.deepEqual(seen, ['snow', 'hide'], 'a page that is gone does nothing')
-  q.trip.snowedIn(go)
+  assert.deepEqual(seen, ['snow', 'hide', 'over'], 'a page that is gone does nothing')
+  // Whatever takes you somewhere else closes the page as well.
+  q.trip.snowedIn(go, over)
+  assert.equal(q.trip.close(), true)
+  assert.deepEqual(seen.splice(0), ['snow', 'hide', 'over', 'snow', 'hide', 'over'])
+  q.trip.snowedIn(go, over)
   q.again()
   await q.rest()
-  assert.deepEqual(seen.slice(2), ['snow', 'hide', 'summer', ['up', false, 'storm', null]])
+  assert.deepEqual(seen, ['snow', 'hide', 'over', 'summer', ['up', false, 'storm', null]])
 })
 test('Every way up from the city asks for the season, a link does not', () => {
   const game = readFileSync('src/game.js', 'utf8')
@@ -130,6 +159,8 @@ test('Every way up from the city asks for the season, a link does not', () => {
   assert.match(game, /callTaxi = \(\) => setOff\(/)
   assert.match(game, /rideToAragats = \(\) => setOff\(/)
   assert.match(game, /onAragats\(q\)\) \{\s*visitAragats\(false, null, q\)/)
+  // Behind the page the engine and the radio are quiet, until it is gone.
+  assert.match(game, /quiet\(true\)\s*aragats\.snowedIn\([^]*?\}, \(\) => quiet\(false\)\)/)
   // The season you chose stays: the city is in summer when you come back.
   assert.match(game, /snowedIn\(\(\) => \{\s*changeSeason\(p, 0\)\s*go\(\)/)
 })

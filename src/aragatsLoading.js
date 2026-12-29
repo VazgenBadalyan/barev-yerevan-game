@@ -19,11 +19,14 @@ const places = {
   Yerevan: { name: 'ԵՐԵՎԱՆ', work: 'Opening the streets…', view: () => `./views/opening-${shape()}${winter.value ? '-winter' : ''}.webp` },
 }
 
-// One square of flakes, laid out again and again while it falls.
-function flakes(size, count, biggest, dice) {
-  const some = (a, b) => (a + dice() * (b - a)).toFixed(1)
-  const all = Array.from({ length: count }, () => `<circle cx="${some(6, size - 6)}" cy="${some(6, size - 6)}" r="${some(0.6, biggest)}" opacity="${some(0.4, 1)}"/>`)
-  return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" fill="#fff">${all.join('')}</svg>`)}')`
+// Each flake moves by itself. One picture of them all would be larger than the screen, and a
+// phone has no memory for that while the city is still there.
+function snowfall(dice) {
+  const from = (a, b) => (a + dice() * (b - a)).toFixed(2)
+  return Array.from({ length: 48 }, (_, i) => {
+    const near = i % 4 === 0, time = near ? from(6, 9) : from(10, 17)
+    return `<i style="left:calc(${from(0, 1)} * (100% + 32vh));width:${near ? from(4, 7) : from(1.6, 3.4)}px;opacity:${from(0.45, 0.95)};animation-duration:${time}s;animation-delay:-${from(0, 17)}s"></i>`
+  }).join('')
 }
 
 export function aragatsLoading({ leave, dice = Math.random }) {
@@ -95,13 +98,10 @@ export function aragatsLoading({ leave, dice = Math.random }) {
       self.prepare()
       page.classList.add('snowed')
       find('img').src = asset(`textures/aragats-${shape()}-winter.webp`)
-      for (const [size, count, biggest] of [[300, 24, 1.5], [420, 13, 3]]) {
-        const snow = document.createElement('i')
-        snow.className = 'snow'
-        snow.style.backgroundImage = flakes(size, count, biggest, dice)
-        snow.style.animationName = 'aragatsSnow' + size
-        page.append(snow)
-      }
+      const snow = document.createElement('div')
+      snow.className = 'snow'
+      snow.innerHTML = snowfall(dice)
+      page.append(snow)
       find('.middle').innerHTML = '<p class="why"><b>The road is closed.</b><small>In winter it lies under snow.</small></p>'
       find('.back').textContent = 'Stay in Yerevan'
       offer('Switch to summer and travel to Aragats', go)

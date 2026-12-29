@@ -297,25 +297,26 @@
 .aragatsLoading.snowed::before {
   background: linear-gradient(#17263ad9, #17263a9c 26%, #17263a47 46%, #17263a70 60%, #142133cc 78%, #142133f0);
 }
-/* Wind from the right. Each layer moves by whole squares, so it never jumps. */
+/* Wind from the right. */
 .aragatsLoading > .snow {
   position: absolute;
-  inset: -840px -420px 0 0;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
-  animation: 24s linear infinite;
 }
-.aragatsLoading > .snow + .snow {
-  animation-duration: 15s;
+.aragatsLoading > .snow i {
+  position: absolute;
+  top: -8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  animation: aragatsFlake linear infinite;
 }
-@keyframes aragatsSnow300 {
-  to { transform: translate3d(-300px, 600px, 0) }
-}
-@keyframes aragatsSnow420 {
-  to { transform: translate3d(-420px, 840px, 0) }
+@keyframes aragatsFlake {
+  to { transform: translate3d(-32vh, calc(100vh + 16px), 0) }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aragatsLoading > .snow {
+  .aragatsLoading > .snow i {
     animation-play-state: paused;
   }
 }
