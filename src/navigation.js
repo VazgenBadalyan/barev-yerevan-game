@@ -795,7 +795,7 @@ export function navigation() {
       c.strokeStyle = '#101923'
       c.fillStyle = '#fff'
       const taken = []
-      if (wide) districtNames(c, atlas, scale, streets.outline, p)
+      if (wide) districtNames(c, atlas, scale, streets.outline, p, q)
       for (const pin of wide ? [] : choices) {
         const px = (pin.x - x) * scale,
           py = (pin.z - z) * scale

@@ -6,7 +6,7 @@ import {sourceCity} from '../tools/split-city.mjs'
 import {makeNetwork} from '../src/streets.js'
 import {addressIndex} from '../src/address.js'
 import {decodeAddress,initial,searchAddresses} from '../src/mapData.js'
-import {fitDistricts} from '../src/districtMap.js'
+import {districtLabels,fitDistricts} from '../src/districtMap.js'
 import {stringify} from '../tools/build-map.mjs'
 
 const read = name => readFileSync(new URL('../public/map/'+name+'.json',import.meta.url),'utf8')
@@ -65,4 +65,21 @@ test('Only the requested address shard loads and late answers never replace a ne
   await one
   assert.equal(two,client.lookup('teryian'))
   client.close()
+})
+
+test('Each district stays legible with the player and destination on the overview',()=>{
+  const atlas=JSON.parse(read('districts'))
+  const {scale}=fitDistricts(atlas,1680,822)
+  const markers=atlas.districts.map(([,,,x,z])=>({x,z}))
+  markers.push({x:-3174,z:979},{x:-3300,z:350})
+  for(const hy of [true,false]) for(const zoom of [scale,.062,.112]) for(const player of markers){
+    const target=markers[3]
+    const labels=districtLabels(atlas,zoom,hy,word=>word.length*13,[player,target])
+    assert.equal(labels.length,12)
+    const seen=[{x:player.x*zoom,z:player.z*zoom,w:31,h:31},{x:target.x*zoom,z:target.z*zoom,w:19,h:19}]
+    for (const r of labels) {
+      for(const a of seen) assert.ok(Math.abs(a.x-r.x)>=a.w+r.w || Math.abs(a.z-r.z)>=a.h+r.h, r.words.join(' '))
+      seen.push(r)
+    }
+  }
 })

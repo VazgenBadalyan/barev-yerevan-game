@@ -52,7 +52,43 @@ export function drawDistricts(c, atlas, scale) {
   c.restore()
 }
 
-export function districtNames(c, atlas, scale, outline, player) {
+// Work in canvas pixels so a label keeps its clearance at every zoom.
+// Place unobstructed names first. A marker in Kanaker must not push the
+// district name over Nork-Marash. The atlas has only twelve entries.
+export function districtLabels(atlas, scale, armenian, width, markers) {
+  const placed = markers.map(({x,z},i)=>({x:x*scale,z:z*scale,w:i?19:31,h:i?19:31}))
+  const overlaps = (a,b) => Math.abs(a.x-b.x)<a.w+b.w && Math.abs(a.z-b.z)<a.h+b.h
+  const rows = atlas.districts.map(([,name,hy,x,z])=>{
+    const title = armenian ? hy : name
+    const words = scale<.074 && title.length>=10 ? title.split(/[- ]/) : [title]
+    return {words,x:x*scale,z:z*scale,w:Math.max(...words.map(width))/2+6,h:words.length*12.5+3}
+  })
+  const blocked = q => placed.some(p=>overlaps(p,q))
+  rows.sort((a,b)=>Number(blocked(a))-Number(blocked(b)))
+  for(const label of rows) {
+    const {x,z}=label
+    if (blocked(label)) {
+      // Choose the nearest free edge, including staggered positions.
+      const xs=[x],zs=[z]
+      for(const p of placed) {
+        xs.push(p.x-p.w-label.w-1,p.x+p.w+label.w+1)
+        zs.push(p.z-p.h-label.h-1,p.z+p.h+label.h+1)
+      }
+      let best=Infinity
+      for(const u of xs) for(const v of zs) {
+        const cost=(u-x)**2+(v-z)**2
+        if(cost>=best || blocked({x:u,z:v,w:label.w,h:label.h}))continue
+        best=cost
+        label.x=u
+        label.z=v
+      }
+    }
+    placed.push(label)
+  }
+  return rows
+}
+
+export function districtNames(c, atlas, scale, outline, player, target) {
   c.save()
   c.lineWidth = 1.65/scale
   c.strokeStyle = '#8398aa'
@@ -74,16 +110,15 @@ export function districtNames(c, atlas, scale, outline, player) {
   c.lineWidth = 6/scale
   c.strokeStyle = '#11202e'
   c.font = 'bold '+(scale<.06?21:25)/scale+'px "Inter Variable","Noto Sans Armenian",sans-serif'
-  // Split long names at the hyphen when viewing all twelve at once.
-  for (const [,name,hy,x,z] of atlas.districts) {
-    const title = document.documentElement.lang==='hy'?hy:name
-    const nearby = Math.abs(x-player.x)*scale < 85 && Math.abs(z-player.z)*scale < 42
-    const words = scale<.074 && title.length>=10 ? title.split('-') : [title]
-    c.fillStyle = '#f3f8fa'
+  const markers = target ? [player,target] : [player]
+  const labels = districtLabels(atlas, scale, document.documentElement.lang==='hy',
+    word=>c.measureText(word).width*scale,markers)
+  c.fillStyle = '#f3f8fa'
+  for (const {x,z,words} of labels) {
     for (const [i,word] of words.entries()) {
-      const at = z+((nearby ? 47 : 0) + (i-(words.length-1)/2)*25)/scale
-      c.strokeText(word,x,at)
-      c.fillText(word,x,at)
+      const at = (z + (i-(words.length-1)/2)*25)/scale
+      c.strokeText(word,x/scale,at)
+      c.fillText(word,x/scale,at)
     }
   }
   c.restore()
