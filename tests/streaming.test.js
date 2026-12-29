@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { nextBlocks, blockRest, selectPlaneDetail, treeBuckets, streetFixtures, primeDrive } from '../src/streaming.js'
+import { nextBlocks, blockMargin, blockRest, selectPlaneDetail, treeBuckets, streetFixtures, primeDrive } from '../src/streaming.js'
 import { axleLayout, detailedCar, trafficGeometry } from '../src/trafficGeometry.js'
 import { rearTrim } from '../src/coachwork.js'
 
@@ -212,4 +212,40 @@ test('the nearest two plane trees get detailed branches across both planting IDs
   const far = [[0, 0, 10, 0, 40], [0, 0, 10, 1, 41]]
   selectPlaneDetail(far)
   assert.deepEqual(far.map(p => p[3]), [1, 1])
+})
+
+test('only a departing phone camera releases the extra ring behind it early', () => {
+  const view = new Array(16).fill(0)
+  view[10] = 1
+  const margin = (x, z, vx, vz, phone = true) => blockMargin(phone, x, z, view, vx, vz)
+  assert.equal(margin(0, 365, 0, -4), 20)
+  assert.equal(margin(0, 365, 0, -4, false), 74)
+  assert.equal(margin(0, 365, 0, 4), 74) // reversing toward it
+  assert.equal(margin(0, 365, 0, 0), 74)
+  assert.equal(margin(360, 0, -4, 0), 74)
+  assert.equal(margin(360, 113, -4, 0), 74)
+  assert.equal(margin(0, -365, 0, 4), 74)
+  assert.equal(margin(0, 365, Infinity, -Infinity), 74) // first view after a jump
+  view[10] = -1
+  assert.equal(margin(0, 365, 0, -4), 74) // looking back
+  assert.equal(margin(0, -365, 0, 4), 20)
+})
+
+test('the reduced margin never reaches a visible corner or an active build square', () => {
+  const view = new Array(16).fill(0)
+  let released = 0
+  for (let i = 0; i < 64; i++) {
+    const angle = i * Math.PI / 32
+    view[8] = Math.sin(angle)
+    view[10] = Math.cos(angle)
+    for (let x = -396; x <= 396; x += 18) for (let z = -396; z <= 396; z += 18) {
+      const margin = blockMargin(true, x, z, view, -view[8] * 8, -view[10] * 8)
+      if (margin === 74 || Math.hypot(x, z) <= 330 + margin) continue
+      released++
+      assert.ok(Math.hypot(x, z) > 350)
+      for (const u of [-72, 72]) for (const v of [-72, 72])
+        assert.ok((x + u) * view[8] + (z + v) * view[10] > 0)
+    }
+  }
+  assert.ok(released > 0)
 })

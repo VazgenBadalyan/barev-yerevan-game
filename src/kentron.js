@@ -52,7 +52,7 @@ import { observatoryID } from './observatory.js'
 import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { atTheStart } from './roofRange.js'
-import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
+import { nextBlocks, blockMargin, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
 import { phone, renderer, smoothGraphics, loose, opening } from './engine.js'
 import { prepareViews } from './cityPrep.js'
@@ -2205,8 +2205,9 @@ export async function centreWorld(pace) {
     const seen = treeRange()
     const nearby = []
     for (const [key, slot] of tiles) {
-      const r = Math.hypot((slot.i + 0.5) * size - p.x, (slot.j + 0.5) * size - p.z)
-      if (r > blocksTo + 74) {
+      const dx = (slot.i + 0.5) * size - p.x, dz = (slot.j + 0.5) * size - p.z
+      const r = Math.hypot(dx, dz)
+      if (r > blocksTo + blockMargin(phone, dx, dz, view, p.x - lastX, p.z - lastZ)) {
         dispose(slot)
         tiles.delete(key)
         continue

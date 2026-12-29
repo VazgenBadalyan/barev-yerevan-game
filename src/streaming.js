@@ -31,6 +31,18 @@ export function nextBlocks(x, z, side, loaded, aheadX, aheadZ, range, prime = fa
   return queue
 }
 
+// Keep the full build radius in every direction. A phone can give back
+// the extra scenery sooner if the camera is leaving it and the whole
+// square is behind the camera. The back axis is column 3 of matrixWorld.
+// A 144 m square reaches less than 102 m from its centre. Leave another
+// 11 m before trimming it, and 20 m of travel for a quick reversal.
+export function blockMargin(phone, dx, dz, view, travelX, travelZ) {
+  if (!phone || !Number.isFinite(travelX) || !Number.isFinite(travelZ)) return 74
+  const behind = dx * view[8] + dz * view[10] > 113
+  const leaving = dx * travelX + dz * travelZ < 0
+  return behind && leaving ? 20 : 74
+}
+
 // When the next far block may be built: after about twice the time the last one
 // took. A fast computer hardly notices, and nobody waits longer than this.
 export const blockRest = (start, end, longest = 160) => end + Math.min(longest, 2 * (end - start))
