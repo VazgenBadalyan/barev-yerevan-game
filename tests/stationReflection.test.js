@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { prepareStationPool } from '../src/stationReflection.js'
+import { preparePoolReflection } from '../src/poolReflection.js'
 
-function start(parallel = true) {
+function start(parallel = true, reach) {
   const events = []
   let ready = false
   const old = {isReady:()=>{throw Error('ordinary program')}}
@@ -31,7 +31,7 @@ function start(parallel = true) {
   }}
   let tick = 0
   const global = {value:1}
-  const step = prepareStationPool(renderer,scene,pool,global,() => (tick+=4))
+  const step = preparePoolReflection(renderer,scene,pool,global,reach,() => (tick+=4))
   return {events,step,renderer,pool,global,materials,finish:()=>{ready=true}}
 }
 test('station reflections prepare in bounded batches and leave global lights and targets alone', () => {
@@ -152,4 +152,24 @@ test('continuously arriving pedestrians cannot keep the water blank', () => {
   }
   assert.ok(events.includes('mirror'))
   assert.ok(pool.material.uniforms.mirrored.value > 0)
+})
+
+test('The park pond starts on its own approach and drops unfinished requests on departure', () => {
+  const {events, step, pool, finish} = start(true, 180)
+  step(191, 0)
+  step(182, 1)
+  assert.deepEqual(events, [])
+  step(178, 1.1)
+  assert.equal(events.length, 64)
+  step(188, 1.2)
+  pool.onBeforeRender()
+  assert.equal(events.length, 64)
+  step(179, 2)
+  step(169, 2.1)
+  finish()
+  step(130, 2.2)
+  step(119, 2.6)
+  pool.onBeforeRender()
+  assert.equal(events.at(-1), 'mirror')
+  assert.equal(pool.material.uniforms.mirrored.value, 1)
 })

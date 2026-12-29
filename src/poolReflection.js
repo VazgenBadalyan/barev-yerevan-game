@@ -1,7 +1,7 @@
-// A trip from a district without water can reach David of Sasun before
+// A trip from a district without water can reach a street fountain before
 // any reflection programs have been prepared. Submit the visible materials
 // in batches on approach. Keep the existing sky tint while the driver works.
-export function prepareStationPool(renderer, scene, pool, mirrored, now = () => performance.now()) {
+export function preparePoolReflection(renderer, scene, pool, mirrored, reach = 320, now = () => performance.now()) {
   if (!renderer.extensions.has('KHR_parallel_shader_compile')) return () => {}
   const level = {value:0}
   const draw = pool.onBeforeRender
@@ -72,11 +72,11 @@ export function prepareStationPool(renderer, scene, pool, mirrored, now = () => 
     return ready
   }
   return (distance, t) => {
-    if (finished && (!seen || (mirrored.value && distance <= 320))) {
+    if (finished && (!seen || (mirrored.value && distance <= reach))) {
       level.value = mirrored.value * Math.min(1, Math.max(0,(t - since) * 3))
       return
     }
-    if (!mirrored.value || distance > 320) {
+    if (!mirrored.value || distance > reach) {
       if (batch || finished) seen = new WeakMap()
       finished = false
       level.value = 0

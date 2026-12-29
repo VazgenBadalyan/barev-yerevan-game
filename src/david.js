@@ -6,7 +6,7 @@ import { streets } from './streets.js'
 import { frame } from './sites.js'
 import { centralPool } from './stationPlan.js'
 import { mirrored } from './finer.js'
-import { prepareStationPool } from './stationReflection.js'
+import { preparePoolReflection } from './poolReflection.js'
 import { reflectingSurface } from './squareWater.js'
 
 // Sweep tapering sections through the masses of the casting. Radii use the
@@ -217,7 +217,7 @@ export function stationFountain(build) {
   const pool = reflectingSurface(clock, centralPool, rim, true)
   pool.name = 'Սասունցի Դավիթ'
   pool.position.y = 0.223
-  const prepare = prepareStationPool(renderer, scene, pool, mirrored)
+  const prepare = preparePoolReflection(renderer, scene, pool, mirrored)
   const spray = new T.BufferGeometry()
   const drops = new T.BufferAttribute(new Float32Array(360 * 3), 3)
   drops.setUsage(T.DynamicDrawUsage)

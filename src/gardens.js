@@ -4,10 +4,12 @@ import { circularPark } from './circularPark.js'
 import * as T from 'three'
 import { pond, islands, bridges, deck } from './gardenPlan.js'
 import { streets, east, south, distance } from './streets.js'
+import { preparePoolReflection } from './poolReflection.js'
+import { mirrored } from './finer.js'
 import { reflectingSurface } from './squareWater.js'
 import { elevation } from './elevation.js'
 import { frame } from './sites.js'
-import { PI, TAU, box, cyl, solid, orb, mesh, std, cone, scene, label, decal, beginProp, endThing } from './engine.js'
+import { PI, TAU, box, cyl, solid, orb, mesh, std, cone, scene, renderer, label, decal, beginProp, endThing } from './engine.js'
 
 const dark = 0x3b3a34,
   oak = 0x996037,
@@ -411,6 +413,9 @@ export function gardens(build) {
   const water = reflectingSurface(time, pond, streets.lovers, true)
   water.position.y = pond.y + 0.092
   water.name = 'Lovers’ Park · reflecting pond'
+  // The first glimpse from Baghramyan also reflects the parliament.
+  // Start 60 m before the visible pond, clear of the western junction.
+  const preparePond = preparePoolReflection(renderer, scene, water, mirrored, 180)
   const jets = []
   function stream(p, y, config) {
     jets.push(spray(p.x, y, p.z, config))
@@ -460,7 +465,9 @@ export function gardens(build) {
       }
     }
     time.value = t
-    water.visible = distance(p, pond) < 120
+    const toPond = distance(p, pond)
+    preparePond(toPond, t)
+    water.visible = toPond < 120
     for (const item of items) item.visible = distance(p, item.position) < 345
     for (const { tick, points } of jets) {
       points.visible = distance(p, points.position) < 162
