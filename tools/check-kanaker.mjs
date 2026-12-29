@@ -1,4 +1,4 @@
-// Run after npm run map:davtashen. Compare the source outlines, safe approaches
+// Run after npm run map:nork-marash. Compare the source outlines, safe approaches
 // and both driving and walking routes from the existing city and back.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -14,7 +14,7 @@ const labels = new Set(data.streetBook.map(r=>JSON.stringify(r)))
 assert.equal(labels.size,data.streetBook.length,'Duplicate bilingual street records')
 assert.deepEqual(data.streetBook.slice(0,base.streetBook.length),base.streetBook)
 const district = process.argv[2] ?? 'Kanaker-Zeytun'
-assert.ok(['Kanaker-Zeytun','Davtashen'].includes(district))
+assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash'].includes(district))
 const source = read('work/kentron/city/index.json')
 assert.equal(data.timestamp, source.timestamp)
 const eligible = new Set()
@@ -80,3 +80,4 @@ for(const loc of stops.sort((a,b)=>Number(b.added)-Number(a.added))) {
 }
 if (district === 'Kanaker-Zeytun') for (const en of ['Paruyr Sevak Street','Rubiniants Street','Lepsius Street','Karapet Ulnetsi Street']) assert(used.has(en),'Missing street '+en)
 if (district === 'Davtashen') for (const en of ['Tigran Petrosyan Street','Aghababyan Street','Yeghvard highway','Ashtarak highway']) assert(used.has(en),'Missing street '+en)
+if (district === 'Nork-Marash') for (const en of ['Armenak Armenakyan Street','Garegin Hovsepyan Street','Sero Khanzadyan Street','Norqi Ayginer Street']) assert(used.has(en),'Missing street '+en)

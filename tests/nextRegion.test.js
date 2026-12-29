@@ -4,7 +4,8 @@ import { byteCache, batchFiles, nextRegion, canReuse, hasRoad, buildInFrames } f
 import { regionSteps, prepareRegion } from '../src/cityStream.js'
 import { routeGraph } from '../src/routeGraph.js'
 import { splitCity,sourceCity } from '../tools/split-city.mjs'
-import { areaAt } from '../src/region.js'
+import { civicIds } from '../src/civicPlan.js'
+import { areaAt, nearCentre } from '../src/region.js'
 import { squareFiles } from '../src/citySquares.js'
 import routes from '../public/map/routes.json' with {type:'json'}
 
@@ -162,4 +163,23 @@ test('A rotated site just outside the square can still block a car inside', () =
   assert.ok(Math.abs(contact().x + .8) < 1e-9)
   assert.ok(!net.solid(edge+1.2, z, 1000))
   net.forget()
+})
+
+test('Outer Nork starts can defer centre models until the approach',()=>{
+  const {data}=sourceCity()
+  for(const [x,z] of [[-3842.3,4270],[-3780,4306],[-3616,4466],[-3950,5001]])assert.equal(nearCentre(x,z),false)
+  for(const [x,z] of [[-4427,2841],[-3788,2798],[-4407,2985],[-6000,3000]])assert.equal(nearCentre(x,z),true)
+  for(const [id,,c] of data.blocks) if(civicIds.has(id)) {
+    for(let j=0;j<c.length;j+=2){
+      const x=c[j]/10-6000, z=c[j+1]/10+3000
+      for(const [u,v] of [[-3880,4240],[-4010,4700]]) {
+        const distance=Math.hypot(Math.max(0,u-x),Math.max(0,v-z))
+        assert.ok(distance>=970, id+' near the deferred area at '+distance)
+      }
+    }
+  }
+  const index={side:576,squares:{},parcels:{}}
+  const start={x:-3780,z:4300}
+  assert.equal(nextRegion(index,start,{x:0,z:0}).centre,false)
+  assert.equal(nextRegion(index,start,{x:-55,z:-40},[],900).centre,true)
 })

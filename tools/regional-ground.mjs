@@ -1,22 +1,27 @@
-// Retain only the elevation window around Davtashen. The pilot mask protects
-// the bridge and earlier streets. Taper outside the playable border to join
+// Retain only survey areas outside the original playable streets. Protect
+// the bridge and earlier streets with the pilot mask. Taper outside the playable border to join
 // the old backdrop, keeping both neighbouring page grids exactly in sync.
-import {readGround} from './signed-pages.mjs'
+import {readGround,trimSurvey} from './signed-pages.mjs'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
-const west=-21*576, north=-6*576, east=-10*576, south=2*576
+const areas=[
+  [-21,-6,-10,2], // Davtashen
+  [-10,2,-3,10],  // Nork-Marash
+].map(row=>row.map(q=>q*576))
+const west=Math.min(...areas.map(a=>a[0])), north=Math.min(...areas.map(a=>a[1]))
+const east=Math.max(...areas.map(a=>a[2])), south=Math.max(...areas.map(a=>a[3]))
 const step=12, pad=2
 const width=(east-west)/step+2*pad+1, height=(south-north)/step+2*pad+1
 const grid={x0:west-pad*step,z0:north-pad*step,width,height,step,pad,clip:true}
-const file=new URL('./map-source/davtashen-ground.json',import.meta.url)
+const file=new URL('./map-source/regional-ground.json',import.meta.url)
 const hash=a=>createHash('sha256').update(a).digest('hex')
-export function decodeWest(snapshot){
+export function decodeGroundWindow(snapshot){
   const bytes=gunzipSync(Buffer.from(snapshot.gzip,'base64'))
   if (hash(bytes)!==snapshot.digest) throw Error('Damaged elevation window')
-  if(bytes.length!==width*height*3) throw Error('Check the Davtashen survey dimensions')
+  if(bytes.length!==width*height*3) throw Error('Check the regional survey dimensions')
   return {...grid,bytes}
 }
 function crop(full){
@@ -27,17 +32,19 @@ function crop(full){
     const i=(x-full.x0)/step,j=(z-full.z0)/step
     if (i<0||j<0||i>=full.width||j>=full.height) throw Error('Invalid elevation extent')
     const n=j*full.width+i
-    const t=Math.min(1,Math.max(0,Math.min(x-west,east-x,z-north,south-z)/288))
+    let inside=0
+    for(const [w,n,e,s] of areas)inside=Math.max(inside,Math.min(x-w,e-x,z-n,s-z))
+    const t=Math.min(1,inside/288)
     const weight=Math.round(full.bytes[2*full.width*full.height+n]*t*t*(3-2*t))
     bytes[2*block+k]=weight
-    if(weight)bytes.writeInt16LE(full.bytes.readInt16LE(n*2),k*2)
+    bytes.writeInt16LE(full.bytes.readInt16LE(n*2),k*2)
   }
-  return bytes
+  return trimSurvey(bytes,width,height)
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const full=readGround(), bytes=crop(full)
   const snapshot={source:full.elevation,tile:full.tile,osm:full.osm,digest:hash(bytes),gzip:gzipSync(bytes,{level:9}).toString('base64')}
-  decodeWest(snapshot)
+  decodeGroundWindow(snapshot)
   writeFileSync(file,JSON.stringify(snapshot)+'\n')
-  console.log('Davtashen',hash(bytes),'from',full.elevation,full.tile)
+  console.log('Regional survey',hash(bytes),'from',full.elevation,full.tile)
 }

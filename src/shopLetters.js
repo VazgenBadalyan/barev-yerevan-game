@@ -61,6 +61,8 @@ export function plan(words, measure) {
       bottom: 1 - ((k + 1) * row) / height,
       // How long the word is when its row is one metre high.
       long: widths[i] / row,
+      padU: pad / sheetWidth,
+      padLength: pad / row,
     })
   })
   return { list, places, widths, height, pad, spots, find: (text, font = 0) => spots.get(key(text, font)) }

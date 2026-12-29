@@ -771,6 +771,10 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
       z = (f.az + f.bz) / 2
     // Nobody builds a wall along the face of a cliff.
     if (Math.abs(elevation(x + f.ox, z + f.oz) - elevation(x - f.ox, z - f.oz)) > 1.5) return
+    // The occupancy grid can miss a diagonal wall crossing the centre
+    // of a fence. Check the exact outline before adding either model.
+    const home = near(x,z).b
+    if (home && insidePolygon(home.pts, x, z)) return
     plan.fences.push(f)
     solid(x, z, l / 2 + 0.05, 0.09, Math.atan2(-dz, dx), wallHeight(f.kind, f.gate))
     g.take(x, z, l / 2, 0.3, dx / l, -dz / l)

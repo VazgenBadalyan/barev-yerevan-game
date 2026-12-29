@@ -47,3 +47,20 @@ export function signedPages({index,files},grid) {
     page.ground.signed=[i,j,side,whole,packed.toString('base64')]
   }
 }
+
+// A zero mix at one sample does not make its elevation disposable. A
+// neighbouring cell can still interpolate that value before applying the
+// blended mask. Only discard heights outside the one-sample border.
+export function trimSurvey(bytes,width,height) {
+  const start=2*width*height
+  for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
+    const k=y*width+x
+    if(bytes[start+k])continue
+    let needed=false
+    for(let v=Math.max(0,y-1);v<=Math.min(height-1,y+1) && !needed;v++)
+      for(let u=Math.max(0,x-1);u<=Math.min(width-1,x+1);u++)
+        if(bytes[start+v*width+u]) {needed=true;break}
+    if(!needed)bytes.writeInt16LE(0,2*k)
+  }
+  return bytes
+}

@@ -222,7 +222,13 @@ export function finishBuildings(data, overrides, doors) {
           : small && profile.estimate
             ? Math.min(80, profile.estimate * 3.24 + 0.85)
             : height
+    // Recut corners on Sero Khanzadyan keep the earlier house studies.
+    // A road clearance change supplies no new evidence for a storey.
+    // The Tsaturyan 34/2 way reports height zero but two real levels.
     const h =
+      id === 641816640 && height === 3 && profile.floors === 2 ? 7.33 :
+      small && fact?.type === 'low' && id === 461911270 ? 6.79 :
+      small && fact?.type === 'low' && (id === 478267964 || id === 478270008 || id === 478274664 || id === 478274672) ? 3.7 :
       id === medicalId
         ? 15.64
         : id === reginehId

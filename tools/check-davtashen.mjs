@@ -19,7 +19,7 @@ function sample(x,z) {
 if(process.argv[2]==='--reference') {
   const {districtCourse}=await import('./district-route.mjs')
   const samples=[]
-  for (const {points} of districtCourse('davtashen')) {
+  for (const {points} of districtCourse(process.argv[3])) {
     for(let k=1;k<points.length;k++) {
       const [x,z]=points[k-1],dx=points[k][0]-x,dz=points[k][1]-z
       const n=Math.ceil(Math.hypot(dx,dz)/3)
@@ -32,7 +32,9 @@ if(process.argv[2]==='--reference') {
   console.log(JSON.stringify(samples))
 } else {
   assert(process.execArgv.includes('--conditions=regional'),'Run with --conditions=regional')
-  const samples=JSON.parse(execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--reference'],{maxBuffer:8*1024*1024}))
+  const area=process.argv[2]??'davtashen'
+  assert(['nork','davtashen'].includes(area))
+  const samples=JSON.parse(execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--reference',area],{maxBuffer:8*1024*1024}))
   const read=key=>readCity('public/map/city',key)
   const index=read('index'), pages=new Map()
   let id, windows=0, peak=0, bridge=0, west=0, maxError=0
@@ -67,6 +69,8 @@ if(process.argv[2]==='--reference') {
   }
   installTerrain([])
   assert.equal(signedBytes(),0)
-  assert(bridge>100 && west>100 && peak>0)
-  console.log(JSON.stringify({samples:samples.length,windows,bridge,west,peak,maxError}))
+  assert(peak>0)
+  if(area==='davtashen')assert(bridge>100 && west>100)
+  else assert(samples.some(([x,z])=>x> -3600 && z>2600) && samples.some(([,z])=>z>4700))
+  console.log(JSON.stringify({area,samples:samples.length,windows,bridge,west,peak,maxError}))
 }

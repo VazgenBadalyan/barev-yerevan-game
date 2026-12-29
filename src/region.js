@@ -17,5 +17,9 @@ export function areaAt(index,x,z,range=610) {
 // Hand-built central attractions and their water outlines have a separate
 // lifetime from the generic streets. The northern approaches still overlap.
 export function nearCentre(x,z) {
+  // South-east Nork-Marash is beyond the 830 m civic display radius.
+  // The upper station, Nork church and their approaches still need the
+  // central models. nextRegion checks the predicted path as well.
+  if ((x>=-3880 && z>=4240) || (x>=-4010 && z>=4700)) return false
   return x < -2500 && z > 1460
 }

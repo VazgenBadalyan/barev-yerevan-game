@@ -1,12 +1,12 @@
-import { elevation } from './elevation.js'
-
 // The television tower of 1977 on the hill of Nork, 312 m high. Everybody in the
-// city sees it, although nobody can walk up to it in the game. Place, feet and
+// city sees it, including from outside the loaded terrain window. Place, feet and
 // height: OpenStreetMap way 33837640, © OpenStreetMap contributors, ODbL. Shape and
 // colours: photos by Aschroet (CC0) and Vladimer Shioshvili (CC BY-SA) on Commons.
-const feet = [[-4168.1, 4490.7], [-4130.6, 4539.4], [-4191.5, 4546]]
-export const tower = { x: -4163.4, z: 4525.4, height: 312, ground: 0 }
-tower.ground = elevation(tower.x, tower.z)
+export const feet = [[-4168.1, 4490.7], [-4130.6, 4539.4], [-4191.5, 4546]]
+// Fix the base to the surveyed local heights. The skyline is drawn even
+// when none of these terrain pages are resident.
+export const tower = { x: -4163.4, z: 4525.4, height: 312, ground: 160.93 }
+export const footLevels = [153.977, 165.576, 155.724]
 const red = 0xb5392c,
   white = 0xe9e8e2,
   dark = 0x4a2622,
@@ -53,12 +53,12 @@ export function drawTower(h) {
   for (let k = 0; k < 3; k++) {
     const n = (k + 1) % 3,
       foot = feet[k]
-    girder([foot[0], elevation(...foot) - 1, foot[1]], at(k, reach(38), 38), 2.7, 0.3, 12, red)
+    girder([foot[0], footLevels[k] - 1, foot[1]], at(k, reach(38), 38), 2.7, 0.3, 12, red)
     girder(at(k, reach(38), 38), at(k, reach(72), 72), 2.3, 0.28, 11, red)
     // Ties round the legs and struts across every side.
     girder(at(k, reach(38), 38), at(n, reach(38), 38), 1.7, 0.2, 14, red)
     girder(at(k, reach(38), 38), [x, ground + 38, z], 1.4, 0.16, 8, red)
-    const base = (i) => [feet[i][0], elevation(...feet[i]) + 2, feet[i][1]],
+    const base = (i) => [feet[i][0], footLevels[i] + 2, feet[i][1]],
       middle = (y) => mix(at(k, reach(y), y), at(n, reach(y), y), 0.5)
     for (const i of [k, n]) {
       girder(base(i), middle(38), 1.5, 0.2, 12, red)

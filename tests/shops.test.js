@@ -230,7 +230,15 @@ test('Names of streets hang on a post at the crossing of two streets, Armenian a
       }
     }), s, sheet.find)
     // Both streets, both languages, both sides.
-    assert.equal(boards.length, 8)
+    assert.equal(boards.length, 2 * plateWords([s]).length)
+    for (const plate of s.plates) {
+      const spans = plateWords([{ plates:[plate] }])
+      for (const [font, text] of [[0,plate.hy],[1,plate.en]]) {
+        const parts = spans.filter(([,f])=>f===font)
+        assert.equal(parts.map(([part])=>part).join(''), text)
+        assert.ok(parts.every(([part])=>sheet.find(part,font)))
+      }
+    }
     assert.ok(boards.every((q) => q.tint === '#25479a'))
   }
 })

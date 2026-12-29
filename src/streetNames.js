@@ -76,7 +76,28 @@ function spot(net, v, links) {
   }
   return null
 }
-export const plateWords = (signs) => signs.flatMap((s) => s.plates.flatMap((p) => [[p.hy, 0], [p.en, 1]]))
+// The same street suffix occurs on hundreds of plates. Store it once in
+// each alphabet. Both parts still use the full font and meet at the space.
+function parts(text) {
+  for (const [, suffix] of short)
+    if (text.length > suffix.length && text.endsWith(suffix)) return [text.slice(0, -suffix.length), suffix]
+  return [text]
+}
+export const plateWords = (signs) => signs.flatMap((s) => s.plates.flatMap((p) => [
+  ...parts(p.hy).map(text=>[text,0]), ...parts(p.en).map(text=>[text,1]),
+]))
+function line(text, font, find) {
+  const spans = parts(text).map(part=>find(part,font))
+  if (spans.some(span=>!span)) return
+  if (spans.length===2) {
+    const [name,end]=spans
+    // Crop the two interior gutters at the join. The leading space in
+    // the suffix is measured by the same font that paints the letters.
+    spans[0]={...name,right:name.right-name.padU,long:name.long-name.padLength}
+    spans[1]={...end,left:end.left+end.padU,long:end.long-end.padLength}
+  }
+  return {spans,long:spans.reduce((sum,span)=>sum+span.long,0)}
+}
 
 const blue = '#25479a',
   tall = 0.42,
@@ -96,7 +117,7 @@ export function drawStreetName(on, s, find) {
   post.box(-0.052, 0.052, foot + tall + 0.12, foot + tall + 0.15, -0.052, 0.052, plain('#5d6266'), 'flrkt')
   for (const plate of s.plates) {
     const { hy, en, u } = plate
-    const lines = [[find(hy, 0), 0.19, tall, 0.27], [find(en, 1), 0, 0.19, 0.21]].filter(([q]) => q)
+    const lines = [[line(hy, 0, find), 0.19, tall, 0.27], [line(en, 1, find), 0, 0.19, 0.21]].filter(([q]) => q)
     if (!lines.length) continue
     const long = (plate.long = Math.max(1.1, Math.min(longest, Math.max(...lines.map(([q, , , h]) => q.long * h)) + 0.3)))
     for (const back of [false, true]) {
@@ -119,10 +140,15 @@ export function drawStreetName(on, s, find) {
         // A row of letters is cut or framed so that the strips meet without a gap.
         const cut = Math.min(1, room),
           y0 = (lo + hi) / 2 - (h * cut) / 2,
-          y1 = (lo + hi) / 2 + (h * cut) / 2,
-          m = (q.top + q.bottom) / 2,
-          k = ((q.top - q.bottom) * cut) / 2
-        o.face(a, b, foot + y0, foot + y1, 0.012, written({ ...q, bottom: m - k, top: m + k }, '#f7f8fa', { board: blue, raised: false, boardLight: 0.12, light: 0.45 }))
+          y1 = (lo + hi) / 2 + (h * cut) / 2
+        let start = a
+        for (const span of q.spans) {
+          const m = (span.top + span.bottom) / 2,
+            k = ((span.top - span.bottom) * cut) / 2,
+            finish = start + span.long * h
+          o.face(start, finish, foot + y0, foot + y1, 0.012, written({ ...span, bottom: m - k, top: m + k }, '#f7f8fa', { board: blue, raised: false, boardLight: 0.12, light: 0.45 }))
+          start = finish
+        }
         fill(a, b, lo, y0)
         fill(a, b, y1, hi)
         const slant = (p, fixed) =>

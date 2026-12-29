@@ -17,9 +17,9 @@ test('The full street survey survives page edges, eviction and return at both gr
   // The four added hand-built sections replace five generic shop fronts.
   assert.equal(details.living.length,62)
   // The first district extension adds 41 bilingual signs and 21 shop fronts.
-  // Davtashen adds 22 signs and 15 fronts.
-  assert.equal(details.plates.length,468 + 41 + 22)
-  assert.equal(details.fronts.length,1171 + 21 + 15)
+  // Davtashen adds 22 signs and 15 fronts. Nork-Marash adds 23 and 2.
+  assert.equal(details.plates.length,468 + 41 + 22 + 23)
+  assert.equal(details.fronts.length,1171 + 21 + 15 + 2)
   // Only the wall of Karapet Ulnetsi 59/5 was recut across a shop.
   // Its sign follows the wall by 7 m. Retain the business and orientation.
   const placed = new Set(source.data.shops.map(row=>JSON.stringify(row)))

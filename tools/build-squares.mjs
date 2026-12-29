@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib'
-import {readWest} from './read-west.mjs'
+import {readGroundWindow} from './read-ground.mjs'
 import { buildGround } from './build-ground.mjs'
 import { streetPages } from './detail-pages.mjs'
 import { startPlaces } from './start-places.mjs'
@@ -32,7 +32,7 @@ const water = {pool,lovers,poplavok,stationPool,hallPools,lake}
 const prepare = {outlines:historicOutlines(net.blocks),rails,lines,assembly,approaches,water}
 const save = (name,data)=>writeFileSync(resolve(temp,name+'.json'),stringify(data))
 mkdirSync(temp,{recursive:true})
-terrainPages(city, save, true, readWest())
+terrainPages(city, save, true, readGroundWindow())
 save('centre',prepare)
 await buildGround(temp,net)
 cues.views=await buildVistas(temp)

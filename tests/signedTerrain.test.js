@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { signedPages } from '../tools/signed-pages.mjs'
+import { signedPages, trimSurvey } from '../tools/signed-pages.mjs'
 import { extendedElevation, installTerrain, stageTerrain, signedBytes } from '../src/expandedTerrain.js'
 
 const fallback=(x,z,wheel)=>{
@@ -76,3 +76,15 @@ for (const side of [288,576]) {
     assert.deepEqual(city.files.get('0_0').ground.signed.slice(0,4),[0,0,side,true])
   })
 }
+
+test('A blend retains all four corner heights even where three weights vanish',()=>{
+  const bytes=Buffer.alloc(5*5*3)
+  for(let k=0;k<25;k++)bytes.writeInt16LE(-450+k,2*k)
+  bytes[50+12]=7
+  const trimmed=trimSurvey(bytes,5,5)
+  for(let k=0;k<25;k++){
+    const keep=Math.abs(k%5-2)<=1 && Math.abs(Math.floor(k/5)-2)<=1
+    assert.equal(trimmed.readInt16LE(2*k),keep?-450+k:0)
+    assert.equal(trimmed[50+k],k===12?7:0)
+  }
+})

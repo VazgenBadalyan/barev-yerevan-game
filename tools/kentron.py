@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen}] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
@@ -18,7 +18,7 @@ work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-districts = ('Kanaker-Zeytun', 'Davtashen')
+districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash')
 mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
@@ -223,6 +223,10 @@ for tags,line in roads:
         width=alley_width(tags,line)
     # The source width on both one-way viaducts describes the full deck.
     if en=='Davtashen bridge' and one and width>18:width=12
+    # Four lanes are tagged along Ohan Duryan. No surveyed width is
+    # available. Use 3 m per lane here so the inferred carriageway and
+    # its clearance leave room for the small frontage at way 461598457.
+    if en=='Ohan Duryan Street' and lane=='4' and not w:width=12
     name=[en or hy,hy or en]
     if name not in names:names.append(name)
     for seg in lines(sh.LineString(line).intersection(limit)):
@@ -298,11 +302,20 @@ def neighbourhood(poly):
         if len(found)>=5:break
     nearby=sorted((mid.distance(peers[i][0]),peers[i][1]) for i in found)[:9]
     return round(median(n for _,n in nearby))*3.24+.85
+# A house just above 18 square metres can fall below the cutoff when
+# projected to decimetres. Use the inventory made before rounding.
+eligible=set()
+if args.district:
+    with (work/'city/buildings.jsonl').open() as source_rows:
+        for line in source_rows:
+            row=json.loads(line)
+            if not row['excluded'] and row['district'] in selected:
+                eligible.add(row['id'])
 structures=[]
 for oid,t,points0 in buildings:
     if oid==19203229 or t.get('building') in ['roof','carport','shed','construction','ruins','greenhouse']:continue
     poly=sh.Polygon(points0)
-    if not sh.intersects(scenery,poly) or poly.area<18:continue
+    if not sh.intersects(scenery,poly) or (poly.area<18 and oid not in eligible):continue
     if not poly.is_valid:poly=poly.buffer(0)
     h=t.get('height','').split(' ')[0]
     levels=t.get('building:levels','').split(';')[0]
@@ -351,6 +364,9 @@ if args.district:
     out.mkdir(exist_ok=True)
     from extend_streets import extension
     dump(out/'reconciled.json',extension(data))
+    if 'Nork-Marash' in selected:
+        from ridge_walls import rekey
+        dump(out/'norkWalls.json',rekey(data))
     dump(out/'districts.json',selected)
     print('District candidate',args.district,len(structures),'buildings',len(roads_out),'roads')
     raise SystemExit(0)

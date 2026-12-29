@@ -98,6 +98,15 @@ test('Doors of private houses stand on the ground, windows above it and under th
   assert.ok(seen > 100, String(seen))
 })
 
+test('The two mapped storeys at Tsaturyan 34/2 have room below the eaves', () => {
+  const [b, s] = low.find(([b]) => b.id === 641816640)
+  assert.equal(b.profile.floors, 2)
+  const { panels, top } = draw(b, s, [b.profile.front])
+  const glass = panels.filter((q) => isGlass(q.kind))
+  assert.ok(glass.length)
+  for (const panel of glass) assert.ok(panel.pts.every(([, y]) => y <= top + 0.05))
+})
+
 test('Outside stairs are solid, stand clear of the roads and leave room to walk past', () => {
   const sites = []
   const register = streets.registerSite
