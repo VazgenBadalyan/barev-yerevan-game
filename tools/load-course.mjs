@@ -65,7 +65,7 @@ for(const [i,row] of samples.entries()) {
   const {x,z}=row
   const next=samples[i+1]??row,dx=next.x-x,dz=next.z-z
   const k=34/(Math.hypot(dx,dz)||1)
-  const plan=driving?nextRegion(index,row,{x:dx*k,z:dz*k},samples.slice(i+1,i+16),900):null
+  const plan=driving?nextRegion(index,row,{x:dx*k,z:dz*k},samples.slice(i+1,i+16),900,phone):null
   const active=plan?.active??areaAt(index,x,z)
   for(const file of squareFiles(index,areaAt(index,x,z,484))) {
     if(index.parcels?.[file] && !nearBounds(index.parcels[file],x,z,484))continue

@@ -7,7 +7,7 @@ export const parcelRadius=695
 
 // The camera can look behind the car. Keep the rendering ring even when
 // following a route and only extend it in the direction of travel.
-export function nextRegion(index,p,motion,route,latency=900) {
+export function nextRegion(index,p,motion,route,latency=900,phone=false) {
   const {x,z}=p
   const speed=Math.hypot(motion.x,motion.z)
   const lead=speed<1 ? 0 : Math.min(205,speed*(1.4+Math.min(4,latency/1000)))
@@ -32,7 +32,11 @@ export function nextRegion(index,p,motion,route,latency=900) {
   const active=new Set()
   // A round buffer covers side roads at a turn. The existing ring behind
   // the player plus the file cache covers an immediate U-turn.
-  for(const q of points) for(const id of areaAt(index,q.x,q.z,q===points[0]?610:575))active.add(id)
+  // Touch builds the same 144 m squares out to 330 m and can keep them
+  // for another 74 m. A full square reaches less than 102 m from its
+  // centre. Leave room beyond that for the next 18 m movement check.
+  const here = phone ? 528 : 610, ahead = phone ? 496 : 575
+  for(const q of points) for(const id of areaAt(index,q.x,q.z,q===points[0]?here:ahead))active.add(id)
   const priority=new Map()
   for(const id of active) {
     const [a,b]=id.split('_').map(n=>(Number(n)+.5)*index.side)
@@ -49,27 +53,28 @@ export function nextRegion(index,p,motion,route,latency=900) {
     else omitted.push(name)
   }
   const scope=[...active].sort().join('/')+(centre?'/centre':'')+'|'
-  return {active:ordered, files, centre, points, scope, key:scope+omitted.sort().join('/')}
+  return {active:ordered, files, centre, points, scope, here, phone, key:scope+omitted.sort().join('/')}
 }
 
 // A distant building leaving the prefetch band need not rebuild every road.
 // Keep the current window until a square changes or a previously skipped
-// page approaches a predicted view. 620 m covers a tile centre at 484 m,
-// its 102 m half diagonal and another 34 m of movement.
+// page approaches a predicted view. Desktop retains the original 620 m.
+// On touch, allow 404 m of standing tiles plus a 102 m half diagonal
+// and 44 m of travel before requiring another page.
 export function canReuse(key,covered,plan,active,index) {
   if(key===plan.key) return true
   if(!key?.startsWith(plan.scope)) {
     // A turn can leave two rear squares behind at once. Let the next
     // addition retire them together, at most one 144 m tile beyond the
-    // 610 m ring. Stop, change centre or approach a new square and rebuild.
+    // active ring. Stop, change centre or approach a new square and rebuild.
     const extra = active?.length - plan.active.length
     if (!key || plan.points.length < 2 || !(extra === 1 || extra === 2) ||
         key.includes('/centre|') !== plan.centre || !plan.active.every(id => active.includes(id))) return false
     const { x, z } = plan.points[0]
-    const local = areaAt(index, x, z, 610 + 144)
+    const local = areaAt(index, x, z, plan.here + 144)
     if(!active.every(id=>local.includes(id)))return false
   }
-  return plan.points.every(q=>covered(q.x,q.z,620))
+  return plan.points.every(q=>covered(q.x,q.z,plan.phone ? 550 : 620))
 }
 
 export function hasRoad(index,squares,p,pad=30) {

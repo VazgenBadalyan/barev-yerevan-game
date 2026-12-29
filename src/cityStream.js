@@ -219,7 +219,7 @@ export async function startCity(phone=false) {
     // A broken old link can point beyond every file. Always start on
     // drawable ground while the normal link validation runs in game().
     if (!index.squares[squareAt(spawn.x,spawn.z,index.side)]) spawn=overlook
-    return nextRegion(index,spawn,still)
+    return nextRegion(index,spawn,still,null,900,phone)
   })
   const readGlobal = (name,parse) => packedMap(name,controller.signal,undefined,undefined,parse)
   const [index,plan,graph,cues,extra,files,land]=await Promise.all([
@@ -233,7 +233,7 @@ export async function startCity(phone=false) {
   central=extra
   const region=prepareRegion(index,files,plan.active,graph,{...shared,...central,landOverview:land},spawn)
   files.clear()
-  install({...region,index,controller,key:plan.key})
+  install({...region,index,controller,key:plan.key,phone:plan.phone})
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadLocalRoofs()
   return streets
 }
@@ -268,7 +268,7 @@ async function replace(plan,spawn,progress,fast) {
     region.net.roofed=true
     region.net.awaited=false
     if(extra) central=extra
-    install({...region,index,controller,key:plan.key})
+    install({...region,index,controller,key:plan.key,phone:plan.phone})
     if(extra && prepareCentre) await prepareCentre()
     signal.throwIfAborted()
     latency=.7*latency+.3*(performance.now()-then)
@@ -292,7 +292,7 @@ export function followRoad(p,motion=still,route) {
   if(!current || !inCentre(p.x, p.z) || pending?.fast)return
   if(last && Math.hypot(p.x-last.x,p.z-last.z)<18 && Math.hypot(motion.x-last.dx,motion.z-last.dz)<13)return
   last={x:p.x,z:p.z,dx:motion.x,dz:motion.z}
-  const plan=nextRegion(current.index,p,motion,route,latency)
+  const plan=nextRegion(current.index,p,motion,route,latency,current.phone)
   if(canReuse(current.key,streets.covered,plan,streets.activeSquares,current.index)) {
     if(pending)cancelRegion()
     failure=undefined
@@ -309,7 +309,7 @@ export function readyAt(p,pad=35) {
 }
 export async function travelTo(p,progress) {
   if(!current || !onStreetMap(p.x, p.z)) { cancelRegion();return true }
-  const plan=nextRegion(current.index,p,still)
+  const plan=nextRegion(current.index,p,still,null,900,current.phone)
   if(plan.key===current.key) {
     cancelRegion()
     if(plan.centre && prepareCentre)await prepareCentre()
