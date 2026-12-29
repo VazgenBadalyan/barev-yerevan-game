@@ -12,6 +12,7 @@ export class Shelf {
     this.painting = 0 // one picture is copied into another
     this.open = false // people are in the city
     this.waiting = new Set() // painted, and not on the graphics card yet
+    this.entries = new WeakMap()
   }
   // "again" paints the picture anew, "ms" is how long that takes. Without a canvas
   // the picture is painted for the first time when somebody asks for it.
@@ -19,6 +20,8 @@ export class Shelf {
     const shelf = this
     const entry = { canvas, since: this.now(), mine: false, gone: false, seen: 0, dear: ms > 12 }
     const { source } = texture
+    entry.lazy = !canvas
+    this.entries.set(source, entry)
     entry.drop = () => {
       this.waiting.delete(entry)
       if (!entry.canvas || entry.mine) return
@@ -71,6 +74,17 @@ export class Shelf {
     // Behind the title most pictures are for places far away.
     if (!this.open && !entry.dear) entry.drop()
     return texture
+  }
+  // Takes a picture off the graphics card for now. It is painted again when somebody looks at
+  // it. Not one that the game draws on, or that was painted on the spot because what it shows
+  // can be different later.
+  rest(texture) {
+    const entry = this.entries.get(texture.source)
+    if (!entry?.lazy || entry.mine) return false
+    texture.dispose()
+    // It is not gone for good: another sign may still copy it.
+    entry.gone = false
+    return true
   }
   // Now and then: what nobody has looked at goes, until somebody does.
   tidy() {

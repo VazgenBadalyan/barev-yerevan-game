@@ -28,9 +28,11 @@ import { air, hangClouds, openAir, wideShadows } from './air.js'
 import './quickGeometry.js'
 import { pavingReliefGLSL } from './pavingRelief.js'
 import { StillPlaces } from './stillPlaces.js'
+import { placeRest } from './placeRest.js'
 import { OutOfSight, worthAsking } from './outOfSight.js'
 import { safari, tidyUp } from './tidyUp.js'
 import { drawSingly, drawTrial } from './drawTrial.js'
+import { firstCorner } from './firstCorner.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -66,6 +68,9 @@ export const renderer = new T.WebGLRenderer({
   antialias: false,
   powerPreference: 'high-performance',
 })
+// Which corner speaks for a triangle, see firstCorner.js.
+firstCorner(renderer.getContext())
+renderer.domElement.addEventListener('webglcontextrestored', () => firstCorner(renderer.getContext()))
 // Safari keeps the text of every graphics program for as long as the program is used,
 // 12 MB for the city. Once a program is made nobody reads it again.
 if (phone) {
@@ -136,6 +141,9 @@ export function resize(budget) {
 resize()
 // Painted pictures, see shelf.js. It has to know when the renderer is asking.
 export const shelf = new Shelf()
+// What is far behind the player leaves the graphics chip of a phone for a while.
+export const resting = phone ? placeRest({ picture: (texture) => shelf.rest(texture) }) : null
+if (resting) beforePicture(() => resting.look())
 let pictures = 0
 export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
 if (finish) opening.needs(finish.prepare, finish.trust)

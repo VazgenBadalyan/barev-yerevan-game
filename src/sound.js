@@ -709,10 +709,22 @@ export function knockSound(kind, strength = 1) {
   ring[kind]?.forEach(([hz, duration, gain, wave, end], i) => tone(hz * pitch, duration, gain * strength, wave, 0.006 + i * 0.012, end * pitch))
 }
 
+// An unpacked song takes 13 to 38 MB. A minute after it was last heard it goes, and the
+// next visit unpacks it once more. On a phone every one of them counts.
+export const songRest = 60 // seconds
 // Separate loop for the square, so entering the GT keeps the radio selection.
 let dance,
   loadingDance = false,
-  danceBuffer
+  danceBuffer,
+  danced = 0
+function forgetSongs() {
+  const now = ctx.currentTime
+  if (danceBuffer && now - danced > songRest) {
+    danceBuffer = null
+    loadingDance = false
+  }
+  if (!hall && venueBuffers.size && now - left > songRest) venueBuffers.clear()
+}
 export function showMusic(volume) {
   if (!ctx) return 0
   if (!volume || !enabled) {
@@ -721,8 +733,10 @@ export function showMusic(volume) {
       dance.source.stop(ctx.currentTime + 0.33)
       dance = null
     }
+    forgetSongs()
     return 0
   }
+  danced = ctx.currentTime
   if (!danceBuffer) {
     if (!loadingDance) {
       loadingDance = true
@@ -956,7 +970,8 @@ export function tramSound(tower) {
 // Local venue players have their own playhead. The player's radio preset
 // and position in the album survive a visit to either venue.
 const venueBuffers = new Map()
-let hall = null
+let hall = null,
+  left = 0
 // Freeze the audio clock with the dancers while the game is hidden.
 // Muting alone leaves both playing so the player can still follow the steps.
 function pauseVenue(flag) {
@@ -972,6 +987,7 @@ function pauseVenue(flag) {
 export function stopVenue() {
   const old = hall
   hall = null
+  if (ctx) left = ctx.currentTime
   if (!old?.player) return
   const time = ctx.currentTime
   old.volume.gain.setTargetAtTime(0, time, 0.073)

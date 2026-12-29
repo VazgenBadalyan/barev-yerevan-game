@@ -69,6 +69,9 @@ export function take(key) {
     swaying.delete(e)
     e.q.bent = undefined
     if (e.row) e.row.q.split = undefined
+    // Its wall stays on the map and knows it. Its drawing is gone, and through that it would
+    // keep the whole block that was taken away.
+    if (e.q.parts) e.q.parts = []
   }
   for (const k of left) {
     const rest = cells.get(k)?.filter((e) => !gone.has(e))

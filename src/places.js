@@ -1,5 +1,5 @@
 import { venuePrep } from './venuePrep.js'
-import { renderer, camera, phone } from './engine.js'
+import { renderer, camera, phone, resting } from './engine.js'
 import { sights as view } from './air.js'
 import { whenNear } from './whenNear.js'
 import { nalbandyanDetails } from './nalbandyanDetails.js'
@@ -73,6 +73,7 @@ function build(site, name, draw, datum) {
   o.position.set(x, h, z)
   o.rotation.y = -site.angle
   const fill = () => {
+    const from = resting?.begin()
     flush()
     const start = scene.children.length,
       n = obstacles.length
@@ -83,6 +84,7 @@ function build(site, name, draw, datum) {
     const walls = obstacles.splice(n)
     for (const w of walls) w.top += h
     streets.registerSite(site, walls)
+    resting?.add(o, from)
   }
   // Part of another place, which puts it where it belongs afterwards.
   const loose = !x && !z

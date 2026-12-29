@@ -787,9 +787,12 @@ export function streetThings(site, net = streets) {
       // The next tile does not know about this one. Keep away from the border.
       if (min(here.x - site.i * size, here.z - site.j * size, (site.i + 1) * size - here.x, (site.j + 1) * size - here.z) < edge) return
     }
-    const pickOf = (tones) => tones[floor(seed * tones.length)],
+    // The plan of a tile is kept for good. So what marks its pieces as one group is an empty
+    // thing: a function would keep everything it was made from, a whole tile of the city.
+    const group = {},
+      pickOf = (tones) => tones[floor(seed * tones.length)],
       inner = road + PI,
-      add = (kind, along = 0, more = {}, how) => put({ kind, ...at(off, along), angle: inner, group: at, ...more }, how)
+      add = (kind, along = 0, more = {}, how) => put({ kind, ...at(off, along), angle: inner, group, ...more }, how)
     if (name.endsWith('Sign')) return add(name, 0, { angle: oncoming }, { sign: true })
     if (name === 'poster') return add(old ? 'posterOld' + floor(seed * 2) : 'poster' + floor(seed * 4), 0, { angle: oncoming })
     if (name === 'pair') return add(seed < 0.65 ? 'bench' : 'benchStone') && (add('bin', 1.45), true)

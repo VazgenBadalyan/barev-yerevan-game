@@ -1,7 +1,7 @@
 // Puts the New Year of Yerevan on the streets. Nothing is made before somebody
 // chooses winter and comes near, one place per frame, and in summer it is all hidden.
 import * as T from 'three'
-import { phone, planted, scene } from './engine.js'
+import { phone, planted, resting, scene } from './engine.js'
 import { evening } from './squareShow.js'
 import { fairyLights } from './fairyLights.js'
 import { winter } from './season.js'
@@ -26,6 +26,10 @@ const night = evening
 const hung = []
 crashes.hung = (q) => winter.value > 0.5 && hung.some(({ x, z }) => hypot(q.x - x, q.z - z) < 0.6)
 
+// Out here on purpose: made inside drawPlace, it would keep the whole drawing for good,
+// long after the graphics card has it.
+const treeLamp = (x, z) => ({ get down() { return treeAt(x, z)?.down } })
+
 // Everything of one place in one drawing.
 export function drawPlace(place, small = phone) {
   const o = new Kit(place.name.length * 7919)
@@ -39,8 +43,7 @@ export function drawPlace(place, small = phone) {
       { x, z } = place.frame.world(u, v)
     o.at(u, y, v, yaw, () => draw.woundTree(o, how))
     hung.push({ x, z })
-    const lamp = { get down() { return treeAt(x, z)?.down } }
-    o.marks.push({ lamp, off: false, parts: [['figures', figures, o.position.length], ['lights', lights, o.points.length]] })
+    o.marks.push({ lamp: treeLamp(x, z), off: false, parts: [['figures', figures, o.position.length], ['lights', lights, o.points.length]] })
   }
   for (const t of place.things)
     if (t.make === 'woundTree') wind(t.x, t.y, t.z, t.yaw, t.o)
@@ -294,6 +297,7 @@ export function winterCity() {
       if (!group) {
         if (!near || busy) continue
         busy = true
+        const from = resting?.begin()
         const o = drawPlace(place)
         group = assemble(o, place.name + ' • New Year')
         group.marks = o.marks
@@ -306,6 +310,7 @@ export function winterCity() {
         }
         scene.add(group)
         built.set(place, group)
+        resting?.add(group, from)
       }
       group.visible = !!near
       follow(group)
