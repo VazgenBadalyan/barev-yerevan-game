@@ -183,3 +183,24 @@ test('Outer Nork starts can defer centre models until the approach',()=>{
   assert.equal(nextRegion(index,start,{x:0,z:0}).centre,false)
   assert.equal(nextRegion(index,start,{x:-55,z:-40},[],900).centre,true)
 })
+
+test('Western starts leave central landmarks unloaded until their approach', () => {
+  const {data}=sourceCity()
+  const index={side:576,squares:{},parcels:{}}
+  for (const [x,z] of [[-15845,6655],[-11060,4242],[-9750,4740],[-8850,5410],[-6370,8600]]) {
+    assert.equal(nextRegion(index,{x,z},{x:0,z:0}).centre,false)
+  }
+  for (const [x,z] of [[-9050,1713],[-9500,1925],[-8774,2269],[-8694,2645],[-6582,6401]]) {
+    assert.equal(nearCentre(x,z),true)
+  }
+  assert.equal(nextRegion(index,{x:-10200,z:2380},{x:55,z:0},[],900).centre,true)
+  for (const [id,,c] of data.blocks) if(civicIds.has(id)) {
+    for (let i=0;i<c.length;i+=2) {
+      const x=c[i]/10-6000, z=c[i+1]/10+3000
+      const clearance=Math.min(x+10100,7500-z,
+        Math.hypot(Math.max(0,x+9500),Math.max(0,4600-z)),
+        Math.hypot(Math.max(0,x+8700),Math.max(0,5400-z)))
+      assert.ok(clearance>=970, `${id} at ${clearance} m`)
+    }
+  }
+})
