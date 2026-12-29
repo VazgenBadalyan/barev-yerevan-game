@@ -55,6 +55,10 @@ def outlets(source, structures, roads, within=None):
                 if index.query(LineString([q,near]),predicate='intersects').size:continue
                 if any((round((cx+u*a)*.25),round((cz+v*a)*.25)) in used for a in [-w*.42,0,w*.42]):continue
                 depth=max(.27,min(1.5,reach-roads[r][1]/2-.35))
+                # The extra service lane changes the nearest road, not
+                # the earlier narrow frontage at Sushi Ninja Yerevan.
+                if oid==32806993 and name=='Sushi Ninja Yerevan':
+                    depth=min(depth,.35)
                 matches.append((dist+reach*.28,oid,cx,cz,u,v,w,depth))
         if not matches:continue
         _,oid,x,z,u,v,w,depth=min(matches)

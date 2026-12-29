@@ -20,6 +20,7 @@
     "map:ajapnyak": "node tools/regional-ground.mjs --ajapnyak && uv run --offline tools/kentron.py --district Ajapnyak && uv run --offline tools/entrances.py --extension && cp work/kentron/expansion/norkWalls.json src/norkWalls.json && node tools/build-map.mjs --extension && node tools/pulpulaks.js && npm run atlas && npm run squares",
     "map:malatia": "node tools/regional-ground.mjs --malatia && uv run --offline tools/kentron.py --district Malatia-Sebastia && uv run --offline tools/entrances.py --extension && cp work/kentron/expansion/norkWalls.json src/norkWalls.json && node tools/build-map.mjs --extension && node tools/pulpulaks.js && npm run atlas && npm run squares",
     "map:erebuni": "node tools/regional-ground.mjs --erebuni && uv run --offline tools/kentron.py --district Erebuni && uv run --offline tools/entrances.py --extension && cp work/kentron/expansion/norkWalls.json src/norkWalls.json && node tools/build-map.mjs --extension && node tools/pulpulaks.js && npm run atlas && npm run squares",
+    "map:shengavit": "node tools/regional-ground.mjs --shengavit && uv run --offline tools/kentron.py --district Shengavit && uv run --offline tools/entrances.py --extension && cp work/kentron/expansion/norkWalls.json src/norkWalls.json && node tools/build-map.mjs --extension && node tools/pulpulaks.js && npm run atlas && npm run squares",
     "atlas": "node tools/atlas.mjs",
     "squares": "node tools/build-squares.mjs",
     "predev": "npm run squares",

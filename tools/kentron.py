@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak,Malatia-Sebastia,Erebuni}] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak,Malatia-Sebastia,Erebuni,Shengavit}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
@@ -19,7 +19,7 @@ work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia', 'Erebuni')
+districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia', 'Erebuni', 'Shengavit')
 mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
@@ -231,6 +231,10 @@ if 'Malatia-Sebastia' in selected:
     # Service drives 1167789197 and 1167789198 end at the two doors of
     # the same garage. They are both shorter than a turning car.
     workshops.add(15795410)
+if 'Shengavit' in selected:
+    # Service spur 1159947235 ends at a garage and driveway 1413023280
+    # at the apartment entrance. Keep a paved apron up to each door.
+    workshops.update((1159947233,173482871))
 bays = sh.STRtree([sh.Polygon(c).boundary for oid,_,c in buildings
                    if 'Ajapnyak' in selected and oid in workshops])
 connections = Counter(tuple(p) for t,c in roads if t.get('highway') in widths for p in c)
@@ -240,13 +244,19 @@ for tags,line in roads:
     if road not in widths and k not in ('pedestrian','footway','path','steps','cycleway'):continue
     if not sh.intersects(world,sh.LineString(line)):continue
     if tags.get('area')=='yes':continue
+    # Yerevan Mall has two decks of underground parking. Neither the
+    # aisles nor the ramps below the forecourt are surface streets.
+    if ('Shengavit' in selected and road=='service' and tags.get('layer') in ('-1','-2')
+        and -1430<line[0][0]<-1250 and 3140<line[0][1]<3400):
+        continue
     if k in ('footway','path','steps') and tags.get('access') not in ('no','private') and -1230<line[0][0]<-881 and 75<line[0][1]<480:
         kond_passages.append(sh.LineString(line).buffer(.86 if k=='steps' else .63,quad_segs=3))
     if road not in widths or any(tags.get(a) in ('no','private') for a in ('access','motor_vehicle','motorcar','vehicle')):
         for seg in lines(sh.LineString(line).intersection(world)):
             if seg.length>4:paths.append([6 if k=='pedestrian' else 2,flatten(points(seg.simplify(.7)))])
         continue
-    if 'Ajapnyak' in selected and tags.get('service')=='driveway' and not tags.get('tunnel'):
+    doorstep=tags.get('service')=='driveway' or ('Shengavit' in selected and road=='service')
+    if 'Ajapnyak' in selected and doorstep and not tags.get('tunnel'):
         for end in (0,-1):
             point=line[end]
             if connections[tuple(point)]!=1 or not len(bays.query(sh.Point(point),predicate='dwithin',distance=.12)):
@@ -367,11 +377,22 @@ if 'Erebuni' in selected:
         985157384, 985157386, 985157387, 985157393, 985169101, 985169102, 985169113,
         985169118,
     }
+    if 'Shengavit' in selected:
+        surveyed.update({
+            33771236, 214478200, 216252075, 260360946, 403369040, 405482500, 454618791, 464911721,
+            490900078, 568636432, 568636434, 617622063, 617622071, 617622072, 617622073, 617622075,
+            676859383, 770811591, 840630305, 989838689, 989838693, 989838694, 989838699, 989838707,
+            989838711, 989838712, 989838715, 989838716, 990266111, 990266112, 990266113, 990266114,
+            990266115, 990266116, 990266118, 990266120, 990266122, 990266124, 990266125, 990266126,
+            990266127, 990266131, 990266133, 990266141, 990266144, 990266145, 990266151, 990266167,
+            990266168, 990266175, 990266177, 990266178, 993678515, 993678516, 993678517, 993678522,
+            993678544, 993682768, 993682770, 993682772, 1360753414, 1361008624,
+        })
     pilot=json.loads((root/'tools/map-source/kentron.json').read_text())
     for oid,_,ring in pilot['blocks']:
         if oid in surveyed:
             if oid in facade_rings:
-                raise ValueError(f'Ambiguous Erebuni survey {oid}')
+                raise ValueError(f'Ambiguous wall survey {oid}')
             facade_rings[oid]=ring
     del pilot
     # Seven more touch a new driving corridor. Inset only the exposed
@@ -385,6 +406,29 @@ if 'Erebuni' in selected:
         984661424: [8886, 32657, 8980, 32677, 9010, 32596, 8934, 32562],
         984661428: [9527, 32149, 9533, 32177, 9636, 32169, 9623, 32112, 9581, 32128, 9584, 32138],
         728313042: [525, 39048, 521, 39100, 647, 39110, 643, 39220, 697, 39221, 712, 39052],
+    })
+if 'Shengavit' in selected:
+    # Keep the earlier apartment entrance on the west side. On the
+    # following surveyed fronts, inset only corners beside a new road.
+    # The order of all numbered walls stays the same.
+    facade_rings.update({
+        121835128: [-35999, 39860, -35793, 40342, -35597, 40259, -35707, 40002, -35416, 39879, -35312, 40123, -35121, 40042, -35322, 39572],
+        216252062: [-10356, 29832, -10116, 30037, -9699, 29573, -9373, 29682, -9286, 29456, -9590, 29327, -9564, 28683, -9899, 28696, -9902, 28796, -9836, 28806, -9846, 29227, -9949, 29466, -10213, 29775, -10282, 29725],
+        216252074: [-11907, 30881, -11780, 30950, -11774, 31033, -11885, 31121, -11811, 31241, -11707, 31172, -11604, 31206, -11544, 31059, -11678, 31014, -11683, 30941, -11568, 30849, -11664, 30730, -11747, 30794, -11842, 30757],
+        219905762: [-11509, 32224, -11405, 32270, -11244, 31885, -11102, 31950, -11048, 31828, -11217, 31756, -11268, 31871, -11344, 31838],
+        514685820: [-9701, 27169, -9592, 27194, -9523, 26863, -9627, 26840],
+        550234853: [-8641, 34548, -8623, 34657, -8294, 34600, -8311, 34494],
+        550234861: [-10033, 35782, -9936, 35829, -9555, 35899, -9536, 35801, -10020, 35712],
+        617622061: [-11526, 25614, -11403, 25649, -11369, 25531, -11504, 25520],
+        617622070: [-11545, 24921, -11446, 24929, -11440, 24798, -11502, 24793, -11507, 24871, -11537, 24869],
+        754040242: [-7582, 25964, -7284, 25979, -7280, 25940, -7417, 25923, -7333, 25505, -7363, 25500, -7498, 25596],
+        840630297: [-8810, 30926, -8715, 30940, -8699, 30811, -8791, 30797],
+        989838686: [-13271, 30309, -13209, 30349, -13128, 30219, -13195, 30178],
+        990266143: [-11827, 26842, -11670, 26887, -11643, 26777, -11806, 26723],
+        990266162: [-11837, 26101, -11720, 26114, -11719, 26059, -11772, 26052, -11761, 25957, -11820, 25950],
+        990266169: [-11669, 25926, -11601, 25922, -11605, 25802, -11659, 25803],
+        993678555: [-7463, 30673, -7355, 30681, -7343, 30617, -7397, 30610, -7391, 30569, -7445, 30561],
+        993682771: [-7542, 28997, -7398, 29034, -7386, 28967, -7440, 28947, -7401, 28805, -7479, 28788],
     })
 # Use nearby homes for a missing height, irrespective of feature numbering.
 # The map compiler keeps these provisional until there is a source count.
@@ -439,13 +483,30 @@ for oid,t,points0 in buildings:
         poly=translate(poly,-5.45,-.67)
         if len(index.query(poly,predicate='intersects')):
             raise ValueError('Recheck the frontage of 1254670608')
-    near=index.query(poly,predicate='intersects')
+    if 'Shengavit' in selected:
+        # Chekhov 33/2 and the small building between the two lanes
+        # in Noragavit would otherwise lose most of their floor area.
+        # Keep the measured corners together on the same side of the road.
+        shift={1043780218:(1.5,3.1),1082575758:(3.8,1.1)}.get(oid)
+        if shift:
+            poly=translate(poly,*shift)
+            if len(index.query(poly,predicate='intersects')):
+                raise ValueError(f'Recheck road clearance for {oid}')
+    # Way 1254738579 passes under this entire roof. The network
+    # suspends it above the road, without any ground collision.
+    overhead = oid==1254738580 and 'Shengavit' in selected
+    near=[] if overhead else index.query(poly,predicate='intersects')
     if len(near):poly=poly.difference(sh.union_all([clearance[j] for j in near]))
     # The garage beside service road 203935270 starts at 22.58 m².
     # Preserve the single 9.46 m² remainder without narrowing the road
     # or putting a collision wall back in the 55 cm vehicle clearance.
     garage = oid == 1594184528 and oid in eligible and t.get('building') == 'garage'
-    for piece in polygons(poly, 9 if garage else 10):
+    minimum=9 if garage else 10
+    # Preserve the remaining 9.98 and 6.9 m² of the two garage outlines.
+    # Moving the whole buildings back would put them inside neighbours.
+    if oid in (1460222881,1552389976) and oid in eligible:
+        minimum=6.5
+    for piece in polygons(poly,minimum):
         coords=points(piece.simplify(.33).exterior)[:-1]
         if len(coords)<3:continue
         ring=flatten(coords)

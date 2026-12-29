@@ -53,7 +53,12 @@ def extension(data):
     # On the seven inset Erebuni frontages the edge numbers are intact.
     # Keep the earlier roof height, use, materials and entrance side.
     inset_ids = {901278719, 984650647, 984661422, 984661423, 984661424, 984661428, 728313042}
-    inset = {oid: (ring,attrs) for (oid,ring),attrs in original.items() if oid in inset_ids}
+    # The same check on Shengavit allows up to 1.35 metres.
+    south_ids = {
+        216252062, 216252074, 219905762, 514685820, 550234853, 550234861, 617622061, 617622070,
+        754040242, 840630297, 989838686, 990266143, 990266162, 990266169, 993678555, 993682771,
+    }
+    inset = {oid: (ring,attrs) for (oid,ring),attrs in original.items() if oid in inset_ids or oid in south_ids}
     changed = []
     for i,(block,p) in enumerate(zip(data['blocks'],data['profiles'],strict=True)):
         oid,_,ring = block
@@ -63,7 +68,7 @@ def extension(data):
         if oid in inset:
             old,attrs = inset[oid]
             if len(ring)==len(old) and all(
-                (ring[k]-old[k])**2+(ring[k+1]-old[k+1])**2 <= 81
+                (ring[k]-old[k])**2+(ring[k+1]-old[k+1])**2 <= (13.5**2 if oid in south_ids else 81)
                 for k in range(0,len(old),2)
             ):
                 block[1],data['profiles'][i] = attrs
