@@ -22,8 +22,9 @@ test('The full street survey survives page edges, eviction and return at both gr
   // Ajapnyak keeps every previous plate and adds 151 signs and 35 fronts.
   // Malatia-Sebastia and the wider import add 117 signs and 47 fronts.
   // Erebuni adds 199 signs and 19 fronts.
-  assert.equal(details.plates.length,468 + 41 + 22 + 23 + 87 + 61 + 151 + 117 + 199)
-  assert.equal(details.fronts.length,1171 + 21 + 15 + 2 + 63 + 22 + 35 + 47 + 19)
+  // Shengavit adds 178 signs and 122 fronts.
+  assert.equal(details.plates.length,468 + 41 + 22 + 23 + 87 + 61 + 151 + 117 + 199 + 178)
+  assert.equal(details.fronts.length,1171 + 21 + 15 + 2 + 63 + 22 + 35 + 47 + 19 + 122)
   // Only the wall of Karapet Ulnetsi 59/5 was recut across a shop.
   // Its sign follows the wall by 7 m. Retain the business and orientation.
   const placed = new Set(source.data.shops.map(row=>JSON.stringify(row)))

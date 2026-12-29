@@ -2,7 +2,7 @@ import { finishProfile } from './finishedProfile.js'
 import { plotId } from './plotVisit.js'
 import { CellMap } from './cellMap.js'
 import { ysu, universityStop, hallBarriers } from './ysuCourt.js'
-import { curbSites, stopId } from './curbSites.js'
+import { curbSites, gateId, serviceGate, stopId } from './curbSites.js'
 import { houses, houseAt, doubled, overhead, yerazWalls, yerazTrees, chalet, sail } from './yerazPlan.js'
 import { lake as lakeRing } from './yerazGround.js'
 import { pyunik, pyunikWalls, clay, clayWalls, lawns, smallGoals } from './pyunikPlan.js'
@@ -470,6 +470,13 @@ export function makeNetwork(data, room = roadRoom) {
     else if (detail?.earlierRoof) building.earlierRoof = detail.earlierRoof
     else roofless.push(building)
     if (detail?.plotOrigin) building.plotOrigin = detail.plotOrigin
+    if (detail?.overRoad) {
+      const span = expand(detail.overRoad)
+      const ceiling = Math.max(...span.map(p => elevation(p.x, p.z))) + 4.3
+      const top = Math.max(...pts.map(p => elevation(p.x, p.z))) + actual
+      building.overRoad = { pts: span, ceiling, top }
+      suspend(span, top, { ceiling })
+    }
     if (detail?.wing) {
       const { ring, floors } = detail.wing
       const base = +(floors * 3.24 + 0.85).toFixed(2)
@@ -538,6 +545,17 @@ export function makeNetwork(data, room = roadRoom) {
     // collisions, while the library and shopping gallery are underground.
     if (id === 15806889 || id === 18474969 || id === stadiumId || id === libraryId || id === metronomeId)
       continue
+    if (id === gateId) {
+      const gate = serviceGate(east, south, elevation)
+      building.plotOrigin = pts[0]
+      building.pts = gate.pts
+      building.curb = gate
+      building.custom = true
+      addTo(features, size, gate.pts, 6, building)
+      registerSite(gate.site, gate.walls)
+      suspend(gate.pts, gate.level + actual, { ceiling: gate.level + gate.clearance })
+      continue
+    }
     addTo(features, size, pts, 6, building)
     if (id === sail) continue
     if (shadeId(id)) {

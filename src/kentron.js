@@ -1148,6 +1148,30 @@ function* shell(items, material, roofs, group) {
         roofRGB.push(roofTint.r, roofTint.g, roofTint.b)
       }
     }
+    // Use the same span for the roof, the underside seen from the
+    // service lane and the overhead camera collision. Only the mouths
+    // need an end face. The other edges touch the surveyed walls.
+    if (b.overRoad) {
+      const { pts: span, ceiling, top } = b.overRoad
+      const faces = T.ShapeUtils.triangulateShape(span.map(p => new T.Vector2(p.x, p.z)), [])
+      for (const face of faces) for (const y of [top, ceiling]) {
+        for (const i of y === top ? face : [...face].reverse()) {
+          const { x, z } = span[i]
+          tops.push(x, y, z)
+          roofUV.push((x - span[0].x) / 7, (z - span[0].z) / 9)
+          roofRGB.push(roofTint.r, roofTint.g, roofTint.b)
+        }
+      }
+      for (const k of span.length === 4 ? [1, 3] : [span.length - 1]) {
+        const a = span[k], d = span[(k + 1) % span.length]
+        for (const [p, y] of [[a, ceiling], [d, ceiling], [d, top], [a, ceiling], [d, top], [a, top]]) {
+          walls.push(p.x, y, p.z)
+          uv.push(p === a ? 0 : distance(a, d) / 16, y === top ? levels : 1)
+          styles.push((style % 2) * 0.5, style < 2 ? 0.5 : 0)
+          colors.push(0.78, 0.68, 0.61)
+        }
+      }
+    }
     if (b.upperWing) for (const part of b.upperWing.towers ?? [b.upperWing]) {
       roofTint.setHex(part.tint)
       const high = part.pts,

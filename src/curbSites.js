@@ -21,6 +21,23 @@ const plans = [
 
 export const stopId = 1381292119
 export const spanId = 1511774955
+// Way 1254738579 runs through the entire structure. Its two ends
+// give the axis of the roof. Match the 4.6 m game road by setting
+// the piers outside the carriageway on both sides.
+export const gateId = 1254738580
+export function serviceGate(east, south, heightAt) {
+  const site = frame(east - 2843.35, south + 3427.45, Math.atan2(4.3, 4.1))
+  const width = 6, depth = 5.96, clearance = 3.74
+  const pts = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, z]) => site.world(x * width / 2, z * depth / 2))
+  const level = Math.max(...pts.map(p => heightAt(p.x, p.z)))
+  const walls = []
+  for (const x of [-2.47, 2.47]) for (const z of [-2.8, 2.8]) {
+    const p = site.world(x, z)
+    walls.push({ x, z, w: 0.15, d: 0.12, y: heightAt(p.x, p.z) - 0.12, top: level + clearance })
+  }
+  return { site, level, width, depth, walls, clearance, pts }
+}
+
 export function curbSites(east, south, heightAt) {
   return plans.map(([id, use, x, z, heading, along, across, width, depth, h]) => {
     const source = frame(east + x, south + z, heading)
@@ -155,6 +172,20 @@ export function curbDetails(b, list, heightAt, sign, glass, masonry) {
     for (let k = 0; k < 8; k++) {
       add(2.61, 1.94 - k * 0.154, -0.844, 0.17, 0.089, 0.025, [0x27547b, 0x984337, 0x3f6757][k % 3])
       add(3, 1.94 - k * 0.154, -0.844, 0.46, 0.025, 0.025, slate)
+    }
+    return
+  }
+  if (id === gateId) {
+    for (const p of walls) {
+      const height = p.top - p.y
+      stone(p.x, clearance - height / 2, p.z, p.w * 2, height, p.d * 2, 0xb6a397)
+      add(p.x, 0.42, p.z, p.w * 2 + 0.04, 1.1, p.d * 2 + 0.04, slate)
+    }
+    stone(0, (h + clearance) / 2, 0, W, h - clearance, D, 0xafa49c)
+    add(0, h - 0.09, 0, W + 0.08, 0.18, D + 0.08, slate)
+    for (const u of [-2.47, 2.47]) {
+      add(u, clearance - 0.04, 0, 0.3, 0.08, D, iron)
+      add(u, clearance - 0.09, 0, 0.13, 0.025, 1.4, 0xffe9bc)
     }
     return
   }

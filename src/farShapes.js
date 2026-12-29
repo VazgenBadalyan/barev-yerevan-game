@@ -185,6 +185,11 @@ export function farHouse(out, b, style, type, sight = false) {
     }
   }
   ring(pts, true, foot, top, wall)
+  if (b.overRoad) {
+    const span = b.overRoad
+    ring(span.pts, false, span.ceiling, span.top, wall)
+    flat(out, span.pts, null, span.top, deck(b, type, style, id), house)
+  }
   for (const c of b.courts ?? []) ring(c.pts, false, foot, top, wall, true)
 
   const survey = !sight && !b.upperWing && (b.roofSurvey ?? b.earlierRoof)

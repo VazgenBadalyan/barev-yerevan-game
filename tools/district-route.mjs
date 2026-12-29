@@ -35,6 +35,13 @@ export function districtCourse(route = 'boundary') {
       { ...leg('Nikoghayos Tigranyan Street', [[-5548.4,615.6],[-5534.5,422.3]]), building: 1312655673 },
     ]
   }
+  if (route === 'shengavit') {
+    const station=[-6593,6353], mall=[-7310,6371], junction=[-8075,6611], south=[-7663,13255]
+    return [
+      leg('Station to Noragavit via Yerevan Mall and Arshakuniats Avenue', [station,mall,junction,south]),
+      leg('Return via Shirak Street and the Komitas Museum', [south,[-9560,11300],[-9769,8171],[-7095,5532],station]),
+    ]
+  }
   if (route === 'erebuni') {
     const station=[-6593,6353], mall=[-5556,7754], museum=[-4291,7883], school=[-1914,8104]
     return [

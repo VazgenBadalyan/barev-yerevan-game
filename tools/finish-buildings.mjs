@@ -315,6 +315,8 @@ export function finishBuildings(data, overrides, doors) {
     const abovyanEnd = id === squareHospital && pts.length === 19
     const house = checked && houseAt.get(id)
     const known =
+      // Leave headroom under the service entrance in Shengavit.
+      id === 1254738580 ? 4.54 :
       wing?.peak ? +(wing.peak * 3.24 + 0.85).toFixed(2) :
       house?.roof?.sections ? Math.max(...house.roof.sections.map(s => s.h)) :
       // At 43 the street eave meets the dish just above the raised pipe.
@@ -346,6 +348,17 @@ export function finishBuildings(data, overrides, doors) {
     }
     const detail = {}
     if (fact) detail.fact = fact
+    // Rejoin the cut edges above two mapped service roads. Keep the
+    // surveyed ground-floor walls, angles and openings on each side.
+    // C enters the mall and descends inside it. 53A has two open ends.
+    if (id === 33771226 && c[0] === -13121) {
+      if (c.length !== 68 || c[24] !== -12941 || c[40] !== -12915) throw Error('Check Yerevan Mall entrance C')
+      detail.overRoad = c.slice(24, 42)
+    }
+    if (id === 154837547 && c[0] === -13765) {
+      if (c[2] !== -13528 || c[4] !== -13481) throw Error('Check the passage at 53A')
+      detail.overRoad = [...c.slice(2, 6), -13429, 36346, -13475, 36485]
+    }
     if (wing) detail.wing = wing.towers ? wing : { ring: wing.ring, floors: wing.floors }
     // Keep the ID once. The remaining attributes have a handful of shared
     // layouts. JSON also needs to distinguish absent fields from null.
