@@ -1,4 +1,4 @@
-// Run after npm run map:avan. Compare the source outlines, safe approaches
+// Run after npm run map:ajapnyak. Compare the source outlines, safe approaches
 // and both driving and walking routes from the existing city and back.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -15,7 +15,7 @@ const labels = new Set(data.streetBook.map(r=>JSON.stringify(r)))
 assert.equal(labels.size,data.streetBook.length,'Duplicate bilingual street records')
 assert.deepEqual(data.streetBook.slice(0,base.streetBook.length),base.streetBook)
 const district = process.argv[2] ?? 'Kanaker-Zeytun'
-assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan'].includes(district))
+assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan','Ajapnyak'].includes(district))
 const source = read('work/kentron/city/index.json')
 assert.equal(data.timestamp, source.timestamp)
 const eligible = new Set()
@@ -58,6 +58,10 @@ const landmarks = new Map(district==='Nor Nork' ? [
   [1425208985,'Cathedral of Avan'],[464742969,'Botanical museum'],
   [445016224,'FFA Technical centre'],[133345757,'Psychiatric clinic "Avan"'],
   [2416956,'School No 177 Aft. G. Starovoytova'],
+] : district==='Ajapnyak' ? [
+  [409135729,'Tumo Center for Creative Technologies'],[49835033,'"Armenia" Medical Centre'],
+  [119509607,'Garage Masters’ Mall'],[425327581,'Latitude Art Space'],
+  [82692877,'Plekhanov Russian University of Economics'],
 ] : [])
 const stops=[]
 for (const [key,b] of candidates) {
@@ -108,6 +112,11 @@ if (district === 'Nor Nork') {
 }
 if (district === 'Avan') {
   for (const en of ['Hrachya Acharyan Street','Marshal Babajanyan Street','General Safaryan Street','Marshal Khudyakov Street','Tsarav Aghbyur Street'])
+    assert(used.has(en),'Missing street '+en)
+  assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
+}
+if (district === 'Ajapnyak') {
+  for (const en of ['Halabyan Street','Shinararneri Street','Bashinjaghyan Street','Margarian Street','Gevorg Chaush Street','Mazmanian Street','Ashtarak highway'])
     assert(used.has(en),'Missing street '+en)
   assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
 }

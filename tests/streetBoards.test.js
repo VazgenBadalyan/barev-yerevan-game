@@ -19,8 +19,9 @@ test('The full street survey survives page edges, eviction and return at both gr
   // The first district extension adds 41 bilingual signs and 21 shop fronts.
   // Davtashen adds 22 signs and 15 fronts. Nork-Marash adds 23 and 2.
   // Nor Nork adds 87 signs and 63 fronts. Avan adds 61 and 22.
-  assert.equal(details.plates.length,468 + 41 + 22 + 23 + 87 + 61)
-  assert.equal(details.fronts.length,1171 + 21 + 15 + 2 + 63 + 22)
+  // Ajapnyak keeps every previous plate and adds 151 signs and 35 fronts.
+  assert.equal(details.plates.length,468 + 41 + 22 + 23 + 87 + 61 + 151)
+  assert.equal(details.fronts.length,1171 + 21 + 15 + 2 + 63 + 22 + 35)
   // Only the wall of Karapet Ulnetsi 59/5 was recut across a shop.
   // Its sign follows the wall by 7 m. Retain the business and orientation.
   const placed = new Set(source.data.shops.map(row=>JSON.stringify(row)))
