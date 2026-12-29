@@ -111,8 +111,8 @@ export const story = [
     'suit',
     'The suit',
     'Henry Verneuil Street',
-    'Narek’s suit was washed last night. Now it hangs on the roofs of the garages, guarded by a lady with very good aim. Climb up, and look twice before you grab one.',
-    'The black suit, two hits at most, in two and a half minutes.',
+    'Narek lost his wedding suit at nardi. Now it hangs on Auntie’s washing line, and she is pulling it in. Sneak over the garages, hide behind the sheets, and be gone before the pan comes.',
+    'The black suit, without a single slipper.',
   ],
   [
     'ring',

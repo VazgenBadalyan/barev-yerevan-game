@@ -33,6 +33,14 @@ export function weddingDay(game) {
     ui, game, film, book,
     get marks() { return book.marks },
     mark: book.mark,
+    // The chapter went from talking to driving, or to walking.
+    turned() {
+      film.cut()
+      game.clear()
+      ui.act(now.action)
+      document.body.classList.toggle('dayHolds', !!now.holds)
+      game.stopped(false)
+    },
     // The same picture as a moment ago goes into the album.
     picture: () => (snap = true),
     win(n, title, words) {
@@ -61,7 +69,8 @@ export function weddingDay(game) {
     document.body.classList.toggle('dayCard', what !== 'play')
     document.body.classList.toggle('dayHolds', !!now?.holds)
   }
-  function start(which) {
+  // again: after a failure. A chapter of several parts goes on where it went wrong.
+  function start(which, again = false) {
     leave(true)
     if (!makers[which]) {
       if (which === 'album') return open()
@@ -76,8 +85,9 @@ export function weddingDay(game) {
     game.enter()
     ui.show(true)
     ui.clear()
-    now.start()
+    const on = now.start(again)
     if (now.light) game.daylight(now.light)
+    if (on) return begin()
     to('intro')
     const { small, title, words, go } = now.intro
     card(small, title, words, [['KeyE', go], ['Escape', 'Not today']])
@@ -148,7 +158,7 @@ export function weddingDay(game) {
       if (k === 'Escape') leave()
     } else if (phase === 'pause') {
       if (k === 'KeyE' || k === 'Escape') resume()
-      if (k === 'KeyR') start(id)
+      if (k === 'KeyR') start(id, true)
       if (k === 'KeyF') leave()
     } else if (phase === 'won') {
       const next = book.after(id)?.id
@@ -156,7 +166,7 @@ export function weddingDay(game) {
       if (k === 'KeyR') start(id)
       if (k === 'Escape') leave()
     } else if (phase === 'lost') {
-      if (k === 'KeyR' && makers[id]) start(id)
+      if (k === 'KeyR' && makers[id]) start(id, true)
       if (k === 'KeyF' && book.canSkip(id)) skip()
       if (k === 'Escape') leave()
     } else if (phase === 'told') {

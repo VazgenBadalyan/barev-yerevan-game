@@ -49,6 +49,15 @@ export function falling(player, { free, floor }) {
       }
       return how
     },
+    // Something throws him off his feet: over the edge too, if there is one.
+    trip(velocity) {
+      if (fall) return
+      const { x, z } = group.position
+      fall = { velocity: new T.Vector3(velocity.x, velocity.y ?? 1, velocity.z), doll: null, lies: false }
+      last.x = x
+      last.z = z
+      peak = null
+    },
     stop() {
       if (fall) root.position.x = root.position.z = 0
       fall = null

@@ -6,7 +6,7 @@ import { captions } from '../src/weddingDay/captions.js'
 import { chapters, dayBook, hearsay, order, patience } from '../src/weddingDay/chapters.js'
 import { missions, scoreBook, story } from '../src/missionBook.js'
 import * as suit from '../src/weddingDay/suitPlan.js'
-import { parts, scoldNames, voice } from '../src/weddingDay/suitVoices.js'
+import { parts, scoldNames } from '../src/weddingDay/suitVoices.js'
 import * as ring from '../src/weddingDay/ringPlan.js'
 import * as door from '../src/weddingDay/doorPlan.js'
 import * as convoy from '../src/weddingDay/convoyPlan.js'
@@ -49,35 +49,70 @@ test('Every chapter but the album is a mission with stars, and each can be told 
   }
   assert.equal(new Set(order).size, chapters.length)
 })
-test('The black suit hangs highest, every step up to it is one he can climb, and garages hide him', () => {
-  const [crates, one, two, shed, doves] = suit.blocks
-  assert.ok(one.top - 0 < 2.45 + 1.2 && one.top - crates.top < 2.45 && shed.top - two.top < 2.45 && doves.top - shed.top < 2.45)
-  assert.ok(shed.top > 3.65 && doves.top > 3.65)
-  for (const [k, q] of Object.entries(suit.suits)) assert.equal(suit.topAt(q.u, q.v, q.y), q.y, k)
-  // The way over the gap between the garages.
-  assert.ok(two.u - two.w / 2 - (one.u + one.w / 2) < 2.2)
-  assert.ok(!suit.sees({ u: 0, v: -5.6 }, { u: -5, v: 6.5, y: 0 }) && suit.sees({ u: 0, v: -5.6 }, { u: -5, v: 2, y: 2.5 }))
-  assert.ok(suit.solidAt(-4.9, 2.2, 0.3, 0) && !suit.solidAt(-4.9, 2.2, 0.3, 2.5) && !suit.solidAt(suit.start.u, suit.start.v, 0.3, 0) && !suit.solidAt(suit.narek.u, suit.narek.v, 0.4, 0))
-})
-test('She only throws at whoever is after the washing, hits who stands still and misses who runs', () => {
-  const quiet = suit.climb(dice(3))
-  for (let i = 0; i < 1500; i++) assert.equal(quiet.step(0.03, { u: -8, v: -5, y: 0, vu: 0, vv: 0 }), null)
-  const still = suit.climb(dice(5))
-  for (let i = 0; i < 4000 && still.phase === 'climb'; i++) still.step(0.03, { u: -5, v: 2, y: 2.5, vu: 0, vv: 0 })
-  assert.equal(still.phase, 'caught')
-  const quick = suit.climb(dice(7))
-  let u = -7, way = 4
-  for (let i = 0; i < 1800; i++) {
-    if (i % 45 === 0) way = -way
-    u += way * 0.03
-    quick.step(0.03, { u, v: 2, y: 2.5, vu: way, vv: 0 })
+test('The crates are the only way up, and sheets and garages hide him', () => {
+  const [crates, right, left] = suit.blocks
+  assert.ok(crates.top < 2.4 && suit.roof - crates.top < 2.45 && suit.roof > 3.65)
+  // One jump over the gap between the garages.
+  const gap = right.u - right.w / 2 - (left.u + left.w / 2)
+  assert.ok(gap > 1 && gap < 2.2)
+  const her = suit.rail(), seen = (u, v, y = suit.roof) => suit.sees(her, { u, v, y })
+  // Behind every sheet there is a place out of her sight, and next to the line there is none.
+  for (const c of suit.covers) assert.ok(!seen(c.u + 0.6, (c.from + c.to) / 2), 'sheet at ' + c.u)
+  assert.ok(seen(-5, 5.8) && seen(0.3, 3.5) && seen(3, 1.8) && seen(5, -10, 0))
+  // The line runs over both roofs.
+  for (const u of [-7, -4, 1, 5]) {
+    const s = ((u - suit.line.from.u) / (suit.line.to.u - suit.line.from.u)) * suit.line.long, q = suit.onLine(s)
+    assert.equal(suit.topAt(q.u, q.v, suit.roof), suit.roof)
   }
-  assert.ok(quick.hits < 4, String(quick.hits))
-  const s = suit.climb(dice(2))
-  assert.equal(s.near({ u: 8.9, v: 4.7, y: 6.8 }), 'black')
+  assert.ok(!suit.solidAt(suit.start.u, suit.start.v, 0.3, 0) && suit.solidAt(-4.9, 4.6, 0.3, 0) && !suit.solidAt(-4.9, 4.6, 0.3, suit.roof))
+})
+test('She pulls the line in, notices whoever stands in the open, and throws', () => {
+  const hidden = { u: 5.1, v: 3.4, y: suit.roof, vu: 0, vv: 0 }
+  // Nobody in sight: nothing thrown, and after about a minute the suit is hers.
+  for (const [i, me] of [hidden, { u: 6, v: -7, y: 0, vu: 0, vv: 0 }].entries()) {
+    const s = suit.theft(dice(3 + i))
+    while (s.phase === 'steal' && s.time < 200) s.step(0.03, me)
+    assert.ok(s.phase === 'gone' && !s.ever && !s.hits && s.time > 45 && s.time < 100, `${s.phase} ${s.time}`)
+  }
+  // In the open: slippers first, then she calls for the pan, and only the pan ends it.
+  const s = suit.theft(dice(5)), what = []
+  for (let i = 0; i < 6000 && s.phase === 'steal'; i++) {
+    const e = s.step(0.03, { u: -4.5, v: 5.6, y: suit.roof, vu: 0, vv: 0 })
+    if (e) what.push(e.kind + (e.with ? ' ' + e.with : ''))
+  }
+  assert.equal(s.phase, 'out')
+  assert.ok(what.indexOf('seen') < what.indexOf('throw slipper') && what.indexOf('hit slipper') < what.indexOf('pan'))
+  assert.ok(what.indexOf('pan') < what.indexOf('throw pan') && what.at(-1) === 'hit pan')
+  for (let i = 0; i < 100; i++) s.step(0.03, { u: -4.5, v: 5.6, y: suit.roof, vu: 0, vv: 0 })
+  assert.equal(s.phase, 'caught')
+  // Who runs when she calls gets away from the pan.
+  let away = 0
+  for (let k = 1; k <= 12; k++) {
+    const q = suit.theft(dice(k * 31)), me = { u: -4.5, v: 5.6, y: suit.roof, vu: 0, vv: 0 }
+    for (let i = 0; i < 9000 && q.phase === 'steal'; i++) {
+      const pan = q.thrown.some((o) => o.kind === 'pan' && o.age < o.flight)
+      me.vu = pan ? -4 : 0
+      me.u = pan ? me.u - 0.12 : -4.5
+      const e = q.step(0.03, me)
+      if (e?.kind === 'miss' && !pan) continue
+      if (e?.kind === 'miss') { away++; break }
+    }
+  }
+  assert.ok(away >= 10, String(away))
+})
+test('With the suit in his hand she comes out, and the car is the way home', () => {
+  const s = suit.theft(dice(2)), at = s.at('black'), me = { ...at, y: suit.roof, vu: 0, vv: 0 }
+  assert.equal(s.near(me), 'black')
+  while (s.mode !== 'in') s.step(0.03, { u: 5.1, v: 3.4, y: suit.roof, vu: 0, vv: 0 })
   s.take('black')
-  assert.ok(s.home({ ...suit.narek, y: 0 }))
+  for (let i = 0; i < 60; i++) s.step(0.03, { u: 5, v: -8, y: 0, vu: 0, vv: 0 })
+  assert.equal(s.mode, 'angry')
+  assert.ok(!s.hanging('black') && !s.away({ u: 0, v: 0, y: 0 }) && s.away({ u: suit.car.u, v: suit.car.v + 2, y: 0 }))
+  s.hits = 0
   assert.equal(s.give(), 3)
+  const other = suit.theft(dice(4))
+  other.take('blue')
+  assert.equal(other.give(), 1)
   const o = { from: { u: 0, v: -5, y: 2 }, to: { u: 4, v: 3, y: 2.5 }, flight: 1.2, age: 1.2 }
   assert.ok(Math.abs(suit.flying(o).y - 2.6) < 1e-9 && suit.flying({ ...o, age: 0.5 }).y > 2.6)
 })
@@ -223,27 +258,25 @@ test('The wedding day speaks Russian and Armenian', () => {
 test('A roof of the wedding day holds him up, also while he walks on it', () => {
   const game = readFileSync('src/game.js', 'utf8')
   assert.match(game, /let support = .*day\.top\(p\.x, p\.z, p\.y\)/)
-  for (const b of suit.blocks.slice(0, 4)) for (const k of [-0.45, 0, 0.45]) {
+  for (const b of suit.blocks) for (const k of [-0.45, 0, 0.45]) {
     const u = b.u - Math.abs(k) * b.w, v = b.v + k * b.d
     assert.equal(suit.topAt(u, v, b.top), b.top)
-    assert.ok(!suit.solidAt(u, v, 0, b.top) || b.kind === 'shed')
+    assert.ok(!suit.solidAt(u, v, 0, b.top) || false)
   }
 })
 
-test('Every line of the suit has a voice, and Auntie says what fits', () => {
-  const said = ['roof', 'crates', 'tracksuit', ...Object.keys(suit.suits)].map((q) => 'narek-' + q)
-  for (const q of ['black', 'switch', 'suit', ...suit.kinds]) said.push(voice('aram-' + q), voice('aram-' + q, 1))
+test('Every recorded line of the suit is in the file, and Auntie says what fits', () => {
+  const said = Object.keys(suit.suits).map((q) => 'narek-' + q)
   assert.equal(scoldNames.length, suit.scolds.length)
   for (const name of [...said, ...scoldNames, 'auntie-eat']) assert.ok(parts[name], name)
   // No line reaches into the next one.
   const line = Object.values(parts).sort((a, b) => a[0] - b[0])
   line.forEach(([from, long], i) => assert.ok(long > 0.5 && (!line[i + 1] || from + long < line[i + 1][0])))
   assert.equal(suit.scolding([]), 0)
-  assert.equal(suit.scolding([0], { next: 'pan', y: 5 }), 5)
   assert.equal(suit.scolding([0], { carrying: 'black' }), 6)
   assert.equal(suit.scolding([0], { y: 5 }), 4)
   const told = []
-  for (let i = 0; i < 14; i++) told.push(suit.scolding(told, { y: 5, carrying: 'blue' }))
-  assert.equal(new Set(told.slice(0, 7)).size, 7)
-  assert.equal(new Set(told.slice(7)).size, 7)
+  for (let i = 0; i < 12; i++) told.push(suit.scolding(told, { y: 5, carrying: 'blue' }))
+  assert.equal(new Set(told.slice(0, 6)).size, 6)
+  assert.ok(!told.includes(5))
 })

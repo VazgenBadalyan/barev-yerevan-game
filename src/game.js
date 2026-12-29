@@ -3200,6 +3200,15 @@ export function game(world, home) {
       velocity.z += z
       viewKick = 0.6
     },
+    // Off his feet, with this push.
+    trip(x, z, y = 1) {
+      climber.stop?.()
+      velocity.set(0, 0, 0)
+      jumpV = air = 0
+      faller.trip({ x, y, z })
+      viewKick = 1
+    },
+    get down() { return faller.down },
     // The time of the day: asked, or set in minutes.
     daylight(minutes) {
       if (minutes === undefined) return daylight.minutes
@@ -4697,7 +4706,7 @@ export function game(world, home) {
   const pinShape = new T.OctahedronGeometry(0.157),
     pinColor = flat(0x50dcff)
   function showCars(place, garageOnly = false) {
-    const show = !garageOnly && !driving && !photo && !speaker && !panoramaTime && !inside(p)
+    const show = !garageOnly && !day.active && !driving && !photo && !speaker && !panoramaTime && !inside(p)
     const centre = inCentre(p.x, p.z)
     const lift = 2.33 + 0.12 * Math.sin(t * 3)
     let count = 0

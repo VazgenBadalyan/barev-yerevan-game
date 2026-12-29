@@ -6,7 +6,7 @@ export function captions(id, book) {
   if (!book.passed(id)) return 'Nobody took a picture. Suspicious.'
   return {
     narek: m.dents > 2 ? 'Narek on a tow truck. The dents are not in the contract.' : 'Narek on a tow truck, sleeping like a king.',
-    suit: { blue: 'He married in Uncle Vahan’s suit from 1978. The colour is called powder blue.', velvet: 'The velvet suit. Guests asked him where the waiters were.', black: 'The black suit. It cost Aram two slippers and a pan.' }[m.suit] ?? 'The suit, after a long night on a roof.',
+    suit: { blue: 'He married in Uncle Vahan’s suit from 1978. The colour is called powder blue.', velvet: 'The velvet suit. Guests asked him where the waiters were.', black: 'The black suit. Vartan is still looking for it.' }[m.suit] ?? 'The suit, after a long night on a roof.',
     ring: m.ring > 1 ? 'Best man number two, and the friends we accused first.' : 'Best man number two. He was very professional about it.',
     door: m.price ? `The door cost ֏${m.price.toLocaleString('en-US')} and one kochari. Gagik still talks about the gate.` : 'The door cost one kochari. Gagik still talks about the gate.',
     convoy: m.lost ? 'The convoy, or most of it. We found the salads later.' : 'All of us, and all six salads.',

@@ -4,7 +4,7 @@
 // Rules only, no browser code.
 export const chapters = [
   { id: 'narek', time: '10:00', title: 'Where is Narek?', hy: 'Ո՞ւր է Նարեկը', tease: 'The groom is missing. So is his car.' },
-  { id: 'suit', time: '11:30', title: 'The suit', hy: 'Կոստյումը', tease: 'He has a groom’s car, a hangover and no trousers to match.' },
+  { id: 'suit', time: '11:30', title: 'The suit', hy: 'Կոստյումը', tease: 'He lost it at nardi. You get it back. Quietly.' },
   { id: 'ring', time: '13:00', title: 'Who has the ring?', hy: 'Ո՞ւմ մոտ է մատանին', tease: 'Three witnesses. One of them has four legs.' },
   { id: 'door', time: '14:30', title: 'The door', hy: 'Դուռը', tease: 'Her brothers are waiting. They want money.' },
   { id: 'convoy', time: '16:00', title: 'The convoy', hy: 'Շարասյունը', tease: 'Four cars, one drum, no patience.' },

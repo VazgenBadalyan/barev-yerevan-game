@@ -433,3 +433,22 @@ body.weddingDay.dayCard #stick {
   font-size: 20px;
   touch-action: manipulation;
 }
+
+/* Seen, and out cold: the whole picture says so. */
+#weddingDay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.25s;
+  box-shadow: inset 0 0 130px 30px #e0281e;
+}
+#weddingDay.running.spotted::before {
+  opacity: 0.75;
+}
+#weddingDay.running.dark::before {
+  opacity: 1;
+  transition-duration: 1.4s;
+  background: #0a0508e0;
+  box-shadow: none;
+}
