@@ -114,6 +114,24 @@ test('When even the lighter city does not stand, the page stops instead of openi
   assert.equal(third.recovery, false)
 })
 
+test('Whoever comes back to the page that says there was trouble gets the lighter city again', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session()
+  start().opened()
+  start().opened()
+  assert.equal(start().interrupted, true)
+  // The phone closed that page in the background, without a goodbye.
+  const back = start()
+  assert.deepEqual([back.recovery, back.interrupted], [true, false])
+  // It still is too much, so the page stops again instead of trying over and over.
+  back.opened()
+  assert.equal(start().interrupted, true)
+  // The next time the city stands, and from then on nothing is in the way.
+  start().opened()
+  t.mock.timers.tick(firstMinute)
+  assert.deepEqual([start()].map((q) => [q.recovery, q.interrupted]), [[true, false]])
+})
+
 test('A phone that lost its graphics in the first minute reopens the lighter city', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const start = session(), one = start()

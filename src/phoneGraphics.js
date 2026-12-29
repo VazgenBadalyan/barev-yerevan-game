@@ -93,8 +93,10 @@ export function watchPhoneStart(browser, now = Date.now) {
       try { storage.removeItem(key) } catch {}
     }
     // A phone that only remembers last week's trouble begins like any other: when it
-    // closes this page in the background, it gets one more quiet try as well.
-    storage.setItem(key, interrupted || previous === 'loading' || fell ? 'recovery' : 'loading')
+    // closes this page in the background, it gets one more quiet try as well. The page
+    // that only says there was trouble opens no city. When the phone closes that one,
+    // nothing went wrong, and whoever comes back gets the lighter city.
+    storage.setItem(key, !interrupted && (previous === 'loading' || fell) ? 'recovery' : 'loading')
     browser.addEventListener('pagehide', clear, { once: true })
     // Retain the marker only for an explicit retry, never for Back or a
     // later visit in an otherwise healthy tab.

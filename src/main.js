@@ -1,3 +1,5 @@
+// First of all, because the city begins to draw while the files below are read.
+import './olderBrowsers.js'
 import { lower } from './norkPlan.js'
 import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
