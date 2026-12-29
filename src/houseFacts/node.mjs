@@ -89,8 +89,10 @@ export * as T from 'three'`,
   rmSync(dir, { recursive: true })
   if (facts) {
     const { finishBuildings } = await import('../../tools/finish-buildings.mjs')
-    const source = JSON.parse(readFileSync(root + 'tools/map-source/kentron.json', 'utf8'))
-    globalThis.fetch = async () => ({ json: async () => finishBuildings(source, facts) })
+    const { source, entrances } = await import('../../tools/map-snapshot.mjs')
+    const data = JSON.parse(readFileSync(source, 'utf8'))
+    const doors = JSON.parse(readFileSync(entrances, 'utf8'))
+    globalThis.fetch = async () => ({ json: async () => finishBuildings(data, facts, doors) })
   }
   // As in the game a moment after the start: all roofs are here, see loadRoofs.
   globalThis.location ??= { search: '', hash: '' }

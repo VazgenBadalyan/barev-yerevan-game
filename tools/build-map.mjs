@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { checkSurveys } from './check-surveys.mjs'
 import { finishBuildings } from './finish-buildings.mjs'
 
+import { wiredRoads } from './wired-roads.mjs'
 import { source, entrances } from './map-snapshot.mjs'
 export { source }
 export const target = new URL('../public/map/kentron.json', import.meta.url)
@@ -19,14 +20,16 @@ export function buildMap(raw = source, doors = entrances) {
   return stringify(map)
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--extension')) {
-    const folder = new URL('../work/kentron/expansion/', import.meta.url)
-    const raw = new URL('reconciled.json', folder)
-    const doors = new URL('entrances.json', folder)
-    // Validate the new streets and survey keys before replacing the snapshot.
-    const output = buildMap(raw, doors)
+  const extend = process.argv.includes('--extension')
+  const folder = new URL('../work/kentron/expansion/', import.meta.url)
+  const raw = extend ? new URL('reconciled.json', folder) : source
+  const doors = extend ? new URL('entrances.json', folder) : entrances
+  const output = buildMap(raw, doors)
+  const wires = wiredRoads(JSON.parse(output).roads)
+  if (extend) {
     copyFileSync(raw, source)
     copyFileSync(doors, entrances)
-    writeFileSync(target, output)
-  } else writeFileSync(target, buildMap())
+  }
+  writeFileSync(target, output)
+  writeFileSync(new URL('../src/streetFurnitureWires.json', import.meta.url), JSON.stringify(wires)+'\n')
 }
