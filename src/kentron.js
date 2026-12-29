@@ -1,3 +1,4 @@
+import { streetCuts } from './groundMesh.js'
 import { sight } from './sightIds.js'
 import { retireTiles } from './citySquares.js'
 import { onRegion, setCentreBuilder, setSurfaceBuilder, distantFiles } from './cityStream.js'
@@ -966,7 +967,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
             touchesNoragyugh(x + size / 2, z + size / 2, size / 2) ||
             touchesKond(x + size / 2, z + size / 2, size / 2)
           ? 48
-          : 1
+          : streetCuts(x, z, size, elevation)
   const geo = new T.PlaneGeometry(size, size, cuts, cuts)
   if (cuts > 1) {
     const pos = geo.attributes.position
