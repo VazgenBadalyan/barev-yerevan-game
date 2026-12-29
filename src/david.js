@@ -1,3 +1,4 @@
+import { winter } from './season.js'
 import { forecourt } from './cathedralPlan.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -261,7 +262,8 @@ export function stationFountain(build) {
     group.visible = coping.visible = d < 568
     prepare(d, t)
     pool.visible = d < 121
-    if (!pool.visible) return
+    water.visible = !winter.value
+    if (!pool.visible || winter.value) return
     clock.value = t
     for (let i = 0; i < drops.count; i++) {
       const u = (t * 1.133 + i * 0.618034) % 1

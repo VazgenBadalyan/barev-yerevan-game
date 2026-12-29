@@ -3517,7 +3517,7 @@ export function game(world, home) {
         ? Math.max(waterLevel(p), winter.value ? 0 : 1 - dist(p, cityPoint(8, -104)) / 54)
         : Math.max(
             0,
-            1 - Math.min(Math.hypot(p.x, p.z - 28), Math.hypot(p.x, p.z - 78), Math.abs(p.z + 14)) / 16,
+            winter.value ? 0 : 1 - Math.min(Math.hypot(p.x, p.z - 28), Math.hypot(p.x, p.z - 78), Math.abs(p.z + 14)) / 16,
           ),
       !air,
       shopping(),

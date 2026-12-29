@@ -1,3 +1,5 @@
+import { freezing } from './frozen.js'
+import { winter } from './season.js'
 import { cameraStall } from './cameraStall.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { quarter } from './marketDetails.js'
@@ -397,10 +399,12 @@ function lamp(x, z) {
   }
   endThing(x, z, 0.34, 0.34, 0, 4.72, 'lamp')
 }
+let still
 function fountain([x, z, r], jets) {
+  still ??= freezing(std(0x46858d))
   cyl(0xbb9d83, x, 0.185, z, r, 0.396)
   cyl(0xd8c0a3, x, 0.44, z, r + 0.059, 0.167)
-  cyl(0x46858d, x, 0.536, z, r - 0.193, 0.032)
+  cyl(still, x, 0.536, z, r - 0.193, 0.032)
   for (let j = 0; j < 48; j++) {
     const a = (TAU * j) / 48
     box(0xa88e75, x + r * Math.cos(a), 0.464, z + r * Math.sin(a), 0.244, 0.13, 0.044, null, 0, -a)
@@ -421,26 +425,17 @@ function spray(x, z, y, jets) {
     arcs[i % 2].push(new T.TubeGeometry(path, 14, i % 2 ? 0.039 : 0.019, 5, false))
   }
   for (const group of arcs) jets.push(mesh(mergeGeometries(group), stream, x, y, z, false))
+  // The drops are one mesh of their own, so that they go with the jets in winter.
+  const drops = []
+  const drop = (px, py, pz, sx, sy, sz) => drops.push(new T.SphereGeometry(0.5, 6, 5).scale(sx, sy, sz).translate(px, py, pz))
   for (let i = 0; i < 88; i++) {
     const a = i * 2.399,
       r = 0.1 + 0.52 * Math.abs(Math.sin(i * 0.81))
-    orb(
-      0xc0e0e0,
-      x + r * Math.cos(a),
-      0.69 + 1.76 * Math.abs(Math.sin(i * 4.14)),
-      z + r * Math.sin(a),
-      0.025,
-      0.048,
-      0.025,
-      null,
-      0,
-      0,
-      0,
-      false,
-    )
+    drop(r * Math.cos(a), 0.69 + 1.76 * Math.abs(Math.sin(i * 4.14)), r * Math.sin(a), 0.025, 0.048, 0.025)
   }
   for (let i = 0; i < 18; i++)
-    orb(0x93c4d0, x + Math.sin(i) * 0.171, 0.575, z + Math.cos(i) * 0.171, 0.146, 0.68 + rnd(0, 0.899), 0.151)
+    drop(Math.sin(i) * 0.171, 0.575, Math.cos(i) * 0.171, 0.146, 0.68 + rnd(0, 0.899), 0.151)
+  jets.push(mesh(mergeGeometries(drops), flat(0xb4dae0), x, 0, z, false))
 }
 export function fair(build) {
   const m = materials(),
@@ -476,6 +471,9 @@ export function fair(build) {
     pavilions.visible = Math.abs(x) < 302 && z > -275 && z < 617
     for (const r of groups) r.group.visible = Math.abs(x) < 74 && Math.abs(z - r.z) < 91
     if (pavilions.visible)
-      for (const [i, jet] of jets.entries()) jet.scale.y = 0.95 + 0.161 * Math.sin(t * 3 + i * 0.57)
+      for (const [i, jet] of jets.entries()) {
+        jet.visible = !winter.value
+        jet.scale.y = 0.95 + 0.161 * Math.sin(t * 3 + i * 0.57)
+      }
   }
 }

@@ -18,6 +18,10 @@ export function treesNear(tiles, p) {
   return out
 }
 
+// The fountains are off in winter. The drinking springs run all year.
+export const watersNear = (p, cold = winter.value) =>
+  waters.filter((q) => !(cold && q.kind === 'fountain') && Math.abs(q.x - p.x) < 95 && Math.abs(q.z - p.z) < 95 && Math.abs((q.y ?? p.y) - p.y) < 40)
+
 // How green it is around the player, from 0 to 1, and where the green lies. Only the
 // parks and gardens of the map count; a row of trees along a street does not.
 export function greenery(net, p, reach = 48, step = 12) {
@@ -63,7 +67,7 @@ export function cityEars(cars, play = cityAround) {
       } else {
         view.trees = treesNear(canopy.tiles, p)
         view.green = greenery(streets, p)
-        view.waters = waters.filter((q) => Math.abs(q.x - p.x) < 95 && Math.abs(q.z - p.z) < 95 && Math.abs((q.y ?? p.y) - p.y) < 40)
+        view.waters = watersNear(p)
       }
       view.hour = daylight.minutes / 60
       view.winter = !!winter.value

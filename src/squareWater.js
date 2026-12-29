@@ -1,3 +1,4 @@
+import { driftGLSL } from './frozen.js'
 import { winter } from './season.js'
 import { mirrorReach } from './mirrorReach.js'
 import { phoneMirror, reflectedScenery } from './phoneScenery.js'
@@ -43,14 +44,14 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
           'vUv = textureMatrix',
           'surface=position.xy; eye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz; vUv = textureMatrix',
         ),
-      fragmentShader: `
+      fragmentShader: `${driftGLSL}
         uniform sampler2D tDiffuse;
         uniform vec2 rippleScale;
         varying vec4 vUv;
         varying vec3 eye;
         varying vec2 surface;
         uniform float dusk,beat;
-        uniform float time,mirrored;
+        uniform float time,mirrored,frost;
         uniform vec3 haze;
         void main(){
           vec2 p=surface;
@@ -91,11 +92,19 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
           float glints=.04+.66*exp(-abs(q.y-10.)*.28)+.4*exp(-abs(q.y)*.28);
           tint=mix(tint,vec3(.009,.034,.077)+pow(lights,vec3(3.))*glints*bands*(.37+.55*beat),dusk);
           gl_FragColor=vec4(mix(tint,sky,.19+.5*pow(facing,3.))+${lake ? '.10' : '.35'}*shimmer,1.);
+          // A pond of a park is ice in winter, with snow blown over it.
+          if(frost>0.){
+            float snow=drifts(p);
+            vec3 still=mix(tint,mix(haze,texture2D(tDiffuse,uv).rgb,mirrored),.5);
+            vec3 ice=mix(mix(vec3(.17,.25,.32),still,.35),vec3(.60,.69,.80),snow)*mix(1.,.20,dusk);
+            gl_FragColor.rgb=mix(gl_FragColor.rgb,ice,frost);
+          }
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     },
   })
+  water.material.uniforms.frost = winter
   water.material.uniforms.rippleScale = { value: region.scale }
   water.material.uniforms.time = time
   water.material.uniforms.dusk = evening

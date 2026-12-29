@@ -1,3 +1,4 @@
+import { inSummer } from './season.js'
 import * as T from 'three'
 import { scene } from './engine.js'
 import { evening } from './squareShow.js'
@@ -60,5 +61,5 @@ export function spray(clock, emit, surface = -5.54) {
   o.onBeforeRender = (renderer) => {
     m.uniforms.res.value = renderer.domElement.height
   }
-  scene.add(o)
+  scene.add(inSummer(o))
 }

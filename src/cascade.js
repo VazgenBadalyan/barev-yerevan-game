@@ -1,3 +1,5 @@
+import { driftGLSL, iceGLSL } from './frozen.js'
+import { inSummer, winter } from './season.js'
 import { buildMonumentWalk } from './upperCascade.js'
 import { travertine, divers, sunWall, monument } from './cascadeArt.js'
 import * as T from 'three'
@@ -95,17 +97,21 @@ export function fountains(start = 0) {
     fragmentShader: `varying float a; varying float tint; void main(){gl_FragColor=vec4(mix(vec3(.14,.43,.53),vec3(1.),tint),a*(1.-smoothstep(.12,.5,length(gl_PointCoord-.5))));}`,
   })
   const spray = new T.Points(geo, water)
-  scene.add(spray)
+  scene.add(inSummer(spray))
   mat.water.onBeforeCompile = (shader) => {
     shader.uniforms.time = time
+    shader.uniforms.winter = winter
     shader.fragmentShader =
-      'uniform float time;\n' +
+      'uniform float time, winter;\n' + driftGLSL +
       shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>' + iceGLSL,
+      ).replace(
         '#include <normal_fragment_maps>',
         `
   #include <normal_fragment_maps>
   vec3 wp=(vec4(-vViewPosition,1.)*viewMatrix).xyz+cameraPosition;
-  normal+=.095*sin(wp.zxx*17.+time*2.7)+.07*cos(wp.xxx*25.-time*3.);
+  normal+=(1.-winter)*(.095*sin(wp.zxx*17.+time*2.7)+.07*cos(wp.xxx*25.-time*3.));
   normal=normalize(normal);`,
       )
   }

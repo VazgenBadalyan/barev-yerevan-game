@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { birdsong, busy, chirps, loud, passing, place, roar } from '../src/citySoundPlan.js'
-import { greenery, treesNear } from '../src/cityEars.js'
+import { greenery, treesNear, watersNear } from '../src/cityEars.js'
 import { citySound } from '../src/citySound.js'
 import { waters } from '../src/waterPlaces.js'
 
@@ -37,6 +37,12 @@ test('trees and water are looked up around the player', () => {
   assert.equal(treesNear(tiles, { x: -5985, z: 2770 }).length, 1)
   assert.equal(treesNear(null, { x: 0, z: 0 }).length, 0)
   assert.ok(waters.length > 30 && waters.every((q) => Number.isFinite(q.x + q.z)))
+})
+test('the fountains are silent in winter, the drinking springs are not', () => {
+  const jet = waters.find((q) => q.kind === 'fountain'), tap = waters.find((q) => q.kind === 'spring' && q.x < 0)
+  assert.ok(watersNear(jet, 0).includes(jet))
+  assert.ok(!watersNear(jet, 1).some((q) => q.kind === 'fountain'))
+  assert.ok(watersNear({ y: 0, ...tap }, 1).includes(tap))
 })
 test('a recording is downloaded only when it is about to be heard', async () => {
   const param = () => ({ value: 0, setTargetAtTime() {}, cancelScheduledValues() {} })

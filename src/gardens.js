@@ -1,3 +1,5 @@
+import { freezing } from './frozen.js'
+import { winter } from './season.js'
 import { venueBeat } from './sound.js'
 import { chamber, hallJet, jets as musicJets, chimes } from './isahakyanPlan.js'
 import { circularPark } from './circularPark.js'
@@ -302,7 +304,7 @@ function spray(x, y, z, specs) {
 }
 function english() {
   cyl(0x837669, 0, 0.23, 0, 8.47, 0.61)
-  cyl(0x6e9867, 0, 0.57, 0, 8.08, 0.067)
+  cyl(freezing(std(0x6e9867)), 0, 0.57, 0, 8.08, 0.067)
   for (let j = 0; j < 114; j++) {
     const a = arc(j, 114)
     box(
@@ -357,7 +359,7 @@ function anniversary() {
     cyl(0xcabfae, u, 0.54, 0, 0.81, 0.42)
   }
   cyl(0xd6c9be, -102.5, 0.19, 0, 11.1, 0.44)
-  cyl(0x467d89, -102.5, 0.438, 0, 10.79, 0.065)
+  cyl(freezing(std(0x467d89)), -102.5, 0.438, 0, 10.79, 0.065)
   for (let i = 0; i < 13; i++)
     for (const k of [-1, 1]) {
       const u = -102 + i * 16.31
@@ -470,7 +472,7 @@ export function gardens(build) {
     water.visible = toPond < 120
     for (const item of items) item.visible = distance(p, item.position) < 345
     for (const { tick, points } of jets) {
-      points.visible = distance(p, points.position) < 162
+      points.visible = !winter.value && distance(p, points.position) < 162
       if (points.visible) tick(t)
     }
   }

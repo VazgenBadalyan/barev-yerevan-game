@@ -37,6 +37,14 @@ function atBase(p) {
   return (p.x - centre.x) ** 2 + (p.z - centre.z) ** 2 < (skirt + 3) ** 2
 }
 
+// The fountains of the city are switched off for the winter. For jets that are always on.
+export function inSummer(o) {
+  const show = () => { o.visible = !winter.value }
+  onSeason(show)
+  show()
+  return o
+}
+
 export function updateSeason(p) {
   if (winter.value && !treeActive.value && !atBase(p)) treeActive.value = 1
 }

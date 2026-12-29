@@ -1,3 +1,4 @@
+import { winter } from './season.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { box, cyl, orb, mesh, std, scene } from './engine.js'
@@ -445,6 +446,6 @@ export function ringMonuments(build, stone, sights) {
     time.value = t
     const distance = Math.hypot(p.x - centre.x, p.z - centre.z)
     water.visible = distance < 86
-    drops.visible = distance < 64
+    drops.visible = distance < 64 && !winter.value
   }
 }
