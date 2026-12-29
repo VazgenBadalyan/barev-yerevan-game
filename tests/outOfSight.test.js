@@ -213,3 +213,25 @@ test('nothing is asked before the program of the boxes is ready, or a house in s
   for (let i = 0; i < 3 * rest; i++) picture()
   assert.ok(gl.asked > 0)
 })
+
+test('Offscreen passes with the city camera never retain streets that are streamed out', () => {
+  const { scene, person, unseen, picture } = street()
+  const target = {}
+  for (let i = 0; i < 32; i++) {
+    const tile = person(45 + i)
+    assert.deepEqual(picture({ target }), [tile])
+    scene.remove(tile)
+  }
+  assert.equal(unseen.things.size, 0)
+  const next = person(55)
+  assert.deepEqual(picture(), [next])
+  assert.ok(unseen.things.has(next))
+})
+
+test('Query boxes release their mesh when the picture ends', () => {
+  const { person, picture, unseen } = street()
+  person(60)
+  for (let i = 0; i < rest + 4; i++) picture()
+  assert.ok(unseen.pool.length)
+  assert.ok(unseen.pool.every(box => !box.it))
+})

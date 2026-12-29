@@ -73,6 +73,7 @@ export class OutOfSight {
     this.scene = scene
     this.camera = camera
     this.picture = 0
+    this.collecting = false
     this.turn = 0
     this.things = new Map()
     this.free = [] // questions that can be used again
@@ -113,7 +114,9 @@ export class OutOfSight {
     const own = mesh.onBeforeRender
     mesh.onBeforeRender = (renderer, scene, camera, ...rest) => {
       own.call(mesh, renderer, scene, camera, ...rest)
-      if (scene !== this.scene || camera !== this.camera) return
+      // A render target can use the city camera for every frame. Its
+      // passes never advance the query clock or retire the previous set.
+      if (!this.collecting || scene !== this.scene || camera !== this.camera) return
       let it = this.things.get(mesh)
       if (!it) {
         this.things.set(mesh, (it = new Thing(mesh, this.turn++)))
@@ -132,6 +135,7 @@ export class OutOfSight {
     if (!this.gl) renderer.domElement.addEventListener('webglcontextrestored', () => this.forget())
     this.gl = gl
     if (!this.prepared(renderer)) return
+    this.collecting = true
     const now = ++this.picture, e = camera.matrixWorld.elements
     const step = Math.hypot(this.eye.x - e[12], this.eye.y - e[13], this.eye.z - e[14])
     this.eye.set(e[12], e[13], e[14])
@@ -185,6 +189,15 @@ export class OutOfSight {
     return Math.sqrt(sum)
   }
   end() {
+    this.collecting = false
+    // Pooled boxes outlive individual streets. The active queries already
+    // live on Thing and need no reference from an idle box.
+    if (this.boxes.visible) {
+      for (const box of this.pool) {
+        if (!box.visible) break
+        box.it = null
+      }
+    }
     this.boxes.visible = false
   }
   box() {
