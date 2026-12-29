@@ -5,7 +5,7 @@ import { landFrame } from './openLandMap.js'
 export const groundFrame = {
   x:landFrame.x, z:landFrame.z, w:landFrame.width*landFrame.spacing, d:landFrame.height*landFrame.spacing,
 }
-export const groundColumns = 25, groundRows = 13, overviewLevel = 3
+export const groundColumns = 28, groundRows = 17, overviewLevel = 3
 
 export function groundLayout(small) {
   const metres = small ? 9.26 : 4.63

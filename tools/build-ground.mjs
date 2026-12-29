@@ -1,10 +1,11 @@
+import { landRows } from './landRows.mjs'
 // Draw the three channels of the far-ground shader together. Export a small
 // overview and lossless pieces. No street or parcel objects cross with them.
 import sharp from 'sharp'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { landMap, landFrame, reduction, overviewWidth, overviewHeight, halo } from '../src/openLandMap.js'
+import { landMap, landFrame, reduction, overviewWidth, overviewHeight, sheetWidth, sheetHeight, halo } from '../src/openLandMap.js'
 import { size } from '../src/streets.js'
 import { groundColumns, groundRows, groundLayout, groundFrame as plot } from '../src/groundPages.js'
 
@@ -61,7 +62,11 @@ export function landPages({index,files},pixels) {
 }
 
 export async function buildGround(dir, net, city) {
-  writeFileSync(resolve(dir,'land.bin'),gzipSync(landPages(city,landMap(net.blocks)),{level:9}))
+  const rows=landRows(landPages(city,landMap(net.blocks)),overviewWidth,overviewHeight)
+  const bytes=rows.length+sheetWidth*sheetHeight*3
+  if (bytes>=1024*1024) throw Error('Land survey exceeds 1 MiB with the moving texture')
+  console.log('Land survey and texture',bytes,'bytes')
+  writeFileSync(resolve(dir,'land.bin'),gzipSync(rows,{level:9}))
   const xy=(p, dx=0, dz=0) => (p.x+dx).toFixed(2)+' '+(p.z+dz).toFixed(2)
   const shape=(pts, dx, dz) => 'M'+pts.map(p=>xy(p,dx,dz)).join('L')+'Z'
   const waters = new Set()

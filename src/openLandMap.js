@@ -1,9 +1,10 @@
+import {copyLandRows} from './landRows.js'
 // What the land between the houses is used for, one small picture for the whole
 // city: red gardens of family houses, green yards of the blocks of flats and public
 // houses, blue works, garages and halls. 0 where nobody lives. Worked out from the
 // outlines of the houses once at the start. Near tiles, the far ground and the plans
 // for trees and plots all read it, so the land has the same use from any distance.
-export const landFrame = { x: -20004, z: -3890, width: 1860, height: 1074, spacing: 12 }
+export const landFrame = { x: -20004, z: -3890, width: 2052, height: 1446, spacing: 12 }
 
 const labour = new Set(['garage', 'garages', 'industrial', 'service', 'hangar', 'warehouse', 'substation', 'transportation', 'train_station', 'commercial'])
 const family = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'outbuilding'])
@@ -95,7 +96,6 @@ export const overviewHeight = landFrame.height / reduction
 export const sheetWidth = 256, sheetHeight = sheetWidth + localSide
 
 export function landWindow(overview, files, active, side, spawn) {
-  if (overview.length !== overviewWidth * overviewHeight * 3) throw Error('Invalid land overview')
   const {x,z,spacing}=landFrame
   const left=Math.floor((spawn.x-x)/spacing)-localSide/2
   const top=Math.floor((spawn.z-z)/spacing)-localSide/2
@@ -103,10 +103,7 @@ export function landWindow(overview, files, active, side, spawn) {
   const origin=(offset,size)=>Math.max(0,Math.min(size-sheetWidth,
     Math.floor((offset+localSide/2)/reduction)-sheetWidth/2))
   const farLeft=origin(left,overviewWidth), farTop=origin(top,overviewHeight)
-  for(let v=0;v<sheetWidth;v++) {
-    const start=((v+farTop)*overviewWidth+farLeft)*3
-    pixels.set(overview.subarray(start,start+sheetWidth*3),(v+localSide)*sheetWidth*3)
-  }
+  copyLandRows(overview,overviewWidth,overviewHeight,farLeft,farTop,pixels,localSide*sheetWidth*3,sheetWidth)
   const n=side/spacing+2*halo
   for (const id of active) {
     const encoded=files.get(id)?.land

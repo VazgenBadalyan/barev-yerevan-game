@@ -1,3 +1,5 @@
+import {landRows} from '../tools/landRows.mjs'
+import {copyLandRows} from '../src/landRows.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {landFrame,landWindow,landUse,localSide,reduction,overviewWidth,overviewHeight,sheetWidth,sheetHeight} from '../src/openLandMap.js'
@@ -9,14 +11,15 @@ const full = Uint8Array.from({length:landFrame.width*landFrame.height*3},(_,i)=>
 for(const side of [288,576]) test('Land survey matches the complete map across the old eastern edge at '+side+' m',()=>{
   const squares={}, files=new Map(), index={side,squares}
   for(let i=Math.floor(-14300/side);i<=9;i++)for(let j=-6;j<=14;j++) squares[i+'_'+j]={}
-  const overview=landPages({index,files},full)
+  const raw=landPages({index,files},full)
+  const overview=landRows(raw,overviewWidth,overviewHeight)
   const reference={cues:{land:full}}
   const read=spawn=>{
     const active=areaAt(index,spawn.x,spawn.z)
     const pages=new Map(active.map(id=>[id,files.get(id)]))
     const land=landWindow(overview,pages,active,side,spawn)
     assert.equal(land.pixels.length,3*sheetWidth*sheetHeight)
-    assert.ok(land.pixels.length+overview.length<1024*1024)
+    assert.equal(land.pixels.length,344064)
     for(let u=-645;u<=645;u+=15)for(let v=-645;v<=645;v+=15) {
       if(u*u+v*v>645**2)continue
       const x=spawn.x+u,z=spawn.z+v
@@ -31,7 +34,7 @@ for(const side of [288,576]) test('Land survey matches the complete map across t
       if(x<landFrame.x||z<landFrame.z||x+60>landFrame.x+step*overviewWidth||z+60>landFrame.z+step*overviewHeight)continue
       const u=Math.floor((x-landFrame.x)/step),v=Math.floor((z-landFrame.z)/step)
       const at=3*((v-land.farTop+localSide)*sheetWidth+(u-land.farLeft))
-      assert.deepEqual(land.pixels.subarray(at,at+3),overview.subarray(3*(v*overviewWidth+u),3*(v*overviewWidth+u)+3))
+      assert.deepEqual(land.pixels.subarray(at,at+3),raw.subarray(3*(v*overviewWidth+u),3*(v*overviewWidth+u)+3))
     }
     const id=active.find(key=>pages.get(key)?.land)
     assert.ok(id)
@@ -46,4 +49,28 @@ for(const side of [288,576]) test('Land survey matches the complete map across t
   read({x:-.01,z:575.97})
   assert.deepEqual(read(start),before)
   assert.throws(()=>landWindow(overview.subarray(1),files,[],side,start),/Invalid land overview/)
+})
+
+test('Empty strips are omitted without changing any colour or crossing a row',()=>{
+  const w=79, h=52
+  const src=new Uint8Array(w*h*3)
+  for(let i=0;i<w*h;i++){
+    if (i%17===2 || i%17===4 || (i%w<7 && i>7*w) || i%w>72) src[i*3+i%3]=i%237+1
+  }
+  const data=landRows(src,w,h)
+  assert.ok(data.length<src.length)
+  for (const [left,top,side] of [[0,0,52],[27,0,52],[0,8,31],[23,19,24],[77,50,2]]) {
+    const pixels=new Uint8Array(side*side*3)
+    copyLandRows(data,w,h,left,top,pixels,0,side)
+    for(let i=0;i<side;i++){
+      const j=((top+i)*w+left)*3
+      assert.deepEqual(pixels.subarray(3*i*side,3*(i+1)*side),src.subarray(j,j+3*side))
+    }
+  }
+  const bad=data.slice()
+  const v=new DataView(bad.buffer)
+  v.setUint16(v.getUint32(4,true)+2,65535,true)
+  assert.throws(()=>copyLandRows(bad,w,h,0,0,new Uint8Array(3),0,1),/Invalid land run/)
+  const empty=landRows(new Uint8Array(overviewWidth*overviewHeight*3),overviewWidth,overviewHeight)
+  assert.ok(sheetWidth*sheetHeight*3+empty.length<1024*1024)
 })
