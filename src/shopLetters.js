@@ -1,4 +1,4 @@
-// All words that hang in the streets, white on black in one picture with a
+// The words hanging on a street tile, white on black in one picture with a
 // single channel: names of shops, plain words, names of streets. The colour, the
 // board and the light come from the material, so a name is painted only once.
 import * as T from 'three'
@@ -37,11 +37,13 @@ export function pack(widths, across = sheetWidth) {
 }
 
 // words: [text, font]. measure(font, text) gives the width in pixels.
-export function plan(words, measure) {
+export function plan(words, measure, local = false) {
   const list = [...new Map(words.map((q) => [key(...q), q])).values()]
   // Keep the normal gutters when they fit. Reclaim blank pixels around
   // long signs before adding another texture or shrinking the type.
-  let pad = 6
+  // Retain the two-pixel gutter of the full city when cutting a local
+  // page. Sign geometry uses the measured extent including this gutter.
+  let pad = local ? 2 : 6
   const widths = list.map(([text, font]) => Math.min(sheetWidth, Math.ceil(measure(font, text)) + 2 * pad))
   let { places, rows } = pack(widths)
   while (rows * row > sheetWidth && pad > 2) {
@@ -71,46 +73,52 @@ export function plan(words, measure) {
     places = compact.places
     rows = compact.rows
   }
+  // A tile usually needs one or two short rows. Trim the unused right
+  // side without changing a single letter or its original aspect ratio.
+  const used = places.reduce((n, [x], i) => Math.max(n, x + widths[i]), 1)
+  const width = local ? Math.min(sheetWidth, Math.ceil(used / 12) * 12) : sheetWidth
   const height = Math.max(1, rows) * row, spots = new Map()
   list.forEach((q, i) => {
     const [x, k] = places[i]
     spots.set(key(...q), {
-      left: x / sheetWidth,
-      right: (x + widths[i]) / sheetWidth,
+      left: x / width,
+      right: (x + widths[i]) / width,
       top: 1 - (k * row) / height,
       bottom: 1 - ((k + 1) * row) / height,
       // How long the word is when its row is one metre high.
       long: natural[i] / row,
-      padU: pad / sheetWidth,
+      padU: pad / width,
       padLength: pad / row,
     })
   })
-  return { list, places, widths, height, pad, spots, find: (text, font = 0) => spots.get(key(text, font)) }
+  return { list, places, widths, width, height, pad, spots, find: (text, font = 0) => spots.get(key(text, font)) }
 }
 const css = ([weight, family, k]) => `${weight} ${size * k}px ${family}`
 
 // paint comes from engine.js, which needs a browser.
-export function letterSheet(words, paint) {
+export function streetLetters(paint) {
   const ruler = document.createElement('canvas').getContext('2d')
   const measure = (font, text) => {
     ruler.font = css(fonts[font])
     return ruler.measureText(text).width
   }
-  const sheet = plan(words, measure)
-  const picture = paint(sheetWidth, sheet.height, (c) => {
-    c.fillStyle = '#000'
-    c.fillRect(0, 0, sheetWidth, sheet.height)
-    c.fillStyle = '#fff'
-    c.textBaseline = 'alphabetic'
-    sheet.list.forEach(([text, font], i) => {
-      const [x, k] = sheet.places[i]
-      c.font = css(fonts[font])
-      c.fillText(text, x + sheet.pad, (k + 0.5) * row + size * 0.36, sheet.widths[i] - 2 * sheet.pad)
+  return words => {
+    const sheet = plan(words, measure, true)
+    const picture = paint(sheet.width, sheet.height, (c) => {
+      c.fillStyle = '#000'
+      c.fillRect(0, 0, sheet.width, sheet.height)
+      c.fillStyle = '#fff'
+      c.textBaseline = 'alphabetic'
+      sheet.list.forEach(([text, font], i) => {
+        const [x, k] = sheet.places[i]
+        c.font = css(fonts[font])
+        c.fillText(text, x + sheet.pad, (k + 0.5) * row + size * 0.36, sheet.widths[i] - 2 * sheet.pad)
+      })
     })
-  })
-  picture.format = T.RedFormat
-  picture.internalFormat = 'R8'
-  picture.colorSpace = T.NoColorSpace
-  picture.name = 'letters of the city'
-  return { picture, find: sheet.find }
+    picture.format = T.RedFormat
+    picture.internalFormat = 'R8'
+    picture.colorSpace = T.NoColorSpace
+    picture.name = 'letters of the city'
+    return { picture, find: sheet.find }
+  }
 }

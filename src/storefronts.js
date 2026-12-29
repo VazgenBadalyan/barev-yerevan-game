@@ -4,7 +4,7 @@ export { placeShops, visitedPlaces }
 import { elevation } from './elevation.js'
 import { paint } from './engine.js'
 import * as city from './streets.js'
-import { letterSheet } from './shopLetters.js'
+import { streetLetters } from './shopLetters.js'
 import { shopMaterial, shopShadow } from './shopMaterial.js'
 import { ShopSheet } from './shopSheet.js'
 import { drawSpecial } from './shopSpecial.js'
@@ -15,7 +15,7 @@ import { bring, take } from './breaking.js'
 
 const { size } = city
 
-// One picture of letters for the city and one mesh per street tile: fronts of
+// One local picture of letters and one mesh per active street tile: fronts of
 // shops, tables outside and the signs with the names of the streets.
 export function shopBatches() {
   const net = city.streets
@@ -27,25 +27,18 @@ export function shopBatches() {
     standTerraces(net, terraces)
   }
   plan()
-  const letters = letterSheet(net.cues?.letters ?? shops.flatMap(q => lettersOf(design(q))).concat(plateWords(names)), paint)
-  const material = shopMaterial(letters.picture),
-    shadow = shopShadow(letters.picture)
+  const lettersFor = streetLetters(paint)
   const tiles = new Map()
-  const put = (x, z, draw) => {
+  function tile({x, z}) {
     const key = Math.floor(x / size) * 2000 + Math.floor(z / size)
-    if (!tiles.has(key)) tiles.set(key, [])
-    tiles.get(key).push(draw)
+    if (!tiles.has(key)) tiles.set(key, {fronts: [], tables: [], signs: []})
+    return tiles.get(key)
   }
   const fill = () => {
     tiles.clear()
-    for (const q of shops) put(q.x, q.z, (sheet) => (q.special ? drawSpecial(sheet.on(q), q, letters.find) : drawFront(sheet.on(q), q, letters.find)))
-    for (const t of terraces) put(t.shop.x, t.shop.z, (sheet) => drawTerrace(sheet.on(t.shop, t.base), t))
-    // The signs with the names of streets can be knocked over, so each says which corners it has.
-    for (const s of names) put(s.x, s.z, (sheet, loose) => {
-      const from = sheet.position.length / 3
-      drawStreetName((site) => sheet.on(site, elevationOf(s)), s, letters.find)
-      loose.push([s, from, sheet.position.length / 3 - from])
-    })
+    for (const q of shops) tile(q).fronts.push(q)
+    for (const t of terraces) tile(t.shop).tables.push(t)
+    for (const s of names) tile(s).signs.push(s)
   }
   if (net.detail) onRegion(current => {
     if (shops !== current.detail.fronts) plan()
@@ -55,13 +48,30 @@ export function shopBatches() {
   const batch = (i, j, group) => {
     const list = tiles.get(i * 2000 + j)
     if (!list) return
-    const sheet = new ShopSheet(),
-      loose = []
-    for (const draw of list) draw(sheet, loose)
-    const mesh = sheet.mesh(material, shadow)
-    if (mesh) group.add(mesh)
-    if (!loose.length) return
+    const {fronts, tables, signs} = list
+    const words = fronts.flatMap(q => lettersOf(design(q))).concat(plateWords(signs))
+    const {picture, find} = lettersFor(words)
+    const sheet = new ShopSheet(), loose = []
+    for (const q of fronts) {
+      if (q.special) drawSpecial(sheet.on(q), q, find)
+      else drawFront(sheet.on(q), q, find)
+    }
+    for (const t of tables) drawTerrace(sheet.on(t.shop, t.base), t)
+    for (const s of signs) {
+      const from = sheet.position.length / 3
+      drawStreetName(site => sheet.on(site, elevationOf(s)), s, find)
+      loose.push([s, from, sheet.position.length / 3 - from])
+    }
+    if (!sheet.index.length) return picture.dispose()
+    const mesh = sheet.mesh(shopMaterial(picture), shopShadow(picture))
+    group.add(mesh)
     const skin = mesh.geometry
+    skin.addEventListener('dispose', () => {
+      picture.dispose()
+      mesh.material.dispose()
+      mesh.customDepthMaterial.dispose()
+    })
+    if (!loose.length) return
     bring(skin, loose.map(([s, from, count]) => fallingSign(s, elevationOf(s), { skin, from, count })))
     skin.addEventListener('dispose', () => take(skin))
   }

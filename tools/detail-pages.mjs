@@ -4,8 +4,7 @@ import { workSites } from '../src/missingHouses.js'
 import { readdirSync } from 'node:fs'
 import { accept, reset, survey } from '../src/living/plan.js'
 import { placeShops, visitedPlaces } from '../src/shopSites.js'
-import { design, lettersOf } from '../src/shopFronts.js'
-import { planStreetNames, plateWords } from '../src/streetNames.js'
+import { planStreetNames } from '../src/streetNames.js'
 import { planTerraces } from '../src/shopTerraces.js'
 import { frame } from '../src/sites.js'
 import { size } from '../src/streets.js'
@@ -42,8 +41,6 @@ export async function streetPages(net) {
   const fronts = placeShops(net)
   const terraces = planTerraces(net, fronts, visitedPlaces())
   const plates = planStreetNames(net)
-  const words = fronts.flatMap(q => lettersOf(design(q))).concat(plateWords(plates))
-  const letters = [...new Map(words.map(word=>[JSON.stringify(word),word])).values()]
   reset()
   // A crane's sweep depends on neighbouring buildings. Settle it using
   // the full survey, then keep each site and its fences in the same page.
@@ -52,5 +49,5 @@ export async function streetPages(net) {
     const xs = points.map(p=>p.x), zs = points.map(p=>p.z)
     return { row, box:[Math.min(...xs)-40,Math.min(...zs)-40,Math.max(...xs)+40,Math.max(...zs)+40] }
   })
-  return { living, works, fronts, terraces, plates, letters, parking }
+  return { living, works, fronts, terraces, plates, parking }
 }

@@ -22,8 +22,8 @@ const temp = resolve('work','prepare-squares-'+process.pid)
 const source=sourceCity()
 const net=makeNetwork(source.data)
 const {rails,lines,assembly,approaches,walks,passages,labels,yards}=cityCues(net)
-const {letters,parking,...details}=await streetPages(net)
-const cues={walks,passages,labels,yards,letters,parking}
+const {parking,...details}=await streetPages(net)
+const cues={walks,passages,labels,yards,parking}
 const city=splitCity(source,side,details)
 city.index.starts=startPlaces()
 // Keep the downtown landmarks out of the Arabkir startup. Store the original
