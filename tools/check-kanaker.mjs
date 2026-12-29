@@ -1,4 +1,4 @@
-// Run after npm run map:ajapnyak. Compare the source outlines, safe approaches
+// Run after npm run map:malatia. Compare the source outlines, safe approaches
 // and both driving and walking routes from the existing city and back.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -15,7 +15,7 @@ const labels = new Set(data.streetBook.map(r=>JSON.stringify(r)))
 assert.equal(labels.size,data.streetBook.length,'Duplicate bilingual street records')
 assert.deepEqual(data.streetBook.slice(0,base.streetBook.length),base.streetBook)
 const district = process.argv[2] ?? 'Kanaker-Zeytun'
-assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan','Ajapnyak'].includes(district))
+assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan','Ajapnyak','Malatia-Sebastia'].includes(district))
 const source = read('work/kentron/city/index.json')
 assert.equal(data.timestamp, source.timestamp)
 const eligible = new Set()
@@ -62,6 +62,10 @@ const landmarks = new Map(district==='Nor Nork' ? [
   [409135729,'Tumo Center for Creative Technologies'],[49835033,'"Armenia" Medical Centre'],
   [119509607,'Garage Masters’ Mall'],[425327581,'Latitude Art Space'],
   [82692877,'Plekhanov Russian University of Economics'],
+] : district==='Malatia-Sebastia' ? [
+  [26374409,'Yerevan Zvartnots International Airport'],[46771135,'Farm Market "Malatia"'],
+  [406847498,'Malatia Mall'],[391003502,'Neptun Sport Complex'],
+  [1126547478,'Holy Vartanants Martyrs Church'],
 ] : [])
 const stops=[]
 for (const [key,b] of candidates) {
@@ -117,6 +121,11 @@ if (district === 'Avan') {
 }
 if (district === 'Ajapnyak') {
   for (const en of ['Halabyan Street','Shinararneri Street','Bashinjaghyan Street','Margarian Street','Gevorg Chaush Street','Mazmanian Street','Ashtarak highway'])
+    assert(used.has(en),'Missing street '+en)
+  assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
+}
+if (district === 'Malatia-Sebastia') {
+  for (const en of ['Sebastia Street','Gusan Sheram Street','Arno Babajanian Street','Zoravar Andranik Street','Admiral Isakov Avenue','Tichina Street','Raffi Street'])
     assert(used.has(en),'Missing street '+en)
   assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
 }

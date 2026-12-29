@@ -8,9 +8,11 @@ import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
-const ajapnyak=process.argv.includes('--ajapnyak')
+const malatia=process.argv.includes('--malatia')
+const ajapnyak=malatia||process.argv.includes('--ajapnyak')
 const avan=ajapnyak||process.argv.includes('--avan')
 const areas=[
+  ...(malatia ? [[-35,1,-13,15]] : []), // Malatia-Sebastia and Zvartnots
   ...(ajapnyak ? [[-30,-6,-13,6]] : []), // Ajapnyak
   [-21,-6,-10,2], // Davtashen
   [-10,2,-3,10],  // Nork-Marash

@@ -16,7 +16,8 @@ import { laneVisit } from './firstLaneVisits.js'
 export function streetName(en, hy) {
   if (!en && hy === 'Հյուսիսային պողոտա') return 'Northern Avenue'
   if (en === 'Sayat Nova avenu') return 'Sayat-Nova Avenue'
-  return en?.replace(/ street$/, ' Street').replace(/ avenue$/, ' Avenue')
+  // Preserve the numbered lane suffix after the street type.
+  return en?.replace(/ street\b/i, ' Street').replace(/ avenue\b/i, ' Avenue')
 }
 export function houseProfile(data, index, pts) {
   const p = data.profiles?.[index]
