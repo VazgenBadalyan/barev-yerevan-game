@@ -15,6 +15,7 @@ import { laneVisit } from './firstLaneVisits.js'
 // the source profiles used for the parcel audit.
 export function streetName(en, hy) {
   if (!en && hy === 'Հյուսիսային պողոտա') return 'Northern Avenue'
+  if (en === 'Mantashyan Street lane' || en === 'Mantashyan street lane') return 'Mantashyan Street Lane'
   if (en === 'Sayat Nova avenu') return 'Sayat-Nova Avenue'
   // Preserve the numbered lane suffix after the street type.
   return en?.replace(/ street\b/i, ' Street').replace(/ avenue\b/i, ' Avenue')

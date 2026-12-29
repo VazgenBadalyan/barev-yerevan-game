@@ -391,7 +391,10 @@ export function finishBuildings(data, overrides, doors) {
     const survey = roofObservation(id, c)
     if (survey) detail.roofSurvey = survey
     else if (earlierRoofs[siteKey]) detail.earlierRoof = earlierRoofs[siteKey]
-    if (siteKey === '260281399,2090,3670' || siteKey === '534599511,-4692,4328' || siteKey === '534599512,-4820,4502')
+    // Keep existing walking routes into the courtyards even if an added road
+    // offers a new view from the kerb. Match the original ring of the plot.
+    if (siteKey === '260281399,2090,3670' || siteKey === '534599511,-4692,4328' ||
+        siteKey === '534599512,-4820,4502' || siteKey === '1159228185,-21008,28130')
       detail.courtOnly = true
     const block = [id, id === chalet.id ? chalet.h : id === kiosk.id ? kiosk.h : actual, c]
     details.push(Object.keys(detail).length ? detail : 0)

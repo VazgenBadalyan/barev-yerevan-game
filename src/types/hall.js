@@ -102,6 +102,10 @@ function works(q, plan) {
   if (plan.form === 'works') bands.push([ground + h * (h > 9 ? 0.4 : 0.45), top - Math.max(0.8, h * 0.12)])
   else for (let y = ground + (h > 7 ? 3 : 2.4); y + 2.2 < top - 0.7; y += 4.8) bands.push([y, y + 2.1])
   if (!bands.length) bands.push([top - 2.2, top - 0.8])
+  // A panel hall just too short for two strips still needs daylight above
+  // the halfway line. Extend the existing glass without adding a row of bays.
+  if (plan.form === 'panel' && bands.length === 1)
+    bands[0][1] = Math.max(bands[0][1], ground + h * 0.55)
   const first = bands[0][0]
   for (const [m, [lo, hi]] of bands.entries()) {
     slab(f, 0, lo - 0.16, lo, 0, 0.16, w - 0.5, 0xa39d92, 'ftb', concrete)
