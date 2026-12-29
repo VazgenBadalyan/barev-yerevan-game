@@ -14,6 +14,7 @@ const cuts = [
 cuts.hero = { bare: true, tail: 1, loose: 1.12 }
 export const hemOf = (n) => cuts[n].hem
 export const keepsAll = (n) => !!cuts[n].bare
+export const quilted = (n) => !cuts[n].wool && !cuts[n].bare
 
 // Half width, front and back of the clothed trunk at a height.
 function measure({ position: p, _zone: zone, skinIndex, skinWeight }) {

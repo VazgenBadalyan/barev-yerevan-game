@@ -319,3 +319,27 @@ test('A joint is only walked through for drawing once it carries something', () 
   hips.updateMatrixWorld()
   assert.equal(head.matrixWorld.elements[13], 1.5)
 })
+
+test('Only clothes completely hidden under a coat can share a winter mesh', () => {
+  const shared = new Set()
+  let variants = 0
+  for (const [n, name] of names.entries()) {
+    const source = read(name).g
+    const outfits = new Set(['', '2', '11', '2,11'])
+    for (let i = 0; i < counts[n]; i++) outfits.add(lookOf(n,i).wear.join())
+    for (const outfit of outfits) {
+      const wear = outfit ? outfit.split(',').map(Number) : []
+      const base = summerBody(n, source, wear)
+      const coat = winterBody(base, n)
+      // A separate object has no wardrobe and must tailor its own coat.
+      const reference = winterBody({attributes:base.attributes, index:base.index, userData:base.userData}, n)
+      assert.deepEqual(coat.userData.levels, reference.userData.levels)
+      assert.deepEqual(coat.index.array, reference.index.array)
+      for (const [key, attribute] of Object.entries(reference.attributes))
+        assert.deepEqual(coat.attributes[key].array, attribute.array, name + ' ' + outfit + ' ' + key)
+      shared.add(coat)
+      variants++
+    }
+  }
+  assert.ok(shared.size < variants)
+})
