@@ -19,7 +19,7 @@ export function onSteps(x, z) {
 }
 // Avan and the original story set share horizontal coordinates. Only an
 // explicit trip upstairs selects the set. Route planning still sees Avan.
-let inStorySet = false
+export let inStorySet = false
 export function setStorySet(active) {
   inStorySet = active
 }

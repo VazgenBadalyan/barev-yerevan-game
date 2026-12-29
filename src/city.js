@@ -1,4 +1,3 @@
-import { inCentre } from './sites.js'
 import { evening } from './squareShow.js'
 import { venues } from './avenue.js'
 import { sculptures, cat } from './art.js'
@@ -27,7 +26,7 @@ import {
   label,
   decal,
 } from './engine.js'
-import { cascade, flowers, lamp, pool, bench, fountains } from './cascade.js'
+import { cascade, flowers, lamp, pool, bench, fountains, jetCount } from './cascade.js'
 import { mountainStrip, wholePhoto } from './mountainStrip.js'
 import ridge from './ridge.json'
 
@@ -362,7 +361,7 @@ export function garden(mapped = false) {
     }
   }
 }
-function skyline() {
+function backgroundHouses() {
   box(mat.slope, 0, -2.58, 325, 1300, 4, 341)
   for (let i = 0; i < 460; i++) {
     let x = rnd(-450, 450),
@@ -395,6 +394,8 @@ function skyline() {
       box(windowMat, x, h * 0.5, z, 22, h, 17, 0xdab39f, 0, 0, 0, false)
     }
   for (let i = 0; i < 64; i++) tree(rnd(-112, 112), 0, rnd(174, 205), rnd(9, 15), 1)
+}
+export function skyline() {
   // An infinitely distant horizon plate behind the 3D city. Only the mountains
   // of the photo are shown, the sky and the haze at their foot are our own.
   const { map, cut } = phone ? mountainStrip(textures.panorama) : wholePhoto(textures.ararat)
@@ -450,15 +451,12 @@ function skyline() {
   }
 }
 export function city() {
+  const start = jetCount()
   facades()
   avenue()
   garden()
   cascade()
   venues()
-  const ararat = skyline(),
-    water = fountains()
-  return (camera, t) => {
-    ararat(camera)
-    water(t)
-  }
+  backgroundHouses()
+  return fountains(start)
 }

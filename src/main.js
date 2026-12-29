@@ -4,7 +4,7 @@ import { lower } from './norkPlan.js'
 import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
 import { connectedDistricts } from './districts.js'
-import { onSteps } from './sites.js'
+import { onSteps, inStorySet } from './sites.js'
 import { districtAt } from './districtMap.js'
 import { streets, inCentre } from './streets.js'
 import { startCity, loadLocalRoofs } from './cityStream.js'
@@ -14,12 +14,13 @@ import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
 import { herdArrives, herdStaysAway } from './animalHerd.js'
-import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, loose, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, loose, planted, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
 import { winter } from './season.js'
-import { city } from './city.js'
+import { city, skyline } from './city.js'
+import { Group } from 'three'
 import { storyProps } from './madeThings.js'
 import { eraz } from './eraz.js'
 import { storyHome } from './storyHome.js'
@@ -83,12 +84,24 @@ async function init() {
     await pace(part)
     return build()
   }
-  const world = await step(0, () => storyProps(loose, city))
-  const home = storyHome(() => {
-    const apartment = storyProps(loose, () => withSeed(6037, eraz))
+  const ararat = await step(0, skyline)
+  // Only the apartment needs the original miniature city. Its coordinates
+  // overlap Avan, so keep the whole set separate on the return journey.
+  let story, spray
+  const home = storyHome(() => storyProps(loose, () => {
     flush()
+    const start = scene.children.length, firstTree = planted.length
+    spray = withSeed(4289, city)
+    const apartment = withSeed(6037, eraz)
+    flush()
+    story = new Group()
+    story.name = 'Apartment and story courtyard'
+    story.add(...scene.children.slice(start))
+    for (const mark of planted.slice(firstTree)) mark.story = story
+    story.visible = inStorySet
+    scene.add(story)
     return apartment
-  }, inCentre)
+  }), inCentre)
   const districts = await step(0.16, connectedDistricts)
   const centre = await step(0.28, () => centreWorld((part) => pace(0.28 + part * 0.52)))
   const updateFixtures = await step(0.8, () => {
@@ -184,7 +197,11 @@ async function init() {
     // How far the small things of the streets are drawn.
     updateFixtures(camera, near)
     scene.fog.density = !central ? near : (phone ? 0.0017 : clearAir) * (1 + 0.45 * winter.value)
-    world(camera, t)
+    ararat(camera)
+    if (story) {
+      story.visible = inStorySet
+      spray(t)
+    }
     districts(camera.position, t)
     centre(camera.position, t)
   }, home)
