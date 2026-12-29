@@ -14,7 +14,7 @@ import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
 import { herdArrives, herdStaysAway } from './animalHerd.js'
-import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, loose, planted, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, loose, planted, resting, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
@@ -90,7 +90,7 @@ async function init() {
   let story, spray
   const home = storyHome(() => storyProps(loose, () => {
     flush()
-    const start = scene.children.length, firstTree = planted.length
+    const start = scene.children.length, firstTree = planted.length, from = resting.begin()
     spray = withSeed(4289, city)
     const apartment = withSeed(6037, eraz)
     flush()
@@ -100,6 +100,7 @@ async function init() {
     for (const mark of planted.slice(firstTree)) mark.story = story
     story.visible = inStorySet
     scene.add(story)
+    resting.add(story, from)
     return apartment
   }), inCentre)
   const districts = await step(0.16, connectedDistricts)

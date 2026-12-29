@@ -141,9 +141,10 @@ export function resize(budget) {
 resize()
 // Painted pictures, see shelf.js. It has to know when the renderer is asking.
 export const shelf = new Shelf()
-// What is far behind the player leaves the graphics chip of a phone for a while.
-export const resting = phone ? placeRest({ picture: (texture) => shelf.rest(texture) }) : null
-if (resting) beforePicture(() => resting.look())
+// Retire rebuildable graphics for distant landmarks on both layouts. Keep
+// the same delay for quick turns and the one-place-per-frame disposal limit.
+export const resting = placeRest({ picture: (texture) => shelf.rest(texture) })
+beforePicture(() => resting.look())
 let pictures = 0
 export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
 if (finish) opening.needs(finish.prepare, finish.trust)
