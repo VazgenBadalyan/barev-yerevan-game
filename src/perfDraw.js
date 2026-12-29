@@ -313,7 +313,7 @@ export function perfDraw(solid, tiles) {
     room = 24000
     front.begin(open)
     lens = (renderer.domElement.height / 2) * view.projectionMatrix.elements[5]
-    covered = inCentre(x) && y > elevation(x, z) - 0.2
+    covered = inCentre(x, z) && y > elevation(x, z) - 0.2
     if (!covered) {
       list = null
       Object.assign(eye, { x, y, z })

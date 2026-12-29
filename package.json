@@ -15,6 +15,7 @@
     "wishes": "node tools/first-wishes.mjs",
     "map": "node tools/build-map.mjs && npm run atlas && npm run squares",
     "map:nork-marash": "node tools/regional-ground.mjs && uv run --offline tools/kentron.py --district Nork-Marash && uv run --offline tools/entrances.py --extension && cp work/kentron/expansion/norkWalls.json src/norkWalls.json && node tools/build-map.mjs --extension && npm run atlas && npm run squares",
+    "map:nor-nork": "node tools/regional-ground.mjs && uv run --offline tools/kentron.py --district 'Nor Nork' && uv run --offline tools/entrances.py --extension && cp work/kentron/expansion/norkWalls.json src/norkWalls.json && node tools/build-map.mjs --extension && node tools/pulpulaks.js && npm run atlas && npm run squares",
     "atlas": "node tools/atlas.mjs",
     "squares": "node tools/build-squares.mjs",
     "predev": "npm run squares",

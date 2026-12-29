@@ -1,7 +1,8 @@
-// Run after npm run map:nork-marash. Compare the source outlines, safe approaches
+// Run after npm run map:nor-nork. Compare the source outlines, safe approaches
 // and both driving and walking routes from the existing city and back.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {inCentre,storyClearance} from '../src/sites.js'
 import {plotId, plotVisit} from '../src/plotVisit.js'
 import {makeNetwork,east,south} from '../src/streets.js'
 import {routeGraph} from '../src/routeGraph.js'
@@ -14,7 +15,7 @@ const labels = new Set(data.streetBook.map(r=>JSON.stringify(r)))
 assert.equal(labels.size,data.streetBook.length,'Duplicate bilingual street records')
 assert.deepEqual(data.streetBook.slice(0,base.streetBook.length),base.streetBook)
 const district = process.argv[2] ?? 'Kanaker-Zeytun'
-assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash'].includes(district))
+assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork'].includes(district))
 const source = read('work/kentron/city/index.json')
 assert.equal(data.timestamp, source.timestamp)
 const eligible = new Set()
@@ -47,21 +48,34 @@ for(const id of [...eligible,...before]) assert(now.has(id),'Missing building '+
 const old = [...eligible].filter(id=>before.has(id)).length
 const candidates=[...addresses].filter(([,b])=>eligible.has(b.id))
 const anchor=net.nearest(-6908,1058,true)
+// Include signature sites even where the source gives no house number.
+// The second column is the name in the pinned city inventory.
+const landmarks = new Map(district==='Nor Nork' ? [
+  [564447937,'Megamall Armenia'],[49001184,'Nor Nork Community Center'],
+  [135458358,'St. Grigor Lusavorich medical center'],
+  [409012184,'Saint Sargis church of Nor Nork'],[1050860893,'Fridtjof Nansen Museum'],
+] : [])
 const stops=[]
 for (const [key,b] of candidates) {
   const p=plotVisit(net,b)
   if(!p) continue
   const {en,number}=b.profile
-  if(!number || !en) continue
+  const landmark=landmarks.get(b.id)
+  if(!landmark && (!number || !en)) continue
   const {x,z}=p,y=elevation(x,z)
+  assert.ok(inCentre(x,z), 'Story location at '+key)
+  if (district==='Nor Nork')assert.ok(storyClearance(x,z)>288,'Story slope at '+key)
   assert(!net.solid(x,z,y) && !net.contact(x,z,.7,y),key)
   const road=net.nearest(x,z,false,y)
-  stops.push({key,x,z,en,number,yaw:p.yaw,street:road.edge.street.en,added:!before.has(b.id)})
+  stops.push({key,x,z,en:en||landmark,number:number||'',landmark,yaw:p.yaw,street:road.edge.street.en,added:!before.has(b.id)})
 }
 console.log(JSON.stringify({district,old,eligible:outlines.size,distinct:eligible.size,roadRows:data.roads.length,stops:stops.length,blocks:net.blocks.length,graph:graph.bytes}))
 const used = new Set()
 for(const loc of stops.sort((a,b)=>Number(b.added)-Number(a.added))) {
-  if (used.has(loc.en)) continue
+  // A mall can be cut into several wings. Keep the first reachable
+  // piece as the entrance and preserve its full three-part plot key.
+  const id=Number(loc.key.split(',')[0])
+  if (loc.landmark ? !landmarks.has(id) : used.has(loc.en)) continue
   const road=net.nearest(loc.x,loc.z,true)
   const paths=[]
   for(const a of [anchor,road]){
@@ -76,8 +90,15 @@ for(const loc of stops.sort((a,b)=>Number(b.added)-Number(a.added))) {
   if(paths.length===4){
     console.log(JSON.stringify({...loc,paths}))
     used.add(loc.en)
+    if(loc.landmark)landmarks.delete(id)
   }
 }
 if (district === 'Kanaker-Zeytun') for (const en of ['Paruyr Sevak Street','Rubiniants Street','Lepsius Street','Karapet Ulnetsi Street']) assert(used.has(en),'Missing street '+en)
 if (district === 'Davtashen') for (const en of ['Tigran Petrosyan Street','Aghababyan Street','Yeghvard highway','Ashtarak highway']) assert(used.has(en),'Missing street '+en)
 if (district === 'Nork-Marash') for (const en of ['Armenak Armenakyan Street','Garegin Hovsepyan Street','Sero Khanzadyan Street','Norqi Ayginer Street']) assert(used.has(en),'Missing street '+en)
+
+if (district === 'Nor Nork') {
+  for (const en of ['Gai Avenue','Moldovakan Street','Davit Bek Street','Bagrevand Street','Ivan Tevosyan Street','Razmik Street'])
+    assert(used.has(en),'Missing street '+en)
+  assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
+}

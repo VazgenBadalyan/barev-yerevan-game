@@ -285,7 +285,7 @@ async function replace(plan,spawn,progress,fast) {
 // Check only after meaningful movement. Hysteresis avoids discarding a
 // nearly complete replacement for every change to the steering angle.
 export function followRoad(p,motion=still,route) {
-  if(!current || !inCentre(p.x) || pending?.fast)return
+  if(!current || !inCentre(p.x, p.z) || pending?.fast)return
   if(last && Math.hypot(p.x-last.x,p.z-last.z)<18 && Math.hypot(motion.x-last.dx,motion.z-last.dz)<13)return
   last={x:p.x,z:p.z,dx:motion.x,dz:motion.z}
   const plan=nextRegion(current.index,p,motion,route,latency)
@@ -299,12 +299,12 @@ export function followRoad(p,motion=still,route) {
   replace(plan,{x:p.x,z:p.z},null,false).catch(()=>{})
 }
 export function readyAt(p,pad=35) {
-  if(!current || !inCentre(p.x))return true
+  if(!current || !inCentre(p.x, p.z))return true
   if(pad>100 && nearCentre(p.x,p.z) && (!streets.cues.water || prepareCentre))return false
   return streets.covered(p.x,p.z,pad) && hasRoad(current.index,streets.activeSquares,p,pad)
 }
 export async function travelTo(p,progress) {
-  if(!current || !inCentre(p.x)) { cancelRegion();return true }
+  if(!current || !inCentre(p.x, p.z)) { cancelRegion();return true }
   const plan=nextRegion(current.index,p,still)
   if(plan.key===current.key) {
     cancelRegion()

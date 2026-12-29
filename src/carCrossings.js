@@ -90,7 +90,7 @@ export function flatCrossings(edges) {
 }
 
 export function crossingPlan() {
-  const cuts = flatCrossings(streets.edges.filter((e) => inCentre(e.a.x))),
+  const cuts = flatCrossings(streets.edges.filter((e) => inCentre(e.a.x, e.a.z))),
     lit = new Set(),
     turns = new Map(),
     gate = { t: null, line: 0, mid: 0, span: 0, node: null }

@@ -901,7 +901,15 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
           if (side === pipeSide) {
             const y = way ? 4.35 : 2.62
             run ??= { tone: at(f.pts[0].x, f.pts[0].z, 12) < 0.7 ? 0xc9a02a : 0x9a9c98, at: [] }
-            run.at.push([p.x + ox * 0.32, p.z + oz * 0.32, y], [e.x + ox * 0.32, e.z + oz * 0.32, y])
+            // At an acute bend the lower span can overshoot into the gate.
+            // Give the riser one foot, shared by the mesh and collisions.
+            const start = [p.x + ox * 0.32, p.z + oz * 0.32, y]
+            const last = run.at.at(-1)
+            if (last && last[2] < y && (last[0] - start[0]) * nx + (last[1] - start[1]) * nz > 0.2) {
+              last[0] = start[0]
+              last[1] = start[1]
+            }
+            run.at.push(start, [e.x + ox * 0.32, e.z + oz * 0.32, y])
           }
           const r = dice(home.id | 0, side + 5)
           const kind = chance([['stone', 32], ['sheet', 30], ['block', 20], ['plaster', 10], ['mesh', 8]], r())

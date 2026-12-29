@@ -19,7 +19,7 @@ const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', impor
 const net = makeNetwork(data)
 // Every fifth tile of the city that has houses.
 const tiles = []
-for (let i = -72; i < -9; i++)
+for (let i = -72; i < 13; i++)
   for (let j = -20; j < 42; j++) if ((i * 7 + j * 3) % 5 === 0 && net.features(i, j).some((f) => f.type === 'block')) tiles.push([i, j])
 const times = []
 const plans = tiles.map(([i, j]) => {

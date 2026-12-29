@@ -1,5 +1,4 @@
 import { ridge, nork, kond, northern, base, sample, extendedElevation } from '#city-terrain'
-import { inCentre } from './sites.js'
 import { davtashenDeck, deckGrade } from './davtashenPlan.js'
 import { onKievyan, deckY, belowDeck } from './kievyanPlan.js'
 import { complexGrade } from './westHill.js'
@@ -64,7 +63,9 @@ function land(x, z, wheel) {
   if (touchesNoragyugh(x, z)) return gridFloor(x, z, wheel, ridge, x0, z0)
   const u = Math.max(0, Math.min(639.99999, (x + 9840) / 12)),
     v = Math.max(0, Math.min(379.99999, (z + 1560) / 12))
-  if (!inCentre(x) || z >= 2820) {
+  // The pilot height field ends here. The signed survey supplies the
+  // eastern streets and blends into the original flat story terrain.
+  if (x >= -1250 || z >= 2820) {
     if (wheel) wheel.grade = wheel.gradeX = 0
     return complexGrade(x, z, 0, wheel)
   }

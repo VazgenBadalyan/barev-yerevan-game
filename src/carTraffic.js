@@ -696,7 +696,7 @@ export function localTraffic(fleet, crossers = []) {
   }
 
   return (v, dt, p, active, garage, velocity) => {
-    if (!inCentre(p.x)) return
+    if (!inCentre(p.x, p.z)) return
     if (!plan || network !== streets.edges) begin(garage)
     if (fleet.length !== size) {
       size = fleet.length

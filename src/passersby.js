@@ -395,7 +395,7 @@ export function passersby(locals, net = streets) {
   }
 
   return (p, dt = 1 / 60) => {
-    if (!inCentre(p.x)) {
+    if (!inCentre(p.x, p.z)) {
       last = null
       return
     }

@@ -9,12 +9,12 @@ export function storyHome(build, inCity) {
     resetVisit() { room?.resetVisit() },
     capture(canvas) { room?.capture(canvas) },
     update(dt,p) {
-      if (!room && !inCity(p.x)) ready()
+      if (!room && !inCity(p.x, p.z)) ready()
       room?.update(dt,p)
     },
     use(p,actions) {
       // The mapped lift supplies the equivalent position in the story lobby.
-      if (!room && inCity(p.x)) return false
+      if (!room && inCity(p.x, p.z)) return false
       return ready().use(p,actions)
     },
     arrive() { ready().arrive() },

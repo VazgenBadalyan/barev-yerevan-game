@@ -73,7 +73,7 @@ export function bringMade(list, { bring, claim }) {
     things = []
   for (const o of list.splice(0)) {
     const q = o.parts?.[0]?.mesh.parent && thingOf(o)
-    if (!q || !inCentre(q.x)) continue
+    if (!q || !inCentre(q.x, q.z)) continue
     // A bush in a pot: streetTrees.js draws it, and has it a moment later.
     if (o.bush && !o.bush.spot) {
       waiting.push(o)

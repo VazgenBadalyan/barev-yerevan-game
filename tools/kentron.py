@@ -105,6 +105,8 @@ arabkir = sh.Polygon(arabkir_boundary).buffer(0)
 # to the first interchange to allow a legal return to Arabkir.
 interchange=sh.LineString([(-1620,-2410),(-1995,-2950),(-2090,-3100)]).buffer(120)
 area = area.union(komitas).union(arabkir).union(interchange)
+cut_area=area
+new_windows=[]
 if args.district:
     from shapely.affinity import translate
     from city_source import DIGEST
@@ -115,7 +117,13 @@ if args.district:
     # projected metres before applying the offset in src/streets.js.
     # Build a cumulative district release. Each boundary must connect to
     # the playable city, even if the new districts do not touch each other.
-    addition=sh.union_all([translate(sh.geometry.shape(extent['outlines'][d]),6000,-3000) for d in selected])
+    rings=[translate(sh.geometry.shape(extent['outlines'][d]),6000,-3000) for d in selected]
+    addition=sh.union_all(rings)
+    # Simplification depends on the starting corner. Simplifying the entire
+    # city after adding Nor Nork moved a Sevan Street junction 7 km away.
+    # Freeze the five-district outline and simplify each new part separately.
+    cut_area=area.union(sh.union_all(rings[:3]))
+    new_windows=rings[3:]
     area=area.union(addition)
     if area.geom_type!='Polygon':
         raise ValueError('The new area needs a road to the playable boundary')
@@ -126,8 +134,13 @@ for i,t,coords in buildings:
 
 
 # North is -Z. Keep a margin at boundary junctions so they can be turned through.
-limit=area.buffer(100).simplify(3)
-world=area.buffer(190).simplify(3)
+def cut_window(margin):
+    window=cut_area.buffer(margin).simplify(3)
+    for part in new_windows:
+        window=window.union(part.buffer(margin).simplify(3))
+    return window
+limit=cut_window(100)
+world=cut_window(190)
 # Include scenery outside the playable polygon to avoid abrupt empty views.
 scenery=old_scenery.union(komitas.buffer(345)).union(arabkir.buffer(365)).union(interchange.buffer(180))
 if args.district:

@@ -178,7 +178,7 @@ export function parkedAlongKerbs(fleet) {
     },
     shown,
     update(dt, p, active, garage, velocity) {
-      if (!inCentre(p.x)) return
+      if (!inCentre(p.x, p.z)) return
       fill(p, garage)
       for (let k = spares.length - 1; k >= 0; k--) {
         const entry = spares[k]

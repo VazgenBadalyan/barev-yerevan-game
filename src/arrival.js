@@ -10,13 +10,13 @@ import { peekSpot } from './sameSpot.js'
 // leave the one-shot record intact until game() has restored the whole visit.
 export function arrivalSite(location, page, starts) {
   const back = peekSpot(page)
-  if (back && inCentre(back.x) && !onAragats(back)) return {x:back.x,z:back.z}
+  if (back && inCentre(back.x, back.z) && !onAragats(back)) return {x:back.x,z:back.z}
   const params=new URLSearchParams(location.search)
   const start=params.get('start')
   if (start==='wish' || start==='card') {
     const pin=start==='card'?pins.find(([id])=>id===params.get('card')):null
     const q=pin?{x:pin[1],z:pin[2]}:readSpot((params.get('at')||'').split(','))
-    if(q && inCentre(q.x) && !onAragats(q))return {x:q.x,z:q.z}
+    if(q && inCentre(q.x, q.z) && !onAragats(q))return {x:q.x,z:q.z}
   }
   if (starts && Object.hasOwn(starts,start)) {
     const [x,z]=starts[start]

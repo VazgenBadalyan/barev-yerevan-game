@@ -1,6 +1,7 @@
 // Retain only survey areas outside the original playable streets. Protect
 // the bridge and earlier streets with the pilot mask. Taper outside the playable border to join
 // the old backdrop, keeping both neighbouring page grids exactly in sync.
+import {storyClearance} from '../src/sites.js'
 import {readGround,trimSurvey} from './signed-pages.mjs'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {writeFileSync} from 'node:fs'
@@ -10,6 +11,7 @@ import {createHash} from 'node:crypto'
 const areas=[
   [-21,-6,-10,2], // Davtashen
   [-10,2,-3,10],  // Nork-Marash
+  [-8,-1,4,11],   // Nor Nork
 ].map(row=>row.map(q=>q*576))
 const west=Math.min(...areas.map(a=>a[0])), north=Math.min(...areas.map(a=>a[1]))
 const east=Math.max(...areas.map(a=>a[2])), south=Math.max(...areas.map(a=>a[3]))
@@ -34,7 +36,10 @@ function crop(full){
     const n=j*full.width+i
     let inside=0
     for(const [w,n,e,s] of areas)inside=Math.max(inside,Math.min(x-w,e-x,z-n,s-z))
-    const t=Math.min(1,inside/288)
+    // Keep the original story courtyard and the promenade flat. No Nor
+    // Nork streets touch this buffer, even at the northern approach.
+    const clearance=storyClearance(x,z)
+    const t=Math.max(0,Math.min(1,inside/288,clearance/288))
     const weight=Math.round(full.bytes[2*full.width*full.height+n]*t*t*(3-2*t))
     bytes[2*block+k]=weight
     bytes.writeInt16LE(full.bytes.readInt16LE(n*2),k*2)

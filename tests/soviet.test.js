@@ -125,6 +125,13 @@ test('Nothing on a block of flats stands in the way of people', () => {
     for (const { x0, x1, z1, y0, y1, pts } of flat) {
       // In an inner corner the next wall of the house comes forward, that is no balcony.
       if (x1 < 0 || x0 > w - 0.1 || z1 < 0.4) continue
+      // steps() also draws the short return wall around an inside corner.
+      // Require its actual two endpoints, including the 3 cm end overlap
+      // and 5.2 cm plinth offset. A projecting balcony still gets checked.
+      const a = b.pts[(k + 1) % b.pts.length], end = b.pts[(k + 2) % b.pts.length]
+      const at = (p, q) => Math.hypot(p[0] - q.x, p[2] - q.z) < 0.062
+      if (Math.hypot(end.x - a.x, end.z - a.z) < 1.78 &&
+          pts.some(p => at(p, a)) && pts.some(p => at(p, end)) && pts.every(p => at(p, a) || at(p, end))) continue
       balconies++
       const ground = Math.max(...pts.map((p) => elevation(p[0], p[2])))
       assert.ok(y0 > ground + 2.1 || y1 < ground + 0.35, `${b.id} ${sovietPlan(b, s).name} surface ${z1} m out at ${y0 - ground}`)

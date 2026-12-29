@@ -101,7 +101,7 @@ async function init() {
   window.cityStep?.('city built')
   if (!streets.roofed) loadLocalRoofs()
   const first = game((camera, t) => {
-    const central = inCentre(camera.position.x)
+    const central = inCentre(camera.position.x, camera.position.z)
     // Beyond the museum turn the city still needs its distant tile proxies.
     // An upper lookout has a longer line of sight than a street corner.
     const eye = camera.position
@@ -199,7 +199,7 @@ async function init() {
       startCounting({ language: document.documentElement.lang || 'en', ...(half && { half }), ...(first.back && { again: first.back }) })
       window.cityOpened?.(() => {
         const point = first.spot()
-        if (inCentre(point.x)) return districtAt(streets.cues?.regions, point)
+        if (inCentre(point.x, point.z)) return districtAt(streets.cues?.regions, point)
       })
       shelf.open = true
       watchPicture(document.querySelector('#game'), {

@@ -52,7 +52,7 @@ test('the ground and vehicle clearance hold along every imported centreline', ()
       if (
         !Number.isFinite(y) ||
         y !== streetFloor(x, z, null, level) ||
-        !inCentre(x) ||
+        !inCentre(x, z) ||
         !map.contains(x, z) ||
         map.solid(x, z, y) ||
         map.contact(x, z, 1.32, y)

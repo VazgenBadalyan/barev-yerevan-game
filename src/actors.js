@@ -630,7 +630,7 @@ export function population() {
           dz = target.z - body.pos.z
         const len = Math.hypot(dx, dz)
         const splashed = person.wet > 0
-        const passing = speed > 0 && away < 27 && inCentre(start.x) && !person.stair &&
+        const passing = speed > 0 && away < 27 && inCentre(start.x, start.z) && !person.stair &&
           !onSteps(body.pos.x, body.pos.z)
         if (person.hello > 0) person.hello = splashed || away > 9 ? 0 : Math.max(0, person.hello - dt)
         const hello = person.hello > 0 && person.hello < 2.15
@@ -644,7 +644,7 @@ export function population() {
           (hello ||
             body.group.userData.talking ||
             splashed ||
-            (away < 1.93 && (start.z >= 0 || inCentre(start.x)) && (speed === 0 || (!passing && away < 0.93))))
+            (away < 1.93 && (start.z >= 0 || inCentre(start.x, start.z)) && (speed === 0 || (!passing && away < 0.93))))
         ) {
           angle = Math.atan2(p.x - body.pos.x, p.z - body.pos.z)
           go = 0
@@ -700,7 +700,7 @@ export function population() {
             body.pos.y = ground(body.pos.x, body.pos.z, body.pos.y)
           }
         }
-        if (!inCentre(body.pos.x) && body.pos.z < 0) {
+        if (!inCentre(body.pos.x, body.pos.z) && body.pos.z < 0) {
           body.pos.y = ground(body.pos.x, body.pos.z) + 0.095
           if (away < 3.4) {
             body.pos.x = damp(body.pos.x, start.x > 0 ? 17.25 : -17.25, 3, dt)
@@ -719,7 +719,7 @@ export function population() {
             0,
             false,
             (person.stair && body.pos.y > 0) ||
-              (!inCentre(body.pos.x) && body.pos.z < 0) ||
+              (!inCentre(body.pos.x, body.pos.z) && body.pos.z < 0) ||
               onSteps(body.pos.x, body.pos.z)
               ? 0.4
               : 0,
@@ -784,9 +784,9 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
   if (look) {
     const serial = plateSerial++
     const car = cityCar(service?.kind ?? look.body, { model: i, serial, look, service, preset: carPreset(i, cab, serial) })
-    car.pos.set(x, inCentre(x) ? ground(x, z) + 0.008 : 0.005, z)
+    car.pos.set(x, inCentre(x, z) ? ground(x, z) + 0.008 : 0.005, z)
     car.group.rotation.set(0, angle, 0, 'YXZ')
-    if (inCentre(x)) alignToRoad(car)
+    if (inCentre(x, z)) alignToRoad(car)
     return car
   }
   const group = new T.Group(),
@@ -873,9 +873,9 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     })
     return detail
   }
-  group.position.set(x, inCentre(x) ? ground(x, z) + 0.008 : 0.005, z)
+  group.position.set(x, inCentre(x, z) ? ground(x, z) + 0.008 : 0.005, z)
   group.rotation.set(0, angle, 0, 'YXZ')
-  if (inCentre(x)) alignToRoad({ pos: group.position, group })
+  if (inCentre(x, z)) alignToRoad({ pos: group.position, group })
   const shadow = blob(group, 3.8, 6)
   const name = ['electric GT', 'sedan', 'hatchback', 'electric GT', 'SUV', 'SUV', 'electric GT'][i]
   const roof = [1.405, 1.51, 1.48, 1.405, 1.78, 1.78, 1.405][i]
@@ -1040,7 +1040,7 @@ export function traffic(crossers) {
       return entry.rolling ?? entry.speed
     },
     update(dt, p, active, garage, velocity) {
-      const centre = inCentre(p.x)
+      const centre = inCentre(p.x, p.z)
       if (centre) streets.signals.time += dt
       for (const v of buses) v.rise()
       for (const entry of fleet) {

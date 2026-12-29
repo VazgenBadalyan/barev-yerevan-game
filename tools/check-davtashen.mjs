@@ -33,7 +33,7 @@ if(process.argv[2]==='--reference') {
 } else {
   assert(process.execArgv.includes('--conditions=regional'),'Run with --conditions=regional')
   const area=process.argv[2]??'davtashen'
-  assert(['nork','davtashen'].includes(area))
+  assert(['nor-nork','nork','davtashen'].includes(area))
   const samples=JSON.parse(execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--reference',area],{maxBuffer:8*1024*1024}))
   const read=key=>readCity('public/map/city',key)
   const index=read('index'), pages=new Map()
@@ -71,6 +71,7 @@ if(process.argv[2]==='--reference') {
   assert.equal(signedBytes(),0)
   assert(peak>0)
   if(area==='davtashen')assert(bridge>100 && west>100)
+  else if(area==='nor-nork')assert(samples.some(([x])=>x>900) && samples.some(([x])=>x< -3000))
   else assert(samples.some(([x,z])=>x> -3600 && z>2600) && samples.some(([,z])=>z>4700))
   console.log(JSON.stringify({area,samples:samples.length,windows,bridge,west,peak,maxError}))
 }

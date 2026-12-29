@@ -1,3 +1,4 @@
+import { upstairs } from './sites.js'
 import { erazBlocks } from './eraz.js'
 import { X, Z } from './interior.js'
 import { V, PI, TAU, clamp, camera } from './engine.js'
@@ -104,7 +105,7 @@ export function drawMap(canvas, p, yaw, car, target, fruit, large = false, route
   const c = canvas.getContext('2d'),
     w = canvas.width,
     h = canvas.height
-  if (!large && p.x > 130 && p.y > 12) return floorPlan(c, w, h, p, yaw)
+  if (!large && upstairs(p)) return floorPlan(c, w, h, p, yaw)
   const scale = large ? h / 496 : w / 107,
     unit = 1 / scale
   c.save()

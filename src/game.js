@@ -9,7 +9,7 @@ import { veil } from './veil.js'
 import { streetCameras } from './streetCamera.js'
 import { handMeal } from './handMeal.js'
 import { yardNardi, startNardi } from './courtyardNardi.js'
-import { arabkirArea, arabkirNote } from './sites.js'
+import { arabkirArea, arabkirNote, storyYard } from './sites.js'
 import { pageTitle } from './pageTitle.js'
 import './roofView.css'
 import { districtTravel, travelView } from './districtTravel.js'
@@ -771,7 +771,7 @@ export function game(world, home) {
       }
       menu.innerHTML =
         '<article><small>' +
-        (c.district || (inCentre(c.x) ? 'ԱԲՈՎՅԱՆ' : 'ԿԱՍԿԱԴ')) +
+        (c.district || (inCentre(c.x, c.z) ? 'ԱԲՈՎՅԱՆ' : 'ԿԱՍԿԱԴ')) +
         ' &nbsp; / &nbsp; ֏ ' +
         cash.toLocaleString('en-US') +
         '</small><h1>' +
@@ -845,7 +845,7 @@ export function game(world, home) {
   }
   function runTick() {
     if (!runIndex) return
-    if (driving || nav.destination || !inCentre(p.x)) {
+    if (driving || nav.destination || !inCentre(p.x, p.z)) {
       runIndex = 0
       mission()
       return
@@ -1294,14 +1294,14 @@ export function game(world, home) {
         nav.destination ? 'Follow the gold route on the map' : 'H  Adonts   ·   C  Cascade   ·   M  Travel',
         nav.destination ? 'flag' : 'car',
       )
-    else if (inCentre(p.x) && p.z < 1250)
+    else if (inCentre(p.x, p.z) && p.z < 1250)
       objective(
         'ԵՐԵՎԱՆ   /   FREE ROAM',
         nav.name || 'Explore Yerevan',
         nav.destination ? 'Follow the gold route on the map' : 'H  Adonts   ·   C  Cascade   ·   M  Travel',
         nav.destination ? 'flag' : 'car',
       )
-    else if (inCentre(p.x))
+    else if (inCentre(p.x, p.z))
       objective(
         'ԿԵՆՏՐՈՆ   /   FREE ROAM',
         nav.name ||
@@ -1332,7 +1332,7 @@ export function game(world, home) {
     updateTarget()
   }
   function updateTarget() {
-    if (inCentre(p.x) && (free || stage === 7)) {
+    if (inCentre(p.x, p.z) && (free || stage === 7)) {
       if (runIndex) {
         const q = promenade[runIndex]
         target = point(q.x, q.z)
@@ -1366,7 +1366,7 @@ export function game(world, home) {
       target = hillPoint(side * 20.4, stage === 4 ? 1.6 : -levels[step].end - 2.7)
     } else target = hillPoint(-7.16, -287.65)
   }
-  const inYeraz = () => p.x >= 127 && (free || (stage !== 3 && stage !== 5))
+  const inYeraz = () => storyYard(p) && (free || (stage !== 3 && stage !== 5))
   function visitSite(site, u, v, heading = 0) {
     const dest=site.world(u,v)
     if(travel.request(dest,site===yard?'Adonts · Yeraz':'Cascade',()=>visitSite(site,u,v,heading)))return
@@ -1408,7 +1408,7 @@ export function game(world, home) {
     if (onSteps(p.x, p.z) || siteName(p) === 'Cascade Gardens') {
       return centreTravel({ ...cascadeDrop, yaw: hill.angle + PI })
     }
-    const q = inCentre(p.x) && dist(p, point(east + 6, south - 24)) > 60 ? p : pins[0]
+    const q = inCentre(p.x, p.z) && dist(p, point(east + 6, south - 24)) > 60 ? p : pins[0]
     centreTravel(streets.nearest(q.x, q.z, true))
   }
   function centreTravel(location) {
@@ -1666,7 +1666,7 @@ export function game(world, home) {
       )
       return
     }
-    if ((name === 'map' || name === 'cityMap') && inCentre(p.x)) {
+    if ((name === 'map' || name === 'cityMap') && inCentre(p.x, p.z)) {
       nav.open(
         links,
         p,
@@ -1805,7 +1805,7 @@ export function game(world, home) {
           arcade.finish()
           if (/^v[0-2]$/.test(a)) {
             const name = ['Limone', 'Malocco', 'Saroyan Pub'][Number(a[1])]
-            const dest = stops.find(q => q.name === name && inCentre(q.x))
+            const dest = stops.find(q => q.name === name && inCentre(q.x, q.z))
             if (dest) {
               nav.select(null, '')
               warp(dest, hill.angle + Math.sign(hill.local(dest.x, dest.z).x) * PI / 2)
@@ -1905,7 +1905,7 @@ export function game(world, home) {
           }),
         taken: (q, roomy) => touches(q, contacts.cars, v, roomy),
         road: (x, z) => {
-          if (!inCentre(x) || onSteps(x, z)) return null
+          if (!inCentre(x, z) || onSteps(x, z)) return null
           const r = streets.nearest(x, z, false, point(x, z, level).y)
           return r && { x: r.x, z: r.z, d: r.d, yaw: r.yaw, w: r.edge.street.w }
         },
@@ -1922,7 +1922,7 @@ export function game(world, home) {
     v.pos.copy(spot)
     v.pos.y += 0.008
     v.group.rotation.set(0, PI - spot.yaw, 0, 'YXZ')
-    if (inCentre(x) && !onSteps(x, z)) alignToRoad(v)
+    if (inCentre(x, z) && !onSteps(x, z)) alignToRoad(v)
     v.hit = null
     v.body = chassis()
     // Back on the road it is as good as new. That goes for R too.
@@ -1966,7 +1966,7 @@ export function game(world, home) {
     boost = 1
   }
   function reset() {
-    if (inCentre(p.x)) {
+    if (inCentre(p.x, p.z)) {
       const stairPos = onSteps(p.x, p.z)
       if (stairPos) {
         const k = Math.sign(stairPos.x || -1)
@@ -2038,7 +2038,7 @@ export function game(world, home) {
         p.x + side * Math.cos(a) + front * Math.sin(a),
         p.z + side * Math.sin(a) - front * Math.cos(a),
       )
-      if (inCentre(q.x)) q.y = ground(q.x, q.z, p.y)
+      if (inCentre(q.x, q.z)) q.y = ground(q.x, q.z, p.y)
       if (onMap(q.x, q.z, 0.36) && Math.abs(q.y - p.y) < 1.65 && !overlaps(q.x, q.z)) {
         warp(q, rideYaw)
         mission()
@@ -2081,7 +2081,7 @@ export function game(world, home) {
       dist(p, chess76) < 2.36 ||
       atChess(p))
   function atTap() {
-    if (driving || arcade.type || air || !inCentre(p.x)) return
+    if (driving || arcade.type || air || !inCentre(p.x, p.z)) return
     const q = nearestTap(p)
     if (q && dist(p, q) < tapRange(q) && Math.abs(p.y - ground(q.x, q.z)) < 1.24) return q
   }
@@ -2510,7 +2510,7 @@ export function game(world, home) {
       pitch = 0
       say('Ani', 'Բարև! I left a roll of film by the bronze cat. Can you bring it back before sunset?', 6.2)
       chime()
-    } else if (!free && stage === 6 && inCentre(p.x) && dist(p, target) < 3.3) {
+    } else if (!free && stage === 6 && inCentre(p.x, p.z) && dist(p, target) < 3.3) {
       yaw = PI + 0.227
       pitch = -0.121
       player.group.rotation.y = PI - yaw
@@ -2524,7 +2524,7 @@ export function game(world, home) {
     } else if (nearby?.kind === 'person') {
       if (nearby.joinFestival) return festival.start(0, p)
       wave = 2
-      const [who, line] = (inCentre(p.x) ? kentronTalks : talks)[nearby.index]
+      const [who, line] = (inCentre(p.x, p.z) ? kentronTalks : talks)[nearby.index]
       if (inAlba(p) && inAlba(nearby.body.pos)) {
         say(
           who,
@@ -2956,7 +2956,7 @@ export function game(world, home) {
       const contact = roomContact(x, z, r)
       if (contact != null) return contact
     }
-    if (inCentre(x)) return !!streets.contact(x, z, r, height, true) || streets.solid(x, z, height, true)
+    if (inCentre(x, z)) return !!streets.contact(x, z, r, height, true) || streets.solid(x, z, height, true)
     for (const o of obstacles)
       if (
         !o.carsOnly &&
@@ -2994,7 +2994,7 @@ export function game(world, home) {
     if (blocked(x, z, high ? 0.229 : 0.298, Math.max(floor, p.y))) return true
     if (high) return false
     // Whatever else is drawn there and solid: benches, tubs, walls, columns, scooters.
-    if (inCentre(p.x) && (carWall.stops(x, z, 0.22, p.y, p.x, p.z, groundNear) || standsInWay(p.x, p.z, x, z, p.y))) return true
+    if (inCentre(p.x, p.z) && (carWall.stops(x, z, 0.22, p.y, p.x, p.z, groundNear) || standsInWay(p.x, p.z, x, z, p.y))) return true
     for (const v of contacts.cars) {
       if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3 || p.y + 1.72 < v.pos.y) continue
       if (carDeck(v, x, z, 0.205) > p.y + 0.32) return true
@@ -3029,7 +3029,7 @@ export function game(world, home) {
     animals, care, camera, nav, guide: alley, toast, leaveStory,
     travel: centreTravel,
     changed: mission,
-    here: () => inCentre(p.x),
+    here: () => inCentre(p.x, p.z),
     missing: () => !herdComes(),
     cars: () => contacts.cars,
     elsewhere: () => cake.active || festival.active || valet.active,
@@ -3157,7 +3157,7 @@ export function game(world, home) {
       oldZ = p.z
     let nx = p.x + velocity.x * dt,
       nz = p.z + velocity.z * dt
-    if (!inCentre(p.x)) {
+    if (!inCentre(p.x, p.z)) {
       nx = clamp(nx, -109, 296)
       nz = clamp(nz, -324, 172)
     }
@@ -3173,7 +3173,7 @@ export function game(world, home) {
         d < 0.62 &&
         d > 0.001 &&
         air < 0.9 &&
-        (!stair || inCentre(p.x))
+        (!stair || inCentre(p.x, p.z))
       ) {
         const dx = ((p.x - body.pos.x) / d) * (0.62 - d),
           dz = ((p.z - body.pos.z) / d) * (0.62 - d)
@@ -3184,7 +3184,7 @@ export function game(world, home) {
       }
     }
     // Around the trunk of a tree or a lamp post, unless a wall is in the way.
-    const post = inCentre(p.x) && !upstairs(p) && !shopping() ? postAt(p.x, p.z, 0.24, p.y) : null
+    const post = inCentre(p.x, p.z) && !upstairs(p) && !shopping() ? postAt(p.x, p.z, 0.24, p.y) : null
     if (post) {
       const { x, z } = post
       if (!overlaps(p.x + x, p.z + z)) {
@@ -3193,7 +3193,7 @@ export function game(world, home) {
       }
     }
     // And around a dog, one step at a time.
-    const paws = inCentre(p.x) && !upstairs(p) && !shopping() ? animals.aside(p.x, p.z, p.y) : null
+    const paws = inCentre(p.x, p.z) && !upstairs(p) && !shopping() ? animals.aside(p.x, p.z, p.y) : null
     if (paws) {
       const k = Math.min(1, (dt * 5) / Math.hypot(paws.x, paws.z))
       if (!overlaps(p.x + paws.x * k, p.z + paws.z * k)) {
@@ -3201,14 +3201,14 @@ export function game(world, home) {
         p.z += paws.z * k
       }
     }
-    if (scooter.active && inCentre(p.x) && air < 0.9 && scooter.blocked(oldX, oldZ, p)) (p.x = oldX), (p.z = oldZ)
+    if (scooter.active && inCentre(p.x, p.z) && air < 0.9 && scooter.blocked(oldX, oldZ, p)) (p.x = oldX), (p.z = oldZ)
     // Integrate world height so jumping downhill doesn't pull the player
     // down at the same speed as the steps. Hoods and roofs are walkable.
     const floor = shopping() ? galleryFloor : upstairs(p) ? F : ground(p.x, p.z, p.y)
     let support = floor,
       vehicleBelow = null
     // He can stand on a bench or a low wall, once he has jumped up there.
-    if (inCentre(p.x) && !shopping() && !upstairs(p)) support = Math.max(support, carWall.top(p.x, p.z, p.y))
+    if (inCentre(p.x, p.z) && !shopping() && !upstairs(p)) support = Math.max(support, carWall.top(p.x, p.z, p.y))
     for (const v of contacts.cars) {
       if (Math.abs(p.x - v.pos.x) > 3 || Math.abs(p.z - v.pos.z) > 3) continue
       const deck = carDeck(v, p.x, p.z, 0.095)
@@ -3258,7 +3258,7 @@ export function game(world, home) {
       dt,
       gliding || scooter.active ? 0 : actual,
       false,
-      inCentre(p.x)
+      inCentre(p.x, p.z)
         ? Math.max(waterLevel(p), winter.value ? 0 : 1 - dist(p, cityPoint(8, -104)) / 54)
         : Math.max(
             0,
@@ -3413,7 +3413,7 @@ export function game(world, home) {
       if (stair && previousMode === 'foot') toast('Hold Q to look back at Ararat as you climb', 4)
       previousMode = current
     }
-    if (inCentre(p.x)) {
+    if (inCentre(p.x, p.z)) {
       const district = neighbourCourt(p) || yerazPlace(p)
         ? 'ARABKIR   •   ԵՐԱԶ ԹԱՂԱՄԱՍ'
         : arabkirArea(p)
@@ -3464,7 +3464,7 @@ export function game(world, home) {
       ? 'Yerevan cableway'
       : shopping()
         ? 'Tashir Street'
-        : inCentre(p.x)
+        : inCentre(p.x, p.z)
           ? nav.update(p, driving)
           : here
             ? home.room(p)
@@ -3486,7 +3486,7 @@ export function game(world, home) {
     } else if (shopping()) {
       const guide = hint(mall.guide(p))
       if (english(el('goal')) !== guide) el('goal').textContent = guide
-    } else if (inCentre(p.x) && !runIndex) {
+    } else if (inCentre(p.x, p.z) && !runIndex) {
       const goal = nav.offRoute ? 'R   Return to the nearest street' : nav.destination ? nav.guidance : null
       const advice =
         quest?.active
@@ -3560,7 +3560,7 @@ export function game(world, home) {
       if (nearby) prompt = 'Drive the ' + nearby.name
       if (
         (t >= notebookReplyUntil || dist(p, universityCorner.world(...studentPoint)) > 5) &&
-        (!nearby || inCentre(p.x)) &&
+        (!nearby || inCentre(p.x, p.z)) &&
         (free || stage !== 0 || dist(p, start) > 5)
       )
         for (let { body, index, chase, hit, wet } of people.crowd)
@@ -3573,10 +3573,10 @@ export function game(world, home) {
             nearby = { kind: 'person', body, index, joinFestival }
             prompt = joinFestival
               ? 'Join Lilit for Vardavar'
-              : 'Talk to ' + (body.group.userData.localName || (inCentre(p.x) ? kentronTalks : talks)[index][0])
+              : 'Talk to ' + (body.group.userData.localName || (inCentre(p.x, p.z) ? kentronTalks : talks)[index][0])
           }
       if (!nearby?.pos && !free && stage === 0 && dist(p, ani) < 3.35) prompt = 'Talk to Ani'
-      if (!nearby?.pos && !free && stage === 6 && inCentre(p.x) && dist(p, target) < 3.3)
+      if (!nearby?.pos && !free && stage === 6 && inCentre(p.x, p.z) && dist(p, target) < 3.3)
         prompt = 'Photograph Ararat'
     }
     for (let [i, item] of fruit.entries()) {
@@ -3605,12 +3605,12 @@ export function game(world, home) {
     el('clock').textContent = timed
       ? timer.toFixed(1) + ' s    /    ' + (stage === 3 ? '60 s' : '50 s') + ' bonus'
       : ''
-    checkpoint.visible = inCentre(p.x) && !free && [3, 4, 5].includes(stage) && (stage !== 3 || driving)
+    checkpoint.visible = inCentre(p.x, p.z) && !free && [3, 4, 5].includes(stage) && (stage !== 3 || driving)
     if (checkpoint.visible) {
       checkpoint.position.copy(target)
       checkpoint.scale.setScalar(stage === 3 ? 1 : 0.76)
     }
-    if (!free && inCentre(p.x)) {
+    if (!free && inCentre(p.x, p.z)) {
       const climbing = stage === 5 && !driving && onSteps(p.x, p.z)
       if (stage === 1 && dist(p, card) < 2.23) {
         mission(2)
@@ -4139,7 +4139,7 @@ export function game(world, home) {
     heading = yaw + (stair ? delta(yaw, back) : PI) * look
     let sin = Math.sin(heading),
       cos = Math.cos(heading)
-    const stepPos = onSteps(p.x, p.z) || (stair && inCentre(p.x) ? hill.local(p.x, p.z) : null)
+    const stepPos = onSteps(p.x, p.z) || (stair && inCentre(p.x, p.z) ? hill.local(p.x, p.z) : null)
     const sloped =
       stair && Math.abs((stepPos || p).x) > 16 && ground(p.x, p.z - 0.65) > ground(p.x, p.z + 0.65)
     pitchSlope = damp(pitchSlope, sloped ? cos : 0, 6, dt)
@@ -4184,7 +4184,7 @@ export function game(world, home) {
         oldLane(p.x + 6000, p.z - 3000))
     // A car can reverse right up to walls. Reserve space for lintels
     // and shallow porches which project beyond the footprint.
-    const chase = driving && inCentre(p.x) && !stair
+    const chase = driving && inCentre(p.x, p.z) && !stair
     const cameraRadius = alley ? 0.299 : chase ? 0.82 : 0.105
     const besidePlayground =
       Math.abs(p.x - yardPitch.origin.x) < 53 && Math.abs(p.z - yardPitch.origin.z) < 53
@@ -4201,7 +4201,7 @@ export function game(world, home) {
         break
       }
     }
-    if (!driving && inCentre(p.x)) f = Math.min(f, lobbyCamera(p, x, z))
+    if (!driving && inCentre(p.x, p.z)) f = Math.min(f, lobbyCamera(p, x, z))
     let showWalker = false
     if (!driving) {
       const view = onFoot.step({
@@ -4235,7 +4235,7 @@ export function game(world, home) {
     camera.position.set(cx, cy, cz)
     if (stair && look > 0.5) tilt -= Math.max(0, cy - base - 4) * 0.016
     camera.rotation.order = 'YXZ'
-    if (driving && inCentre(p.x) && !stair && car.body.load > 0) {
+    if (driving && inCentre(p.x, p.z) && !stair && car.body.load > 0) {
       const dh =
         streetFloor(p.x + Math.sin(heading) * 8, p.z - Math.cos(heading) * 8, null, p.y) -
         streetFloor(p.x, p.z, null, p.y)
@@ -4302,7 +4302,7 @@ export function game(world, home) {
     pinColor = flat(0x50dcff)
   function showCars(place, garageOnly = false) {
     const show = !garageOnly && !driving && !photo && !speaker && !panoramaTime && !inside(p)
-    const centre = inCentre(p.x)
+    const centre = inCentre(p.x, p.z)
     const lift = 2.33 + 0.12 * Math.sin(t * 3)
     let count = 0
     for (const v of contacts.cars) {
@@ -4410,7 +4410,7 @@ export function game(world, home) {
     square: visitSquare,
     route(q, name) {
       if (aragats.active) return false
-      if (driving ? !inCentre(p.x) : !canTravelHome()) return false
+      if (driving ? !inCentre(p.x, p.z) : !canTravelHome()) return false
       const drop = streets.nearest(q.x, q.z)
       if (!drop) return false
       const walk = [{ x: q.x, z: q.z, ...(q.y === undefined ? {} : { y: q.y }) }]
@@ -4933,7 +4933,7 @@ export function game(world, home) {
       stick.x = stick.y = 0
       velocity.set(0, 0, 0)
     }
-    stair = inCentre(p.x) ? !!onSteps(p.x, p.z) || summitWalk(p.x, p.z, p.y) === deckHeight : p.z < -0.1
+    stair = inCentre(p.x, p.z) ? !!onSteps(p.x, p.z) || summitWalk(p.x, p.z, p.y) === deckHeight : p.z < -0.1
     let u = clamp(+held('KeyD') - +held('KeyA') + stick.x, -1, 1)
     let v = clamp(+held('KeyW') - +held('KeyS') - stick.y, -1, 1)
     if (trip.autoWalk(u || v || held('ArrowLeft', 'ArrowRight'))) v = 1
@@ -5181,7 +5181,7 @@ export function game(world, home) {
         heading,
       )
       if (shopping()) mall.radar(el('mini'), p, heading)
-      else if (inCentre(p.x))
+      else if (inCentre(p.x, p.z))
         nav.radar(el('mini'), p, heading, car.pos, runIndex ? promenade.slice(runIndex) : !free && target ? (stage === 3 && driving ? roadCourse.slice(step) : [target]) : null)
       else drawMap(el('mini'), p, heading, car.pos, target, fruit)
     }

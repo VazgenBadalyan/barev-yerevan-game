@@ -2028,7 +2028,7 @@ export async function centreWorld(pace) {
     if (!come.length) return
     const blocks = new Map()
     for (const t of come) {
-      if (!t.thing || !inCentre(t[0])) continue
+      if (!t.thing || !inCentre(t[0], t[1])) continue
       const key = Math.floor(t[0] / size) + ' ' + Math.floor(t[1] / size)
       if (blocks.has(key)) blocks.get(key).push(t)
       else blocks.set(key, [t])
@@ -2082,7 +2082,7 @@ export async function centreWorld(pace) {
     const nearbySquare = distance(p, centre) < 430
     lights(t, p, nearbySquare)
     if (nearbySquare) details(t)
-    const active = inCentre(p.x)
+    const active = inCentre(p.x, p.z)
     halos.visible = active
     updateGround(p, active)
     // Phones see that far only from the terraces above the city.

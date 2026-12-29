@@ -17,9 +17,18 @@ export function onSteps(x, z) {
   const a = hill.local(x, z)
   return Math.abs(a.x) <= 25.3 && a.z < 0 && a.z >= -302 ? a : null
 }
-// The northern tip of the Hrazdan corridor reaches past x = -1700.
-// Story sets are near x = 0 and must stay on their own terrain.
-export const inCentre = (x) => x < -1250
+// The old promenade, Cascade and apartment share one small story set.
+// Include the chase camera and vehicle probes in its margin. The nearest
+// mapped road in Nor Nork clears even the terrain blend around this set.
+export function storyClearance(x, z) {
+  return Math.max(-180 - x, x - 360, -390 - z, z - 240)
+}
+export function inCentre(x, z) {
+  return x < -1250 || (x <= 2304 && z >= -576 && z <= 6336 && storyClearance(x, z) > 0)
+}
+// A high hill east of the origin must never become the apartment floor.
+export const storyYard = (p) => p.x >= 127 && storyClearance(p.x, p.z) <= 0
+export const upstairs = (p) => p.y > 12 && p.x > 130 && storyYard(p)
 // Use the same OSM ring as the district export, with no per-frame objects.
 export function arabkirArea(p) {
   const x = (p.x + 6000) * 10, z = (p.z - 3000) * 10
