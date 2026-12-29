@@ -35,6 +35,13 @@ export function districtCourse(route = 'boundary') {
       { ...leg('Nikoghayos Tigranyan Street', [[-5548.4,615.6],[-5534.5,422.3]]), building: 1312655673 },
     ]
   }
+  if (route === 'erebuni') {
+    const station=[-6593,6353], mall=[-5556,7754], museum=[-4291,7883], school=[-1914,8104]
+    return [
+      leg('Railway station via Erebuni Mall to the museum and the eastern slopes', [station,mall,museum,school]),
+      leg('Return through Erebuni to the railway station', [school,[-4138,6381],[-5356,6367],station]),
+    ]
+  }
   if (route === 'malatia') {
     if (!data.blocks.some(([id]) => id === 26374409)) throw Error('Run npm run map:malatia first')
     const approach=[-9050,1713], market=[-11176,4203], airport=[-15923,6761]

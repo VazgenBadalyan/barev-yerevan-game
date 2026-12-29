@@ -1,4 +1,4 @@
-// Run after npm run map:malatia. Compare the source outlines, safe approaches
+// Run after npm run map:erebuni. Compare the source outlines, safe approaches
 // and both driving and walking routes from the existing city and back.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -15,7 +15,7 @@ const labels = new Set(data.streetBook.map(r=>JSON.stringify(r)))
 assert.equal(labels.size,data.streetBook.length,'Duplicate bilingual street records')
 assert.deepEqual(data.streetBook.slice(0,base.streetBook.length),base.streetBook)
 const district = process.argv[2] ?? 'Kanaker-Zeytun'
-assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan','Ajapnyak','Malatia-Sebastia'].includes(district))
+assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan','Ajapnyak','Malatia-Sebastia','Erebuni'].includes(district))
 const source = read('work/kentron/city/index.json')
 assert.equal(data.timestamp, source.timestamp)
 const eligible = new Set()
@@ -66,6 +66,11 @@ const landmarks = new Map(district==='Nor Nork' ? [
   [26374409,'Yerevan Zvartnots International Airport'],[46771135,'Farm Market "Malatia"'],
   [406847498,'Malatia Mall'],[391003502,'Neptun Sport Complex'],
   [1126547478,'Holy Vartanants Martyrs Church'],
+] : district==='Erebuni' ? [
+  [17797379,'Yerevan railway station'],[820244230,'Erebuni Mall'],
+  [49449975,'Erebuni Museum-Reservation'],[128105734,'Erebuni District Municipality'],
+  [719566634,'Lusik Aguletsi House-Museum and Art Cafe'],
+  [618833735,'Yerevan secondary school N 107'],
 ] : [])
 const stops=[]
 for (const [key,b] of candidates) {
@@ -127,5 +132,11 @@ if (district === 'Ajapnyak') {
 if (district === 'Malatia-Sebastia') {
   for (const en of ['Sebastia Street','Gusan Sheram Street','Arno Babajanian Street','Zoravar Andranik Street','Admiral Isakov Avenue','Tichina Street','Raffi Street'])
     assert(used.has(en),'Missing street '+en)
+  assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
+}
+if (district === 'Erebuni') {
+  for (const en of ['Erebuni Street','Tigran Mets Avenue','Davit Bek Street','Sasuntsi Davit Street','Burnazyan Street','Muratsan Street','Artsakh Avenue'])
+    assert(used.has(en),'Missing street '+en)
+  assert(stops.some(s=>s.key.startsWith('49449975,') && s.en==='Erebuni Street' && s.number==='38'))
   assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
 }

@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak,Malatia-Sebastia}] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak,Malatia-Sebastia,Erebuni}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
@@ -19,7 +19,7 @@ work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia')
+districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia', 'Erebuni')
 mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
@@ -310,6 +310,13 @@ for way in ways:
         out[-2]=[-2765.6,2084.4]
         if old.hausdorff_distance(sh.LineString(out))>.35:
             raise ValueError('Check the kerb at Admiral Isakov and Amerikyan')
+    # Preserve the first segment of Sari Tagh 9th Street. The earlier
+    # boundary cut is the reference bearing for both plates at the corner.
+    if 'Erebuni' in selected and out[:2]==[[598.9,2736.4],[729.1,2588.1]]:
+        before=sh.LineString(out)
+        out.insert(1,[698.0,2623.5])
+        if before.hausdorff_distance(sh.LineString(out))>.1:
+            raise ValueError('Check Sari Tagh 9th Street')
     way[3]=out
     nx.add_path(graph,[tuple(c) for c in out])
 component=max(nx.connected_components(graph),key=len)
@@ -347,6 +354,38 @@ facade_rings = {
     984650656: [8734, 33226, 8761, 33165, 8614, 33120, 8608, 33122, 8590, 33186],
     984650661: [8645, 32653, 8703, 32676, 8676, 32755, 8755, 32788, 8797, 32646, 8664, 32603],
 }
+
+if 'Erebuni' in selected:
+    # These walls have a handmade plan indexed by edge, starting at the
+    # first corner. Keep the frozen rings where the new roads allow it.
+    surveyed = {
+        544864907, 596848977, 596849142, 728313040, 728313043, 750352415, 750352684,
+        901278717, 901278718, 901278720, 901278724, 901278726, 901278735, 943017149,
+        964650481, 964650487, 964650495, 984384366, 984650622, 984650630, 984650632,
+        984650638, 984650648, 984650658, 984650659, 984650660, 984661403, 984661406,
+        984661407, 984661409, 984661410, 984661420, 984661425, 984661429, 984661439,
+        985157384, 985157386, 985157387, 985157393, 985169101, 985169102, 985169113,
+        985169118,
+    }
+    pilot=json.loads((root/'tools/map-source/kentron.json').read_text())
+    for oid,_,ring in pilot['blocks']:
+        if oid in surveyed:
+            if oid in facade_rings:
+                raise ValueError(f'Ambiguous Erebuni survey {oid}')
+            facade_rings[oid]=ring
+    del pilot
+    # Seven more touch a new driving corridor. Inset only the exposed
+    # corners (at most 90 cm), keeping the shared party wall, winding
+    # and edge count. Three plans now use the inset first corner.
+    facade_rings.update({
+        901278719: [9882, 31834, 9911, 31875, 9975, 31828, 10046, 31754, 10020, 31737, 10046, 31694, 9992, 31655, 9944, 31727, 9948, 31745],
+        984650647: [8698, 33492, 8746, 33500, 8756, 33477, 8782, 33489, 8800, 33449, 8748, 33427, 8732, 33460, 8706, 33456],
+        984661422: [9096, 32605, 9145, 32626, 9179, 32565, 9131, 32539],
+        984661423: [8980, 32677, 9099, 32716, 9130, 32638, 9010, 32596],
+        984661424: [8886, 32657, 8980, 32677, 9010, 32596, 8934, 32562],
+        984661428: [9527, 32149, 9533, 32177, 9636, 32169, 9623, 32112, 9581, 32128, 9584, 32138],
+        728313042: [525, 39048, 521, 39100, 647, 39110, 643, 39220, 697, 39221, 712, 39052],
+    })
 # Use nearby homes for a missing height, irrespective of feature numbering.
 # The map compiler keeps these provisional until there is a source count.
 from statistics import median

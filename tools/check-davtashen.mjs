@@ -33,7 +33,7 @@ if(process.argv[2]==='--reference') {
 } else {
   assert(process.execArgv.includes('--conditions=regional'),'Run with --conditions=regional')
   const area=process.argv[2]??'davtashen'
-  assert(['malatia','ajapnyak','avan','nor-nork','nork','davtashen'].includes(area))
+  assert(['erebuni','malatia','ajapnyak','avan','nor-nork','nork','davtashen'].includes(area))
   const samples=JSON.parse(execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--reference',area],{maxBuffer:8*1024*1024}))
   const read=key=>readCity('public/map/city',key)
   const index=read('index'), pages=new Map()
@@ -71,6 +71,7 @@ if(process.argv[2]==='--reference') {
   assert.equal(signedBytes(),0)
   assert(peak>0)
   if(area==='davtashen')assert(bridge>100 && west>100)
+  else if(area==='erebuni')assert(samples.some(([x,z])=>x< -6400 && z>6000) && samples.some(([x,z])=>x> -2300 && z>7600))
   else if(area==='malatia')assert(samples.some(([x,z])=>x< -15500 && z>6300) && samples.some(([x,z])=>x> -11500 && z>4100))
   else if(area==='ajapnyak')assert(samples.some(([x])=>x< -12100) && samples.some(([,z])=>z< -800) && samples.some(([,z])=>z>2000))
   else if(area==='avan')assert(samples.some(([x,z])=>Math.abs(x)<180 && Math.abs(z)<390) && samples.some(([,z])=>z< -1800))

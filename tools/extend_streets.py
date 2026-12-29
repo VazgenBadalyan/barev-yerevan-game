@@ -50,12 +50,23 @@ def extension(data):
     # move. Retain its survey key by starting at the same surviving point.
     original = {(oid,tuple(ring)): (height,p) for (oid,height,ring),p in
                 zip(base['blocks'],base['profiles'],strict=True)}
+    # On the seven inset Erebuni frontages the edge numbers are intact.
+    # Keep the earlier roof height, use, materials and entrance side.
+    inset_ids = {901278719, 984650647, 984661422, 984661423, 984661424, 984661428, 728313042}
+    inset = {oid: (ring,attrs) for (oid,ring),attrs in original.items() if oid in inset_ids}
     changed = []
     for i,(block,p) in enumerate(zip(data['blocks'],data['profiles'],strict=True)):
         oid,_,ring = block
         if (oid,tuple(ring)) in original:
             block[1],data['profiles'][i] = original[oid,tuple(ring)]
             continue
+        if oid in inset:
+            old,attrs = inset[oid]
+            if len(ring)==len(old) and all(
+                (ring[k]-old[k])**2+(ring[k+1]-old[k+1])**2 <= 81
+                for k in range(0,len(old),2)
+            ):
+                block[1],data['profiles'][i] = attrs
         if oid==475127080:  # Myasnikyan Avenue, a surveyed house on the Nork side.
             if len(ring)!=8:
                 raise ValueError('Check the four walls on Myasnikyan Avenue')

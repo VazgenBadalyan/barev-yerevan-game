@@ -12,14 +12,14 @@ if (roundTrips!==undefined && (!['repeat','retained'].includes(variant) || !Numb
   throw Error('Use a positive round-trip count with repeat or retained')
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
-const route = variant.replace(/^(kanaker|davtashen|malatia|ajapnyak|avan|nor-nork|nork)-fast$/, '$1')
-const course = ['drive','quick','arabkir','addresses','kanaker','davtashen','malatia','ajapnyak','avan','nor-nork','nork'].includes(route)
-  ? (await import('./district-route.mjs')).districtCourse(['arabkir','addresses','kanaker','davtashen','malatia','ajapnyak','avan','nor-nork','nork'].includes(route) ? route : 'boundary')
+const route = variant.replace(/^(kanaker|davtashen|erebuni|malatia|ajapnyak|avan|nor-nork|nork)-fast$/, '$1')
+const course = ['drive','quick','arabkir','addresses','kanaker','davtashen','erebuni','malatia','ajapnyak','avan','nor-nork','nork'].includes(route)
+  ? (await import('./district-route.mjs')).districtCourse(['arabkir','addresses','kanaker','davtashen','erebuni','malatia','ajapnyak','avan','nor-nork','nork'].includes(route) ? route : 'boundary')
   : undefined
 // For a packaged web build, use the local play.html URL served with
 // compression. 'transfer' records both first-use and background map bytes.
 const transfer = variant === 'transfer'
-const starts = ['kanaker','davtashen','malatia','ajapnyak','avan','nor-nork','nork','komitas'].includes(route) ? ['komitas'] : variant === 'pilot' || transfer ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
+const starts = ['kanaker','davtashen','erebuni','malatia','ajapnyak','avan','nor-nork','nork','komitas'].includes(route) ? ['komitas'] : variant === 'pilot' || transfer ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
   const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'||variant.endsWith('-fast')?148:34, jumps,

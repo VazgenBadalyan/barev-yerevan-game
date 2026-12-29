@@ -150,6 +150,13 @@ export function finishBuildings(data, overrides, doors) {
             }
           : houseProfile(data, index, pts)
     const tagged = index < data.blocks.length ? { ...profile } : {}
+    // The tagged Aivazovski approach is beside the museum. Keep the raw
+    // survey and use the visitor address for the bilingual address book.
+    // https://www.visityerevan.am/places/details/57/en/
+    if (id === 49449975 && profile.number === '38') {
+      profile.en = 'Erebuni Street'
+      profile.hy = 'Էրեբունու փողոց'
+    }
     const entries = attachSurvey(profile, id, c, pts, doors)
     const edge = profile && edgeCode(id, c[0], c[1])
     if (edge) profile.courtEdges = edge
