@@ -1268,8 +1268,15 @@ export function navigation() {
         z: z + (((e.clientY - r.top) / r.height - 0.5) * h) / scale,
       }
     }
-    let down = null
+    let down = null, revealActions = false
+    // On touch, moving the page during pointerup sends the following
+    // click to whichever street button slides under the finger.
+    canvas.onclick = () => {
+      if (revealActions) get('jump').scrollIntoView({ block: 'nearest' })
+      revealActions = false
+    }
     canvas.onpointerdown = (e) => {
+      revealActions = false
       canvas.setPointerCapture(e.pointerId)
       down = { point: toWorld(e), x: e.clientX, z: e.clientY }
     }
@@ -1289,7 +1296,7 @@ export function navigation() {
         const district = districtHit(districtLabels, scale, pos)
         if (district) {
           choose(district, district.name, true)
-          get('jump').scrollIntoView({ block: 'nearest' })
+          revealActions = true
         } else if (atlas && scale < .134) {
           x = pos.x
           z = pos.z

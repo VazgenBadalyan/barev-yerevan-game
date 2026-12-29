@@ -31,10 +31,35 @@ async function inspect(page,{url, folder, phone}) {
     await game.keyboard.press('m')
     await game.locator('#districts').waitFor({state:'visible',timeout:7000})
     const before = await measure(), offset=files.length
+    // Follow the rendered label even if it moved to avoid a marker. A touch
+    // click must finish on the canvas before the action row scrolls into view.
+    await game.evaluate(()=>{
+      const canvas=document.querySelector('#atlas'), c=canvas.getContext('2d')
+      const text=c.fillText
+      c.fillText=function(word,x,y,...rest){
+        if (word==='Shengavit') {
+          const p=c.getTransform().transformPoint({x,y})
+          window.labelPosition=[p.x/canvas.width,p.y/canvas.height]
+        }
+        return text.call(this,word,x,y,...rest)
+      }
+    })
     await game.locator('#districts').click()
     await wait(()=>document.querySelector('#districts')?.getAttribute('aria-pressed')==='true')
     const kind=phone?'phone':'desktop'
     await game.screenshot({path:folder+'/map-'+kind+'.png'})
+    const stops=game.locator('.stops button')
+    if (await stops.count()!==12) errors.push('Missing district choices')
+    const [x,y]=await game.evaluate(()=>{
+      const box=document.querySelector('#atlas').getBoundingClientRect()
+      const [u,v]=window.labelPosition
+      return [box.x+u*box.width,box.y+v*box.height]
+    })
+    if (phone) await game.touchscreen.tap(x,y)
+    else await game.mouse.click(x,y)
+    const selected=await game.locator('.stops button[aria-pressed=true]').allTextContents()
+    if (selected.length!==1 || selected[0]!=='Shengavit') errors.push('Wrong district after tap: '+selected)
+    await game.locator('#districts').click()
     const box=await game.locator('#atlas').boundingBox()
     await game.mouse.move(box.x+box.width/2,box.y+box.height/2)
     await game.mouse.down()
