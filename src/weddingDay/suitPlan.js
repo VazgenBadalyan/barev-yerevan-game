@@ -54,10 +54,17 @@ export const scolds = [
   'Vartan! Vartan, bring the big pan!',
   'In my day even the thieves had manners!',
 ]
+// What fits the moment comes first; nothing twice before she has said it all.
+export function scolding(said, { carrying = '', y = 0, next = '' } = {}) {
+  if (said.length % scolds.length === 0) return 0
+  const left = scolds.map((_, i) => i).filter((i) => !said.slice(said.length - (said.length % scolds.length)).includes(i))
+  const fits = [[5, next === 'pan'], [6, carrying], [4, y > 4], [2, y > 1]]
+  return fits.find(([i, now]) => now && left.includes(i))?.[0] ?? left[0]
+}
 export function climb(random = Math.random) {
   const s = {
-    time: 0, hits: 0, calm: 9, seen: false, carrying: '', phase: 'climb', stars: 0, thrown: [], scold: 0, line: '', said: 9, hurt: 0,
-    her: { u: porch.u, v: porch.v },
+    time: 0, hits: 0, calm: 9, seen: false, carrying: '', phase: 'climb', stars: 0, thrown: [], line: '', said: 9, hurt: 0,
+    her: { u: porch.u, v: porch.v }, told: [], hush: false,
   }
   let next = 0
   const say = (line) => { s.line = line; s.said = 0 }
@@ -82,7 +89,12 @@ export function climb(random = Math.random) {
       const flight = 0.95 + near * 0.032, lead = flight * (0.55 + random() * 0.3), wide = random() * 2 * PI, off = random() * 0.55
       const to = { u: me.u + me.vu * lead + cos(wide) * off, v: me.v + me.vv * lead + sin(wide) * off, y: me.y }
       s.thrown.push({ kind: kinds[next % kinds.length], from: { u: s.her.u, v: s.her.v, y: porch.top + 1.7 }, to, flight, age: 0, spin: random() * 6 })
-      if (next % 2 === 0) say(scolds[s.scold++ % scolds.length])
+      // hush: somebody is still talking.
+      if (next === 0 || (next % 2 === 0 && !s.hush) || (kinds[(next + 1) % kinds.length] === 'pan' && !s.hush && !s.told.slice(-3).includes(5))) {
+        const i = scolding(s.told, { carrying: s.carrying, y: me.y, next: kinds[(next + 1) % kinds.length] })
+        s.told.push(i)
+        say(scolds[i])
+      }
       next++
       event = { kind: 'throw' }
     }

@@ -2,7 +2,8 @@
 import * as T from 'three'
 import { label as sign, scene, std, V } from '../engine.js'
 import { ground } from '../terrain.js'
-import { actionSound, chime, impact } from '../sound.js'
+import { actionSound, chime, impact, spoken } from '../sound.js'
+import { file, parts, scoldNames, voice } from './suitVoices.js'
 import { courtyard, placeOf } from './places.js'
 import { cast, clock, dressUp, model, person, poses, set, snowy, soft } from './stage.js'
 import { blocks, climb, flying, limit, narek as groom, porch, solidAt, start, suits, topAt } from './suitPlan.js'
@@ -100,6 +101,9 @@ const projectile = (kind) => model((put) => {
 export function suit(ctx) {
   const { ui, game } = ctx, p = game.player.pos
   let run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 0
+  // heard: he has asked for his suit. later: until he explains the way. takes: which recording.
+  let heard = false, later = 0, takes = 0
+  const voices = spoken(file, parts)
   const at = V()
   const floor = ground(courtyard.x, courtyard.z)
   function make() {
@@ -166,11 +170,22 @@ export function suit(ctx) {
       made.tatik.look(p)
       made.vest?.removeFromParent()
       made.vest = null
+      heard = false
+      later = 0
+      takes = 0
+      voices.stop()
+      voices.ready()
     },
     begin() {
-      ui.talk('Narek', 'Go up by the crates on the left. Slowly, and not a sound.', 5)
+      // The browser gives no sound before the first key: then he says it now.
+      if (heard) return crates()
+      const long = voices.say('narek-roof')
+      ui.talk('Narek', own.intro.words.slice(1, -1), Math.max(5, long))
+      made.narek.talks(long)
+      later = long || 5
     },
     stop() {
+      voices.stop()
       carry('')
       made.place.visible = false
       made.narek.hide()
@@ -195,7 +210,8 @@ export function suit(ctx) {
         run.take(near)
         carry(near)
         chime()
-        ui.talk('Aram', near === 'black' ? 'Black. Red flower. Now down, quick, before she gets another slipper.' : before ? 'Alright, this one then.' : 'Well, a suit’s a suit.', 4)
+        const [name, line] = near === 'black' ? ['aram-black', 'Black. Red flower. Now down, quick, before she gets another slipper.'] : before ? ['aram-switch', 'Alright, this one then.'] : ['aram-suit', 'Well, a suit’s a suit.']
+        aram(name, line, 4)
       } else if (run.carrying && run.home(me)) give()
       return true
     },
@@ -205,22 +221,30 @@ export function suit(ctx) {
       const vu = last ? (q.u - last.u) / dt : 0, vv = last ? (q.v - last.v) / dt : 0
       last = q
       me = { u: q.u, v: q.v, y, vu: Math.max(-7, Math.min(7, vu)), vv: Math.max(-7, Math.min(7, vv)) }
+      if (later > 0 && (later -= dt) <= 0) crates()
+      run.hush = voices.busy
       const event = run.step(dt, me)
       pant += dt
-      if (event?.kind === 'throw') (actionSound('splash', 0.5), (pant = 0), made.tatik.talks(1.6))
+      if (event?.kind === 'throw') (actionSound('splash', 0.5), (pant = 0))
       if (event?.kind === 'miss') actionSound('splash', 0.35)
       if (event?.kind === 'hit') {
         impact()
         const a = world(event.u, event.v), o = world(0, 0)
         game.knock((a.x - o.x) * 3.4, (a.z - o.z) * 3.4)
-        ui.talk('Aram', { slipper: 'Auntie, jan, don’t hit me!', potato: 'Why potatoes, Auntie?!', pan: 'Now a pan, too?!', snow: 'Ooh, that’s cold!' }[event.with], 1.8)
-      } else if (run.line && run.said < dt * 1.5) ui.talk('Auntie', run.line, 2.6)
+        aram('aram-' + event.with, { slipper: 'Auntie, jan, don’t hit me!', potato: 'Why potatoes, Auntie?!', pan: 'Now a pan, too?!', snow: 'Ooh, that’s cold!' }[event.with], 1.8)
+      } else if (run.line && run.said < dt * 1.5) {
+        const long = voices.say(scoldNames[run.told.at(-1)], ears(made.tatik.pos))
+        ui.talk('Auntie', run.line, Math.max(2.6, long))
+        made.tatik.talks(long || 1.6)
+      }
       const h = world(run.her.u, run.her.v)
       made.tatik.pos.x = h.x
       made.tatik.pos.z = h.z
       draw(dt)
       made.narek.tick(dt)
       made.tatik.tick(dt)
+      if (run.phase === 'caught') made.tatik.talks(voices.say('auntie-eat', { wait: 0.5 }))
+      if (run.phase === 'late') made.narek.talks(voices.say('narek-tracksuit', { wait: 0.5 }))
       if (run.phase === 'caught') return ctx.fail('Մորքուր　/　Auntie', 'She has your jacket now', `“Sit. Eat. Then you explain.” ${limit} hits. She also has your mother’s phone number.`)
       if (run.phase === 'late') return ctx.fail('Նարեկ　/　Narek', 'Too late for a suit', '“Maybe I’ll just go in a tracksuit. Give the priest a surprise.”')
       show()
@@ -232,6 +256,7 @@ export function suit(ctx) {
       draw(0)
     },
     view(dt, age, phase) {
+      if (phase === 'intro' && !heard && age > 0.6 && voices.awake) (made.narek.talks(voices.say('narek-roof')), (heard = true))
       const n = made.narek.pos
       if (phase === 'intro') {
         // From Narek up over the roofs to the black one, and back.
@@ -244,6 +269,24 @@ export function suit(ctx) {
       }
     },
   }
+  // Where a voice comes from: quieter from far, and from its side of the picture.
+  function ears(from) {
+    const dx = from.x - p.x, dz = from.z - p.z, d = Math.hypot(dx, dz) || 1
+    const e = game.camera.matrixWorld.elements
+    return { near: Math.max(0.5, Math.min(1, 1.12 - d * 0.035)), side: Math.max(-0.6, Math.min(0.6, ((dx * e[0] + dz * e[2]) / d) * Math.min(1, d / 5) * 0.6)) }
+  }
+  // Aram has two recordings of everything he says.
+  function aram(name, line, seconds) {
+    later = 0
+    const long = voices.say(voice(name, takes++))
+    ui.talk('Aram', line, Math.max(seconds, long))
+  }
+  function crates() {
+    later = 0
+    const long = voices.say('narek-crates', ears(made.narek.pos))
+    ui.talk('Narek', 'Go up by the crates on the left. Slowly, and not a sound.', Math.max(5, long))
+    made.narek.talks(long)
+  }
   function give() {
     const n = run.give(), k = run.carrying
     run.thrown.length = 0
@@ -252,6 +295,7 @@ export function suit(ctx) {
     made.vest?.removeFromParent()
     made.vest = dressUp(made.narek.body, suits[k].color)
     made.narek.pose(k === 'black' ? poses.wave(() => t) : poses.crossed)
+    made.narek.talks(voices.say('narek-' + k, { wait: 0.7 }))
     ctx.win(n, k === 'black' ? 'A groom!' : 'It is a suit', `“${suits[k].says}”　·　${clock(run.time)}　·　${run.hits} ${run.hits === 1 ? 'hit' : 'hits'}`)
   }
   function draw(dt) {

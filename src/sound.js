@@ -170,6 +170,49 @@ function hornSound(body) {
     .catch(() => void horns.delete(path)))
   return horns.get(path)
 }
+// Spoken lines, many in one file. parts: { name: [start, length] } in seconds. A line has
+// one speaker; the next one cuts it off. Same mute switch as the rest.
+export function spoken(path, parts) {
+  let file = null, now = null
+  const load = () => (file ??= fetch(window.bundleFiles?.[path] || './' + path)
+    .then((r) => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer() })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .catch((e) => (console.warn('No voices', e), (file = Promise.resolve(null)))))
+  const stop = () => {
+    if (now?.node) {
+      now.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02)
+      now.node.stop(ctx.currentTime + 0.1)
+    }
+    now = null
+  }
+  return {
+    ready: () => void (ctx && load()),
+    stop,
+    get awake() { return !!ctx && ctx.state === 'running' },
+    get busy() { return !!now && ctx.currentTime < now.until },
+    // near: 0…1, side: -1…1, wait: seconds. Returns how long the line is.
+    say(name, { near = 1, side = 0, wait = 0 } = {}) {
+      const part = parts[name]
+      if (!part || !ctx) return 0
+      stop()
+      const line = (now = { until: ctx.currentTime + wait + part[1] })
+      const from = ctx.currentTime + wait
+      load().then((buffer) => {
+        if (!buffer || now !== line || ctx.currentTime > from + 0.7) return
+        const node = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner()
+        node.buffer = buffer
+        gain.gain.value = 1.9 * near
+        pan.pan.value = side
+        node.connect(gain).connect(pan).connect(master)
+        const at = Math.max(from, ctx.currentTime)
+        node.start(at, part[0], part[1])
+        line.until = at + part[1]
+        Object.assign(line, { node, gain })
+      })
+      return part[1]
+    },
+  }
+}
 // Loads it, so that the first press is not late.
 export const readyHorn = (body) => void (ctx && hornSound(body))
 export function carHorn(body, times = 1) {

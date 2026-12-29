@@ -6,6 +6,7 @@ import { captions } from '../src/weddingDay/captions.js'
 import { chapters, dayBook, hearsay, order, patience } from '../src/weddingDay/chapters.js'
 import { missions, scoreBook, story } from '../src/missionBook.js'
 import * as suit from '../src/weddingDay/suitPlan.js'
+import { parts, scoldNames, voice } from '../src/weddingDay/suitVoices.js'
 import * as ring from '../src/weddingDay/ringPlan.js'
 import * as door from '../src/weddingDay/doorPlan.js'
 import * as convoy from '../src/weddingDay/convoyPlan.js'
@@ -227,4 +228,22 @@ test('A roof of the wedding day holds him up, also while he walks on it', () => 
     assert.equal(suit.topAt(u, v, b.top), b.top)
     assert.ok(!suit.solidAt(u, v, 0, b.top) || b.kind === 'shed')
   }
+})
+
+test('Every line of the suit has a voice, and Auntie says what fits', () => {
+  const said = ['roof', 'crates', 'tracksuit', ...Object.keys(suit.suits)].map((q) => 'narek-' + q)
+  for (const q of ['black', 'switch', 'suit', ...suit.kinds]) said.push(voice('aram-' + q), voice('aram-' + q, 1))
+  assert.equal(scoldNames.length, suit.scolds.length)
+  for (const name of [...said, ...scoldNames, 'auntie-eat']) assert.ok(parts[name], name)
+  // No line reaches into the next one.
+  const line = Object.values(parts).sort((a, b) => a[0] - b[0])
+  line.forEach(([from, long], i) => assert.ok(long > 0.5 && (!line[i + 1] || from + long < line[i + 1][0])))
+  assert.equal(suit.scolding([]), 0)
+  assert.equal(suit.scolding([0], { next: 'pan', y: 5 }), 5)
+  assert.equal(suit.scolding([0], { carrying: 'black' }), 6)
+  assert.equal(suit.scolding([0], { y: 5 }), 4)
+  const told = []
+  for (let i = 0; i < 14; i++) told.push(suit.scolding(told, { y: 5, carrying: 'blue' }))
+  assert.equal(new Set(told.slice(0, 7)).size, 7)
+  assert.equal(new Set(told.slice(7)).size, 7)
 })
