@@ -6,6 +6,7 @@ import { streetPages } from '../tools/detail-pages.mjs'
 import { makeNetwork } from '../src/streets.js'
 import { nextRegion } from '../src/nextRegion.js'
 import { arrivalSite } from '../src/arrival.js'
+import pilot from '../tools/map-source/kentron.json' with {type:'json'}
 import { plateWords } from '../src/streetNames.js'
 import { accept, reset, piecesOn, shopTaken } from '../src/living/plan.js'
 
@@ -15,8 +16,20 @@ test('The full street survey survives page edges, eviction and return at both gr
   const { parking, letters, ...details } = await streetPages(net)
   // The four added hand-built sections replace five generic shop fronts.
   assert.equal(details.living.length,62)
-  assert.equal(details.plates.length,468)
-  assert.equal(details.fronts.length,1171)
+  // The first district extension adds 41 bilingual signs and 21 shop fronts.
+  assert.equal(details.plates.length,468 + 41)
+  assert.equal(details.fronts.length,1171 + 21)
+  // Only the wall of Karapet Ulnetsi 59/5 was recut across a shop.
+  // Its sign follows the wall by 7 m. Retain the business and orientation.
+  const placed = new Set(source.data.shops.map(row=>JSON.stringify(row)))
+  const changed = pilot.shops.filter(row=>!placed.has(JSON.stringify(row)))
+  assert.deepEqual(changed.map(r=>r[0]),[466749885])
+  const [id,x,z,nx,nz,...spec] = changed[0]
+  const shop = source.data.shops.find(r=>r[0]===id)
+  assert.deepEqual(shop.slice(5),spec)
+  assert.ok(Math.hypot(shop[1]-x,shop[2]-z)<=70)
+  assert.ok(nx*shop[3]+nz*shop[4]>.999)
+  assert.ok(details.fronts.some(q=>q.id===id))
   assert.equal(details.terraces.length,32)
   assert.equal(parking.length,2)
   const atlas = new Set(letters.map(q=>JSON.stringify(q)))

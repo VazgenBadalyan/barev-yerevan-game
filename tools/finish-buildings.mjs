@@ -74,7 +74,6 @@ import { yard } from '../src/sites.js'
 import { northBuildings } from '../src/northPlan.js'
 import { facades, abovyanHeights } from '../src/republicPlan.js'
 import { east, south, expand } from '../src/streets.js'
-import survey from '../src/entranceSurvey.json' with { type: 'json' }
 
 function attachSurvey(profile, id, c, pts, doors) {
   const record = doors[[id, c[0], c[1]]]
@@ -91,7 +90,7 @@ const cascadeHeights = new Map([[49773089, 14.91]])
 
 // Keep the source ring for plot links, survey keys, and split wings. Record
 // the drawn outline separately when a corrected passage changes its corners.
-export function finishBuildings(data, overrides, doors = survey) {
+export function finishBuildings(data, overrides, doors) {
   // Measure before rounding. The small Gyulbenkyan shop was lost in the
   // original extract. Append it without changing any existing row numbers.
   const [shop, ring] = arabkir.shop

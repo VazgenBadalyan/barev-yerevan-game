@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { entrances } from './map-snapshot.mjs'
 
 export function buildingKeys(data) {
   return new Set([...data.blocks, ...data.supplements].map(([id,,[x,z]]) => [id,x,z].join(',')))
@@ -14,7 +15,7 @@ export function checkKeys(keys, text, name) {
   }
   return count
 }
-export function checkSurveys(data, doors) {
+export function checkSurveys(data, doors = entrances) {
   const keys = buildingKeys(data)
   let checked = 0
   for (const dir of ['../src/', './surveys/']) {
