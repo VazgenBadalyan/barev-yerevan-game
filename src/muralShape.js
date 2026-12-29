@@ -9,6 +9,15 @@ export const near = 230,
   far = 290 // metres
 export const ahead = 0.025 // metres in front of the wall
 
+// A missing wall in one region can be on the next street page. The two
+// free-standing surfaces also need local terrain before being positioned.
+export function muralHere(plan, net) {
+  if (!net.resident) return true
+  if (plan.wall) return net.blocks.some(b => b.id === plan.wall[0])
+  if (plan.line) return net.resident(...plan.line[0]) && net.resident(...plan.line[1])
+  return net.resident(plan.ground.x, plan.ground.z)
+}
+
 // The wall as living/kit.js sees it: x to the right, y up from the highest ground.
 export function wallFrame(id, k, city = streets) {
   const b = findBlock(city, id),
