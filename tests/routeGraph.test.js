@@ -86,3 +86,15 @@ test('Junction links widen before vertex IDs and every index can grow past 65535
     assert.deepEqual(line(city.route(b, a, true)), line(path).reverse())
   }
 })
+
+test('More than 256 widths and fractional costs survive packing in either direction', () => {
+  const points = [], ways = []
+  for (let i=0; i<300; i++) {
+    points.push(10*i,-10*i)
+    if (i) ways.push([0,4+i/70,0,1+i/900,[i-1,i]])
+  }
+  const g = routeGraph({names:[['lane','']],points,ways,count:ways.length})
+  const roads = [...g.roads(-Infinity,-Infinity,Infinity,Infinity)]
+  assert.deepEqual(roads.map(r=>[r.w,r.cost]),ways.map(w=>[w[1],w[3]]))
+  assert.throws(()=>routeGraph({names:[['lane','']],points:[0,0,0,300000],ways:[ways[0]],count:1}),/outside the city/)
+})

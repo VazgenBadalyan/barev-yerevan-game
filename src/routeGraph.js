@@ -7,35 +7,61 @@ import { onVictory } from './gorgePlan.js'
 const indices = (length, maximum) =>
   maximum <= 0xffff ? new Uint16Array(length) : new Uint32Array(length)
 
+// Keep the original decimetres. Only junctions moved during kerb
+// alignment need a double. The marker is outside the projected city.
+function coordinates(points, adjusted) {
+  const marker = 0x40000000
+  const grid = new Int32Array(points)
+  const exact = new Float64Array(adjusted.length / 3 * 2)
+  for (let i=0; i<points.length; i++) {
+    if (grid[i] !== points[i] || grid[i] >= marker) throw Error('Invalid road coordinate')
+  }
+  for (let k=0, j=0; k<adjusted.length; k+=3) {
+    const i = 2*adjusted[k]
+    grid[i] = marker + j
+    exact[j++] = adjusted[k+1]
+    grid[i+1] = marker + j
+    exact[j++] = adjusted[k+2]
+  }
+  function at(i) {
+    const q = grid[i]
+    return q >= marker ? exact[q-marker] : (i%2 ? 3000 : -6000) + q*.1
+  }
+  return { at, bytes:grid.byteLength+exact.byteLength }
+}
+
+// Widths and route costs repeat across many streets. Preserve their
+// original precision and avoid retaining the imported way arrays.
+function attribute(ways, column) {
+  const index = new Map()
+  for (const way of ways) if (!index.has(way[column])) index.set(way[column],index.size)
+  const codes = index.size <= 256 ? new Uint8Array(ways.length) : indices(ways.length,index.size-1)
+  for (let i=0; i<ways.length; i++) codes[i] = index.get(ways[i][column])
+  const values = Float64Array.from(index.keys())
+  return { at: i => values[codes[i]], bytes:values.byteLength+codes.byteLength }
+}
+
 // City-wide connectivity, including alleys and separate bridge levels. No
 // meshes, building profiles, street markings or links into a resident square.
 // Node numbers come from the original projection so route ties stay stable.
 export function routeGraph({ names, points, ways, count, adjusted=[] }) {
   const nodes = points.length / 2
-  const xy = new Float64Array(points.length)
-  for (let i=0; i<points.length; ++i) xy[i] = (i%2 ? 3000 : -6000) + points[i] * .1
-  for(let k=0;k<adjusted.length;k+=3) {
-    const i=2*adjusted[k]
-    xy[i]=adjusted[k+1]
-    xy[i+1]=adjusted[k+2]
-  }
+  const {at:xy,bytes:coordinateBytes} = coordinates(points, adjusted)
   const noLink = 2*count // One past the last link doubles as the empty list.
   const first = indices(nodes,noLink).fill(noLink), next = indices(noLink,noLink)
   const ends = indices(noLink,nodes-1), way = indices(count,ways.length-1)
   const start = indices(ways.length+1,count), titles = indices(ways.length,names.length-1)
-  const flags = new Uint8Array(ways.length), weights = new Float64Array(ways.length)
-  const widths = new Float64Array(ways.length), bounds = new Float32Array(ways.length*4)
+  const flags = new Uint8Array(ways.length), weights = attribute(ways,3)
+  const widths = attribute(ways,1), bounds = new Int16Array(ways.length*4)
   let edgeCount = 0
   for (let i=0;i<ways.length;++i) {
-    const [name, width, bits, cost, ids] = ways[i]
+    const [name, , bits, , ids] = ways[i]
     start[i] = edgeCount
     titles[i] = name
     flags[i] = bits
-    widths[i] = width
-    weights[i] = cost
     let left=Infinity, right=-Infinity, top=Infinity, bottom=-Infinity
     for (let k=0;k<ids.length;k++) {
-      const id = ids[k], x = xy[2*id], z = xy[2*id+1]
+      const id = ids[k], x = xy(2*id), z = xy(2*id+1)
       left = Math.min(left,x)
       top = Math.min(top,z)
       right = Math.max(right,x)
@@ -46,6 +72,8 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
         way[edgeCount++] = i
       }
     }
+    if (left < -32768 || top < -32768 || right > 32767 || bottom > 32767)
+      throw Error('Road outside the city grid')
     bounds.set([Math.floor(left),Math.floor(top),Math.ceil(right),Math.ceil(bottom)],i*4)
   }
   start[ways.length] = edgeCount
@@ -55,12 +83,12 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     next[k] = first[i]
     first[i] = k
   }
-  const point = id => ({id, x:xy[id*2], z:xy[id*2+1]})
+  const point = id => ({id, x:xy(id*2), z:xy(id*2+1)})
   function road(i) {
     const [en,hy] = names[titles[i]]
     const pts = [point(ends[start[i]*2])]
     for(let j=start[i];j<start[i+1];j++) pts.push(point(ends[j*2+1]))
-    return { type:'road', en, hy, pts, one:flags[i]&1, w:widths[i], cost:weights[i] }
+    return { type:'road', en, hy, pts, one:flags[i]&1, w:widths.at(i), cost:weights.at(i) }
   }
   function segment(n) {
     const a=point(ends[2*n]), b=point(ends[2*n+1])
@@ -77,7 +105,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
   function streetsByName(p) {
     const byName = new Map()
     for (let n=0;n<count;++n) {
-      const id=ends[2*n], dx=p.x-xy[2*id], dz=p.z-xy[2*id+1], d=dx*dx+dz*dz
+      const id=ends[2*n], dx=p.x-xy(2*id), dz=p.z-xy(2*id+1), d=dx*dx+dz*dz
       for (const title of names[titles[way[n]]]) {
         if (!title || byName.get(title)?.d<=d) continue
         byName.set(title,{n,d})
@@ -105,7 +133,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
         const penalty=(named&&!names[titles[i]][0]?48:0)+(crossing && below!==!!(flags[i]&2)?112:0)
         for (let n=start[i];n<start[i+1];++n) {
           const a=2*ends[2*n], b=2*ends[2*n+1]
-          const x1=xy[a], z1=xy[a+1], x2=xy[b], z2=xy[b+1]
+          const x1=xy(a), z1=xy(a+1), x2=xy(b), z2=xy(b+1)
           if (local && (Math.max(x1,x2)<cellX-23 || Math.max(z1,z2)<cellZ-23 ||
               Math.min(x1,x2)>=cellX+87 || Math.min(z1,z2)>=cellZ+87)) continue
           const dx=x2-x1, dz=z2-z1, length=Math.hypot(dx,dz)
@@ -135,7 +163,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     const cost = new Float64Array(nodes).fill(Infinity)
     const previous = (nodes<=0x8000 ? new Int16Array(nodes) : new Int32Array(nodes)).fill(-1)
     const heap=[]
-    const gap=(n,p)=>Math.hypot(xy[2*n]-p.x,xy[2*n+1]-p.z)
+    const gap=(n,p)=>Math.hypot(xy(2*n)-p.x,xy(2*n+1)-p.z)
     function visit(n,g,prev=-1) {
       if (g>=cost[n]) return
       cost[n]=g
@@ -175,8 +203,8 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
         const e=k>>1
         if((k&1) && one(e)) continue
         const dest=ends[k^1]
-        const length=Math.hypot(xy[2*dest]-xy[2*n],xy[2*dest+1]-xy[2*n+1])
-        visit(dest,g+length*weights[way[e]],n)
+        const length=Math.hypot(xy(2*dest)-xy(2*n),xy(2*dest+1)-xy(2*n+1))
+        visit(dest,g+length*weights.at(way[e]),n)
       }
     }
     if(last<0) return []
@@ -185,6 +213,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     path.push(a)
     return path.reverse()
   }
-  const bytes = [xy,first,ends,next,way,start,titles,flags,weights,widths,bounds].reduce((s,v)=>s+v.byteLength,0)
+  const bytes = coordinateBytes + widths.bytes + weights.bytes +
+    [first,ends,next,way,start,titles,flags,bounds].reduce((s,v)=>s+v.byteLength,0)
   return {nearest,route,roads,streetsByName,bytes,nodes,count}
 }
