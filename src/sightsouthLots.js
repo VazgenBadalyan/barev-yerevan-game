@@ -117,7 +117,7 @@ function inGreen(net, x, z) {
 }
 
 // Rows of bays between the lanes of one field.
-function layout(net, { pts, rings = [pts], mapped }) {
+function layout(net, { pts, rings = [pts], mapped }, inferred) {
   const first = pts[0],
     luck = (n) => hash(Math.round(first.x) + '/' + Math.round(first.z) + n)
   const holes = rings.slice(1)
@@ -130,6 +130,30 @@ function layout(net, { pts, rings = [pts], mapped }) {
   const near = new Set()
   for (let i = Math.floor(box.west / size); i <= Math.floor(box.east / size); i++)
     for (let j = Math.floor(box.north / size); j <= Math.floor(box.south / size); j++) for (const f of net.features(i, j)) near.add(f)
+  // Neighbouring sets of parallel lanes can suggest two fields on the
+  // same apron. Give the larger field priority. Use every tile
+  // touched by the lot so approaching from another side gives the same
+  // answer. Mapped lots take precedence over inferred ones in crowded().
+  const shared = new Set()
+  const consider = (other) => {
+    if (other.pts === pts || shared.has(other)) return
+    const q = other.pts
+    if (q.every(p=>p.x<=box.west) || q.every(p=>p.x>=box.east) ||
+        q.every(p=>p.z<=box.north) || q.every(p=>p.z>=box.south)) return
+    if (!mapped) {
+      const otherArea = Math.abs(area(q))
+      if (otherArea < lot.area || (otherArea === lot.area &&
+          (q[0].x < first.x || (q[0].x === first.x && q[0].z < first.z)))) return
+    }
+    shared.add(other)
+  }
+  if (mapped) {
+    for (const f of near) if (f.type === 'surface' && f.kind === 'lot') consider(f)
+  } else {
+    for (let i = Math.floor(box.west / size); i <= Math.floor(box.east / size); i++)
+      for (let j = Math.floor(box.north / size); j <= Math.floor(box.south / size); j++)
+        for (const f of inferred.get(i * 2000 + j) ?? []) consider(f)
+  }
   const ways = [],
     paths = []
   for (const f of near) {
@@ -239,6 +263,8 @@ function layout(net, { pts, rings = [pts], mapped }) {
     for (const s of [-1, 0, 1])
       for (const t of [-1, -0.33, 0.33, 1]) {
         const p = point(u + s * hu, v + t * hv)
+        if (shared.size) for (const f of shared)
+          if (insidePolygon(f.pts,p.x,p.z) && !f.rings?.some((r,i)=>i>0 && insidePolygon(r,p.x,p.z))) return false
         if (!inside(p.x, p.z) || roadRoom(net, p.x, p.z) < 0.02 || designed(p.x, p.z) || busy(p.x, p.z)) return false
       }
     const p = point(u, v)
@@ -324,7 +350,7 @@ export function lotsOf(net, i, j) {
   return list.flatMap(({ f, mapped }) => {
     let plan = known.plans.get(f)
     if (plan === undefined) {
-      plan = layout(net, { pts: f.pts, rings: f.rings, mapped })
+      plan = layout(net, { pts: f.pts, rings: f.rings, mapped }, known.tiles)
       // Two lanes that only happen to run side by side are no car park.
       if (!mapped && (plan.stalls.length < 16 || plan.area > 58 * plan.stalls.length || crowded(net, plan))) plan = null
       known.plans.set(f, plan)
