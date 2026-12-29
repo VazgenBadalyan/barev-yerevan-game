@@ -24,7 +24,7 @@ const reach = [23, 40, 34]
 
 export function landMap(blocks) {
   const { x: x0, z: z0, width, height, spacing } = landFrame
-  const data = new Uint8Array(width * height * 4)
+  const data = new Uint8Array(width * height * 3)
   for (const b of blocks) {
     if (b.curb || b.h < 2.2 || b.pts.length < 3) continue
     let x = 0,
@@ -57,12 +57,11 @@ export function landMap(blocks) {
       for (let i = i0; i <= i1; i++) {
         const dx = Math.max(0, Math.abs(x0 + (i + 0.5) * spacing - x) - r * 0.8)
         const v = most * Math.min(1, 1.5 * (1 - Math.sqrt(dx * dx + dz * dz) / (reach[kind] + r * 0.2)))
-        const at = (j * width + i) * 4 + kind
+        const at = (j * width + i) * 3 + kind
         if (v > data[at]) data[at] = v
       }
     }
   }
-  for (let k = 3; k < data.length; k += 4) data[k] = 255
   return data
 }
 
@@ -96,27 +95,25 @@ export function landUse(net, x, z) {
     j = Math.floor(v),
     a = u - i,
     b = v - j,
-    k = (j * width + i) * 4,
-    w = width * 4
+    k = (j * width + i) * 3,
+    w = width * 3
   const out = [0, 0, 0]
   for (let c = 0; c < 3; c++)
-    out[c] = ((data[k + c] * (1 - a) + data[k + 4 + c] * a) * (1 - b) + (data[k + w + c] * (1 - a) + data[k + w + 4 + c] * a) * b) / 255
+    out[c] = ((data[k + c] * (1 - a) + data[k + 3 + c] * a) * (1 - b) + (data[k + w + c] * (1 - a) + data[k + w + 3 + c] * a) * b) / 255
   return out
 }
 export const landPixels = (net) => net.cues?.land ?? (landUse(net, 0, 0), maps.get(net.blocks))
 
-// The terrain upload is RGBA, but its alpha is constant. Compress the three
-// independent planes separately in one file. The renderer and the CPU see
-// the same four bytes per texel as on the unpartitioned map.
+// Keep only the three measured channels. Both CPU interpolation and the
+// renderer read the same interleaved RGB triplets. Alpha was always 255.
 export function unpackLand(bytes) {
   const n = landFrame.width * landFrame.height
   if (bytes.length !== 3 * n) throw Error('Invalid land survey')
-  const data = new Uint8Array(4 * n)
+  const data = new Uint8Array(3 * n)
   for (let i = 0; i < n; i++) {
-    data[4*i] = bytes[i]
-    data[4*i+1] = bytes[n+i]
-    data[4*i+2] = bytes[2*n+i]
-    data[4*i+3] = 255
+    data[3*i] = bytes[i]
+    data[3*i+1] = bytes[n+i]
+    data[3*i+2] = bytes[2*n+i]
   }
   return data
 }

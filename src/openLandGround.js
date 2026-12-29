@@ -11,7 +11,11 @@ import { vegetation } from './vegetation.js'
 let texture
 export function bindLand(shader) {
   if (!texture) {
-    texture = new T.DataTexture(landPixels(streets), landFrame.width, landFrame.height, T.RGBAFormat)
+    texture = new T.DataTexture(landPixels(streets), landFrame.width, landFrame.height, T.RGBFormat)
+    // WebGL2 immutable storage needs an explicit sized RGB format.
+    // Survey rows can contain an odd number of three-byte texels.
+    texture.internalFormat = 'RGB8'
+    texture.unpackAlignment = 1
     texture.magFilter = texture.minFilter = T.LinearFilter
     texture.needsUpdate = true
   }

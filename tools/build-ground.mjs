@@ -9,11 +9,11 @@ import { size } from '../src/streets.js'
 import { groundColumns, groundRows, groundLayout, groundFrame as plot } from '../src/groundPages.js'
 
 export function packLand(pixels) {
-  const n = pixels.length / 4, raw = new Uint8Array(n * 3)
+  const n = pixels.length / 3, raw = new Uint8Array(n * 3)
   for (let i = 0; i < n; i++) {
-    raw[i] = pixels[4*i]
-    raw[n+i] = pixels[4*i+1]
-    raw[2*n+i] = pixels[4*i+2]
+    raw[i] = pixels[3*i]
+    raw[n+i] = pixels[3*i+1]
+    raw[2*n+i] = pixels[3*i+2]
   }
   return raw
 }

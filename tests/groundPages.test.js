@@ -2,15 +2,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, DirectionalLight, PerspectiveCamera, Vector3 } from 'three'
 import { groundColumns, groundRows, groundLayout, groundFrame, overviewLevel } from '../src/groundPages.js'
-import { landFrame, unpackLand } from '../src/openLandMap.js'
+import { landFrame, landUse, unpackLand } from '../src/openLandMap.js'
 import { packLand } from '../tools/build-ground.mjs'
 import { vistaBounds, vistaLens } from '../src/vistaRange.js'
 
-test('The three survey planes restore the exact RGBA upload and reject incomplete data', () => {
-  const data = new Uint8Array(landFrame.width * landFrame.height * 4)
-  for (let i = 0; i < data.length; i++) data[i] = i % 4 === 3 ? 255 : (i * 17) % 251
+test('The three survey planes restore the exact RGB upload and reject incomplete data', () => {
+  const data = new Uint8Array(landFrame.width * landFrame.height * 3)
+  for (let i = 0; i < data.length; i++) data[i] = (i * 17) % 251
   const bytes = packLand(data)
-  assert.deepEqual(unpackLand(bytes), data)
+  const pixels = unpackLand(bytes)
+  assert.deepEqual(pixels, data)
+  const {width,height,spacing,x,z}=landFrame
+  for (const [u,v] of [[0,0],[12,243],[width-2,height-2]]) {
+    const i=u+v*width
+    const expected=[0,1,2].map(c=>{
+      for(const k of [i,i+1,i+width,i+width+1])assert.equal(bytes[k+c*width*height],data[3*k+c])
+      return [i,i+1,i+width,i+width+1].reduce((sum,k)=>sum+data[3*k+c],0)/(4*255)
+    })
+    assert.deepEqual(landUse({cues:{land:pixels}},x+(u+1)*spacing,z+(v+1)*spacing),expected)
+  }
   assert.throws(() => unpackLand(bytes.subarray(1)), /Invalid land/)
   assert.deepEqual(groundFrame, {x:landFrame.x, z:landFrame.z, w:landFrame.width*landFrame.spacing, d:landFrame.height*landFrame.spacing})
 })

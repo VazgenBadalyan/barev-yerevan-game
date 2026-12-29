@@ -217,8 +217,10 @@ export async function startCity(phone=false) {
     if (!index.squares[squareAt(spawn.x,spawn.z,index.side)]) spawn=overlook
     return nextRegion(index,spawn,still)
   })
+  const readGlobal = name => packedMap(name,controller.signal,undefined,undefined,
+    plain=>JSON.parse(decode.decode(plain)))
   const [index,plan,graph,cues,extra,files,land]=await Promise.all([
-    manifest,request,mapData('routes').then(routeGraph),mapData('city/shared'),
+    manifest,request,readGlobal('routes').then(routeGraph),readGlobal('shared'),
     request.then(plan=>plan.centre?mapData('city/centre'):null),
     request.then(plan=>readPages(plan.files,controller.signal)),
     packedMap('land',controller.signal).then(raw=>unpackLand(new Uint8Array(raw))),
