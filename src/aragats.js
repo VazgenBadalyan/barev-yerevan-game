@@ -1,28 +1,16 @@
 // The way to Mount Aragats. The city carries only this file: the mountain's code
 // and its map load when you set off, and all of it goes again when you are back.
 import { quietly } from './aragatsFree.js'
+import { mountainCode } from './aragatsCode.js'
 import { aragatsLoading } from './aragatsLoading.js'
 import { whyClosed } from './whyClosed.js'
 import './aragats.css'
 
-const load = () => import('./aragatsVisit.js')
-// A browser does not ask twice for a script that did not arrive, and Safari not even after
-// the page was loaded anew. So the next try is an address it has not seen, as in web/load.js.
-// Only the built import knows the name of the file.
-function loadAgain(times) {
-  const name = /aragatsVisit[\w-]*\.js/.exec(String(load))?.[0]
-  return name ? import(/* @vite-ignore */ new URL(name + '?again=' + times, import.meta.url).href) : load()
-}
-
 export function aragatsTrip(options) {
-  let trip = null, visit = null, code = null, lost = 0, cleared = Promise.resolve(), told = null, homeward = false
+  let trip = null, visit = null, cleared = Promise.resolve(), told = null, homeward = false
   const hud = document.getElementById('hud')
   const loading = aragatsLoading({ leave: () => self.leave() })
-  const fetchCode = () => (code ??= (lost ? loadAgain(lost) : load()).catch((error) => {
-    code = null
-    lost++
-    throw error
-  }))
+  const fetchCode = mountainCode()
   // There is nothing to press in front of the loading page.
   function wait(how) {
     loading.show(how)

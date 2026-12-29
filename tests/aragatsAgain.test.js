@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { alone } from './alone.js'
 import { whyClosed } from '../src/whyClosed.js'
+import { mountainCode } from '../src/aragatsCode.js'
 
 globalThis.location = { pathname: '/play' }
 const running = 'https://yerevanbarev.com/assets/index-BCfWVJ2b.js?again=1'
@@ -101,12 +102,30 @@ test('When the site is there, one more try happens by itself, and then you decid
   assert.deepEqual(broken.reopened, [[null, [false, null, null]]])
   assert.equal(broken.trip.leave(), false, 'the new page is on its way')
 })
-test('The next try asks for the built file under an address the browser has not seen', () => {
-  const code = readFileSync('src/aragats.js', 'utf8')
-  const name = code.match(/const name = (\/.*\/)\.exec/)[1]
-  const built = '()=>XU0(()=>import("./aragatsVisit-ZP_juo-B.js"),[],import.meta.url)'
-  assert.equal(new RegExp(name.slice(1, -1)).exec(built)[0], 'aragatsVisit-ZP_juo-B.js')
-  assert.match(code, /new URL\(name \+ '\?again=' \+ times, import\.meta\.url\)/)
+test('The next try asks for the file under an address the browser has not seen', async () => {
+  const site = 'https://yerevanbarev.com/assets/', asked = []
+  // As it stands in the built game.
+  const first = Object.assign(async () => { throw TypeError('Failed to fetch') }, { toString: () => '()=>XU0(()=>import("./aragatsVisit-ZP_juo-B.js"),[],import.meta.url)' })
+  const code = mountainCode({ first, running: site + 'index-BCfWVJ2b.js', get: async (url) => { asked.push(url); if (asked.length < 2) throw TypeError('Load failed'); return 'mountain' } })
+  await assert.rejects(code())
+  await assert.rejects(code())
+  assert.equal(await code(), 'mountain')
+  assert.equal(await code(), 'mountain')
+  assert.deepEqual(asked, [1, 2].map((n) => `${site}aragatsVisit-ZP_juo-B.js?again=${n}`), 'and never again once it is there')
+})
+test('A game that was asked for twice never gets a second one from the mountain', async (t) => {
+  const site = 'https://yerevanbarev.com/assets/', running = site + 'index-BCfWVJ2b.js?again=1'
+  const first = Object.assign(() => assert.fail('it names the plain address'), { toString: () => 'import("./aragatsVisit-ZP_juo-B.js")' })
+  let text
+  t.mock.method(URL, 'createObjectURL', (blob) => ((text = blob.text()), 'blob:1'))
+  const freed = t.mock.method(URL, 'revokeObjectURL', () => {})
+  const replies = [{ ok: false, status: 404 }, { ok: true, text: async () => 'import{a as b,T as c}from"./index-BCfWVJ2b.js";export{b as aragatsVisit}' }], asked = []
+  const code = mountainCode({ first, running, ask: async (url) => (asked.push(url), replies.shift()), get: async (url) => url })
+  await assert.rejects(code(), { status: 404 })
+  assert.equal(await code(), 'blob:1')
+  assert.equal(await text, `import{a as b,T as c}from"${running}";export{b as aragatsVisit}`)
+  assert.deepEqual(asked, [site + 'aragatsVisit-ZP_juo-B.js', site + 'aragatsVisit-ZP_juo-B.js?again=1'])
+  assert.equal(freed.mock.callCount(), 1)
 })
 test('Whoever turns back meanwhile stays in the city', async (t) => {
   quiet(t)

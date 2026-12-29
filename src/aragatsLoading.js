@@ -23,7 +23,7 @@ const places = {
 // phone has no memory for that while the city is still there.
 function snowfall(dice) {
   const from = (a, b) => (a + dice() * (b - a)).toFixed(2)
-  return Array.from({ length: 48 }, (_, i) => {
+  return Array.from({ length: 76 }, (_, i) => {
     const near = i % 4 === 0, time = near ? from(6, 9) : from(10, 17)
     return `<i style="left:calc(${from(0, 1)} * (100% + 32vh));width:${near ? from(4, 7) : from(1.6, 3.4)}px;opacity:${from(0.45, 0.95)};animation-duration:${time}s;animation-delay:-${from(0, 17)}s"></i>`
   }).join('')
