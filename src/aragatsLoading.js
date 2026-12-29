@@ -19,10 +19,25 @@ const places = {
   Yerevan: { name: 'ԵՐԵՎԱՆ', work: 'Opening the streets…', view: () => `./views/opening-${shape()}${winter.value ? '-winter' : ''}.webp` },
 }
 
+// One square of flakes, laid out again and again while it falls.
+function flakes(size, count, biggest, dice) {
+  const some = (a, b) => (a + dice() * (b - a)).toFixed(1)
+  const all = Array.from({ length: count }, () => `<circle cx="${some(6, size - 6)}" cy="${some(6, size - 6)}" r="${some(0.6, biggest)}" opacity="${some(0.4, 1)}"/>`)
+  return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" fill="#fff">${all.join('')}</svg>`)}')`
+}
+
 export function aragatsLoading({ leave, dice = Math.random }) {
   let page = null, place = null, share = 0
   const find = (what) => page.querySelector(what)
-  return {
+  function offer(words, press) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'again'
+    button.textContent = words
+    button.onclick = press
+    page.append(button)
+  }
+  const self = {
     get up() {
       return !!page
     },
@@ -71,12 +86,25 @@ export function aragatsLoading({ leave, dice = Math.random }) {
       if (!page) return
       page.classList.add('closed')
       find('.progress').textContent = why
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'again'
-      button.textContent = 'Try again'
-      button.onclick = again
-      page.append(button)
+      offer('Try again', again)
+    },
+    // In winter nobody gets up there, unless you make it summer. The summer picture is
+    // taken from the same spot, so the snow melts away in front of you.
+    snowed(go) {
+      self.show()
+      self.prepare()
+      page.classList.add('snowed')
+      find('img').src = asset(`textures/aragats-${shape()}-winter.webp`)
+      for (const [size, count, biggest] of [[300, 24, 1.5], [420, 13, 3]]) {
+        const snow = document.createElement('i')
+        snow.className = 'snow'
+        snow.style.backgroundImage = flakes(size, count, biggest, dice)
+        snow.style.animationName = 'aragatsSnow' + size
+        page.append(snow)
+      }
+      find('.middle').innerHTML = '<p class="why"><b>The road is closed.</b><small>In winter it lies under snow.</small></p>'
+      find('.back').textContent = 'Stay in Yerevan'
+      offer('Switch to summer and travel to Aragats', go)
     },
     // The same view, without the shade and the words. Then its memory is free again.
     hide() {
@@ -87,4 +115,5 @@ export function aragatsLoading({ leave, dice = Math.random }) {
       setTimeout(() => last.remove(), 700)
     },
   }
+  return self
 }

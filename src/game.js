@@ -527,7 +527,7 @@ export function game(world, home) {
   function takeInvitation(id, actionName) {
     if (mountainMissions.includes(id)) {
       coffeeShot = roomShot = sip = null
-      return visitAragats(false, id)
+      return setOff(() => visitAragats(false, id))
     }
     const q = invitations.find((q) => q.id === id)
     if (!q) return
@@ -968,6 +968,19 @@ export function game(world, home) {
       previousMode = ''
     },
   })
+  // In winter the road up lies under snow. Whoever still wants to go makes it summer first.
+  // A link leads straight up: somebody has sent it to show you something there.
+  function setOff(go) {
+    leaveStory()
+    arcade.finish()
+    if (!winter.value) return go()
+    keys.clear()
+    input.reset()
+    aragats.snowedIn(() => {
+      changeSeason(p, 0)
+      go()
+    })
+  }
   function visitAragats(byTaxi = false, mission = null, at = null, how) {
     leaveStory()
     arcade.finish()
@@ -984,20 +997,18 @@ export function game(world, home) {
     say: toast,
     guide: (q) => nav.select(q, q ? 'Taxi' : ''),
   })
-  function callTaxi() {
-    leaveStory()
-    arcade.finish()
+  const callTaxi = () => setOff(() => {
     taxi.call(p)
     aragats.prepare()
-  }
+  })
   // By taxi you come back to the street where it picked you up.
-  function rideToAragats() {
+  const rideToAragats = () => setOff(() => {
     nav.select(null, '')
     home.resetVisit()
     conversation(null)
     taxi.away()
     aragats.begin(true)
-  }
+  })
   // On the map Aragats lies past the edge, in the direction it really has.
   alsoOffer.add('Mount Aragats')
   function aragatsPin(panel) {
@@ -1454,7 +1465,7 @@ export function game(world, home) {
             nav.select(null, '')
             centreTravel()
           })
-        } else if (b.dataset.travel === 'KeyA') visitAragats()
+        } else if (b.dataset.travel === 'KeyA') setOff(visitAragats)
         else action(b.dataset.travel)
       }
   }

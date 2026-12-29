@@ -273,7 +273,7 @@
   color: #101c2a;
   font-weight: 750;
 }
-.aragatsLoading.closed > .back {
+.aragatsLoading:is(.closed, .snowed) > .back {
   position: static;
   grid-row: 8;
   margin-top: 6px;
@@ -282,6 +282,64 @@
   grid-row: 6;
 }
 .aragatsLoading.closed > :is(.bar, .middle) {
+  display: none;
+}
+/* In winter: the same view under snow. It melts over the page that comes next. */
+.aragatsLoading.snowed {
+  background: #8794a6;
+}
+.aragatsLoading.snowed.gone {
+  z-index: 5;
+}
+.aragatsLoading.snowed.gone > :is(.middle, .again, .back) {
+  visibility: hidden;
+}
+.aragatsLoading.snowed::before {
+  background: linear-gradient(#17263ad9, #17263a9c 26%, #17263a47 46%, #17263a70 60%, #142133cc 78%, #142133f0);
+}
+/* Wind from the right. Each layer moves by whole squares, so it never jumps. */
+.aragatsLoading > .snow {
+  position: absolute;
+  inset: -840px -420px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  animation: 24s linear infinite;
+}
+.aragatsLoading > .snow + .snow {
+  animation-duration: 15s;
+}
+@keyframes aragatsSnow300 {
+  to { transform: translate3d(-300px, 600px, 0) }
+}
+@keyframes aragatsSnow420 {
+  to { transform: translate3d(-420px, 840px, 0) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aragatsLoading > .snow {
+    animation-play-state: paused;
+  }
+}
+.aragatsLoading .why {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 6px;
+  text-shadow: 0 2px 12px #0d1a28e6, 0 1px 3px #0d1a28b0;
+  text-wrap: balance;
+}
+.aragatsLoading .why b {
+  font-size: clamp(30px, 3.4vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.aragatsLoading .why small {
+  color: #fffaf0;
+  letter-spacing: 0;
+  font-size: clamp(16px, 1.5vw, 19px);
+  font-weight: 550;
+  line-height: 1.4;
+}
+.aragatsLoading.snowed > :is(.bar, .progress) {
   display: none;
 }
 /* By taxi: the climb drawn to scale. */
@@ -372,6 +430,12 @@
   }
   .aragatsLoading .lines small {
     font-size: 14px;
+  }
+  .aragatsLoading .why b {
+    font-size: 24px;
+  }
+  .aragatsLoading > .again {
+    margin-top: 6px;
   }
   .aragatsLoading .road {
     display: grid;

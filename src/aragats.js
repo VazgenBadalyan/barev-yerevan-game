@@ -84,6 +84,19 @@ export function aragatsTrip(options) {
       loading.prepare()
       return fetchCode().catch(() => {})
     },
+    // You have not left the city yet. The mountain's code comes while you decide.
+    snowedIn(go) {
+      if (trip) return
+      const mine = (trip = { snowedIn: true })
+      loading.snowed(() => {
+        if (trip !== mine) return
+        trip = null
+        open()
+        go()
+      })
+      hud.hidden = true
+      fetchCode().catch(() => {})
+    },
     // at: the spot of a message somebody was sent.
     // anew: the page has just been opened again to get here. again: you asked to try again.
     async begin(byTaxi = false, mission = null, at = null, { anew = false, again = false } = {}) {
@@ -123,6 +136,11 @@ export function aragatsTrip(options) {
       return true
     },
     leave(next) {
+      if (trip?.snowedIn) {
+        trip = null
+        open()
+        return true
+      }
       const back = self.close(next)
       if (back) options.leave()
       return back

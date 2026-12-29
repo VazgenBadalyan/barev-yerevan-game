@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { alone } from './alone.js'
 import { whyClosed } from '../src/whyClosed.js'
 
@@ -33,7 +34,7 @@ async function walk({ answers, opens = [], alone: letGo = false, inside = false 
   })
   if (!inside) Object.defineProperty(file, 'aragatsVisit', { get() { if (opens.shift()) return visit; throw TypeError('Failed to fetch') } })
   globalThis.document = { getElementById: () => ({ hidden: false }) }
-  const loading = { show() {}, at() {}, hide: () => seen.push('hide'), prepare() {}, failed: (why, again) => (seen.push(why), pages.push(again)) }
+  const loading = { show() {}, at() {}, hide: () => seen.push('hide'), prepare() {}, failed: (why, again) => (seen.push(why), pages.push(again)), snowed: (go) => (seen.push('snow'), pages.push(go)) }
   const { aragatsTrip } = await alone('aragats.js', { aragatsVisit: file, aragatsLoading: { aragatsLoading: () => loading }, whyClosed: { whyClosed: async () => answers.shift() }, 'aragats.css': {} })
   const reopened = []
   const trip = aragatsTrip({ away() {}, cityReady: () => true, leave: () => seen.push('in the city'), alone: () => letGo, reopen: (...where) => reopened.push(where), closed: (why) => seen.push('counted ' + why) })
@@ -106,4 +107,29 @@ test('A phone that has let go of Yerevan needs a new page to try again', async (
   await q.rest()
   assert.deepEqual(q.reopened, [[null, [false, 'aragats', null]]])
   assert.deepEqual(q.seen.slice(-2), ['close', 'free'])
+})
+test('In winter you make it summer first, or stay where you are', async () => {
+  const q = await walk({ answers: [], opens: [true, true] })
+  const go = () => { seen.push('summer'); q.trip.begin(false, 'storm') }, { seen } = q
+  q.trip.snowedIn(go)
+  assert.equal(q.trip.active, true)
+  q.trip.press('Escape')
+  assert.equal(q.trip.active, false)
+  assert.deepEqual(seen, ['snow', 'hide'], 'nobody was away, so nobody is back')
+  q.again()
+  assert.deepEqual(seen, ['snow', 'hide'], 'a page that is gone does nothing')
+  q.trip.snowedIn(go)
+  q.again()
+  await q.rest()
+  assert.deepEqual(seen.slice(2), ['snow', 'hide', 'summer', ['up', false, 'storm', null]])
+})
+test('Every way up from the city asks for the season, a link does not', () => {
+  const game = readFileSync('src/game.js', 'utf8')
+  assert.match(game, /setOff\(\(\) => visitAragats\(false, id\)\)/)
+  assert.match(game, /'KeyA'\) setOff\(visitAragats\)/)
+  assert.match(game, /callTaxi = \(\) => setOff\(/)
+  assert.match(game, /rideToAragats = \(\) => setOff\(/)
+  assert.match(game, /onAragats\(q\)\) \{\s*visitAragats\(false, null, q\)/)
+  // The season you chose stays: the city is in summer when you come back.
+  assert.match(game, /snowedIn\(\(\) => \{\s*changeSeason\(p, 0\)\s*go\(\)/)
 })
