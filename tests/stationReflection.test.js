@@ -6,7 +6,7 @@ function start(parallel = true) {
   const events = []
   let ready = false
   const old = {isReady:()=>{throw Error('ordinary program')}}
-  const fresh = {isReady:()=>ready}
+  const fresh = {isReady:()=>ready, getUniforms(){assert.ok(ready)}}
   const renderer = {
     extensions:{has:()=>parallel}, info:{programs:[old]}, target:'city',
     getRenderTarget(){return this.target},
@@ -105,4 +105,20 @@ test('a new mobile scene is sampled after the main camera assigns its reflection
   renderer.info.render.frame++
   step(100,2.02)
   assert.equal(events.length,128)
+})
+
+test('first-use lookups follow readiness and stay within the frame allowance', () => {
+  const {step,renderer,finish} = start()
+  step(240,0)
+  step(200,.03)
+  const seen = []
+  const extra = [1,2,3].map(i => ({isReady:()=>true,getUniforms(){seen.push(i)}}))
+  renderer.info.programs.push(...extra)
+  step(180,.06)
+  assert.deepEqual(seen,[1])
+  // The third program belongs to a block that has already unloaded.
+  renderer.info.programs.pop()
+  finish()
+  for (let i = 1; i <= 5; i++) step(160,.06+i*.03)
+  assert.deepEqual(seen,[1,2])
 })

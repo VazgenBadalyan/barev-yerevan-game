@@ -36,8 +36,22 @@ export function prepareStationPool(renderer, scene, pool, mirrored, now = () => 
       }
       return false
     }
-    // A program released by an intervening street swap must never be polled.
-    return renderer.info.programs.every(p => programs.has(p) || p.isReady())
+    // Linking finishes in the background. Three also looks up all the
+    // attributes and uniforms on first use. Spread that work out before
+    // the first reflected frame. Only poll programs still in the renderer.
+    const start = now()
+    let ready = true
+    for (const program of renderer.info.programs) {
+      if (programs.has(program)) continue
+      if (!program.isReady()) {
+        ready = false
+        continue
+      }
+      program.getUniforms()
+      programs.add(program)
+      if (now() - start >= 2) return ready && renderer.info.programs.every(p => programs.has(p))
+    }
+    return ready
   }
   return (distance, t) => {
     if (finished) {
