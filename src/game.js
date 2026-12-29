@@ -5696,7 +5696,7 @@ export function game(world, home) {
     updateSeason(p)
     settle(p)
     if (winter.value)
-      snow.update(t, !roomShot && !inside(p) && !shopping() && !diningCoords(p) && !inHall(p) && !inLobby(p) && !cutDry(camera.position) && !cutDry(p))
+      snow.update(t, !day.indoors && !roomShot && !inside(p) && !shopping() && !diningCoords(p) && !inHall(p) && !inLobby(p) && !cutDry(camera.position) && !cutDry(p))
     headlights(driving ? car : null)
     lensGlow(driving ? car : null, renderer.domElement.height)
     world(camera, t, busyStreet)

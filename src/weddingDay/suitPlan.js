@@ -13,19 +13,30 @@ export const blocks = [
 ]
 // Too high to climb from the ground: the crates are the only way up.
 export const roof = 3.7
-// Sheets on racks across the roofs, from v to v. Behind one she cannot see him.
+// Big sheets on racks, turned to face her. The place behind one, marked on the roof, is the
+// only place up there where she cannot see him.
 export const covers = [
-  { u: 4.5, from: 2.5, to: 4.3, color: 0xf4f1ea },
-  { u: 1.3, from: 3.1, to: 4.45, color: 0xbfd6e4 },
-  { u: -2.7, from: 4.9, to: 6.6, color: 0xf4f1ea },
-  { u: -5.8, from: 2.6, to: 4.3, color: 0xe7cfd2 },
+  { u: 4.0, v: 3.35, look: 0 },
+  { u: 1.35, v: 1.3, look: 1 },
+  { u: -3.85, v: 5.7, look: 2 },
+  { u: -5.75, v: 3.55, look: 0 },
 ]
-export const coverTop = 1.95
+export const cover = { wide: 2.1, high: 1.95, near: 0.12, far: 1.75 }
 // The balcony: a place on the wall, the way out of it, and how far it reaches.
 export const balcony = { u: -12.6, v: 7.9, nu: R, nv: -R, floor: 4.2, deep: 1.75, wide: 4.4, walk: 1.1 }
 const out = (d, along = 0) => ({ u: balcony.u + balcony.nu * d + R * along, v: balcony.v + balcony.nv * d + R * along })
 export const rail = (along = 0) => out(1.35, along)
 export const inside = out(-1.1)
+// away: from her, through the middle of the sheet.
+for (const c of covers) {
+  const q = rail(), l = hypot(c.u - q.u, c.v - q.v)
+  Object.assign(c, { du: (c.u - q.u) / l, dv: (c.v - q.v) / l })
+}
+// Which sheet he stands behind, or -1.
+export const behind = (u, v) => covers.findIndex((c) => {
+  const a = (u - c.u) * c.du + (v - c.v) * c.dv, b = (v - c.v) * c.du - (u - c.u) * c.dv
+  return a > cover.near && a < cover.far && Math.abs(b) < cover.wide / 2
+})
 // The line, from her end to the pole. s: metres from her.
 const near = out(1.95), far = { u: 7.4, v: 0.95 }
 export const line = { from: near, to: far, long: hypot(far.u - near.u, far.v - near.v), y: 5.62 }
@@ -37,8 +48,8 @@ export const suits = {
   black: { s: 9.9, color: 0x1b1c22, name: 'The black one', says: 'That’s the one, Aram! Give it here!' },
 }
 export const taken = 1.1, tug = 1.45
-// Where he gets out of the car and has to be again.
-export const car = { u: 6.6, v: -13 }, start = { u: 8.2, v: -9.8 }
+// Where a second try begins.
+export const start = { u: 8.2, v: -9.8 }
 
 export function solidAt(u, v, r, y) {
   for (const b of blocks) if (y < b.top - 0.08 && Math.abs(u - b.u) < b.w / 2 + r && Math.abs(v - b.v) < b.d / 2 + r) return true
@@ -49,15 +60,11 @@ export function topAt(u, v, y) {
   for (const b of blocks) if (b.top <= y + 0.32 && b.top > top && Math.abs(u - b.u) < b.w / 2 && Math.abs(v - b.v) < b.d / 2) top = b.top
   return top
 }
-// Can she see him? A line from her eyes to his chest, through no garage and no sheet.
+// Can she see him? On a roof: unless he is behind a sheet. In the yard: unless a garage is in
+// the way.
 export function sees(from, to) {
+  if (to.y > 1.6 && topAt(to.u, to.v, to.y + 0.1) > 1) return behind(to.u, to.v) < 0
   const a = { u: from.u, v: from.v, y: balcony.floor + 1.45 }, b = { u: to.u, v: to.v, y: to.y + 1.1 }
-  for (const c of covers) {
-    const k = (c.u - a.u) / (b.u - a.u || 1e-9)
-    if (k <= 0 || k >= 1) continue
-    const v = a.v + (b.v - a.v) * k, y = a.y + (b.y - a.y) * k
-    if (v > c.from && v < c.to && y > roof && y < roof + coverTop) return false
-  }
   for (let i = 1; i < 24; i++) {
     const k = i / 24, u = a.u + (b.u - a.u) * k, v = a.v + (b.v - a.v) * k, y = a.y + (b.y - a.y) * k
     if (blocks.some((q) => y < q.top && Math.abs(u - q.u) < q.w / 2 && Math.abs(v - q.v) < q.d / 2)) return false
@@ -136,9 +143,10 @@ export function theft(random = Math.random) {
     const far = hypot(me.u - s.her.u, me.v - s.her.v)
     // Standing in the yard is no crime. The washing is.
     const guilty = me.y > 1.6 || !!s.carrying
-    s.seen = out && guilty && far < 34 && sees(s.her, me)
+    s.hidden = me.y > 1.6 && behind(me.u, me.v) >= 0
+    s.seen = out && guilty && far < 44 && sees(s.her, me)
     if (s.mode === 'look') {
-      s.notice = s.seen ? s.notice + dt / (0.5 + far * 0.035) : max(0, s.notice - dt * 0.5)
+      s.notice = s.seen ? s.notice + dt / 1.1 : max(0, s.notice - dt * 0.6)
       if (s.notice >= 1) (angry(), (event = { kind: 'seen' }))
     } else if (s.mode === 'in') s.notice = max(0, s.notice - dt * 0.3)
     if (s.mode === 'angry') {
@@ -167,7 +175,7 @@ export function theft(random = Math.random) {
           })
           s.warned = false
           count++
-          wait = pan ? 2.8 : (s.carrying ? 1.15 : 1.7) + random() * 0.5
+          wait = pan ? 2.8 : (s.carrying ? 0.8 : 1.7) + random() * 0.5
           if (!pan && s.said > 4) say(scolding(s.told, { carrying: s.carrying, y: me.y }))
           event = { kind: 'throw', with: pan ? 'pan' : 'slipper' }
         }
@@ -202,7 +210,6 @@ export function theft(random = Math.random) {
     if (s.mode !== 'in') angry()
     else s.left = min(s.left, 1.3)
   }
-  s.away = (me) => !!s.carrying && me.y < 1 && s.down <= 0 && hypot(me.u - car.u, me.v - car.v) < 3.6
   s.give = () => {
     s.phase = 'done'
     return (s.stars = s.carrying !== 'black' ? 1 : s.hits ? 2 : 3)

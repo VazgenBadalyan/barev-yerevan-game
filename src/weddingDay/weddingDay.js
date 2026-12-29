@@ -208,6 +208,7 @@ export function weddingDay(game) {
     get paused() { return phase === 'pause' },
     // Nobody walks or drives while a card is open, or in a scene that is played on the spot.
     get frozen() { return !!phase && (phase !== 'play' || !!now?.holds || ui.asking) },
+    get indoors() { return !!phase && !!now?.indoors },
     get driving() { return phase === 'play' && !!now?.drives },
     get prompt() { return phase === 'play' && !ui.asking ? (now?.prompt ?? '') : '' },
     impact: (hard) => now?.impact?.(hard),

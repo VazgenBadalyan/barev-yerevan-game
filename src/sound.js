@@ -1363,3 +1363,9 @@ export function toyHorn(kind) {
   else if (kind === 'tune') [659, 784, 988, 784, 1047].forEach((hz, i) => tone(hz, 0.13, 0.08, 'square', i * 0.13))
   else for (const at of [0, 0.17]) tone(620, 0.11, 0.1, 'square', at, 560)
 }
+
+// A phone that buzzes twice in his pocket.
+export function ringing() {
+  if (!enabled || !ctx) return
+  for (const at of [0, 0.75]) for (let i = 0; i < 6; i++) tone(i % 2 ? 1180 : 940, 0.06, 0.09, 'sine', at + i * 0.075)
+}

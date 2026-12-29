@@ -57,8 +57,15 @@ test('The crates are the only way up, and sheets and garages hide him', () => {
   assert.ok(gap > 1 && gap < 2.2)
   const her = suit.rail(), seen = (u, v, y = suit.roof) => suit.sees(her, { u, v, y })
   // Behind every sheet there is a place out of her sight, and next to the line there is none.
-  for (const c of suit.covers) assert.ok(!seen(c.u + 0.6, (c.from + c.to) / 2), 'sheet at ' + c.u)
-  assert.ok(seen(-5, 5.8) && seen(0.3, 3.5) && seen(3, 1.8) && seen(5, -10, 0))
+  for (const c of suit.covers) {
+    assert.ok(!seen(c.u + c.du * 0.8, c.v + c.dv * 0.8) && seen(c.u - c.du * 0.5, c.v - c.dv * 0.5), 'sheet at ' + c.u)
+    // All of the green is on the roof, and none of it under the line.
+    for (const a of [suit.cover.near, suit.cover.far - 0.05]) for (const b of [-0.95, 0.95]) {
+      const u = c.u + c.du * a - c.dv * b, v = c.v + c.dv * a + c.du * b
+      assert.ok(suit.topAt(u, v, suit.roof) === suit.roof || Math.abs(b) > 0.9, `${u} ${v}`)
+    }
+  }
+  assert.ok(seen(-7.4, 5.8) && seen(0.3, 3.5) && seen(2.6, 2.4) && seen(12, -10, 0))
   // The line runs over both roofs.
   for (const u of [-7, -4, 1, 5]) {
     const s = ((u - suit.line.from.u) / (suit.line.to.u - suit.line.from.u)) * suit.line.long, q = suit.onLine(s)
@@ -67,7 +74,7 @@ test('The crates are the only way up, and sheets and garages hide him', () => {
   assert.ok(!suit.solidAt(suit.start.u, suit.start.v, 0.3, 0) && suit.solidAt(-4.9, 4.6, 0.3, 0) && !suit.solidAt(-4.9, 4.6, 0.3, suit.roof))
 })
 test('She pulls the line in, notices whoever stands in the open, and throws', () => {
-  const hidden = { u: 5.1, v: 3.4, y: suit.roof, vu: 0, vv: 0 }
+  const hidden = { u: 4.8, v: 3.2, y: suit.roof, vu: 0, vv: 0 }
   // Nobody in sight: nothing thrown, and after about a minute the suit is hers.
   for (const [i, me] of [hidden, { u: 6, v: -7, y: 0, vu: 0, vv: 0 }].entries()) {
     const s = suit.theft(dice(3 + i))
@@ -77,22 +84,22 @@ test('She pulls the line in, notices whoever stands in the open, and throws', ()
   // In the open: slippers first, then she calls for the pan, and only the pan ends it.
   const s = suit.theft(dice(5)), what = []
   for (let i = 0; i < 6000 && s.phase === 'steal'; i++) {
-    const e = s.step(0.03, { u: -4.5, v: 5.6, y: suit.roof, vu: 0, vv: 0 })
+    const e = s.step(0.03, { u: -7.2, v: 5.6, y: suit.roof, vu: 0, vv: 0 })
     if (e) what.push(e.kind + (e.with ? ' ' + e.with : ''))
   }
   assert.equal(s.phase, 'out')
   assert.ok(what.indexOf('seen') < what.indexOf('throw slipper') && what.indexOf('hit slipper') < what.indexOf('pan'))
   assert.ok(what.indexOf('pan') < what.indexOf('throw pan') && what.at(-1) === 'hit pan')
-  for (let i = 0; i < 100; i++) s.step(0.03, { u: -4.5, v: 5.6, y: suit.roof, vu: 0, vv: 0 })
+  for (let i = 0; i < 100; i++) s.step(0.03, { u: -7.2, v: 5.6, y: suit.roof, vu: 0, vv: 0 })
   assert.equal(s.phase, 'caught')
   // Who runs when she calls gets away from the pan.
   let away = 0
   for (let k = 1; k <= 12; k++) {
-    const q = suit.theft(dice(k * 31)), me = { u: -4.5, v: 5.6, y: suit.roof, vu: 0, vv: 0 }
+    const q = suit.theft(dice(k * 31)), me = { u: -7.2, v: 5.6, y: suit.roof, vu: 0, vv: 0 }
     for (let i = 0; i < 9000 && q.phase === 'steal'; i++) {
       const pan = q.thrown.some((o) => o.kind === 'pan' && o.age < o.flight)
       me.vu = pan ? -4 : 0
-      me.u = pan ? me.u - 0.12 : -4.5
+      me.u = pan ? me.u - 0.12 : -7.2
       const e = q.step(0.03, me)
       if (e?.kind === 'miss' && !pan) continue
       if (e?.kind === 'miss') { away++; break }
@@ -103,11 +110,11 @@ test('She pulls the line in, notices whoever stands in the open, and throws', ()
 test('With the suit in his hand she comes out, and the car is the way home', () => {
   const s = suit.theft(dice(2)), at = s.at('black'), me = { ...at, y: suit.roof, vu: 0, vv: 0 }
   assert.equal(s.near(me), 'black')
-  while (s.mode !== 'in') s.step(0.03, { u: 5.1, v: 3.4, y: suit.roof, vu: 0, vv: 0 })
+  while (s.mode !== 'in') s.step(0.03, { u: 4.8, v: 3.2, y: suit.roof, vu: 0, vv: 0 })
   s.take('black')
   for (let i = 0; i < 60; i++) s.step(0.03, { u: 5, v: -8, y: 0, vu: 0, vv: 0 })
   assert.equal(s.mode, 'angry')
-  assert.ok(!s.hanging('black') && !s.away({ u: 0, v: 0, y: 0 }) && s.away({ u: suit.car.u, v: suit.car.v + 2, y: 0 }))
+  assert.ok(!s.hanging('black'))
   s.hits = 0
   assert.equal(s.give(), 3)
   const other = suit.theft(dice(4))

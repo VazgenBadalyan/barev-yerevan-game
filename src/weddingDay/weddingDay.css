@@ -452,3 +452,9 @@ body.weddingDay.dayCard #stick {
   background: #0a0508e0;
   box-shadow: none;
 }
+#weddingDay.running.safe aside h2 {
+  color: #58e39b;
+}
+#weddingDay.running.spot aside h2 {
+  color: #ff6a5c;
+}

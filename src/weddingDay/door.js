@@ -4,7 +4,7 @@ import { clamp, scene, std } from '../engine.js'
 import { ground } from '../terrain.js'
 import { chime, dhol, impact } from '../sound.js'
 import { gate as spot, placeOf } from './places.js'
-import { cast, clock, dressUp, model, person, poses, set, snowy, soft } from './stage.js'
+import { cast, clock, groom, model, person, poses, set, snowy, soft } from './stage.js'
 import { suits } from './suitPlan.js'
 import { beat, dance, first, haggle, hearts, pickQuestions, stars, tactics, whisper } from './doorPlan.js'
 
@@ -83,7 +83,7 @@ export function door(ctx) {
     }
     place.add(ribbon)
     scene.add(place)
-    made = { place, wings, ribbon, narek: person(cast.narek), gagik: person(cast.gagik), hrach: person(cast.hrach), ani: person(cast.ani) }
+    made = { place, wings, ribbon, grooms: {}, narek: null, gagik: person(cast.gagik), hrach: person(cast.hrach), ani: person(cast.ani) }
     veil(made.ani.body)
   }
   const speaker = (i) => (i ? made.hrach : made.gagik)
@@ -116,6 +116,9 @@ export function door(ctx) {
       ear = reel = null
       const a = world(...spots.aram)
       game.place({ x: a.x, z: a.z, yaw: -0.2 })
+      // In the suit he got this morning.
+      const wears = suits[ctx.marks.suit] ? ctx.marks.suit : 'black'
+      made.narek = made.grooms[wears] ??= groom(suits[wears].color)
       for (const [k, yaw] of [['narek', Math.PI], ['gagik', 0], ['hrach', 0]]) {
         const q = world(...spots[k])
         made[k].put(q.x, q.z, yaw)
@@ -127,8 +130,6 @@ export function door(ctx) {
       const q = world(0, 5)
       made.ani.put(q.x, q.z, 0)
       made.ani.body.group.visible = false
-      made.vest?.removeFromParent()
-      made.vest = dressUp(made.narek.body, suits[ctx.marks.suit]?.color ?? suits.black.color)
       made.ribbon.visible = true
       made.ribbon.children.forEach((o) => o.rotation.set(0, 0, 0))
       for (const o of made.wings) o.rotation.y = 0

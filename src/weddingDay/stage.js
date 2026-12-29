@@ -9,6 +9,7 @@ import { resident } from '../residents.js'
 import { painted } from '../painted.js'
 import { ground } from '../terrain.js'
 import { winter } from '../season.js'
+import { dressed } from '../dvinGuests.js'
 
 const names = { KeyE: 'E', KeyF: 'F', KeyR: 'R', Escape: 'Esc', Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5', Space: 'Space' }
 export const button = (k, label) => `<button type="button" data-k="${k}"><kbd>${names[k] ?? ''}</kbd><span>${label}</span></button>`
@@ -192,8 +193,9 @@ export const cast = {
   valod: { style: 6, tile: 9, serial: 3 },
   ani: { style: 5, tile: 2, serial: 1, shirt: 0xffffff },
 }
-export function person({ style, tile, serial, shirt }) {
-  const body = resident(0, blob, style, { tile, serial, parent: scene, shirt }, true)
+// indoors: no winter coat over it.
+export function person({ style, tile, serial, shirt, indoors = false }) {
+  const body = resident(0, blob, style, { tile, serial, parent: scene, shirt }, !indoors)
   body.group.visible = false
   let path = null, pace = 1.3, then = null, pose = null, looks = null, chat = 0
   const own = {
@@ -259,31 +261,17 @@ export const poses = {
   head: (b) => { set(b.UpperArm_L, -1.1, 0, 0.35); set(b.LowerArm_L, -2.05, 0, 0); b.Head.rotation.x += 0.24 },
 }
 
-// A waistcoat, a bow tie and a red flower over whatever somebody wears.
-export function dressUp(body, color) {
-  const { put, done } = painted(), cloth = new T.Color(color), dark = cloth.clone().multiplyScalar(0.72)
-  const ring = (top, bottom, h, y, c) => {
-    const g = new T.CylinderGeometry(top, bottom, h, 20, 1, true)
-    g.scale(1, 1, 0.74)
-    put(g, c, 0, y, 0)
-  }
-  ring(0.208, 0.268, 0.09, 0.225, cloth)
-  ring(0.268, 0.262, 0.42, -0.03, cloth)
-  ring(0.272, 0.268, 0.1, -0.29, dark)
-  // The white front, two lapels, buttons, the tie.
-  put(new T.BoxGeometry(0.13, 0.3, 0.012), 0xf6f3ea, 0, 0.06, 0.2, -0.05)
-  for (const s of [-1, 1]) {
-    put(new T.BoxGeometry(0.052, 0.3, 0.016), dark, s * 0.078, 0.055, 0.205, -0.05, 0, s * 0.22)
-    put(new T.ConeGeometry(0.03, 0.062, 4), 0xa3162c, s * 0.034, 0.205, 0.205, 0, 0, s * Math.PI / 2)
-  }
-  for (const y of [-0.04, -0.12]) put(new T.SphereGeometry(0.011, 8, 6), 0xe4c063, 0, y, 0.215)
-  put(new T.IcosahedronGeometry(0.03, 1), 0xd41f35, 0.115, 0.115, 0.2)
-  put(new T.BoxGeometry(0.012, 0.07, 0.01), 0x4b7a35, 0.115, 0.06, 0.2)
-  const o = new T.Mesh(done(), std(0xffffff, { vertexColors: true, roughness: 0.78, side: T.DoubleSide }))
-  o.position.y = -0.03
-  o.castShadow = true
-  body.bones.Chest.add(o)
-  return o
+// Narek in a suit of this colour, with a red flower.
+export function groom(color) {
+  const own = person({ ...cast.narek, shirt: color, indoors: true })
+  dressed({ root: own.body.group }, 'suit')(true)
+  const flower = model((put) => {
+    for (let i = 0; i < 6; i++) put(new T.SphereGeometry(0.016, 10, 8), 0xd41f35, 0.017 * Math.cos(i * 1.05), 0.017 * Math.sin(i * 1.05), 0)
+    put(new T.SphereGeometry(0.013, 10, 8), 0x9d1024, 0, 0, 0.01)
+  })
+  flower.position.set(0.115, 0.1, 0.165)
+  own.body.bones.Chest.add(flower)
+  return own
 }
 
 // ---------------------------------------------------------------- things
