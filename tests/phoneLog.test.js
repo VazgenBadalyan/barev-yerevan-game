@@ -6,7 +6,7 @@ import { counter, phoneKind } from '../src/counting.js'
 test('A phone notes how far somebody moved, and never where', () => {
   const at = { driving: false, x: 0, z: 0 }
   const log = phoneLog({
-    renderer: { info: { memory: { geometries: 5, textures: 6 }, programs: [1, 2] } },
+    renderer: { info: { memory: { geometries: 5, textures: 6 }, programs: [1, 2] }, getPixelRatio: () => 0.8748 },
     going: () => ({ ...at }), arrivals: { count: 3 }, tidied: { asked: 9, refused: 1, held: 12 },
   })
   log()
@@ -14,7 +14,7 @@ test('A phone notes how far somebody moved, and never where', () => {
   log()
   // Taken to the other end of the city at once.
   Object.assign(at, { x: 5000, driving: true })
-  assert.deepEqual(log(), { doing: 'driving', moved: 5, shapes: 5, pictures: 6, programs: 2, places: 3, tidied: 9, refused: 1, held: 12 })
+  assert.deepEqual(log(), { doing: 'driving', moved: 5, shapes: 5, pictures: 6, programs: 2, fine: 0.87, places: 3, tidied: 9, refused: 1, held: 12 })
 })
 
 test('The kind of phone comes from what the browser says', () => {

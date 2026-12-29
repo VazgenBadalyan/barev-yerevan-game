@@ -2,7 +2,8 @@
 // the graphics card (WEBGL_multi_draw). The city never did that before 27 December 2026,
 // and iPhones gave up there far less often. So half of the iPhones draw them one by one,
 // for some days, and both halves say which one they are (phoneLog.js, counting.js). It
-// looks the same and is a few requests more. Every phone stays in its half.
+// looks the same, with more requests: some twenty in a street, more where much is in view.
+// Every phone stays in its half.
 const key = 'yerevan.drawTrial.v1'
 // Where storage is switched off, already asking for it can fail.
 const own = () => globalThis.localStorage

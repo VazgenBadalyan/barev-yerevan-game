@@ -192,7 +192,7 @@ async function init() {
       window.cityOpened?.()
       shelf.open = true
       watchPicture(document.querySelector('#game'), {
-        tell: (back, seconds) => tally('graphics lost', { back, seconds }),
+        tell: (back, seconds) => tally('graphics lost', { back, seconds, ...(half && { half }) }),
         // A phone doesn't keep the walls and pictures that it sent to the card.
         whole: !phone,
         anew(shown) {

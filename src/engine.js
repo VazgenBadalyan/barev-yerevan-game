@@ -78,6 +78,8 @@ if (phone) {
 }
 // Which half of the trial this iPhone is in, see drawTrial.js.
 export const half = phone && safari ? drawTrial() : null
+// Also for a phone that gives up before the city is open, see counting.js.
+window.cityHalf = half
 if (half === 'single') drawSingly(renderer.getContext())
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV

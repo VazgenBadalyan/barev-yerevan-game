@@ -315,7 +315,9 @@ export function watchOpening(again) {
       else sessionStorage.removeItem(loadingKey)
     } catch {}
   }
-  const write = () => note({ step, away, seconds: waited() })
+  // Which half of a trial, once the game knows it, see drawTrial.js.
+  const half = () => window.cityHalf || undefined
+  const write = () => note({ step, away, seconds: waited(), half: half() })
   let before = null
   try {
     before = JSON.parse(sessionStorage.getItem(loadingKey))
@@ -346,6 +348,7 @@ export function watchOpening(again) {
       step: String(before.step),
       seconds: Number(before.seconds) || 0,
       ...(before.error ? { error: trouble(before.error) } : {}),
+      ...(before.half ? { half: String(before.half) } : {}),
       ...came(),
     })
   send('loading step', { step, seconds: waited(), ...(again ? { again } : {}), ...came() })
@@ -359,7 +362,7 @@ export function watchOpening(again) {
   const failed = (why, error) => {
     if (over) return
     end()
-    const what = { step, seconds: waited(), ...(error ? { error: trouble(error) } : {}) }
+    const what = { step, seconds: waited(), ...(half() ? { half: half() } : {}), ...(error ? { error: trouble(error) } : {}) }
     const sent = send('city did not open', { why, ...what, ...came() })
     if (!error) return
     // Without a connection this cannot be told now. The next try tells it.

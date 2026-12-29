@@ -752,3 +752,21 @@ test('A tab that was opened in the background and closed by the phone did not cr
   const blank = loader({ counts: true, data: { get() { throw Error('no') }, set() { throw Error('no') }, delete() { throw Error('no') } } })
   assert.equal(blank.events()[0].again, undefined)
 })
+
+test('A phone that gives up before the city is open tells its half of a trial', () => {
+  const data = new Map(), first = loader({ counts: true, phone: true, data })
+  first.win.cityHalf = 'single'
+  first.win.cityStep('files here')
+  const told = loader({ counts: true, phone: true, data }).sent[0]
+  assert.equal(told.event, 'city did not open')
+  assert.equal(told.properties.why, 'crashed')
+  assert.equal(told.properties.half, 'single')
+  const left = loader({ counts: true, phone: true })
+  left.win.cityHalf = 'groups'
+  left.win.dispatchEvent(new Event('pagehide'))
+  assert.equal(left.sent.at(-1).properties.half, 'groups')
+  // Everybody else says nothing about it.
+  const other = loader({ counts: true })
+  other.win.dispatchEvent(new Event('pagehide'))
+  assert.ok(!('half' in other.sent.at(-1).properties))
+})

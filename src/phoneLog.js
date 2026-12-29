@@ -18,6 +18,8 @@ export function phoneLog({ renderer, going, arrivals, tidied, half }) {
       shapes: memory.geometries,
       pictures: memory.textures,
       programs: programs?.length ?? 0,
+      // How fine the picture is: a slow phone gets a coarser one, which also takes less room.
+      fine: Math.round((renderer.getPixelRatio?.() ?? 0) * 100) / 100,
       places: arrivals.count,
       tidied: tidied.asked,
       refused: tidied.refused,
