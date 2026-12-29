@@ -3,8 +3,9 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district Kanaker-Zeytun] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
+--district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
 """
 from pathlib import Path
@@ -15,7 +16,9 @@ root=Path(__file__).resolve().parents[1]
 work=root/'work'/'kentron'
 work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--city-source', action='store_true')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--city-source', action='store_true')
+mode.add_argument('--district', choices=['Kanaker-Zeytun'])
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
 source=args.source
@@ -97,6 +100,18 @@ arabkir = sh.Polygon(arabkir_boundary).buffer(0)
 # to the first interchange to allow a legal return to Arabkir.
 interchange=sh.LineString([(-1620,-2410),(-1995,-2950),(-2090,-3100)]).buffer(120)
 area = area.union(komitas).union(arabkir).union(interchange)
+if args.district:
+    from shapely.affinity import translate
+    from city_source import DIGEST
+    extent=json.loads((work/'city/index.json').read_text())
+    if extent['source']!=DIGEST or extent['timestamp']!=stamp:
+        raise ValueError('Rebuild the city source before extending the streets')
+    # Source outlines use the game origin. kentron.py lays out roads in
+    # projected metres before applying the offset in src/streets.js.
+    addition=translate(sh.geometry.shape(extent['outlines'][args.district]),6000,-3000)
+    area=area.union(addition)
+    if area.geom_type!='Polygon':
+        raise ValueError('The new area needs a road to the playable boundary')
 assert area.geom_type=="Polygon"
 print(stamp,area.bounds,len(roads),len(buildings),len(green),flush=True)
 for i,t,coords in buildings:
@@ -108,6 +123,8 @@ limit=area.buffer(100).simplify(3)
 world=area.buffer(190).simplify(3)
 # Include scenery outside the playable polygon to avoid abrupt empty views.
 scenery=old_scenery.union(komitas.buffer(345)).union(arabkir.buffer(365)).union(interchange.buffer(180))
+if args.district:
+    scenery=scenery.union(addition.buffer(365))
 sh.prepare(scenery)
 sh.prepare(limit)
 sh.prepare(world)
@@ -311,7 +328,7 @@ from shops import outlets
 data['shops']=outlets(source,structures,roads_out)
 print('street businesses',len(data['shops']))
 from addresses import enrich
-enrich(data,buildings,source,arabkir)
+enrich(data,buildings,source,arabkir.union(addition) if args.district else arabkir)
 from streetscape import streetscape
 data['fixtures']=streetscape(source,data)
 from parks import named_parks
@@ -320,6 +337,13 @@ data['gardens']=named_parks(source,data)
 # legacy heights. Keep a candidate separate from the data read by npm run map.
 out=root/'tools'/'map-source'
 frozen=out/'kentron.json'
+if args.district:
+    out=work/'expansion'
+    out.mkdir(exist_ok=True)
+    from extend_streets import extension
+    dump(out/'reconciled.json',extension(data))
+    print('District candidate',args.district,len(structures),'buildings',len(roads_out),'roads')
+    raise SystemExit(0)
 if frozen.exists() and frozen.read_text() != json.dumps(data,ensure_ascii=False,separators=(',',':')):
     out=work/'candidate'
     print('Pilot differs. Writing proposed map and boundaries to',out)

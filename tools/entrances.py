@@ -5,6 +5,7 @@
 """uv run tools/entrances.py. Match OSM door nodes to the exported, simplified walls.
 No account, unit number, names or personal data are retained.
 """
+import argparse
 from collections import Counter, defaultdict
 import json
 from math import hypot
@@ -15,9 +16,15 @@ import shapely as sh
 
 root = Path(__file__).resolve().parents[1]
 source = root/'work/kentron'
-data = json.loads((root/'tools/map-source/kentron.json').read_text())
-district = sh.Polygon(json.loads((root/'tools/kentron-boundary.json').read_text())['ring'])
-tags = {i:t for i,t,_ in json.loads((source/'raw-districts.json').read_text())[3]}
+parser = argparse.ArgumentParser()
+parser.add_argument('--extension', action='store_true')
+extended = parser.parse_args().extension
+folder = source/'expansion'
+data = json.loads((folder/'reconciled.json' if extended else root/'tools/map-source/kentron.json').read_text())
+raw = json.loads((source/'raw-districts.json').read_text())
+district = sh.Polygon(raw[1])
+tags = {i:t for i,t,_ in raw[3]}
+del raw
 
 def footprint(coords):
     return [(x/10, z/10) for x,z in zip(coords[::2], coords[1::2])]
@@ -34,8 +41,14 @@ for node in nodes:
     if kind not in kinds or not (44.45<node.lon<44.59 and 40.13<node.lat<40.255):
         continue
     x,z = (node.lon-44.515)*85160, (40.185-node.lat)*111040
+    # The two service passages through Campus A on Paruyr Sevak 51/2
+    # move its middle wall 90 cm. Only its own door moves with that wall.
+    campus = extended and node.id == 11990074091
+    tolerance = 1.0 if campus else .55
     options = []
-    for i in city.query(sh.Point(x,z),predicate='dwithin',distance=.55):
+    for i in city.query(sh.Point(x,z),predicate='dwithin',distance=tolerance):
+        if campus and data['blocks'][i][0]!=819782687:
+            continue
         ring = rings[i]
         sign = data['profiles'][i][8]
         for k,((a,b),(c,d)) in enumerate(zip(ring,ring[1:]+ring[:1])):
@@ -45,7 +58,7 @@ for node in nodes:
             dx,dz = (c-a)/length,(d-b)/length
             along = dx*(x-a)+dz*(z-b)
             offset = dx*(z-b)-dz*(x-a)
-            if abs(offset)>.55 or min(along,length-along)<.76:
+            if abs(offset)>tolerance or min(along,length-along)<.76:
                 continue
             exit_point = sh.Point(x-dz*sign*1.1,z+dx*sign*1.1)
             if len(city.query(exit_point,predicate='intersects')):
@@ -84,4 +97,12 @@ for i,(oid,_,coords) in enumerate(data['blocks']):
                       area+'Blocks':int(bool(entries)),area+'Wall':int(wall is not None),
                       area+'Roof':int(roof is not None)})
 print(stats)
-(root/'src/entranceSurvey.json').write_text(json.dumps(rows,separators=(',',':'))+'\n')
+target = folder/'entrances.json' if extended else root/'src/entranceSurvey.json'
+if extended:
+    def door_counts(rows):
+        return Counter((key.split(',')[0],kind) for key,(doors,_,_) in rows.items() for _,_,kind in doors)
+    old = json.loads((root/'src/entranceSurvey.json').read_text())
+    missing = door_counts(old) - door_counts(rows)
+    if missing:
+        raise ValueError(f'Recheck the doors cut by new streets {missing}')
+target.write_text(json.dumps(rows,separators=(',',':'))+'\n')

@@ -14,6 +14,7 @@
     "cards": "node tools/cards.mjs",
     "wishes": "node tools/first-wishes.mjs",
     "map": "node tools/build-map.mjs && npm run atlas && npm run squares",
+    "map:kanaker": "uv run --offline tools/kentron.py --district Kanaker-Zeytun && uv run --offline tools/entrances.py --extension && node tools/build-map.mjs --extension && npm run atlas && npm run squares",
     "atlas": "node tools/atlas.mjs",
     "squares": "node tools/build-squares.mjs",
     "predev": "npm run squares",

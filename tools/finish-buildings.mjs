@@ -76,8 +76,8 @@ import { facades, abovyanHeights } from '../src/republicPlan.js'
 import { east, south, expand } from '../src/streets.js'
 import survey from '../src/entranceSurvey.json' with { type: 'json' }
 
-function attachSurvey(profile, id, c, pts) {
-  const record = survey[[id, c[0], c[1]]]
+function attachSurvey(profile, id, c, pts, doors) {
+  const record = doors[[id, c[0], c[1]]]
   if (!profile || !record || pts.length * 2 !== c.length) return
   const [entries, wall, roof] = record
   if (wall != null) profile.wallColor = wall
@@ -91,7 +91,7 @@ const cascadeHeights = new Map([[49773089, 14.91]])
 
 // Keep the source ring for plot links, survey keys, and split wings. Record
 // the drawn outline separately when a corrected passage changes its corners.
-export function finishBuildings(data, overrides) {
+export function finishBuildings(data, overrides, doors = survey) {
   // Measure before rounding. The small Gyulbenkyan shop was lost in the
   // original extract. Append it without changing any existing row numbers.
   const [shop, ring] = arabkir.shop
@@ -151,7 +151,7 @@ export function finishBuildings(data, overrides) {
             }
           : houseProfile(data, index, pts)
     const tagged = index < data.blocks.length ? { ...profile } : {}
-    const entries = attachSurvey(profile, id, c, pts)
+    const entries = attachSurvey(profile, id, c, pts, doors)
     const edge = profile && edgeCode(id, c[0], c[1])
     if (edge) profile.courtEdges = edge
     const ridge = profile && ridgeCode(id, c[0], c[1])

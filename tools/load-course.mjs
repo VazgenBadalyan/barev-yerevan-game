@@ -21,7 +21,7 @@ const parse=name=>readCity(root,name)
 const samples=[]
 const course=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',
   "import {districtCourse} from './tools/district-route.mjs';console.log(JSON.stringify(districtCourse(process.argv[1])))",
-  process.argv.includes('--addresses')?'addresses':process.argv.includes('--arabkir')?'arabkir':'boundary']))
+  process.argv.includes('--kanaker')?'kanaker':process.argv.includes('--addresses')?'addresses':process.argv.includes('--arabkir')?'arabkir':'boundary']))
 for(const {name,points} of course) {
   for(let i=1;i<points.length;i++) {
     const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z

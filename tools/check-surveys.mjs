@@ -14,14 +14,17 @@ export function checkKeys(keys, text, name) {
   }
   return count
 }
-export function checkSurveys(data) {
+export function checkSurveys(data, doors) {
   const keys = buildingKeys(data)
   let checked = 0
   for (const dir of ['../src/', './surveys/']) {
     const root = new URL(dir, import.meta.url)
     for (const file of readdirSync(root)) {
       if (!/\.(js|json)$/.test(file)) continue
-      checked += checkKeys(keys, readFileSync(new URL(file,root),'utf8'), file)
+      // Road cuts move a few entrance keys. Check the actual input to the
+      // compiler. The unchanged two-district survey still runs on its own map.
+      const url = file === 'entranceSurvey.json' && doors ? doors : new URL(file,root)
+      checked += checkKeys(keys, readFileSync(url,'utf8'), file)
     }
   }
   const roofs = new URL('../public/map/roofs.json', import.meta.url)

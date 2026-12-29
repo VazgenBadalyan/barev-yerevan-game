@@ -52,7 +52,20 @@ for(const name of wanted(readdirSync(resolve(other,'src/living/streets')).filter
     lots.get(piece.key).push([name,i])
   }
 }
-assert.deepEqual(localNames,planStreetNames(copy),'Bilingual street plates differ from the full survey')
+const baseline = planStreetNames(copy)
+if (process.argv.includes('--extension')) {
+  // New intersections add signs. Check every tile against an independent
+  // full build, then compare each existing sign with the two-district city.
+  const activate = stageTerrain(squares.map(id=>page(id).ground))()
+  const expanded = fullNetwork(read(combined,'public/map/kentron.json'))
+  for (const s of stretches.values()) expanded.registerSite(frame(0,0,0),s.solids)
+  const expected=planStreetNames(expanded)
+  activate()
+  assert.deepEqual(localNames,expected,'A street sign was lost while splitting the new map')
+  const unique=new Set(localNames.map(s=>JSON.stringify(s)))
+  const changed=baseline.filter(s=>!unique.has(JSON.stringify(s)))
+  assert.deepEqual(changed,[],'An original street sign moved or disappeared')
+} else assert.deepEqual(localNames,baseline,'Bilingual street plates differ from the full survey')
 const routes=read(other,'src/busRoutes.json')
 const key=({a,b,street})=>[a.x,a.z,b.x,b.z,street.w,street.one,street.en,street.marking]
 const result={regions:0,roads:0,crossings:0,lanes:0,floors:0,walls:0,rays:0,changedSightlines:0,busSegments:0,borders:0}
