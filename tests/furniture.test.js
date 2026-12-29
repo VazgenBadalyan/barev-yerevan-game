@@ -50,6 +50,21 @@ const places = [[-6691, 3534], [-6500, 3330], [-5700, 3180], [-5278, 2717], [-72
 const around = places.flatMap(([x, z]) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => tile(x + a * size, z + b * size))))
 const tiles = [...new Set(around)]
 
+// These plans are kept for good. A function in one of them would keep a whole tile alive,
+// with all its houses: a phone lost ten megabytes with every street it drove along.
+test('The plan of a tile holds nothing but data', () => {
+  let grouped = 0
+  for (const { things } of tiles)
+    for (const q of things) {
+      if (q.group) grouped++
+      for (const [name, value] of Object.entries(q)) {
+        assert.notEqual(typeof value, 'function', q.kind + ' ' + name)
+        for (const [inner, deep] of Object.entries(Object(value))) assert.notEqual(typeof deep, 'function', q.kind + ' ' + name + ' ' + inner)
+      }
+    }
+  assert.ok(grouped > 50)
+})
+
 test('Every kind of street has its own lamps', () => {
   const mashtots = lampsOf(named('Mesrop Mashtots Avenue'))
   assert.ok(share(mashtots, ['trolley', 'avenue', 'double', 'crown']) > 0.95)

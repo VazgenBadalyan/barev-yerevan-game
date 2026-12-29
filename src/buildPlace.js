@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { scene, flush, obstacles, withSeed } from './engine.js'
+import { scene, flush, obstacles, withSeed, resting } from './engine.js'
 import { elevation } from './elevation.js'
 import { streets } from './streets.js'
 import { whenNear } from './whenNear.js'
@@ -12,6 +12,7 @@ export function buildPlace(site, name, draw, datum) {
   o.position.set(x, h, z)
   o.rotation.y = -site.angle
   const fill = () => {
+    const from = resting?.begin()
     if (datum == null) o.position.y = elevation(x,z)
     flush()
     const start = scene.children.length,
@@ -23,6 +24,7 @@ export function buildPlace(site, name, draw, datum) {
     const walls = obstacles.splice(n)
     for (const w of walls) w.top += o.position.y
     streets.registerSite(site, walls)
+    resting?.add(o, from)
   }
   // Part of another place, which puts it where it belongs afterwards.
   const loose = !x && !z

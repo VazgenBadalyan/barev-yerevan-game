@@ -7,6 +7,7 @@ import { scene, phone, paint, renderer, warmUp } from './engine.js'
 import { animals } from './animalFacts.js'
 import { beastGeometry } from './animalBodies.js'
 import { handOver } from './smallNumbers.js'
+import { firstCounts, lastFirst } from './firstCorner.js'
 import { beastTable, beastSurface, beastDepth, lids, lineLength } from './animalPaint.js'
 import { joints } from './animalRig.js'
 import * as walkers from './animalPose.js'
@@ -56,6 +57,7 @@ export function herdArrives([plain, careful] = []) {
     for (const level of careful ? [0, 1, 2] : [1, 2]) {
       const g = beastGeometry(level ? plain : careful, name, level)
       if (!g) continue
+      if (firstCounts) lastFirst(g.index.array)
       corners += g.attributes.position.count
       entries += g.index.count
       made.push([name + level, g])
