@@ -1,0 +1,435 @@
+#weddingDay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  --night: #101b25f2;
+}
+#weddingDay[hidden],
+#weddingDay [hidden],
+#weddingDay:not(.running) > :not(article),
+#weddingDay.running > article {
+  display: none;
+}
+#weddingDay article,
+#weddingDay aside,
+#weddingDay .talk,
+#weddingDay .ask,
+#weddingDay .extra {
+  position: absolute;
+  background: var(--night);
+  border: 1px solid #ffffff25;
+  border-radius: 18px;
+  box-shadow: 0 6px 26px #0003;
+}
+#weddingDay small {
+  color: var(--gold);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-weight: 850;
+}
+#weddingDay h2 {
+  font: italic 800 34px/1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+  text-transform: uppercase;
+  margin: 6px 0 10px;
+}
+#weddingDay aside {
+  top: var(--pad);
+  left: var(--pad);
+  width: min(290px, 56vw);
+  padding: 14px 18px;
+}
+#weddingDay aside h2 {
+  font-size: 25px;
+  margin-bottom: 6px;
+}
+#weddingDay .facts {
+  white-space: pre-line;
+  line-height: 1.4;
+  font-size: 13px;
+  opacity: 0.85;
+}
+#weddingDay .facts p {
+  margin: 5px 0 0;
+}
+#weddingDay .facts p b {
+  margin-right: 5px;
+  color: var(--gold);
+}
+#weddingDay .bar {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+#weddingDay .bar.bare {
+  grid-template-columns: 1fr;
+}
+#weddingDay .bar.bare > span {
+  display: none;
+}
+#weddingDay .bar u {
+  height: 8px;
+  background: #ffffff30;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#weddingDay .bar b {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  border-radius: 10px;
+  transform-origin: left;
+}
+#weddingDay .bar.bad b {
+  background: #8fcf6a;
+}
+#weddingDay .bar.bad.hot b {
+  background: #ff5b43;
+}
+#weddingDay .bar.out {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+#weddingDay .talk {
+  left: 50%;
+  bottom: 31%;
+  transform: translateX(-50%);
+  max-width: min(520px, 88vw);
+  padding: 10px 18px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.35;
+}
+#weddingDay .talk b {
+  color: var(--gold);
+  margin-right: 8px;
+}
+#weddingDay .talk b:empty {
+  display: none;
+}
+#weddingDay .where {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font: 800 13px/1.1 inherit;
+  text-shadow: 0 1px 5px #000a;
+}
+#weddingDay .where i {
+  width: 0;
+  height: 0;
+  border: 11px solid transparent;
+  border-top: 15px solid var(--gold);
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 3px #0008);
+  order: 2;
+}
+#weddingDay .ask {
+  left: 50%;
+  bottom: 4%;
+  transform: translateX(-50%);
+  width: min(640px, 94vw);
+  padding: 15px 18px;
+  pointer-events: auto;
+}
+#weddingDay .ask p {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 1.38;
+}
+#weddingDay .ask p b {
+  display: block;
+  color: var(--gold);
+  font-size: 13px;
+}
+#weddingDay .ask div {
+  display: grid;
+  gap: 7px;
+}
+#weddingDay button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff1c;
+  color: inherit;
+  font: 700 15px/1.25 inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#weddingDay button:hover,
+#weddingDay button:focus-visible {
+  background: #ffffff33;
+}
+#weddingDay button small {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#weddingDay kbd {
+  min-width: 22px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: #ffffff26;
+  font: 800 12px/1.3 inherit;
+  text-align: center;
+}
+#weddingDay kbd:empty {
+  display: none;
+}
+#weddingDay.asking .talk {
+  display: none;
+}
+#weddingDay .keys {
+  position: absolute;
+  right: var(--pad);
+  top: calc(var(--pad) + 54px);
+}
+#weddingDay .keys button {
+  background: var(--night);
+  padding: 8px 13px;
+}
+#weddingDay .act {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  padding: 13px 20px;
+  background: var(--gold);
+  color: #1c1a12;
+}
+#weddingDay .act:hover {
+  background: #ffe08a;
+}
+#weddingDay .act kbd {
+  background: #0002;
+}
+#weddingDay article {
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  width: min(590px, 94vw);
+  max-height: 86vh;
+  overflow: auto;
+  padding: 18px 22px;
+  text-align: center;
+  pointer-events: auto;
+}
+#weddingDay article p {
+  line-height: 1.45;
+  margin: 10px 0 16px;
+}
+#weddingDay article footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+}
+#weddingDay article footer button:first-child {
+  background: var(--gold);
+  color: #1c1a12;
+}
+#weddingDay article footer button:first-child kbd {
+  background: #0002;
+}
+/* The rest of the game steps back. */
+body.weddingDay #hud > :is(#mission, #hints, #marker, #dialog, #invitationHint, #charge),
+body.weddingDay #status > :is(#travel, #missions, #finds, #pause, #leaveMessage),
+body.weddingDay #hud :is(#aim, #spray),
+body.weddingDay .crowdReply,
+body.weddingDay.dayCard #hud > :is(#miniarea, #speed, #prompt, #toast) {
+  display: none;
+}
+body.weddingDay.dayHolds #touch,
+body.weddingDay.dayCard #touch,
+body.weddingDay.dayCard #stick {
+  visibility: hidden;
+}
+@media (pointer: coarse) {
+  #weddingDay .act {
+    left: auto;
+    right: 14px;
+    bottom: 46%;
+    transform: none;
+    touch-action: manipulation;
+  }
+  #weddingDay .talk {
+    bottom: 38%;
+    font-size: 14px;
+  }
+  #weddingDay aside {
+    padding: 10px 14px;
+  }
+  #weddingDay aside h2 {
+    font-size: 20px;
+  }
+  #weddingDay kbd {
+    display: none;
+  }
+}
+@media (max-height: 460px) {
+  #weddingDay article {
+    bottom: 2%;
+    padding: 12px 18px;
+  }
+  #weddingDay h2 {
+    font-size: 25px;
+  }
+  #weddingDay article p,
+  #weddingDay .ask p {
+    font-size: 14px;
+    margin: 6px 0 10px;
+  }
+  #weddingDay .ask div {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+}
+#weddingAlbum {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: #0b0f14cc;
+  overflow: auto;
+}
+#weddingAlbum article {
+  width: min(1040px, 96vw);
+  max-height: 94vh;
+  overflow: auto;
+  padding: 22px 26px;
+  border-radius: 10px;
+  background: #f3ead9;
+  color: #2a2320;
+}
+#weddingAlbum header {
+  text-align: center;
+  margin-bottom: 14px;
+}
+#weddingAlbum h1 {
+  margin: 2px 0 0;
+  color: #7b1e2f;
+  font: italic 800 44px/1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+}
+#weddingAlbum header small {
+  color: #7b1e2f;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+#weddingAlbum .pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px;
+}
+#weddingAlbum figure {
+  margin: 0;
+  padding: 9px 9px 13px;
+  background: #fff;
+  box-shadow: 0 5px 16px #0003;
+  transform: rotate(var(--tilt));
+}
+#weddingAlbum img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+#weddingAlbum figcaption {
+  padding-top: 8px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+#weddingAlbum figcaption small {
+  margin-right: 7px;
+  color: #7b1e2f;
+  font-weight: 800;
+}
+#weddingAlbum footer {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+#weddingAlbum button {
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 11px;
+  background: #7b1e2f;
+  color: #fff;
+  font: 700 15px/1 inherit;
+  cursor: pointer;
+}
+#weddingAlbum button kbd {
+  margin-right: 7px;
+  opacity: 0.7;
+}
+#weddingDay .extra.lane {
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  width: min(620px, 94vw);
+  padding: 12px 16px;
+  pointer-events: auto;
+}
+#weddingDay .notes {
+  position: relative;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #ffffff14;
+}
+#weddingDay .notes i {
+  position: absolute;
+  left: 14%;
+  top: 5px;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+#weddingDay .notes b {
+  position: absolute;
+  top: 9px;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #1c1a12;
+  background: #8fd0ff;
+  font-size: 21px;
+}
+#weddingDay .notes b.s1 {
+  background: #ffb38a;
+}
+#weddingDay .notes b.s2 {
+  background: var(--gold);
+}
+#weddingDay .notes b.bad {
+  opacity: 0.25;
+}
+#weddingDay .steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 9px;
+}
+#weddingDay .steps button {
+  justify-content: center;
+  font-size: 20px;
+  touch-action: manipulation;
+}

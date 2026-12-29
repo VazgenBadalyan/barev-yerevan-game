@@ -698,6 +698,17 @@ const ring = {
   tree: [[142, 0.2, 0.42, 'triangle', 58], [390, 0.08, 0.2, 'square', 130], [270, 0.1, 0.2, 'square', 90]],
 }
 let knocked = []
+// A dhol: the thick skin, or the thin one at the rim.
+export function dhol(low = true, strength = 1) {
+  if (!ctx || !enabled) return
+  if (low) {
+    tone(118, 0.3, 0.62 * strength, 'sine', 0, 58)
+    tone(236, 0.07, 0.2 * strength, 'triangle', 0, 120)
+  } else {
+    tone(520, 0.075, 0.2 * strength, 'triangle', 0, 310)
+    tone(1240, 0.03, 0.07 * strength, 'square', 0, 900)
+  }
+}
 export function knockSound(kind, strength = 1) {
   if (!ctx || !enabled) return
   const now = ctx.currentTime

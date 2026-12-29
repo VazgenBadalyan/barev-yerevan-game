@@ -1,0 +1,15 @@
+// Where the wedding day takes place. The yards (yardPlan.js) keep these open: no parked
+// cars, sheds, trees or benches of their own.
+export const courtyard = { x: -6750, z: 3237, angle: 0, reach: 14 }
+export const gate = { x: -6666, z: 2974, angle: 0, reach: 9 }
+export const grounds = [courtyard, gate]
+export const inGrounds = (x, z) => grounds.some((q) => Math.hypot(x - q.x, z - q.z) < q.reach)
+// Local metres of a place: u to its right, v away from the player.
+export function placeOf({ x, z, angle }) {
+  const c = Math.cos(angle), s = Math.sin(angle)
+  return {
+    world: (u, v) => ({ x: x + c * u + s * v, z: z + s * u - c * v }),
+    local: (a, b) => ({ u: c * (a - x) + s * (b - z), v: s * (a - x) - c * (b - z) }),
+    angle,
+  }
+}

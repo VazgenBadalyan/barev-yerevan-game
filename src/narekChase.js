@@ -26,7 +26,7 @@ const button = (k, label) => `<button type="button" data-k="${k}"><kbd>${names[k
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 
-export function narekChase({ request, pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won }) {
+export function narekChase({ request, pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won, failed }) {
   const hud = document.getElementById('hud'), root = document.createElement('div')
   root.id = 'narekRun'
   root.hidden = true
@@ -325,6 +325,7 @@ export function narekChase({ request, pink, contacts, fleet, garage, enter, exit
     hud.classList.toggle('cabStopped', phase !== 'drive')
     root.classList.toggle('running', phase === 'drive')
     if (phase === 'drive') return
+    if (['lost', 'fell', 'wrecked', 'yard'].includes(phase)) failed?.()
     const stars = '★'.repeat(run.stars) + '☆'.repeat(3 - run.stars)
     const [eyebrow, title, words, choices] = {
       intro: ['Արամ　/　Aram, the best man', 'Is that… Narek?', '“Narek gets married today, but he partied too hard and fell asleep on the roof of his wedding rental car. And now they are towing it!” Wake him up before he misses his wedding. Stay close and honk, but don’t ram the truck, or he falls off.',
