@@ -102,6 +102,7 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   net.covered = (x,z,r) => !omitted.some(box=>nearBounds(box,x,z,r))
   net.resident = (x,z) => contains(x,z) && net.covered(x,z,103)
   net.activeSquares = active
+  net.squareSide = index.side
   net.officialNames = [...data.names, ...data.streetBook, ...index.gardens.map(([,en,hy])=>[en,hy])]
   for (const part of ['blocks','profiles','supplements','details','layouts','roads','paths','parks','markings','roadClass','roadRows','surfaces']) delete data[part]
   if (cues.water) {

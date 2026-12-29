@@ -2,7 +2,7 @@ import { decodeVista, packedVista } from './vistaData.js'
 import * as T from 'three'
 import { vistaLens } from './vistaRange.js'
 import { groundStream } from './groundStream.js'
-import { groundFrame as plot, groundColumns, groundRows } from './groundPages.js'
+import { groundFrame as plot } from './groundPages.js'
 import { scene, camera, renderer, std, phone, wide, shelf, smoothGraphics } from './engine.js'
 import { handOver } from './smallNumbers.js'
 import { streets, east, south, size } from './streets.js'
@@ -10,7 +10,7 @@ import { elevation } from './elevation.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
 import { farTrees } from './streetTrees.js'
-import { terrainTiles, terrainBatch } from './terrainTiles.js'
+import { terrainWindow } from './terrainWindow.js'
 import { bindCover, coverGLSL } from './groundCover.js'
 import { hillGLSL } from './hillCover.js'
 import { openGroundGLSL } from './openLandGround.js'
@@ -328,49 +328,15 @@ export function farCity(compressed) {
 // Streets, water and the shade of the houses in one picture from above, five
 // metres for each dot. Red, green and blue are painted on top of each other.
 export function farGround(compressed) {
-  const plane = new T.PlaneGeometry(plot.w, plot.d, groundColumns * 27, groundRows * 27).translate(plot.x + plot.w / 2 - east, south - plot.z - plot.d / 2, 0)
-  const at = plane.attributes.position,
-    { widthSegments: across, heightSegments: down } = plane.parameters
-  const ground = (n, m = n) => elevation(east + (at.getX(n) + at.getX(m)) / 2, south - (at.getY(n) + at.getY(m)) / 2)
-  for (let n = 0; n < at.count; n++) at.setZ(n, ground(n))
-  plane.computeVertexNormals()
-  // Its steps are 33 m long. Across a dip they would stand above the fine ground
-  // of the tiles and one would see the sky through the gap, so they go lower there.
-  const drop = new Float32Array(at.count).fill(0.8)
-  const between = (n, m) => {
-    const over = 0.8 + (at.getZ(n) + at.getZ(m)) / 2 - ground(n, m)
-    drop[n] = Math.max(drop[n], over)
-    drop[m] = Math.max(drop[m], over)
-  }
-  for (let j = 0, n = 0; j <= down; j++)
-    for (let i = 0; i <= across; i++, n++) {
-      if (i < across) between(n, n + 1)
-      if (j < down) between(n, n + across + 1)
-      if (i && j < down) between(n, n + across)
-    }
-  for (let n = 0; n < at.count; n++) at.setZ(n, at.getZ(n) - drop[n])
   const base = new T.Group()
   base.position.set(east, -0.08, south)
   base.rotation.x = -Math.PI / 2
   const stream = groundStream(renderer, camera, phone, groundMaterial, compressed)
-  for (const [id, tile] of terrainTiles(plane, across / groundColumns, down / groundRows).entries()) {
-    const mesh = new T.Mesh(tile, stream.coarse)
-    stream.attach(mesh, id)
-    mesh.raycast = () => {}
-    mesh.userData.distant = true
-    // After everything close by: what that covers costs nothing.
-    mesh.renderOrder = 6
-    base.add(mesh)
-  }
-  const batch = terrainBatch(base.children[0].geometry, stream.coarse)
-  batch.mesh.renderOrder = 6
-  batch.mesh.userData.distant = true
-  base.add(batch.mesh)
+  const follow = terrainWindow(base, stream, elevation, east, south)
   scene.add(base)
   return (p, active) => {
     base.visible = active
-    stream.update(p, active)
-    if (active) stream.collect(batch)
+    follow(p, active, camera, streets.activeSquares, streets.squareSide)
   }
 }
 

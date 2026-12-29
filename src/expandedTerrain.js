@@ -23,7 +23,7 @@ function unpack([i,j,side,whole,text]) {
 
 export function stageTerrain(pages) {
   const next=new Map(), original=[]
-  let size=0
+  let size=0, left=Infinity, right=-Infinity, top=Infinity, bottom=-Infinity
   for (const page of pages) {
     if (!page?.signed) {
       original.push(page)
@@ -35,10 +35,14 @@ export function stageTerrain(pages) {
     const id=key(item.i,item.j)
     if ((size && size!==item.side) || next.has(id)) throw Error('Inconsistent ground window')
     size=item.side
+    left=Math.min(left,item.i*size-pad*step)
+    right=Math.max(right,(item.i+1)*size+pad*step)
+    top=Math.min(top,item.j*size-pad*step)
+    bottom=Math.max(bottom,(item.j+1)*size+pad*step)
     next.set(id,item)
   }
   const install=stagePilot(original)
-  const window=size?{size,tiles:next}:null
+  const window=size?{size,tiles:next,left,right,top,bottom}:null
   return () => {
     const old=current
     const rollback=install()
@@ -66,7 +70,9 @@ function adjacent(tiles,i,j,side,x,z) {
 }
 
 export function extendedElevation(x,z,wheel,pilot) {
-  if (!current) return pilot(x,z,wheel)
+  // Most distant terrain probes lie outside every signed page, even its apron.
+  if (!current || x<current.left || x>=current.right || z<current.top || z>=current.bottom)
+    return pilot(x,z,wheel)
   const {size,tiles}=current
   const i=Math.floor(x/size), j=Math.floor(z/size)
   const page=tiles.get(key(i,j)) ?? adjacent(tiles,i,j,size,x,z)

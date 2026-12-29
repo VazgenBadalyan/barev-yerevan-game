@@ -17,7 +17,7 @@ export function groundStream(renderer, camera, phone, material, cache) {
   }
   const overview = configure(new TextureLoader().load(window.bundleFiles?.[path] || './' + path))
   const coarse = material(overview, overview, [1, 1, 0, 0])
-  const testing = new Set(), resident = new Set(), pages = []
+  const testing = new Set(), resident = new Set(), pages = new Set()
   let now = 0, inactive, pending = 0
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     for (const page of testing) page.query = null
@@ -59,7 +59,7 @@ export function groundStream(renderer, camera, phone, material, cache) {
     const page = { id, mesh, next: 0, near(p) {
       return Math.hypot(Math.max(0, Math.abs(p.x - x) - w / 2), Math.max(0, Math.abs(p.z - z) - d / 2))
     } }
-    pages.push(page)
+    pages.add(page)
     mesh.onBeforeRender = (r, scene, view) => {
       if (view !== camera || page.texture || page.controller || page.query || now < page.next ||
           testing.size >= 4 || pending >= 2 || gl.isContextLost()) return
@@ -73,6 +73,21 @@ export function groundStream(renderer, camera, phone, material, cache) {
       if (!page.drawing) return
       gl.endQuery(gl.ANY_SAMPLES_PASSED)
       page.drawing = false
+    }
+    return () => {
+      pages.delete(page)
+      testing.delete(page)
+      resident.delete(page)
+      page.controller?.abort()
+      if (page.query && !gl.isContextLost()) gl.deleteQuery(page.query)
+      page.query = null
+      if (page.texture) {
+        mesh.material.dispose()
+        mesh.material = coarse
+        page.texture.dispose()
+        page.texture = null
+      }
+      mesh.onBeforeRender = mesh.onAfterRender = () => {}
     }
   }
 
