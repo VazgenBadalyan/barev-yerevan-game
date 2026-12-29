@@ -54,7 +54,8 @@ import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { atTheStart } from './roofRange.js'
 import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
-import { phone, renderer, smoothGraphics, loose } from './engine.js'
+import { phone, renderer, smoothGraphics, loose, opening } from './engine.js'
+import { prepareViews } from './cityPrep.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
@@ -1946,6 +1947,10 @@ export async function centreWorld(pace) {
     leaves = fallenLeaves(scene, tiles),
     grass = turf(scene, tiles, border, holes(true)),
     birds = pigeons(scene, tiles)
+  // Leave the phone's staged startup and its recovery policy alone.
+  const prepareBirds = !phone && renderer.extensions.has('KHR_parallel_shader_compile')
+    ? bird => prepareViews(renderer, scene, camera, [bird], scene.children.find(q => q.camera && q.getRenderTarget))
+    : undefined
   // Houses that are drawn as the map says hide what is behind them.
   const perf = perfDraw(
     (b) =>
@@ -2189,7 +2194,7 @@ export async function centreWorld(pace) {
     walkLights(p)
     leaves(p, t, smoothGraphics)
     grass(winter.value ? null : p, smoothGraphics, t)
-    birds(p, t, smoothGraphics)
+    birds(p, t, smoothGraphics, opening.open ? prepareBirds : undefined)
     updateLights(p, tiles, halos)
     updateFurniture(p, tiles, smoothGraphics)
     touched.clear()

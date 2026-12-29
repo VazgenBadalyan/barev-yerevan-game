@@ -178,13 +178,21 @@ export function pigeons(scene, tiles) {
     }
     return { q, birds, turn: Math.random() > 0.5 ? 1 : -1 }
   }
-  function choose(p) {
+  function choose(p, prepare) {
     const near = []
-    for (let i = Math.floor((p.x - range) / size); i <= Math.floor((p.x + range) / size); i++)
-      for (let j = Math.floor((p.z - range) / size); j <= Math.floor((p.z + range) / size); j++)
+    // Ask for the one shared mesh on approach. The simulation, random
+    // choices and positions still start at the original 70 metre range.
+    const reach = !mesh && prepare ? range + 145 : range
+    for (let i = Math.floor((p.x - reach) / size); i <= Math.floor((p.x + reach) / size); i++)
+      for (let j = Math.floor((p.z - reach) / size); j <= Math.floor((p.z + reach) / size); j++)
         for (const q of streets.fixtures(i, j)) if (flockAt(q)) {
           const d = Math.hypot(q.x - p.x, q.z - p.z)
           if (d < range) near.push([d, q])
+          else if (!mesh && d < reach) {
+            build()
+            mesh.visible = false
+            prepare(mesh)
+          }
         }
     near.sort((a, b) => a[0] - b[0])
     // Benches stand in rows. One flock to a row.
@@ -311,7 +319,7 @@ export function pigeons(scene, tiles) {
       }
     }
   }
-  return (p, time, small) => {
+  return (p, time, small, prepare) => {
     const dt = Math.min(0.06, Math.max(0, time - lastTime))
     lastTime = time
     if (!p) {
@@ -323,7 +331,7 @@ export function pigeons(scene, tiles) {
     if (Math.hypot(p.x - lastX, p.z - lastZ) > 9) {
       lastX = p.x
       lastZ = p.z
-      choose(p)
+      choose(p, prepare)
     }
     if (!flocks.size) {
       if (mesh) mesh.visible = false
