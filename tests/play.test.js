@@ -36,8 +36,8 @@ test('R helps a car out that is wedged between a bus and parked cars on a hill',
 
 test('A car finds room on every road, also behind a queue of twelve', () => {
   let n = 0
-  for (const [k, e] of net.edges.entries()) {
-    if (k % 37 || e.length < 40 || e.street.w < 6) continue
+  for (const e of net.edges) {
+    if (e.length < 40 || e.street.w < 6) continue
     const yaw = Math.atan2(e.dx, -e.dz),
       x = (e.a.x + e.b.x) / 2,
       z = (e.a.z + e.b.z) / 2
@@ -49,7 +49,7 @@ test('A car finds room on every road, also behind a queue of twelve', () => {
     assert.ok(!wall(q), 'not in a wall')
     assert.ok(Math.abs(q.y - elevation(x, z)) < 0.1 + 0.17 * 57)
   }
-  assert.ok(n > 60, 'roads ' + n)
+  assert.ok(n > 3000, 'roads ' + n)
 })
 
 test('A free place is taken as it is', () => {
@@ -114,4 +114,18 @@ test('a guided walk leads around a bench, a tub and a parked car', () => {
   // Walled in: gives the keys back instead of holding on for ever.
   const shut = [thing(3, 0, 0.4, 8), thing(-3, 0, 0.4, 8), thing(0, 3.5, 7, 0.4), thing(0, -3.5, 7, 0.4)]
   assert.match(String(guided(walk, shut)), /gave up/)
+})
+
+test('Recovery beside a full queue keeps both bumpers on the road', () => {
+  const at = { x: 0, z: 0, yaw: 0 }
+  const find = (narrows) => freeSpot(at, {
+    height: (x, z) => z * 0.2,
+    taken: ({ x }) => Math.abs(x) < 2.03,
+    closed: () => false,
+    road: (x, z) => ({ x: 0, z, d: Math.abs(x), yaw: 0, w: narrows && z < -1 ? 6 : 7 }),
+  })
+  const parked = find(false)
+  assert.ok(Math.abs(parked.x) > 2.03 && Math.abs(parked.x) + 1.1 <= 3.5)
+  assert.equal(parked.z, 0)
+  assert.deepEqual(find(true), { ...at, y: 0 })
 })
