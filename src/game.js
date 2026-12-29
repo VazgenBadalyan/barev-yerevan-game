@@ -3217,6 +3217,21 @@ export function game(world, home) {
     }
     return top
   }
+  // A ledge or a kerb of a hand's height is no wall: he puts his foot on it and walks on.
+  // Until his middle is over it, `perch` holds him up at its edge.
+  const stride = 0.44
+  let perch = null
+  function stepsUp(x, z) {
+    if (air > 0 || scooter.active || shopping() || upstairs(p) || inside(p)) return false
+    if (ground(x, z, p.y) > p.y + 0.62 || overlaps(x, z, p.y + stride)) return false
+    const l = Math.hypot(x - p.x, z - p.z) || 1
+    // Under his toes or under his heel, whichever is higher.
+    let top = -Infinity
+    for (const d of [0.12, 0.36]) top = Math.max(top, underfoot(x + ((x - p.x) / l) * d, z + ((z - p.z) / l) * d, p.y + stride - 0.32))
+    if (top < p.y + 0.02 || top > p.y + stride) return false
+    perch = p.y = top
+    return true
+  }
   const climber = climbing(player, { clear: (x, z, y) => !overlaps(x, z, y) && !postAt(x, z, 0.24, y), floor: underfoot })
   const faller = falling(player, { free: (x, z) => !overlaps(x, z) && !postAt(x, z, 0.24, p.y), floor: underfoot })
   const climbs = (reach) => !scooter.active && !shopping() && !upstairs(p) && !diningCoords(p) && !inside(p) && climber.start(p, player.group.rotation.y, reach)
@@ -3391,8 +3406,8 @@ export function game(world, home) {
       nx = clamp(nx, -109, 296)
       nz = clamp(nz, -324, 172)
     }
-    if (!overlaps(nx, p.z)) p.x = nx
-    if (!overlaps(p.x, nz)) p.z = nz
+    if (!overlaps(nx, p.z) || stepsUp(nx, p.z)) p.x = nx
+    if (!overlaps(p.x, nz) || stepsUp(p.x, nz)) p.z = nz
     for (let { body, inactive } of people.crowd) {
       if (inactive) continue
       if (Math.abs(body.pos.y - p.y) > 2) continue
@@ -3442,7 +3457,9 @@ export function game(world, home) {
     // Integrate world height so jumping downhill doesn't pull the player
     // down at the same speed as the steps. Hoods and roofs are walkable.
     const floor = shopping() ? galleryFloor : upstairs(p) ? F : ground(p.x, p.z, p.y)
-    let support = shopping() || upstairs(p) ? floor : Math.max(floor, topAt(p.x, p.z, p.y)),
+    // His foot is still on the edge of the ledge he stepped onto.
+    if (perch !== null && (Math.abs(p.y - perch) > 0.05 || air > 0 || !overlaps(p.x, p.z, perch - 0.1))) perch = null
+    let support = shopping() || upstairs(p) ? floor : Math.max(floor, topAt(p.x, p.z, p.y), perch ?? -Infinity),
       vehicleBelow = null
     for (const v of contacts.cars) {
       if (Math.abs(p.x - v.pos.x) > 3 || Math.abs(p.z - v.pos.z) > 3) continue

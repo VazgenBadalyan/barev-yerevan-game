@@ -71,9 +71,12 @@ async function shapes(area, wanted) {
   return cells
 }
 export const missing = new Set()
+// A wall belongs to the area its first place is in. A long one goes on past that, so more of
+// the city is taken in all around.
+const reach = 138
 export async function look(area) {
   const walls = streets.placed().filter((b) => !b.site.carsOnly && !('ceiling' in b.site)).map((b) => ({ b, at: places(b) }))
-    .filter(({ at }) => at.length && Math.abs(at[0].x - area.x) <= area.wide - 12 && Math.abs(at[0].z - area.z) <= area.wide - 12)
+    .filter(({ at }) => at.length && Math.abs(at[0].x - area.x) <= reach && Math.abs(at[0].z - area.z) <= reach)
   const list = [], wanted = new Set()
   for (const { b, at } of walls) {
     for (const p of at) p.floor = ground(p.x, p.z, b.h)
@@ -101,13 +104,13 @@ export async function look(area) {
 }
 // From one part of the city to the next, wherever there are such walls.
 // part, parts: a machine with little memory does the city in several goes.
-export async function tour(use, part = 0, parts = 1, wide = 150) {
+export async function tour(use, part = 0, parts = 1, wide = 200, only = () => true) {
   const stops = new Map(), { test } = window, V = test.player.group.position.constructor
   for (const b of streets.placed()) {
-    const p = b.pts[0], step = 2 * (wide - 12)
+    const p = b.pts[0], step = 2 * reach
     stops.set(Math.round(p.x / step) + ',' + Math.round(p.z / step), [Math.round(p.x / step) * step, Math.round(p.z / step) * step])
   }
-  for (const [x, z] of [...stops.values()].filter((_, i) => i % parts === part)) {
+  for (const [x, z] of [...stops.values()].filter(only).filter((_, i) => i % parts === part)) {
     const at = streets.nearest(x, z, true)
     test.warp(new V(at.x, 0, at.z), 0)
     for (let n = -1, same = 0, k = 0; same < 8 && k < 160; k++) {
