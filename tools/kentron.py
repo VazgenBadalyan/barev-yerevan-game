@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak,Malatia-Sebastia,Erebuni,Shengavit}] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak,Malatia-Sebastia,Erebuni,Shengavit,Nubarashen}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
@@ -19,7 +19,7 @@ work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia', 'Erebuni', 'Shengavit')
+districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia', 'Erebuni', 'Shengavit', 'Nubarashen')
 mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
@@ -454,7 +454,10 @@ if args.district:
     with (work/'city/buildings.jsonl').open() as source_rows:
         for line in source_rows:
             row=json.loads(line)
-            if not row['excluded'] and row['district'] in selected:
+            # The original Kentron pilot also rounded before measuring.
+            # Four 18.04 to 18.20 m² outbuildings still fit beside the lanes.
+            # Arabkir's one threshold case has a hand-authored shop record.
+            if not row['excluded'] and (row['district']=='Kentron' or row['district'] in selected):
                 eligible.add(row['id'])
 structures=[]
 for oid,t,points0 in buildings:

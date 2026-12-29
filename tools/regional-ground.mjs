@@ -8,12 +8,14 @@ import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
-const shengavit=process.argv.includes('--shengavit')
+const nubarashen=process.argv.includes('--nubarashen')
+const shengavit=nubarashen||process.argv.includes('--shengavit')
 const erebuni=shengavit||process.argv.includes('--erebuni')
 const malatia=erebuni||process.argv.includes('--malatia')
 const ajapnyak=malatia||process.argv.includes('--ajapnyak')
 const avan=ajapnyak||process.argv.includes('--avan')
 const areas=[
+  ...(nubarashen ? [[-14,13,6,30]] : []), // Nubarashen
   ...(shengavit ? [[-25,7,-7,26]] : []), // Shengavit
   ...(erebuni ? [[-13,6,8,23]] : []), // Erebuni
   ...(malatia ? [[-35,1,-13,15]] : []), // Malatia-Sebastia and Zvartnots
