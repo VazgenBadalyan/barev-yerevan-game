@@ -8,7 +8,6 @@ export const sheetWidth = 4096,
   size = 29.5,
   // Height of a capital letter, as a part of the row.
   capital = 0.545
-const pad = 6
 // Armenian has one alphabet of signs here, Latin names get letters of their own.
 export const fonts = [
   ['700', '"Noto Sans Armenian","Inter Variable",sans-serif', 1],
@@ -40,10 +39,19 @@ export function pack(widths, across = sheetWidth) {
 // words: [text, font]. measure(font, text) gives the width in pixels.
 export function plan(words, measure) {
   const list = [...new Map(words.map((q) => [key(...q), q])).values()]
+  // Keep the normal gutters when they fit. Reclaim blank pixels around
+  // long signs before adding another texture or shrinking the type.
+  let pad = 6
   const widths = list.map(([text, font]) => Math.min(sheetWidth, Math.ceil(measure(font, text)) + 2 * pad))
-  const { places, rows } = pack(widths),
-    height = Math.max(1, rows) * row,
-    spots = new Map()
+  let { places, rows } = pack(widths)
+  if (rows * row > sheetWidth) {
+    pad = 4
+    for (let i = 0; i < widths.length; i++) widths[i] -= 4
+    const compact = pack(widths)
+    places = compact.places
+    rows = compact.rows
+  }
+  const height = Math.max(1, rows) * row, spots = new Map()
   list.forEach((q, i) => {
     const [x, k] = places[i]
     spots.set(key(...q), {
@@ -55,7 +63,7 @@ export function plan(words, measure) {
       long: widths[i] / row,
     })
   })
-  return { list, places, widths, height, spots, find: (text, font = 0) => spots.get(key(text, font)) }
+  return { list, places, widths, height, pad, spots, find: (text, font = 0) => spots.get(key(text, font)) }
 }
 const css = ([weight, family, k]) => `${weight} ${size * k}px ${family}`
 
@@ -75,7 +83,7 @@ export function letterSheet(words, paint) {
     sheet.list.forEach(([text, font], i) => {
       const [x, k] = sheet.places[i]
       c.font = css(fonts[font])
-      c.fillText(text, x + pad, (k + 0.5) * row + size * 0.36, sheet.widths[i] - 2 * pad)
+      c.fillText(text, x + sheet.pad, (k + 0.5) * row + size * 0.36, sheet.widths[i] - 2 * sheet.pad)
     })
   })
   picture.format = T.RedFormat

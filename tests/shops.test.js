@@ -125,6 +125,18 @@ test('The fronts of a street differ', () => {
   for (const style of ['box', 'panel', 'letters', 'cloth']) assert.ok(styles.get(style) > 40, style)
   assert.ok(new Set(drawn.map(({ answer }) => answer?.board)).size > 25)
 })
+test('A tight letter sheet reclaims only empty padding and measures each name once', () => {
+  const names = Array.from({length: 210}, (_, i) => [String(i),0])
+  let calls = 0
+  const compact = plan(names, () => { calls++; return 2040 })
+  assert.equal(calls,names.length)
+  assert.equal(compact.height,105*row)
+  assert.ok(compact.widths.every(w=>w-2*compact.pad===2040))
+  const normal=plan(names.slice(0,2),()=>2040)
+  assert.equal(normal.pad,6)
+  assert.ok(normal.widths.every(w=>w-2*normal.pad===2040))
+})
+
 test('All words fit one picture, and each has a place of its own', () => {
   assert.ok(sheet.height <= 4096, String(sheet.height))
   const rows = new Map()
