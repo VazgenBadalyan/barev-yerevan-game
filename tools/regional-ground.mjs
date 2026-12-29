@@ -8,10 +8,11 @@ import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
+const avan=process.argv.includes('--avan')
 const areas=[
   [-21,-6,-10,2], // Davtashen
   [-10,2,-3,10],  // Nork-Marash
-  [-8,-1,4,11],   // Nor Nork
+  [-8,avan?-6:-1,4,11], // Nor Nork and Avan
 ].map(row=>row.map(q=>q*576))
 const west=Math.min(...areas.map(a=>a[0])), north=Math.min(...areas.map(a=>a[1]))
 const east=Math.max(...areas.map(a=>a[2])), south=Math.max(...areas.map(a=>a[3]))
@@ -38,7 +39,7 @@ function crop(full){
     for(const [w,n,e,s] of areas)inside=Math.max(inside,Math.min(x-w,e-x,z-n,s-z))
     // Keep the original story courtyard and the promenade flat. No Nor
     // Nork streets touch this buffer, even at the northern approach.
-    const clearance=storyClearance(x,z)
+    const clearance=avan?Infinity:storyClearance(x,z)
     const t=Math.max(0,Math.min(1,inside/288,clearance/288))
     const weight=Math.round(full.bytes[2*full.width*full.height+n]*t*t*(3-2*t))
     bytes[2*block+k]=weight

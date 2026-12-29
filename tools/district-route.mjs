@@ -35,6 +35,14 @@ export function districtCourse(route = 'boundary') {
       { ...leg('Nikoghayos Tigranyan Street', [[-5548.4,615.6],[-5534.5,422.3]]), building: 1312655673 },
     ]
   }
+  if (route === 'avan') {
+    if (!data.blocks.some(([id]) => id === 1425208985)) throw Error('Run npm run map:avan first')
+    const approach=[-3174,978.5], north=[-1130,-2020], east=[-64,-282]
+    return [
+      leg('Botanical Garden to northern Avan', [approach,[-2378,67],[-2125,-920],north]),
+      leg('Return through the eastern streets and the cathedral', [north,[-389,-640],east,[-1159,-344],approach]),
+    ]
+  }
   if (route === 'nor-nork') {
     if (!data.blocks.some(([id]) => id === 212251220)) throw Error('Run npm run map:nor-nork first')
     const approach=[-3174,978.5], gai=[-1615,1354], mayak=[986,2863]

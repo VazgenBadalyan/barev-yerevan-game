@@ -1,7 +1,8 @@
 // Crossings without a light. The streets take turns there: who comes along the
 // street that is driving now goes on, until somebody has waited at the side for long
 // enough. Only cars that all drive in at once can lock each other up in the middle.
-import { streets, inCentre } from './streets.js'
+import { streets } from './streets.js'
+import { onStreetMap } from './sites.js'
 import { roadLevel } from './gorgePlan.js'
 import { streetFloor } from './elevation.js'
 
@@ -90,7 +91,7 @@ export function flatCrossings(edges) {
 }
 
 export function crossingPlan() {
-  const cuts = flatCrossings(streets.edges.filter((e) => inCentre(e.a.x, e.a.z))),
+  const cuts = flatCrossings(streets.edges.filter((e) => onStreetMap(e.a.x, e.a.z))),
     lit = new Set(),
     turns = new Map(),
     gate = { t: null, line: 0, mid: 0, span: 0, node: null }

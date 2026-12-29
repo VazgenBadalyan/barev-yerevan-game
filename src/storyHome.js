@@ -12,9 +12,9 @@ export function storyHome(build, inCity) {
       if (!room && !inCity(p.x, p.z)) ready()
       room?.update(dt,p)
     },
-    use(p,actions) {
+    use(p,actions,fromLift = false) {
       // The mapped lift supplies the equivalent position in the story lobby.
-      if (!room && inCity(p.x, p.z)) return false
+      if (!fromLift && inCity(p.x, p.z)) return false
       return ready().use(p,actions)
     },
     arrive() { ready().arrive() },

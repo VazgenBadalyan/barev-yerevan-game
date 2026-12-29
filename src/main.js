@@ -14,12 +14,13 @@ import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
 import { herdArrives, herdStaysAway } from './animalHerd.js'
-import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, loose, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
 import { winter } from './season.js'
 import { city } from './city.js'
+import { storyProps } from './madeThings.js'
 import { eraz } from './eraz.js'
 import { storyHome } from './storyHome.js'
 import { game } from './game.js'
@@ -82,9 +83,9 @@ async function init() {
     await pace(part)
     return build()
   }
-  const world = await step(0, city)
+  const world = await step(0, () => storyProps(loose, city))
   const home = storyHome(() => {
-    const apartment = withSeed(6037, eraz)
+    const apartment = storyProps(loose, () => withSeed(6037, eraz))
     flush()
     return apartment
   }, inCentre)

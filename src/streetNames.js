@@ -76,12 +76,11 @@ function spot(net, v, links) {
   }
   return null
 }
-// The same street suffix occurs on hundreds of plates. Store it once in
-// each alphabet. Both parts still use the full font and meet at the space.
+// Side streets reuse both the name of their main street and their
+// numbered suffixes. Paint whole words once at the original resolution.
+// Each space belongs to the next word so the font supplies the spacing.
 function parts(text) {
-  for (const [, suffix] of short)
-    if (text.length > suffix.length && text.endsWith(suffix)) return [text.slice(0, -suffix.length), suffix]
-  return [text]
+  return text.split(/(?= )/)
 }
 export const plateWords = (signs) => signs.flatMap((s) => s.plates.flatMap((p) => [
   ...parts(p.hy).map(text=>[text,0]), ...parts(p.en).map(text=>[text,1]),
@@ -89,12 +88,15 @@ export const plateWords = (signs) => signs.flatMap((s) => s.plates.flatMap((p) =
 function line(text, font, find) {
   const spans = parts(text).map(part=>find(part,font))
   if (spans.some(span=>!span)) return
-  if (spans.length===2) {
-    const [name,end]=spans
-    // Crop the two interior gutters at the join. The leading space in
-    // the suffix is measured by the same font that paints the letters.
-    spans[0]={...name,right:name.right-name.padU,long:name.long-name.padLength}
-    spans[1]={...end,left:end.left+end.padU,long:end.long-end.padLength}
+  // Keep the outer padding. Interior joins need neither gutter.
+  if (spans.length > 1) for (let i = 0; i < spans.length; i++) {
+    const part = spans[i], left = i > 0 ? 1 : 0, right = i + 1 < spans.length ? 1 : 0
+    spans[i] = {
+      ...part,
+      left: part.left + left * part.padU,
+      right: part.right - right * part.padU,
+      long: part.long - (left + right) * part.padLength,
+    }
   }
   return {spans,long:spans.reduce((sum,span)=>sum+span.long,0)}
 }

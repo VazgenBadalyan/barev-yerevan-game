@@ -38,7 +38,7 @@ test('Nor Nork links and recovery select the eastern streets while the story kee
   const {inCentre,storyClearance,storyYard,upstairs}=await import('../src/sites.js')
   const {storyHome}=await import('../src/storyHome.js')
   const {packSpot}=await import('../src/wishLink.js')
-  const {elevation}=await import('../src/elevation.js')
+  const {setStorySet,onStreetMap}=await import('../src/sites.js')
   let builds=0
   const home=storyHome(()=>{builds++;return {update(){}}},inCentre)
   for(const [x,z] of [[-1126.8,1705.7],[-947,643],[986,2863]]) {
@@ -54,14 +54,54 @@ test('Nor Nork links and recovery select the eastern streets while the story kee
     assert.deepEqual(arrivalSite({search:''},page),{x,z})
   }
   assert.equal(builds,0)
-  for(const [x,z] of [[0,-324],[-109,172],[296,169],[208,52]]) {
-    assert.equal(inCentre(x,z),false)
-    assert.equal(elevation(x,z),0)
-    assert.deepEqual(arrivalSite({search:'?start=wish&at='+[x,z,0,0]},{}),overlook)
+  const overlap = [[0,-324],[-109,172],[296,169],[208,52],[208,26]]
+  for (const [x,z] of overlap) {
+    assert.ok(inCentre(x,z))
+    assert.equal(upstairs({x,z,y:180}),false)
+    assert.equal(storyYard({x,z}),false)
     home.update(0,{x,z})
+    assert.deepEqual(arrivalSite({search:'?start=wish&at='+[x,z,0,0]},{}),{x,z})
   }
-  assert.equal(storyYard({x:208,z:52}),true)
-  assert.equal(upstairs({x:208,z:52,y:16}),true)
-  assert.equal(upstairs({x:208,z:52,y:0}),false)
-  assert.equal(builds,1)
+  assert.equal(builds,0)
+  setStorySet(true)
+  try {
+    for (const [x,z] of overlap) {
+      assert.equal(inCentre(x,z),false)
+      assert.ok(onStreetMap(x,z))
+      home.update(0,{x,z})
+      assert.deepEqual(arrivalSite({search:'?start=wish&at='+[x,z,0,0]},{}),{x,z})
+    }
+    assert.ok(inCentre(-5290,-20))
+    assert.equal(storyYard({x:208,z:52}),true)
+    assert.equal(upstairs({x:208,z:26,y:16}),true)
+    assert.equal(upstairs({x:208,z:26,y:0}),false)
+    assert.equal(builds,1)
+  } finally {
+    setStorySet(false)
+  }
+  assert.equal(home.use({x:208,z:26},{}),false)
+})
+
+test('Apartment recovery selects the mapped lift while an Avan visit at the same x,z stays on its hill',async()=>{
+  const {entrance,savedApartment}=await import('../src/sites.js')
+  const loc = {x:208,z:26}
+  const back = q=>arrivalSite({search:''},{sessionStorage:{getItem:()=>JSON.stringify({...loc,...q,kept:Date.now()})}})
+  assert.deepEqual(back({scene:'apartment'}),entrance)
+  assert.deepEqual(back({y:16.85}),entrance)
+  assert.deepEqual(back({}),loc)
+  assert.deepEqual(back({y:181}),loc)
+  assert.deepEqual(back({y:16.85,scene:'city'}),loc)
+  assert.equal(savedApartment({...loc,x:235,y:16.85}),false)
+})
+
+test('The mapped lift can create the room on demand and Avan cannot retrigger it',async()=>{
+  const {inCentre}=await import('../src/sites.js')
+  const {storyHome}=await import('../src/storyHome.js')
+  let uses=0
+  const home=storyHome(()=>({use(){uses++;return true}}),inCentre)
+  const lobby={x:208,z:27.6,y:0}
+  assert.equal(home.use(lobby,{}),false)
+  assert.equal(home.use(lobby,{},true),true)
+  assert.equal(home.use(lobby,{}),false)
+  assert.equal(uses,1)
 })

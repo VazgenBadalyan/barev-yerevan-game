@@ -6,7 +6,7 @@ import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
 import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, streetCacheBytes, placementCacheBytes, skylineCacheBytes, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
 import { nearCentre } from './region.js'
-import { inCentre } from './sites.js'
+import { inCentre, onStreetMap } from './sites.js'
 import { tileDetails, joinSquares, squareAt, squareCoverage, squareFiles, wallColumns, nearBounds } from './citySquares.js'
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
@@ -301,12 +301,12 @@ export function followRoad(p,motion=still,route) {
   replace(plan,{x:p.x,z:p.z},null,false).catch(()=>{})
 }
 export function readyAt(p,pad=35) {
-  if(!current || !inCentre(p.x, p.z))return true
+  if(!current || !onStreetMap(p.x, p.z))return true
   if(pad>100 && nearCentre(p.x,p.z) && (!streets.cues.water || prepareCentre))return false
   return streets.covered(p.x,p.z,pad) && hasRoad(current.index,streets.activeSquares,p,pad)
 }
 export async function travelTo(p,progress) {
-  if(!current || !inCentre(p.x, p.z)) { cancelRegion();return true }
+  if(!current || !onStreetMap(p.x, p.z)) { cancelRegion();return true }
   const plan=nextRegion(current.index,p,still)
   if(plan.key===current.key) {
     cancelRegion()

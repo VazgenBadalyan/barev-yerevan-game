@@ -21,7 +21,7 @@ import {
 import { squareWalkers } from './sakharovPlan.js'
 import { alba, deck as albaDeck } from './albaPlan.js'
 import { quarter as proshyan, residents } from './hillsidePlan.js'
-import { levels as cascadeLevels } from './terrain.js'
+import { levels as cascadeLevels, storyGround } from './terrain.js'
 import { centralWalks } from './centralWalks.js'
 import { saryanStair } from './saryanPlan.js'
 import { neighbours, localRole, gesture } from './marketLife.js'
@@ -107,20 +107,24 @@ export const kentronTalks = [
   ['Mane', 'Լսո՞ւմ ես։ Someone is rehearsing at the Opera.'],
   ['Narek', 'Ո՞նց ես։ Let’s take a walk down Abovyan while it’s still light.'],
 ]
+const storyPoint = (x, z) => V(x, storyGround(x, z), z)
 export function population() {
+  let story = false
   const crowd = []
   const { lines, splash, pursue } = splashed(true)
   // late: made when first seen, also on a computer.
   function add(i, x, z, X, Z, speed = 1.24, heading = 0, style, outfit, late = phone) {
     const far = streets.spawn && Math.hypot(streets.spawn.x-x,streets.spawn.z-z)>175
-    const body = late || far ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
-    body.pos.copy(point(x, z))
+    const place = story ? storyPoint : point
+    const body = story || late || far ? residentWhenSeen(i, blob, style, outfit) : resident(i, blob, style, outfit, true)
+    body.pos.copy(place(x, z))
     body.group.rotation.y = heading
     crowd.push({
       body,
       index: i,
-      start: point(x, z),
-      end: point(X, Z),
+      story,
+      start: place(x, z),
+      end: place(X, Z),
       toEnd: true,
       speed,
       delay: 0,
@@ -134,6 +138,7 @@ export function population() {
     localName: 'Ani',
     marketLine: 'Բարև։ My favourite view? Climb the stairs, then turn around.',
   })
+  story = true
   add(3, -11.2, 27, -11.2, 84, 1.32)
   add(2, 8.14, 34, 8.14, 18, 1.1)
   add(1, -11.2, 26, -11.2, 42, 1.41)
@@ -160,6 +165,7 @@ export function population() {
       add((i + k) % 7, x, -rnd(L.s, L.end), x, k % 3 ? -L.end : -L.s, rnd(0.82, 1.46))
     }
   }
+  story = false
   // Public forecourts have their own foot traffic, away from the roads.
   for (const [i, x, z, u, v, speed] of [
     ...stationWalks,
@@ -602,6 +608,11 @@ export function population() {
       }
       for (const person of crowd) {
         const { body, start, end, speed } = person
+        if (person.story && inCentre(p.x, p.z)) {
+          body.group.visible = false
+          person.inactive = true
+          continue
+        }
         // The animation update below has the widest range.
         const away = distanceUpTo(body.pos, p, 102)
         const range = person.dinner ? 44 : person.extra ? 49 : person.season ? (person.glide ? 90 : 58) : 101
@@ -779,14 +790,18 @@ let plateSerial = 0
 const lacquer = (hex) => (Math.min(hex >> 16, (hex >> 8) & 255, hex & 255) > 0xdc ? 0xdcddda : hex)
 // Nearly every car is drawn by carFleet.js. A model of its own have only the red
 // car of the story and the fire engine.
-export function vehicle(i, x, z, angle, paintColor, cab = false, service = null) {
+export function storyVehicle(i, x, z, angle, paintColor) {
+  return vehicle(i, x, z, angle, paintColor, false, null, true)
+}
+export function vehicle(i, x, z, angle, paintColor, cab = false, service = null, story = false) {
+  const mapped = !story && inCentre(x, z)
   const look = service ? (service.kind === 'fire' ? null : dutyLook(service.kind, plateSerial)) : placed(i, plateSerial, x, z, { cab, color: paintColor && lacquer(paintColor) })
   if (look) {
     const serial = plateSerial++
     const car = cityCar(service?.kind ?? look.body, { model: i, serial, look, service, preset: carPreset(i, cab, serial) })
-    car.pos.set(x, inCentre(x, z) ? ground(x, z) + 0.008 : 0.005, z)
+    car.pos.set(x, mapped ? ground(x, z) + 0.008 : 0.005, z)
     car.group.rotation.set(0, angle, 0, 'YXZ')
-    if (inCentre(x, z)) alignToRoad(car)
+    if (mapped) alignToRoad(car)
     return car
   }
   const group = new T.Group(),
@@ -873,9 +888,9 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     })
     return detail
   }
-  group.position.set(x, inCentre(x, z) ? ground(x, z) + 0.008 : 0.005, z)
+  group.position.set(x, mapped ? ground(x, z) + 0.008 : 0.005, z)
   group.rotation.set(0, angle, 0, 'YXZ')
-  if (inCentre(x, z)) alignToRoad({ pos: group.position, group })
+  if (mapped) alignToRoad({ pos: group.position, group })
   const shadow = blob(group, 3.8, 6)
   const name = ['electric GT', 'sedan', 'hatchback', 'electric GT', 'SUV', 'SUV', 'electric GT'][i]
   const roof = [1.405, 1.51, 1.48, 1.405, 1.78, 1.78, 1.405][i]
@@ -985,7 +1000,7 @@ export function traffic(crossers) {
       s = i % 2 ? -1 : 1,
       a = horiz ? [11, 102, 162][i >> 1] : [-98, -44, 44, 98][(i - 6) >> 1],
       b = rnd(19, 157)
-    const car = vehicle(
+    const car = storyVehicle(
       [3, 4, 2, 3, 4, 1, 3, 1, 3, 4, 3, 2, 1, 4][i],
       horiz ? rnd(-95, 95) : a + s * 2.33,
       horiz ? a + s * 2.36 : b,
@@ -1048,6 +1063,10 @@ export function traffic(crossers) {
         // and the tow truck has a driver of its own, see narekChase.js.
         if (entry.kerb || entry.part || entry.own) continue
         const { car, horiz, sign, speed, lane } = entry
+        if (centre && !entry.central) {
+          car.group.visible = false
+          continue
+        }
         const range = entry.central ? horizon + 22 : 95
         car.group.visible = distanceUpTo(car.pos, p, range) < range
         if (car.hit) {

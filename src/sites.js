@@ -17,18 +17,29 @@ export function onSteps(x, z) {
   const a = hill.local(x, z)
   return Math.abs(a.x) <= 25.3 && a.z < 0 && a.z >= -302 ? a : null
 }
-// The old promenade, Cascade and apartment share one small story set.
-// Include the chase camera and vehicle probes in its margin. The nearest
-// mapped road in Nor Nork clears even the terrain blend around this set.
+// Avan and the original story set share horizontal coordinates. Only an
+// explicit trip upstairs selects the set. Route planning still sees Avan.
+let inStorySet = false
+export function setStorySet(active) {
+  inStorySet = active
+}
 export function storyClearance(x, z) {
   return Math.max(-180 - x, x - 360, -390 - z, z - 240)
 }
-export function inCentre(x, z) {
-  return x < -1250 || (x <= 2304 && z >= -576 && z <= 6336 && storyClearance(x, z) > 0)
+export function onStreetMap(x, z) {
+  return x < -1250 || (x <= 2304 && z >= -3456 && z <= 6336)
 }
-// A high hill east of the origin must never become the apartment floor.
-export const storyYard = (p) => p.x >= 127 && storyClearance(p.x, p.z) <= 0
+export function inCentre(x, z) {
+  return onStreetMap(x, z) && (!inStorySet || storyClearance(x, z) > 0)
+}
+export const storyYard = (p) => inStorySet && p.x >= 127 && storyClearance(p.x, p.z) <= 0
 export const upstairs = (p) => p.y > 12 && p.x > 130 && storyYard(p)
+export function savedApartment(p) {
+  // Before scenes were recorded, a recovery spot in the flat carried
+  // its floor height. Limit that fallback to the interior itself.
+  return !!p && Math.abs(p.x - 208) <= 10 && Math.abs(p.z - 22) <= 14 &&
+    (p.scene === 'apartment' || (p.scene == null && Math.abs(p.y - 16.85) < 1))
+}
 // Use the same OSM ring as the district export, with no per-frame objects.
 export function arabkirArea(p) {
   const x = (p.x + 6000) * 10, z = (p.z - 3000) * 10

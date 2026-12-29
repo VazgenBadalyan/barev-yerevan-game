@@ -95,6 +95,10 @@ export function ground(x, z, y) {
     x = step.x
     z = step.z
   }
+  return storyGround(x, z)
+}
+
+export function storyGround(x, z) {
   if (z >= 0) return 0
   for (const L of levels) {
     if (-z < L.end) {

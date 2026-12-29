@@ -9,7 +9,7 @@ import { veil } from './veil.js'
 import { streetCameras } from './streetCamera.js'
 import { handMeal } from './handMeal.js'
 import { yardNardi, startNardi } from './courtyardNardi.js'
-import { arabkirArea, arabkirNote, storyYard } from './sites.js'
+import { arabkirArea, arabkirNote, storyYard, savedApartment, setStorySet } from './sites.js'
 import { pageTitle } from './pageTitle.js'
 import './roofView.css'
 import { districtTravel, travelView } from './districtTravel.js'
@@ -266,6 +266,7 @@ import {
   point,
   dist,
   vehicle,
+  storyVehicle,
   population,
   traffic,
   delta,
@@ -399,11 +400,11 @@ export function game(world, home) {
     lensGlow = trafficLights(scene, cars.fleet, camera),
     keys = new Set()
   const garage = [
-    vehicle(0, 15.15, 7.32, -PI / 2, 0xb6181b),
-    vehicle(5, -50.28, 35, 0, 0xf4f4ef),
-    vehicle(6, 50.28, 82, PI, 0x92b9cb),
+    storyVehicle(0, 15.15, 7.32, -PI / 2, 0xb6181b),
+    storyVehicle(5, -50.28, 35, 0, 0xf4f4ef),
+    storyVehicle(6, 50.28, 82, PI, 0x92b9cb),
     ...districtCars.map(([x, z, k], i) =>
-      vehicle(
+      storyVehicle(
         [6, 5, 0][i % 3],
         x,
         z,
@@ -729,10 +730,10 @@ export function game(world, home) {
         homeTravel(true)
         nav.select(null, '')
         if (craft === 'rugs') {
-          warp(V(X - 3.19, F, Z + 6.256), PI + 0.373)
+          warp(V(X - 3.19, F, Z + 6.256), PI + 0.373, 'apartment')
           pitch = -0.45
         } else {
-          warp(V(X - 2.124, F, Z + 5.36), -PI / 2)
+          warp(V(X - 2.124, F, Z + 5.36), -PI / 2, 'apartment')
           pitch = 0.054
         }
       },
@@ -809,6 +810,7 @@ export function game(world, home) {
   let squareHint = false,
     avenueHint = false,
     mentionedArabkir = false,
+    showingArabkir = false,
     districtHint = ''
   let runIndex = 0,
     runStart = 0
@@ -1385,7 +1387,7 @@ export function game(world, home) {
     leaveStory()
     arcade.finish()
     home.arrive()
-    warp(V(X, F, Z + 4.02), PI + 0.467)
+    warp(V(X, F, Z + 4.02), PI + 0.467, 'apartment')
     car = garage[3]
     mission()
   }
@@ -1415,6 +1417,7 @@ export function game(world, home) {
     const dest=location??{x:east+2,z:south-24}
     const name=location?.name || nav.name || location?.edge?.street?.en || (location?'Yerevan':'Opera')
     if(travel.request(dest,name,()=>centreTravel(location)))return
+    setStorySet(false)
     leaveStory()
     arcade.finish()
     home.resetVisit()
@@ -1856,7 +1859,8 @@ export function game(world, home) {
         yaw: car.group.rotation.y,
       }
   }
-  function warp(pos, a) {
+  function warp(pos, a, scene = 'city') {
+    setStorySet(scene === 'apartment')
     if (trip.active) trip.exit()
     replies.clear()
     alley.reset()
@@ -2472,9 +2476,8 @@ export function game(world, home) {
         warp: (v, a) => {
           if (v.x === X && v.y === 0) {
             // The mapped lobby stands 5.55 m further back than the story one.
-            const q = yard.world(v.x, v.z - 5.55)
-            warp(point(q.x, q.z), a + yard.angle)
-          } else warp(v, a)
+            visitSite(yard, v.x, v.z - 5.55, a)
+          } else warp(v, a, 'apartment')
         },
         money,
         boost: (n) => (fast = Math.max(fast, n)),
@@ -2482,7 +2485,7 @@ export function game(world, home) {
           yaw = a
           pitch = b
         },
-      })
+      }, mappedLift)
     )
       return
     if (inside(p)) return
@@ -4376,6 +4379,7 @@ export function game(world, home) {
       if (yerevan) return yerevan
       // On Mount Aragats the player has the mountain's numbers, not the city's.
       const { x, y, z } = aragats.home ?? p
+      if (!aragats.home && upstairs(p)) return { x, y, z, yaw, pitch, scene: 'apartment', place: english(el('place')) }
       return { x, z, yaw, pitch, y: Math.abs(y - ground(x, z)) > 0.5 ? y : undefined, place: english(el('place')) }
     },
     // Shared links can be old or edited. Step to the nearest street when a
@@ -4472,6 +4476,12 @@ export function game(world, home) {
     }
   }
   if (back?.up) visitAragats(...back.up, { anew: true })
+  else if (savedApartment(back)) {
+    home.arrive()
+    warp(V(back.x, F, back.z), back.yaw, 'apartment')
+    pitch = back.pitch
+    pageTitle('')
+  }
   else if (back && spot.travel(back)) pageTitle('')
   else if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
@@ -4880,7 +4890,7 @@ export function game(world, home) {
       return quality.reset()
     }
     if (paused || document.hidden || cake.paused || narek.paused) return quality.reset()
-    if (!aragats.active) {
+    if (!aragats.active && !upstairs(p)) {
       followRoad(p,driving?hSpeed:velocity,nav.route)
       if(!readyAt(p)) {
         travel.barrier(p,safeRoad)
@@ -5093,8 +5103,11 @@ export function game(world, home) {
                   : 'summerSeats'
                 : yerazPlace(p) || siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
     if (!mentionedArabkir && inArabkir && !cake.active && !narek.active && !festival.active && !photo && !inside(p)) {
-      mentionedArabkir = true
+      mentionedArabkir = showingArabkir = true
       toast(arabkirNote, 6)
+    } else if (showingArabkir && !inArabkir) {
+      showingArabkir = false
+      if (el('toast').textContent === hint(arabkirNote)) el('toast').textContent = ''
     }
     if (nearSquare(p) !== squareHint || onAvenue !== avenueHint || district !== districtHint) {
       districtHint = district
