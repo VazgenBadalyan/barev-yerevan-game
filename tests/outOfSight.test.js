@@ -235,3 +235,38 @@ test('Query boxes release their mesh when the picture ends', () => {
   assert.ok(unseen.pool.length)
   assert.ok(unseen.pool.every(box => !box.it))
 })
+
+test('a mirror inside the street pass cannot release the main camera’s queued boxes', () => {
+  const {gl,canvas,camera,person,unseen,picture} = street()
+  const body = person(75)
+  const renderer = {getContext:()=>gl,domElement:canvas}
+  const mirror = new T.PerspectiveCamera()
+  for (let n = 0; n < rest * 2; n++) picture()
+  unseen.begin(renderer, camera, null, () => {})
+  const box = unseen.pool.find(q => q.it?.mesh === body)
+  assert.ok(box)
+  const item = box.it, frame = unseen.picture
+  unseen.begin(renderer, mirror, {}, () => {})
+  unseen.begin(renderer, camera, {}, () => {})
+  assert.equal(unseen.collecting, false)
+  assert.equal(unseen.boxes.visible, false)
+  unseen.end()
+  assert.equal(unseen.collecting, false)
+  unseen.end()
+  assert.equal(unseen.collecting, true)
+  assert.equal(unseen.picture, frame)
+  assert.equal(box.it, item)
+  gl.box = box
+  const before = gl.asked
+  box.onBeforeRender()
+  box.onAfterRender()
+  assert.equal(gl.asked, before + 1)
+  assert.equal(item.last, frame)
+  unseen.end()
+  assert.equal(box.it, null)
+  assert.equal(gl.open, null)
+  // A previously queued callback after teardown cannot touch a retired mesh.
+  box.onBeforeRender()
+  box.onAfterRender()
+  assert.equal(gl.asked, before + 1)
+})
