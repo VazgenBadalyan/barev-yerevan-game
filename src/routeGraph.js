@@ -47,9 +47,10 @@ function attribute(ways, column) {
 export function routeGraph({ names, points, ways, count, adjusted=[] }) {
   const nodes = points.length / 2
   const {at:xy,bytes:coordinateBytes} = coordinates(points, adjusted)
-  const noLink = 2*count // One past the last link doubles as the empty list.
-  const first = indices(nodes,noLink).fill(noLink), next = indices(noLink,noLink)
-  const ends = indices(noLink,nodes-1), way = indices(count,ways.length-1)
+  // Adjacent edges share their middle point. Store a single run of
+  // vertices per street, one more slot than the number of edges.
+  const vertices = indices(count+ways.length,nodes-1), way = indices(count,ways.length-1)
+  const vertex = k => vertices[(k>>1)+way[k>>1]+(k&1)]
   const start = indices(ways.length+1,count), titles = indices(ways.length,names.length-1)
   const flags = new Uint8Array(ways.length), weights = attribute(ways,3)
   const widths = attribute(ways,1), bounds = new Int16Array(ways.length*4)
@@ -57,6 +58,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
   for (let i=0;i<ways.length;++i) {
     const [name, , bits, , ids] = ways[i]
     start[i] = edgeCount
+    vertices[edgeCount+i] = ids[0]
     titles[i] = name
     flags[i] = bits
     let left=Infinity, right=-Infinity, top=Infinity, bottom=-Infinity
@@ -67,8 +69,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
       right = Math.max(right,x)
       bottom = Math.max(bottom,z)
       if (k && id!==ids[k-1]) {
-        ends[edgeCount*2] = ids[k-1]
-        ends[edgeCount*2+1] = id
+        vertices[edgeCount+i+1] = id
         way[edgeCount++] = i
       }
     }
@@ -78,20 +79,15 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
   }
   start[ways.length] = edgeCount
   if (edgeCount!==count) throw Error('Incorrect road count')
-  for (let k=ends.length-1;k>=0;--k) {
-    const i = ends[k]
-    next[k] = first[i]
-    first[i] = k
-  }
   const point = id => ({id, x:xy(id*2), z:xy(id*2+1)})
   function road(i) {
     const [en,hy] = names[titles[i]]
-    const pts = [point(ends[start[i]*2])]
-    for(let j=start[i];j<start[i+1];j++) pts.push(point(ends[j*2+1]))
+    const pts = [point(vertices[start[i]+i])]
+    for(let j=start[i];j<start[i+1];j++) pts.push(point(vertices[j+i+1]))
     return { type:'road', en, hy, pts, one:flags[i]&1, w:widths.at(i), cost:weights.at(i) }
   }
   function segment(n) {
-    const a=point(ends[2*n]), b=point(ends[2*n+1])
+    const a=point(vertex(2*n)), b=point(vertex(2*n+1))
     const dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz)
     return { id:n, street:road(way[n]), a,b,dx,dz,length,nx:dx/length,nz:dz/length }
   }
@@ -105,7 +101,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
   function streetsByName(p) {
     const byName = new Map()
     for (let n=0;n<count;++n) {
-      const id=ends[2*n], dx=p.x-xy(2*id), dz=p.z-xy(2*id+1), d=dx*dx+dz*dz
+      const id=vertex(2*n), dx=p.x-xy(2*id), dz=p.z-xy(2*id+1), d=dx*dx+dz*dz
       for (const title of names[titles[way[n]]]) {
         if (!title || byName.get(title)?.d<=d) continue
         byName.set(title,{n,d})
@@ -113,7 +109,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     }
     const matches = new Map()
     for (const [name,{n}] of byName) {
-      const a=point(ends[2*n]), b=point(ends[2*n+1])
+      const a=point(vertex(2*n)), b=point(vertex(2*n+1))
       matches.set(name,{a, dx:b.x-a.x,dz:b.z-a.z,street:{en:names[titles[way[n]]][0]}})
     }
     return matches
@@ -132,7 +128,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
         if (bounds[j]>x+margin || bounds[j+1]>z+margin || bounds[j+2]<x-margin || bounds[j+3]<z-margin) continue
         const penalty=(named&&!names[titles[i]][0]?48:0)+(crossing && below!==!!(flags[i]&2)?112:0)
         for (let n=start[i];n<start[i+1];++n) {
-          const a=2*ends[2*n], b=2*ends[2*n+1]
+          const a=2*vertices[n+i], b=2*vertices[n+i+1]
           const x1=xy(a), z1=xy(a+1), x2=xy(b), z2=xy(b+1)
           if (local && (Math.max(x1,x2)<cellX-23 || Math.max(z1,z2)<cellZ-23 ||
               Math.min(x1,x2)>=cellX+87 || Math.min(z1,z2)>=cellZ+87)) continue
@@ -160,6 +156,16 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     if (!a || !b) return []
     const one = n => !walking && (flags[way[n]]&1)
     if (a.edge.id===b.edge.id && (!one(a.edge.id) || a.f<=b.f)) return [a,b]
+    // Only pathfinding needs the junction lists. Let these go with the
+    // search scratch space, including after a failed route. Keep the
+    // original edge order so equal-cost paths use the same turns.
+    const noLink = count*2
+    const first = indices(nodes,noLink).fill(noLink), next = indices(noLink,noLink)
+    for (let k=noLink-1;k>=0;--k) {
+      const i = vertex(k)
+      next[k] = first[i]
+      first[i] = k
+    }
     const cost = new Float64Array(nodes).fill(Infinity)
     const previous = (nodes<=0x8000 ? new Int16Array(nodes) : new Int32Array(nodes)).fill(-1)
     const heap=[]
@@ -202,7 +208,7 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
       for(let k=first[n];k!==noLink;k=next[k]) {
         const e=k>>1
         if((k&1) && one(e)) continue
-        const dest=ends[k^1]
+        const dest=vertex(k^1)
         const length=Math.hypot(xy(2*dest)-xy(2*n),xy(2*dest+1)-xy(2*n+1))
         visit(dest,g+length*weights.at(way[e]),n)
       }
@@ -214,6 +220,6 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     return path.reverse()
   }
   const bytes = coordinateBytes + widths.bytes + weights.bytes +
-    [first,ends,next,way,start,titles,flags,bounds].reduce((s,v)=>s+v.byteLength,0)
+    [vertices,way,start,titles,flags,bounds].reduce((s,v)=>s+v.byteLength,0)
   return {nearest,route,roads,streetsByName,bytes,nodes,count}
 }

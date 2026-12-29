@@ -98,3 +98,18 @@ test('More than 256 widths and fractional costs survive packing in either direct
   assert.deepEqual(roads.map(r=>[r.w,r.cost]),ways.map(w=>[w[1],w[3]]))
   assert.throws(()=>routeGraph({names:[['lane','']],points:[0,0,0,300000],ways:[ways[0]],count:1}),/outside the city/)
 })
+
+test('A repeated junction at the beginning, middle or end does not shift later streets',()=>{
+  const g=routeGraph({
+    names:[['One',''],['Two','']],points:[0,0,100,0,200,0,300,0,400,0],
+    ways:[[0,5,0,1,[0,0,1,1,2,2]],[1,6,1,1,[2,2,3,4,4]]],count:4,
+  })
+  const lines=[...g.roads(-Infinity,-Infinity,Infinity,Infinity)]
+  assert.deepEqual(lines.map(l=>l.pts.map(p=>p.id)),[[0,1,2],[2,3,4]])
+  const west={x:-5999,z:3000},east={x:-5961,z:3000}
+  for(let i=0;i<3;i++) {
+    assert.deepEqual(g.route(west,east).slice(1,-1).map(p=>p.id),[1,2,3])
+    assert.deepEqual(g.route(east,west),[])
+    assert.equal(g.route(east,west,true).at(-1).edge.id,0)
+  }
+})
