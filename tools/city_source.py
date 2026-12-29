@@ -35,6 +35,23 @@ def point(n):
     return ((n.lon - 44.515) * 85160 - 6000, (40.185 - n.lat) * 111040 + 3000)
 
 
+def extraction_window(work, districts):
+    """Preserve earlier inputs. Eastern and outer districts need the full map."""
+    if 'Nor Nork' not in districts:
+        return work/'raw-districts.json', pilot_point
+    index = json.loads((work/'city/index.json').read_text())
+    if index['source'] != DIGEST or index['timestamp'] != STAMP:
+        raise ValueError('Rebuild the pinned city inventory first')
+    # Match the two-square margin of prepare(). Keep the cache separate so
+    # preparing a larger map cannot change the original pilot's source data.
+    boundary = sh.union_all([sh.geometry.shape(a) for a in index['outlines'].values()])
+    west, north, east, south = boundary.envelope.buffer(1152, join_style='mitre').bounds
+    def within(n):
+        x,z = point(n)
+        return west <= x <= east and north <= z <= south
+    return work/'raw-yerevan-v1.json', within
+
+
 def outlines(path):
     regions = {}
     reader = osmium.FileProcessor(path).with_areas().with_filter(osmium.filter.EntityFilter(osmium.osm.AREA))

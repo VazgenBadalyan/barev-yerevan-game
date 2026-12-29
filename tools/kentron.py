@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash}] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
@@ -11,14 +11,14 @@ When rerunning the pilot, changes go to work/kentron/candidate for comparison wi
 from pathlib import Path
 from collections import Counter
 import argparse,json,osmium,shapely as sh,networkx as nx,re
-from city_source import check_source, prepare, pilot_point, green_kind
+from city_source import check_source, prepare, extraction_window, green_kind
 root=Path(__file__).resolve().parents[1]
 work=root/'work'/'kentron'
 work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash')
+districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork')
 mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
@@ -33,6 +33,8 @@ def local(lon,lat):
     return (round((lon-44.515)*85160,1),round((40.185-lat)*111040,1))
 def dump(p,stuff):
     p.write_text(json.dumps(stuff,ensure_ascii=False,separators=(',',':')))
+selected=districts[:districts.index(args.district)+1] if args.district else ()
+cache,inside_window=extraction_window(work,selected)
 def extract():
     proc=osmium.FileProcessor(source).with_areas().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY|osmium.osm.AREA))
     buildings=[];roads=[];green=[];boundary=arabkir_boundary=None
@@ -42,7 +44,10 @@ def extract():
             kind=tags.get('highway')
             if not kind or not obj.nodes:continue
             n=obj.nodes[0]
-            if not n.location.valid() or not pilot_point(n):continue
+            if not n.location.valid():continue
+            if not inside_window(n):
+                if 'Nor Nork' not in selected:continue
+                if not any(p.location.valid() and inside_window(p) for p in obj.nodes):continue
             line=[local(n.lon,n.lat) for n in obj.nodes if n.location.valid()]
             if len(line)>1:roads.append([dict(tags),line])
             continue
@@ -53,7 +58,7 @@ def extract():
         if not (admin or b or green_type or osm_id==19203229):continue
         for ring in obj.outer_rings():
             pt=next(iter(ring),None)
-            if not pt or not pilot_point(pt):continue
+            if not pt or not inside_window(pt):continue
             line=[local(n.lon,n.lat) for n in ring]
             if len(line)<4:continue
             if admin and osm_id==13404297:arabkir_boundary=line
@@ -62,7 +67,6 @@ def extract():
             else:green.append([green_type,line])
     assert boundary and arabkir_boundary
     return [proc.header.get('osmosis_replication_timestamp'),boundary,roads,buildings,green,arabkir_boundary]
-cache=work/'raw-districts.json'
 if not cache.exists() or cache.stat().st_mtime<source.stat().st_mtime:
     dump(cache,extract())
 stamp,boundary,roads,buildings,green,arabkir_boundary=json.loads(cache.read_text())
@@ -111,7 +115,6 @@ if args.district:
     # projected metres before applying the offset in src/streets.js.
     # Build a cumulative district release. Each boundary must connect to
     # the playable city, even if the new districts do not touch each other.
-    selected=districts[:districts.index(args.district)+1]
     addition=sh.union_all([translate(sh.geometry.shape(extent['outlines'][d]),6000,-3000) for d in selected])
     area=area.union(addition)
     if area.geom_type!='Polygon':
@@ -271,10 +274,10 @@ usednames=set(way[0] for way in roads_out if names[way[0]][0])
 print('connected roads',len(roads_out),'km',road_length/1000,'names',len(usednames),'nodes',len(component))
 # Distances for routing use the source road class, including unnamed
 # arterials. Keep a single byte per way, aligned with the retained graph.
-def polygons(shape):
-    if shape.geom_type=='Polygon' and shape.area>10:yield shape
+def polygons(shape, minimum=10):
+    if shape.geom_type=='Polygon' and shape.area>minimum:yield shape
     elif hasattr(shape,'geoms'):
-        for p in shape.geoms:yield from polygons(p)
+        for p in shape.geoms:yield from polygons(p,minimum)
 # A new service lane can shave a corner off a wall. These five
 # previously modelled rings have hand-indexed elevations. Preserve the
 # attachment points only when the shapes still match and the lane is clear.
@@ -326,7 +329,11 @@ for oid,t,points0 in buildings:
     # Clip footprints at through-passages to keep vehicles clear on flat terrain.
     near=index.query(poly,predicate='intersects')
     if len(near):poly=poly.difference(sh.union_all([clearance[j] for j in near]))
-    for piece in polygons(poly):
+    # The garage beside service road 203935270 starts at 22.58 m².
+    # Preserve the single 9.46 m² remainder without narrowing the road
+    # or putting a collision wall back in the 55 cm vehicle clearance.
+    garage = oid == 1594184528 and oid in eligible and t.get('building') == 'garage'
+    for piece in polygons(poly, 9 if garage else 10):
         coords=points(piece.simplify(.33).exterior)[:-1]
         if len(coords)<3:continue
         ring=flatten(coords)

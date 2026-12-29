@@ -13,6 +13,7 @@ from pathlib import Path
 
 import osmium
 import shapely as sh
+from city_source import extraction_window
 
 root = Path(__file__).resolve().parents[1]
 source = root/'work/kentron'
@@ -21,7 +22,9 @@ parser.add_argument('--extension', action='store_true')
 extended = parser.parse_args().extension
 folder = source/'expansion'
 data = json.loads((folder/'reconciled.json' if extended else root/'tools/map-source/kentron.json').read_text())
-raw = json.loads((source/'raw-districts.json').read_text())
+selected = json.loads((folder/'districts.json').read_text()) if extended else []
+cache,inside_window = extraction_window(source,selected)
+raw = json.loads(cache.read_text())
 district = sh.Polygon(raw[1])
 tags = {i:t for i,t,_ in raw[3]}
 del raw
@@ -38,7 +41,7 @@ nodes = (osmium.FileProcessor(source/'armenia.osm.pbf')
          .with_filter(osmium.filter.KeyFilter('entrance')))
 for node in nodes:
     kind = node.tags.get('entrance')
-    if kind not in kinds or not (44.45<node.lon<44.59 and 40.13<node.lat<40.255):
+    if kind not in kinds or not inside_window(node):
         continue
     x,z = (node.lon-44.515)*85160, (40.185-node.lat)*111040
     # The two service passages through Campus A on Paruyr Sevak 51/2
