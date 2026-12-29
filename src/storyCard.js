@@ -4,6 +4,7 @@ import { storyLink, storyYear } from './cityCards.js'
 import { licenseLink } from './photoLicense.js'
 import { local, online, shareButtons, shareMenu } from './shareButtons.js'
 import { cardTitle } from './wishShelf.js'
+import { tally } from './counting.js'
 
 const pointer = () => !matchMedia('(pointer: coarse)').matches
 const site = (link) => {
@@ -100,6 +101,8 @@ export function showStory(panel, close, { story, frame, fresh, found, total, add
   find('[data-when]').textContent = [story.place, story.when].filter(Boolean).join('  ·  ')
   find('[data-about]').textContent = story.text
   picture(find('article'), story)
+  // Which highlights people read on about. The credit under the picture is no story.
+  find('[data-more]').addEventListener('click', (e) => e.target.closest('a') && tally('highlight article opened', { highlight: story.id }))
   // The first source opens as a button. It says where it leads.
   const [first, ...others] = story.sources
   const more = link(first, (story.more || 'Explore more') + ' ↗'),

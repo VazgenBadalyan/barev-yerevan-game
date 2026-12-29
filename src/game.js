@@ -4422,6 +4422,13 @@ export function game(world, home) {
       mission()
       return true
     },
+    // Nothing to do and no way to follow, or only the one that led to this spot.
+    idle: (spot) => !aragats.active && !onDuty() && !driving && !runIndex && !trail.active && (!nav.destination || dist(nav.destination, spot) < 1),
+    unroute(spot) {
+      if (!nav.destination || dist(nav.destination, spot) > 1) return
+      nav.select(null, '')
+      mission()
+    },
     open: () => showScene('wish'),
     // Stand still while typing.
     halt() {

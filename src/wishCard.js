@@ -29,7 +29,7 @@ function grab(canvas) {
 }
 
 // camera is a messageView: Yerevan, or Mount Aragats while the player is there.
-export function wishCard({ hud, camera, blocker, here, travel, route, square, halt, toast, chime, open }) {
+export function wishCard({ hud, camera, blocker, here, travel, route, idle, unroute, square, halt, toast, chime, open }) {
   const loading = document.getElementById('loading'),
     tip = document.getElementById('toast')
   let viewing = null,
@@ -40,9 +40,19 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     renewing = 180000,
     shelved = shelf.changes,
     shot = null,
+    away = false,
     pose = null,
-    hinted = book.changes > 0
+    hinted = book.changes > 0,
+    // A highlight that was just found, until its card is closed. Null once the player
+    // said not now, until they ask for the next one themselves.
+    after = false,
+    leading = false,
+    // The gold line nobody asked for: where it leads, how far that was, and how long
+    // its note has been open.
+    way = null
   const found = () => book.count(stories)
+  // Nothing else is on the screen, so a note can be read.
+  const quiet = () => !away && !note && !talk.mode && loading.hidden && panel.hidden && !hud.hidden && !hud.classList.contains('welcoming')
   // A saved copy of the game opened from a file has no server to talk to.
   city.open(online() ? import.meta.env.WISHES : '')
 
@@ -76,7 +86,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
   banner.innerHTML =
     '<small></small><blockquote></blockquote><p></p><div><button data-look>Look around</button><button data-make></button></div>'
   hud.append(banner)
-  function announce({ label, line, detail, action, act, later = 'Look around' }) {
+  function announce({ label, line, detail, action, act, later = 'Look around', skip = dismiss }) {
     banner.querySelector('[data-look]').textContent = later
     // The visitor may have been moved out of a building to the street.
     note = here()
@@ -87,6 +97,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     const button = banner.querySelector('[data-make]')
     button.textContent = action
     press(button, act)
+    press(banner.querySelector('[data-look]'), skip)
     banner.hidden = false
     hud.classList.add('wishing')
   }
@@ -94,6 +105,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
   function dismiss() {
     if (!note) return
     note = null
+    leading = false
     banner.hidden = true
     hud.classList.remove('wishing')
   }
@@ -185,7 +197,10 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
   }
   const metres = (q) => Math.max(10, Math.round(q.distance / 10) * 10)
   // Lead the player to the nearest card that is still hidden.
-  function hunt() {
+  function hunt(from) {
+    tally('next highlight pressed', { from })
+    after = false
+    way = null
     const next = nearestHidden(stories, book, here())
     if (!next) return toast('You found every highlight. Շնորհակալություն!', 4)
     dismiss()
@@ -201,7 +216,47 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     if (route(next.card.spot, 'Message')) toast(`Somebody left a message ${metres(next)} m away. Follow the gold line to the violet bubble.`, 5)
     else toast('Finish here first, then look for the message.', 3)
   }
-  const more = () => (nearestHidden(stories, book, here()) ? hunt : undefined)
+  const more = (from) => (nearestHidden(stories, book, here()) ? () => hunt(from) : undefined)
+  // Takes the line away again, unless the player chose to follow it.
+  function drop() {
+    if (!way) return
+    unroute(way.spot)
+    way = null
+  }
+  // One found and closed: say what the next one is and draw the way there. A player who
+  // is on the way to something else keeps that.
+  async function lead(from) {
+    // A line from before that nobody asked for gives way to the nearest one from here.
+    drop()
+    const { card, distance } = nearestHidden(stories, book, here()) ?? {}
+    if (!card || !idle(from.spot)) return
+    // Its name comes from its file. Without a connection there is nothing to say.
+    const next = await loadStory(card.id).catch(() => null)
+    if (!next || !quiet() || book.has(card.id) || !idle(from.spot) || !route(card.spot, 'Hidden highlight')) return
+    // “A highlight! Walk up to it” is old news by now.
+    toast('', 0)
+    announce({
+      label: 'Next highlight',
+      line: next.title,
+      detail: [next.place, `${metres({ distance })} m away`, 'Follow the gold line'].filter(Boolean).join('  ·  '),
+      action: 'Let’s go',
+      act() {
+        tally('highlight lead answered', { answer: 'go' })
+        way = null
+        dismiss()
+      },
+      later: 'Not now',
+      skip() {
+        tally('highlight lead answered', { answer: 'not now' })
+        after = null
+        dismiss()
+        drop()
+      },
+    })
+    leading = true
+    way = { spot: card.spot, distance, open: 0, seen: performance.now() }
+    tally('highlight lead shown', { highlight: next.id })
+  }
   const markers = wishMarkers(camera, shelf, stories, city, book, (card) => (card.from === 'story' ? look(card) : hear(card)))
   const spoken = new Vector3()
   // A picture of the place without the player, and where the message is in it.
@@ -230,11 +285,11 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     }
   }
   press(launch, () => {
+    tally('highlight list opened', { found: found() })
     viewing = null
     listing = true
     open()
   })
-  press(banner.querySelector('[data-look]'), dismiss)
   press(leave, () => start())
 
   const linked = () => online() && !local()
@@ -252,7 +307,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
       book,
       found: found(),
       total: stories.length,
-      next: more(),
+      next: more('list'),
       nearest: unread() && seek,
       wish: city.on && start,
       leaveWish,
@@ -265,6 +320,10 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     viewing.fresh = fresh
     count()
     if (fresh) chime()
+    // It can be opened from a few steps away, and then the line has done its work.
+    if (fresh) unroute(story.spot)
+    if (way?.spot === story.spot) way = null
+    if (fresh && after !== null) after = story
     tally('highlight opened', { highlight: story.id, first: fresh, found: found() })
     showStory(panel, close, {
       story,
@@ -273,8 +332,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
       found: found(),
       total: stories.length,
       address: siteAddress(),
-      next: more(),
-      nearest: unread() && seek,
+      next: more('card'),
     })
   }
 
@@ -283,7 +341,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     if (!pin || !travel(pin.spot)) {
       square()
       // The front page also sends people here to look for highlights themselves.
-      if (!new URLSearchParams(location.search).has('card')) return hunt()
+      if (!new URLSearchParams(location.search).has('card')) return hunt('front page')
       return toast('This highlight has moved. Welcome to Republic Square.', 4)
     }
     hinted = true
@@ -297,7 +355,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
       line: story.title,
       detail: story.text,
       action: 'Find another highlight',
-      act: hunt,
+      act: () => hunt('link'),
     })
   }
 
@@ -336,9 +394,15 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     },
     update(off, p) {
       talk.update(off, p)
-      const free = !off && !note && !talk.mode && loading.hidden && panel.hidden && !hud.hidden && !hud.classList.contains('welcoming')
+      away = off
+      const free = quiet()
       // News from Yerevan waits until you are back there.
       if (free && news.length && !camera.onMountain) tell()
+      else if (free && after) {
+        const from = after
+        after = false
+        lead(from)
+      }
       if (city.on && loading.hidden && !document.hidden) {
         const time = performance.now()
         // A message was just written or removed.
@@ -363,7 +427,8 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     },
     // The E key opens a card within reach.
     get prompt() {
-      return note || talk.mode === 'writing' ? '' : markers.prompt || talk.prompt
+      // The next highlight can be a few steps away, so its note does not hide this.
+      return (note && !leading) || talk.mode === 'writing' ? '' : markers.prompt || talk.prompt
     },
     read: () => (markers.prompt ? read(markers.close) : talk.prompt && talk.answer()),
     heart: () => talk.love(),
@@ -384,7 +449,7 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
       if (!new URLSearchParams(search).has('at') && !hash) {
         square()
         const ready = () => (opening.open ? start() : setTimeout(ready, 250))
-        return city.on ? ready() : hunt()
+        return city.on ? ready() : hunt('front page')
       }
       if (!link?.spot || !travel(link.spot)) {
         square()
@@ -410,7 +475,19 @@ export function wishCard({ hud, camera, blocker, here, travel, route, square, ha
     },
     // Runs right after the frame is drawn, while its pixels can still be read.
     tick(dt, canvas, p, busy) {
-      if (note && (busy || Math.hypot(p.x - note.x, p.z - note.z) > 45)) dismiss()
+      if (note && (busy || Math.hypot(p.x - note.x, p.z - note.z) > (leading ? 15 : 45))) dismiss()
+      if (way) {
+        // A minute without an answer is an answer, and so is walking well away.
+        // Real seconds, because dt runs late on a slow phone. Pauses hardly count.
+        const time = performance.now()
+        way.open += Math.min(1000, time - way.seen)
+        way.seen = time
+        if (leading && way.open > 60000) {
+          tally('highlight lead answered', { answer: 'none' })
+          dismiss()
+          drop()
+        } else if (Math.hypot(p.x - way.spot.x, p.z - way.spot.z) > way.distance + 60) drop()
+      }
       if (shot) {
         shot(grab(canvas))
         shot = null
