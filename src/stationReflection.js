@@ -6,15 +6,33 @@ export function prepareStationPool(renderer, scene, pool, mirrored, now = () => 
   const level = {value:0}
   const draw = pool.onBeforeRender
   pool.material.uniforms.mirrored = level
+  let batch, finished = false, since, arrivalFrame, started
+  let seen = new WeakMap()
   pool.onBeforeRender = function (...args) {
-    if (level.value) return draw.apply(this, args)
+    if (!level.value) return
+    // A turn after a jump can expose whole streets that were hidden
+    // during the approach. Collect here, but never compile inside draw.
+    if (seen) {
+      const late = collect()
+      seen = null
+      if (late.list.length) {
+        batch = late
+        finished = false
+        started = undefined
+        level.value = 0
+        return
+      }
+    }
+    return draw.apply(this, args)
   }
-  let batch, finished = false, since, arrivalFrame
   function collect() {
     const list = [], lights = []
     scene.traverseVisible(q => {
       if (q.isLight) lights.push(q)
-      if (q !== pool && q.material && q.layers.test(pool.camera.layers)) list.push(q)
+      if (q === pool || !q.material || !q.layers.test(pool.camera.layers)) return
+      if (seen?.get(q) === q.material) return
+      seen?.set(q, q.material)
+      list.push(q)
     })
     const world = Object.create(scene, {traverseVisible:{value:use => lights.forEach(use)}})
     return {list,world,offset:0,programs:new Set(renderer.info.programs)}
@@ -54,12 +72,15 @@ export function prepareStationPool(renderer, scene, pool, mirrored, now = () => 
     return ready
   }
   return (distance, t) => {
-    if (finished) {
+    if (finished && (!seen || (mirrored.value && distance <= 320))) {
       level.value = mirrored.value * Math.min(1, Math.max(0,(t - since) * 3))
       return
     }
     if (!mirrored.value || distance > 320) {
-      batch = arrivalFrame = undefined
+      if (batch || finished) seen = new WeakMap()
+      finished = false
+      level.value = 0
+      batch = arrivalFrame = started = undefined
       return
     }
     // The main camera assigns mobile scenery layers during its first pass
@@ -68,11 +89,22 @@ export function prepareStationPool(renderer, scene, pool, mirrored, now = () => 
       arrivalFrame ??= renderer.info.render.frame
       if (renderer.info.render.frame === arrivalFrame) return
     }
-    if (!batch) {
-      batch = collect()
-      since = t
-    }
-    if (t - since < 2 && !advance()) return
+    batch ??= collect()
+    started ??= t
+    if (t - started < 2) {
+      if (!advance()) return
+      // Streets arrive over several frames. Take one more sample before
+      // fading in. Waiting for a quiet frame can starve the reflection
+      // while new pedestrians or distant houses appear on every frame.
+      if (seen && !batch.followUp) {
+        const late = collect()
+        if (late.list.length) {
+          late.followUp = true
+          batch = late
+          return
+        }
+      }
+    } else seen = null
     batch = undefined
     since = t
     finished = true

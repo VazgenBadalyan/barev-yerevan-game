@@ -32,7 +32,7 @@ function start(parallel = true) {
   let tick = 0
   const global = {value:1}
   const step = prepareStationPool(renderer,scene,pool,global,() => (tick+=4))
-  return {events,step,renderer,pool,global,finish:()=>{ready=true}}
+  return {events,step,renderer,pool,global,materials,finish:()=>{ready=true}}
 }
 test('station reflections prepare in bounded batches and leave global lights and targets alone', () => {
   const {events,step,renderer,pool,global,finish} = start()
@@ -121,4 +121,35 @@ test('first-use lookups follow readiness and stay within the frame allowance', (
   finish()
   for (let i = 1; i <= 5; i++) step(160,.06+i*.03)
   assert.deepEqual(seen,[1,2])
+})
+
+test('a late street and the first camera turn join the warmup before the pool draws', () => {
+  const {step, pool, materials, events, finish} = start()
+  step(200, 0)
+  step(180, .1)
+  const mesh = name => ({name, material: {}, layers: {test: () => true}})
+  materials.push(mesh('far houses'))
+  finish()
+  for (let i = 2; i <= 7; i++) step(95, i / 10)
+  assert.equal(events.filter(n => n === 'far houses').length, 1)
+  materials.push(mesh('shelter glass'))
+  pool.onBeforeRender()
+  assert.equal(events.includes('mirror'), false)
+  assert.equal(events.includes('shelter glass'), false)
+  for (let i = 8; i <= 12; i++) step(80, i / 10)
+  pool.onBeforeRender()
+  assert.deepEqual(events.slice(-2), ['shelter glass', 'mirror'])
+  assert.equal(events.filter(n => n === 1).length, 1)
+})
+
+test('continuously arriving pedestrians cannot keep the water blank', () => {
+  const {step, pool, materials, events, finish} = start()
+  finish()
+  for (let i = 0; i < 26; i++) {
+    materials.push({name: 'walker' + i, material: {}, layers: {test: () => true}})
+    step(100, i / 60)
+    pool.onBeforeRender()
+  }
+  assert.ok(events.includes('mirror'))
+  assert.ok(pool.material.uniforms.mirrored.value > 0)
 })
