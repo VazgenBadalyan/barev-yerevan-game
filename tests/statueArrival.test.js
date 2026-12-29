@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { motherArmenia, refineStatue } from '../src/sighthillsStatue.js'
+import { motherArmenia, prepareSilhouette, refineStatue } from '../src/sighthillsStatue.js'
 
 test('The hill keeps only the silhouette from a distance and prepares both original meshes in slices', () => {
   const seen = []
@@ -33,4 +33,24 @@ test('A direct visit finishes the necessary levels before the first picture', ()
   const nearby = []
   refineStatue(level => nearby.push(level), () => time += 10)(20)
   assert.deepEqual(nearby, [0.5, 1])
+})
+
+test('The first visible silhouette matches on fast approach, U-turn and direct arrival', () => {
+  const expected = motherArmenia(0)
+  let ticks = 0
+  const pending = prepareSilhouette(() => ticks += 0.5)
+  pending.approach(390)
+  pending.approach(-30)
+  assert.equal(ticks, 0)
+  assert.deepEqual(pending.take(), expected)
+  pending.approach(235)
+  assert.ok(ticks > 0 && ticks < 3)
+  pending.approach(280)
+  for (let i = 0; i < 400; ++i) pending.approach(100)
+  const ready = ticks
+  pending.approach(1)
+  assert.equal(ticks, ready)
+  assert.deepEqual(pending.take(), expected)
+  pending.approach(6)
+  assert.deepEqual(pending.take(), expected)
 })

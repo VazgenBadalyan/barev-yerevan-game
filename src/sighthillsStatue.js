@@ -353,3 +353,34 @@ export function refineStatue(attach, now = () => performance.now()) {
     } while (distance <= levels[next][2] || now() < deadline)
   }
 }
+
+// A distant place is first drawn when it crosses the view limit. Use
+// the last 240 m before that crossing to prepare its silhouette. A turn
+// away releases the partial arrays. An immediate visit can finish in place.
+export function prepareSilhouette(now = () => performance.now()) {
+  let work, surface
+  return {
+    approach(remaining) {
+      if (remaining > 240) {
+        work = surface = undefined
+        return
+      }
+      if (surface || remaining <= 0) return
+      work ??= statueSteps(0)
+      const deadline = now() + 1.2
+      do {
+        const part = work.next()
+        if (part.done) {
+          surface = part.value
+          work = undefined
+          return
+        }
+      } while (now() < deadline)
+    },
+    take() {
+      const mesh = surface ?? finish(work ?? statueSteps(0))
+      work = surface = undefined
+      return mesh
+    },
+  }
+}

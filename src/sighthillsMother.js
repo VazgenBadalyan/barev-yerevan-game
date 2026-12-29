@@ -86,10 +86,10 @@ function withShade(fine, coarse) {
   return g
 }
 // Down the slope half of the faces do, seen from the city a quarter.
-function statue() {
+function statue(surface) {
   const o = new T.LOD(),
     m = copper(),
-    coarse = copperMesh(motherArmenia(0))
+    coarse = copperMesh(surface)
   function add(fine, from) {
     const g = fine ? withShade(fine, coarse) : coarse,
       figure = new T.Mesh(g, m)
@@ -249,11 +249,11 @@ function flame() {
   fire(0.56, square.flame.z)
   solid(0, square.flame.z, 5, 5, 0, 0.5)
 }
-export function motherSquare() {
+export function motherSquare(surface = motherArmenia(0)) {
   stoneMesh(motherStone(), 'Pedestal of Mother Armenia')
   const floor = stoneMesh(square.stone(), 'Square of Mother Armenia', false)
   floor.userData.range = 420
-  const refine = statue()
+  const refine = statue(surface)
   exhibits()
   lamps()
   planting()

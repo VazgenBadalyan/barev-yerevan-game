@@ -11,6 +11,7 @@ import { albaHotel } from './albaHotel.js'
 import { hillside } from './demirchyan.js'
 import { lane18 } from './isahakyanPlan.js'
 import { backOfEighteen } from './isahakyanCourt.js'
+import { prepareSilhouette } from './sighthillsStatue.js'
 import { mother, motherSquare } from './sighthillsMother.js'
 import { makeKievyan } from './kievyanBridge.js'
 import { squareArt as aznavourArt } from './aznavourArt.js'
@@ -221,11 +222,12 @@ export async function places(pace) {
   const updateHillside = hillside(build)
   const courtyard = build(lane18, 'Իսահակյան 18 · բակ', backOfEighteen)
   await pace(0.98)
+  const silhouette = prepareSilhouette()
   let refineMother
   const sights = [
     build(lavash, 'Լավաշ · 21 Tumanyan', terrace),
     build(frame(east + 187, south - 1210, 2.2), 'Հաղթանակի զբոսայգի', arch),
-    build(mother, 'Մայր Հայաստան', () => { refineMother = motherSquare() }),
+    build(mother, 'Մայր Հայաստան', () => { refineMother = motherSquare(silhouette.take()) }),
     build(frame(east + 342, south - 1320, 0.817), 'Radisson Blu', hotel),
     build(bridgeSite, 'Լամբադա', bridge),
   ]
@@ -265,6 +267,7 @@ export async function places(pace) {
     const hill = phone ? Math.min(2300, view.reach + 110) : 2300
     for (const [i, o] of sights.entries()) {
       const distance = Math.hypot(p.x - o.position.x, p.z - o.position.z)
+      if (i === 2 && !refineMother) silhouette.approach(distance - hill)
       o.visible = distance < [195, 500, hill, 490, 650][i]
       if (i === 2) refineMother?.(distance)
     }
