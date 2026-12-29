@@ -36,7 +36,7 @@ const rest = phone ? () => new Promise((ok) => setTimeout(ok, 120)) : () => {}
 
 // focus, input and showAim are the city's own: one pistol, one way to aim it.
 // menu opens its pages: the pause and the missions. messages are the bubbles of the city.
-export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, clear, focus, input, showAim, record, begun, menu, messages, loading }) {
+export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, clear, focus, input, showAim, record, begun, menu, messages, loading, stuck }) {
   const held = (...codes) => +steer(...codes)
   const ui = document.createElement('section')
   ui.id = 'aragats'
@@ -187,9 +187,8 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
       }
     } catch (error) {
       if (state !== 'loading') return
-      console.error(error)
       failed = true
-      loading.failed()
+      stuck(error)
       return
     }
     if (state !== 'loading') return

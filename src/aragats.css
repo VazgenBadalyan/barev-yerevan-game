@@ -262,18 +262,21 @@
   color: white;
   text-decoration: underline;
 }
-/* It did not work out: only the way back is left, where you look. */
-.aragatsLoading.closed > .back {
-  position: static;
+/* It did not work out: try again, or go back, where you look. */
+.aragatsLoading > .again {
   grid-row: 7;
+  min-height: 44px;
   margin-top: 14px;
-  padding: 10px 18px;
+  padding: 10px 26px;
   border-radius: 12px;
   background: var(--gold);
   color: #101c2a;
   font-weight: 750;
-  text-decoration: none;
-  text-shadow: none;
+}
+.aragatsLoading.closed > .back {
+  position: static;
+  grid-row: 8;
+  margin-top: 6px;
 }
 .aragatsLoading.closed > .progress {
   grid-row: 6;

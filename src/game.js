@@ -20,7 +20,7 @@ import { leaveWish, wishCard } from './wishCard.js'
 import { softly } from './softly.js'
 import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook, mountainMissions } from './missionBook.js'
-import { beat, doing, tally } from './counting.js'
+import { beat, doing, trouble, tally } from './counting.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
 import { narekChase } from './narekChase.js'
@@ -915,6 +915,7 @@ export function game(world, home) {
     },
     leave: () => toast('Back in Yerevan', 3),
     away: (yes) => phoneStart?.away(yes),
+    closed: (why, error) => tally('aragats did not open', { why, error: trouble(error) }),
     // Called once the mountain stands, see cityGone.js. "stays" is what is shown up there.
     async makeRoom(stays) {
       if (!phone || yerevan) return
@@ -931,9 +932,10 @@ export function game(world, home) {
       await new Promise((ok) => setTimeout(ok, 400))
     },
     alone: () => !!yerevan,
-    reopen(next) {
-      keepSpot({ ...spot.here(), ...pockets(), from: 'aragats', next })
-      if (window.cityAgain) return window.cityAgain('back from Aragats')
+    // Back to the city and what you will do there, or up here once more.
+    reopen(next, up) {
+      keepSpot({ ...spot.here(), ...pockets(), from: 'aragats', next, up })
+      if (window.cityAgain) return window.cityAgain(yerevan ? 'back from Aragats' : 'on to Aragats')
       // The offline copy has no loading page around it.
       if (phoneStart?.recovery) phoneStart.keep()
       location.reload()
@@ -966,14 +968,14 @@ export function game(world, home) {
       previousMode = ''
     },
   })
-  function visitAragats(byTaxi = false, mission = null, at = null) {
+  function visitAragats(byTaxi = false, mission = null, at = null, how) {
     leaveStory()
     arcade.finish()
     home.resetVisit()
     nav.select(null, '')
     // From a car or a room you come back on your feet, on the square.
     centreTravel({ ...cityPoint(8, -70), visit: true, yaw: 0.06, pitch: 0 })
-    aragats.begin(byTaxi, mission, at)
+    aragats.begin(byTaxi, mission, at, how)
   }
   const taxi = aragatsTaxi({
     streets, garage,
@@ -4416,7 +4418,7 @@ export function game(world, home) {
   el('changeTime').onclick = () => action('KeyZ')
   if (back) {
     unpack(back)
-    if (back.from === 'aragats') {
+    if (back.from === 'aragats' && !back.up) {
       const home = () => {
         if (!opening.open) return setTimeout(home, 250)
         toast('Back in Yerevan', 3)
@@ -4425,7 +4427,8 @@ export function game(world, home) {
       home()
     }
   }
-  if (back && spot.travel(back)) pageTitle('')
+  if (back?.up) visitAragats(...back.up, { anew: true })
+  else if (back && spot.travel(back)) pageTitle('')
   else if (arrival === 'homecoming') trip.start()
   else if (arrival === 'wish' || arrival === 'card') wishes.arrive()
   else if (arrival === 'story') beginStory()

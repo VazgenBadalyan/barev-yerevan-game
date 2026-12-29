@@ -20,6 +20,8 @@ function part(html = '') {
       return there ? (parts[what] ??= part()) : null
     },
     remove() { this.removed = true },
+    added: [],
+    append(...parts) { this.added.push(...parts) },
   }
 }
 const { aragatsLoading, lines } = await alone('aragatsLoading.js', { season: { winter: { value: 1 } } })
@@ -63,7 +65,7 @@ test('The bar only goes forward, and the page makes room when the mountain is th
   q.loading.hide()
   assert.ok(q.page.names.has('gone') && !q.loading.up)
   q.loading.at(1)
-  q.loading.failed()
+  q.loading.failed('The connection dropped.', () => {})
   assert.equal(said(), 'Clearing the snow · 100%', 'nothing is written on a page that is going')
 })
 test('By taxi the road takes the place of the lines, up there the page says little, and Yerevan has its own', () => {
@@ -81,13 +83,17 @@ test('By taxi the road takes the place of the lines, up there the page says litt
   assert.doesNotMatch(q.page.html, /class="lines"|class="back"/)
   assert.equal(q.page.querySelector('img').src, './views/opening-wide-winter.webp')
 })
-test('A closed road leaves only the way back', () => {
-  const q = open()
+test('A mountain that did not open says why and offers to try again or go back', () => {
+  const q = open(), tried = []
   q.loading.show()
-  q.loading.failed()
+  q.loading.failed('The connection dropped.', () => tried.push('again'))
   assert.ok(q.page.names.has('closed'))
-  assert.equal(q.page.querySelector('.progress').textContent, 'The road is closed.')
-  assert.ok(q.page.querySelector('.back'))
+  assert.equal(q.page.querySelector('.progress').textContent, 'The connection dropped.')
+  const [button] = q.page.added
+  assert.equal(button.textContent, 'Try again')
+  button.onclick()
+  q.page.querySelector('.back').onclick()
+  assert.deepEqual([tried, q.left], [['again'], ['left']])
 })
 test('The lines stay as long as those of the city, move without the page and are there in every language', () => {
   const css = readFileSync('src/aragats.css', 'utf8')
@@ -97,7 +103,7 @@ test('The lines stay as long as those of the city, move without the page and are
   assert.deepEqual([...new Set(moves)].sort(), ['animation-timing-function', 'opacity', 'transform'])
   for (const lang of ['hy', 'ru']) {
     const words = Object.assign({}, ...JSON.parse(readFileSync(`public/words/${lang}.json`, 'utf8')).parts.map((q) => q.lines)), say = translator(words)
-    for (const line of [...lines.flat(), 'Aragats!', 'Clearing the snow · 45%', 'The road is closed.', 'Back to Yerevan']) assert.ok(say(line) && say(line) !== line, lang + ' ' + line)
+    for (const line of [...lines.flat(), 'Aragats!', 'Clearing the snow · 45%', 'The connection dropped.', 'Mount Aragats didn’t open.', 'Try again', 'Back to Yerevan']) assert.ok(say(line) && say(line) !== line, lang + ' ' + line)
     assert.match(say(lines[0][1]), /^3879 /, 'an English comma reads as a decimal point')
   }
 })

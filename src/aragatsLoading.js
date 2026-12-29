@@ -67,10 +67,16 @@ export function aragatsLoading({ leave, dice = Math.random }) {
       find('.middle').innerHTML = `<article class="road">${html}</article>`
       return find('.road')
     },
-    failed() {
+    failed(why, again) {
       if (!page) return
       page.classList.add('closed')
-      find('.progress').textContent = 'The road is closed.'
+      find('.progress').textContent = why
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'again'
+      button.textContent = 'Try again'
+      button.onclick = again
+      page.append(button)
     },
     // The same view, without the shade and the words. Then its memory is free again.
     hide() {
