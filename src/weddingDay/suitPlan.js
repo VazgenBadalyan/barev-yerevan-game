@@ -13,9 +13,9 @@ export const blocks = [
 ]
 // The three on the lines. The nearer, the worse.
 export const suits = {
-  blue: { u: -5.6, v: 2.4, y: 2.5, color: 0x5fa8d6, name: 'The powder blue one', says: 'That is my uncle’s. From 1978. He was famous in it, not in a good way.' },
-  velvet: { u: 3.2, v: 2.4, y: 2.5, color: 0x7b1e4b, name: 'The velvet one', says: 'Velvet. With gold buttons. I look like a sofa.' },
-  black: { u: 8.9, v: 4.7, y: 6.8, color: 0x1b1c22, name: 'The black one', says: 'That’s it! That’s my suit! Aram, I could cry. No, wait, I am crying.' },
+  blue: { u: -5.6, v: 2.4, y: 2.5, color: 0x5fa8d6, name: 'The powder blue one', says: 'That’s my uncle’s suit, from 1978. He got famous in it. Not the good kind of famous.' },
+  velvet: { u: 3.2, v: 2.4, y: 2.5, color: 0x7b1e4b, name: 'The velvet one', says: 'Velvet. With gold buttons. Like I’m a sofa.' },
+  black: { u: 8.9, v: 4.7, y: 6.8, color: 0x1b1c22, name: 'The black one', says: 'That’s the one, Aram! Give it here!' },
 }
 export const narek = { u: -9.6, v: -6.4 }
 export const start = { u: -8.2, v: -7.4 }
@@ -46,13 +46,13 @@ export function sees(from, to) {
 // What she has within reach, and what she thinks of you. Louder each time.
 export const kinds = ['slipper', 'potato', 'snow', 'slipper', 'pan', 'potato', 'snow']
 export const scolds = [
-  'Hey! You! That is not your washing!',
+  'Hey, boy! Whose washing are you trying to steal?',
   'I know your mother!',
-  'A grown man on my roof!',
+  'You get down from there!',
   'I have more slippers than you have hair!',
-  'Get down before you break your neck, jan, and then I’ll kill you!',
+  'Get down! You’ll fall and hurt yourself!',
   'Vartan! Vartan, bring the big pan!',
-  'In my day thieves were at least quick!',
+  'In my day even the thieves had manners!',
 ]
 export function climb(random = Math.random) {
   const s = {

@@ -145,7 +145,7 @@ export function suit(ctx) {
     light: 10.6 * 60,
     intro: {
       small: 'Նարեկ　/　Narek, awake', title: 'The suit',
-      words: '“My suit is up there. On the roof of the garage. Don’t ask. It’s black, with a red flower. The others on the line are not mine, Aram. Please not the others. And there is a lady. She does not know about the wedding.”',
+      words: '“My suit is up there, on the roof of the garage. The black one, with a red flower. The others aren’t mine. And watch out for Auntie, she doesn’t know you.”',
       go: 'Go and get it',
     },
     pause: 'Climb: jump at a wall with Space, or walk against it. Red rings on the ground show where the next slipper lands. The black suit hangs on the blue pigeon house, on the highest roof.',
@@ -168,7 +168,7 @@ export function suit(ctx) {
       made.vest = null
     },
     begin() {
-      ui.talk('Narek', 'Climb up at the crates, on the left. And Aram… be quiet.', 5)
+      ui.talk('Narek', 'Go up by the crates on the left. Slowly, and not a sound.', 5)
     },
     stop() {
       carry('')
@@ -195,7 +195,7 @@ export function suit(ctx) {
         run.take(near)
         carry(near)
         chime()
-        ui.talk('Aram', near === 'black' ? 'Black. Red flower. Got it! Now down, before she reloads.' : before ? 'Alright, this one then.' : 'It’s a suit. He said… not this one? It’s a suit.', 4)
+        ui.talk('Aram', near === 'black' ? 'Black. Red flower. Now down, quick, before she gets another slipper.' : before ? 'Alright, this one then.' : 'Well, a suit’s a suit.', 4)
       } else if (run.carrying && run.home(me)) give()
       return true
     },
@@ -213,16 +213,16 @@ export function suit(ctx) {
         impact()
         const a = world(event.u, event.v), o = world(0, 0)
         game.knock((a.x - o.x) * 3.4, (a.z - o.z) * 3.4)
-        ui.talk('Aram', { slipper: 'Ow! A slipper!', potato: 'Ow! Is that a potato?!', pan: 'OW! A PAN!', snow: 'Cold! Cold! In my neck!' }[event.with], 1.8)
-      } else if (run.line && run.said < dt * 1.5) ui.talk('The lady', run.line, 2.6)
+        ui.talk('Aram', { slipper: 'Auntie, jan, don’t hit me!', potato: 'Why potatoes, Auntie?!', pan: 'Now a pan, too?!', snow: 'Ooh, that’s cold!' }[event.with], 1.8)
+      } else if (run.line && run.said < dt * 1.5) ui.talk('Auntie', run.line, 2.6)
       const h = world(run.her.u, run.her.v)
       made.tatik.pos.x = h.x
       made.tatik.pos.z = h.z
       draw(dt)
       made.narek.tick(dt)
       made.tatik.tick(dt)
-      if (run.phase === 'caught') return ctx.fail('Տատիկ　/　The lady', 'She has your jacket now', `“Sit. Eat. Then you explain.” ${limit} hits. She also has your mother’s phone number.`)
-      if (run.phase === 'late') return ctx.fail('Նարեկ　/　Narek', 'Too late for a suit', '“They called from the church. They asked if I am coming in a tracksuit.”')
+      if (run.phase === 'caught') return ctx.fail('Մորքուր　/　Auntie', 'She has your jacket now', `“Sit. Eat. Then you explain.” ${limit} hits. She also has your mother’s phone number.`)
+      if (run.phase === 'late') return ctx.fail('Նարեկ　/　Narek', 'Too late for a suit', '“Maybe I’ll just go in a tracksuit. Give the priest a surprise.”')
       show()
     },
     rest(dt) {
