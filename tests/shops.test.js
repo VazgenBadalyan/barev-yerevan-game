@@ -286,3 +286,17 @@ test('A car knocks the sign of a street over instead of standing in it', () => {
   take('sign')
   world.ground = before
 })
+
+test('a crowded city keeps the dimensions of signs while staying within a single texture', () => {
+  const labels = Array.from({length: 220}, (_, i) => ['Ա' + i, 0])
+  let measured = 0
+  const atlas = plan(labels, () => { measured++; return 2040 })
+  assert.equal(measured, labels.length)
+  assert.ok(atlas.height <= 4096)
+  for (const [i, pair] of labels.entries()) {
+    const spot = atlas.find(...pair)
+    assert.equal(spot.long, (2040 + 2 * atlas.pad) / row)
+    assert.ok(atlas.widths[i] > 2 * atlas.pad)
+    assert.ok(spot.left >= 0 && spot.right <= 1 && spot.top <= 1 && spot.bottom >= 0)
+  }
+})

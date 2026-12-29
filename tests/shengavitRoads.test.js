@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import { makeNetwork } from '../src/streets.js'
 import { elevation } from '../src/elevation.js'
+import { printHouse } from '../src/southernBlocks.js'
 import { plotVisit } from '../src/plotVisit.js'
 
 const net = makeNetwork(data)
@@ -11,6 +12,9 @@ test('Yerevan Mall has one outline and a return route from the avenue at 34/3', 
   const mall = net.blocks.filter(b => b.id === 33771226)
   assert.equal(mall.length, 1)
   assert.equal(mall[0].profile.number, '34/3')
+  const {id,profile,h} = mall[0]
+  assert.ok(profile.pin)
+  assert.equal(printHouse(id,profile,h).front,profile.front)
   const p = plotVisit(net, mall[0])
   const road = net.nearest(p.x, p.z, true)
   const station = net.nearest(-6593, 6353, true)

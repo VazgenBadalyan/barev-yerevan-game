@@ -51,6 +51,26 @@ export function plan(words, measure) {
     places = compact.places
     rows = compact.rows
   }
+  // Large districts can overflow even with tight gutters. Keep the measured
+  // proportions of each sign in the street. Only the texture coordinates
+  // and horizontal sampling change when the available rows run out.
+  const maxRows = Math.floor(sheetWidth / row)
+  const natural = rows > maxRows ? widths.slice() : widths
+  let scale = 1
+  while (rows > maxRows) {
+    scale *= maxRows / rows
+    let changed = false
+    for (let i = 0; i < widths.length; i++) {
+      const ink = Math.max(1, Math.floor((natural[i] - 2 * pad) * scale))
+      const width = ink + 2 * pad
+      if (width < widths[i]) changed = true
+      widths[i] = width
+    }
+    if (!changed) throw Error('Too many street labels for one texture')
+    const compact = pack(widths)
+    places = compact.places
+    rows = compact.rows
+  }
   const height = Math.max(1, rows) * row, spots = new Map()
   list.forEach((q, i) => {
     const [x, k] = places[i]
@@ -60,7 +80,7 @@ export function plan(words, measure) {
       top: 1 - (k * row) / height,
       bottom: 1 - ((k + 1) * row) / height,
       // How long the word is when its row is one metre high.
-      long: widths[i] / row,
+      long: natural[i] / row,
       padU: pad / sheetWidth,
       padLength: pad / row,
     })
