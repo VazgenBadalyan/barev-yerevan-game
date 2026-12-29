@@ -3,7 +3,9 @@ import test from 'node:test'
 import { squareAt, squareFiles, joinSquares } from '../src/citySquares.js'
 import { sourceCity, splitCity } from '../tools/split-city.mjs'
 import { streetPages } from '../tools/detail-pages.mjs'
-import { makeNetwork } from '../src/streets.js'
+import { makeNetwork, size } from '../src/streets.js'
+import { design, lettersOf } from '../src/shopFronts.js'
+import { plan } from '../src/shopLetters.js'
 import { nextRegion } from '../src/nextRegion.js'
 import { arrivalSite } from '../src/arrival.js'
 import pilot from '../tools/map-source/kentron.json' with {type:'json'}
@@ -13,7 +15,8 @@ import { accept, reset, piecesOn, shopTaken } from '../src/living/plan.js'
 test('The full street survey survives page edges, eviction and return at both grid sizes', async () => {
   const source = sourceCity()
   const net = makeNetwork(sourceCity().data)
-  const { parking, letters, ...details } = await streetPages(net)
+  const { parking, ...details } = await streetPages(net)
+  assert.ok(!('letters' in details))
   // The four added hand-built sections replace five generic shop fronts.
   assert.equal(details.living.length,62)
   // The first district extension adds 41 bilingual signs and 21 shop fronts.
@@ -39,7 +42,26 @@ test('The full street survey survives page edges, eviction and return at both gr
   assert.ok(details.fronts.some(q=>q.id===id))
   assert.equal(details.terraces.length,32)
   assert.equal(parking.length,2)
-  const atlas = new Set(letters.map(q=>JSON.stringify(q)))
+  // Shops and street names now paint their own active tile. Verify the
+  // complete bilingual inventory without requiring a global GPU sheet.
+  const tiles = new Map()
+  function add(site, words) {
+    const key = squareAt(site.x, site.z, size)
+    if (!tiles.has(key)) tiles.set(key, [])
+    tiles.get(key).push(...words)
+  }
+  for (const q of details.fronts) add(q, lettersOf(design(q)))
+  for (const q of details.plates) add(q, plateWords([q]))
+  const atlas = new Set()
+  for (const words of tiles.values()) {
+    const local = plan(words, (_, text) => text.length * 18, true)
+    for (const [text, font] of words) {
+      const spot = local.find(text, font)
+      assert.ok(spot && spot.left >= 0 && spot.right <= 1 && spot.top <= 1 && spot.bottom >= 0)
+      atlas.add(JSON.stringify([text, font]))
+    }
+  }
+  assert.equal(atlas.size, 2890)
   for (const q of plateWords(details.plates)) assert.ok(atlas.has(JSON.stringify(q)))
   for (const {x,z} of details.plates) {
     assert.ok(!net.solid(x,z))
