@@ -29,6 +29,7 @@ import {
 } from './streetLighting.js'
 import { vegetation, treeHeight } from './vegetation.js'
 import { pitGround } from './cascadePitPlan.js'
+import { refreshLand } from './openLandGround.js'
 import { paintSurfaces, keys } from './groundCover.js'
 import { groundMaterial, holes } from './groundMaterial.js'
 import { noteGrass, turf } from './turf.js'
@@ -1991,6 +1992,7 @@ export async function centreWorld(pace) {
   canopy.tiles = tiles
   let create
   onRegion(net => {
+    refreshLand(net)
     // A half-built tile belongs to the graph on which it was started.
     create = builder(({ i, j, remote }) => building(i, j, remote))
     if (net.resident) retireTiles(tiles, size, net.resident, dispose)

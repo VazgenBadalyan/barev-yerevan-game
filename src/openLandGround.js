@@ -3,23 +3,40 @@
 // and the dug beds of the gardens. What lies where follows from the use of the land
 // (openLandMap.js), from the summer picture of the satellite and from chance.
 import * as T from 'three'
-import { landFrame, landPixels, landUse } from './openLandMap.js'
+import { landFrame, landPixels, landUse, localSide, overviewWidth, overviewHeight, sheetHeight, reduction } from './openLandMap.js'
 import { streets } from './streets.js'
 import { groundNoise, side } from './groundNoise.js'
 import { vegetation } from './vegetation.js'
 
-let texture
-export function bindLand(shader) {
-  if (!texture) {
-    texture = new T.DataTexture(landPixels(streets), landFrame.width, landFrame.height, T.RGBFormat)
-    // WebGL2 immutable storage needs an explicit sized RGB format.
-    // Survey rows can contain an odd number of three-byte texels.
+// Keep one texture across region swaps. Only a fully installed region
+// may replace the pixels used by both the street and distant terrain.
+const sampler = { value: null }
+const origin = { value: new T.Vector3() }
+export function refreshLand(net) {
+  if (sampler.value) setLand(landPixels(net))
+}
+function setLand(data) {
+  const local = !!data.pixels
+  const width = local ? overviewWidth : landFrame.width
+  const height = local ? sheetHeight : landFrame.height
+  const pixels = local ? data.pixels : data
+  let texture = sampler.value
+  if (!texture || texture.image.width !== width || texture.image.height !== height) {
+    texture?.dispose()
+    texture = sampler.value = new T.DataTexture(pixels, width, height, T.RGBFormat)
     texture.internalFormat = 'RGB8'
     texture.unpackAlignment = 1
     texture.magFilter = texture.minFilter = T.LinearFilter
-    texture.needsUpdate = true
+  } else {
+    texture.image.data = pixels
   }
-  shader.uniforms.landUse = { value: texture }
+  origin.value.set(local ? data.left : 0, local ? data.top : 0, local ? 1 : 0)
+  texture.needsUpdate = true
+}
+export function bindLand(shader) {
+  if (!sampler.value) setLand(landPixels(streets))
+  shader.uniforms.landUse = sampler
+  shader.uniforms.landOrigin = origin
 }
 
 // How old asphalt is spread: the same numbers for the shader and for the grass that
@@ -55,8 +72,18 @@ export function onAsphalt(net, x, z, east, south) {
 const n = (v) => v.toFixed(1)
 export const landGLSL = `
  uniform sampler2D landUse;
+ uniform vec3 landOrigin;
  vec3 landAt(vec2 p){
-   return texture2D(landUse,(p-vec2(${n(landFrame.x)},${n(landFrame.z)}))/vec2(${n(landFrame.width * landFrame.spacing)},${n(landFrame.height * landFrame.spacing)})).rgb;
+   vec2 grid=(p-vec2(${n(landFrame.x)},${n(landFrame.z)}))/${n(landFrame.spacing)};
+   if(landOrigin.z<.5)return texture2D(landUse,grid/vec2(${n(landFrame.width)},${n(landFrame.height)})).rgb;
+   const vec2 sheet=vec2(${n(overviewWidth)},${n(sheetHeight)});
+   vec2 closeUV=grid-landOrigin.xy;
+   float d=length(closeUV-vec2(${n(localSide/2)}))*${n(landFrame.spacing)};
+   if(d<=580.)return texture2D(landUse,closeUV/sheet).rgb;
+   vec2 farUV=clamp(grid/${n(reduction)},vec2(.5),vec2(${n(overviewWidth-.5)},${n(overviewHeight-.5)}));
+   vec3 background=texture2D(landUse,(farUV+vec2(0.,${n(localSide)}))/sheet).rgb;
+   if(d>=660.)return background;
+   return mix(texture2D(landUse,closeUV/sheet).rgb,background,smoothstep(580.,660.,d));
  }
 `
 // Needs groundNoise and groundCracks. "sand" is the picture of grains close by,

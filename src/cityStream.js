@@ -1,4 +1,4 @@
-import { unpackLand } from './openLandMap.js'
+import { landWindow } from './openLandMap.js'
 import { packedMap } from './vistaData.js'
 import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
@@ -94,7 +94,9 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
   }
   net.route = graph.route
   net.graph = graph
-  net.cues = cues
+  net.cues = cues.landOverview
+    ? {...cues,land:landWindow(cues.landOverview,files,active,index.side,spawn)}
+    : cues
   net.detail = streetDetail
   net.spawn = spawn
   net.covered = (x,z,r) => !omitted.some(box=>nearBounds(box,x,z,r))
@@ -223,9 +225,9 @@ export async function startCity(phone=false) {
     manifest,request,readGlobal('routes').then(routeGraph),readGlobal('shared'),
     request.then(plan=>plan.centre?mapData('city/centre'):null),
     request.then(plan=>readPages(plan.files,controller.signal)),
-    packedMap('land',controller.signal).then(raw=>unpackLand(new Uint8Array(raw))),
+    packedMap('land',controller.signal).then(raw=>new Uint8Array(raw)),
   ])
-  cues.land=land
+  cues.landOverview=land
   shared=cues
   central=extra
   const region=prepareRegion(index,files,plan.active,graph,{...shared,...central},spawn)

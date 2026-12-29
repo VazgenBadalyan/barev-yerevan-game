@@ -1,5 +1,4 @@
 import { readCity, readPacket, decodePacket } from './read-city.mjs'
-import { unpackLand } from '../src/openLandMap.js'
 // node --conditions=regional --expose-gc tools/load-course.mjs path/to/map/city
 // Replay only the fetching, decoding and indexing part of a recorded drive.
 // No browser, rendering or emulated latency. The timing is synchronous CPU
@@ -51,7 +50,7 @@ function fileData(file){
   return decodePacket(bytes)
 }
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
-shared.land=unpackLand(gunzipSync(readFileSync(resolve(root,'land.bin'))))
+shared.landOverview=new Uint8Array(gunzipSync(readFileSync(resolve(root,'land.bin'))))
 const used=new Set(),asked=new Set(),results=[]
 let previous,live,central,bytes=0
 function build(row,active,files=squareFiles(index,active),centre=nearCentre(row.x,row.z)) {

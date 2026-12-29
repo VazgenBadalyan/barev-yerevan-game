@@ -4,7 +4,7 @@ import sharp from 'sharp'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { landMap } from '../src/openLandMap.js'
+import { landMap, landFrame, reduction, overviewWidth, overviewHeight, halo } from '../src/openLandMap.js'
 import { size } from '../src/streets.js'
 import { groundColumns, groundRows, groundLayout, groundFrame as plot } from '../src/groundPages.js'
 
@@ -29,8 +29,39 @@ export async function groundPages(dir, rgb, layout) {
   }
 }
 
-export async function buildGround(dir, net) {
-  writeFileSync(resolve(dir,'land.bin'),gzipSync(packLand(landMap(net.blocks)),{level:9}))
+// The full land raster exists only while building the map. Bake each
+// overlapping patch from that same grid, including at the district limits.
+export function landPages({index,files},pixels) {
+  const {x,z,width,height,spacing}=landFrame
+  const n=index.side/spacing+2*halo
+  for(const [key,entry] of Object.entries(index.squares)) {
+    const [i,j]=key.split('_').map(Number)
+    const left=Math.floor((i*index.side-x)/spacing)-halo
+    const top=Math.floor((j*index.side-z)/spacing)-halo
+    const patch=new Uint8Array(n*n*3)
+    for(let v=Math.max(0,-top);v<Math.min(n,height-top);v++){
+      const lo=Math.max(0,-left), hi=Math.min(n,width-left)
+      if (hi<=lo) break
+      const row=((v+top)*width+left)*3
+      patch.set(pixels.subarray(row+lo*3,row+hi*3),(v*n+lo)*3)
+    }
+    if(!patch.some(Boolean))continue
+    if(!files.has(key)) files.set(key,{})
+    files.get(key).land=Buffer.from(packLand(patch)).toString('base64')
+    entry.local=true
+  }
+  const coarse=new Uint8Array(overviewWidth*overviewHeight*3)
+  for(let j=0;j<overviewHeight;j++)for(let i=0;i<overviewWidth;i++)for(let k=0;k<3;k++){
+    let sum=0
+    for(let v=0;v<reduction;v++)for(let u=0;u<reduction;u++)
+      sum+=pixels[((j*reduction+v)*width+i*reduction+u)*3+k]
+    coarse[(j*overviewWidth+i)*3+k]=Math.round(sum/(reduction*reduction))
+  }
+  return coarse
+}
+
+export async function buildGround(dir, net, city) {
+  writeFileSync(resolve(dir,'land.bin'),gzipSync(landPages(city,landMap(net.blocks)),{level:9}))
   const xy=(p, dx=0, dz=0) => (p.x+dx).toFixed(2)+' '+(p.z+dz).toFixed(2)
   const shape=(pts, dx, dz) => 'M'+pts.map(p=>xy(p,dx,dz)).join('L')+'Z'
   const waters = new Set()

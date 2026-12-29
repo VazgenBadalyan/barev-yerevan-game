@@ -34,7 +34,7 @@ const save = (name,data)=>writeFileSync(resolve(temp,name+'.json'),stringify(dat
 mkdirSync(temp,{recursive:true})
 terrainPages(city, save, true, readGroundWindow())
 save('centre',prepare)
-await buildGround(temp,net)
+await buildGround(temp,net,city)
 cues.views=await buildVistas(temp)
 const atlas = JSON.parse(readFileSync('public/map/districts.json'))
 const regions = atlas.districts.map(([,name,,,,rings])=>[name,rings])

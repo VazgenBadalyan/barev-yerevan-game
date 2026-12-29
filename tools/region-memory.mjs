@@ -1,5 +1,4 @@
 import { readCity } from './read-city.mjs'
-import { unpackLand } from '../src/openLandMap.js'
 import { gunzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -25,7 +24,7 @@ if(process.argv[3]) {
     const {active,files,centre}=nextRegion(index,{x,z},{x:0,z:0})
     const pages=new Map(files.map(file=>[file,read(file)]))
     const cues={...read('shared'),...centre?read('centre'):{}}
-    cues.land=unpackLand(gunzipSync(readFileSync(resolve(process.argv[2], 'land.bin'))))
+    cues.landOverview=new Uint8Array(gunzipSync(readFileSync(resolve(process.argv[2], 'land.bin'))))
     const region=prepareRegion(index,pages,active,graph,cues,{x,z})
     pages.clear()
     return {graph,index,active,files,...region}
