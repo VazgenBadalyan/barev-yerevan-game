@@ -1,5 +1,23 @@
 import { mapData } from './mapData.js'
 
+// A road in each district, close to a recognizable stop. Label positions
+// on the overview are for typesetting and can fall on roofs or steep slopes.
+// Choosing a district uses the normal route and travel controls.
+export const districtStops = [
+  { name: 'Ajapnyak', x: -9045.93, z: 1733.26 },
+  { name: 'Arabkir', x: -6930.86, z: 1081.81 },
+  { name: 'Avan', x: -2439.59, z: -815.32 },
+  { name: 'Davtashen', x: -8136.29, z: -735.41 },
+  { name: 'Erebuni', x: -4314.02, z: 7916.02 },
+  { name: 'Kanaker-Zeytun', x: -3306.03, z: 358.81 },
+  { name: 'Kentron', x: -6189.52, z: 3798.17 },
+  { name: 'Malatia-Sebastia', x: -11959.1, z: 4205.6 },
+  { name: 'Nor Nork', x: -1662.15, z: 1339.3 },
+  { name: 'Nork-Marash', x: -3849.59, z: 4270.85 },
+  { name: 'Nubarashen', x: -3288.12, z: 14148.34 },
+  { name: 'Shengavit', x: -7275.21, z: 6379.67 },
+]
+
 // The first-minute marker needs only a municipal name. No search, asset
 // requests, player coordinates or user-provided labels go to analytics.
 export function districtAt(regions,{x,z}) {
@@ -61,7 +79,7 @@ export function districtLabels(atlas, scale, armenian, width, markers) {
   const rows = atlas.districts.map(([,name,hy,x,z])=>{
     const title = armenian ? hy : name
     const words = scale<.074 && title.length>=10 ? title.split(/[- ]/) : [title]
-    return {words,x:x*scale,z:z*scale,w:Math.max(...words.map(width))/2+6,h:words.length*12.5+3}
+    return {name,words,x:x*scale,z:z*scale,w:Math.max(...words.map(width))/2+6,h:words.length*12.5+3}
   })
   const blocked = q => placed.some(p=>overlaps(p,q))
   rows.sort((a,b)=>Number(blocked(a))-Number(blocked(b)))
@@ -122,4 +140,13 @@ export function districtNames(c, atlas, scale, outline, player, target) {
     }
   }
   c.restore()
+  return labels
+}
+
+// Crowded labels can move away from their geographic centres, and long
+// district names wrap. Use the final text bounds in either language.
+export function districtHit(labels, scale, pos) {
+  const label = labels.find(q => Math.abs(pos.x * scale - q.x) <= q.w &&
+    Math.abs(pos.z * scale - q.z) <= q.h)
+  return label && districtStops.find(stop => stop.name === label.name)
 }

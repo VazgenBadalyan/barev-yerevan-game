@@ -6,7 +6,7 @@ import {sourceCity} from '../tools/split-city.mjs'
 import {makeNetwork} from '../src/streets.js'
 import {addressIndex} from '../src/address.js'
 import {decodeAddress,initial,searchAddresses} from '../src/mapData.js'
-import {districtLabels,fitDistricts} from '../src/districtMap.js'
+import {districtLabels,fitDistricts,districtAt,districtStops,districtHit} from '../src/districtMap.js'
 import {stringify} from '../tools/build-map.mjs'
 
 const read = name => readFileSync(new URL('../public/map/'+name+'.json',import.meta.url),'utf8')
@@ -81,5 +81,27 @@ test('Each district stays legible with the player and destination on the overvie
       for(const a of seen) assert.ok(Math.abs(a.x-r.x)>=a.w+r.w || Math.abs(a.z-r.z)>=a.h+r.h, r.words.join(' '))
       seen.push(r)
     }
+  }
+})
+
+test('Every district button lands on a road inside the selected district', () => {
+  const regions = JSON.parse(read('districts')).districts.map(([, name,,,, rings]) => [name, rings])
+  assert.deepEqual(districtStops.map(q => q.name), regions.map(([name]) => name).sort())
+  for (const {name,x,z} of districtStops) {
+    const q = net.nearest(x,z)
+    assert.ok(q.d < .02, name)
+    assert.equal(districtAt(regions, q), name)
+  }
+})
+
+test('A tap selects the rendered label after wrapping or shifting around a marker', () => {
+  const atlas = JSON.parse(read('districts'))
+  for (const hy of [true, false]) for (const scale of [.041, .095]) {
+    const rows = districtLabels(atlas,scale,hy,word => word.length * 13,[districtStops[1]])
+    for (const label of rows) {
+      const pos = {x:label.x / scale, z:label.z / scale}
+      assert.equal(districtHit(rows,scale,pos)?.name, label.name)
+    }
+    assert.equal(districtHit(rows,scale,{x:22000,z:0}), undefined)
   }
 })

@@ -140,7 +140,7 @@ import { museumName } from './matenadaranPlan.js'
 import shopWalks from './shopWalks.json' with { type: 'json' }
 import { key as addressKey } from './address.js'
 import { searchAddresses } from './mapData.js'
-import { overview, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
+import { overview, districtHit, districtStops, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
 import { alsoOffer, dropdown, searchNames } from './mapSearch.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
 import { hill, onSteps, siteName, localShops } from './sites.js'
@@ -654,7 +654,7 @@ export function navigation() {
       const stop = { ...p, name, node, shopFront: true, walk: [p], guide: 'Street view' }
       for (const label of [name, alias]) if (label && !localNames.has(label)) shopNames.set(label, stop)
     }
-    let atlas
+    let atlas, districtLabels = []
     const input = get('street')
     const searchIndex = searchAddresses()
     const isCurrent = () => input.isConnected && get('street') === input
@@ -672,7 +672,7 @@ export function navigation() {
       x = view.x
       z = view.z
       scale = view.scale
-      paint()
+      destinationsTab(districtStops)
       canvas.scrollIntoView({ block: 'center', inline: 'nearest' })
     }
     get('districts').onclick = async () => {
@@ -745,8 +745,8 @@ export function navigation() {
     function paint() {
       const wide = atlas && scale < .134
       const note = get('districtNote')
-      note.textContent = wide ? 'Teal marks playable streets. Zoom in to choose a destination.' : arabkirNote
-      get('districts').setAttribute('aria-pressed', String(!!wide))
+      note.textContent = wide ? 'Select a district name or zoom in to pick a street.' : arabkirNote
+      get('districts').setAttribute('aria-pressed', String(!!wide || choices === districtStops))
       for (const [key, list] of Object.entries(tabLists))
         get(key).setAttribute('aria-pressed', !wide && (list === choices || (key==='landmarks' && choices[0]===pins[0])))
       note.hidden = !wide && !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
@@ -795,7 +795,7 @@ export function navigation() {
       c.strokeStyle = '#101923'
       c.fillStyle = '#fff'
       const taken = []
-      if (wide) districtNames(c, atlas, scale, streets.outline, p, q)
+      districtLabels = wide ? districtNames(c, atlas, scale, streets.outline, p, q) : []
       for (const pin of wide ? [] : choices) {
         const px = (pin.x - x) * scale,
           py = (pin.z - z) * scale
@@ -1074,7 +1074,7 @@ export function navigation() {
       )
     }
     function destinationsTab(list) {
-      if (atlas && scale < .134 && list.length) {
+      if (list !== districtStops && atlas && scale < .134 && list.length) {
         x = list[0].x
         z = list[0].z
         scale = .35
@@ -1286,7 +1286,11 @@ export function navigation() {
           pin = choices
             .filter((a) => distance(a, pos) * scale < 29)
             .sort((a, b) => distance(a, pos) - distance(b, pos))[0]
-        if (atlas && scale < .134) {
+        const district = districtHit(districtLabels, scale, pos)
+        if (district) {
+          choose(district, district.name, true)
+          get('jump').scrollIntoView({ block: 'nearest' })
+        } else if (atlas && scale < .134) {
           x = pos.x
           z = pos.z
           scale = .135
