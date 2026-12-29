@@ -1,4 +1,4 @@
-import { landWindow } from './openLandMap.js'
+import { landWindow, readLand } from './openLandMap.js'
 import { packedMap } from './vistaData.js'
 import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
@@ -227,12 +227,11 @@ export async function startCity(phone=false) {
     readGlobal('shared',plain=>JSON.parse(decode.decode(plain))),
     request.then(plan=>plan.centre?mapData('city/centre'):null),
     request.then(plan=>readPages(plan.files,controller.signal)),
-    packedMap('land',controller.signal).then(raw=>new Uint8Array(raw)),
+    request.then(()=>readLand(spawn,null,name=>packedMap(name,controller.signal))),
   ])
-  cues.landOverview=land
   shared=cues
   central=extra
-  const region=prepareRegion(index,files,plan.active,graph,{...shared,...central},spawn)
+  const region=prepareRegion(index,files,plan.active,graph,{...shared,...central,landOverview:land},spawn)
   files.clear()
   install({...region,index,controller,key:plan.key})
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadLocalRoofs()
@@ -250,12 +249,13 @@ async function replace(plan,spawn,progress,fast) {
   const timeout=setTimeout(()=>controller.abort(new Error('The road took too long to load')),15000)
   try {
     const wanted=batchFiles(plan.files)
-    const [files,extra]=await Promise.all([
+    const [files,extra,landOverview]=await Promise.all([
       readPages(plan.files,signal,fast?6:4,(n,total)=>progress?.(.6*n/total),!fast,wanted),
-      plan.centre ? central ?? mapData('city/centre',signal) : null
+      plan.centre ? central ?? mapData('city/centre',signal) : null,
+      readLand(spawn,streets.cues.landOverview,name=>packedMap(name,signal)),
     ])
     signal.throwIfAborted()
-    const cues=extra?{...shared,...extra}:shared
+    const cues={...shared,...extra,landOverview}
     const builder=regionSteps(index,files,plan.active,streets.graph,cues,spawn)
     let fraction=.6
     const region=await buildInFrames(builder,signal,()=>progress?.(fraction+=(.83-fraction)*.17),fast?9:3)

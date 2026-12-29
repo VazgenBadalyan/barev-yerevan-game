@@ -92,18 +92,71 @@ export const overviewWidth = landFrame.width / reduction
 export const overviewHeight = landFrame.height / reduction
 // A 256-cell crop covers 4.6 km from its centre. This leaves a full
 // kilometre beyond the 3.4 km camera, even while the street window turns.
-// Retain the source overview once, never another copy per street swap.
 export const sheetWidth = 256, sheetHeight = sheetWidth + localSide
 
-export function landWindow(overview, files, active, side, spawn) {
+function crop(spawn) {
   const {x,z,spacing}=landFrame
   const left=Math.floor((spawn.x-x)/spacing)-localSide/2
   const top=Math.floor((spawn.z-z)/spacing)-localSide/2
-  const pixels=new Uint8Array(sheetWidth*sheetHeight*3)
   const origin=(offset,size)=>Math.max(0,Math.min(size-sheetWidth,
     Math.floor((offset+localSide/2)/reduction)-sheetWidth/2))
   const farLeft=origin(left,overviewWidth), farTop=origin(top,overviewHeight)
-  copyLandRows(overview,overviewWidth,overviewHeight,farLeft,farTop,pixels,localSide*sheetWidth*3,sheetWidth)
+  return {left,top,farLeft,farTop}
+}
+
+// Divide the survey around the centre of its extent. At most three pieces
+// across and three down overlap a view. Even nine complete pieces plus the
+// moving texture fit in 1 MiB. Keep the three channels separate on disk.
+const span = 160
+export function* landSections(spawn) {
+  const {farLeft,farTop} = spawn ? crop(spawn) : {farLeft:0,farTop:0}
+  const right = spawn ? farLeft+sheetWidth : overviewWidth
+  const bottom = spawn ? farTop+sheetWidth : overviewHeight
+  const start = n => Math.floor(n/2) % span - span
+  for (let z=start(overviewHeight); z<bottom; z+=span) {
+    if (z+span<=farTop) continue
+    for (let x=start(overviewWidth); x<right; x+=span) {
+      if (x+span<=farLeft) continue
+      const u=Math.max(0,x), v=Math.max(0,z)
+      yield {name:'land-'+u+'_'+v, u,v,
+        width:Math.min(overviewWidth,x+span)-u, height:Math.min(overviewHeight,z+span)-v}
+    }
+  }
+}
+
+// Reuse only overlapping pages. The old set stays untouched until the new
+// road, collisions and land have arrived together, including on cancellation.
+export async function readLand(spawn, previous, load) {
+  const pages = new Map()
+  await Promise.all(Array.from(landSections(spawn), async section => {
+    const {name,width,height}=section
+    const bytes=previous?.get(name) ?? new Uint8Array(await load(name))
+    if (bytes.length!==3*width*height) throw Error('Invalid land section '+name)
+    pages.set(name,bytes)
+  }))
+  return pages
+}
+
+export function landWindow(overview, files, active, side, spawn) {
+  const {x,z,spacing}=landFrame
+  const {left,top,farLeft,farTop}=crop(spawn)
+  const pixels=new Uint8Array(sheetWidth*sheetHeight*3)
+  if (overview instanceof Map) {
+    for (const {name,u,v,width,height} of landSections(spawn)) {
+      const bytes=overview.get(name), n=width*height
+      for (let j=Math.max(v,farTop);j<Math.min(v+height,farTop+sheetWidth);j++) {
+        for (let i=Math.max(u,farLeft);i<Math.min(u+width,farLeft+sheetWidth);i++) {
+          const a=(j-v)*width+i-u, k=3*((localSide+j-farTop)*sheetWidth+i-farLeft)
+          pixels[k]=bytes[a]
+          pixels[k+1]=bytes[n+a]
+          pixels[k+2]=bytes[2*n+a]
+        }
+      }
+    }
+  } else {
+    // Whole-survey tools and older saved datasets use the sparse rows.
+    copyLandRows(overview,overviewWidth,overviewHeight,farLeft,farTop,pixels,localSide*sheetWidth*3,sheetWidth)
+  }
   const n=side/spacing+2*halo
   for (const id of active) {
     const encoded=files.get(id)?.land

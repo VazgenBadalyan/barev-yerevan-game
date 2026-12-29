@@ -2,8 +2,8 @@ import {landRows} from '../tools/landRows.mjs'
 import {copyLandRows} from '../src/landRows.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {landFrame,landWindow,landUse,localSide,reduction,overviewWidth,overviewHeight,sheetWidth,sheetHeight} from '../src/openLandMap.js'
-import {landPages} from '../tools/build-ground.mjs'
+import {landFrame,landSections,readLand,landWindow,landUse,localSide,reduction,overviewWidth,overviewHeight,sheetWidth,sheetHeight} from '../src/openLandMap.js'
+import {landPages,writeLandSections} from '../tools/build-ground.mjs'
 import {areaAt} from '../src/region.js'
 
 // A non-uniform source catches a transposition or one-pixel change at a seam.
@@ -73,4 +73,40 @@ test('Empty strips are omitted without changing any colour or crossing a row',()
   assert.throws(()=>copyLandRows(bad,w,h,0,0,new Uint8Array(3),0,1),/Invalid land run/)
   const empty=landRows(new Uint8Array(overviewWidth*overviewHeight*3),overviewWidth,overviewHeight)
   assert.ok(sheetWidth*sheetHeight*3+empty.length<1024*1024)
+})
+
+test('Travel fetches only the new parts of the same survey and cancels atomically',async t=>{
+  const {mkdtempSync,rmSync,readFileSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const {gunzipSync}=await import('node:zlib')
+  const dir=mkdtempSync(join(tmpdir(),'survey-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const raw=full.subarray(0,overviewWidth*overviewHeight*3)
+  const whole=landRows(raw,overviewWidth,overviewHeight)
+  writeLandSections(dir,raw)
+  const requests=[]
+  const get=name=>{
+    requests.push(name)
+    return gunzipSync(readFileSync(join(dir,name+'.bin')))
+  }
+  let current
+  for(const [x,z] of [[-6941,807],[-6900,835],[-6000,3800],[-4500,6500],[-3200,14100],[-19600,-3710],[4250,17000],[-6941,807]]) {
+    const spawn={x,z}, keys=Array.from(landSections(spawn),s=>s.name)
+    requests.length=0
+    const next=await readLand(spawn,current,get)
+    assert.deepEqual(requests,keys.filter(k=>!current?.has(k)))
+    assert.equal(next.size,keys.length)
+    assert.ok(next.size <= 9)
+    const window=data=>landWindow(data,new Map(),[],576,spawn)
+    assert.deepEqual(window(next),window(whole))
+    const bytes=[...next.values()].reduce((n,a)=>n+a.byteLength,0)
+    assert.ok(bytes+sheetWidth*sheetHeight*3<1024*1024)
+    current=next
+  }
+  const before=[...current.keys()]
+  const far={x:-18900,z:16900}
+  await assert.rejects(readLand(far,current,async()=>{throw Error('cancelled')}),/cancelled/)
+  await assert.rejects(readLand(far,current,()=>new Uint8Array(1)),/Invalid land section/)
+  assert.deepEqual([...current.keys()],before)
 })

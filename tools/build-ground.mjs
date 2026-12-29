@@ -5,7 +5,7 @@ import sharp from 'sharp'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { landMap, landFrame, reduction, overviewWidth, overviewHeight, sheetWidth, sheetHeight, halo } from '../src/openLandMap.js'
+import { landMap, landFrame, reduction, landSections, overviewWidth, overviewHeight, sheetWidth, sheetHeight, halo } from '../src/openLandMap.js'
 import { size } from '../src/streets.js'
 import { groundColumns, groundRows, groundLayout, groundFrame as plot } from '../src/groundPages.js'
 
@@ -61,8 +61,21 @@ export function landPages({index,files},pixels) {
   return coarse
 }
 
+export function writeLandSections(dir, overview) {
+  for (const {name,u,v,width,height} of landSections()) {
+    const pixels = new Uint8Array(width*height*3)
+    for (let y=0; y<height; y++) {
+      const at = 3*((y+v)*overviewWidth+u)
+      pixels.set(overview.subarray(at,at+width*3),y*width*3)
+    }
+    writeFileSync(resolve(dir,name+'.bin'),gzipSync(packLand(pixels),{level:9}))
+  }
+}
+
 export async function buildGround(dir, net, city) {
-  const rows=landRows(landPages(city,landMap(net.blocks)),overviewWidth,overviewHeight)
+  const overview=landPages(city,landMap(net.blocks))
+  writeLandSections(dir,overview)
+  const rows=landRows(overview,overviewWidth,overviewHeight)
   const bytes=rows.length+sheetWidth*sheetHeight*3
   if (bytes>=1024*1024) throw Error('Land survey exceeds 1 MiB with the moving texture')
   console.log('Land survey and texture',bytes,'bytes')

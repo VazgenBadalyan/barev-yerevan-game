@@ -1,11 +1,9 @@
-import { readCity, readPacket, decodePacket } from './read-city.mjs'
+import { readCity, readSurvey, readPacket, decodePacket } from './read-city.mjs'
 // node --conditions=regional --expose-gc tools/load-course.mjs path/to/map/city
 // Replay only the fetching, decoding and indexing part of a recorded drive.
 // No browser, rendering or emulated latency. The timing is synchronous CPU
 // time per replacement, i.e. an upper bound on a main-thread stall.
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { gunzipSync } from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { areaAt,nearCentre } from '../src/region.js'
 import { squareFiles, nearBounds } from '../src/citySquares.js'
@@ -50,13 +48,13 @@ function fileData(file){
   return decodePacket(bytes)
 }
 const graph=routeGraph(parse('../routes')), index=parse('index'),shared=parse('shared')
-shared.landOverview=new Uint8Array(gunzipSync(readFileSync(resolve(root,'land.bin'))))
 const used=new Set(),asked=new Set(),results=[]
 let previous,live,central,bytes=0
 function build(row,active,files=squareFiles(index,active),centre=nearCentre(row.x,row.z)) {
   if(driving)wanted=batchFiles(files)
   const batch=new Map(files.map(f=>[f,fileData(f)]))
-  const cues=centre?{...shared,...(central??=parse('centre'))}:shared
+  const landOverview=readSurvey(root,row,live?.net?.cues?.landOverview)
+  const cues={...shared,...(centre ? (central??=parse('centre')) : {}),landOverview}
   const region=prepareRegion(index,batch,active,graph,cues,row)
   region.net.addRoofs(Object.assign({},...region.roofs.map(fileData)))
   wanted=undefined

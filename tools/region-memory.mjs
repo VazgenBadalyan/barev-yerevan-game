@@ -1,5 +1,4 @@
-import { readCity } from './read-city.mjs'
-import { gunzipSync } from 'node:zlib'
+import { readCity, readSurvey } from './read-city.mjs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
@@ -24,7 +23,7 @@ if(process.argv[3]) {
     const {active,files,centre}=nextRegion(index,{x,z},{x:0,z:0})
     const pages=new Map(files.map(file=>[file,read(file)]))
     const cues={...read('shared'),...centre?read('centre'):{}}
-    cues.landOverview=new Uint8Array(gunzipSync(readFileSync(resolve(process.argv[2], 'land.bin'))))
+    cues.landOverview=readSurvey(process.argv[2],{x,z})
     const region=prepareRegion(index,pages,active,graph,cues,{x,z})
     pages.clear()
     return {graph,index,active,files,...region}
