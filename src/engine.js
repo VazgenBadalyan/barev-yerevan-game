@@ -29,7 +29,8 @@ import './quickGeometry.js'
 import { pavingReliefGLSL } from './pavingRelief.js'
 import { StillPlaces } from './stillPlaces.js'
 import { OutOfSight, worthAsking } from './outOfSight.js'
-import { tidyUp } from './tidyUp.js'
+import { safari, tidyUp } from './tidyUp.js'
+import { drawSingly, drawTrial } from './drawTrial.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -75,6 +76,9 @@ if (phone) {
     return forget.call(chip, part)
   }
 }
+// Which half of the trial this iPhone is in, see drawTrial.js.
+export const half = phone && safari ? drawTrial() : null
+if (half === 'single') drawSingly(renderer.getContext())
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = !recovery

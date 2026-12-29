@@ -53,7 +53,7 @@ function askSafari() {
   tidied.held = Math.max(tidied.held, Math.round(performance.now() - start))
 }
 // Only Safari, and every browser on an iPhone is Safari inside. Others clear up in time.
-const safari = typeof GestureEvent !== 'undefined'
+export const safari = typeof GestureEvent !== 'undefined'
 export const tidyUp = safari ? tidying() : async () => {}
 // Only while the city opens. Asking every few seconds during the game was tried on real
 // iPhones, half with and half without: 11 of 22 phones gave up with it, 3 of 21 without.

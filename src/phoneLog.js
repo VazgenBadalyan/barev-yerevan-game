@@ -2,7 +2,7 @@
 // page, the next one tells what was going on, see watchOpening() in counting.js. Visits
 // that end well say the same, so the two can be compared. It says how far somebody
 // moved, never where they were.
-export function phoneLog({ renderer, going, arrivals, tidied }) {
+export function phoneLog({ renderer, going, arrivals, tidied, half }) {
   let moved = 0,
     before = null
   return () => {
@@ -22,6 +22,8 @@ export function phoneLog({ renderer, going, arrivals, tidied }) {
       tidied: tidied.asked,
       refused: tidied.refused,
       held: tidied.held,
+      // Which half of the trial, see drawTrial.js.
+      ...(half ? { half } : {}),
     }
   }
 }

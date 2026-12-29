@@ -12,7 +12,7 @@ import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
 import { herdArrives, herdStaysAway } from './animalHerd.js'
-import { load, sharpen, closeCars, animalBodies, shelf, flush, scene, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, scene, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
@@ -187,8 +187,8 @@ async function init() {
       document.querySelector('#loading').hidden = true
       phoneStart?.opened()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
-      if (phone) window.cityState = phoneLog({ renderer, going: first.going, arrivals, tidied })
-      startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
+      if (phone) window.cityState = phoneLog({ renderer, going: first.going, arrivals, tidied, half })
+      startCounting({ language: document.documentElement.lang || 'en', ...(half && { half }), ...(first.back && { again: first.back }) })
       window.cityOpened?.()
       shelf.open = true
       watchPicture(document.querySelector('#game'), {
