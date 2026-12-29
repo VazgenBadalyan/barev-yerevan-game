@@ -35,6 +35,13 @@ export function districtCourse(route = 'boundary') {
       { ...leg('Nikoghayos Tigranyan Street', [[-5548.4,615.6],[-5534.5,422.3]]), building: 1312655673 },
     ]
   }
+  if (route === 'nubarashen') {
+    const museum=[-4291,7883], village=[-1914,8104], church=[-3176,13707], school=[-3351,14081]
+    return [
+      leg('From Erebuni through Jrashen to central Nubarashen', [museum,village,church,school]),
+      leg('Back from School 175 via the Nubarashen highway', [school,[-2805,13083],museum]),
+    ]
+  }
   if (route === 'shengavit') {
     const station=[-6593,6353], mall=[-7310,6371], junction=[-8075,6611], south=[-7663,13255]
     return [

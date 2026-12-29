@@ -136,3 +136,15 @@ test('the Shengavit gate spans the service road without closing either mouth', (
   assert.ok(empty(site.origin, 0.2, level + 3.4))
   assert.ok(!empty(site.origin, 0.2, level + 4.2))
 })
+
+test('the four small Kentron buildings just above the source cutoff survive rounding', () => {
+  for (const id of [1193176081, 1195289048, 1195289060, 1511742774]) {
+    const matches = map.blocks.filter(b => b.id === id)
+    assert.equal(matches.length, 1, String(id))
+    const pts = matches[0].pts
+    const x = pts.reduce((v, p) => v + p.x, 0) / pts.length
+    const z = pts.reduce((v, p) => v + p.z, 0) / pts.length
+    assert.ok(map.solid(x, z, elevation(x, z) + 0.1), String(id))
+    assert.ok(pts.every(p => roadGap(p) > 0.29), String(id))
+  }
+})

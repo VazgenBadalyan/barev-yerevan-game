@@ -4,7 +4,7 @@ import {copyLandRows} from './landRows.js'
 // houses, blue works, garages and halls. 0 where nobody lives. Worked out from the
 // outlines of the houses once at the start. Near tiles, the far ground and the plans
 // for trees and plots all read it, so the land has the same use from any distance.
-export const landFrame = { x: -20004, z: -3890, width: 2052, height: 1638, spacing: 12 }
+export const landFrame = { x: -20004, z: -3890, width: 2052, height: 1782, spacing: 12 }
 
 const labour = new Set(['garage', 'garages', 'industrial', 'service', 'hangar', 'warehouse', 'substation', 'transportation', 'train_station', 'commercial'])
 const family = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'outbuilding'])

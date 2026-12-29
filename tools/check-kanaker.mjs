@@ -1,4 +1,4 @@
-// Run after npm run map:shengavit. Compare the source outlines, safe approaches
+// Run after npm run map:nubarashen. Compare the source outlines, safe approaches
 // and both driving and walking routes from the existing city and back.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -15,29 +15,37 @@ const labels = new Set(data.streetBook.map(r=>JSON.stringify(r)))
 assert.equal(labels.size,data.streetBook.length,'Duplicate bilingual street records')
 assert.deepEqual(data.streetBook.slice(0,base.streetBook.length),base.streetBook)
 const district = process.argv[2] ?? 'Kanaker-Zeytun'
-assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan','Ajapnyak','Malatia-Sebastia','Erebuni','Shengavit'].includes(district))
+assert.ok(['Kanaker-Zeytun','Davtashen','Nork-Marash','Nor Nork','Avan','Ajapnyak','Malatia-Sebastia','Erebuni','Shengavit','Nubarashen','all'].includes(district))
 const source = read('work/kentron/city/index.json')
 assert.equal(data.timestamp, source.timestamp)
 const eligible = new Set()
 const outlines = new Map()
 for (const line of readFileSync('work/kentron/city/buildings.jsonl','utf8').trimEnd().split('\n')) {
-  if(!line.includes(district)) continue
+  if(district !== 'all' && !line.includes(district)) continue
   const row=JSON.parse(line)
-  if(row.district!==district || row.excluded) continue
+  if(!row.district || (district!=='all' && row.district!==district) || row.excluded) continue
   eligible.add(row.id)
   const key=[row.kind,row.id,row.outer].join('/')
   assert(!outlines.has(key),'Duplicate outer ring '+key)
   outlines.set(key,row.id)
 }
-assert.equal(outlines.size,source.districts[district].eligible)
-assert.equal(eligible.size,source.districts[district].distinct)
-const parts = new Map()
-for (const b of data.blocks.concat(data.supplements)) parts.set(b[0],(parts.get(b[0])??0)+1)
+if (district === 'all') {
+  // Count multipart buildings only once when checking the network.
+  const districts = Object.values(source.districts)
+  assert.equal(districts.length, 12)
+  assert.equal(outlines.size, districts.reduce((n,d)=>n+d.eligible,0))
+} else {
+  assert.equal(outlines.size,source.districts[district].eligible)
+  assert.equal(eligible.size,source.districts[district].distinct)
+}
+// The original curb models are built directly in the network. Count
+// those here as well as ordinary buildings and supplementary outlines.
+const net=makeNetwork(data), addresses=new Map(), parts=new Map()
+for (const {id} of net.blocks) parts.set(id,(parts.get(id)??0)+1)
 for (const id of outlines.values()) {
   assert.ok(parts.get(id)>0,'Missing building or wing '+id)
   parts.set(id,parts.get(id)-1)
 }
-const net=makeNetwork(data), addresses=new Map()
 for(const b of net.blocks) {
   const key=plotId(b,east,south)
   assert(!addresses.has(key),'Duplicate '+key)
@@ -45,6 +53,11 @@ for(const b of net.blocks) {
 }
 const before=new Set(base.blocks.map(([id])=>id)), now=new Set(net.blocks.map(b=>b.id))
 for(const id of [...eligible,...before]) assert(now.has(id),'Missing building '+id)
+if (district === 'all') {
+  assert(graph.bytes <= 2 * 1024 * 1024)
+  console.log(JSON.stringify({districts:12,rings:outlines.size,ids:eligible.size,roadRows:data.roads.length,graph:graph.bytes}))
+  process.exit(0)
+}
 const old = [...eligible].filter(id=>before.has(id)).length
 const candidates=[...addresses].filter(([,b])=>eligible.has(b.id))
 const anchor=net.nearest(-6908,1058,true)
@@ -75,6 +88,12 @@ const landmarks = new Map(district==='Nor Nork' ? [
   [33771226,'Yerevan Mall'],[374522005,'Komitas Museum-Institute'],
   [140180197,'Hayreniq Mall'],[218017449,'Hovik Hayrapetyan Equestrian Centre'],
   [140213700,'CHESS ACADEMY OF ARMENIA'],[57880951,'Petak'],
+] : district==='Nubarashen' ? [
+  [256082771,'School N175'],[496927085,'Green Way'],
+  [496951735,'Մանկապարտեզ'],[496917944,'Թիվ 11 գիշերօթիկ դպրոց'],
+  // The only church footprint in the district has no name tag.
+  // Compare https://www.ghulyanarchitects.com/religious/church-of-the-holy-martyrs
+  [1171521467,'Holy Martyrs Church, Nubarashen'],
 ] : [])
 const stops=[]
 for (const [key,b] of candidates) {
@@ -147,6 +166,12 @@ if (district === 'Erebuni') {
 
 if (district === 'Shengavit') {
   for (const en of ['Arshakuniats Avenue','Bagratunyats Avenue','Shirak Street','Noragavit 1st Street'])
+    assert(used.has(en),'Missing street '+en)
+  assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
+}
+
+if (district === 'Nubarashen') {
+  for (const en of ['Nubarashen 11th Street','Nubarashen 15th Street','Nubarashen 6th Street'])
     assert(used.has(en),'Missing street '+en)
   assert.equal(landmarks.size,0,'Check access to '+[...landmarks.values()].join(', '))
 }

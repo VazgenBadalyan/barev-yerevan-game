@@ -28,7 +28,7 @@ export function storyClearance(x, z) {
 }
 export function onStreetMap(x, z) {
   return x < -1250 || (x <= 2304 && z >= -3456 && z <= 6336) ||
-    (x <= 4608 && z >= 3456 && z <= 13248)
+    (x <= 4608 && z >= 3456 && z <= 17280)
 }
 export function inCentre(x, z) {
   return onStreetMap(x, z) && (!inStorySet || storyClearance(x, z) > 0)
