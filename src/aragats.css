@@ -262,23 +262,85 @@
   color: white;
   text-decoration: underline;
 }
-/* It did not work out: only the way back is left, where you look. */
-.aragatsLoading.closed > .back {
-  position: static;
+/* It did not work out: try again, or go back, where you look. */
+.aragatsLoading > .again {
   grid-row: 7;
+  min-height: 44px;
   margin-top: 14px;
-  padding: 10px 18px;
+  padding: 10px 26px;
   border-radius: 12px;
   background: var(--gold);
   color: #101c2a;
   font-weight: 750;
-  text-decoration: none;
-  text-shadow: none;
+}
+.aragatsLoading:is(.closed, .snowed) > .back {
+  position: static;
+  grid-row: 8;
+  margin-top: 6px;
 }
 .aragatsLoading.closed > .progress {
   grid-row: 6;
 }
 .aragatsLoading.closed > :is(.bar, .middle) {
+  display: none;
+}
+/* In winter: the same view under snow. It melts over the page that comes next. */
+.aragatsLoading.snowed {
+  background: #8794a6;
+}
+.aragatsLoading.snowed.gone {
+  z-index: 5;
+}
+.aragatsLoading.snowed.gone > :is(.middle, .again, .back) {
+  visibility: hidden;
+}
+.aragatsLoading.snowed::before {
+  background: linear-gradient(#17263ad9, #17263a9c 26%, #17263a47 46%, #17263a70 60%, #142133cc 78%, #142133f0);
+}
+/* Wind from the right. */
+.aragatsLoading > .snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.aragatsLoading > .snow i {
+  position: absolute;
+  top: -8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  animation: aragatsFlake linear infinite;
+}
+@keyframes aragatsFlake {
+  to { transform: translate3d(-32vh, calc(100vh + 16px), 0) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aragatsLoading > .snow i {
+    animation-play-state: paused;
+  }
+}
+.aragatsLoading .why {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 6px;
+  text-shadow: 0 2px 12px #0d1a28e6, 0 1px 3px #0d1a28b0;
+  text-wrap: balance;
+}
+.aragatsLoading .why b {
+  font-size: clamp(30px, 3.4vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.aragatsLoading .why small {
+  color: #fffaf0;
+  letter-spacing: 0;
+  font-size: clamp(16px, 1.5vw, 19px);
+  font-weight: 550;
+  line-height: 1.4;
+}
+.aragatsLoading.snowed > :is(.bar, .progress) {
   display: none;
 }
 /* By taxi: the climb drawn to scale. */
@@ -369,6 +431,12 @@
   }
   .aragatsLoading .lines small {
     font-size: 14px;
+  }
+  .aragatsLoading .why b {
+    font-size: 24px;
+  }
+  .aragatsLoading > .again {
+    margin-top: 6px;
   }
   .aragatsLoading .road {
     display: grid;

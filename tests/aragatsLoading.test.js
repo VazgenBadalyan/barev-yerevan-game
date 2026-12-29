@@ -14,12 +14,15 @@ function part(html = '') {
     classList: { add: (q) => names.add(q), toggle: (q, on) => (on ? names.add(q) : names.delete(q)) },
     setAttribute() {},
     set innerHTML(to) { this.html = to },
+    get innerHTML() { return this.html },
     querySelector(what) {
       const tag = what.split(' ')[0]
       const there = tag[0] === '.' ? new RegExp(`class="${tag.slice(1)}"`).test(this.html) : this.html.includes('<' + tag)
       return there ? (parts[what] ??= part()) : null
     },
     remove() { this.removed = true },
+    added: [],
+    append(...parts) { this.added.push(...parts) },
   }
 }
 const { aragatsLoading, lines } = await alone('aragatsLoading.js', { season: { winter: { value: 1 } } })
@@ -29,6 +32,7 @@ function open(size = [1280, 800]) {
   ;[globalThis.innerWidth, globalThis.innerHeight] = size
   globalThis.document = { createElement: () => part(), body: { append: (page) => pages.push(page) } }
   const left = [], loading = aragatsLoading({ leave: () => left.push('left'), dice: () => 0.5 })
+  globalThis.Image = class {}
   return { pages, left, loading, get page() { return pages.at(-1) } }
 }
 
@@ -63,7 +67,7 @@ test('The bar only goes forward, and the page makes room when the mountain is th
   q.loading.hide()
   assert.ok(q.page.names.has('gone') && !q.loading.up)
   q.loading.at(1)
-  q.loading.failed()
+  q.loading.failed('The connection dropped.', () => {})
   assert.equal(said(), 'Clearing the snow · 100%', 'nothing is written on a page that is going')
 })
 test('By taxi the road takes the place of the lines, up there the page says little, and Yerevan has its own', () => {
@@ -81,13 +85,35 @@ test('By taxi the road takes the place of the lines, up there the page says litt
   assert.doesNotMatch(q.page.html, /class="lines"|class="back"/)
   assert.equal(q.page.querySelector('img').src, './views/opening-wide-winter.webp')
 })
-test('A closed road leaves only the way back', () => {
-  const q = open()
+test('A mountain that did not open says why and offers to try again or go back', () => {
+  const q = open(), tried = []
   q.loading.show()
-  q.loading.failed()
+  q.loading.failed('The connection dropped.', () => tried.push('again'))
   assert.ok(q.page.names.has('closed'))
-  assert.equal(q.page.querySelector('.progress').textContent, 'The road is closed.')
-  assert.ok(q.page.querySelector('.back'))
+  assert.equal(q.page.querySelector('.progress').textContent, 'The connection dropped.')
+  const [button] = q.page.added
+  assert.equal(button.textContent, 'Try again')
+  button.onclick()
+  q.page.querySelector('.back').onclick()
+  assert.deepEqual([tried, q.left], [['again'], ['left']])
+})
+test('In winter the road is closed until you make it summer', () => {
+  const q = open(), gone = []
+  q.loading.snowed(() => gone.push('summer'))
+  assert.ok(q.page.names.has('snowed'))
+  assert.match(q.page.querySelector('.middle').innerHTML, /The road is closed\..*In winter it lies under snow\./)
+  assert.equal(q.page.querySelector('.back').textContent, 'Stay in Yerevan')
+  assert.equal(q.page.querySelector('img').src, './textures/aragats-wide-winter.webp')
+  const [snow] = q.page.added
+  assert.equal(snow.className, 'snow')
+  // Small ones only: a layer larger than the screen costs a phone about 50 MB.
+  const sizes = [...snow.innerHTML.matchAll(/width:([\d.]+)px/g)].map(([, px]) => +px)
+  assert.ok(sizes.length > 30 && Math.max(...sizes) < 8)
+  const button = q.page.added.at(-1)
+  assert.equal(button.textContent, 'Switch to summer and travel to Aragats')
+  button.onclick()
+  q.page.querySelector('.back').onclick()
+  assert.deepEqual([gone, q.left], [['summer'], ['left']])
 })
 test('The lines stay as long as those of the city, move without the page and are there in every language', () => {
   const css = readFileSync('src/aragats.css', 'utf8')
@@ -97,12 +123,12 @@ test('The lines stay as long as those of the city, move without the page and are
   assert.deepEqual([...new Set(moves)].sort(), ['animation-timing-function', 'opacity', 'transform'])
   for (const lang of ['hy', 'ru']) {
     const words = Object.assign({}, ...JSON.parse(readFileSync(`public/words/${lang}.json`, 'utf8')).parts.map((q) => q.lines)), say = translator(words)
-    for (const line of [...lines.flat(), 'Aragats!', 'Clearing the snow · 45%', 'The road is closed.', 'Back to Yerevan']) assert.ok(say(line) && say(line) !== line, lang + ' ' + line)
+    for (const line of [...lines.flat(), 'Aragats!', 'Clearing the snow · 45%', 'The road is closed.', 'In winter it lies under snow.', 'Switch to summer and travel to Aragats', 'Stay in Yerevan', 'The connection dropped.', 'Mount Aragats didn’t open.', 'Try again', 'Back to Yerevan']) assert.ok(say(line) && say(line) !== line, lang + ' ' + line)
     assert.match(say(lines[0][1]), /^3879 /, 'an English comma reads as a decimal point')
   }
 })
 test('The pictures are light, and a released site and the offline copy bring them', async () => {
-  for (const [name, ...size] of [['wide', 1920, 1080], ['tall', 900, 1200]]) {
+  for (const [name, ...size] of [['wide', 1920, 1080], ['tall', 900, 1200], ['wide-winter', 1920, 1080], ['tall-winter', 900, 1200]]) {
     const path = `public/textures/aragats-${name}.webp`
     assert.ok(existsSync(path) && statSync(path).size < 160000, path)
     const { width, height } = await sharp(path).metadata()
