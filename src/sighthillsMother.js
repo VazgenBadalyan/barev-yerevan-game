@@ -5,7 +5,7 @@ import { evening } from './squareShow.js'
 import { winter } from './season.js'
 import { flank, landing, motherStone, plinth, stairs } from './sighthillsMotherPlan.js'
 import { mother, square } from './sighthillsMotherSquare.js'
-import { motherArmenia } from './sighthillsStatue.js'
+import { motherArmenia, refineStatue } from './sighthillsStatue.js'
 import { stoneMesh } from './sighthillsStone.js'
 import { joined, painted } from './sighthillsParts.js'
 import { fire } from './tsitsernakaberd.js'
@@ -17,9 +17,8 @@ const bare = new T.Color(0x3d3a31),
   green = new T.Color(0x656755),
   pale = new T.Color(0x8d9074),
   tone = new T.Color()
-function copperMesh(fine) {
-  const { pos, normal, open, index } = motherArmenia(fine),
-    col = new Float32Array(pos.length)
+function copperMesh({ pos, normal, open, index }) {
+  const col = new Float32Array(pos.length)
   for (let i = 0; i < pos.length; i += 3) {
     const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]],
       o = open[i / 3],
@@ -90,8 +89,8 @@ function withShade(fine, coarse) {
 function statue() {
   const o = new T.LOD(),
     m = copper(),
-    coarse = copperMesh(0)
-  for (const [fine, from] of [[copperMesh(1), 0], [copperMesh(0.5), 72], [null, 230]]) {
+    coarse = copperMesh(motherArmenia(0))
+  function add(fine, from) {
     const g = fine ? withShade(fine, coarse) : coarse,
       figure = new T.Mesh(g, m)
     if (fine) {
@@ -102,9 +101,11 @@ function statue() {
     figure.castShadow = figure.receiveShadow = true
     o.addLevel(figure, from)
   }
+  add(null, 230)
   o.position.y = plinth
   o.name = 'Mother Armenia'
   scene.add(o)
+  return refineStatue((detail, surface) => add(copperMesh(surface), detail === 1 ? 0 : 72))
 }
 
 const at = (parts, geometry, tint, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -252,7 +253,7 @@ export function motherSquare() {
   stoneMesh(motherStone(), 'Pedestal of Mother Armenia')
   const floor = stoneMesh(square.stone(), 'Square of Mother Armenia', false)
   floor.userData.range = 420
-  statue()
+  const refine = statue()
   exhibits()
   lamps()
   planting()
@@ -261,4 +262,5 @@ export function motherSquare() {
   // The steps are too high for the walker of this game: they stop him softly.
   solid(0, (stairs.front + 12) / 2, 2 * stairs.half, stairs.front - 12, 0, landing)
   for (const s of [-1, 1]) solid((s * (flank.from + flank.to)) / 2, (flank.front + flank.back) / 2, flank.to - flank.from, flank.front - flank.back, 0, flank.top)
+  return refine
 }

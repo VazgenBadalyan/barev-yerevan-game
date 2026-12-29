@@ -221,10 +221,11 @@ export async function places(pace) {
   const updateHillside = hillside(build)
   const courtyard = build(lane18, 'Իսահակյան 18 · բակ', backOfEighteen)
   await pace(0.98)
+  let refineMother
   const sights = [
     build(lavash, 'Լավաշ · 21 Tumanyan', terrace),
     build(frame(east + 187, south - 1210, 2.2), 'Հաղթանակի զբոսայգի', arch),
-    build(mother, 'Մայր Հայաստան', motherSquare),
+    build(mother, 'Մայր Հայաստան', () => { refineMother = motherSquare() }),
     build(frame(east + 342, south - 1320, 0.817), 'Radisson Blu', hotel),
     build(bridgeSite, 'Լամբադա', bridge),
   ]
@@ -262,8 +263,11 @@ export async function places(pace) {
     // Mother Armenia is seen from afar, but not on a phone: it would build the whole
     // hill at the start and never draw it.
     const hill = phone ? Math.min(2300, view.reach + 110) : 2300
-    for (const [i, o] of sights.entries())
-      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, hill, 490, 650][i]
+    for (const [i, o] of sights.entries()) {
+      const distance = Math.hypot(p.x - o.position.x, p.z - o.position.z)
+      o.visible = distance < [195, 500, hill, 490, 650][i]
+      if (i === 2) refineMother?.(distance)
+    }
   }
 }
 

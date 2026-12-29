@@ -55,7 +55,18 @@ export const trunk = (rows) => (x, y, z) => {
 }
 
 // One corner per cell that the surface runs through (surface nets).
-export function net(f, [x0, y0, z0], [x1, y1, z1], step) {
+// The visitor can arrive directly. On a drive, yield between slices so
+// sampling and lighting a detailed figure can share the frame budget.
+export function finish(work) {
+  let part
+  do part = work.next()
+  while (!part.done)
+  return part.value
+}
+export function net(...args) {
+  return finish(netSteps(...args))
+}
+export function* netSteps(f, [x0, y0, z0], [x1, y1, z1], step) {
   const nx = Math.ceil((x1 - x0) / step) + 1,
     ny = Math.ceil((y1 - y0) / step) + 1,
     nz = Math.ceil((z1 - z0) / step) + 1,
@@ -67,6 +78,7 @@ export function net(f, [x0, y0, z0], [x1, y1, z1], step) {
   for (let k = 0; k < nz; k += n)
     for (let j = 0; j < ny; j += n)
       for (let i = 0; i < nx; i += n) {
+        if (!i) yield
         const h = ((n - 1) * step) / 2
         const d = f(x0 + i * step + h, y0 + j * step + h, z0 + k * step + h)
         const near = abs(d) < reach
@@ -81,6 +93,7 @@ export function net(f, [x0, y0, z0], [x1, y1, z1], step) {
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
+        if (!i && !j) yield
         let sx = 0, sy = 0, sz = 0, m = 0
         const cut = (a, b, da, db) => {
           const p = v[at(i + a[0], j + a[1], k + a[2])],
@@ -108,6 +121,7 @@ export function net(f, [x0, y0, z0], [x1, y1, z1], step) {
   for (let k = 1; k < nz - 1; k++)
     for (let j = 1; j < ny - 1; j++)
       for (let i = 1; i < nx - 1; i++) {
+        if (i === 1 && j === 1) yield
         const p = v[at(i, j, k)] < 0
         if (p !== v[at(i + 1, j, k)] < 0) quad(cell[at(i, j - 1, k - 1)], cell[at(i, j, k - 1)], cell[at(i, j, k)], cell[at(i, j - 1, k)], !p)
         if (p !== v[at(i, j + 1, k)] < 0) quad(cell[at(i - 1, j, k - 1)], cell[at(i - 1, j, k)], cell[at(i, j, k)], cell[at(i, j, k - 1)], !p)
@@ -121,11 +135,15 @@ for (let a = 0; a < 8; a++)
     if (!(a & bit)) edges.push([a, a | bit].map((c) => [c & 1, (c >> 1) & 1, c >> 2]))
 
 // Normals from the shape itself, and how open the sky is above each corner.
-export function shade(f, pos, reach = 0.55) {
+export function shade(...args) {
+  return finish(shadeSteps(...args))
+}
+export function* shadeSteps(f, pos, reach = 0.55) {
   const normal = [],
     open = [],
     e = 0.03
   for (let i = 0; i < pos.length; i += 3) {
+    if (i % 192 === 0) yield
     const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]]
     let a = f(x + e, y, z) - f(x - e, y, z),
       b = f(x, y + e, z) - f(x, y - e, z),
