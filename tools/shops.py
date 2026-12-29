@@ -4,7 +4,7 @@ from shapely import Polygon, LineString, Point, STRtree
 from shapely.geometry.polygon import orient
 import osmium
 
-def outlets(source, structures, roads):
+def outlets(source, structures, roads, within=None):
     def points(c):
         return [(x/10,z/10) for x,z in zip(c[::2],c[1::2])]
     buildings=[Polygon(points(c)) for _,_,c in structures]
@@ -19,7 +19,7 @@ def outlets(source, structures, roads):
     entries=[]
     nodes=osmium.FileProcessor(source,osmium.osm.NODE).with_filter(osmium.filter.KeyFilter('shop','amenity'))
     for node in nodes:
-        if not node.location.valid() or not(44.46<node.lon<44.59 and 40.15<node.lat<40.255): continue
+        if not node.location.valid() or not (within(node) if within else 44.46<node.lon<44.59 and 40.15<node.lat<40.255): continue
         t=node.tags
         kind=foods.get(t.get('amenity'),retail.get(t.get('shop')))
         if not kind or t.get('level','0') not in ('0','0;1'): continue

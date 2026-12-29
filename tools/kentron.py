@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak}] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak,Malatia-Sebastia}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
@@ -19,7 +19,7 @@ work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak')
+districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia')
 mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
@@ -119,6 +119,15 @@ if args.district:
     # Build a cumulative district release. Each boundary must connect to
     # the playable city, even if the new districts do not touch each other.
     rings=[translate(sh.geometry.shape(extent['outlines'][d]),6000,-3000) for d in selected]
+    if 'Malatia-Sebastia' in selected:
+        # The airport is an exclave. Include the real road to the
+        # terminal, without changing either administrative boundary.
+        # This is only the extraction mask. Junctions, one-ways and
+        # the terminal loop all come from the original OSM lines.
+        approach=sh.LineString([(-12620,5920),(-13012,5990),(-13295,5878),
+            (-13550,5734),(-14425,5250),(-15508,5374),(-15502,5510),
+            (-15680,6130),(-15726,6450)]).buffer(145)
+        rings.append(translate(approach,6000,-3000))
     addition=sh.union_all(rings)
     # Simplification depends on the starting corner. Simplifying the entire
     # city after adding Nor Nork moved a Sevan Street junction 7 km away.
@@ -218,6 +227,10 @@ def road_rules(tags,one):
 # A round road cap there would instead cut a recess through each door.
 # Keep the shared ends of the through passage open to cars.
 workshops = {513242994,373720029,376692934,373720027,1190782302}
+if 'Malatia-Sebastia' in selected:
+    # Service drives 1167789197 and 1167789198 end at the two doors of
+    # the same garage. They are both shorter than a turning car.
+    workshops.add(15795410)
 bays = sh.STRtree([sh.Polygon(c).boundary for oid,_,c in buildings
                    if 'Ajapnyak' in selected and oid in workshops])
 connections = Counter(tuple(p) for t,c in roads if t.get('highway') in widths for p in c)
@@ -287,6 +300,16 @@ for way in ways:
         if j==len(coords)-1 or used[tuple(coords[j])]>1:
             out.extend(points(sh.LineString(coords[last:j+1]).simplify(.22))[1:])
             last=j
+    # The original map ends on Admiral Isakov at the approach to
+    # Amerikyan. Preserve its last straight segment and sign bearing.
+    # Simplifying the longer extract instead kept a bend 58 m out.
+    if 'Malatia-Sebastia' in selected and out[-2:]==[[-2751.7,2075.5],[-2693.3,2039.2]]:
+        if used[tuple(out[-2])]!=1:
+            raise ValueError('Isakov approach now contains a junction')
+        old=sh.LineString(out)
+        out[-2]=[-2765.6,2084.4]
+        if old.hausdorff_distance(sh.LineString(out))>.35:
+            raise ValueError('Check the kerb at Admiral Isakov and Amerikyan')
     way[3]=out
     nx.add_path(graph,[tuple(c) for c in out])
 component=max(nx.connected_components(graph),key=len)
@@ -404,12 +427,16 @@ data=dict(credit='© OpenStreetMap contributors, ODbL 1.0, https://www.openstree
 data['markings']=markings
 data['roadClass']=''.join(classes)
 from shops import outlets
-data['shops']=outlets(source,structures,roads_out)
+# Use the full inventory for outer districts. Spatial matching still
+# limits the result to the selected streets and their actual buildings.
+# Preserve the old input bounds when reproducing an earlier checkpoint.
+detail_window = inside_window if 'Malatia-Sebastia' in selected else None
+data['shops']=outlets(source,structures,roads_out,detail_window)
 print('street businesses',len(data['shops']))
 from addresses import enrich
-enrich(data,buildings,source,arabkir.union(addition) if args.district else arabkir)
+enrich(data,buildings,source,arabkir.union(addition) if args.district else arabkir,detail_window)
 from streetscape import streetscape
-data['fixtures']=streetscape(source,data)
+data['fixtures']=streetscape(source,data,detail_window)
 from parks import named_parks
 data['gardens']=named_parks(source,data)
 # Rebuilding the pilot with neighbourhood estimates changes thousands of

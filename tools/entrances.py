@@ -47,6 +47,9 @@ if 'Ajapnyak' in selected:
         (373720029, 3.3, [11056391171,11056418609]),
     ]:
         recut.update({node:(oid,limit) for node in ids})
+if 'Malatia-Sebastia' in selected:
+    # The entrance to Sebastia 14 follows its wall past the new service lane.
+    recut[13355543375] = (189835263,1.05)
 nodes = (osmium.FileProcessor(source/'armenia.osm.pbf')
          .with_filter(osmium.filter.EntityFilter(osmium.osm.NODE))
          .with_filter(osmium.filter.KeyFilter('entrance')))

@@ -6,7 +6,7 @@ import math
 import osmium
 import shapely as sh
 
-def streetscape(source, data):
+def streetscape(source, data, within=None):
     features = []
     def expand(c):
         return [(x/10, z/10) for x,z in zip(c[::2],c[1::2])]
@@ -16,7 +16,7 @@ def streetscape(source, data):
         osmium.filter.EntityFilter(osmium.osm.NODE)
     ).with_filter(osmium.filter.KeyFilter('natural','highway','amenity'))
     for n in nodes:
-        if not (44.46<n.lon<44.59 and 40.15<n.lat<40.255):
+        if not (within(n) if within else 44.46<n.lon<44.59 and 40.15<n.lat<40.255):
             continue
         tags=n.tags
         kind=tags.get('natural') or tags.get('highway') or tags.get('amenity')
