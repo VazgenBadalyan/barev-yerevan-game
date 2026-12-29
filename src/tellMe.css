@@ -1,0 +1,126 @@
+#sayBubble .tell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  /* The line stays as wide as the words above it. */
+  max-width: 300px;
+  margin-top: 12px;
+}
+#sayBubble .tell:empty,
+#sayBubble.far .tell,
+#sayBubble.typing .thread ~ .tell:not([data-step='email']) {
+  display: none;
+}
+/* One field at a time, or a phone keyboard covers the one you type in. */
+#sayBubble.typing:has(.tell :focus) .thread,
+#sayBubble.typing:has(.thread :focus) .tell {
+  display: none;
+}
+#sayBubble .tell :is(p, b, small) {
+  flex: 1 0 100%;
+  margin: 0;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-transform: none;
+}
+#sayBubble .tell b {
+  font-size: 15px;
+  font-weight: 750;
+}
+#sayBubble .tell small {
+  color: #5f4b11;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+#sayBubble .tell p.on {
+  flex: 1 1 0;
+  min-width: 170px;
+}
+#sayBubble .tell p.state:empty {
+  display: none;
+}
+#sayBubble .tell .way {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 0 13px;
+  border: 1.5px solid #17202b26;
+  border-radius: 21px;
+  color: var(--ink);
+  background: #fff;
+  font: 700 13.5px/1.2 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+#sayBubble .tell .way svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+#sayBubble .tell .plain {
+  padding: 8px 2px;
+  border: 0;
+  color: #5f4b11;
+  background: none;
+  font: 650 13.5px/1.3 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#sayBubble .tell form {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 6px;
+  width: min(300px, calc(100vw - 60px));
+  box-sizing: border-box;
+  padding: 0 5px 0 15px;
+  border-radius: 21px;
+  background: #17202b12;
+}
+#sayBubble .tell form:focus-within {
+  box-shadow: inset 0 0 0 2px #7443d6;
+}
+/* Below 16px iOS zooms the page when a field gets focus. */
+#sayBubble .tell input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  font: 600 16px/1.3 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+}
+#sayBubble .tell .send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #7443d6;
+  opacity: 0.4;
+  cursor: pointer;
+}
+#sayBubble .tell .ready .send {
+  opacity: 1;
+}
+#sayBubble .tell .send svg {
+  width: 18px;
+  height: 18px;
+}
+#sayBubble .tell.busy {
+  opacity: 0.6;
+}
+#sayBubble .tell :is(.way, .plain, .send):is(:hover, :focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}

@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { readDrafts } from '../tools/first-wishes.mjs'
 import { pretendAsk, pretendDoor, pretendKeys } from './pretend.mjs'
+import { pretendPost, pretendToken } from './pretendPost.mjs'
 import { wishServer } from './wishes.js'
 
 export async function sqlite(file) {
@@ -29,7 +30,10 @@ export async function openLocal(dir = '.wishes') {
   if (!existsSync(file))
     writeFileSync(file, JSON.stringify({ key: randomBytes(18).toString('base64url'), salt: randomBytes(18).toString('base64url') }), { mode: 0o600 })
   const { key, salt } = JSON.parse(readFileSync(file, 'utf8'))
-  return { key, handle: pretendDoor(wishServer({ db: await sqlite(join(dir, 'wishes.db')), key, salt, first, signIn: pretendKeys, ask: pretendAsk })) }
+  const db = await sqlite(join(dir, 'wishes.db')),
+    post = pretendPost({ key, db }),
+    ask = (url, options) => (url.startsWith('https://api.telegram.org/') ? post.bot(url, options) : pretendAsk(url, options))
+  return { key, handle: post.door(pretendDoor(wishServer({ db, key, salt, first, signIn: pretendKeys, telegram: pretendToken, mail: post.mail, ask }))) }
 }
 // While somebody works on the first wishes, the game on this computer shows all
 // of them, except the refused ones. The published game has only those with a yes.
@@ -73,7 +77,7 @@ export function localWishes(dir) {
     server.httpServer?.once('listening', () =>
       open().then(({ key }) => {
         const { port } = server.httpServer.address()
-        console.log(`  Approve messages: http://localhost:${port}/wishes/approve#${key}`)
+        console.log(`  Approve messages: http://localhost:${port}/wishes/approve#${key}\n  Pretend Telegram and email: http://localhost:${port}/wishes/pretend`)
       }),
     )
   }

@@ -4,6 +4,7 @@
 import { insideApp } from '../src/signWays.js'
 import { onAragats } from '../src/aragatsSpot.js'
 import { commentId, packSpot, readSpot, tidy, tidyComment, tidyWish, wishId, wishLink } from '../src/wishLink.js'
+import { answerNotes, isEmail, noteTables } from './answerNotes.js'
 import { approvePage } from './approvePage.js'
 import { code, digest } from './codes.js'
 import { cleanJpeg, fromText, toText } from './jpeg.js'
@@ -105,7 +106,8 @@ export function pick(rows, now) {
 // counts: { host, key } of the visit counts, or nothing. ask: how to reach other servers.
 // signIn: { google: { id, secret }, telegram: { id, secret } }, or nothing.
 // privacy: the address of a page that says what is kept, or nothing.
-export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => null, telegram, counts, signIn, privacy, ask }) {
+// mail: how to send one email (see answerNotes.js), or nothing.
+export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () => null, telegram, counts, signIn, privacy, mail, ask }) {
   if (!key || key.length < 16) throw new Error('The approval key needs at least 16 characters')
   const mutes = muteBook({ db, salt, now })
   const desk = signDesk({ keys: signIn, salt, now, ask })
@@ -118,7 +120,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       // Only what is not there yet. A free host allows 50 questions to the database in one
       // request, and creating every table again would use a third of them.
       const there = new Set((await db.all("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')")).map((q) => q.name))
-      for (const sql of [...tables, ...muteTables, ...(telegram ? telegramTables : []), ...(catchUp ? [countedTable] : [])])
+      for (const sql of [...tables, ...muteTables, ...(telegram ? telegramTables : []), ...(notes ? noteTables : []), ...(catchUp ? [countedTable] : [])])
         if (!there.has(/IF NOT EXISTS (\w+)/.exec(sql)[1])) await db.run(sql)
     })().catch((error) => {
       ready = null
@@ -180,6 +182,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     await db.run('DELETE FROM signed WHERE comment NOT IN (SELECT id FROM wishes UNION ALL SELECT id FROM comments)')
     await db.run('DELETE FROM signups WHERE made < ?', now() - 2 * day)
     await mutes.forget()
+    if (notes) await notes.forget()
     if (catchUp) await db.run('DELETE FROM counted WHERE id NOT IN (SELECT id FROM wishes UNION ALL SELECT id FROM comments)')
   }
   const tooMany = 'Too many messages are waiting to be read. Try again tomorrow.'
@@ -383,6 +386,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       ...[id, wish, q.words, q.name, state, now(), decided, await digest(lock), who],
     )
     await sign(id, by, 'comments')
+    if (notes) await notes.own(id)
     return json({ id, lock }, 201)
   }
   // An email for news about the city. It goes to the chat of the person who decides, and
@@ -392,7 +396,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       email = tidy(sent.email, 250)
     // People never see this field, and no browser knows its name. Only a script fills it in.
     if (sent.blank) return json({ sent: true })
-    if (!/^[^\s@<>()[\]\\,;:"]{1,64}@([^\s@<>()[\]\\,;:"./]+\.)+[^\s@<>()[\]\\,;:"./]{2,}$/.test(email)) return sorry(400, 'This email does not look right.')
+    if (!isEmail(email)) return sorry(400, 'This email does not look right.')
     await db.run('DELETE FROM signups WHERE made < ?', now() - 2 * day)
     const mark = (await digest([salt, 'email', email.toLowerCase()].join(' '))).slice(0, 24)
     // Reserve the digest across Workers before notifying the chat. A crashed sender's
@@ -419,6 +423,30 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     }
     return later()
   }
+  // The first email about answers counts with those for updates. An address gets only a few.
+  async function spend(who, mark, most) {
+    await db.run('DELETE FROM signups WHERE made < ?', now() - 2 * day)
+    if ((await count('signups WHERE who = ?', who)) >= limits.emailsPerPerson) return { status: 429, error: 'That’s enough emails for one day. Come back tomorrow.' }
+    if ((await count('signups WHERE made > ?', now() - day)) >= limits.emails) return { status: 503, error: 'This does not work right now. Try again later.' }
+    for (let n = 0; n < most; n++) {
+      const code = n + ' ' + mark
+      // An email that did not go out does not count.
+      if (await db.run('INSERT OR IGNORE INTO signups (code, who, made) VALUES (?, ?, ?)', code, who, now())) return { back: () => db.run('DELETE FROM signups WHERE code = ?', code) }
+    }
+    return { status: 429, error: 'We already wrote to this email. Look in your spam folder too.' }
+  }
+  // Only the browser that wrote a message can ask to hear about its answers.
+  async function listen(id, request, ip, home) {
+    const lock = await digest(request.headers.get('x-wish-lock') || '')
+    if (!(await count('wishes WHERE id = ? AND lock = ?', id, lock))) return sorry(404, 'This message is not in the city.')
+    if (request.method === 'GET') return json(await notes.state(id))
+    if (request.method === 'DELETE') return json({ stopped: !!(await notes.stop(id)) })
+    if (request.method !== 'POST') return sorry(404, 'Nothing here')
+    const sent = Object(await body(request, 2000)),
+      { browser } = await mutes.writer('', sent.me)
+    const { status, error, ...done } = await notes.ask(id, sent, { browser, who: await daily(ip), home })
+    return error ? sorry(status, error) : json(done, 201)
+  }
   async function remove(id, request) {
     const lock = await digest(request.headers.get('x-wish-lock') || '')
     if (commentId(id)) {
@@ -430,6 +458,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     if (!(await db.run('DELETE FROM wishes WHERE id = ? AND lock = ?', id, lock))) return sorry(404, 'This message is not in the city.')
     await db.run('DELETE FROM hearts WHERE wish IN (SELECT id FROM comments WHERE wish = ?)', id)
     await db.run('DELETE FROM signed WHERE comment = ? OR comment IN (SELECT id FROM comments WHERE wish = ?)', id, id)
+    if (notes) await notes.stop(id)
     for (const table of ['reports', 'comments', 'hearts', 'photos']) await db.run(`DELETE FROM ${table} WHERE wish = ?`, id)
     pins = greetings = null
     return json({ removed: true })
@@ -484,6 +513,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     if (!(await db.run(`UPDATE ${table} SET state = ?, decided = ? WHERE id = ?`, state, now(), id))) return false
     if (state !== 'waiting') await db.run('DELETE FROM reports WHERE wish = ?', id)
     pins = greetings = null
+    if (notes && state === 'shown' && commentId(id)) await notes.answered(id)
     return true
   }
   const gone = 'Its writer removed this message.'
@@ -512,7 +542,8 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     const [{ data }] = await db.all('SELECT COALESCE((SELECT data FROM photos WHERE wish = ?), (SELECT face FROM signed WHERE comment = ?)) AS data', id, id)
     return fromText(data)
   }
-  const bot = telegram ? telegramBot({ token: telegram, db, salt, now, cards, settle, mute, unmute: mutes.lift, picture, ask }) : null
+  const bot = telegram ? telegramBot({ token: telegram, db, salt, now, cards, settle, mute, unmute: mutes.lift, picture, heard: (...q) => notes.heard(...q), ask }) : null
+  const notes = telegram || mail ? answerNotes({ db, salt, now, mail, bot: () => bot, spend }) : null
   async function chat(request, home) {
     if (!bot) return sorry(404, 'This site has no Telegram bot yet.')
     const { on } = Object(await body(request))
@@ -526,6 +557,9 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     }
   }
 
+  // The address itself is never stored, only codes. This one changes every day.
+  const daily = async (ip) => (await digest([salt, Math.floor(now() / day), connection(ip)].join(' '))).slice(0, 24)
+
   async function answer(request, path, ip, later) {
     const [first = '', second = '', extra] = path.split('/'),
       method = request.method,
@@ -533,6 +567,11 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     // Telegram hears about it after the visitor has the answer, so nobody waits for it.
     const then = (response, work) => {
       if (bot && response.ok) later(work().catch((error) => console.error('Telegram', error.message)))
+      return response
+    }
+    // So does a writer whose message was answered.
+    const noted = (response) => {
+      if (notes && response.ok) later(notes.send().catch((error) => console.error('Notes', error.message)))
       return response
     }
     // So do the counts, which no browser can block from here.
@@ -564,13 +603,12 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
         const decided = await decide(second, request)
         // A mute can refuse several at once, and every note in the chat says so.
         const { refused = [] } = decided.ok ? await decided.clone().json() : {}
-        return then(decided, () => bot.redrawAll([second, ...refused], home))
+        return noted(then(decided, () => bot.redrawAll([second, ...refused], home)))
       }
       return sorry(404, 'Nothing here')
     }
-    if (bot && first === 'telegram' && !second && method === 'POST') return (await bot.hear(request, home)) ? json({}) : sorry(401, 'Nothing here')
-    // The address itself is never stored, only codes. This one changes every day.
-    const who = async () => (await digest([salt, Math.floor(now() / day), connection(ip)].join(' '))).slice(0, 24)
+    if (bot && first === 'telegram' && !second && method === 'POST') return (await bot.hear(request, home)) ? noted(json({})) : sorry(401, 'Nothing here')
+    const who = () => daily(ip)
     if (!first && method === 'GET') return list()
     if (!first && method === 'POST') return then(counted(await add(request, await who(), ip)), () => bot.tell())
     if (wishId(first) && !second && method === 'GET') return read(first)
@@ -587,6 +625,8 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     if (commentId(first) && second === 'photo' && method === 'GET') return face(first)
     if (bot && first === 'updates' && !second && method === 'POST') return updates(request, await who())
     if ((wishId(first) || commentId(first)) && second === 'heart' && method === 'POST') return heart(first, request, await who())
+    if (notes && wishId(first) && second === 'tell') return listen(first, request, ip, home)
+    if (notes && first === 'tell' && second && /^(GET|HEAD|POST)$/.test(method)) return notes.page(second, request, code(24))
     if (wishId(first) && second === 'same' && method === 'POST') return sameWords(first, request)
     if (wishId(first) && second === 'comments' && method === 'GET') return comments(first)
     if (wishId(first) && second === 'comments' && method === 'POST') return then(counted(await comment(first, request, await who(), ip)), () => bot.tell())
@@ -613,9 +653,11 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     return response
   }
   handle.retryRemovals = async () => {
-    if (!bot) return
+    if (!bot && !notes) return
     await setup()
-    await bot.remove()
+    // One that fails must not hold up the other.
+    const done = await Promise.allSettled([bot?.remove(), notes?.send()])
+    for (const { reason } of done) if (reason) throw reason
   }
   return handle
 }

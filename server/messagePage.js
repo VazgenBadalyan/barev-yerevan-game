@@ -125,7 +125,7 @@ export function language(header) {
   }
   return 'en'
 }
-const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const first = (name) => escape(Array.from(name.trim())[0] || '☺')
 
 const style = `@font-face{font-family:Inter;src:url(/inter.woff2);font-weight:100 900;font-display:swap}

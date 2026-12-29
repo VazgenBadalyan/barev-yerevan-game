@@ -195,6 +195,11 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
         body: JSON.stringify({ ...words, ...(me ? { me } : {}), ...card }),
       }, card ? 20000 : 10000)
     },
+    // Who hears about answers to your own message, and where. The lock shows it is yours.
+    listeners: (id, lock) => ask('/' + id + '/tell', { headers: { 'x-wish-lock': lock } }),
+    // q: { way: 'telegram' or 'email', email, me, lang }. Sending an email takes a while.
+    listen: (id, lock, q) => ask('/' + id + '/tell', { method: 'POST', headers: { 'content-type': 'application/json', 'x-wish-lock': lock }, body: JSON.stringify(q) }, 20000),
+    hush: (id, lock) => ask('/' + id + '/tell', { method: 'DELETE', headers: { 'x-wish-lock': lock } }),
     // The photo of who signed in to write it. A message can have one of its own as well.
     face: (id) => server + '/' + id + (wishId(id) ? '/face' : '/photo'),
     forget: (id) => talks.delete(id),

@@ -65,8 +65,9 @@ export function card(q, home) {
 
 // cards(field, value or values, limit) → messages, settle(id, state) → true when it changed,
 // mute(id) → { refused } or { error }, unmute(id) → true when it changed,
-// picture(id) → the bytes of the photo in it, or else of its writer
-export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute, picture, ask = (...q) => fetch(...q) }) {
+// picture(id) → the bytes of the photo in it, or else of its writer,
+// heard(text, chat, language) → what the bot answers to anybody else, or nothing
+export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute, picture, heard = () => '', ask = (...q) => fetch(...q) }) {
   async function call(method, body) {
     let answer
     try {
@@ -81,10 +82,14 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
       // The address holds the token, so nothing about the request goes into a log.
       throw new Error(method + ': Telegram did not answer')
     }
-    if (!answer.ok) throw Object.assign(new Error(method + ': ' + answer.description), { refused: answer.error_code === 400 })
+    if (!answer.ok) throw Object.assign(new Error(method + ': ' + answer.description), { refused: answer.error_code === 400, blocked: answer.error_code === 403 })
     return answer.result
   }
   const quiet = (promise) => promise.catch(() => null)
+  // The name of the bot never changes while this server runs. Keep only the finished answer:
+  // on Cloudflare a question somebody else asked may never end, when they have left.
+  let known = ''
+  const named = async () => (known ||= (await call('getMe', {})).username)
   const secret = async () => (await digest([salt, 'telegram', token].join(' '))).slice(0, 48)
   const row = async () => (await db.all('SELECT chat, code, until FROM telegram WHERE id = 1'))[0] || { chat: '', code: '', until: 0 }
   const chat = async () => (await row()).chat
@@ -276,7 +281,7 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     await redraw(which, home, { note: message.message_id, photo: !!message.photo }, to)
     await redrawAll(others, home)
   }
-  async function written({ chat: from, text = '' }) {
+  async function written({ chat: from, from: person, text = '' }) {
     const to = String(from?.id ?? ''),
       now_ = await row()
     const key = /^\/start ([0-9a-z]{24})$/.exec(text)?.[1]
@@ -287,10 +292,14 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
         await db.run('DELETE FROM told')
         await quiet(say(now_.chat, 'Messages go to another chat from now on.'))
       }
+      await quiet(call('setMyCommands', { commands: [{ command: 'waiting', description: 'Show what needs an answer' }], scope: { type: 'chat', chat_id: to } }))
       await say(to, 'Connected. ' + help)
       return (await waiting()) ? show(to) : undefined
     }
-    // Anybody can find a bot. It answers only the chat that was connected.
+    // Somebody who wants to hear about answers to their own message, or wants it to stop.
+    const reply = to && from.type === 'private' && (await heard(text, to, person?.language_code))
+    if (reply) return say(to, reply)
+    // Anybody can find a bot. Otherwise it answers only the chat that was connected.
     if (!to || to !== now_.chat) return
     return /^\/waiting\b/.test(text) ? show(to) : say(to, help)
   }
@@ -312,6 +321,9 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     redrawAll,
     remove,
     expire,
+    // For notes about answers: a link that opens the bot, and one message to one person.
+    link: async (start) => `https://t.me/${await named()}?start=${start}`,
+    write: (q) => call('sendMessage', q),
     state: async () => ((await chat()) ? 'on' : 'ready'),
     // What Telegram calls when somebody presses a button or writes to the bot.
     async hear(request, home) {
@@ -331,7 +343,7 @@ export function telegramBot({ token, db, salt, now, cards, settle, mute, unmute,
     async connect(home) {
       const { username } = await call('getMe', {})
       await call('setWebhook', { url: home + '/wishes/telegram', secret_token: await secret(), allowed_updates: ['message', 'callback_query'], max_connections: 4, drop_pending_updates: true })
-      await quiet(call('setMyCommands', { commands: [{ command: 'waiting', description: 'Show what needs an answer' }] }))
+      await quiet(call('setMyCommands', { commands: [{ command: 'stop', description: 'No more notes about answers' }] }))
       const key = code(24)
       await db.run(
         "INSERT INTO telegram (id, chat, code, until) VALUES (1, '', ?, ?) ON CONFLICT (id) DO UPDATE SET code = excluded.code, until = excluded.until",

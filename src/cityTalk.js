@@ -9,6 +9,7 @@ import { city } from './cityWishes.js'
 import { canComment, commentThread, soon } from './commentThread.js'
 import { heartButton, liked } from './hearts.js'
 import { answers } from './answers.js'
+import { tellMe } from './tellMe.js'
 import { draftShelf, fresh as unsent } from './commentShelf.js'
 import { signed } from './signIn.js'
 import { badgeHtml, face, identity, keepKeys, myFace, showBadge, showWays, signInHtml } from './signHere.js'
@@ -63,6 +64,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
   // A phone may close the game while the window that signs in is in front. The words wait.
   const kept = draftShelf()
   const thread = commentThread({ root, hud, halt, chime, tie, myName })
+  const tell = tellMe({ root, hud, halt })
 
   // What the player has typed survives closing the bubble.
   let draft = null,
@@ -406,7 +408,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
     bubble.open(
       'mine',
       `${bubble.header(card.name || 'You')}
-      <p></p><p class="state" role="status"></p><section class="thread"></section>
+      <p></p><p class="state" role="status"></p><section class="thread"></section><section class="tell"></section>
       <footer><button data-share class="primary">Share</button>${tool('save', 'Save picture')}${tool('remove', 'Delete message')}</footer>`,
     )
     if (just) bubble.pop(0.72)
@@ -432,6 +434,7 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
         answers.opened(card.id, q)
       },
     })
+    tell.open(card)
     sharing(card, 'my message')
     // Only capture the scene if the message's spot is in view.
     if (aloft) find('[data-save]').hidden = true
@@ -629,10 +632,10 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
         return
       }
       if (mode === 'writing') return bubble.place(p.x, p.y + overHead, p.z)
-      // Nobody else interrupts while you type a comment.
+      // Nobody else interrupts while you type a comment or your email.
       const above = { x: p.x, y: p.y + overHead, z: p.z },
         put = (at, top) => bubble.place(at.x, at.y, at.z, top)
-      if (now?.pos && thread.typing()) return put(aloft ? above : now.pos)
+      if (now?.pos && (thread.typing() || tell.typing())) return put(aloft ? above : now.pos)
       let next = markers.talking(p, now?.card.id || '', held, hushed)
       if (next && next.card.id === held) {
         // Out of sight from here, picked from the list: it opens over your own head.

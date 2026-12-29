@@ -60,6 +60,21 @@ The buttons appear by themselves once the server has the keys of Google, of Tele
 
 Secrets go in with `npx wrangler secret put GOOGLE_ID -c wrangler.game.jsonc` and so on, or on the Worker's page at Cloudflare under Settings, Variables and Secrets. A site with two addresses, such as one with www, needs the addresses of both.
 
+## Tell a writer about answers
+
+Under their own message people find **Tell me when somebody answers**. It works in two ways, and each shows up only when your site can do it. Nobody hears anything without asking, and only answers with your yes are sent.
+
+**Telegram** works as soon as your chat is connected. The button opens your bot, and one press on **Start** there turns the notes on for that message. `/stop` ends all of them. The bot stays silent for everybody else, and only your own chat can approve messages. Give the bot a name and a photo that visitors may see.
+
+**Email** needs a service that sends it. On Cloudflare that is [Email Sending](https://developers.cloudflare.com/email-service/), which asks for the paid Workers plan before it writes to visitors:
+
+1. In the Cloudflare dashboard open Compute, Email Service, Email Sending, and add your domain.
+2. Add `"send_email": [{ "name": "EMAIL" }]` to `wrangler.game.jsonc`, and a variable `MAIL_FROM` with the address the emails come from.
+
+The first email only asks whether the address is right, and carries no words of a visitor. Notes start after a press on its button. Every email has a link that stops them.
+
+`npm run dev` has a pretend Telegram and a pretend mailbox at `/wishes/pretend`.
+
 ## Emails for updates
 
 While Telegram is connected, people can leave an email under a shared message after they comment, to hear when something new opens. A page of your own can have the same form: send `{ "email": "…", "from": "front", "lang": "en" }` to `/wishes/updates`. Each email comes to your Telegram chat, and that is the only place that has it. Writing to people, and taking somebody off the list when they answer “stop”, is up to you.
@@ -73,7 +88,8 @@ While `npm run dev` runs, open `/drafts` to edit each one. Only those with a yes
 - The message, the optional first name and city, the place, the time and your decision.
 - The same for a comment, with the message it belongs to instead of a place. When a message is removed, its comments go too.
 - For a message or a comment by somebody who signed in, whether that was with Google or Telegram, and a small copy of their profile photo. The copy goes when the message or comment goes. Their name is kept like a typed one. The number of their account is not kept. The browser holds a sealed card with the name for 180 days, or until they press Sign out.
-- For an email left for updates, only a code made from it, for two days, so the same one does not reach you twice.
+- For somebody who wants to hear about answers to their message, the number of their Telegram chat or their email, the language, the address of the site, and a code made from the random name their browser gave itself, so that their own answers are not sent to them. All of it goes when they stop the notes, delete the message or block the bot. What nobody confirmed goes after a day, the next time somebody writes.
+- For an email left for updates, or asked to confirm notes about answers, only a code made from it, for two days, so the same one does not reach you twice and nobody can fill a stranger’s inbox.
 - For a photo, the picture itself. The browser draws it again in a smaller size before sending, and the server cuts out everything that is not picture, such as where and when it was taken and with which phone.
 - For a heart, the message or comment it belongs to and a code made for that one. Two hearts from the same person look unrelated.
 - A code made from the internet address and a secret. It changes every day and is erased after two days, the next time somebody writes. The address itself is never stored.
@@ -96,7 +112,8 @@ They are at the top of `server/wishes.js`.
 - 100 characters for a comment, 40 comments a day from one internet connection, and the newest 30 under each message.
 - One photo in a message, up to 220 KB after shrinking, 8 photos a day from one internet connection and 1,200 in the city.
 - 400 hearts a day from one internet connection.
-- 40 emails for updates a day from one internet connection, and 300 from everybody.
+- 40 emails for updates or notes a day from one internet connection, and 300 from everybody. At most 3 of them ask the same address to confirm notes.
+- 5 notes a day about answers to one message, in each way. This one is at the top of `server/answerNotes.js`.
 - No limit on messages in one browser. 200 a day from one internet connection, so a script cannot fill the waiting list.
 - Three different people reporting a message take it down until you check it again. For a message with a photo one report is enough.
 - At most 4 messages near one spot and 400 in the city. The choice changes every day.
