@@ -60,3 +60,19 @@ for(const side of [288,576]) {
     assert.equal(signedBytes(),0)
   })
 }
+
+for (const side of [288,576]) {
+  test('A clipped survey keeps original pages outside its edges at '+side+' m',()=>{
+    const width=side/12+5, height=width
+    const bytes=Buffer.alloc(width*height*3)
+    bytes.fill(255,2*width*height)
+    const squares={'-1_0':{},'0_-1':{},'0_0':{},'1_0':{},'0_1':{}}
+    const city={index:{side,squares},files:new Map([['1_0',{ground:{original:1}}]])}
+    const grid={x0:-24,z0:-24,step:12,pad:2,width,height,bytes}
+    assert.throws(()=>signedPages(city,grid),/Outside signed grid/)
+    signedPages(city,{...grid,clip:true})
+    assert.deepEqual(city.files.get('1_0'),{ground:{original:1}})
+    assert.equal(city.files.size,2)
+    assert.deepEqual(city.files.get('0_0').ground.signed.slice(0,4),[0,0,side,true])
+  })
+}

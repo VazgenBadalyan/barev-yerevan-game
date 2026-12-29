@@ -30,7 +30,7 @@ test('Rounded shop centres move only outwards, without moving their gameplay pin
   const tower = ([id]) => id === 532973770
   assert.deepEqual(data.shops.filter(tower).map((q) => q[8]).sort(), ['Brioni', 'Canali'])
   assert.ok(!signs.some(tower))
-  assert.equal(moved, 572 + 13) // Kanaker-Zeytun adds 13 outward adjustments.
+  assert.equal(moved, 572 + 13 + 7) // The new districts add 13 and 7 outward adjustments.
   assert.equal(JSON.stringify(signs), original)
   assert.equal(offset(32850119, 0, 0, 0, 1, 3), 0)
 })

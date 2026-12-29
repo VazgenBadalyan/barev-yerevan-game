@@ -3,7 +3,7 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district Kanaker-Zeytun] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
@@ -18,7 +18,8 @@ work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-mode.add_argument('--district', choices=['Kanaker-Zeytun'])
+districts = ('Kanaker-Zeytun', 'Davtashen')
+mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
 source=args.source
@@ -108,7 +109,10 @@ if args.district:
         raise ValueError('Rebuild the city source before extending the streets')
     # Source outlines use the game origin. kentron.py lays out roads in
     # projected metres before applying the offset in src/streets.js.
-    addition=translate(sh.geometry.shape(extent['outlines'][args.district]),6000,-3000)
+    # Build a cumulative district release. Each boundary must connect to
+    # the playable city, even if the new districts do not touch each other.
+    selected=districts[:districts.index(args.district)+1]
+    addition=sh.union_all([translate(sh.geometry.shape(extent['outlines'][d]),6000,-3000) for d in selected])
     area=area.union(addition)
     if area.geom_type!='Polygon':
         raise ValueError('The new area needs a road to the playable boundary')
@@ -223,6 +227,11 @@ for tags,line in roads:
     if name not in names:names.append(name)
     for seg in lines(sh.LineString(line).intersection(limit)):
         coords=points(seg)
+        # A clipped endpoint can round to the same decimetre as its
+        # neighbour. Never encode a zero-length step in a driving lane.
+        if args.district:
+            coords=[p for i,p in enumerate(coords) if not i or p!=coords[i-1]]
+            if len(coords)<2:continue
         used.update(tuple(p) for p in coords)
         ways.append([names.index(name),round(width,1),int(one),coords,road_rules(tags,one),road])
 # Simplify only between shared nodes to keep every junction connected.
@@ -342,6 +351,7 @@ if args.district:
     out.mkdir(exist_ok=True)
     from extend_streets import extension
     dump(out/'reconciled.json',extension(data))
+    dump(out/'districts.json',selected)
     print('District candidate',args.district,len(structures),'buildings',len(roads_out),'roads')
     raise SystemExit(0)
 if frozen.exists() and frozen.read_text() != json.dumps(data,ensure_ascii=False,separators=(',',':')):

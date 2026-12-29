@@ -44,7 +44,7 @@ def heights(x,z):
       process.stdout.write(h)
     """
     pairs = np.column_stack([x,z]).astype('<i4')
-    result = subprocess.run(['node','--input-type=module','-e',js],cwd=ROOT,input=pairs.tobytes(),
+    result = subprocess.run(['node','--conditions=pilot','--input-type=module','-e',js],cwd=ROOT,input=pairs.tobytes(),
                             check=True, stdout=subprocess.PIPE)
     return np.frombuffer(result.stdout,dtype='<f8')
 

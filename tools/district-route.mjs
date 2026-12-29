@@ -35,10 +35,19 @@ export function districtCourse(route = 'boundary') {
       { ...leg('Nikoghayos Tigranyan Street', [[-5548.4,615.6],[-5534.5,422.3]]), building: 1312655673 },
     ]
   }
+  if (route === 'davtashen') {
+    const komitas=[-7580,943], highway=[-10056,-1174]
+    return [
+      leg('Komitas across Davtashen Bridge to Ashtarak highway',[
+        komitas,[-7707.1,459.5],[-7906.1,163.1],[-8118,-763],[-8908,-1071],highway]),
+      leg('Return through the residential streets and the opposite deck',[
+        highway,[-9670,-646],[-9116,-767],[-8358,-500],[-7840,260],komitas]),
+    ]
+  }
   if (route === 'kanaker') {
     // Use a connected round trip through both sides of the extension.
     // Fail loudly if the two-district map is selected by mistake.
-    if (!data.blocks.some(([id]) => id === 136362742)) throw Error('Run npm run map:kanaker first')
+    if (!data.blocks.some(([id]) => id === 136362742)) throw Error('Run npm run map:davtashen first')
     const kochar = [-6908,1058], sarkavag = [-2889.4,-2015.1]
     return [
       leg('Kochar to Sarkavag', [kochar,[-4927.6,880.4],[-3174,978.5],[-3293.8,371.9],sarkavag]),

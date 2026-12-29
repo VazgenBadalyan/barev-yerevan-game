@@ -14,7 +14,7 @@
     "cards": "node tools/cards.mjs",
     "wishes": "node tools/first-wishes.mjs",
     "map": "node tools/build-map.mjs && npm run atlas && npm run squares",
-    "map:kanaker": "uv run --offline tools/kentron.py --district Kanaker-Zeytun && uv run --offline tools/entrances.py --extension && node tools/build-map.mjs --extension && npm run atlas && npm run squares",
+    "map:davtashen": "node tools/west-ground.mjs && uv run --offline tools/kentron.py --district Davtashen && uv run --offline tools/entrances.py --extension && node tools/build-map.mjs --extension && npm run atlas && npm run squares",
     "atlas": "node tools/atlas.mjs",
     "squares": "node tools/build-squares.mjs",
     "predev": "npm run squares",
@@ -44,9 +44,10 @@
     },
     "#city-terrain": {
       "expanded": "./src/expandedTerrain.js",
-      "regional": "./src/localTerrain.js",
-      "node": "./src/surveyedTerrain.js",
-      "default": "./src/localTerrain.js"
+      "pilot": "./src/surveyedTerrain.js",
+      "regional": "./src/expandedTerrain.js",
+      "node": "./tools/full-terrain.mjs",
+      "default": "./src/expandedTerrain.js"
     }
   }
 }

@@ -1,4 +1,4 @@
-// Opt-in until the first expansion. Share the ordinary survey window and
+// Share the ordinary survey window and
 // its rollback with cityStream. Never retain the encoded page or source grid.
 import { stageTerrain as stagePilot } from './localTerrain.js'
 export * from './localTerrain.js'

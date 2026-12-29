@@ -1,4 +1,4 @@
-// Run after npm run map:kanaker. Compare the source outlines, safe approaches
+// Run after npm run map:davtashen. Compare the source outlines, safe approaches
 // and both driving and walking routes from the existing city and back.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -13,16 +13,29 @@ const base=read('tools/map-source/kentron.json')
 const labels = new Set(data.streetBook.map(r=>JSON.stringify(r)))
 assert.equal(labels.size,data.streetBook.length,'Duplicate bilingual street records')
 assert.deepEqual(data.streetBook.slice(0,base.streetBook.length),base.streetBook)
-const district = 'Kanaker-Zeytun'
+const district = process.argv[2] ?? 'Kanaker-Zeytun'
+assert.ok(['Kanaker-Zeytun','Davtashen'].includes(district))
 const source = read('work/kentron/city/index.json')
 assert.equal(data.timestamp, source.timestamp)
 const eligible = new Set()
+const outlines = new Map()
 for (const line of readFileSync('work/kentron/city/buildings.jsonl','utf8').trimEnd().split('\n')) {
   if(!line.includes(district)) continue
   const row=JSON.parse(line)
-  if(row.district===district && !row.excluded) eligible.add(row.id)
+  if(row.district!==district || row.excluded) continue
+  eligible.add(row.id)
+  const key=[row.kind,row.id,row.outer].join('/')
+  assert(!outlines.has(key),'Duplicate outer ring '+key)
+  outlines.set(key,row.id)
 }
-assert.equal(eligible.size,source.districts[district].eligible)
+assert.equal(outlines.size,source.districts[district].eligible)
+assert.equal(eligible.size,source.districts[district].distinct)
+const parts = new Map()
+for (const b of data.blocks.concat(data.supplements)) parts.set(b[0],(parts.get(b[0])??0)+1)
+for (const id of outlines.values()) {
+  assert.ok(parts.get(id)>0,'Missing building or wing '+id)
+  parts.set(id,parts.get(id)-1)
+}
 const net=makeNetwork(data), addresses=new Map()
 for(const b of net.blocks) {
   const key=plotId(b,east,south)
@@ -45,7 +58,7 @@ for (const [key,b] of candidates) {
   const road=net.nearest(x,z,false,y)
   stops.push({key,x,z,en,number,yaw:p.yaw,street:road.edge.street.en,added:!before.has(b.id)})
 }
-console.log(JSON.stringify({district,old,eligible:eligible.size,roadRows:data.roads.length,stops:stops.length,blocks:net.blocks.length,graph:graph.bytes}))
+console.log(JSON.stringify({district,old,eligible:outlines.size,distinct:eligible.size,roadRows:data.roads.length,stops:stops.length,blocks:net.blocks.length,graph:graph.bytes}))
 const used = new Set()
 for(const loc of stops.sort((a,b)=>Number(b.added)-Number(a.added))) {
   if (used.has(loc.en)) continue
@@ -65,4 +78,5 @@ for(const loc of stops.sort((a,b)=>Number(b.added)-Number(a.added))) {
     used.add(loc.en)
   }
 }
-for (const en of ['Paruyr Sevak Street','Rubiniants Street','Lepsius Street','Karapet Ulnetsi Street']) assert(used.has(en),'Missing street '+en)
+if (district === 'Kanaker-Zeytun') for (const en of ['Paruyr Sevak Street','Rubiniants Street','Lepsius Street','Karapet Ulnetsi Street']) assert(used.has(en),'Missing street '+en)
+if (district === 'Davtashen') for (const en of ['Tigran Petrosyan Street','Aghababyan Street','Yeghvard highway','Ashtarak highway']) assert(used.has(en),'Missing street '+en)

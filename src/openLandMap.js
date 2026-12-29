@@ -3,7 +3,7 @@
 // houses, blue works, garages and halls. 0 where nobody lives. Worked out from the
 // outlines of the houses once at the start. Near tiles, the far ground and the plans
 // for trees and plots all read it, so the land has the same use from any distance.
-export const landFrame = { x: -10740, z: -3890, width: 790, height: 930, spacing: 12 }
+export const landFrame = { x: -11940, z: -3890, width: 890, height: 930, spacing: 12 }
 
 const labour = new Set(['garage', 'garages', 'industrial', 'service', 'hangar', 'warehouse', 'substation', 'transportation', 'train_station', 'commercial'])
 const family = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'outbuilding'])

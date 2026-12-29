@@ -26,7 +26,7 @@ const squares=Object.keys(index.squares)
 // A few checked or estimated building heights differ from upstream. Use
 // all the local survey pages as the reference for camera occlusion, and
 // separately count any resulting change to a ray against upstream.
-const {stageTerrain}=await load(combined,'localTerrain')
+const {stageTerrain}=await load(combined,'expandedTerrain')
 const restore=stageTerrain(squares.map(id=>page(id).ground))()
 const {makeNetwork:fullNetwork}=await load(combined,'streets')
 const unstreamed=fullNetwork(read(combined,'public/map/kentron.json'))

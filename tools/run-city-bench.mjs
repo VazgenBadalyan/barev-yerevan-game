@@ -12,17 +12,17 @@ if (roundTrips!==undefined && (!['repeat','retained'].includes(variant) || !Numb
   throw Error('Use a positive round-trip count with repeat or retained')
 const out=resolve(folder)
 mkdirSync(out,{recursive:true})
-const route = variant === 'kanaker-fast' ? 'kanaker' : variant
-const course = ['drive','quick','arabkir','addresses','kanaker'].includes(route)
-  ? (await import('./district-route.mjs')).districtCourse(['arabkir','addresses','kanaker'].includes(route) ? route : 'boundary')
+const route = variant.replace(/^(kanaker|davtashen)-fast$/, '$1')
+const course = ['drive','quick','arabkir','addresses','kanaker','davtashen'].includes(route)
+  ? (await import('./district-route.mjs')).districtCourse(['arabkir','addresses','kanaker','davtashen'].includes(route) ? route : 'boundary')
   : undefined
 // For a packaged web build, use the local play.html URL served with
 // compression. 'transfer' records both first-use and background map bytes.
 const transfer = variant === 'transfer'
-const starts = ['kanaker','komitas'].includes(route) ? ['komitas'] : variant === 'pilot' || transfer ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
+const starts = ['kanaker','davtashen','komitas'].includes(route) ? ['komitas'] : variant === 'pilot' || transfer ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
-  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'||variant==='kanaker-fast'?148:34, jumps,
+  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'||variant.endsWith('-fast')?148:34, jumps,
     transfer, collect:variant==='retained',
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'

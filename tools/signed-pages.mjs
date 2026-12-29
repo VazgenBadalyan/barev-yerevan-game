@@ -24,6 +24,10 @@ export function signedPages({index,files},grid) {
   for (const [key,entry] of Object.entries(index.squares)) {
     const [i,j]=key.split('_').map(Number)
     const left=(i*side-x0)/step-pad, top=(j*side-z0)/step-pad
+    // A clipped survey ends on a whole page boundary. The unselected
+    // neighbouring pages use the original terrain at both grid sizes.
+    if (grid.clip && (left+n<=pad*2+1 || top+n<=pad*2+1 ||
+        left>=width-pad*2-1 || top>=height-pad*2-1)) continue
     if (!Number.isInteger(left) || !Number.isInteger(top) || left<0 || top<0 ||
         left+n>width || top+n>height) throw Error('Outside signed grid '+key)
     const data=Buffer.alloc(n*n*3)

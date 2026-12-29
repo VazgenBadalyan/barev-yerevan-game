@@ -328,7 +328,7 @@ export function farCity(compressed) {
 // Streets, water and the shade of the houses in one picture from above, five
 // metres for each dot. Red, green and blue are painted on top of each other.
 export function farGround(compressed) {
-  const plane = new T.PlaneGeometry(plot.w, plot.d, 288, 297).translate(0, south - plot.z - plot.d / 2, 0)
+  const plane = new T.PlaneGeometry(plot.w, plot.d, groundColumns * 27, groundRows * 27).translate(plot.x + plot.w / 2 - east, south - plot.z - plot.d / 2, 0)
   const at = plane.attributes.position,
     { widthSegments: across, heightSegments: down } = plane.parameters
   const ground = (n, m = n) => elevation(east + (at.getX(n) + at.getX(m)) / 2, south - (at.getY(n) + at.getY(m)) / 2)

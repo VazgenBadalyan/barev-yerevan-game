@@ -1,7 +1,10 @@
 // Each ground patch has the same projection as the original full-city
 // texture. Keep an overlap for anisotropic filtering across tile edges.
 // Sizes are in pixels unless specified. Rows run from north to south.
-export const groundFrame = { x: -10740, z: -3890, w: 9480, d: 11160 }
+import { landFrame } from './openLandMap.js'
+export const groundFrame = {
+  x:landFrame.x, z:landFrame.z, w:landFrame.width*landFrame.spacing, d:landFrame.height*landFrame.spacing,
+}
 export const groundColumns = 12, groundRows = 11, overviewLevel = 3
 
 export function groundLayout(small) {

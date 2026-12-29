@@ -44,8 +44,8 @@ export function plan(words, measure) {
   let pad = 6
   const widths = list.map(([text, font]) => Math.min(sheetWidth, Math.ceil(measure(font, text)) + 2 * pad))
   let { places, rows } = pack(widths)
-  if (rows * row > sheetWidth) {
-    pad = 4
+  while (rows * row > sheetWidth && pad > 2) {
+    pad -= 2
     for (let i = 0; i < widths.length; i++) widths[i] -= 4
     const compact = pack(widths)
     places = compact.places
