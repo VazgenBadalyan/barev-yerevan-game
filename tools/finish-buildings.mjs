@@ -1,5 +1,6 @@
 import { factOf, fitFact } from '../src/houseFacts/index.js'
 import { missingProfile, missingRows } from '../src/missingHouses.js'
+import { kiosk } from '../src/alphabetWallPlan.js'
 import { chalet, houseAt } from '../src/yerazPlan.js'
 import arabkir from './map-source/arabkir.json' with { type: 'json' }
 import innerCourtPlans from '../src/innerCourtPlans.json' with { type: 'json' }
@@ -367,7 +368,7 @@ export function finishBuildings(data, overrides) {
     else if (earlierRoofs[siteKey]) detail.earlierRoof = earlierRoofs[siteKey]
     if (siteKey === '260281399,2090,3670' || siteKey === '534599511,-4692,4328' || siteKey === '534599512,-4820,4502')
       detail.courtOnly = true
-    const block = [id, id === chalet.id ? chalet.h : actual, c]
+    const block = [id, id === chalet.id ? chalet.h : id === kiosk.id ? kiosk.h : actual, c]
     details.push(Object.keys(detail).length ? detail : 0)
     if (index < data.blocks.length) blocks.push(block)
     else supplements.push(block)

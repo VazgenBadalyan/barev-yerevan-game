@@ -10,7 +10,7 @@ test('Hair follows solid cloth in the same order, including mixed triangles at a
   const zone = attribute([2, 5, 4, 4.5, 3.5, 6, 1], 1)
   const order = [0, 4, 6, 1, 2, 5, 1, 3, 5, 1, 0, 4, 2, 2, 2]
   const [cloth, hair] = hairLast(zone, Uint32Array.from(order))
-  assert.deepEqual(cloth, [0, 4, 6, 1, 3, 5])
+  assert.deepEqual(cloth, Uint32Array.of(0, 4, 6, 1, 3, 5))
   assert.deepEqual(hair, [1, 2, 5, 1, 0, 4, 2, 2, 2])
 })
 
@@ -19,7 +19,7 @@ test('Distant figures retain separate islands and the first winding of a triangl
   const uv = attribute([0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1], 2)
   const zone = attribute([1, 1, 1, 1, 2, 1], 1)
   const indices = [0, 2, 1, 3, 1, 2, 4, 1, 2, 5, 2, 1, 0, 3, 1]
-  assert.deepEqual(thin({ position: p, uv, _zone: zone }, indices), [0, 2, 1, 4, 1, 2, 5, 2, 1])
+  assert.deepEqual(thin({ position: p, uv, _zone: zone }, indices), Uint32Array.of(0, 2, 1, 4, 1, 2, 5, 2, 1))
 })
 
 test('Phone wall colours and normals preserve signed directions and out-of-range colours', () => {

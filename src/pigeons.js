@@ -5,6 +5,7 @@ import { surfaceHeight } from './surfaceHeight.js'
 import { offRoad } from './walkPlan.js'
 import { movers } from './stir.js'
 import { wings } from './sound.js'
+import animals from './animalPlan.json' with { type: 'json' }
 
 // Small flocks at some of the benches. They walk, stop and peck, make room for
 // slow people, and all go up when somebody runs or drives at them. One draw call.
@@ -16,10 +17,12 @@ function random(n) {
   return x - Math.floor(x)
 }
 
+// The groups of birdMinds.js have the square to themselves.
+const taken = (q) => animals.birds.some((b) => Math.hypot(b.x - q.x, b.z - q.z) < 45 + (b.range ?? 0))
 // Some benches have a flock. Decided by the place, so it is always the same ones.
 export function flockAt(q) {
   const seed = q.x * 0.37 + q.z * 0.83
-  return q.kind === 'bench' && random(seed) < 0.3 ? 5 + Math.floor(random(seed + 1) * (flockMost - 4)) : 0
+  return q.kind === 'bench' && random(seed) < 0.3 && !taken(q) ? 5 + Math.floor(random(seed + 1) * (flockMost - 4)) : 0
 }
 
 // part: 0 body, 1 head, 2 and 3 wings, 4 legs. Looks along +z. In metres.

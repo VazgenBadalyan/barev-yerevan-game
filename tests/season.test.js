@@ -19,7 +19,7 @@ beforeEach(() => {
   treeActive.value = 0
 })
 
-test('first visits and invalid preferences open in summer, then remember only explicit choices', () => {
+test('first visits and invalid preferences open in winter, then remember only explicit choices', () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const values = new Map()
   try {
@@ -27,10 +27,10 @@ test('first visits and invalid preferences open in summer, then remember only ex
       configurable: true,
       value: { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) },
     })
-    assert.equal(initialSeason(), 0)
+    assert.equal(initialSeason(), 1)
     assert.equal(values.size, 0)
     values.set('yerevan.season.v2', 'invalid')
-    assert.equal(initialSeason(), 0)
+    assert.equal(initialSeason(), 1)
     changeSeason(overlook, 1)
     assert.equal(initialSeason(), 1)
     changeSeason(centre, 1)
@@ -48,14 +48,14 @@ test('first visits and invalid preferences open in summer, then remember only ex
     })
     changeSeason(overlook)
     assert.equal(winter.value, 1)
-    assert.equal(initialSeason(), 0)
+    assert.equal(initialSeason(), 1)
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
   }
 })
 
-test('a winter preview save opens in summer once, then honors the new choice across launches', async () => {
+test('the city opens in winter, and whoever chose summer finds summer again', async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const values = new Map([['yerevan.season', 'winter']])
   try {
@@ -63,16 +63,16 @@ test('a winter preview save opens in summer once, then honors the new choice acr
       configurable: true,
       value: { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) },
     })
-    const first = await import('../src/season.js?after-preview')
-    assert.equal(first.winter.value, 0)
-    assert.equal(first.treeContact(centre.x, centre.z, 1), null)
+    const first = await import('../src/season.js?first-visit')
+    assert.equal(first.winter.value, 1)
+    assert.ok(first.treeContact(centre.x, centre.z, 1))
     assert.deepEqual([...values], [['yerevan.season', 'winter']])
-    first.changeSeason(overlook, 1)
-    const next = await import('../src/season.js?chose-winter')
-    assert.equal(next.winter.value, 1)
-    assert.ok(next.treeContact(centre.x, centre.z, 1))
-    next.changeSeason(overlook, 0)
-    assert.equal(next.initialSeason(), 0)
+    first.changeSeason(overlook, 0)
+    const next = await import('../src/season.js?chose-summer')
+    assert.equal(next.winter.value, 0)
+    assert.equal(next.treeContact(centre.x, centre.z, 1), null)
+    next.changeSeason(overlook, 1)
+    assert.equal(next.initialSeason(), 1)
     assert.equal(values.get('yerevan.season'), 'winter')
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)

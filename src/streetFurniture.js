@@ -168,12 +168,12 @@ export function poolOf(q) {
   const list = lights[q.kind]
   return local(q, 0, list.reduce((sum, [, , v]) => sum + v, 0) / list.length)
 }
-// The bright points of a lamp in the world, for the halos.
+// The bright points of a lamp in the world and the lamp itself, for the halos.
 export function lightHeads(list) {
   return list.flatMap((q) =>
     (lights[q.kind] ?? []).map(([u, y, v]) => {
       const p = local(q, u, v)
-      return [p.x, q.y + y, p.z]
+      return [p.x, q.y + y, p.z, q]
     }),
   )
 }
@@ -440,7 +440,11 @@ function mastWires(out, posts) {
       if (toRoad > 0.86 && d > 9 && d < b) [over, b] = [q, d]
     }
     if (next) for (const [y, v, sag, bold] of [[8.45, 0, 0.55, 2.2], [7.65, -0.1, 0.85, 1.6], [7.6, 0.08, 1.05, 1.6]]) hang(out, on(p, v, y), on(next, v, y), sag, 6, bold)
-    if (over) hang(out, on(p, 0, 7.6), on(over, 0, 7.6), 0.35, 4, 1.2)
+    if (over) {
+      hang(out, on(p, 0, 7.6), on(over, 0, 7.6), 0.35, 4, 1.2)
+      // Whatever carries a cable cannot fall.
+      over.cabled = true
+    }
   }
 }
 
@@ -518,7 +522,7 @@ export function stand(q, net = streets, cells) {
     const { x, z } = local(q, u, v),
       far = hypot(w, d) + 1.7
     // A jump is 1.74 m high. Lower things would let the player land inside.
-    const box = { x, z, c, s, w, d, low: q.y - 2, top: q.y + max(h, 1.9) }
+    const box = { x, z, c, s, w, d, low: q.y - 2, top: q.y + max(h, 1.9), of: q }
     for (let i = floor((x - far) / 8); i <= floor((x + far) / 8); i++)
       for (let j = floor((z - far) / 8); j <= floor((z + far) / 8); j++) {
         const key = i * 65536 + j
@@ -531,7 +535,8 @@ export function stand(q, net = streets, cells) {
 function guard(net) {
   const { contact, solid } = net,
     grid = (net.furnished = new Map())
-  const near = (x, z, y) => (grid.get(floor(x / 8) * 65536 + floor(z / 8)) ?? []).filter((b) => y < b.top && y > b.low)
+  // What a car has knocked over stops nobody, see breaking.js.
+  const near = (x, z, y) => (grid.get(floor(x / 8) * 65536 + floor(z / 8)) ?? []).filter((b) => y < b.top && y > b.low && !b.of?.down && !b.of?.split)
   const inside = (b, x, z) => [(x - b.x) * b.c - (z - b.z) * b.s, (x - b.x) * b.s + (z - b.z) * b.c]
   net.contact = (x, z, r, y, moving) => {
     let found = contact(x, z, r, y, moving)
@@ -597,7 +602,7 @@ const rules = [
   ['bin', 0.1, 1.6, 0.5, 0.8],
   ['bench', 0.05, 3, 0.62],
   ['cabinet', 0.05, 2.4, 0.48],
-  ['scooters', 0.05, 2.6, 0.76, 0.35],
+  ['scooters', 0.085, 2.6, 0.76, 0.35],
   ['rack', 0.016, 3, 0.62, 0.1],
   ['bollards', 0.035, 2.2, 0.42, 0.2],
   ['chain', 0.018, 2.2, 0.42, 0.2],
@@ -612,7 +617,7 @@ const rules = [
 
 const plainThings = new Set(['bin', 'bench', 'pair', 'cabinet', 'containers', 'nostopSign', 'parkingSign'])
 // Never two of these in one view.
-const apart = { poster: ['poster', 34], coffee: ['coffee', 140], kiosk: ['kiosk', 90], containers: ['container', 60], scooters: ['scooter', 45], rack: ['rack', 70], cabinet: ['cabinet', 30] }
+const apart = { poster: ['poster', 34], coffee: ['coffee', 140], kiosk: ['kiosk', 90], containers: ['container', 60], scooters: ['scooter', 34], rack: ['rack', 70], cabinet: ['cabinet', 30] }
 
 const plans = new Map()
 // Keep the boxes of standing tiles when the road network changes. This

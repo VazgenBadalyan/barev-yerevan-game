@@ -16,6 +16,7 @@ import { plain, skin, written } from './shopSheet.js'
 import { kerbOf } from './shopTerraces.js'
 import { east, south } from './streets.js'
 import { middleOf } from './roadPlan.js'
+import { breakables } from './breakables.js'
 
 // Nobody who arrives before the Economics University wants the back of a plate in the picture.
 const arrivals = (x, z) => Math.hypot(x - 803, z - 58) < 10
@@ -81,16 +82,23 @@ const blue = '#25479a',
   tall = 0.42,
   foot = 2.52,
   longest = 2.05
+// The sign as a thing that a car can knock over. y: the height of the ground, part: the
+// corners of a mesh that draw it, see breaking.js.
+export function fallingSign(s, y, part) {
+  const more = s.plates.flatMap(({ u, long = longest }) => [foot, foot + tall].map((h) => [u[0] * (0.16 + long), h, u[1] * (0.16 + long)]))
+  return { kind: 'nameSign', rule: (s.rule ??= { ...breakables.nameSign, more }), x: s.x, y, z: s.z, angle: 0, parts: [part] }
+}
 // on(site): the maker of flat pieces, see shopSheet.js.
 export function drawStreetName(on, s, find) {
   const steel = skin('metal', '#8b9094')
   const post = on({ x: s.x, z: s.z, nx: 0, nz: 1 })
   post.box(-0.04, 0.04, -0.1, foot + tall + 0.12, -0.04, 0.04, steel, 'flrk')
   post.box(-0.052, 0.052, foot + tall + 0.12, foot + tall + 0.15, -0.052, 0.052, plain('#5d6266'), 'flrkt')
-  for (const { hy, en, u } of s.plates) {
+  for (const plate of s.plates) {
+    const { hy, en, u } = plate
     const lines = [[find(hy, 0), 0.19, tall, 0.27], [find(en, 1), 0, 0.19, 0.21]].filter(([q]) => q)
     if (!lines.length) continue
-    const long = Math.max(1.1, Math.min(longest, Math.max(...lines.map(([q, , , h]) => q.long * h)) + 0.3))
+    const long = (plate.long = Math.max(1.1, Math.min(longest, Math.max(...lines.map(([q, , , h]) => q.long * h)) + 0.3)))
     for (const back of [false, true]) {
       // Seen from the back the plate starts at the right.
       const o = on(back ? { x: s.x, z: s.z, nx: u[1], nz: -u[0] } : { x: s.x, z: s.z, nx: -u[1], nz: u[0] })

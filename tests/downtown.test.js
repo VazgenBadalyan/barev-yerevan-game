@@ -14,6 +14,7 @@ import { ground } from '../src/terrain.js'
 import { sheetRoof } from '../src/noragyugh.js'
 import { roofKind } from '../src/tinRoof.js'
 import { downtownWall } from '../src/downtownWalls.js'
+import { kiosk } from '../src/alphabetWallPlan.js'
 import { downtownSigns, downtownStops } from '../src/downtownPlan.js'
 import { hasDowntown } from '../tools/surveys/downtownPlan.js'
 
@@ -41,12 +42,18 @@ test('Inner Kentron records bind by map ID and first corner, including every win
     assert.equal(q.kind, row[10])
     assert.equal(q.floors, +row[14])
     // The table was measured from the air. A fact from a photo (src/houseFacts) knows better.
-    if (!guessed({id,pts})) assert.ok(Math.abs(h - Number(fact?.height ?? row[15])) < 0.01, key)
+    // The black glass kiosk beside the wall of the letters is drawn by hand after its photo.
+    const measured = id === kiosk.id ? kiosk.h : Number(fact?.height ?? row[15])
+    if (!guessed({id,pts})) assert.ok(Math.abs(h - measured) < 0.01, key)
     if (p.floors) assert.equal(fact?.floors ?? q.floors, p.floors)
     assert.ok(q.front >= 0 && q.front < pts.length)
     index.delete(key)
   }
   assert.equal(index.size, 0)
+  // It is still a house on the map that nobody walks through.
+  const x = kiosk.pts.reduce((sum, p) => sum + p[0], 0) / 4,
+    z = kiosk.pts.reduce((sum, p) => sum + p[1], 0) / 4
+  assert.ok(net.solid(x, z, ground(x, z)))
 })
 test('Inner Kentron walls, gates and signs have valid sizes', () => {
   const { panels, boxes } = checkStreetWalls(plots.filter((b) => !b.fact?.type), downtownWall, 'downtown', downtownSigns)

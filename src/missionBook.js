@@ -33,6 +33,14 @@ export const challenges = [
     'Fill the row straight, without a scratch.',
     '3',
   ],
+  [
+    'narek',
+    'Where is Narek?',
+    'Cascade → Republic Square',
+    'Narek gets married today, but he partied too hard and fell asleep on the roof of his wedding rental car. Now it is being towed away. Wake him up and stop the truck before he misses his wedding.',
+    'Under three minutes, two dents at most.',
+    '4',
+  ],
 ]
 export const encounters = [
   [
@@ -55,6 +63,13 @@ export const encounters = [
     'Seven Springs',
     'Find three different drinking fountains. Each sip gives you a sprint boost to chase the next one.',
     'Skip fast travel after the first stop.',
+  ],
+  [
+    'paws',
+    'Water for a friend',
+    'A street dog near you',
+    'The dogs of Yerevan know every fountain, but company is nicer. Find one of them, share some food and walk to the water together.',
+    'Never leave your friend behind on the way.',
   ],
   [
     'aragats',

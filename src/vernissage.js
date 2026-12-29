@@ -19,6 +19,8 @@ import {
   rnd,
   pick,
   shade,
+  beginProp,
+  endThing,
 } from './engine.js'
 import { market, runs, pools, stalls, counterBay, carpetLines } from './vernissagePlan.js'
 import { goods } from './vernissageArt.js'
@@ -378,6 +380,7 @@ function goodsRow(run, m) {
     for (let j = 0; j < count; j++) display(x, s, m, counterBay(run, s, j))
 }
 function lamp(x, z) {
+  beginProp()
   cyl(iron, x, 1.96, z, 0.068, 3.934)
   cyl(iron, x, 0.322, z, 0.166, 0.632)
   for (let i = 0; i < 5; i++) {
@@ -392,6 +395,7 @@ function lamp(x, z) {
     for (const s of sides)
       for (const k of sides) box(iron, u + s * 0.129, y, v + k * 0.131, 0.027, 0.439, 0.027)
   }
+  endThing(x, z, 0.34, 0.34, 0, 4.72, 'lamp')
 }
 function fountain([x, z, r], jets) {
   cyl(0xbb9d83, x, 0.185, z, r, 0.396)

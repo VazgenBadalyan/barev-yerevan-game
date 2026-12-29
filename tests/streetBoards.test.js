@@ -13,9 +13,10 @@ test('The full street survey survives page edges, eviction and return at both gr
   const source = sourceCity()
   const net = makeNetwork(sourceCity().data)
   const { parking, letters, ...details } = await streetPages(net)
-  assert.equal(details.living.length,58)
+  // The four added hand-built sections replace five generic shop fronts.
+  assert.equal(details.living.length,62)
   assert.equal(details.plates.length,468)
-  assert.equal(details.fronts.length,1176)
+  assert.equal(details.fronts.length,1171)
   assert.equal(details.terraces.length,32)
   assert.equal(parking.length,2)
   const atlas = new Set(letters.map(q=>JSON.stringify(q)))

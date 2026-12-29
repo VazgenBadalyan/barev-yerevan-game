@@ -615,8 +615,11 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
       return true
     },
     // F waves at somebody, and gives their message a heart.
+    // Gives back whether there was a message to give it to.
     love() {
-      if (mode === 'reading' && now.ready && now.walk < reach && heart?.button.getAttribute('aria-pressed') === 'false') heart.press()
+      const may = mode === 'reading' && now.ready && now.walk < reach && heart?.button.getAttribute('aria-pressed') === 'false'
+      if (may) heart.press()
+      return may
     },
     // Writing and sending come first. Otherwise the nearest message speaks.
     update(off, p) {

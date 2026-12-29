@@ -18,9 +18,11 @@ import { kerbPlan } from './carKerb.js'
 import { bodies } from './carBodies.js'
 import { lookOf, paintOf, pickCar, zoneAt } from './carMix.js'
 import { simpleOf } from './yardCars.js'
+import { inTheWay, lot as gameLot, toLot, toWorld } from './parkingGuyPlan.js'
 import { planLand } from './openLand.js'
 import { openSurface } from './openLandMap.js'
 import { onAsphalt } from './openLandGround.js'
+import { yardThings } from './saryanStairPlan.js'
 
 const step = 0.8,
   margin = 12,
@@ -79,6 +81,8 @@ const keepRows = new Map(
 // that was sown there before must look again, see streetTrees.js.
 export const furnished = []
 export function designed(x, z) {
+  // The five spaces of the parking guy, his own place and the drivers' way in.
+  if (Math.abs(x - gameLot.x) < 20 && Math.abs(z - gameLot.z) < 20 && inTheWay(toLot(x, z))) return true
   return (keepRows.get(Math.floor(z / kept.cell)) ?? []).some(([a, b]) => x >= a && x < b)
 }
 
@@ -397,6 +401,11 @@ export function survey(net, i, j, wood, stuff, east, south, strips = []) {
     g.band(q.x - dx, q.z - dz, q.x + dx, q.z + dz, 1.15, keep, 0)
   }
   for (const [u, v, r] of calm) if (Math.abs(u - g.x - 84) < r + 90 && Math.abs(v - g.z - 84) < r + 90) g.disc(u, v, r, keep)
+  if (Math.abs(gameLot.x - g.x - 84) < 120 && Math.abs(gameLot.z - g.z - 84) < 120) {
+    const a = toWorld(0, -6),
+      b = toWorld(0, 15)
+    g.band(a.x, a.z, b.x, b.z, 9.5, keep, 0)
+  }
   const zone = Math.floor((g.z + 1) / kept.cell)
   for (let k = zone; k * kept.cell < g.z + count * step; k++)
     for (const [a, b] of keepRows.get(k) ?? []) {
@@ -565,6 +574,16 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
       plan.floors.push({ x: x + u * c + v * s, z: z - u * s + v * c, w: a, d: b, angle: -yaw, top: ground.low - 0.3 })
     }
     return true
+  }
+  // The yard above the Saryan steps is arranged by hand, see saryanStairPlan.js.
+  for (const [kind, x, z, yaw] of yardThings) {
+    if (!g.owns(x, z)) continue
+    const mask = house | road | path | tree | door
+    if (kind === 'car') car(x, z, yaw, mask, 0, 0.05)
+    else if (kind === 'table') put(kind, x, z, yaw, 1.05, 1, { room: 0.1, mask, steep: 0.3, solids: [[0, 0, 0.85, 0.36, 0.76], [0, -0.8, 0.95, 0.17, 0.45], [0, 0.8, 0.95, 0.17, 0.45]] })
+    else if (kind === 'line') put(kind, x, z, yaw, 1.9, 0.5, { room: 0.1, mask, steep: 0.3, look: 7, solids: [[-1.9, 0, 0.06, 0.06, 2.1], [1.9, 0, 0.06, 0.06, 2.1]] })
+    else if (kind === 'bins') put(kind, x, z, yaw, 2, 0.95, { room: 0.05, mask, steep: 0.3, look: 3, height: 1.25 })
+    else put(kind, x, z, yaw, 0.95, 0.28, { room: 0.1, mask, steep: 0.3, height: 0.45, look: 5 })
   }
   // A few tries on the free ground of one house.
   function search(list, tries, r, test) {

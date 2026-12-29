@@ -29,11 +29,11 @@ import { moskovyanDetails } from './moskovyanDetails.js'
 import { toumanian } from './moskovyanWalk.js'
 import { poetHouse } from './poetHouse.js'
 import { tufenkian } from './tufenkian.js'
+import { alexander } from './alexanderHotel.js'
 import { moskovyanModels } from './moskovyanSites.js'
 import { schoolView, youthView } from './moskovyanPlan.js'
 import { postId, postOffice, sarian, museumId, oldPost } from './saryanPlan.js'
-import { saryanStair } from './saryanPlan.js'
-import { drawSteps } from './saryanSteps.js'
+import { saryanPlace } from './saryanPlace.js'
 import { sarianHouse, hayPost } from './saryanSites.js'
 import { shopCourt } from './abovyanCourt.js'
 import { pushkinGarden } from './pushkinGarden.js'
@@ -107,7 +107,8 @@ import { east, south, streets } from './streets.js'
 import { civic, civicIds } from './civicPlan.js'
 import { elevation } from './elevation.js'
 import { Stone, masonry } from './stonework.js'
-import { box, cyl, orb, solid, label, paintNow, std, PI, TAU, phone, camera } from './engine.js'
+import { box, cyl, orb, solid, label, paintNow, std, PI, TAU, phone } from './engine.js'
+import { sights as view } from './air.js'
 
 const pair = [-1, 1],
   limestone = 0xe7cda9,
@@ -246,7 +247,7 @@ const models = [
   [473409343, 36.3, 417, -0.812, ibis],
   [32804172, 115, 402.5, 3.06, grand],
   [32805818, 391.5, 186.45, 0.81, ani],
-  [475896782, 11.8, 482.65, -0.834, alexander],
+  [475896782, 11.8, 482.65, -0.834, (f, outline) => alexander(f, outline, { arch, balcony })],
   [224539908, 117.15, 920.8, -3.076, (f, o) => tufenkian(f, o, arch)],
   [20960090, ...museum, (f, outline) => repository(f, outline, { arch, flight })],
   [
@@ -430,6 +431,7 @@ export async function civicBuildings(build, pace) {
   const cafeDetails = build(hayat, 'Կոնդի հայաթ · սրճարան', () => furnishHayat(stone), yardLevel)
   const updateWest = westDetails(build)
   const updateRing = ringMonuments(build, stone, sights)
+  const updateSteps = saryanPlace(build, () => new Stone(stone, false, 0, local), sights)
   const closeDetails = [
     build(frame(east + 414.55, south + 581.55, Math.atan2(-26.1, -16.9)), 'Մանդարին · Թումանյան 9Ա', () => {
       const f = new Stone(stone, false, 0, local).frame(0, 0)
@@ -473,12 +475,6 @@ export async function civicBuildings(build, pace) {
       },
       0,
     ),
-    build(
-      saryanStair,
-      'Սարյանի աստիճաններ',
-      () => drawSteps(new Stone(stone, false, 0, local).frame(0, 0)),
-      0,
-    ),
     ...pyunikGrounds(build, stone),
     build(
       training,
@@ -502,13 +498,14 @@ export async function civicBuildings(build, pace) {
     paintedHall.visible = Math.abs(p.x - mansion.origin.x) < 32 && Math.abs(p.z - mansion.origin.z) < 32
     cafeDetails.visible = Math.abs(p.x - hayat.origin.x) < 62 && Math.abs(p.z - hayat.origin.z) < 70
     if (cafeDetails.visible) brew(t)
+    updateSteps(p)
     updateRing(p, t)
     updateWest(p, t)
     updateShop(p, t)
     summerHall(p)
     aramYards(p)
-    // A phone builds these as they come near, so it doesn't reach further than it can see.
-    const reach = phone ? Math.min(830, camera.far + 110) : 830
+    // A phone builds these as they come near, so it doesn't reach further than they are drawn.
+    const reach = phone ? Math.min(830, view.reach + 110) : 830
     for (const group of sights)
       group.visible = Math.hypot(p.x - group.position.x, p.z - group.position.z) < reach
   }
@@ -1354,30 +1351,6 @@ function ani(f, outline) {
   entry.sign(label('ԱՆԻ  ՊԼԱԶԱ  ՀՈԹԵԼ', '#364b48', '#ffdf9a', 12), 0, 4.607, 2.966, 8.56, 0.638)
   entry.sign(label('A N I   P L A Z A   H O T E L', '#364b48', '#ffdf9a', 14), 0, 4.085, 2.973, 7.603, 0.441)
   f.box(0x84786b, 12.4, 47.96, -9.06, 15.72, 5.7, 12.2)
-}
-function alexander(f, outline) {
-  outline(39.7, 0xdbc2b3, (e, w) => {
-    const n = Math.max(1, Math.round(w / 3.86))
-    for (let i = 0; i < n; i++) {
-      const x = centered(i, n, w)
-      for (let j = 0; j < 10; j++) {
-        const y = 4.22 + j * 3.48
-        e.window(x, y, y + 2.74, 2.19, 0.118, j + i, j < 4)
-        if (j < 4) balcony(e, x, y - 0.15, 2.7, basalt, 0.52)
-      }
-      e.window(x, 0.26, 3.88, 2.34, 0.065, i)
-    }
-  })
-  f.box(0x3b3736, 0, 6.25, 0.31, 18, 12.62, 0.7)
-  for (let k = 0; k < 37; k++) f.box(0x4e4846, 0, 0.16 + k * 0.34, 0.69, 18.2, 0.25, 0.14, 0, false)
-  for (let j = -3; j <= 3; j++) {
-    f.window(j * 2.48, 8.96, 11.21, 1.53, 0.81, j)
-    arch(f, j * 2.48, 4.83, 7.17, 0.81, 0.85, basalt)
-    f.window(j * 2.48, 0.21, 3.78, 1.71, 0.84, j)
-  }
-  f.panel(0, 0, 4.14, 0.97, 9.72, 0xffddad, 14)
-  balcony(f, 0, 4.29, 11.16, iron, 2.94)
-  f.sign(label('THE  ALEXANDER', '#272324', '#ffe0ad', 10), 0, 4.12, 3.16, 8.86, 0.76)
 }
 function cross(f, y, h) {
   f.box(0x473e38, 0, y + h * 0.5, 0, h * 0.056, h, h * 0.068)

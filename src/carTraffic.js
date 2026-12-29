@@ -285,6 +285,10 @@ export const drivers = { fleet: [] }
 // These two drive the routes of busLines.js, the others wherever their streets go.
 const numbered = (v) => v.bus === 'bus12' || v.bus === 'bus8'
 
+// How full the streets are, from 0 to 1. A chase needs room: then the buses stay away too.
+export const crowd = { share: 1 }
+const resting = (v) => crowd.share < 1 && (!!v.bus || ((v.order * 7) % 20) / 20 >= crowd.share)
+
 export function localTraffic(fleet, crossers = []) {
   drivers.fleet = fleet
   let roads, network
@@ -706,7 +710,7 @@ export function localTraffic(fleet, crossers = []) {
       routes.pass(dt)
       // They come before the others, who would leave no room for a bus.
       for (const o of movers) {
-        if (!numbered(o) || o.edge || o.stopped || (o.pause = (o.pause ?? 0) - dt) > 0) continue
+        if (!numbered(o) || resting(o) || o.edge || o.stopped || (o.pause = (o.pause ?? 0) - dt) > 0) continue
         join(o, p)
         if (!o.edge) o.pause = 0.35
       }
@@ -720,10 +724,14 @@ export function localTraffic(fleet, crossers = []) {
         clock = 0.4
         near = garage.filter((c) => c !== active && abs(c.pos.x - p.x) < horizon + 30 && abs(c.pos.z - p.z) < horizon + 30)
         // Parked cars that were pushed out of their place.
-        for (const o of fleet) if (o.kerb && o.car.group.visible) near.push(o.car)
+        for (const o of fleet) if ((o.kerb || o.own) && o.car.group.visible) near.push(o.car)
       }
     }
     const car = v.car
+    if (resting(v)) {
+      if (v.edge) leave(v)
+      return
+    }
     const away = v.edge ? distance(p, car.pos) : 0
     if (v.edge && away > horizon + 22) leave(v)
     if (v === movers[0]) {

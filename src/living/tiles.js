@@ -1,11 +1,15 @@
 // Turns the places of one city tile into meshes, a little at a time, and lets
 // go of them again when the tile is left behind.
 import * as T from 'three'
-import { scene } from '../engine.js'
+import { phone, scene } from '../engine.js'
+import { handOver } from '../smallNumbers.js'
 import { size, streets } from '../streets.js'
 import { materials, paintSigns, signMaterial } from './materials.js'
 import { fillIndex, layoutTexts, Pen, stateAt } from './pen.js'
 import { newKit, run } from './plan.js'
+import { bring, take } from '../breaking.js'
+import { carWall } from '../carWalls.js'
+import { ruleOf } from '../madeThings.js'
 
 const sheets = ['stone', 'glass', 'sign', 'leaf']
 export class LivingTile {
@@ -13,6 +17,8 @@ export class LivingTile {
     this.j = ((key % 2000) + 2000) % 2000
     if (this.j > 1000) this.j -= 2000
     this.i = Math.round((key - this.j) / 2000)
+    this.name = 'living ' + key
+    this.props = []
     this.waiting = [...pieces]
     this.pen = new Pen()
     this.parts = []
@@ -31,7 +37,9 @@ export class LivingTile {
     const { pen } = this
     const first = sheets.map((s) => [pen[s].count, pen[s].levels.length])
     try {
-      run(piece.module, piece.place, newKit(streets, pen))
+      const kit = newKit(streets, pen)
+      run(piece.module, piece.place, kit)
+      this.props.push(...kit.props)
     } catch (e) {
       // The walls are already missing from the houses. Put up plain ones.
       console.error('Living street "' + piece.name + '", place ' + (piece.place.name ?? '') + ' is drawn plain:', e)
@@ -82,6 +90,9 @@ export class LivingTile {
       index.setUsage(T.DynamicDrawUsage)
       g.setIndex(index)
       g.computeBoundingSphere()
+      // What a car can knock over moves later, so its corners have to stay.
+      const moves = this.props.some(({ from, to }) => to[s] > from[s])
+      if (phone) handOver(g, index, ...(moves ? [g.attributes.position, g.attributes.normal] : []))
       const mesh = new T.Mesh(g, material)
       mesh.name = 'Living ' + s
       mesh.castShadow = s !== 'sign'
@@ -97,6 +108,22 @@ export class LivingTile {
     }
     this.pen = null
     scene.add(this.group)
+    this.things()
+  }
+  // Benches, tables and the like can be knocked over by a car.
+  things() {
+    const list = this.props.flatMap(({ kind, wall: { x, z, w, d, high, top, angle }, from, to }) => {
+      const parts = this.meshes.map(({ mesh, sheet }) => ({ skin: mesh.geometry, from: from[sheet], count: to[sheet] - from[sheet] })).filter((p) => p.count)
+      const rule = ruleOf(kind, w, high, d)
+      return rule && parts.length ? [{ kind, rule, x, y: top - high, z, angle: -angle, parts }] : []
+    })
+    this.props = null
+    bring(this.name, list)
+    for (const q of list) {
+      const { size: [w, , d] } = q.rule
+      streets.claim(q, w + 0.1, d + 0.1)
+      carWall.claim(q, w + 0.3, d + 0.3)
+    }
   }
   signs(sheet, n) {
     const { texts } = this.pen
@@ -142,6 +169,7 @@ export class LivingTile {
   }
   dispose() {
     if (!this.group) return
+    take(this.name)
     scene.remove(this.group)
     for (const { mesh } of this.meshes) mesh.geometry.dispose()
     this.signMaterial?.dispose()

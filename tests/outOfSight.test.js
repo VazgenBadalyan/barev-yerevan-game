@@ -196,3 +196,20 @@ test('somebody who picks their own detail before each picture still does', () =>
   one.onBeforeRender(null, scene, camera)
   assert.equal(picked, 1)
 })
+
+test('nothing is asked before the program of the boxes is ready, or a house in sight would vanish', () => {
+  const { gl, person, picture, unseen } = street(), a = person(60)
+  const look = {}, program = { ready: false, isReady() { return this.ready } }, programs = []
+  const plain = unseen.begin.bind(unseen)
+  unseen.begin = (renderer, ...rest) => plain(Object.assign(renderer, {
+    info: { programs }, properties: { get: () => look },
+    compile() { programs.push(program); look.currentProgram = program },
+  }), ...rest)
+  gl.shows = () => true
+  for (let i = 0; i < 3 * rest; i++) assert.deepEqual(picture(), [a])
+  assert.equal(gl.asked, 0)
+  assert.equal(programs.length, 1, 'it is asked for once')
+  program.ready = true
+  for (let i = 0; i < 3 * rest; i++) picture()
+  assert.ok(gl.asked > 0)
+})

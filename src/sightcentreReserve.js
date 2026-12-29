@@ -2,6 +2,9 @@ import { hill } from './sites.js'
 import { angle, cityPoint } from './republicPlan.js'
 import { pianoFloor, pianoSite } from './babajanyanPlan.js'
 import { avenueAngle, avenuePoint } from './northPlan.js'
+import { onLetterWalk } from './alphabetWallPlan.js'
+import { onGerdaGround } from './gerdaMemorialPlan.js'
+import { onMuseumGround } from './matenadaranPlan.js'
 
 // The pavements before the long wings on both sides of the museum.
 export const wingWalks = [
@@ -18,15 +21,13 @@ const courts = [
   [29.7, -407.64, 0.066, -16, 16, -6.4, 20],
   // Aram Khachaturian behind the Opera.
   [11.94, -182.89, -3.075, -16, 16, -4, 18.4],
-  // The level court below the wall of the Matenadaran.
-  [501.75, -781.6, 0.768, -17.6, 17.6, 13.5, 29.4],
 ].map(([x, z, a, ...sides]) => [x, z, Math.cos(a), Math.sin(a), ...sides])
 export function sightReserve(x, z) {
   for (const [u, v, c, s, x0, x1, z0, z1] of courts) {
     const a = (x - u) * c + (z - v) * s, b = (z - v) * c - (x - u) * s
     if (a > x0 && a < x1 && b > z0 && b < z1) return true
   }
-  return inGarden(x - 6000, z + 3000)
+  return inGarden(x - 6000, z + 3000) || onLetterWalk(x - 6000, z + 3000) || onGerdaGround(x - 6000, z + 3000) || onMuseumGround(x - 6000, z + 3000)
 }
 // The garden at the foot of the Cascade with its walks, down to Isahakyan Street.
 export function inGarden(x, z) {
@@ -80,7 +81,8 @@ export const approaches = [
   [-764.9, -749, -3.003, 28, 28],
   [-896.2, -893.8, 0.087, 29, 24],
   [356, 65, 1.57, 30, 54],
-  [501.75, -781.6, 0.768, 52, 53],
+  // The landing at the foot of the steps to the Matenadaran.
+  [461.54, -735.36, 0.768, 11, 7],
   [-803, 785.4, Math.PI, 10, 66],
 ]
 // The forecourt of the gate of Victory Park and the parade ground of the museum. These

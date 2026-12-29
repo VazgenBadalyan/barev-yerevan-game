@@ -114,6 +114,24 @@ test('When even the lighter city does not stand, the page stops instead of openi
   assert.equal(third.recovery, false)
 })
 
+test('Whoever comes back to the page that says there was trouble gets the lighter city again', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const start = session()
+  start().opened()
+  start().opened()
+  assert.equal(start().interrupted, true)
+  // The phone closed that page in the background, without a goodbye.
+  const back = start()
+  assert.deepEqual([back.recovery, back.interrupted], [true, false])
+  // It still is too much, so the page stops again instead of trying over and over.
+  back.opened()
+  assert.equal(start().interrupted, true)
+  // The next time the city stands, and from then on nothing is in the way.
+  start().opened()
+  t.mock.timers.tick(firstMinute)
+  assert.deepEqual([start()].map((q) => [q.recovery, q.interrupted]), [[true, false]])
+})
+
 test('A phone that lost its graphics in the first minute reopens the lighter city', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const start = session(), one = start()
@@ -153,8 +171,8 @@ test('Leaving, or a page that was put aside, is not a phone that gave up', (t) =
 
 test('The next visit stops before the extra that was too much, and the city stays whole', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  // People, shadows, reflections, pictures, and then all of them together.
-  for (const [begun, name, most] of [[1, 'people', 0], [2, 'shadows', 1], [3, 'reflections', 2], [4, 'pictures', 3], [5, 'all', 1]]) {
+  // People, shadows, reflections, pictures, animals, and then all of them together.
+  for (const [begun, name, most] of [[1, 'people', 0], [2, 'shadows', 1], [3, 'reflections', 2], [4, 'pictures', 3], [5, 'animals', 4], [6, 'all', 1]]) {
     const clock = { now: 1e12 }, start = session(clock), first = start()
     assert.equal(first.most, Infinity)
     first.opened()
@@ -644,6 +662,7 @@ test('A page that was killed is reported when the browser opens it again', () =>
   const next = loader({ counts: true, phone: true, data: short })
   assert.deepEqual(next.events()[0], { event: 'city crashed', seconds: 0 })
   assert.equal(next.sent[0].properties.lighter, false)
+  assert.equal(next.sent[0].properties.late, false)
   for (const name of ['Arabkir', 'Kentron', 'a private map pin']) {
     const notes = new Map()
     loader({ counts: true, phone: true, data: notes }).win.cityOpened(() => name)
@@ -655,6 +674,31 @@ test('A page that was killed is reported when the browser opens it again', () =>
   good.win.cityOpened()
   good.win.dispatchEvent(new Event('pagehide'))
   assert.equal(loader({ counts: true, data: calm }).events().length, 1)
+})
+
+test('A phone that gives up long after the opening tells what it was doing', () => {
+  const data = new Map(), first = loader({ counts: true, phone: true, data })
+  first.win.cityOpened()
+  first.win.cityState = () => ({ doing: 'driving', moved: 310, refused: 2 })
+  first.win.cityCounts.add('activity started', { activity: 'piano' })
+  first.page.tick()
+  const key = 'yerevan.loading.v1', kept = JSON.parse(data.get(key))
+  assert.equal(kept.build ?? '', first.win.cityBuild)
+  // It stood for three minutes, and then the page was silent for seven seconds.
+  data.set(key, JSON.stringify({ ...kept, city: 180, at: Date.now() - 7000 }))
+  const told = loader({ counts: true, phone: true, data }).sent[0]
+  assert.equal(told.event, 'city crashed')
+  const { seconds, late, silent, doing, moved, refused, pause, last, screen } = told.properties
+  assert.deepEqual({ seconds, late, silent, doing, moved, refused, pause, last, screen },
+    { seconds: 180, late: true, silent: 7, doing: 'driving', moved: 310, refused: 2, pause: 0, last: 'piano', screen: '375x667@1' })
+  // Somebody who looks at another app, or leaves, did not see it give up.
+  for (const [type, how] of [['visibilitychange', (q) => { q.document.hidden = true; q.document.dispatchEvent(new Event('visibilitychange')) }], ['pagehide', (q) => q.win.dispatchEvent(new Event('pagehide'))]]) {
+    const calm = new Map(), one = loader({ counts: true, phone: true, data: calm })
+    one.win.cityOpened()
+    one.page.tick()
+    how(one)
+    assert.equal(calm.has(key), false, type)
+  }
 })
 
 test('A page that loads anew still knows what brought the visitor', () => {
@@ -713,4 +757,22 @@ test('A tab that was opened in the background and closed by the phone did not cr
   // A browser without a memory is not a page that started over.
   const blank = loader({ counts: true, data: { get() { throw Error('no') }, set() { throw Error('no') }, delete() { throw Error('no') } } })
   assert.equal(blank.events()[0].again, undefined)
+})
+
+test('A phone that gives up before the city is open tells its half of a trial', () => {
+  const data = new Map(), first = loader({ counts: true, phone: true, data })
+  first.win.cityHalf = 'single'
+  first.win.cityStep('files here')
+  const told = loader({ counts: true, phone: true, data }).sent[0]
+  assert.equal(told.event, 'city did not open')
+  assert.equal(told.properties.why, 'crashed')
+  assert.equal(told.properties.half, 'single')
+  const left = loader({ counts: true, phone: true })
+  left.win.cityHalf = 'groups'
+  left.win.dispatchEvent(new Event('pagehide'))
+  assert.equal(left.sent.at(-1).properties.half, 'groups')
+  // Everybody else says nothing about it.
+  const other = loader({ counts: true })
+  other.win.dispatchEvent(new Event('pagehide'))
+  assert.ok(!('half' in other.sent.at(-1).properties))
 })

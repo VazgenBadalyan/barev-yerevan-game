@@ -8,16 +8,18 @@ const nothing = () => {},
   V = (...a) => new T.Vector3(...a),
   drawing = () => ({ tick: nothing, effect: nothing, spark: nothing })
 globalThis.document ??= { querySelector: () => ({}), getElementById: () => ({}), createElement: () => ({ style: {} }), body: { append: nothing } }
+globalThis.matchMedia ??= () => ({ matches: false })
 const { interactions } = await alone('impacts.js', {
   albaPlan: {}, khorovats: {}, isahakyanPlan: {}, basin: {}, jet: {}, waterKit: { blaster: () => null },
   sites: {}, season: { winter: false }, winterPlan: {}, sound: {}, city: { parks: [] }, posts: {},
   streets: { inCentre: () => false, streets: {} },
+  kerbFeel: { stoneUnder: () => 0 }, elevation: { elevation: () => 0 },
   carWalls: { carWall: () => false },
   terrain: { ground: () => 0, tyreSurface: nothing },
   dynamics: { stepCount: () => 1, suspension: () => 0 },
   actors: { dist: (a, b) => a.distanceTo(b), delta: (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)) },
   snowballs: { thrownFX: drawing },
-  knocked: { sparks: drawing },
+  knocked: { sparks: drawing }, squareShow: { evening: { value: 0 } },
   engine: {
     V, PI: Math.PI, obstacles: [], scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b) => b,
     mesh: () => new T.Object3D(), std: nothing, flat: nothing,
@@ -27,7 +29,7 @@ const car = (x, z, turn = 0) => {
   const group = new T.Group()
   group.rotation.y = turn
   group.position.set(x, 0, z)
-  return { pos: group.position, group, long: 4.7, wide: 1.85, roof: 1.5, hit: null, body: { load: 1, vertical: 0 }, update: nothing }
+  return { pos: group.position, group, long: 4.7, wide: 1.85, roof: 1.5, mass: 1680, hit: null, obj: new T.Group(), body: { load: 1, vertical: 0, crushed: [0, 0] }, update: nothing }
 }
 const seen = ({ pos, group: { rotation: { y } }, long, wide }) => ({ ...pos, x: pos.x, y: 0, z: pos.z, ux: Math.sin(y), uz: Math.cos(y), long, wide })
 

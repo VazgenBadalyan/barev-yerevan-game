@@ -5,6 +5,7 @@ import { sourceCity } from '../tools/split-city.mjs'
 import { transitSegments } from '../tools/transit.mjs'
 import { transitNear } from '../src/transit.js'
 import { timetable } from '../src/busLines.js'
+import { bring, take, reclaim } from '../src/breaking.js'
 import { carWalls } from '../src/carWalls.js'
 import { retireTiles } from '../src/citySquares.js'
 import { findBlock } from '../src/living/plan.js'
@@ -46,6 +47,25 @@ test('A bench shared by successive regions stops cars until its tile leaves', ()
   after.take(42)
   assert.ok(!after.standsIn(9,13,.93,0))
   assert.ok(before.standsIn(9,13,.93,0))
+})
+
+test('A region change drops the old list and keeps knocked-down objects passable', () => {
+  const walls = x => carWalls({ boxes:[[x],[0],[20],[20],[0],[0],[100]], posts:[[],[],[],[]] })
+  const old = walls(800), next = walls(900)
+  const q = { x:9, y:0, z:0, angle:0, rule:{ foot:[0.4,0.4] } }
+  bring('shared bench', [q])
+  try {
+    old.claim(q, 0.4, 0.4)
+    old.restoreInto(next)
+    assert.equal(next.standsIn(8,0,.93,0), false)
+    assert.equal(next.standsIn(9,0,.93,0), true)
+    reclaim({ resident:()=>true }, next)
+    q.down = true
+    assert.equal(next.standsIn(9,0,.93,0), false)
+  } finally {
+    q.down = false
+    take('shared bench')
+  }
 })
 
 test('A distant view keeps the original wall attributes, roof steps and tree heights', () => {

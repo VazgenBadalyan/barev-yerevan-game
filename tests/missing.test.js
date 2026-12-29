@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { readFileSync, statSync } from 'node:fs'
 import map from '../public/map/kentron.json' with { type: 'json' }
 import data from '../src/missingHouses.json' with { type: 'json' }
-import { fenceHeight, workSites } from '../src/missingHouses.js'
+import { fenceHeight, workSites, nextSite } from '../src/missingHouses.js'
 import facts from '../src/houseFacts/missing.js'
 import { makeNetwork, insidePolygon } from '../src/streets.js'
 import { addressIndex, key } from '../src/address.js'
@@ -12,6 +12,18 @@ import { drawTower, tower, towards } from '../src/missingHousesTower.js'
 
 const net = makeNetwork(map)
 const sites = [...workSites]
+
+test('A phone can draw one visible building site at a time after a street change', () => {
+  const [a, b] = sites
+  const { x, z } = b.yards[0].pts[0]
+  const waiting = [a, b]
+  assert.equal(nextSite(waiting, x, z, 0), undefined)
+  assert.equal(nextSite(waiting, x, z, 0.1), b)
+  assert.deepEqual(waiting, [a])
+  assert.equal(nextSite(waiting, x, z, Infinity), a)
+  assert.equal(nextSite(waiting, x, z, Infinity), undefined)
+})
+
 const byId = new Map()
 for (const b of net.blocks) byId.set(b.id, [...(byId.get(b.id) ?? []), b])
 // Points every 40 cm along a closed line, with the wall they belong to.

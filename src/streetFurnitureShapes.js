@@ -436,19 +436,15 @@ const things = {
     sign(s, 'nostop', 0.3, 2.46)
   },
   bollards(s) {
-    for (let k = -2; k <= 2; k++) {
-      s.turned([[0.085, 0], [0.085, 0.09], [0.055, 0.13], [0.05, 0.72], [0.07, 0.75], [0.06, 0.82], [0, 0.87]], 8, 0x1f2224, { at: [k * 1.45, 0, 0] })
-      s.post(0.0545, 0.0535, 0.07, k * 1.45, 0.55, 0, 0xe9e7dc, 8)
-    }
+    for (let k = -2; k <= 2; k++) bollard(s, k * 1.45)
   },
   chain(s) {
-    for (let k = -2; k <= 2; k++) {
-      const x = k * 1.5
-      s.post(0.042, 0.036, 0.82, x, 0, 0, 0x2a2d2f, 6)
-      s.add(new T.SphereGeometry(0.056, 7, 5), 0x2a2d2f, { at: [x, 0.85, 0] })
-      if (k < 2) s.pipe([0, 0.25, 0.5, 0.75, 1].map((t) => [x + t * 1.5, 0.74 - 0.72 * t * (1 - t), 0]), 0.013, 0x33373a, 3)
-    }
+    for (let k = -2; k <= 2; k++) chainPost(s, k * 1.5, k < 2)
   },
+  // The same posts one by one, for when a car takes some of them along (breakables.js).
+  bollard: (s) => bollard(s, 0),
+  chainPost: (s) => chainPost(s, 0, true),
+  chainEnd: (s) => chainPost(s, 0, false),
   // White on purpose: each one gets its own green or grey.
   cabinet(s) {
     s.box(1.16, 0.16, 0.44, 0, 0.08, 0, 0xb0aba2)
@@ -524,17 +520,11 @@ const things = {
     s.bush(0, 0.68, 0, 0.42, 0.36, 0.42, [0x2c4122, 0x46632f, 0x587a3b, 0x3b552b, 0x6f8c4a], 9, 380, 0.15)
   },
   table(s) {
-    s.post(0.34, 0.34, 0.03, 0, 0.72, 0, 0x8c6a49, 10, { lid: true })
-    s.post(0.025, 0.025, 0.72, 0, 0, 0, dark, 5)
-    s.post(0.2, 0.18, 0.02, 0, 0, 0, dark, 8, { lid: true })
-    for (const [x, turn] of [[-0.68, Math.PI / 2], [0.68, -Math.PI / 2]]) {
-      const c = new T.Matrix4().compose(new T.Vector3(x, 0, 0), new T.Quaternion().setFromAxisAngle(up, turn), new T.Vector3(1, 1, 1))
-      const put = (w, h, d, a, b, e, tone) => s.add(unit, tone, { matrix: c.clone().multiply(new T.Matrix4().makeTranslation(a, b, e)).multiply(new T.Matrix4().makeScale(w, h, d)) })
-      put(0.42, 0.035, 0.42, 0, 0.45, 0, 0x6b4d36)
-      put(0.42, 0.36, 0.03, 0, 0.72, -0.2, 0x6b4d36)
-      for (const a of [-0.18, 0.18]) for (const e of [-0.18, 0.18]) put(0.025, 0.45, 0.025, a, 0.22, e, dark)
-    }
+    cafeTable(s)
+    for (const [x, turn] of [[-0.68, Math.PI / 2], [0.68, -Math.PI / 2]]) cafeChair(s, x, turn)
   },
+  cafeTable,
+  cafeChair: (s) => cafeChair(s, 0, 0),
   parasol(s) {
     s.post(0.024, 0.024, 2.6, 0, 0, 0, 0xb5b0a6, 6)
     s.box(0.5, 0.07, 0.5, 0, 0.035, 0, 0x8f8c86)
@@ -542,6 +532,27 @@ const things = {
     s.add(new T.ConeGeometry(1.86, 0.5, 4, 1, true).rotateY(Math.PI / 4).toNonIndexed().scale(-1, 1, 1), 0xcfc9bf, { at: [0, 2.6, 0] })
     for (const [x, z, w, d] of [[0, 1.31, 2.63, 0.02], [0, -1.31, 2.63, 0.02], [1.31, 0, 0.02, 2.63], [-1.31, 0, 0.02, 2.63]]) s.box(w, 0.2, d, x, 2.29, z, 0xf1ece2)
   },
+}
+function bollard(s, x) {
+  s.turned([[0.085, 0], [0.085, 0.09], [0.055, 0.13], [0.05, 0.72], [0.07, 0.75], [0.06, 0.82], [0, 0.87]], 8, 0x1f2224, { at: [x, 0, 0] })
+  s.post(0.0545, 0.0535, 0.07, x, 0.55, 0, 0xe9e7dc, 8)
+}
+function chainPost(s, x, chain) {
+  s.post(0.042, 0.036, 0.82, x, 0, 0, 0x2a2d2f, 6)
+  s.add(new T.SphereGeometry(0.056, 7, 5), 0x2a2d2f, { at: [x, 0.85, 0] })
+  if (chain) s.pipe([0, 0.25, 0.5, 0.75, 1].map((t) => [x + t * 1.5, 0.74 - 0.72 * t * (1 - t), 0]), 0.013, 0x33373a, 3)
+}
+function cafeTable(s) {
+  s.post(0.34, 0.34, 0.03, 0, 0.72, 0, 0x8c6a49, 10, { lid: true })
+  s.post(0.025, 0.025, 0.72, 0, 0, 0, dark, 5)
+  s.post(0.2, 0.18, 0.02, 0, 0, 0, dark, 8, { lid: true })
+}
+function cafeChair(s, x, turn) {
+  const c = new T.Matrix4().compose(new T.Vector3(x, 0, 0), new T.Quaternion().setFromAxisAngle(up, turn), new T.Vector3(1, 1, 1))
+  const put = (w, h, d, a, b, e, tone) => s.add(unit, tone, { matrix: c.clone().multiply(new T.Matrix4().makeTranslation(a, b, e)).multiply(new T.Matrix4().makeScale(w, h, d)) })
+  put(0.42, 0.035, 0.42, 0, 0.45, 0, 0x6b4d36)
+  put(0.42, 0.36, 0.03, 0, 0.72, -0.2, 0x6b4d36)
+  for (const a of [-0.18, 0.18]) for (const e of [-0.18, 0.18]) put(0.025, 0.45, 0.025, a, 0.22, e, dark)
 }
 function board(s, front, back) {
   s.post(0.24, 0.22, 3.4, 0, 0, 0, 0x6c7072, 9)
@@ -575,6 +586,11 @@ export function shelterGlass() {
   return g.done()
 }
 // Every shape by name. Lamps have a second, plain one for the distance.
+export function oneShape(name) {
+  const s = new Shape()
+  things[name](s)
+  return s.done()
+}
 export function allShapes() {
   const list = new Map()
   for (const [name, draw] of Object.entries(masts)) {

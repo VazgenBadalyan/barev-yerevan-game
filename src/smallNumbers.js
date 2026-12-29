@@ -18,24 +18,46 @@ function packed(attribute, Kind, most) {
 }
 const long = (q) => q?.itemSize === 3 && q.array instanceof Float32Array && !q.isInterleavedBufferAttribute
 
+// Which material a corner has is a whole number, and fits in the byte beside its colour.
+function kindBeside(buffer, geometry) {
+  const kind = geometry.attributes.patchID, list = kind?.array
+  if (!(list instanceof Float32Array) || kind.itemSize !== 1) return
+  for (let i = 0; i < list.length; i++) if (!(list[i] >= 0 && list[i] < 256 && list[i] % 1 === 0)) return
+  for (let i = 0; i < list.length; i++) buffer.array[i * 4 + 3] = list[i]
+  geometry.setAttribute('patchID', new InterleavedBufferAttribute(buffer, 1, 3, false))
+}
+
 export function smallNumbers(geometry) {
   const { normal, color } = geometry.attributes
   if (long(normal)) geometry.setAttribute('normal', packed(normal, Int8Array, 127))
-  if (long(color)) geometry.setAttribute('color', packed(color, Uint8Array, 255))
+  if (long(color)) {
+    const small = packed(color, Uint8Array, 255)
+    geometry.setAttribute('color', small)
+    if (small !== color) kindBeside(small.data, geometry)
+  }
   return geometry
 }
 
 // Once the graphics chip has a wall, nobody reads its numbers again. Keeping them
 // would hold every wall twice. The page starts anew if the chip ever loses them,
-// see lostPicture.js.
+// see lostPicture.js. "changing" are lists of the shape that still get new numbers.
 function letGo() {
   this.array = new this.array.constructor(0)
 }
-export function handOver(geometry) {
+export function handOver(geometry, ...changing) {
+  // Whoever asks for these later would find nothing to measure.
+  geometry.boundingBox ?? geometry.computeBoundingBox()
   geometry.boundingSphere ?? geometry.computeBoundingSphere()
   for (const q of [geometry.index, ...Object.values(geometry.attributes)]) {
+    if (changing.includes(q)) continue
     const kept = q?.data ?? q
     kept?.onUpload(letGo)
   }
   return geometry
+}
+
+// The same for a picture that was made here, dot by dot.
+export function sentOnce(texture) {
+  texture.onUpdate = () => (texture.image.data = null)
+  return texture
 }

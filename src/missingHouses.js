@@ -60,6 +60,14 @@ const first = 3.9,
   storey = 3.2
 export const fenceHeight = 2.2
 export const workSites = []
+
+// Regional files hold individual sites. Wait for a yard to come into range
+// and leave all other sites queued, including the next one in sight.
+export function nextSite(waiting, x, z, reach) {
+  const n = waiting.findIndex(site => site.yards.some(yard =>
+    yard.pts.some(p => Math.hypot(p.x - x, p.z - z) < reach)))
+  return n < 0 ? undefined : waiting.splice(n, 1)[0]
+}
 export function missingSites(blocks) {
   const known = new Set(blocks.map((b) => b.id))
   workSites.length = 0
@@ -101,9 +109,12 @@ function crane(id, { x, z }, top, rings, blocks) {
   const size = Math.max(...rings.map(({ pts }) => Math.max(...pts.map((p) => Math.hypot(p.x - x, p.z - z))))),
     reach = Math.round(Math.max(25, Math.min(38, size + 6)))
   let level = top + 9.5
-  for (const { pts, h } of blocks) {
+  for (let i = 0; i < blocks.length; i++) {
+    const { pts, h } = blocks[i]
     if (Math.abs(pts[0].x - x) > 140 || Math.abs(pts[0].z - z) > 140) continue
-    if (pts.some((p) => Math.hypot(p.x - x, p.z - z) < reach + 2)) level = Math.max(level, Math.max(...pts.map((p) => elevation(p.x, p.z))) + h + 5)
+    let close = false
+    for (let k = 0; k < pts.length && !close; k++) close = Math.hypot(pts[k].x - x, pts[k].z - z) < reach + 2
+    if (close) level = Math.max(level, Math.max(...pts.map((p) => elevation(p.x, p.z))) + h + 5)
   }
   const ground = elevation(x, z)
   const lot = (id * 0.6180339) % 1

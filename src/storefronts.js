@@ -10,7 +10,8 @@ import { ShopSheet } from './shopSheet.js'
 import { drawSpecial } from './shopSpecial.js'
 import { design, drawFront, lettersOf } from './shopFronts.js'
 import { drawTerrace, planTerraces, standTerraces } from './shopTerraces.js'
-import { drawStreetName, planStreetNames, plateWords } from './streetNames.js'
+import { drawStreetName, fallingSign, planStreetNames, plateWords } from './streetNames.js'
+import { bring, take } from './breaking.js'
 
 const { size } = city
 
@@ -39,7 +40,12 @@ export function shopBatches() {
     tiles.clear()
     for (const q of shops) put(q.x, q.z, (sheet) => (q.special ? drawSpecial(sheet.on(q), q, letters.find) : drawFront(sheet.on(q), q, letters.find)))
     for (const t of terraces) put(t.shop.x, t.shop.z, (sheet) => drawTerrace(sheet.on(t.shop, t.base), t))
-    for (const s of names) put(s.x, s.z, (sheet) => drawStreetName((site) => sheet.on(site, elevationOf(s)), s, letters.find))
+    // The signs with the names of streets can be knocked over, so each says which corners it has.
+    for (const s of names) put(s.x, s.z, (sheet, loose) => {
+      const from = sheet.position.length / 3
+      drawStreetName((site) => sheet.on(site, elevationOf(s)), s, letters.find)
+      loose.push([s, from, sheet.position.length / 3 - from])
+    })
   }
   if (net.detail) onRegion(current => {
     if (shops !== current.detail.fronts) plan()
@@ -49,10 +55,15 @@ export function shopBatches() {
   const batch = (i, j, group) => {
     const list = tiles.get(i * 2000 + j)
     if (!list) return
-    const sheet = new ShopSheet()
-    for (const draw of list) draw(sheet)
+    const sheet = new ShopSheet(),
+      loose = []
+    for (const draw of list) draw(sheet, loose)
     const mesh = sheet.mesh(material, shadow)
     if (mesh) group.add(mesh)
+    if (!loose.length) return
+    const skin = mesh.geometry
+    bring(skin, loose.map(([s, from, count]) => fallingSign(s, elevationOf(s), { skin, from, count })))
+    skin.addEventListener('dispose', () => take(skin))
   }
   // The New Year decorations hang on the same fronts, see winterStreets.js.
   return Object.defineProperty(batch, 'shops', { get: () => shops })

@@ -1,13 +1,12 @@
 import { centre } from './republicPlan.js'
 
-// The winter-first preview used 'yerevan.season'. Start in summer for
-// those players too, then restore only choices made in this version.
+// The city starts in winter. Whoever has chosen summer finds summer again.
 const key = 'yerevan.season.v2'
 export function initialSeason() {
   try {
-    return localStorage.getItem(key) === 'winter' ? 1 : 0
+    return localStorage.getItem(key) === 'summer' ? 0 : 1
   } catch {
-    return 0
+    return 1
   }
 }
 

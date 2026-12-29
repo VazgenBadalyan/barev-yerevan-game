@@ -1,3 +1,5 @@
+// First of all, because the city begins to draw while the files below are read.
+import './olderBrowsers.js'
 import { lower } from './norkPlan.js'
 import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
@@ -11,7 +13,8 @@ import './missingHousesDraw.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
-import { load, sharpen, closeCars, shelf, flush, withSeed, scene, opening, phone, phoneStart, indexStreetFixtures, welcomeLate, extras } from './engine.js'
+import { herdArrives, herdStaysAway } from './animalHerd.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
@@ -22,6 +25,9 @@ import { storyHome } from './storyHome.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
+import { tidied, tidyFirst, tidyUp } from './tidyUp.js'
+import { arrivals } from './whenNear.js'
+import { phoneLog } from './phoneLog.js'
 import { watchPicture } from './lostPicture.js'
 import './mapSearch.css'
 import './phone.css'
@@ -60,7 +66,13 @@ async function init() {
   building = true
   // One part at a time. In one go the page would stand still for seconds.
   let rested = 0
+  // Between these parts a phone clears up, see tidyUp.js.
+  const calm = phone ? [0, 0.3, 0.55] : []
   async function pace(part) {
+    if (part >= calm[0]) {
+      calm.shift()
+      await tidyUp()
+    }
     if (performance.now() - rested < 100) return
     show(downloaded + part * (built - downloaded))
     await breath()
@@ -84,6 +96,7 @@ async function init() {
   })
   // A phone is still receiving the last pictures for the first view.
   await files.at(-1).rest
+  if (phone) await tidyUp()
   if (bar.hidden) return
   window.cityStep?.('city built')
   if (!streets.roofed) loadLocalRoofs()
@@ -180,15 +193,17 @@ async function init() {
     if (opening.open) {
       document.querySelector('#loading').hidden = true
       phoneStart?.opened()
+      if (phone) tidyFirst()
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
-      startCounting({ language: document.documentElement.lang || 'en', ...(first.back && { again: first.back }) })
+      if (phone) window.cityState = phoneLog({ renderer, going: first.going, arrivals, tidied, half })
+      startCounting({ language: document.documentElement.lang || 'en', ...(half && { half }), ...(first.back && { again: first.back }) })
       window.cityOpened?.(() => {
         const point = first.spot()
         if (inCentre(point.x)) return districtAt(streets.cues?.regions, point)
       })
       shelf.open = true
       watchPicture(document.querySelector('#game'), {
-        tell: (back, seconds) => tally('graphics lost', { back, seconds }),
+        tell: (back, seconds) => tally('graphics lost', { back, seconds, ...(half && { half }) }),
         // A phone doesn't keep the walls and pictures that it sent to the card.
         whole: !phone,
         anew(shown) {
@@ -205,6 +220,12 @@ async function init() {
           .then((cars) => cars && closer(cars))
           .catch((e) => console.warn('The cars stay simple', e))
         whenItsTurn(extras, 'people', welcomeLate)
+        whenItsTurn(extras, 'animals', animalBodies)
+          .then(herdArrives)
+          .catch((e) => {
+            herdStaysAway()
+            console.warn('The city stays without animals', e)
+          })
       })
     } else {
       ready = Math.max(ready, opening.done)

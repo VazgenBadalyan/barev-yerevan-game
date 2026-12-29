@@ -64,6 +64,15 @@ export function system(agent = '') {
     ]),
   }
 }
+// Which kind of phone it is, as far as its browser says. Phones of one size and age
+// close a page at the same point, so this shows whether only some of them do.
+export function phoneKind(agent = '', screen, ratio = 1) {
+  const number = (pattern) => pattern.exec(agent)?.slice(1).join('.')
+  const ios = /iPhone|iPad/.test(agent) && number(/ OS (\d+)[_.](\d+)/),
+    safari = number(/Version\/(\d+)\.(\d+)/)
+  const sides = screen ? [screen.width, screen.height].sort((a, b) => a - b).join('x') + '@' + ratio : ''
+  return { ...(ios ? { ios } : {}), ...(safari ? { safari } : {}), ...(sides ? { screen: sides } : {}) }
+}
 // What went wrong, without anything in quotes or after a # or ?: those parts of an
 // error can repeat words from a page or a link. A picture or script that did not
 // load gives only an event, which says what kind of thing it was.
@@ -90,7 +99,8 @@ export function counter(place, how) {
     sitting = how.sitting,
     now = how.now || Date.now,
     id = how.id || timedId,
-    always = how.always || {}
+    always = how.always || {},
+    state = how.state || (() => null)
   const read = (store, key) => {
     try {
       return JSON.parse(store?.getItem(key) || 'null')
@@ -113,6 +123,9 @@ export function counter(place, how) {
     from = null,
     pace = { frames: 0, time: 0, freezes: 0 },
     resumed = true,
+    last = null,
+    asked = null,
+    waits = [],
     seat = read(sitting, sittingKey)
   function seated(at) {
     if (!(seat?.id && at - seat.last < halfHour && at - seat.start < day - halfHour)) seat = { id: id(at), start: at }
@@ -122,6 +135,7 @@ export function counter(place, how) {
   }
   function add(event, details = {}) {
     const at = now()
+    last = { what: details.activity || event, at }
     queue.push({
       event,
       timestamp: new Date(at).toISOString(),
@@ -141,7 +155,7 @@ export function counter(place, how) {
     // A sleeping computer can hold one stretch open for a night.
     if (seconds > 0) {
       const smooth = pace.time > 2000 ? { fps: Math.round((1000 * pace.frames) / pace.time), freezes: pace.freezes } : {}
-      add('time in the city', { seconds: Math.min(seconds, 4 * 3600), ...smooth })
+      add('time in the city', { seconds: Math.min(seconds, 4 * 3600), ...smooth, ...state() })
     }
     pace = { frames: 0, time: 0, freezes: 0 }
   }
@@ -163,6 +177,14 @@ export function counter(place, how) {
       pace.frames++
       pace.time += ms
       if (ms > 250) pace.freezes++
+    },
+    // Asked once a second: what happened last, and by how much the page was late, at
+    // most, in the last ten times. This also runs while the picture rests.
+    recent() {
+      const at = now()
+      if (asked !== null) waits = [Math.max(0, at - asked - 1000), ...waits.slice(0, 9)]
+      asked = at
+      return { pause: Math.max(0, ...waits), ...(last ? { last: last.what, ago: Math.round((at - last.at) / 1000) } : {}) }
     },
     show(on) {
       resumed = true
@@ -204,6 +226,15 @@ export function doing(activity) {
 export const touchFirst = (navigator, coarse = matchMedia('(pointer: coarse)').matches) =>
   coarse || (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent))
 
+// What the game itself knows about its state, see phoneLog.js.
+function cityState() {
+  try {
+    return globalThis.window?.cityState?.() ?? null
+  } catch {
+    return null
+  }
+}
+const build = () => (globalThis.window?.cityBuild ? { build: window.cityBuild } : {})
 function connect() {
   // The page started to count before the game was here.
   if (globalThis.window?.cityCounts) return window.cityCounts
@@ -216,7 +247,12 @@ function connect() {
   return counter(counting, {
     keep: store('localStorage'),
     sitting: store('sessionStorage'),
-    always: { ...system(navigator.userAgent), phone: touchFirst(navigator) },
+    always: {
+      ...system(navigator.userAgent),
+      phone: touchFirst(navigator),
+      ...(touchFirst(navigator) ? phoneKind(navigator.userAgent, globalThis.screen, globalThis.devicePixelRatio) : {}),
+    },
+    state: cityState,
     // Plain text needs no permission round first, so it still gets out while a
     // page closes. A lost count is not worth a second try or an error on the screen.
     post: (url, body, leaving) =>
@@ -286,7 +322,9 @@ export function watchOpening(again) {
       else sessionStorage.removeItem(loadingKey)
     } catch {}
   }
-  const write = () => note({ step, away, seconds: waited() })
+  // Which half of a trial, once the game knows it, see drawTrial.js.
+  const half = () => window.cityHalf || undefined
+  const write = () => note({ step, away, seconds: waited(), half: half() })
   let before = null
   try {
     before = JSON.parse(sessionStorage.getItem(loadingKey))
@@ -295,13 +333,30 @@ export function watchOpening(again) {
     counts.add(event, details)
     return counts.flush(true)
   }
-  if (before?.city >= 0) counts.add('city crashed', { seconds: before.city, ...districtField(before.district), lighter: !!before.lighter, ...(before.extra ? { extra: String(before.extra) } : {}), ...came() })
+  if (before?.city >= 0) {
+    counts.add('city crashed', {
+      // Not unpacked, see counter(). What is undefined is not sent.
+      ...before,
+      district: districtField(before.district).district,
+      city: undefined,
+      at: undefined,
+      seconds: before.city,
+      // Until 28 December 2026 only the first minute was watched. Leave these out to compare.
+      late: before.city * 1000 >= firstMinute,
+      lighter: !!before.lighter,
+      ...(before.extra ? { extra: String(before.extra) } : {}),
+      // From the last sign of life to this new page. A page that hung first is silent for long.
+      ...(before.at ? { silent: Math.max(0, Math.round((Date.now() - before.at) / 1000)) } : {}),
+      ...came(),
+    })
+  }
   else if (before?.step)
     counts.add('city did not open', {
       why: before.error ? 'error' : before.away ? 'closed while away' : 'crashed',
       step: String(before.step),
       seconds: Number(before.seconds) || 0,
       ...(before.error ? { error: trouble(before.error) } : {}),
+      ...(before.half ? { half: String(before.half) } : {}),
       ...came(),
     })
   send('loading step', { step, seconds: waited(), ...(again ? { again } : {}), ...came() })
@@ -315,7 +370,7 @@ export function watchOpening(again) {
   const failed = (why, error) => {
     if (over) return
     end()
-    const what = { step, seconds: waited(), ...(error ? { error: trouble(error) } : {}) }
+    const what = { step, seconds: waited(), ...(half() ? { half: half() } : {}), ...(error ? { error: trouble(error) } : {}) }
     const sent = send('city did not open', { why, ...what, ...came() })
     if (!error) return
     // Without a connection this cannot be told now. The next try tells it.
@@ -348,13 +403,18 @@ export function watchOpening(again) {
       end()
       send('loading step', { step: 'starts over', from: step, reason, error: trouble(error), seconds: waited() })
     },
-    // Many phones that give up do it just after the city opened. For a minute the
-    // page still writes down that it is alive.
+    // A phone can give up at any moment of a visit. As long as somebody looks at the
+    // city, the page writes down that it is alive and what it is doing.
     opened(lighter, extra, district) {
       if (over) return
       end()
       const begun = Date.now()
-      const stay = () => note(document.hidden ? null : { city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter, extra: extra?.(), ...districtField(district?.()) })
+      const stay = () =>
+        note(
+          document.hidden
+            ? null
+            : { ...cityState(), ...counts.recent(), ...build(), ...districtField(district?.()), at: Date.now(), city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter, extra: extra?.() },
+        )
       stay()
       const staying = setInterval(stay, 1000)
       const settled = () => {
@@ -364,7 +424,6 @@ export function watchOpening(again) {
       }
       document.addEventListener('visibilitychange', stay)
       addEventListener('pagehide', settled, { once: true })
-      setTimeout(settled, firstMinute)
     },
   }
 }
@@ -373,7 +432,7 @@ export function startCounting(details) {
   if (one) return
   one = connect()
   if (!one) return
-  one.open({ loading: waited(), ...came(), ...details })
+  one.open({ loading: waited(), ...build(), ...came(), ...details })
   for (const q of early.splice(0)) one.add(...q)
   // At once: a phone that gives up a moment later did open the city.
   one.flush(true)

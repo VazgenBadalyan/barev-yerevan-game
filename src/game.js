@@ -1,7 +1,8 @@
-import { pinkOne } from './pinkCar.js'
+import { pink, pinkOne } from './pinkCar.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
 import { crowdReply } from './crowdReply.js'
+import { repairCard } from './repairCard.js'
 import { toBeSeen } from './seeThrough.js'
 import { alsoOffer } from './mapSearch.js'
 import { veil } from './veil.js'
@@ -25,12 +26,14 @@ import { challenges, scoreBook, mountainMissions } from './missionBook.js'
 import { beat, doing, tally } from './counting.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
+import { narekChase } from './narekChase.js'
 import { discovery } from './discovery.js'
 import { invitations, invitationAt, taps, nearestTap, stampBook } from './invitations.js'
 import { supperConversation } from './terraceTalk.js'
 import { counterDistance, counterView } from './marketSales.js'
 import { pulpulakTrail, tapRange } from './pulpulakTrail.js'
 import { streetSprings } from './pulpulaks.js'
+import { sipFrom, standBeside } from './pulpulakPlaces.js'
 import { gathering } from './gathering.js'
 import { ringMonument, mamikonyan, charentsPoet, hotelStop, facultyStop, horse, poet } from './ringPlan.js'
 import { mealView } from './charentsBuildings.js'
@@ -118,6 +121,7 @@ import { atChamber, chimes } from './isahakyanPlan.js'
 import { atSchool, kogh } from './koghPlan.js'
 import { bankStart, courtStart } from './aramCourts.js'
 import { carWall } from './carWalls.js'
+import { standsInWay } from './breaking.js'
 import { summerView, insideSummer, summerLook } from './summerPlan.js'
 import { movieNight, atCinema } from './cinemaPlan.js'
 import { cinemaVisit } from './cinemaVisit.js'
@@ -145,7 +149,13 @@ import { lobbyCamera, platformAt, stations, metroApproach } from './metroPlan.js
 import { metroRide } from './metroRide.js'
 import { aragatsTrip } from './aragats.js'
 import { letCityGo } from './cityGone.js'
-import { fleetParts } from './carFleet.js'
+import { fleetParts, parkedNear, bonnetOf } from './carFleet.js'
+import { herdComes, herdLeaves } from './animalHerd.js'
+import { animalCity } from './animalCity.js'
+import { animalName } from './animalName.js'
+import { animalCare } from './animalCare.js'
+import { animalQuest } from './animalQuest.js'
+import animalPlan from './animalPlan.json' with { type: 'json' }
 import { forgetBodies } from './peopleBody.js'
 import { onAragats } from './aragatsSpot.js'
 import { messageView } from './messageView.js'
@@ -187,8 +197,9 @@ import { snowfall } from './snowfall.js'
 import { stir } from './stir.js'
 import { parkingGuy } from './parkingGuy.js'
 import { toyCars } from './toyCars.js'
+import { scooterRide } from './scooterRide.js'
 import { live } from './liveStations.js'
-import { lot as parkingLot, toWorld as onLot } from './parkingGuyPlan.js'
+import { inTheWay, lot as parkingLot, toLot, toWorld as onLot } from './parkingGuyPlan.js'
 import { crossingTicks } from './crossingLife.js'
 import { angle as squareAngle, overlook, cityPoint, parkedBays, bay } from './republicPlan.js'
 import { portraitLens } from './portraitLens.js'
@@ -213,6 +224,7 @@ import { inside, upstairs } from './home.js'
 import { X, Z, F } from './interior.js'
 import { districtCars } from './eraz.js'
 import { chassis } from './dynamics.js'
+import { dead, stutters } from './carHealth.js'
 import { walkCamera } from './walkCamera.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { postAt } from './posts.js'
@@ -263,6 +275,7 @@ import {
 import { northDining } from './northPlan.js'
 import { patioStop } from './squarePatioPlan.js'
 import { workViews } from './kentronWorksPlan.js'
+import { atGerda, gerdaCard, gerdaPrompt } from './gerdaMemorialPlan.js'
 import { monumentHint, summitWalk, deckHeight, monumentSteer } from './monumentWalk.js'
 import { levels, ground, summit } from './cascade.js'
 import { el, key, icon, objective, marker, hint, hints, handheld, toast, say, messageTick, drawMap } from './hud.js'
@@ -286,7 +299,11 @@ import {
   carRadio,
   selectTrack,
   selectedTrack,
+  citySoundMode,
+  cityRecordings,
+  cycleCitySound,
 } from './sound.js'
+import { cityEars } from './cityEars.js'
 
 import { aniAtGarden, filmByCat, gtAtGarden, gardenCircuit, parliamentWalk } from './cascadeRoute.js'
 
@@ -477,6 +494,11 @@ export function game(world, home) {
   const streetCrews = streetCameras(scene,streets)
   const boardYard = yardNardi(scene)
   const fountainField = streetSprings()
+  const scooter = scooterRide(player, {
+    free: (x, z) => !overlaps(x, z) && !postAt(x, z, 0.24, p.y),
+    warn: (p, heading) => contacts.comingThrough(p, heading),
+  })
+  const ears = cityEars(cars)
   const book = stampBook()
   const records = scoreBook()
   const keepScore = records.record
@@ -496,13 +518,13 @@ export function game(world, home) {
     toast(title + '   ·   +֏ 700   ·   ' + book.done.size + ' / ' + invitations.length, 4)
   }
   function visitTap(q) {
-    const step = q.seven ? 2.42 : 1.48
     let dx = 0,
-      dz = step
+      dz = 1.48
     for (let i = 0; i < 12; i++) {
-      const approach = (q.seven ? -Math.PI / 2 : q.spout?.angle ?? 0) + (i * Math.PI) / 6
-      dx = step * Math.sin(approach)
-      dz = step * Math.cos(approach)
+      const approach = (q.spout?.angle ?? 0) + (i * Math.PI) / 6,
+        beside = standBeside(q, i)
+      dx = beside ? beside.x - q.x : 1.48 * Math.sin(approach)
+      dz = beside ? beside.z - q.z : 1.48 * Math.cos(approach)
       if (!blocked(q.x + dx, q.z + dz, 0.4, ground(q.x, q.z))) break
     }
     centreTravel({ x: q.x + dx, z: q.z + dz, visit: true, pitch: -0.22, yaw: Math.atan2(-dx, dz) })
@@ -516,6 +538,14 @@ export function game(world, home) {
     if (!q) return
     if (arcade.type) arcade.finish()
     coffeeShot = roomShot = sip = null
+    if (id !== 'paws') quest.drop()
+    else {
+      if (!quest.pending) tally('mission started', { mission: id })
+      const message = quest.start(actionName)
+      mission()
+      if (message) toast(message, 5)
+      return
+    }
     if (id === 'water') {
       // Pausing and resuming the trail is not a new start.
       if (!trail.pending || actionName === 'restart') tally('mission started', { mission: id })
@@ -580,7 +610,23 @@ export function game(world, home) {
     vehicle, player, money,
     began: () => tally('mission started', { mission: 'parking' }),
     score: (stars) => records.record('parking', stars),
+    makeRoom: emptyTheLot,
   })
+  // Whatever stands in the lot goes to a line behind the guy. Traffic drives on by itself.
+  function emptyTheLot() {
+    const angle = parkingLot.angle + PI / 2
+    for (const v of contacts.cars) {
+      if (!v.group.visible || Math.abs(v.pos.y - p.y) > 3 || !inTheWay(toLot(v.pos.x, v.pos.z))) continue
+      if (cars.fleet.some((f) => f.car === v && f.edge)) continue
+      const q = onLot(-3, -9.5)
+      v.pos.copy(parkingSpot(v, q.x, q.z, angle))
+      v.pos.y += 0.008
+      v.group.rotation.set(0, PI - angle, 0, 'YXZ')
+      alignToRoad(v)
+      v.hit = null
+      v.body = chassis()
+    }
+  }
   function toTheLot() {
     if (arcade.type) arcade.finish()
     coffeeShot = roomShot = sip = null
@@ -604,6 +650,7 @@ export function game(world, home) {
     toast(result.text, 1.7)
   }
   const replies = crowdReply(el('hud'), camera)
+  const nameOver = animalName(el('hud'), camera)
   const contacts = interactions(
     people.crowd.concat(vendors),
     garage,
@@ -624,7 +671,16 @@ export function game(world, home) {
       if (!driving && poolside(p)) splashResult(pond.splash(i, t))
     },
     (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
+    {
+      onStartled: (person) => replies.say(person, { hy: 'Կամա՛ց, ջան', en: 'Easy, dear!', mood: 'mad' }),
+      onFall: (what) => !onDuty() && repairs.fell(what),
+      // Dogs, cats and birds do not like water and snow coming down next to them.
+      onLand: (point) => animals.scare(point.x, point.z),
+    },
   )
+  // What a wild drive would cost the city. Missions have their own cards.
+  const onDuty = () => !free || photo || trip.active || festival.active || cake.active || narek.active || valet.active || toys.active || !!quest?.active || !!arcade.type
+  const repairs = repairCard(el('hud'))
   // Skating: how far along the stroke he is and how much of it shows.
   let gliding = false,
     glide = 0,
@@ -812,6 +868,7 @@ export function game(world, home) {
   const visit = diningVisit(joinArmen)
   const alley = courtGuide()
   const trail = pulpulakTrail(book, nav, alley, visitTap)
+  let quest = null // a street dog and the way to its water, see animalQuest.js
   const mall = tashirVisit()
   const line = ropeway()
   const concert = arenaPerformance()
@@ -879,6 +936,8 @@ export function game(world, home) {
       if (!phone || yerevan) return
       yerevan = spot.here()
       cityOver()
+      animals.forget()
+      herdLeaves()
       const people = Object.values(models).map((q) => q?.scene).filter(Boolean)
       letCityGo(scene, [...stays, player.group, ...fleetParts(), ...people, ...Object.values(mat)])
       forgetBodies()
@@ -1143,6 +1202,7 @@ export function game(world, home) {
         'Follow the next gold marker',
         'flag',
       )
+    else if (quest?.active) objective(...quest.lines)
     else if (trail.active)
       objective('PULPULAK TRAIL   /   ' + book.drank.size + ' OF 3', nav.name, 'Follow the gold route', 'flag')
     else if (diningCoords(p)) objective('ԼԱՎԱՇ   /   21 TUMANYAN', 'Lavash', visit.hint, 'flag')
@@ -1263,8 +1323,9 @@ export function game(world, home) {
         target = point(q.x, q.z)
         return
       }
+      if (quest?.target) return void (target = quest.target)
       target =
-        trail.active && (!nav.destination.walk || !alley.active) && dist(p, nav.destination) < 55
+        (trail.active || quest?.tap) && nav.destination && (!nav.destination.walk || !alley.active) && dist(p, nav.destination) < 55
           ? point(nav.destination.x, nav.destination.z)
           : nav.destination
             ? nav.marker
@@ -1461,6 +1522,7 @@ export function game(world, home) {
       el('hud').hidden = photo
     }
     if (cake.active && name) return cake.press('Escape')
+    if (narek.active && name) return narek.press('Escape')
     // The mountain has a map of its own.
     if (aragats.active && ['map', 'cityMap', 'districts'].includes(name)) {
       if (paused) showScene('')
@@ -1491,6 +1553,13 @@ export function game(world, home) {
       links.querySelector('small').textContent = place.hy
       links.querySelector('h1').textContent = place.name
       links.querySelector('p').textContent = place.story
+      if (place.more) {
+        const more = document.createElement('p'),
+          link = document.createElement('a')
+        more.textContent = place.more.text
+        Object.assign(link, { href: place.more.link, target: '_blank', rel: 'noopener noreferrer', textContent: place.more.site + ' ↗' })
+        links.querySelector('p').after(more, link)
+      }
       const plot =
         place.ring && buildingPart(streets, place.ring, east, south)
       if (plot && plot.id === place.id) {
@@ -1501,7 +1570,7 @@ export function game(world, home) {
       }
       const back = links.querySelector('button')
       back.onclick = () => showScene('')
-      back.focus()
+      back.focus({ preventScroll: true })
       return
     }
     if (name === 'missions') {
@@ -1510,6 +1579,7 @@ export function game(world, home) {
         book,
         last: lastJob,
         trail,
+        quest,
         near: aragats.active ? null : atTap(),
         close: () => showScene(''),
         choose(id, actionName) {
@@ -1658,7 +1728,7 @@ export function game(world, home) {
           (free ? '' : '<button data-act="free">Free roam</button>') +
           '<button data-act="graphics" title="Auto adjusts resolution and distant detail under load. Smooth reduces shadows and distant detail sooner. Sharp keeps full resolution.">Graphics · ' +
           quality.mode +
-          '</button><button data-act="full">Full screen</button>' +
+          '</button>' + (cityRecordings ? '<button data-act="city-sound"></button>' : '') + '<button data-act="full">Full screen</button>' +
           (up ? '' : '<button data-act="again">' + (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>')) +
       '</div></article>'
     // A phone keeps the time of day and the sound here, off the main screen.
@@ -1666,6 +1736,7 @@ export function game(world, home) {
       for (const [act, text] of [
         ['time', 'Time · ' + daylight.names[daylight.index]],
         ['sound', 'Sound · ' + (audioOn() ? 'On' : 'Off')],
+        ['city-sound', 'City sounds · ' + citySoundMode()],
       ]) {
         const button = links.querySelector(`[data-act="${act}"]`)
         if (button) button.textContent = text
@@ -1702,6 +1773,10 @@ export function game(world, home) {
           } catch {}
           resize(quality)
           return
+        }
+        if (a === 'city-sound') {
+          cycleCitySound()
+          return labels()
         }
         if (a === 'full') {
           if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {})
@@ -1758,7 +1833,7 @@ export function game(world, home) {
     if (!driving || p !== car.pos) return
     car.lights(false)
     // If the player fast-travels during a jump, let the old car finish falling.
-    if (car.body.hang > 0 || Math.abs(car.body.vertical) > 0.4)
+    if (car.body.hang > 0 || (car.body.tip && !car.body.over) || Math.abs(car.body.vertical) > 0.4)
       car.hit = {
         time: 0,
         v: hSpeed.clone(),
@@ -1835,6 +1910,8 @@ export function game(world, home) {
     if (inCentre(x) && !onSteps(x, z)) alignToRoad(v)
     v.hit = null
     v.body = chassis()
+    // Back on the road it is as good as new. That goes for R too.
+    contacts.mend(v)
     ride(v)
   }
   function startParliamentWalk(route) {
@@ -1862,6 +1939,7 @@ export function game(world, home) {
     park()
     car = garage[0]
     car.body = chassis()
+    contacts.mend(car)
     const spot = parkingSpot(car, gtAtGarden.x, gtAtGarden.z, gtAtGarden.yaw)
     car.pos.copy(spot)
     car.pos.y += 0.008
@@ -1898,6 +1976,7 @@ export function game(world, home) {
     } else homeTravel()
   }
   function ride(v) {
+    stalled = null
     conversation(null)
     input.reset()
     const moving = cars.claim(v, garage)
@@ -2054,8 +2133,18 @@ export function game(world, home) {
     )
   }
   function interact() {
+    if (scooter.falling) return
+    if (scooter.active) return scooter.leave()
+    if (el('prompt').dataset.text === 'Ride the scooter' && scooter.take(p)) {
+      endPerformance()
+      conversation(null)
+      if (!handheld.matches) toast('Shift to go faster   ·   E to get off', 4)
+      return
+    }
     if (speaker?.terrace || speaker?.counter) return conversation(null)
     if (!driving && !speaker && taxi.ready(p)) return softly(rideToAragats)
+    if (!driving && care.takes(el('prompt').dataset.text)) return care.press()
+    if (!driving && el('prompt').dataset.text === gerdaPrompt) return showScene('building', gerdaCard)
     if (!driving && !speaker && !air && !arcade.type && valet.ready(p)) {
       keys.clear()
       input.reset()
@@ -2456,7 +2545,7 @@ export function game(world, home) {
   }
   function canAim() {
     if (aragats.active) return aragats.canAim && !paused
-    if (cake.active || valet.active || toys.active) return false
+    if (cake.active || narek.active || valet.active || toys.active || scooter.active || scooter.falling) return false
     if (ensemble.active || festival.active) return false
     if (
       line.active ||
@@ -2482,6 +2571,7 @@ export function game(world, home) {
     if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
     if (cake.active && k !== 'KeyV') return cake.press(k)
+    if (narek.active && k !== 'KeyV') return narek.press(k)
     if (ensemble.active && ['Escape', 'KeyM'].includes(k)) {
       ensemble.reset()
       if (k === 'Escape') return
@@ -2534,6 +2624,7 @@ export function game(world, home) {
     if (k === 'Digit2' && !photo) return takeInvitation('nardi')
     if (k === 'Digit3' && !photo) return workTheLot()
     if (k === 'Digit5' && !photo) return cake.start()
+    if (k === 'Digit4' && !photo) return narek.start()
     if (k === 'Digit1' && !photo) return festival.start()
     if (!going && ((k === 'KeyC' && !focus.aiming) || (k === 'KeyL' && !arcade.type) || /^Key[HUIBGT]$/.test(k)))
       return softly(() => {
@@ -2615,16 +2706,17 @@ export function game(world, home) {
     if (k === 'KeyN' && driving) nextTrack()
     if (k === 'KeyF' && driving) nextStation()
     if (k === 'KeyE') interact()
-    if (k === 'KeyF' && !driving) {
+    // An open message gets its heart first, then the dog beside it its food.
+    if (k === 'KeyF' && !driving && (wishes.heart() || scooter.active || !care.feed())) {
       if (!focus.aiming) focus.linger = 0
       wave = 2.85
       people.greet(p, replies.say)
-      wishes.heart()
     }
     if (k === 'KeyV') el('sound').innerHTML = icon(toggleAudio() ? 'audio' : 'mute')
-    if (k === 'Space' && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
+    if (k === 'Space' && !scooter.falling && !shopping() && !diningCoords(p) && !inside(p) && !driving && air <= 0) {
       roof = null
-      jumpV = push
+      // Wheels do not lift off as easily as shoes.
+      jumpV = scooter.active ? push * 0.72 : push
       air = 0.015
     }
   }
@@ -2687,6 +2779,7 @@ export function game(world, home) {
     canTurn: () =>
       !paused &&
       !cake.frozen &&
+      !narek.frozen &&
       !home.busy &&
       !concert.active &&
       !festival.frozen,
@@ -2740,6 +2833,50 @@ export function game(world, home) {
     },
   })
   let festivalWinter = false
+  // The groom's wedding rental is the pink one that parks at the Cascade.
+  const narek = narekChase({
+    pink: garage.find((v) => v.stand?.tone === pink),
+    contacts, fleet: cars.fleet, garage,
+    enter(q) {
+      showScene('')
+      flameView = null
+      leaveStory()
+      arcade.finish()
+      home.resetVisit()
+      coffeeShot = roomShot = sip = null
+      quest.drop()
+      nav.select(null, '')
+      warp(point(q.x, q.z), q.yaw)
+      placeVehicle(squareCars[2], q.x, q.z, q.yaw, streets.nearest(q.x, q.z).edge.street)
+      boost = 1
+      return car
+    },
+    clear() {
+      input.reset()
+      keys.clear()
+      stick.x = stick.y = 0
+    },
+    // Back on the road, but not repaired: a wrecked car ends the chase.
+    recover() {
+      const { harm } = car
+      reset()
+      car.harm = harm
+    },
+    slow: (k) => hSpeed.multiplyScalar(k),
+    nudge(x, z) {
+      hSpeed.x += x
+      hSpeed.z += z
+    },
+    won(s) {
+      money(500 * s.stars)
+      records.record('narek', s.stars)
+    },
+    exit() {
+      nav.select(null, '')
+      previousMode = ''
+      mission()
+    },
+  })
   const festival = createVardavar({
     record: (stars) => records.record('vardavar', stars),
     player,
@@ -2832,6 +2969,7 @@ export function game(world, home) {
     return closest
   }
   const chaseFloor = chaseSurface(contacts.cars, blocked, rail)
+  const groundNear = (x, z) => ground(x, z, p.y)
   function overlaps(x, z) {
     if (p.y < 3.24 && rail.blocked(x, z, 0.287)) return true
     if (shopping()) return interiorBlocked(x, z, 0.291, p.y)
@@ -2840,12 +2978,55 @@ export function game(world, home) {
     if (floor > p.y + 0.62) return true
     if (blocked(x, z, high ? 0.229 : 0.298, Math.max(floor, p.y))) return true
     if (high) return false
+    // Whatever else is drawn there and solid: benches, tubs, walls, columns, scooters.
+    if (inCentre(p.x) && (carWall.stops(x, z, 0.22, p.y, p.x, p.z, groundNear) || standsInWay(p.x, p.z, x, z, p.y))) return true
     for (const v of contacts.cars) {
       if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3 || p.y + 1.72 < v.pos.y) continue
       if (carDeck(v, x, z, 0.205) > p.y + 0.32) return true
     }
     return false
   }
+  // The dogs and cats of the streets. They walk where the player could, never on the road.
+  const animals = animalCity(
+    {
+      ground: (x, z) => ground(x, z, streetFloor(x, z)),
+      blocked: (x, z, r, y) => blocked(x, z, r, y) || !!postAt(x, z, r, y),
+      deck(x, z, r) {
+        let top = -Infinity
+        for (const v of contacts.cars) if (Math.abs(v.pos.x - x) < 3.2 && Math.abs(v.pos.z - z) < 3.2) top = Math.max(top, carDeck(v, x, z, r))
+        return top
+      },
+      crowd: people.crowd,
+      others: people.others,
+      taps: (x, z, reach) => fountainField.drinkAt?.(x, z, reach) ?? null,
+      bonnet(x, z, reach) {
+        for (const q of parkedNear(x, z, reach)) {
+          const b = bonnetOf(q.body)
+          if (b) return { x: q.x + Math.sin(q.yaw) * b.z, z: q.z + Math.cos(q.yaw) * b.z, y: q.y + b.high, yaw: q.yaw, still: () => parkedNear(q.x, q.z, 0.15).length > 0 }
+        }
+        return null
+      },
+    },
+    animalPlan,
+  )
+  const care = animalCare({ animals, player, camera, pos: p, blocked, walls: (x, z) => overlaps(x, z) || !!postAt(x, z, 0.24, p.y) })
+  quest = animalQuest({
+    animals, care, camera, nav, guide: alley, toast, leaveStory,
+    travel: centreTravel,
+    changed: mission,
+    here: () => inCentre(p.x),
+    missing: () => !herdComes(),
+    cars: () => contacts.cars,
+    elsewhere: () => cake.active || festival.active || valet.active,
+    call: (name) => replies.say({ body: player }, { hy: 'Արի՛, ' + name.hy, en: 'Come, ' + name.en + '!' }),
+    win(stars) {
+      records.record('paws', stars)
+      const first = book.stamp('paws')
+      if (first) money(700)
+      chime(true)
+      return first
+    },
+  })
   // Where the guide of a walk may lead: also not into somebody who stands there.
   const roomFor = (x, z) =>
     !overlaps(x, z) &&
@@ -2942,7 +3123,11 @@ export function game(world, home) {
     const traction = steering ? 23 : air ? 2.35 : gliding ? (u || v ? 1.7 : 0.75) : wet ? 7 : u || v ? 10 : 15
     velocity.x = damp(velocity.x, x, traction, dt)
     velocity.z = damp(velocity.z, z, traction, dt)
-    if (focus.aiming) {
+    if (scooter.active) {
+      wave = 0
+      scooter.steer(dt, u, v, shift, velocity)
+      if (!input.dragging && t - lastDrag > 1.33) yaw = scooter.follow(yaw, dt)
+    } else if (focus.aiming) {
       const a = player.group.rotation.y
       player.group.rotation.y += delta(a, PI - yaw) * (1 - Math.exp(-dt * 28))
       wave = 0
@@ -2992,11 +3177,23 @@ export function game(world, home) {
         p.z += z
       }
     }
+    // And around a dog, one step at a time.
+    const paws = inCentre(p.x) && !upstairs(p) && !shopping() ? animals.aside(p.x, p.z, p.y) : null
+    if (paws) {
+      const k = Math.min(1, (dt * 5) / Math.hypot(paws.x, paws.z))
+      if (!overlaps(p.x + paws.x * k, p.z + paws.z * k)) {
+        p.x += paws.x * k
+        p.z += paws.z * k
+      }
+    }
+    if (scooter.active && inCentre(p.x) && air < 0.9 && scooter.blocked(oldX, oldZ, p)) (p.x = oldX), (p.z = oldZ)
     // Integrate world height so jumping downhill doesn't pull the player
     // down at the same speed as the steps. Hoods and roofs are walkable.
     const floor = shopping() ? galleryFloor : upstairs(p) ? F : ground(p.x, p.z, p.y)
     let support = floor,
       vehicleBelow = null
+    // He can stand on a bench or a low wall, once he has jumped up there.
+    if (inCentre(p.x) && !shopping() && !upstairs(p)) support = Math.max(support, carWall.top(p.x, p.z, p.y))
     for (const v of contacts.cars) {
       if (Math.abs(p.x - v.pos.x) > 3 || Math.abs(p.z - v.pos.z) > 3) continue
       const deck = carDeck(v, p.x, p.z, 0.095)
@@ -3038,12 +3235,13 @@ export function game(world, home) {
       const ahead = ground(p.x + velocity.x * v, p.z + velocity.z * v, p.y)
       slope = ahead > floor + 0.045 ? 0.4 : 0
     }
+    if (scooter.active) scooter.went(actual)
     footSpeed = actual
-    footSlope = slope
-    player.obj.position.y = slope ? 0.148 : gliding ? iceLevel : 0.007
+    footSlope = scooter.active ? 0 : slope
+    player.obj.position.y = scooter.active ? 0.2 : slope ? 0.148 : gliding ? iceLevel : 0.007
     soundscape(
       dt,
-      gliding ? 0 : actual,
+      gliding || scooter.active ? 0 : actual,
       false,
       inCentre(p.x)
         ? Math.max(waterLevel(p), winter.value ? 0 : 1 - dist(p, cityPoint(8, -104)) / 54)
@@ -3072,10 +3270,11 @@ export function game(world, home) {
       }
       const length = Math.max(1, Math.hypot(u, v))
       const elevation = sight ? Math.asin(clamp(sight.dir.y, -1, 1)) : camera.rotation.x
-      player.move(
+      if (scooter.falling) scooter.tumble(dt, p)
+      else player.move(
         dt,
-        hello.step || footSpeed,
-        Math.min(1, air * 2),
+        scooter.active ? 0 : hello.step || footSpeed,
+        scooter.active ? 0 : Math.min(1, air * 2),
         wave > 0,
         footSlope,
         enabled ? focus : null,
@@ -3084,8 +3283,9 @@ export function game(world, home) {
         v / length,
         penalties.swing,
       )
-      glide = gliding && !air ? damp(glide, clamp(footSpeed / 2.4, 0, 1), 5, dt) : 0
-      if (gliding && !air) {
+      if (scooter.active) scooter.pose()
+      glide = gliding && !air && !scooter.active ? damp(glide, clamp(footSpeed / 2.4, 0, 1), 5, dt) : 0
+      if (gliding && !air && !scooter.active) {
         const before = Math.sin(stroke)
         stroke += dt * (1.6 + footSpeed * 0.72)
         skating(player.named, stroke, glide, focus.ready < 0.1 && wave <= 0)
@@ -3105,29 +3305,45 @@ export function game(world, home) {
   // Between a bus and a parked car there is sometimes no way out. After a while with
   // the foot down the game says which key helps, on a phone it is a button.
   let wedged = 0
+  let stalled = null, lying = false
   function drive(dt, u, v, shift) {
     wedged = Math.abs(v) > 0.3 && hSpeed.length() < 1.4 ? Math.min(3, wedged + dt) : Math.max(0, hSpeed.length() < 1.4 ? wedged - dt * 0.5 : wedged - dt * 3)
     const drift = held('Space'),
-      turbo = shift && boost > 0.004 && v > 0.1
+      turbo = shift && boost > 0.004 && v > 0.1 && !dead(car)
     if (car.body.load > 0.05) boost = clamp(boost + dt * (turbo ? -0.31 : shift ? 0 : 0.135), 0, 1)
     if (fruit.every((f) => f.got)) boost = 1
     steer = damp(steer, u, 9, dt)
     const before = contacts.impacts
     if (wading(car.pos) && car.body.load > 0.05)
       hSpeed.multiplyScalar(Math.exp(-dt * (0.22 + 0.012 * hSpeed.length())))
+    const was = narek.active && { x: hSpeed.x, z: hSpeed.z }
+    // The taxi and the cake have their own rules for a bad drive: the car smokes, but it keeps going.
+    contacts.worst = trip.active || cake.active ? stutters : 1
     const next = contacts.drive(car, dt, hSpeed, rideYaw, steer, v, turbo, drift)
     if (cake.active && before !== contacts.impacts) cake.impact()
+    if (narek.active && before !== contacts.impacts) narek.impact(Math.hypot(hSpeed.x - was.x, hSpeed.z - was.z))
     rideYaw = next.yaw
     carSpeed = next.speed
+    if (dead(car) && stalled !== car && !narek.active)
+      toast(matchMedia('(pointer: coarse)').matches ? 'The engine is dead   ·   Take another car' : 'The engine is dead   ·   Take another car or press R', 4.5)
+    stalled = dead(car) ? car : null
+    if (car.body.over && !car.body.righting && hSpeed.length() < 1.5) {
+      if (!lying) toast('On its side   ·   Hold left or right to get up', 4)
+      lying = true
+    } else if (!car.body.over) lying = false
     landingTime -= dt
     if (next.flight > 0.3) {
       landingText = next.flight.toFixed(1) + ' s in air'
       landingTime = 1.25
     }
-    if (!input.dragging && t - lastDrag > 1.33) yaw += delta(yaw, rideYaw) * (1 - Math.exp(-dt * 6.5))
+    if (!input.dragging && t - lastDrag > 1.33) {
+      // In a slide look partly where the car goes, not only where it points.
+      const slip = car.body.slide && carSpeed > 4 ? delta(rideYaw, Math.atan2(hSpeed.x, -hSpeed.z)) : 0
+      yaw += delta(yaw, rideYaw + slip * 0.4 * car.body.slide) * (1 - Math.exp(-dt * 6.5))
+    }
     car.group.rotation.y = PI - rideYaw
-    car.update(dt, carSpeed, -steer, v * carSpeed < 0 || drift)
-    contacts.tyres(car, carSpeed, drift, dt)
+    car.update(dt, carSpeed, -clamp((car.body.wheel ?? 0) / 0.57, -1, 1), v * carSpeed < 0 || drift)
+    contacts.tyres(car, hSpeed, drift, dt)
     const airText =
       car.body.hang > 0.14 ? car.body.hang.toFixed(1) + ' s in air' : landingTime > 0 ? landingText : ''
     el('speed').innerHTML =
@@ -3136,7 +3352,7 @@ export function game(world, home) {
       ' <b>KM/H</b><div class="boost"><div style="width:' +
       boost * 100 +
       '%"></div></div>'
-    soundscape(dt, Math.abs(carSpeed), true, 0, false)
+    soundscape(dt, Math.abs(carSpeed), true, 0, false, false, car.body.load > 0.05 ? car.body.slide : 0, !dead(car))
   }
   let previousUpper = '',
     crossCountry = false,
@@ -3163,12 +3379,14 @@ export function game(world, home) {
         ? 'interior'
         : driving
           ? 'drive'
-          : stair
-            ? 'stairs'
-            : 'foot'
+          : scooter.active
+            ? 'scooter'
+            : stair
+              ? 'stairs'
+              : 'foot'
     if (current !== previousMode || el('area').dataset.eraz !== String(here)) {
       el('area').dataset.eraz = String(here)
-      hints(driving, stair, indoors || shopping())
+      hints(driving, stair, indoors || shopping(), scooter.active)
       el('hud').classList.toggle('shopping', shopping())
       el('area').textContent = here ? 'ARABKIR   •   ԵՐԱԶ ԹԱՂԱՄԱՍ' : 'YEREVAN   •   ԿԱՍԿԱԴ'
       el('actions').hidden = indoors || shopping()
@@ -3191,10 +3409,11 @@ export function game(world, home) {
       if (english(el('area')) !== district) el('area').textContent = district
       if (
         !cake.active &&
+        !narek.active &&
         !shopping() &&
         nav.destination &&
         (dist(p, nav.destination) <
-          (nav.destination.water
+          (nav.destination.water || nav.destination.paws
             ? 0
             : nav.destination.courtRoute
               ? alley.active && !alley.arrived
@@ -3255,7 +3474,9 @@ export function game(world, home) {
     } else if (inCentre(p.x) && !runIndex) {
       const goal = nav.offRoute ? 'R   Return to the nearest street' : nav.destination ? nav.guidance : null
       const advice =
-        trail.active
+        quest?.active
+          ? quest.tip(driving) || goal
+          : trail.active
           ? trail.tip(p, driving) || goal
           : nav.destination?.courtRoute && alley.active
             ? 'Hold W  ·  ' + (goal || 'Walk to the courtyard')
@@ -3464,11 +3685,16 @@ export function game(world, home) {
     if (!driving && !arcade.type && toys.ready(p)) prompt = toys.prompt(p)
     if (valet.active) prompt = ''
     if (toys.active) prompt = handheld.matches ? 'Get off' : ''
+    // It often stands beside a parked car. Whoever is that close means the scooter.
+    if (!driving && !arcade.type && (!prompt || prompt.startsWith('Drive the ')) && scooter.ready(p)) prompt = 'Ride the scooter'
+    if (scooter.active) prompt = handheld.matches ? 'Get off' : ''
     // Not on the very first picture, before anybody took a step.
     begun ??= p.clone()
     fresh &&= !driving && dist(p, begun) < 2.5
     el('hud').classList.toggle('fresh', fresh)
     if (!prompt && !driving && !air && !fresh) prompt = wishes.prompt
+    if (!prompt && !driving && !air && atGerda(p)) prompt = gerdaPrompt
+    prompt = care.offer(prompt, !driving && !scooter.active && !scooter.falling && !air && !fresh && !(arcade.type || speaker || coffeeShot || roomShot || sip || line.active || focus.aiming || indoors || shopping()))
     if (arcade.type || speaker || coffeeShot || roomShot || sip) prompt = ''
     el('spray').hidden = el('aim').hidden = !canAim()
     if (el('touch').dataset.mode !== arcade.type) {
@@ -3476,8 +3702,8 @@ export function game(world, home) {
       const [buttonA, buttonB] = el('touch').querySelectorAll('button')
       buttonA.dataset.code = 'ShiftLeft'
       buttonB.dataset.code = arcade.type ? 'KeyK' : 'Space'
-      buttonA.textContent = driving ? 'Boost' : 'Run'
-      buttonB.textContent = arcade.type ? 'Spray' : driving ? 'Drift' : 'Jump'
+      buttonA.textContent = driving ? 'Boost' : scooter.active ? 'Faster' : 'Run'
+      buttonB.textContent = arcade.type ? 'Spray' : driving ? 'Drift' : scooter.active ? 'Hop' : 'Jump'
     }
     el('mission').hidden = !!arcade.type
     el('hints').hidden = !!arcade.type
@@ -3549,19 +3775,21 @@ export function game(world, home) {
       if (t - start > 1.48 || driving || dist(p, q) > 3 || velocity.length() > 0.38 || air || focus.aiming)
         sip = null
       else {
-        const a = Math.atan2(p.x - q.x, p.z - q.z),
-          angle = q.spout?.angle ?? (q.seven ? (Math.round((a * 7) / (2 * PI)) * 2 * PI) / 7 : a)
-        const x = q.spout?.x ?? q.x + (q.seven ? 1.087 * Math.sin(angle) : 0),
-          z = q.spout?.z ?? q.z + (q.seven ? 1.087 * Math.cos(angle) : 0)
-        const y = ground(x, z) + (q.seven ? 0.282 : 0),
+        const { x, z, y, height, angle } = sipFrom(q, p.x, p.z) ?? {
+            x: q.spout?.x ?? q.x,
+            z: q.spout?.z ?? q.z,
+            y: ground(q.spout?.x ?? q.x, q.spout?.z ?? q.z),
+            height: q.spout?.height ?? 1.013,
+            angle: q.spout?.angle ?? Math.atan2(p.x - q.x, p.z - q.z),
+          },
           b = Math.sin((PI * (t - start)) / 1.48),
           d = q.spout ? 1.39 - 0.72 * b : 1.19 - 0.708 * b
         camera.position.set(
           x + d * Math.sin(angle + 0.24),
-          y + 1.6 - 0.39 * b,
+          y + 1.6 - (q.spout ? 0.39 : 1.403 - height) * b,
           z + d * Math.cos(angle + 0.24),
         )
-        camera.lookAt(x, y + (q.spout?.height ?? 1.013), z)
+        camera.lookAt(x, y + height, z)
         camera.fov = 48
         camera.updateProjectionMatrix()
         camera.updateMatrixWorld()
@@ -4001,7 +4229,7 @@ export function game(world, home) {
     camera.rotation.set(tilt, -heading, driving ? -steer * carSpeed * 0.0014 : 0, 'YXZ')
     camera.fov = damp(
       camera.fov,
-      ((driving ? 58 + Math.abs(carSpeed) * 0.39 : 54 + (fast > 0 ? 6 : 0)) - look * 5) * wide +
+      ((driving ? 58 + Math.abs(carSpeed) * 0.39 : 54 + (fast > 0 && !scooter.active ? 6 : 0) + Math.max(0, scooter.speed) * 0.75) - look * 5) * wide +
         (driving ? 48 : 43) * aim,
       aim > 0.01 ? 16 : 5,
       dt,
@@ -4086,6 +4314,7 @@ export function game(world, home) {
     return (
       !festival.active &&
       !cake.active &&
+      !narek.active &&
       !arcade.type &&
       !mall.riding &&
       !dinner &&
@@ -4240,6 +4469,7 @@ export function game(world, home) {
     pageTitle(q.name)
   }
   else if (arrival === 'cake') cake.start()
+  else if (arrival === 'narek') narek.start()
   else if (arrival === 'vardavar') festival.start()
   else if (arrival === 'metro') centreTravel(stations[2].door)
   else if (arrival === 'aragats') visitAragats()
@@ -4604,6 +4834,7 @@ export function game(world, home) {
       bike.active ||
       assembly.active ||
       concert.active ||
+      narek.active ||
       festival.active
     )
   function frame(now) {
@@ -4616,6 +4847,7 @@ export function game(world, home) {
     if (quality.mode !== 'Sharp' && rest.skip(now, document.hasFocus(), watching())) return
     play(now)
     opening.drew()
+    opening.fill(camera)
   }
   function play(now) {
     const elapsed = now - last
@@ -4631,7 +4863,7 @@ export function game(world, home) {
       }
       return quality.reset()
     }
-    if (paused || document.hidden || cake.paused) return quality.reset()
+    if (paused || document.hidden || cake.paused || narek.paused) return quality.reset()
     if (!aragats.active) {
       followRoad(p,driving?hSpeed:velocity,nav.route)
       if(!readyAt(p)) {
@@ -4737,6 +4969,9 @@ export function game(world, home) {
       u = v = 0
       if (festival.frozen) velocity.set(0, 0, 0)
     }
+    // Beside a dog or a cat: he walks up to it and kneels down.
+    const tending = care.step(dt, u, v, yaw, !driving && !scooter.active && !scooter.falling && !air && !speaker && !arcade.type && !focus.aiming)
+    if (tending) ({ u, v } = tending)
     const ridePose = mall.tick(dt, t, p)
     const finished = line.tick(dt, p, shift)
     if (line.active) {
@@ -4748,9 +4983,21 @@ export function game(world, home) {
       player.group.rotation.y = PI - yaw
       player.obj.position.y = 0.007
       u = v = 0
-    } else if (cake.frozen) soundscape(dt, 0, true, 0, false)
+    } else if (cake.frozen || narek.frozen) soundscape(dt, 0, true, 0, false)
     else if (driving) drive(dt, u, v, shift)
-    else move(dt, u, v, (shift || stick.run) && !walk)
+    else if (scooter.falling) {
+      velocity.set(0, 0, 0)
+      footSpeed = air = jumpV = 0
+      soundscape(dt, 0, false, 0, false)
+    } else move(dt, u, v, (shift || stick.run) && !walk && !tending)
+    if (scooter.active && (driving || inside(p) || shopping() || diningCoords(p) || inMansion(p, true) || arcade.type)) scooter.leave()
+    scooter.tick(p, dt)
+    if (scooter.active) {
+      const v = contacts.ranInto(p)
+      if (v && !air) scooter.crash((p.x - v.pos.x) * 3, (p.z - v.pos.z) * 3)
+      el('speed').innerHTML = Math.round(Math.abs(scooter.speed) * 3.6) + ' <b>KM/H</b>'
+    }
+    if (!scooter.active) player.group.rotation.z = 0
     if (!driving && pitch === museumStart.lookout.pitch && atPoetLanding()) pitch = 0.077
     if (pitch === myHotel.lookout.pitch && inLobby(p)) pitch = -0.166
     if (pitch === albaStop.lookout.pitch && inAlba(p)) pitch = -0.058
@@ -4764,6 +5011,13 @@ export function game(world, home) {
     )
     arcade.update(dt, p, t, driving)
     people.update(dt, p, chaseFloor, contacts.returnSplash, driving || festival.active || !!speaker || !!arcade.type)
+    animals.update(dt, p, {
+      vx: driving ? Math.sin(car.group.rotation.y) * carSpeed : velocity.x,
+      vz: driving ? Math.cos(car.group.rotation.y) * carSpeed : velocity.z,
+      driving,
+      away: shopping() || inside(p) || !!dinner,
+    })
+    quest.step(dt, driving)
     cars.update(dt, p, driving ? car : null, garage, velocity)
     taxi.update(dt, p)
     contacts.update(dt, p)
@@ -4821,7 +5075,7 @@ export function game(world, home) {
                   ? 'summerStairs'
                   : 'summerSeats'
                 : yerazPlace(p) || siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
-    if (!mentionedArabkir && inArabkir && !cake.active && !festival.active && !photo && !inside(p)) {
+    if (!mentionedArabkir && inArabkir && !cake.active && !narek.active && !festival.active && !photo && !inside(p)) {
       mentionedArabkir = true
       toast(arabkirNote, 6)
     }
@@ -4839,14 +5093,17 @@ export function game(world, home) {
     }
     cam(dt)
     if (cake.update(dt, p, carSpeed, car.body)) player.obj.visible = false
+    if (narek.update(dt, p, carSpeed)) player.obj.visible = false
     updateAim(dt, u, v)
     // After the walk has moved his arms.
     if (valet.active) valet.pose(dt)
     if (toys.active) toys.pose()
     if (!driving && !focus.aiming) gameOfThree.pose(t, player)
+    care.pose(dt, photo ? null : camera, yaw)
     festival.update(dt, p, heading)
     contacts.jolt()
     messageTick(dt)
+    ears(dt, p, camera, { driving, car, talking: !!speaker || !!listening, inside: !!(roomShot || inside(p) || shopping() || diningCoords(p) || inHall(p) || inLobby(p)) })
     streetCrews.avoidCamera(p,camera)
     const hidden = marketSight(camera.position)
     for (const v of garage) v.group.visible = dist(p, v.pos) < 125 && (v === car || !hidden?.(v.pos, 2.89))
@@ -4863,7 +5120,7 @@ export function game(world, home) {
       if (!agent.body.group.visible) continue
       const near = dist(pos, camera.position)
       if (near < 9) veil.expect(agent.body.group)
-      const left = near < 9 && agent.body !== speaker ? toBeSeen(pos, driving || speaker ? null : p, camera.position) : 1
+      const left = near < 9 && agent.body !== speaker ? toBeSeen(pos, driving || speaker ? null : p, camera.position, veil.left(agent.body.group)) : 1
       if (!veil.show(agent.body.group, left, dt))
         agent.body.group.visible = false
     }
@@ -4884,11 +5141,13 @@ export function game(world, home) {
       dinner
     )
     people.welcome.approach(p, heading, free && !hideGuide && !air && !nav.destination && !trip.active, replies.say)
-    replies.update(dt, photo || !!speaker || festival.active || !!arcade.type || !!sip || !!coffeeShot || !!roomShot || line.active)
+    const alone = !(photo || !!speaker || festival.active || !!arcade.type || !!sip || !!coffeeShot || !!roomShot || line.active)
+    replies.update(dt, !alone)
+    nameOver(dt, alone && !driving && !care.busy ? animals.named(p.x, p.z) : null)
     showMetroEntry(hideGuide)
     guide.update(hideGuide || !metroPin.hidden, driving ? null : p)
     wishes.update(hideGuide || trip.active, p)
-    discover(p, hideGuide, t)
+    discover(p, hideGuide || care.busy || !!care.show, t)
     if (!photo) {
       marker(
         p,
@@ -4935,12 +5194,18 @@ export function game(world, home) {
     rounding(dt)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
     else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
-    wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || !!arcade.type)
+    wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || narek.active || !!arcade.type)
     home.capture(renderer.domElement)
-    if (!rest.resting) prep.step(camera, p)
+    repairs.tick(dt, renderer.domElement, { driving, speed: driving ? hSpeed.length() : velocity.length(), busy: onDuty() })
+    if (!rest.resting && opening.full) prep.step(camera, p)
   }
   if (import.meta.env.DEV)
     window.test = {
+      animals,
+      care,
+      get quest() {
+        return quest
+      },
       valet,
       toys,
       prep,
@@ -4949,6 +5214,7 @@ export function game(world, home) {
       taxi,
       book,
       cake,
+      narek,
       wishes,
       records,
       invitations,
@@ -5036,7 +5302,7 @@ export function game(world, home) {
         (pianoTime && 'piano') ||
         (toys.active && 'toy car') ||
         (photo && 'photo mode') ||
-        (driving && !cake.active && 'driving') ||
+        (driving && !cake.active && !narek.active && 'driving') ||
         (focus.aiming && (focus.snow ? 'snowballs' : 'water gun')) ||
         (show.active && 'singing fountains'),
     )
@@ -5055,6 +5321,8 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
+    // For phoneLog.js.
+    going: () => ({ driving: !!driving, x: p.x, z: p.z }),
     spot: () => ({ ...(travel.origin??spot.here()), ...pockets() }),
     back: back && (back.from ?? 'here'),
   }

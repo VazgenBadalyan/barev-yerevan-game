@@ -3,7 +3,8 @@ import * as T from 'three'
 import { vistaLens } from './vistaRange.js'
 import { groundStream } from './groundStream.js'
 import { groundFrame as plot, groundColumns, groundRows } from './groundPages.js'
-import { scene, camera, renderer, std, phone, wide, smoothGraphics } from './engine.js'
+import { scene, camera, renderer, std, phone, wide, shelf, smoothGraphics } from './engine.js'
+import { handOver } from './smallNumbers.js'
 import { streets, east, south, size } from './streets.js'
 import { elevation } from './elevation.js'
 import { evening } from './squareShow.js'
@@ -178,6 +179,7 @@ export function farCity(compressed) {
     g.setIndex(new T.BufferAttribute(a.index, 1))
     g.computeBoundingBox()
     g.computeBoundingSphere()
+    if (phone) handOver(g)
     const mesh = (s.mesh = new T.Mesh(g, material))
     mesh.position.set(s.x, base, s.z)
     mesh.scale.setScalar(0.1)
@@ -267,7 +269,7 @@ export function farCity(compressed) {
     update(p, active) {
       group.visible = active
       const now = performance.now()
-      if (!active) {
+      if (!active || (phone && !shelf.open)) {
         inactive ??= now
         if (lastX !== Infinity && now - inactive > 5000) {
           for (const s of sectors.values()) retire(s)
@@ -375,6 +377,7 @@ export function farGround(compressed) {
 function groundMaterial(plan, overview, uv) {
   const material = std(0xffffff, { roughness: 0.95 })
   material.name = 'Far ground'
+  material.userData.cut = true // see firstSight.js
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { winter, dusk: evening, standing: hidden, cityPlan: { value: plan },
       cityOverview: { value: overview }, patchUv: { value: new T.Vector4(...uv) } })

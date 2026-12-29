@@ -2,6 +2,7 @@ import { climbRails, signApproaches } from './cityCues.js'
 import { venuePrep } from './venuePrep.js'
 import { renderer, camera, phone } from './engine.js'
 import { buildPlace as build } from './buildPlace.js'
+import { sights as view } from './air.js'
 import { nalbandyanDetails } from './nalbandyanDetails.js'
 import { makeMyHotel } from './myHotel.js'
 import { island } from './sakharovPlan.js'
@@ -14,6 +15,9 @@ import { mother, motherSquare } from './sighthillsMother.js'
 import { makeKievyan } from './kievyanBridge.js'
 import { squareArt as aznavourArt } from './aznavourArt.js'
 import { zodiacGarden } from './zodiac.js'
+import { letterWall } from './alphabetWall.js'
+import { museumGarden } from './matenadaranGarden.js'
+import { gerdaMemorial } from './gerdaMemorial.js'
 import { victoryBridge } from './victoryBridge.js'
 import { footbridges } from './reachBridges.js'
 import { operaSculptures } from './operaSculptures.js'
@@ -33,8 +37,8 @@ import { lambada, trenchDepth } from './elevation.js'
 import * as T from 'three'
 import { lavash, frame } from './sites.js'
 import { streets, east, south } from './streets.js'
-import { sarian, saryanStair } from './saryanPlan.js'
-import { dolmama } from './pushkinPlan.js'
+import { sarian } from './saryanPlan.js'
+import { dolmama, dolmamaTree } from './pushkinPlan.js'
 import { elevation } from './elevation.js'
 import {
   scene,
@@ -161,12 +165,13 @@ export async function places(pace) {
   await pace(0.24)
   const festival = aznavourArt(build)
   const zodiac = zodiacGarden(build)
+  letterWall()
+  museumGarden()
+  gerdaMemorial()
   await pace(0.28)
   const board = parkBoard(build)
   const updateFair = fair(build)
   const updateCivic = await civicBuildings(build, (part) => pace(0.3 + part * 0.6))
-  const stepTree = saryanStair.world(3.94, -6.36)
-  tree(stepTree.x, 2.98, stepTree.z, 6.8, 0, 1.76, false)
   // Street views show deep shade at the theatre, the university end
   // of Abovyan and the café. Keep clear of each doorway and walker.
   for (const [x, z, h, type] of [
@@ -198,7 +203,7 @@ export async function places(pace) {
   for (const [site, offset, z, h, kind] of [
     [sarian, -9.45, 3.14, 8.65, 0],
     [sarian, 6.55, 3.24, 9.46, 1],
-    [dolmama, 7.63, 1.91, 7.45, 0],
+    [dolmama, ...dolmamaTree, 7.45, 0],
   ]) {
     const p = site.world(offset, z)
     const y = elevation(p.x, p.z)
@@ -254,8 +259,11 @@ export async function places(pace) {
     zodiac(p, t)
     updateCivic(p, t)
     wheel(p, t)
+    // Mother Armenia is seen from afar, but not on a phone: it would build the whole
+    // hill at the start and never draw it.
+    const hill = phone ? Math.min(2300, view.reach + 110) : 2300
     for (const [i, o] of sights.entries())
-      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, 2300, 490, 650][i]
+      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, hill, 490, 650][i]
   }
 }
 

@@ -25,9 +25,12 @@ export const squareLamps = [
 // ground and get a halo like all others.
 const single = []
 export function lampAt(x, z, y = 5.28) {
-  if (squareLamps.concat(single).some((q) => Math.hypot(q.x - x, q.z - z) < 3)) return
+  const known = squareLamps.concat(single).find((q) => Math.hypot(q.x - x, q.z - z) < 3)
+  if (known) return known
   single.push({ x, z, y })
   dirty = true
+  // Whoever knows that this one can fall writes it down there as "of".
+  return single.at(-1)
 }
 
 // One 64 KiB irradiance map for every pavement tile around the player.
@@ -149,12 +152,12 @@ export function streetHalos(scene) {
     fill(tiles, x, z) {
       let n = 0
       for (const tile of tiles.values())
-        for (const [a, y, b] of tile.heads) {
-          if (n === coords.count || Math.abs(a - x) > 273 || Math.abs(b - z) > 273) continue
+        for (const [a, y, b, lamp] of tile.heads) {
+          if (lamp?.down || n === coords.count || Math.abs(a - x) > 273 || Math.abs(b - z) > 273) continue
           coords.setXYZ(n++, a, y, b)
         }
       for (const q of single)
-        if (n < coords.count && Math.abs(q.x - x) < 273 && Math.abs(q.z - z) < 273) coords.setXYZ(n++, q.x, q.y, q.z)
+        if (!q.of?.down && n < coords.count && Math.abs(q.x - x) < 273 && Math.abs(q.z - z) < 273) coords.setXYZ(n++, q.x, q.y, q.z)
       coords.clearUpdateRanges()
       if (n) {
         coords.addUpdateRange(0, n * 3)
@@ -173,9 +176,9 @@ export function updateLights(p, tiles, halos) {
   origin.set(x, z)
   dirty = false
   field.fill(0)
-  for (const q of squareLamps) stamp(q.x, q.z, 29)
-  for (const q of single) stamp(q.x, q.z, 20)
-  for (const tile of tiles.values()) for (const q of tile.lamps) stamp(q.x, q.z, 20)
+  for (const q of squareLamps) if (!q.of?.down) stamp(q.x, q.z, 29)
+  for (const q of single) if (!q.of?.down) stamp(q.x, q.z, 20)
+  for (const tile of tiles.values()) for (const q of tile.lamps) if (!q.post?.down) stamp(q.x, q.z, 20)
   halos?.fill(tiles, x, z)
   texture.needsUpdate = true
 }

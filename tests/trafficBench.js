@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 
-function stub() {
+function stub(phone) {
   const text = readFileSync(root + 'src/engine.js', 'utf8'),
     names = new Set(['PI', 'TAU'])
   for (const m of text.matchAll(/^export (?:async )?(?:const|let|function\*?|class) (\w+)/gm)) names.add(m[1])
@@ -16,7 +16,7 @@ function stub() {
   const real = {
     PI: 'Math.PI',
     TAU: 'Math.PI*2',
-    phone: 'false',
+    phone: String(phone),
     scene: 'new T.Scene()',
     V: '(...a)=>new T.Vector3(...a)',
     damp: '(a,b,k,dt)=>b+(a-b)*Math.exp(-k*dt)',
@@ -33,7 +33,7 @@ globalThis.trafficDice = (lo = 0, hi = 1) => {
   return lo + ((hi - lo) * seed) / 4294967296
 }
 
-export async function roads() {
+export async function roads({ phone = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'traffic-')),
     outfile = join(dir, 'roads.mjs')
   await build({
@@ -70,7 +70,7 @@ export * as T from 'three'`,
         name: 'no-renderer',
         setup(b) {
           b.onResolve({ filter: /engine\.js$/ }, () => ({ path: 'engine', namespace: 'stub' }))
-          b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: stub(), resolveDir: root }))
+          b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: stub(phone), resolveDir: root }))
         },
       },
     ],

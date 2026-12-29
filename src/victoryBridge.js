@@ -200,7 +200,8 @@ function flights() {
   for (const s of sides)
     for (let i = 0; i < 9; i++) {
       const x = (10 + (i % 3) * 4.74) * s,
-        z = -2.8 - i * 7.99
+        // The last two would stand in the lane at the top.
+        z = -2.8 - i * 7.99 + (i === 8 ? 2.3 : 0)
       const p = slope.world(x, z)
       tree(x, elevation(p.x, p.z), z, 6.7 + 2.21 * Math.sin(i * 1.332), i % 4 ? 1 : 2, i * 1.2)
       vegetation.at(-1).userData.site = p

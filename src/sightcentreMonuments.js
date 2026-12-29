@@ -2,6 +2,7 @@ import * as T from 'three'
 import { box, paint, scene, std } from './engine.js'
 import { castNames, isStone, knead } from './sightcentreFigures.js'
 import { evening } from './squareShow.js'
+import { grain } from './basaltGrain.js'
 
 // Bronze and stone people on the monuments of the centre. A coarse cast is set
 // up at the start; the fine one is made when a visitor comes near and put away
@@ -66,7 +67,7 @@ const weather = (normal, color) => {
 }
 const metals = new Map()
 // Spotlights in the ground light the monuments after dark, warm and from below.
-function lit(material, power) {
+export function lit(material, power) {
   material.customProgramCacheKey = () => 'monument ' + power
   material.onBeforeCompile = (s) => {
     s.uniforms.dusk = evening
@@ -84,12 +85,13 @@ function lit(material, power) {
 function skin(name, tint) {
   const stone = isStone(name), key = tint || stone || 0x636a67
   if (!metals.has(key)) metals.set(key, lit(std(key, { vertexColors: true, roughness: stone ? 0.93 : 0.5, metalness: stone ? 0 : 0.36 }), stone ? 0.42 : 0.6))
+  if (stone && !metals.get(key).grained) metals.get(key).grained = grain(metals.get(key))
   return metals.get(key)
 }
 const empty = new T.BufferGeometry()
 empty.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3))
 const at = new T.Vector3()
-export function figure(name, x, y, z, { scale = 1, yaw = 0, parent = scene, tint, title = name } = {}) {
+export function figure(name, x, y, z, { scale = 1, yaw = 0, parent = scene, tint, title = name, close = near } = {}) {
   if (!castNames.includes(name)) throw new Error('no figure ' + name)
   const m = new T.Mesh(empty, skin(name, tint))
   m.name = title
@@ -105,12 +107,12 @@ export function figure(name, x, y, z, { scale = 1, yaw = 0, parent = scene, tint
   })
   m.onBeforeRender = (_, __, camera) => {
     const away = at.setFromMatrixPosition(m.matrixWorld).distanceTo(camera.position)
-    if (away < near && !asked) {
+    if (away < close && !asked) {
       asked = true
       cast(name, true, (g) => { fine = g })
     }
     // The change itself waits for the next picture, this one is half drawn.
-    const want = away < near && fine ? fine : away > far && coarse ? coarse : null
+    const want = away < close && fine ? fine : away > (close * far) / near && coarse ? coarse : null
     if (want && m.geometry !== want) queueMicrotask(() => { m.geometry = want })
   }
   return m

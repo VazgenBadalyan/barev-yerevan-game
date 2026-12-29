@@ -345,8 +345,8 @@ export function globes(x, z) {
     orb(mat.bulb, x + 0.64 * Math.cos(a), 2.265, z - 0.64 * Math.sin(a), 0.32)
   }
   orb(mat.bulb, x, 3.12, z, 0.395)
-  endProp(x, z, 0.29, 0.29, 0, 3.25, 'lamp')
   shade(x, 0, z, 1.25, 1.17)
+  endProp(x, z, 0.29, 0.29, 0, 3.25, 'lamp')
 }
 
 function street() {

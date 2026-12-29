@@ -88,6 +88,7 @@ function build(s, scene) {
     dressed(line[2].r, 'blouse')(true)
   }
   const gadget = new T.Group()
+  gadget.userData.moves = true
   shooter.r.bones.Chest.add(gadget)
   function prop(parent, geo, color, x, y, z, glow = false) {
     const obj = new T.Mesh(
@@ -124,6 +125,7 @@ function build(s, scene) {
         0.009,
       )
     const rim = new T.Group()
+    rim.userData.moves = true
     group.add(rim)
     rim.position.set(s.x + 0.34 * v, ground(s.x, s.z), s.z - 0.34 * u)
     rim.rotation.y = yaw

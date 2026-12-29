@@ -71,7 +71,9 @@ import { winter } from './season.js'
 import { fairPeople, oval, skaterLine, skaters } from './winterPeople.js'
 import { iceLevel } from './winterPlan.js'
 import { chassis } from './dynamics.js'
+import { rideOf } from './rides.js'
 import * as T from 'three'
+import { unwear, wear } from './dents.js'
 import { paint, models, camera, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -505,9 +507,9 @@ export function population() {
   }
   // Opposite Pushkin, leave one entire lane for the player to climb.
   for (const [i, x, z, to, name, line] of [
-    [5, 1.26, -8.3, 6.29, 'Mariam', 'Բարև՜։ Everyone’s meeting on Saryan tonight.'],
-    [4, 2.46, 5.6, -10.6, 'Arsen', 'You made it! Come up, the whole street is out.'],
-    [3, -4.22, 4.43, 4.43, 'Anahit', 'The old shortcut? Right up there. You still remember!'],
+    [5, 1.26, -17.4, 5.7, 'Mariam', 'Բարև՜։ Everyone’s meeting on Saryan tonight.'],
+    [4, 2.9, 5.2, -17.9, 'Arsen', 'You made it! Come up, the whole street is out.'],
+    [3, -4.1, 5.5, 5.5, 'Anahit', 'The old shortcut? Right up there. You still remember!'],
   ]) {
     const a = saryanStair.world(x, z),
       b = saryanStair.world(x, to)
@@ -544,8 +546,11 @@ export function population() {
     person.body.group.userData.marketLine = skaterLine(q.k)
     rink.push(person)
   }
+  // Dogs and cats, whom people walk around too. The game fills this in, see animalCity.js.
+  const others = []
   return {
     crowd,
+    others,
     welcome,
     splash,
     greet(p, say) {
@@ -576,6 +581,7 @@ export function population() {
       // between neighbours at the edge of the range.
       let first, second, near = Infinity, next = Infinity
       passage.near.length = 0
+      for (const q of others) if (Math.abs(q.body.pos.x - p.x) < 31 && Math.abs(q.body.pos.z - p.z) < 31) passage.near.push(q)
       for (const person of crowd) {
         const b = person.body
         if (b.group.visible && !person.inactive && !person.hit &&
@@ -851,6 +857,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     rigs.add(() => {
       if (coming || (group.visible && detail.parent === obj)) return false
       detail.removeFromParent()
+      unwear(detail)
       for (const m of privateMaterials) {
         m.dispose()
         for (const bulbs of [headlamps, brake]) {
@@ -884,7 +891,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     shadow,
     axles,
     body: chassis(),
-    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
+    ride: rideOf(service?.kind ?? name, service?.roof ?? roof),
+    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : name === 'electric GT' ? 2080 : 1680,
     wheels,
     pos: group.position,
     detail(distanceSquared, smooth = false, player = null) {
@@ -920,6 +928,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       // Detach hidden hierarchies so Three doesn't walk their matrices.
       obj.clear().add(next)
       if(marked)obj.add(marked)
+      // Repaired cars and damaged ones both catch up when they are drawn again.
+      this.dents ? wear(next, this.dents) : unwear(next)
       this.lights(lit, this.braking)
     },
     // Resolves once the close view is on the car, or at once while its model is still on
@@ -952,7 +962,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       }
       for (let w of steer) w.rotation.y = turn * 0.39
       this.lights(true, stopping)
-      shadow.visible = this.body.clearance < 0.135 && this.body.hang < 0.065
+      shadow.visible = this.body.clearance < 0.135 && !this.body.tip && this.body.hang < 0.065
     },
   }
 }
@@ -1034,8 +1044,9 @@ export function traffic(crossers) {
       if (centre) streets.signals.time += dt
       for (const v of buses) v.rise()
       for (const entry of fleet) {
-        // Parked cars and the unseen insides of a bus do not drive.
-        if (entry.kerb || entry.part) continue
+        // Parked cars and the unseen insides of a bus do not drive,
+        // and the tow truck has a driver of its own, see narekChase.js.
+        if (entry.kerb || entry.part || entry.own) continue
         const { car, horiz, sign, speed, lane } = entry
         const range = entry.central ? horizon + 22 : 95
         car.group.visible = distanceUpTo(car.pos, p, range) < range

@@ -34,8 +34,10 @@ const colors = [0x39ffac, 0xffbe24, 0xff3121].map((v) => new T.Color(v)),
 
 // Put the mast on the pavement. On the boulevards a second head hangs
 // over the traffic so it can be seen past a queue or the plane trees.
+// Returns the masts, each as one thing that a car can knock over (breaking.js).
 export function signalHeads(group, lamps, owns) {
-  const heads = []
+  const heads = [],
+    masts = []
   for (const a of streets.signals.arms) {
     if (!owns(a.x, a.z)) continue
     const { dx, dz } = a,
@@ -49,9 +51,11 @@ export function signalHeads(group, lamps, owns) {
     const tall = width >= 5,
       h = tall ? 6.26 : 4.17,
       base = elevation(...point(side))
+    Object.assign(mast, { kind: tall ? 'tallMast' : 'mast', y: base, parts: [] })
+    masts.push(mast)
     function box(s, y, u, w, t, d, col = 0x383c3c) {
       const [x, z] = point(s, u)
-      lamps.push([x, base + y - elevation(x, z), z, w, t, d, yaw, col])
+      lamps.push([x, base + y - elevation(x, z), z, w, t, d, yaw, col, 0, mast])
     }
     box(side, h / 2, 0, 0.124, h, 0.124)
     box(side, 0.3, 0, 0.22, 0.6, 0.22)
@@ -59,7 +63,7 @@ export function signalHeads(group, lamps, owns) {
       box(s, y, 0.15, 0.482, 1.28, 0.275, 0x161a1b)
       for (let i = -1; i <= 1; i++) box(s, y + i * 0.38 + 0.16, 0.373, 0.343, 0.044, 0.239, 0x222928)
       const [x, z] = point(s, 0.296)
-      heads.push({ a: { offset: a.offset }, x, z, y: base + y, yaw })
+      heads.push({ a: { offset: a.offset }, x, z, y: base + y, yaw, mast })
     }
     head(side, 3.49)
     if (tall) {
@@ -68,10 +72,11 @@ export function signalHeads(group, lamps, owns) {
       head(s, h - 0.61)
     }
   }
-  if (!heads.length) return
+  if (!heads.length) return masts
   const batch = new T.InstancedMesh(lens, glass, heads.length * 3),
     q = new T.Object3D()
-  heads.forEach(({ x, z, y, yaw }, k) => {
+  heads.forEach(({ x, z, y, yaw, mast }, k) => {
+    mast.parts.push({ batch, from: 3 * k, count: 3 })
     for (let j = 0; j < 3; j++) {
       q.position.set(x, y + (j - 1) * 0.38, z)
       q.rotation.y = yaw
@@ -87,7 +92,8 @@ export function signalHeads(group, lamps, owns) {
     last = Math.floor(10 * time)
     let change = false
     heads.forEach((h, k) => {
-      const phase = lamp(h.a, time)
+      // One that a car has knocked over is dark. The drivers keep to its times.
+      const phase = h.mast.down ? -1 : lamp(h.a, time)
       if (phase === h.phase) return
       h.phase = phase
       for (let j = 0; j < 3; j++) batch.setColorAt(k * 3 + j, j === phase ? colors[j] : dark)
@@ -96,4 +102,5 @@ export function signalHeads(group, lamps, owns) {
     if (change) batch.instanceColor.needsUpdate = true
   }
   group.userData.signals()
+  return masts
 }

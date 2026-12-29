@@ -11,6 +11,7 @@ import { carTable, carSurface, carShade, carBeam, markOf, rowLength } from './ca
 import { plateFor } from './carMix.js'
 import { evening } from './squareShow.js'
 import { measures } from './carTypes.js'
+import { packed } from './dents.js'
 
 export const most = phone ? 180 : 420
 // Up to where the full body and the middle one are drawn, for the usual view.
@@ -28,8 +29,12 @@ const shown = new Set(),
 const color = new T.Color(),
   m = new T.Matrix4(),
   one = new T.Vector3(1, 1, 1),
-  eye = new T.Vector3()
+  eye = new T.Vector3(),
+  box = new T.Box3(),
+  ball = new T.Sphere(),
+  nothing = () => {}
 
+const lists = () => [batch.geometry.index, ...Object.values(batch.geometry.attributes)]
 function begin() {
   table = carTable(most)
   batch = new T.BatchedMesh(most, corners, faces, carSurface(table))
@@ -80,7 +85,7 @@ function quiet() {
   const step = (time) => {
     do {
       const next = waiting[0]
-      if (!next) return
+      if (!next) return phone && letShapesGo()
       // The careful Niva takes a dozen steps of its own.
       if (bodies[next[0]].panels && next[1] < 2 && nivaStep(next[1] ? 'far' : 'near')) continue
       waiting.shift()
@@ -89,6 +94,20 @@ function quiet() {
     idle(step)
   }
   idle(step)
+}
+// A phone never gets another shape after these. The next time the cars have been drawn,
+// the graphics chip has all of them, and the page does not need a copy of 12 MB.
+function letShapesGo() {
+  // Whoever measures a car later finds the answer here.
+  for (const id of new Set(shapes.values())) {
+    batch.getBoundingBoxAt(id, box)
+    batch.getBoundingSphereAt(id, ball)
+  }
+  batch.onAfterRender = () => {
+    if (lists().some((q) => q.sent !== q.version)) return
+    batch.onAfterRender = nothing
+    for (const q of lists()) q.array = new q.array.constructor(0)
+  }
 }
 // The careful shapes come in a file of their own, long after the city has opened, and
 // only to computers. Until then the middle ones stand in for them.
@@ -100,7 +119,8 @@ export function closer(model) {
   for (const [name, b] of Object.entries(bodies)) if (careful(b, nearby) && !shapes.has(name + 0) && !waiting.some(([n, l]) => n === name && !l)) waiting.push([name, 0])
   if (idle) quiet()
 }
-let made = 0
+let made = 0,
+  opened = false // the first picture has every car, however many shapes it takes
 function shapeOf(name, level) {
   const key = name + level
   let id = shapes.get(key)
@@ -115,6 +135,8 @@ function shapeOf(name, level) {
   made++
   const g = carGeometry(bodies[name], level, models.fleet, nearby)
   id = batch.addGeometry(g)
+  // The lists exist since the first shape. Each remembers what the chip has of it.
+  if (phone && shapes.size === 0) for (const q of lists()) q.onUpload(function () { this.sent = this.version })
   g.dispose()
   shapes.set(key, id)
   return id
@@ -186,6 +208,27 @@ export class CarStand {
     this.size = measures(body)
     this.traits = [seed, dust, bodies[body].high]
     this.marks = [plate, foil, wear, markOf(marks)]
+    // See dents.js. The outline is only made for a car that was hit.
+    this.dents = this.outline = null
+  }
+  // The corners of its plain shape, to find out where its metal ends.
+  points() {
+    const id = shapeOf(this.body, 2),
+      { vertexStart, vertexCount } = batch.getGeometryRangeAt(id),
+      { array } = batch.geometry.attributes.position
+    if (array.length) return array.slice(vertexStart * 3, (vertexStart + vertexCount) * 3)
+    // A phone has let the shapes go, see letShapesGo(). Its size is still known.
+    const { min, max } = batch.getBoundingBoxAt(id, box),
+      list = []
+    for (let i = 0; i <= 8; i++)
+      for (let j = 0; j <= 20; j++) {
+        const x = min.x + ((max.x - min.x) * i) / 8,
+          z = min.z + ((max.z - min.z) * j) / 20
+        // Its corners are round.
+        const out = i % 8 || j % 20 ? 1 : 0.9
+        list.push(x * out, 0.6, z * out)
+      }
+    return new Float32Array(list)
   }
 }
 const all = new Set()
@@ -198,6 +241,30 @@ export function loudest(p, reach, own = null) {
     if (away < reach) (reach = away), (best = { number: s.music, away, x: s.position.x, z: s.position.z })
   }
   return best
+}
+
+// Cars that stand near a place, the closest first: { x, y, z, yaw, body, long }.
+export function parkedNear(x, z, reach) {
+  const list = []
+  for (const s of all) {
+    if (s.follow || elsewhere(s)) continue
+    const away = Math.hypot(s.position.x - x, s.position.z - z)
+    if (away < reach) list.push({ away, x: s.position.x, y: s.position.y, z: s.position.z, yaw: 2 * Math.atan2(s.quaternion.y, s.quaternion.w), body: s.body, size: s.size })
+  }
+  return list.sort((a, b) => a.away - b.away)
+}
+// The bonnet of a body: how high it is and how far in front of the middle, or null for
+// vans and buses. Measured once on its far shape.
+const bonnets = new Map()
+export function bonnetOf(body) {
+  if (!bonnets.has(body)) {
+    const g = carGeometry(bodies[body], 2, models.fleet, null), p = g.attributes.position, z = bodies[body].axles[0] + 0.02
+    let high = 0
+    for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.45 && Math.abs(p.getZ(i) - z) < 0.3) high = Math.max(high, p.getY(i))
+    g.dispose()
+    bonnets.set(body, high > 0.6 && high < bodies[body].high * 0.78 ? { high, z } : null)
+  }
+  return bonnets.get(body)
 }
 
 function take(stand, tone) {
@@ -241,7 +308,7 @@ function within(s) {
 function sync(camera) {
   // A mirror or a window in the other scene draws what the player's camera chose.
   if (lens && camera !== lens) return
-  made = Math.max(0, made - 2)
+  made = opened ? Math.max(0, made - 2) : -Infinity
   eye.setFromMatrixPosition(camera.matrixWorld)
   const zoom = camera.isPerspectiveCamera ? Math.max(0.6, Math.min(3.2, camera.projectionMatrix.elements[5] / 1.6)) : 1
   const near = reach.near * zoom * (phone ? 0.6 : 1),
@@ -307,6 +374,10 @@ function sync(camera) {
     }
   }
   batch.visible = shown.size > 0
+  if (!opened && shown.size) {
+    opened = true
+    made = 0
+  }
   beam.visible = lit > 0
   if (lit) {
     beam.count = lit
@@ -347,7 +418,8 @@ function write(id, s) {
   a[k++] = s.marks[0]
   a[k++] = s.marks[1]
   a[k++] = s.marks[2]
-  a[k] = s.marks[3] + 2048 * (s.open ? 3 : s.beacon)
+  a[k++] = s.marks[3] + 2048 * (s.open ? 3 : s.beacon) + 8192 * (s.dents?.length ?? 0)
+  for (const d of s.dents ?? []) for (const x of packed(d)) a[k++] = x
 }
 // For tests and for the measuring of costs.
 export const fleetState = () => ({ corners: batch?._nextVertexStart, faces: batch?._nextIndexStart, stands: all.size, shown: shown.size, shapes: shapes.size, waiting: waiting.length, syncs: marks, spare: spare.length, all })

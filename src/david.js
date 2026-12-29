@@ -1,7 +1,7 @@
 import { forecourt } from './cathedralPlan.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PI, mesh, std, orb, box, cyl, solid } from './engine.js'
+import { PI, mesh, std, orb, box, cyl, solid, beginProp, endProp } from './engine.js'
 import { streets } from './streets.js'
 import { frame } from './sites.js'
 import { centralPool } from './stationPlan.js'
@@ -273,6 +273,7 @@ function streetFurniture() {
     bronze = 0xae8548
   for (const x of [-21.7, 24.91])
     for (const z of [-23.6, 25.8]) {
+      beginProp()
       cyl(iron, x, 2.614, z, 0.077, 5.229)
       cyl(iron, x, 0.473, z, 0.187, 0.946)
       for (const y of [0.943, 1.069, 4.518, 4.843]) cyl(bronze, x, y, z, 0.137, 0.094)
@@ -283,18 +284,19 @@ function streetFurniture() {
         orb(0xffebc5, x + j * 0.781, h + 0.244, z, 0.476, 0.576, 0.476)
         cyl(bronze, x + j * 0.781, h + 0.546, z, 0.135, 0.077)
       }
-      solid(x, z, 0.356, 0.356, 0, 5.31)
+      endProp(x, z, 0.356, 0.356, 0, 5.31, 'lamp')
     }
   for (const x of [-10, 10])
     for (const k of [-1, 1]) {
       const z = k * 23.62
+      beginProp()
       for (const i of [-1, 1]) {
         box(iron, x + i * 0.756, 0.229, z, 0.088, 0.465, 0.51)
         box(iron, x + i * 0.756, 0.675, z + 0.216 * k, 0.068, 0.711, 0.081)
       }
       for (let j = -2; j <= 2; j++) box(0x804527, x, 0.473, z + 0.104 * j, 2.031, 0.074, 0.093)
       for (let j = 0; j < 3; j++) box(0x915033, x, 0.69 + 0.136 * j, z + 0.231 * k, 2.036, 0.12, 0.076)
-      solid(x, z, 2.018, 0.559, 0, 1.061)
+      endProp(x, z, 2.018, 0.559, 0, 1.061, 'bench')
     }
 }
 

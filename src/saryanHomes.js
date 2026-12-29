@@ -1,5 +1,6 @@
 // From the house-museum down past the wine bars, steps and diagonal
 // apartment slabs. The doorway pin and height override estimates.
+// 12/2 and 16/3 stand at the steps and are in saryanHouses.js.
 const houses = [
   [98621058, 0xcf997d, 0xe3c2a3, 'wiiwwswiiwb', 5], // 1
   [98621064, 0xc48972, 0xe7bc9f, 'ibwiiwswwib', 6], // 1A
@@ -13,11 +14,9 @@ const houses = [
   [482805048, 0xcc9278, 0xeec5a9, 'iwibwsibw', 5], // 8 · Voskevaz
   [482805049, 0xbf8868, 0xdfbea6, 'bwwillwswiwb', 7], // 10
   [482805050, 0xbd8f7b, 0xe7c9ae, 'wllwwsiwwib', 5], // 12
-  [1050741365, 0x96705a, 0xe6bd9d, 'b', 0], // 12/2
   [82681446, 0xc9a287, 0xe6c7b2, 'lpwiwwswwppl', 6], // 14
   [1230645231, 0xc68e74, 0xe7bf97, 'biw', 1], // 15
   [217689342, 0xbb846f, 0xe5b693, 'swiwwiwswwlpplwwsiwwiwswwpplwwiw', 0], // 16
-  [1050240946, 0x9e7e6a, 0xd1b29a, 'bbwb', 2], // 16/3
   [217630867, 0xb47c62, 0xe9be99, 'wiwiw', 2], // 17
   [217689343, 0xd4ac92, 0xf0c7ac, 'bsiwwpplwiiwwppl', 1], // 18
   [98621063, 0xc28a70, 0xeaad92, 'btwtwwtwtwb', 5], // 19

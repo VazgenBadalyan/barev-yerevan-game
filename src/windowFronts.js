@@ -165,104 +165,6 @@ function saryanCorner(b, k, f, w, h, g, busy) {
   })
   for (const x of [-w * 0.324, w * 0.324]) drain(f, x, h, g, 0.336)
 }
-function timber(b, k, f, w, h, g, busy) {
-  const low = Math.min(g(0), g(-w / 2), g(w / 2)) - 0.39
-  f.panel(0, low, h, 0.05, w, 0x584032, 21)
-  f.panel(0, low, 0.68, 0.09, w, 0x70635c, 27.22)
-  row(5, w, (x, i) => {
-    if (!busy(x, w * 0.094)) {
-      const seed = [0x87543b, 0x91613c, 0x73452e, 0x7a5236]
-      row(14, 2.61, (y, j) =>
-        band(f, x, 1.998 + y, 0.111, w * 0.199, 0.174, seed[(i * 3 + j * j + (j % 3)) % 4]),
-      )
-      for (const b of [-1, 1]) band(f, x + b * w * 0.08, 1.99, 0.137, 0.073, 2.606, 0x553a2c)
-    }
-    ledge(f, x - w * 0.095, 2.048, 0.211, 0.116, 2.826, 0.161, 0x423026)
-  })
-  ledge(f, 0, 3.36, 0.596, w + 0.21, 0.099, 0.61, 0x635141)
-  const p = (x, d) => [x, h - 0.15 - 0.58 * d, d]
-  f.quad([p(-w / 2, 0.946), p(w / 2, 0.946), p(w / 2, 0.04), p(-w / 2, 0.04)], 21, 0xaba69e)
-  row(Math.round(w / 0.221), w, (x) =>
-    f.quad([p(x, 0.957), p(x + 0.047, 0.957), p(x + 0.047, 0.04), p(x, 0.04)], 21, 0x706f6b),
-  )
-  ledge(f, 0, h - 0.71, 0.962, w + 0.08, 0.12, 0.089, 0x797773)
-  if (k === 2) band(f, 0, h - 0.02, 0.17, w, 0.079, 0x61483b)
-}
-function demirchyan(b, k, f, w, h, g, busy) {
-  skin(f, w, h, g, 0x987763, 1.18)
-  if (k === 2) {
-    for (const u of [-0.28, 0.11]) {
-      for (let j = 1; j <= 4; j++) casement(f, u * w, j * 3.05 + 0.82, 1.08, 1.63, 0.123, j, 0x654631)
-      drain(f, u * w + 1.066, h, g)
-    }
-    return
-  }
-  const pitch = (h - 0.25) / 5
-  for (let i = 0; i < 5; i++) {
-    const y = i * pitch
-    row(13, w - 0.68, (x, j) => {
-      if (!i && busy(x, 2.577)) return
-      const u = 13 * i + j,
-        z = 0.26 + 0.15 * (u % 4)
-      if (j % 5 === 0 || j === 12 || j === 8) {
-        casement(f, x, y + 0.933, 2.43, 1.86, 0.113, u, frames[u % 7])
-        if (u % 4 === 1 || j === 12) ac(f, x + 1.8, y + 1.169)
-      } else if ((i === 3 && j === 11) || (i === 1 && j % 4 === 1)) {
-        f.panel(x, y + 0.05, y + pitch - 0.04, 0.073, 5.383, 0x41352d, 21)
-        ledge(f, x, y + 0.519, 0.697, 5.256, 0.88, 0.67, 0x92705b, 27.32)
-        grille(f, x, y + 0.92, 0.701, 5.205, 0.331)
-      } else {
-        ledge(
-          f,
-          x,
-          y + pitch * 0.494,
-          z,
-          5.393,
-          pitch * 0.983,
-          z - 0.04,
-          [0xb39e87, 0x966c53, 0x997567, 0xab8671][u % 4],
-          27.28,
-        )
-        ribbon(f, x, y + 0.944, z + 0.017, 5.018, 1.83, 4 + (u % 3), u)
-      }
-    })
-    ledge(f, 0, y + 0.05, 0.277, w, 0.113, 0.274, 0x72594b)
-  }
-  // The dark sloping cap and attic dormers stop over the last four bays.
-  const right = w * 0.5,
-    left = right - 24
-  f.quad(
-    [
-      [left, h - 0.23, 0.22],
-      [right, h - 0.23, 0.22],
-      [right, h + 1.98, -0.76],
-      [left, h + 1.98, -0.76],
-    ],
-    21,
-    0x713e39,
-  )
-  f.quad(
-    [
-      [right, h - 0.23, 0.22],
-      [right, h + 1.98, -0.76],
-      [right, h + 1.98, -2.54],
-      [right, h - 0.23, -4.2],
-    ],
-    27.2,
-    0x997462,
-  )
-  ledge(f, right - 12, h + 1.963, -0.71, 24, 0.11, 1.86, 0x59463e)
-  row(
-    6,
-    23.63,
-    (x) => {
-      ledge(f, x, h + 0.641, 0.254, 1.981, 1.637, 1.31, 0x6a3936)
-      ribbon(f, x, h + 0.08, 0.274, 1.56, 1.235, 2, 4)
-      ledge(f, x, h + 1.506, 0.377, 2.123, 0.107, 1.45, 0x493d39)
-    },
-    right - 12,
-  )
-}
 function koghCourt(b, k, f, w, h, g, busy) {
   const floors = 10,
     count = 14
@@ -297,8 +199,6 @@ export function windowStudy(b, k) {
   if (b.id === 412964770 && k === 8) return aramCourt
   if ((b.id === 82681404 && k === 3) || (b.id === 217630853 && k === 1)) return pushkinSlab
   if (b.id === 82681446 && (k === 4 || k === 0)) return saryanCorner
-  if (b.id === 1050240946 && (k === 2 || k === 1)) return timber
-  if (b.id === 471184225 && (k === 1 || k === 2)) return demirchyan
   if (b.id === 33292766 && k === 3) return koghCourt
   return null
 }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { flat, mat, paint, phone, PI, scene, shade, std, TAU } from './engine.js'
+import { flat, mat, paint, phone, PI, scene, shade, std, TAU, beginProp, endThing } from './engine.js'
 import { leafPicture } from './foliage.js'
 import { cells, columns, rows } from './leafPaint.js'
 import { cityPoint, plazaPoint, angle } from './republicPlan.js'
@@ -21,6 +21,7 @@ species.globe = {
 export const globe = plants.globe
 // A tree that is cut every spring is so dense that no light comes through: behind
 // the leaves lies a dark round heart. In winter it is gone and the twigs are bare.
+// places: { x, y, z, h, tree }, tree as it is in planted. A car that fells it takes the heart along.
 export function hearts(places) {
   const g = new T.IcosahedronGeometry(1, 2), { position: p, normal, uv } = g.attributes
   const tint = new Float32Array(p.count * 3), wide = 1.56
@@ -38,6 +39,7 @@ export function hearts(places) {
   }
   g.setAttribute('color', new T.BufferAttribute(tint, 3))
   const leaf = new T.MeshLambertMaterial({ color: 0xd8e6b4, map: leafPicture(phone), vertexColors: true })
+  leaf.userData.cut = true // see firstSight.js
   leaf.onBeforeCompile = (s) => {
     s.uniforms.winter = winter
     s.fragmentShader = s.fragmentShader
@@ -50,6 +52,7 @@ export function hearts(places) {
   all.receiveShadow = true
   all.name = 'Hearts of the clipped trees'
   scene.add(all)
+  for (const [from, { tree }] of places.entries()) if (tree) tree.heart = { batch: all, from, count: 1 }
 }
 
 const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) =>
@@ -121,13 +124,17 @@ export function lamp(x, z, turn = 0) {
     })
   }
   const p = cityPoint(x, z), m = new T.Matrix4().makeRotationY(-angle - turn).setPosition(p.x, 0, p.z)
+  beginProp()
+  shade(p.x, 0.008, p.z, 1.35, 1.35)
+  const post = endThing(p.x, p.z, 0.36, 0.36, 0, 5.7, 'lamp', -angle - turn)
   for (const all of lanterns) {
+    // Each lantern is one instance of its own, see flush() in engine.js.
+    post.parts.push({ mesh: all, i: all.count, matrix: m, glow: all.material === mat.bulb })
     all.setMatrixAt(all.count++, m)
     // Measured again with the next picture, so that nobody pays for them elsewhere.
     all.boundingSphere = null
   }
-  shade(p.x, 0.008, p.z, 1.35, 1.35)
-  lampAt(p.x, p.z)
+  post.light = lampAt(p.x, p.z)
 }
 
 // Petunias in rows. Two leaning ribbons a row carry a painted picture of the

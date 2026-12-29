@@ -75,7 +75,7 @@ test('landmark fronts face out of their footprints at the assigned height', () =
 })
 test('routes from Cascade reach clear pavement and the west side café doors', () => {
   const stops = [...kond, ...saryan]
-  assert.equal(stops.length, 70)
+  assert.equal(stops.length, 72)
   assert.ok(stops.some((stop) => stop.name === 'Ringo' && stop.cafe))
   assert.ok(stops.some((stop) => stop.name === 'Saryan steps'))
   const parked = civicParking(net, [...new Set([...pins, ...stops])])

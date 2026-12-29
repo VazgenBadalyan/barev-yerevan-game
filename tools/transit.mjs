@@ -6,6 +6,12 @@ import { east,south } from '../src/streets.js'
 export function transitSegments(net,path='src/busRoutes.json') {
   if(!existsSync(path))return
   const routes=JSON.parse(readFileSync(path))
+  // The chase needs exactly the same street markings as the buses. Share
+  // their segments, adding only the missing stretches of the truck route.
+  if (path === 'src/busRoutes.json') {
+    const tow = JSON.parse(readFileSync(new URL('../src/towRoute.json', import.meta.url)))
+    routes.push({ number: 'tow truck', path: tow.path })
+  }
   const streets=[],ids=new Map(),edges=[],seen=new Set()
   for(const {number,path} of routes)for(let i=1;i<path.length;i++) {
     const [x,z]=path[i],[x0,z0]=path[i-1]

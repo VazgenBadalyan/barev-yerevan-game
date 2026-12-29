@@ -169,7 +169,7 @@ export class Heap {
   item(x, z) {
     const at = this.index.map((l) => l.n)
     this.close()
-    this.items.push({ x, z, from: at, to: at })
+    this.items.push({ x, z, from: at, to: at, corner: this.n })
   }
   close() {
     if (this.items.length) this.items.at(-1).to = this.index.map((l) => l.n)
@@ -609,6 +609,8 @@ export function build(plan, heap) {
   for (const t of plan.things) {
     heap.item(t.x, t.z)
     put(heap, t)
+    // Where its corners are, for a car that knocks it over.
+    t.corners = [heap.items.at(-1).corner, heap.n]
   }
   for (const f of plan.fences) {
     heap.item(f.ax ?? f.x, f.az ?? f.z)
@@ -887,17 +889,45 @@ function fence(heap, f) {
     }
   }
 }
-// Gas for the houses: a pipe on thin posts that climbs over every gate.
-function pipe(heap, p) {
-  const r = 0.045
+// Gas for the houses: a pipe on thin posts that climbs over every gate. Its joints, as
+// x, height, z and how high that is above the ground.
+function joints(p) {
   const all = p.at.map(([x, z, h]) => [x, elevation(x, z) + h, z, h])
   // Straight stretches in one piece, but no longer than five metres.
-  const joint = all.filter((b, k) => {
+  return all.filter((b, k) => {
     const a = all[k - 1], c = all[k + 1]
     if (!a || !c || b[3] !== a[3] || b[3] !== c[3]) return true
     if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 0.02) return k % 4 === 0
     return Math.hypot(b[0] - c[0], b[2] - c[2]) > 0.02
   })
+}
+// Where it changes its height two joints stand above each other, on one post.
+const footed = (joint, k) => !k || k === joint.length - 1 || Math.hypot(joint[k][0] - joint[k - 1][0], joint[k][2] - joint[k - 1][2]) > 0.02
+// The posts, as things a car can hit, see carWalls.js. The pipe itself hangs higher than a car.
+export const pipePosts = (plan) => plan.pipes.flatMap((p) => joints(p).flatMap(([x, y, z, h], k, all) =>
+  footed(all, k) ? [{ x, z, w: 0.04, d: 0.04, c: 1, s: 0, low: y - h - 0.2, top: y }] : []))
+// What people walk through or around in a yard and a car does not: the frame of the swings
+// and the see-saw, the bars for the carpets. Middle, half width, half depth and height.
+const frames = {
+  playground: [[2.3, 0, 1.75, 0.85, 2.25], [-1, 2.5, 1.35, 0.1, 0.75]],
+  beater: [[0, 0, 1.13, 0.04, 1.88]],
+}
+// All that stops only cars in the yards of a tile: these, the pipe posts, and the gate posts
+// with the leaf that stands open beside each.
+export const yardWalls = (plan) => [
+  ...pipePosts(plan),
+  ...plan.things.flatMap(({ kind, x, z, yaw, low, high }) => (frames[kind] ?? []).map(([u, v, w, d, h]) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw)
+    return { x: x + u * c + v * s, z: z - u * s + v * c, w, d, c, s: -s, low: low - 0.2, top: high + h }
+  })),
+  ...plan.fences.flatMap(({ kind, x, z, ox, oz }) => {
+    if (kind !== 'post') return []
+    const y = elevation(x, z)
+    return [{ x: x + ox * 0.575, z: z + oz * 0.575, w: 0.675, d: 0.1, c: ox, s: oz, low: y - 0.2, top: y + 1.9 }]
+  }),
+]
+function pipe(heap, p) {
+  const r = 0.045, joint = joints(p)
   const tube = (a, b) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz)
     if (l < 0.02) return
@@ -916,6 +946,5 @@ function pipe(heap, p) {
     tube([x, y - joint[j][3] - 0.2, z], [x, y - 0.03, z])
   }
   for (let k = 1; k < joint.length; k++) tube(joint[k - 1], joint[k])
-  for (let k = 0; k < joint.length - 1; k++) if (!k || Math.hypot(joint[k][0] - joint[k - 1][0], joint[k][2] - joint[k - 1][2]) > 0.02) foot(k)
-  foot(joint.length - 1)
+  for (let k = 0; k < joint.length; k++) if (footed(joint, k)) foot(k)
 }

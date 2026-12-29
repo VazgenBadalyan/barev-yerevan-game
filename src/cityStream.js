@@ -11,6 +11,7 @@ import { tileDetails, joinSquares, squareAt, squareCoverage, squareFiles, wallCo
 import { mapData } from './mapData.js'
 import { routeGraph } from './routeGraph.js'
 import { size, networkSteps, streets, useStreets } from './streets.js'
+import { reclaim } from './breaking.js'
 import { carWalls, useCarWalls } from './carWalls.js'
 
 const decode=new TextDecoder()
@@ -88,6 +89,7 @@ export function* regionSteps(index, files, active, graph, cues, spawn) {
     const timetable=graph.transit ??= transitNear(cues.transit)
     // Timetable-only segments have no junctions. Never hand one to a
     // car, a pedestrian or a kerb planner as a traversable street.
+    net.towNear=timetable
     net.busNear=(x,z)=>contains(x,z)?near(x,z):timetable(x,z)
   }
   net.route = graph.route
@@ -157,6 +159,7 @@ function install(region) {
   useStreets(region.net)
   useCarWalls(region.walls)
   for (const observe of observers) observe(region.net)
+  if (previous) reclaim(region.net, region.walls)
   last=undefined
   failure=undefined
 }

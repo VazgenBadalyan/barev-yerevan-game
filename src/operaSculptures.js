@@ -1,10 +1,10 @@
-import { mat, scene, box, orb, cyl, mesh, solid, paint, std, decal, shade, tree, warmUp, phone, TAU, label } from './engine.js'
+import { mat, scene, box, orb, cyl, mesh, solid, paint, std, decal, shade, tree, warmUp, phone, TAU, label, beginProp, endThing } from './engine.js'
 import { monuments } from './museumPlan.js'
 import { figure, granite, plinth } from './sightcentreMonuments.js'
 import { lawnGreen } from './cascadeGarden.js'
 import { flowerBed } from './sightcentreSquare.js'
 import { pavingMesh } from './sightcentrePaving.js'
-import { courtBeds, forecourt, philharmonicCourt } from './sightcentrePlan.js'
+import { courtBeds, courtLimes, forecourt, philharmonicCourt } from './sightcentrePlan.js'
 import { tamanyanMonument } from './tamanyanMonument.js'
 const pair = [-1, 1],
   metal = 0x514439
@@ -16,6 +16,7 @@ function bench(x, z, turn = 0) {
     const [a, b] = at(u, v)
     box(color, a, y, b, w, h, d, null, lean, turn)
   }
+  beginProp()
   for (const s of pair) {
     put(metal, s * 0.84, 0.304, 0, 0.09, 0.608, 0.5)
     put(metal, s * 0.84, 0.72, -0.23, 0.08, 0.688, 0.1)
@@ -25,6 +26,7 @@ function bench(x, z, turn = 0) {
     if (i < 3) put(0x794829, 0, 0.746 + 0.14 * i, -0.2, 2.26, 0.108, 0.05)
   }
   shade(x, 0.045, z, 2.6, 0.94, turn)
+  endThing(x, z, 2.26, 0.56, 0, 1.08, 'bench', turn)
 }
 // Forecourt on the Moskovyan side of the Cascade. Keep the north-south
 // promenade and the city plan accessible from both crossings.
@@ -121,9 +123,7 @@ function seated(artist) {
         bench(x, z, turn)
         solid(x, z, 2.2, 1.4, 0, 0.6)
       }
-    // Young limes and spruces close the view to the avenue on both sides.
-    for (const [x, z, h, kind] of [[-17.5, 6, 7.5, 0], [17.8, 7, 8, 1], [-15.4, 14.6, 7, 1], [15.2, 15.2, 7.4, 0], [-9, 20.4, 6.6, 0], [9.4, 20.8, 7, 1], [-24, 11, 9, 0], [24.4, 12, 8.6, 0], [-20.4, 20, 8.4, 1], [20.8, 21, 9, 0], [-28, 2, 8, 1], [28.4, 3, 8.4, 1]])
-      tree(x, 0, z, h, kind, h * 3, true)
+    for (const [x, z, h, kind] of courtLimes) tree(x, 0, z, h, kind, h * 3, true)
   }
   figure(artist ? 'saryan' : 'khachaturian', 0, base - 0.01, artist ? -0.35 : -0.4, { scale: artist ? 2.5 : 2.62, title: artist ? 'Մարտիրոս Սարյան' : 'Արամ Խաչատրյան' })
 }

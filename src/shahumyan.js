@@ -15,6 +15,8 @@ import {
   TAU,
   shade,
   label,
+  beginProp,
+  endThing,
 } from './engine.js'
 import { Stone, masonry } from './stonework.js'
 import { sculptor } from './mashtotsMonument.js'
@@ -111,6 +113,7 @@ function gardenSeats() {
       const x = 32 + i * 15.26,
         z = s * 8.994
       if ((x > 119 && x < 135) || (x > 53 && x < 74) || (x > 96 && x < 108)) continue
+      beginProp()
       for (let j = 0; j < 5; j++) box(0x854734, x, 0.483, z + (j - 2) * 0.133, 2.188, 0.106, 0.122)
       for (let j = 0; j < 3; j++)
         box(0x9f552c, x, 0.674 + j * 0.144, z + s * (0.307 + j * 0.024), 2.188, 0.117, 0.092)
@@ -119,11 +122,14 @@ function gardenSeats() {
         box(iron, x + d * 0.835, 0.688, z + s * 0.406, 0.095, 0.844, 0.107)
       }
       shade(x, 0.012, z, 2.55, 1.09)
+      endThing(x, z, 2.19, 0.74, 0, 1.1, 'bench')
       const u = x + 2.237
+      beginProp()
       cyl(iron, u, 1.86, z, 0.066, 3.745)
       cyl(iron, u, 0.276, z, 0.183, 0.562)
       cyl(iron, u, 3.621, z, 0.247, 0.196)
       orb(mat.bulb, u, 3.966, z, 0.336, 0.371, 0.336)
+      endThing(u, z, 0.3, 0.3, 0, 4.15, 'lamp')
     }
   for (const { x, z, h, kind } of treesAlong) {
     tree(x, 0, z, h, kind, 7.6 * x)

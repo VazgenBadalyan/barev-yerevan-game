@@ -1,96 +1,110 @@
+// The drinking fountains of the city. Every one keeps its own stone for ever, see
+// pulpulakPlan.json. Four things are drawn for all that are near: the stones, their
+// shadow, the jets and the wet floor. The lists are filled anew after a few metres.
 import * as T from 'three'
-import { scene, std } from './engine.js'
-import { ground } from './terrain.js'
+import { phone, scene } from './engine.js'
+import { handOver } from './smallNumbers.js'
 import { taps } from './invitations.js'
+import { kinds, room, shape } from './pulpulakShapes.js'
+import { pulpulakStone, running } from './pulpulakStone.js'
+import { pulpulakFloor, pulpulakJets } from './pulpulakWater.js'
+import { fountainAt, nearestWater, wallsOf, within } from './pulpulakPlaces.js'
+import { carWall } from './carWalls.js'
 
-// All visible drinking fountains share two draw calls. Rebuild instance
-// transforms only when crossing a street or travelling to another district.
+const reach = 115, // metres a common one is drawn
+  fineTo = 25,
+  jetsTo = 60
 export function streetSprings() {
-  const stone = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 24),
-    std(0xffffff, { roughness: 0.74 }),
-    512,
-  )
-  const water = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 10),
-    std(0xa2d5db, { emissive: 0x28596a, roughness: 0.14, transparent: true, opacity: 0.79 }),
-    512,
-  )
-  const obj = new T.Object3D(),
-    color = new T.Color()
-  for (const m of [stone, water]) {
-    m.frustumCulled = false
-    m.count = 0
-    scene.add(m)
+  // A shape is made when it is first needed.
+  const stones = new T.BatchedMesh(24, room.corners, room.entries, pulpulakStone())
+  stones.frustumCulled = false
+  stones.sortObjects = false
+  stones.castShadow = stones.receiveShadow = true
+  stones.name = 'pulpulaks'
+  const jets = pulpulakJets(40),
+    floor = pulpulakFloor(24)
+  scene.add(stones, jets.mesh, floor.mesh)
+  const made = new Map()
+  const model = (kind, fine) => {
+    const key = kind + (fine ? ' near' : ' far')
+    if (!made.has(key)) made.set(key, stones.addGeometry(shape(kind, fine)))
+    return made.get(key)
   }
+  // The two big ones take a moment, so they are made while the city loads, not on the way.
+  // A phone makes them all at once and keeps none of them twice.
+  const early = phone ? kinds : ['seven', 'north']
+  for (const kind of early) for (const fine of [true, false]) stones.getBoundingSphereAt(model(kind, fine), new T.Sphere())
+  if (phone) handOver(stones.geometry)
+  const near = [],
+    m = new T.Matrix4(),
+    p = new T.Vector3(),
+    q = new T.Quaternion(),
+    e = new T.Euler(0, 0, 0, 'YXZ'),
+    one = new T.Vector3(1, 1, 1),
+    tint = new T.Color()
   let lastX = Infinity,
-    lastZ = Infinity
-  const near = []
-  function part(x, y, z, r, h, tint, d = r, angle = 0) {
-    const batch = tint ? stone : water
-    obj.position.set(x, y, z)
-    obj.rotation.x = angle
-    obj.scale.set(r, h, d)
-    obj.updateMatrix()
-    if (tint) batch.setColorAt(batch.count, color.setHex(tint))
-    batch.setMatrixAt(batch.count++, obj.matrix)
-  }
-  function refresh(p) {
-    if ((p.x - lastX) ** 2 + (p.z - lastZ) ** 2 < 100) return
-    lastX = p.x
-    lastZ = p.z
-    near.length = stone.count = water.count = 0
-    for (const q of taps) {
-      if ((q.existing && !q.seven) || (p.x - q.x) ** 2 + (p.z - q.z) ** 2 > 115 ** 2) continue
-      near.push(q)
-      if (q.existing) continue
-      const { x: u, z: v } = q,
-        y = ground(u, v)
-      const stoneColor = [0x735e58, 0xa97b6d, 0x827877, 0x724c43][q.id % 4]
-      part(u, y + 0.02, v, 0.394, 0.19, 0x625451)
-      part(u, y + 0.416, v, 0.194, 0.716, stoneColor)
-      part(u, y + 0.142, v, 0.26, 0.12, stoneColor)
-      part(u, y + 0.741, v, 0.256, 0.158, stoneColor)
-      part(u, y + 0.856, v, 0.324, 0.119, stoneColor)
-      part(u, y + 0.918, v, 0.27, 0.013, 0x5a4141)
-      part(u, y + 0.944, v, 0.084, 0.078, 0x997044)
-      part(u, y + 0.99, v, 0.045, 0.036, 0xc7b17b)
-      part(u, y + 0.924, v, 0.245, 0.012, 0)
-      for (let i = 0; i < 10; i++) {
-        const a = i / 10,
-          b = (i + 1) / 10
-        const arc = (t) => 1.01 + 0.53 * t - 0.613 * t * t
-        const dz = 0.145 * (b * b - a * a),
-          dy = arc(b) - arc(a)
-        part(
-          u,
-          y + (arc(a) + arc(b)) * 0.5,
-          v + 0.0725 * (a * a + b * b),
-          0.0086,
-          Math.hypot(dy, dz) + 0.002,
-          0,
-          0.0086,
-          Math.atan2(dz, dy),
-        )
+    lastZ = Infinity,
+    used = 0,
+    before = 0
+  function refresh(eye) {
+    const now = performance.now() / 1000
+    running.value += Math.min(0.1, Math.max(0, now - before))
+    before = now
+    if ((eye.x - lastX) ** 2 + (eye.z - lastZ) ** 2 < 9) return
+    lastX = eye.x
+    lastZ = eye.z
+    near.length = 0
+    jets.begin()
+    floor.begin()
+    let n = 0
+    for (const tap of taps) {
+      const d2 = (eye.x - tap.x) ** 2 + (eye.z - tap.z) ** 2
+      if (d2 > 240 ** 2) continue
+      const f = fountainAt(tap)
+      if (!f || d2 > (f.size.far ?? reach) ** 2) continue
+      if (d2 < reach ** 2) near.push(f)
+      p.set(f.x, f.y, f.z)
+      m.compose(p, q.setFromEuler(e.set(f.leanX, f.turn, f.leanZ)), one)
+      const id = model(f.kind, d2 < fineTo ** 2)
+      if (n >= used) {
+        stones.addInstance(id)
+        used++
       }
+      stones.setGeometryIdAt(n, id)
+      stones.setMatrixAt(n, m)
+      stones.setColorAt(n, tint.setScalar(f.shade))
+      stones.setVisibleAt(n, true)
+      n++
+      if (d2 > jetsTo ** 2) continue
+      for (const s of f.mouths) jets.add(s.x, s.y, s.z, f.turn, s.rise, s.out, s.seed)
+      floor.add(f.x, f.y + (f.size.floor ?? 0), f.z, f.turn, f.slopeX, f.slopeZ, f.half, f.size.wet, f.size.puddle)
     }
-    stone.visible = !!stone.count
-    water.visible = !!water.count
-    if (stone.count) {
-      stone.instanceColor.needsUpdate =
-        stone.instanceMatrix.needsUpdate =
-        water.instanceMatrix.needsUpdate =
-          true
-    }
+    // They stop a car as well, and stay: nobody breaks a pulpulak.
+    carWall.bring('springs', near.flatMap(wallsOf))
+    for (let k = n; k < used; k++) stones.setVisibleAt(k, false)
+    stones.visible = n > 0
+    jets.end()
+    floor.end()
   }
   function hit(x, z, extra, height) {
-    for (const q of near)
-      if (
-        (q.x - x) ** 2 + (q.z - z) ** 2 < ((q.seven ? 1.53 : 0.268) + extra) ** 2 &&
-        Math.abs(height - ground(q.x, q.z)) < 1.05
-      )
-        return true
+    for (const f of near) if (Math.abs(height - f.y) < 1.05 && within(f, x, z, extra)) return true
     return false
   }
-  return { refresh, hit }
+  // The nearest water, for whoever is thirsty: see fountainAt for what is in it.
+  function drinkAt(x, z, away) {
+    let best = null,
+      least = away * away
+    for (const f of near) {
+      // Far ones first by the middle of the stone, the seven bowls are 0.76 from it.
+      if (Math.abs(f.x - x) > away + 1.3 || Math.abs(f.z - z) > away + 1.3) continue
+      const q = nearestWater(f, x, z),
+        d = (q.x - x) ** 2 + (q.z - z) ** 2
+      if (d < least) {
+        least = d
+        best = q
+      }
+    }
+    return best
+  }
+  return { refresh, hit, drinkAt }
 }

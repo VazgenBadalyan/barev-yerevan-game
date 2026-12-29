@@ -108,3 +108,26 @@ test('figures without these joints are left to stagger', () => {
   assert.ok(!canFall(p))
   assert.ok(!canFall({ bones: [] }))
 })
+
+test('A car does not drive through somebody it hit', () => {
+  for (const speed of [8, 14, 22]) {
+    const p = person(), doll = ragdoll(p, new Vector3(0, 0, 2.6 + 8 * (1 - Math.exp(-speed / 11))))
+    let nose = -0.4, through = 0, high = 0, done = false
+    const car = (q, r) => {
+      const ahead = nose + r - q.z, tail = q.z - nose + 4.5 + r, side = 0.88 + r - Math.abs(q.x)
+      const up = (q.z > nose - 1.6 ? 0.85 : 1.45) + r - q.y
+      if (ahead <= 0 || tail <= 0 || side <= 0 || up <= 0) return null
+      const left = q.x < 0 ? -1 : 1
+      return { ...(side < ahead ? { x: left * side, z: 0 } : { x: 0, z: ahead }), up, vx: 0, vz: speed, sx: left, sz: 0 }
+    }
+    for (let i = 0; i < 420 && !done; i++) {
+      nose += speed / 60
+      done = doll.fall(1 / 60, () => 0, () => null, car)
+      const hips = doll.points[0]
+      high = Math.max(high, hips.y)
+      if (Math.abs(hips.x) < 0.6 && hips.z < nose - 0.35 && hips.z > nose - 4 && hips.y < 0.6) through++
+    }
+    assert.ok(done && through < 4, `${speed} m/s: ${through} pictures inside`)
+    assert.ok(high < 2.8 && doll.points[0].y < 0.4)
+  }
+})

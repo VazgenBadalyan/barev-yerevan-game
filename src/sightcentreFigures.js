@@ -1,5 +1,6 @@
 import { Clay, add, apply, cross, joined, mix, turned, unit } from './sightcentreClay.js'
 import { zodiac } from './sightcentreZodiac.js'
+import { matenadaranCast } from './matenadaranFigures.js'
 
 // The people on the monuments, in metres of a grown person, looking along +z.
 // Their left hand is on the side of +x. Every figure is a pose, a dress and a
@@ -378,106 +379,8 @@ function longCoat(clay, top, wide, deep, hem) {
   }, { k: 0.02 })
 }
 
-// ---- The Matenadaran -------------------------------------------------------
-// Mesrop Mashtots by Ghukas Chubaryan, 1962, all in the basalt of the terrace:
-// hood and beard, a cape without a fold over the wide chest, the right hand
-// raised, the left stretched towards the pupil.
-const hood = (clay) => {
-  clay.press([-0.13, -0.3, -0.16], [0.13, 0.17, 0.1], (x, y, z) => {
-    const low = Math.max(0, -0.02 - y)
-    const egg = (Math.hypot(x / (0.106 + low * 0.28), (y < 0.03 ? (y - 0.03) * 0.42 : y - 0.03) / 0.128, (z + 0.02) / (0.118 + low * 0.2)) - 1) * 0.1
-    return Math.max(egg, z - 0.052 - 0.22 * Math.max(0, y - 0.06) + 0.12 * Math.abs(x) + low * 0.12)
-  }, { k: 0.006 })
-}
-const rock = 0x888b8c
-export const mashtotsFigure = {
-  stone: rock,
-  hip: [0, 0.5, 0], chest: [0, 0.85, 0.02], neck: [0, 1.06, 0.02], base: 0, dress: 'robe',
-  head: { c: [0, 1.22, 0.045], turn: [0, 0, 0], size: 1.16, hair: 'bald', beard: 'full', moustache: 1.25, brow: 1.5, nose: 1.1, cap: hood },
-  arms: {
-    R: { elbow: [-0.43, 0.83, 0.08], wrist: [-0.485, 1.05, 0.15], way: [-0.04, 1, 0.1], palm: [0.15, 0, 1], curl: 0.08, slim: true },
-    L: { elbow: [0.45, 0.83, 0.1], wrist: [0.69, 0.865, 0.18], way: [1, 0.06, 0.2], palm: [0, 0.75, 0.65], curl: 0.1, slim: true },
-  },
-  legs: { R: { knee: [-0.17, 0.57, 0.42], foot: [-0.12, 0, 0.42], toe: [0, 0, 1] }, L: { knee: [0.21, 0.52, 0.38], foot: [0.16, 0, 0.27], toe: [0.15, 0, 1] } },
-  extra: (clay) => {
-    clay.egg([0, 0.86, 0.02], [0.34, 0.245, 0.2], { k: 0.05 })
-    clay.egg([0, 0.7, 0.06], [0.33, 0.13, 0.22], { k: 0.05 })
-    // The cloth hangs between the knees and down to the feet.
-    clay.limb([-0.17, 0.53, 0.38], [0.21, 0.48, 0.35], 0.09, 0.09, { k: 0.05 })
-    clay.press([-0.32, 0, -0.2], [0.34, 0.6, 0.45], (x, y, z) => {
-      const t = 1 - y / 0.56, side = Math.abs(x - 0.02) - 0.27 - 0.03 * t
-      return Math.max(side, z - 0.42 + 0.03 * t + 0.014 * Math.sin(x * 26 + y * 7), -0.2 - z, y - 0.5, 0.025 - y)
-    }, { k: 0.05 })
-    // Wide sleeves fall from the elbows.
-    for (const s of both) clay.chain([[s * 0.35, 0.9, 0.03, 0.1], [s * 0.42, 0.76, 0.05, 0.095], [s * 0.44, 0.6, 0.06, 0.08]], { k: 0.04, wide: 1.5, side: [0, 0, 1] })
-    clay.folds([-0.6, 0.5, -0.2], [0.6, 0.85, 0.3], (x, y, z) => (Math.abs(x) > 0.34 ? 0.012 * Math.sin(z * 62 + x * 20) : 0))
-    clay.folds([-0.3, 0.62, 0], [0.3, 0.8, 0.35], (x, y) => 0.012 * Math.exp(-((y - 0.72 - x * 0.12) ** 2) * 1600))
-  },
-}
-// His pupil Koryun kneels upright, the hands folded over a long scroll.
-export const koryun = {
-  stone: rock,
-  hip: [0, 0.47, 0], chest: [0, 0.83, 0.0], neck: [0, 1.04, 0.0], base: 0, dress: 'robe',
-  head: { c: [0, 1.205, 0.03], turn: [-0.2, 0, 0], size: 1.12, hair: 'short', nose: 0.3 },
-  arms: {
-    R: { elbow: [-0.2, 0.68, 0.08], wrist: [-0.05, 0.78, 0.27], way: [0.15, 1, 0.12], palm: [1, 0, -0.1], curl: 0.12 },
-    L: { elbow: [0.2, 0.68, 0.08], wrist: [0.05, 0.75, 0.28], way: [-0.5, 0.2, 0.8], palm: [-0.4, -1, 0], curl: 0.5 },
-  },
-  legs: { R: { knee: [-0.09, 0.09, 0.07], foot: [-0.1, 0.02, -0.34], toe: [-0.1, -0.1, -1] }, L: { knee: [0.09, 0.09, 0.07], foot: [0.1, 0.02, -0.34], toe: [0.1, -0.1, -1] } },
-  reach: [[0, 0, -0.5]],
-  last: (clay) => clay.slab([0, 0.38, 0.27], [0.034, 0.38, 0.018], 0.01, { k: 0.012 }),
-  extra: (clay) => {
-    clay.press([-0.24, 0, -0.24], [0.24, 0.6, 0.22], (x, y, z) => {
-      const t = 1 - y / 0.6
-      return (Math.hypot(x / (0.16 + 0.05 * t), (z + 0.02 * t) / (0.145 + 0.05 * t)) - 1) * 0.16
-    }, { k: 0.05 })
-  },
-}
-// The scholars on the upper terrace: long robes that fall like the flutes of a
-// column, a book before the chest. Three of them, each cut twice.
-const scholar = (cap, beard, book, turn) => ({
-  stone: rock,
-  hip: [0, 0.93, 0], chest: [0, 1.28, 0], neck: [0, 1.49, 0], base: 0, dress: 'robe',
-  head: { c: [0, 1.655, 0.03], turn: [0.1, turn, 0], hair: cap ? 'bald' : 'long', beard, moustache: 1.1, cap: cap ? hood : null },
-  arms: {
-    R: { elbow: [-0.27, 1.04, 0.02], wrist: [-0.09, 1.08 + book * 0.06, 0.22], way: [0.6, 0.25, 0.3], palm: [0.4, 0, -1], curl: 0.4 },
-    L: { elbow: [0.27, 1.02, 0.02], wrist: [0.12, 1.0 - book * 0.03, 0.22], way: [-0.8, 0.1, 0.2], palm: [0, 0.6, -0.8], curl: 0.45 },
-  },
-  legs: { R: { knee: [-0.09, 0.5, 0.02], foot: [-0.11, 0, 0.05] }, L: { knee: [0.09, 0.5, 0.02], foot: [0.11, 0, 0.05] } },
-  extra: (clay) => {
-    clay.press([-0.32, 0, -0.26], [0.32, 1.4, 0.28], (x, y, z) => {
-      const t = Math.max(0, 1 - y / 1.4), a = Math.atan2(x, z)
-      return Math.max(y - 1.32, (Math.hypot(x / (0.205 + 0.055 * t), z / (0.15 + 0.05 * t)) - 1) * 0.17) - 0.014 * Math.sin(a * 13 + turn * 4) * Math.min(1, t * 2.5)
-    }, { k: 0.05 })
-    for (const s of both) clay.chain([[s * 0.27, 1.06, 0.03, 0.075], [s * 0.25, 0.8, 0.08, 0.05]], { k: 0.04, wide: 1.4, side: [0, 0, 1] })
-  },
-  last: (clay) => clay.slab([0.01, 1.1 + book * 0.03, 0.27], [0.1, 0.13, 0.025], 0.008, { turn: [-0.25, 0, book * 0.2], k: 0.008 }),
-})
-export const scholars = [scholar(true, 'full', 0, -0.2), scholar(false, 'full', 1, 0.15), scholar(false, 'short', -0.6, 0.3)]
-
-// Relief on the wall beside Mashtots: an eagle sits before a round shield, a
-// sword stands behind them.
-function eagle(fine) {
-  const clay = new Clay([-1, -1.25, -0.2], [0.95, 1.55, 0.5], fine ? 0.036 : 0.075)
-  clay.least = clay.cell * 0.8
-  clay.egg([-0.36, -0.42, 0.03], [0.5, 0.52, 0.12], { k: 0.02 })
-  clay.limb([-0.3, -0.7, 0.1], [-0.24, 1.25, 0.08], 0.085, 0.04, { k: 0.01, wide: 1.5 })
-  clay.limb([-0.5, 0.02, 0.12], [-0.02, 0.05, 0.12], 0.05, 0.05, { k: 0.01 })
-  // Body, the long folded wing, tail, neck and hooked beak.
-  clay.limb([0.1, 0.3, 0.12], [0.36, -0.62, 0.1], 0.26, 0.24, { k: 0.05 })
-  clay.limb([0.36, 0.22, 0.17], [0.66, -0.78, 0.12], 0.22, 0.09, { k: 0.03, wide: 1.5 })
-  clay.limb([0.4, -0.7, 0.08], [0.48, -1.1, 0.06], 0.14, 0.1, { k: 0.03, wide: 1.5 })
-  clay.limb([0.1, 0.36, 0.14], [0.08, 0.68, 0.15], 0.2, 0.125, { k: 0.05 })
-  clay.egg([0.05, 0.74, 0.16], [0.15, 0.115, 0.12], { k: 0.03 })
-  clay.chain([[-0.06, 0.75, 0.17, 0.065], [-0.17, 0.72, 0.18, 0.045], [-0.2, 0.65, 0.18, 0.018]], { k: 0.015 })
-  clay.folds([0.12, -1.2, 0.02], [1, 0.3, 0.5], (x, y) => 0.024 * Math.abs(Math.sin((x + y * 0.3) * 17)))
-  clay.folds([-0.9, -1, 0.02], [-0.4, 0.1, 0.4], (x, y) => 0.016 * Math.sin(Math.hypot(x + 0.36, y + 0.42) * 30))
-  return clay.skin()
-}
-eagle.stone = rock
-
 // What the game asks for by name: the pose, and how fine it is cut.
-const cast = { tumanyan, spendiaryan, khachaturian, saryan: saryanFigure, bastien, saroyan, abovyan: abovyanFigure, mashtots: mashtotsFigure, koryun, scholar0: scholars[0], scholar1: scholars[1], scholar2: scholars[2], eagle, zodiac }
+const cast = { tumanyan, spendiaryan, khachaturian, saryan: saryanFigure, bastien, saroyan, abovyan: abovyanFigure, zodiac, ...matenadaranCast }
 export const castNames = Object.keys(cast)
 export const isStone = (name) => cast[name].stone || 0
-export const knead = (name, fine) => typeof cast[name] === 'function' ? cast[name](fine) : person(cast[name], fine, name.startsWith('scholar') ? (fine ? 0.03 : 0.05) : undefined)
+export const knead = (name, fine) => typeof cast[name] === 'function' ? cast[name](fine) : person(cast[name], fine)

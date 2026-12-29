@@ -247,7 +247,9 @@ The buildings and interiors are original game geometry. Street and landscape ref
 - Three.js, MIT. The offline build includes the Three.js and font license texts.
 - Meshoptimizer © 2016–2024 Arseny Kapoulkine, [MIT](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md). Basis Universal by Binomial, [Apache 2.0](https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE).
 - Inter, Barlow Condensed, Noto Sans Armenian and Yellowtail via Fontsource, SIL Open Font License.
+- The car horns are [honk2](https://freesound.org/people/genel/sounds/178402/) by genel, [120218_01 car horn (2)](https://freesound.org/people/toiletrolltube/sounds/175855/) by toiletrolltube and [car-horn](https://freesound.org/people/krissyeliot/sounds/125520/) by krissyeliot, all released under CC0. They were taken from clips of [ESC-50](https://github.com/karolpiczak/ESC-50), cut and made louder for the game.
 - Web Audio generates footsteps, ambience, impacts and arcade sounds.
+- City sounds (street, birds, water and passing cars) are recordings by Joseph Sardin from [BigSoundBank](https://bigsoundbank.com), numbers 913, 1081, 2986, 2987, 2992, 2996 and 3576, released under CC0. They were cut, looped and softened for the game.
 
 ## Yerevan FM
 
@@ -571,6 +573,53 @@ More photographs were looked at for lamps, benches, trees, bridges, monuments an
 ## New Year decorations
 
 The fairs, the ice rink, the lights and the decorated shops are original geometry, and every board, flake and wreath is drawn in code. Where they stand follows news and guides: [Mir 24](https://am.mir24.tv/news/16694600) for Republic Square, [Armenian Public Radio](https://armradio.am/) and [Travel Armenia](https://travel-armenia.org/) for the fair at Shahumyan Park, [Golos Armenii](https://golosarmenii.am/) for the rink on Swan Lake, [Yeremyan Projects](https://www.yeremyanprojects.com/) for Seasons Park, and [168.am](https://168.am/2026/11/28/2524717.html) and [Visit Yerevan](https://visityerevan.am/) for the streets. Their looks follow photographs, which are not bundled, among them [the fair of 2020](https://commons.wikimedia.org/wiki/File:Christmas_Market,_Yerevan_2020.jpg). The exact place of each stall and figure, and which shop is decorated how, are estimates.
+
+## Street animals
+
+The dogs, cats and birds are original bodies, made by the scripts in `tools/animals/`; their fur and feathers are drawn in code. No photograph is used in them.
+
+Many of the dogs are real. Their names, their looks in a few words and the rough places where people met them follow [Gerda](https://gerda.am/), a map on which people of Yerevan mark the street dogs they meet. None of its photographs or texts are in this repository. A place in the game is where a dog was often seen, not where it is today.
+
+Where cats and birds live, how many there are and in which season follows observations on [iNaturalist](https://www.inaturalist.org/) ([10.15468/ab3s5x](https://doi.org/10.15468/ab3s5x)) and [eBird](https://ebird.org/) ([10.15468/aomfnb](https://doi.org/10.15468/aomfnb)), both read through [GBIF](https://www.gbif.org/). Photographs there were only looked at. How bold each animal is, and some of the cats, are made up.
+
+## Pulpulaks
+
+The drinking fountains are original geometry. Their places are from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The shapes of Seven Springs, the fountain on Northern Avenue and other known ones follow photographs that were looked at and are not bundled: Narek75, CC BY-SA 4.0: [Agrarian University](https://commons.wikimedia.org/wiki/File:%D4%B3%D5%B5%D5%B8%D6%82%D5%B2%D5%AB%D5%B6%D5%BD%D5%BF%D5%AB%D5%BF%D5%B8%D6%82%D5%BF%D5%AB_%D5%BA%D5%B8%D6%82%D5%AC%D5%BA%D5%B8%D6%82%D5%AC%D5%A1%D5%AF.jpg); Benoît Prieur, CC0: [Baghramyan Avenue](https://commons.wikimedia.org/wiki/File:Drinking_fountain,_Baghramyan_Avenue_(Yerevan)_June_2023.JPG); KarenWunderkind, CC BY-SA 4.0: [Saint Anna](https://commons.wikimedia.org/wiki/File:%D0%9F%D1%83%D0%BB%D0%BF%D1%83%D0%BB%D0%B0%D0%BA_%D0%BE%D0%BA%D0%BE%D0%BB%D0%BE_%D1%86%D0%B5%D1%80%D0%BA%D0%B2%D0%B8_%D1%81%D0%B2%D1%8F%D1%82%D0%BE%D0%B9_%D0%91%D0%BE%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D0%B8%D1%86%D1%8B_%D0%9A%D0%B0.jpeg); Aleksey Chubukov, CC0 1.0: [from above](https://archive.org/details/img-20240123-143112); amanderson2, Public Domain Mark: [with a dog](https://www.flickr.com/photos/49399018@N00/30284573344); tm-tm, CC BY-SA 2.0: [Seven Springs](https://www.flickr.com/photos/52942259@N00/5505638389); Benoît Prieur, CC0: [its nozzle](https://commons.wikimedia.org/wiki/File:Fontaine_place_de_la_R%C3%A9publique_(en_bas_de_la_rue_Abovian,_Erevan).JPG); vlivyur, CC BY-SA 4.0: [Northern Avenue](https://commons.wikimedia.org/wiki/File:Mapillary_(3642084029358082,_IhHZpFSB04kYQ6oOM3jTDL)_(vlivyur)_2023-07-08_11H22M19S000.jpg); vlivyur, CC BY-SA 4.0: [its low block](https://commons.wikimedia.org/wiki/File:Mapillary_(967933497575177,_IhHZpFSB04kYQ6oOM3jTDL)_(vlivyur)_2023-07-08_11H22M05S000.jpg); Dmitry Karyshev, CC BY 2.0: [its cones](https://www.flickr.com/photos/67116887@N08/27150566424); Martashes, CC BY-SA 4.0: [“Caring”](https://commons.wikimedia.org/wiki/File:AR_1156.jpg); Soghomon Matevosyan, CC BY-SA 4.0: [Saint Sarkis](https://commons.wikimedia.org/wiki/File:Saint_Sarkis_Cathedral_45.JPG); 23artashes, CC BY-SA 4.0: [Kond](https://commons.wikimedia.org/wiki/File:Saint_Hovhannes_church_Yerevan_69.jpg); Chaojoker, CC BY-SA 3.0: [Tsitsernakaberd](https://commons.wikimedia.org/wiki/File:%D5%91%D5%A1%D5%B5%D5%BF%D5%A1%D5%B2%D5%A2%D5%AB%D6%82%D6%80.jpg); Gardmanahay, CC BY-SA 4.0: [the stepped one there](https://commons.wikimedia.org/wiki/File:Tsitsernakaberd_-_Armenian_Genocide_memorial_complex_(18%E2%80%A409%E2%80%A42019)_126.jpg). Which kind of stone stands in an ordinary yard is a guess.
+
+## Gerda memorial, petting, feeding and the water quest
+
+The memorial for Gerda is our own idea and stands only in the game; there is no such monument in Yerevan. The bronze dog (`public/models/gerda.glb`, `gerda-near.glb`), the stone, the bowl, the bench and the flowers are original geometry made in code (`tools/animals/gerda.mjs`, `src/gerdaMemorial.js`). How she looked and what the card says about her follow an article of [Novaya Gazeta](https://novayagazeta.ru/articles/2026/02/17/nezhnaia-koroleva), whose photographs were looked at and are not bundled. The card links to [gerda.am](https://gerda.am/), the map of the street dogs of Yerevan; none of its photographs or texts are in this repository.
+
+The outline of the park and the drinking fountains are from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The movements and sounds of petting, feeding and drinking are made in code. The mission picture `public/textures/mission-paws.jpg` is a picture of the game itself.
+
+## Saryan steps
+
+The picture on the steps in the game is drawn anew in code, tile by tile, after the clay mosaic that [Mane Tiles](https://keronfoundation.am/initiative/the-saryan-steps/) made with the Keron Development Foundation and the Kentron district: 1,620 handmade tiles after “Armenia” (1923) by Martiros Saryan, opened on 29 September 2025. No photograph and no part of one is in the game.
+
+The steps, the houses around them and the hill are original geometry. Their looks follow photographs that were looked at and are not bundled: [Keron Development Foundation](https://keronfoundation.am/saryan-steps-a-new-urban-space-in-yerevan/), [the High Commissioner for Diaspora Affairs](http://diaspora.gov.am/en/news/1501), [Yerevan Municipality](https://yerevan.am/en/news/saryan-p-oghots-e-saryanakan-nerkapnakov), [Mediamax](https://mediamax.am/am/news/yerevan/55995/) and [Factor](https://factor.am/935413.html). The facts about the Composers’ House are from [Visit Yerevan](https://visityerevan.am/places/details/310/en/). Places and outlines are from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The heights of the hill were set by hand in `tools/saryanRise.mjs` with the help of [Mapzen elevation tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (Skadi, SRTM data courtesy of the U.S. Geological Survey) and are lower than the real ones.
+
+## Street art of Yerevan
+
+The painted walls and the carpet on the road are works of living artists. In the game every one of them is drawn anew by our own code (`src/muralArt*.js`) after photographs that were looked at; no photograph and no part of one is in the game. Works in public places may be shown under article 25(d) of the Armenian Law on Copyright and Related Rights; the rights of the artists stay with them.
+
+- **Motherhood** (Մայրություն), Saryan 6: Garegin Harutyunyan (GaReggin) and Harutyun Aghabalyan, 2025 ([Novaya Gazeta](https://novayagazeta.ru/articles/2026/05/16/eto-risunki-malchishek)).
+- **The Color of Pomegranates**, for Sergei Parajanov: *Lady with an Ermine* and the young musician, *Gioconda* (Teryan 25 and Hin Yerevantsi 37) and *Sergei Parajanov* (Teryan 23): Garegin Harutyunyan and Harutyun Aghabalyan, 2025–2026 ([Novaya Gazeta](https://novayagazeta.ru/articles/2026/05/16/eto-risunki-malchishek), [Yerevan Municipality](https://www.yerevan.am/en/news/p-arajanovi-arveste-erewani-srtowm/)).
+- **Grigor Narekatsi**, Israyelyan 21: Garegin Harutyunyan and Harutyun Aghabalyan, 2026 (signed on the wall; [photograph on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grigor_Narekatsi_mural,_Yerevan.jpg) by Yerevantsi, CC BY-SA 4.0).
+- **The carpet on Abovyan Street**, at Pushkin Street, after an Armenian carpet of 1828: Harutyun Mesropyan and team with the History Museum of Armenia, 2026 ([Yerevan Municipality](https://yerevan.am/en/news/ays-shabat-gortsakargavarakani-ent-ats-k-owm-k-nnarkvats-tsragrer-14/), [MIR 24](https://am.mir24.tv/news/16687716/), [MediaHub](https://mediahub.am/hy/post/snqalgfe11boofku)).
+- **The woman with purple hair**, Koghbatsi 20: the painter and the year are not confirmed. The game says so.
+
+Photographs that were looked at and are not bundled, on Wikimedia Commons: “Street mural at night, Yerevan 2026” by Furkan Akkurt (CC BY-SA 4.0), “Northern Avenue 8, Yerevan” by Tiia Monto (CC BY-SA 3.0), “Eminent domain, Northern Avenue, Yerevan” (CC0). The houses under the paintings are original geometry; places and outlines are from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), some shop names from [Overture Maps Foundation](https://overturemaps.org/).
+
+## Matenadaran and the Eternal Alphabet
+
+The museum, its terrace and ramps, the sculptures and the wall with the letters are drawn anew by our own code (`src/matenadaran*.js`, `src/mashtotsMonument.js`, `src/alphabetWall*.js`) after photographs that were looked at; no photograph and no part of one is in the game. Works in public places may be shown under article 25(d) of the Armenian Law on Copyright and Related Rights; the rights of the artists stay with them.
+
+- **Matenadaran**, Mashtots Avenue 53: architect Mark Grigorian, built between 1945 and 1958 ([Wikipedia](https://en.wikipedia.org/wiki/Matenadaran)).
+- **Mesrop Mashtots and Koryun**: Ghukas Chubaryan ([Wikipedia](https://en.wikipedia.org/wiki/Matenadaran)).
+- **The six scholars** before the front ([Armenian Wikipedia](https://hy.wikipedia.org/wiki/Մատենադարան)): Toros Roslin by Arsham Shahinyan, Grigor Tatevatsi by Adibek Grigoryan, Anania Shirakatsi by Grigor Badalyan, Movses Khorenatsi by Yerem Vardanyan, Mkhitar Gosh by Ghukas Chubaryan, Frik by Suren Nazaryan.
+- **The Eternal Alphabet** (Հայոց գրերի երթ), the wall on Mashtots Avenue from Sarmen Street to the Matenadaran: calligraphy by Vahan Balasanyan, 2015, a project of imyerevan.com with the Yerevan Municipality ([Spring PR](https://spring.am/node/41), [im Yerevan](https://imyerevan.com/en/culture/view/11280)).
+
+Photographs that were looked at and are not bundled, on Wikimedia Commons: by Yerevantsi (CC0, CC BY 4.0), AKB7 (CC BY-SA 4.0), 23artashes (CC BY-SA 3.0 and 4.0), Aleksey Chalabyan a.k.a. Xelgen (CC BY-SA 4.0), Furkan Akkurt (CC BY-SA 4.0), Diego Delso (CC BY-SA 4.0), ASFINAG AT (CC BY 4.0), Rita Willaert (CC BY 2.0), Violmsyan (CC BY-SA 4.0), ՀայԿ (CC BY-SA 4.0), Marina Poghosyan (CC BY-SA 4.0), Benoît Prieur (CC0), Stamboltsyan (public domain); pictures of the wall with the letters on imyerevan.com and komoot.com. Outlines and heights of the houses are from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## Mount Aragats
 

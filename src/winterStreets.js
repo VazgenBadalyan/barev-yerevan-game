@@ -84,12 +84,12 @@ export function drawString(o, q, small) {
 // Ornaments on the lamp posts of Mashtots Avenue.
 export function lampMarks(net, heads) {
   const list = []
-  for (const [x, y, z] of heads) {
+  for (const [x, y, z, lamp] of heads) {
     if (!central(x, z) || y < 4.4) continue
     const { edge, d } = net.nearest(x, z)
     if (edge.street.en !== 'Mesrop Mashtots Avenue' || d > 14) continue
     if (list.some((q) => hypot(q.x - x, q.z - z) < 12)) continue
-    list.push({ x, y, z, yaw: atan2(edge.b.x - edge.a.x, edge.b.z - edge.a.z) })
+    list.push({ x, y, z, lamp, yaw: atan2(edge.b.x - edge.a.x, edge.b.z - edge.a.z) })
   }
   return list
 }

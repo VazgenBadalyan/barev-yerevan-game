@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { holed, seeThrough, through, toBeSeen } from '../src/seeThrough.js'
+import { holed, patience, seeThrough, through, toBeSeen } from '../src/seeThrough.js'
 
 const at = (x, z, y = 0) => ({ x, y, z })
 const eye = at(0, 4.7, 2.1), me = at(0, 0)
@@ -11,6 +11,10 @@ test('Whoever one walks up to stays, on the street and right in front of the len
   // Looking up the steps the camera is where the head of the player is.
   for (let d = 0.75; d < 4; d += 0.05) assert.equal(toBeSeen(at(0, -d), me, at(0, 0, 1.7)), 1, 'metres away ' + d)
   assert.equal(toBeSeen(at(0, 0.2), me, at(0, 0, 1.7)), 0)
+  // Never a half one that close, and nobody flickers who stands at the edge.
+  const close = (d, now) => toBeSeen(at(0, -d), null, at(0, 0, 1.7), now)
+  for (let d = 0; d < 1; d += 0.01) for (const now of [0, 1]) assert.ok([0, 1].includes(close(d, now)))
+  assert.deepEqual([close(0.62, 1), close(0.62, 0)], [1, 0])
 })
 test('Somebody between the camera and the player is half there, somebody beside is all there', () => {
   assert.equal(toBeSeen(at(0, 2), me, eye), through)
@@ -28,6 +32,33 @@ const figure = () => {
   group.add(body)
   return { group, body, own: body.material }
 }
+// Somebody has been in the way nearly long enough.
+const stay = (veil, group) => { for (let t = 0; t < patience - 0.02; t += 0.01) assert.equal(veil.show(group, through, 0.01), true) }
+test('Whoever passes stays whole, and only somebody who stays in the way turns see-through', async () => {
+  const veil = seeThrough(() => Promise.resolve(true)), { group, body, own } = figure()
+  veil.expect(group)
+  await new Promise((ok) => setTimeout(ok))
+  // One after the other passes behind the player, each for a second and a half.
+  for (let n = 0; n < 4; n++) {
+    for (let t = 0; t < 1.5; t += 0.016) {
+      assert.equal(veil.show(group, through, 0.016), true)
+      assert.equal(body.material, own)
+      assert.equal(veil.left(group), 1)
+    }
+    veil.show(group, 1, 0.016)
+  }
+  for (let t = 0; t < patience + 1; t += 0.016) assert.equal(veil.show(group, through, 0.016), true)
+  assert.notEqual(body.material, own)
+  assert.equal(veil.left(group), through)
+  for (let t = 0; t < 1.5; t += 0.016) veil.show(group, 1, 0.016)
+  assert.equal(body.material, own)
+  // The camera gets into somebody: out of the picture without a wait.
+  let t = 0
+  while (veil.show(group, 0, 0.016)) t += 0.016
+  assert.ok(t < 0.15)
+  for (t = 0; veil.left(group) < 1; t += 0.016) veil.show(group, 1, 0.016)
+  assert.ok(t < 0.2, 'and back as fast')
+})
 test('People turn see-through slowly and get their own surface back', async () => {
   let asked = 0
   const veil = seeThrough((things) => ((asked += things.length), Promise.resolve(true)))
@@ -40,6 +71,7 @@ test('People turn see-through slowly and get their own surface back', async () =
   assert.equal(veil.show(group, 0, 0.016), false)
   await new Promise((ok) => setTimeout(ok))
   assert.equal(asked, 1)
+  stay(veil, group)
   veil.show(group, through, 0.016)
   assert.notEqual(body.material, own)
   const shader = { uniforms: {}, fragmentShader: 'varying vec2 a;\nvoid main() {\n}' }
@@ -57,6 +89,7 @@ test('A mirror shows everybody whole', async () => {
   city.add(group)
   veil.expect(group)
   await new Promise((ok) => setTimeout(ok))
+  stay(veil, group)
   veil.show(group, through, 0.1)
   const holes = body.material
   let seen
@@ -70,6 +103,7 @@ test('New clothes put on meanwhile stay on, and where nothing can be prepared no
   const veil = seeThrough(() => Promise.resolve(true)), { group, body } = figure()
   veil.expect(group)
   await new Promise((ok) => setTimeout(ok))
+  stay(veil, group)
   veil.show(group, through, 0.1)
   const coat = (body.material = new T.MeshStandardMaterial())
   for (let i = 0; i < 90; i++) veil.show(group, 1, 0.05)

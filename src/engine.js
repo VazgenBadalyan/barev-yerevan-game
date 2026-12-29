@@ -29,6 +29,8 @@ import './quickGeometry.js'
 import { pavingReliefGLSL } from './pavingRelief.js'
 import { StillPlaces } from './stillPlaces.js'
 import { OutOfSight, worthAsking } from './outOfSight.js'
+import { safari, tidyUp } from './tidyUp.js'
+import { drawSingly, drawTrial } from './drawTrial.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -64,11 +66,27 @@ export const renderer = new T.WebGLRenderer({
   antialias: false,
   powerPreference: 'high-performance',
 })
+// Safari keeps the text of every graphics program for as long as the program is used,
+// 12 MB for the city. Once a program is made nobody reads it again.
+if (phone) {
+  const chip = renderer.getContext(),
+    forget = chip.deleteShader
+  chip.deleteShader = function (part) {
+    if (part) chip.shaderSource(part, '')
+    return forget.call(chip, part)
+  }
+}
+// Which half of the trial this iPhone is in, see drawTrial.js.
+export const half = phone && safari ? drawTrial() : null
+// Also for a phone that gives up before the city is open, see counting.js.
+window.cityHalf = half
+if (half === 'single') drawSingly(renderer.getContext())
 // Reading the shader logs makes the page wait. Contributors still see them.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
-export const opening = openingView(renderer, scene)
 renderer.shadowMap.enabled = !recovery
 renderer.shadowMap.type = T.PCFSoftShadowMap
+// After the settings that every program depends on, or its first ones are made twice.
+export const opening = openingView(renderer, scene, undefined, phone ? tidyUp : null)
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.02
 export const clamp = T.MathUtils.clamp,
@@ -120,6 +138,8 @@ resize()
 export const shelf = new Shelf()
 let pictures = 0
 export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
+if (finish) opening.needs(finish.prepare, finish.trust)
+opening.needs((view) => unseen.prepare(renderer, view), () => unseen.trust())
 for (const name of ['render', 'compile', 'initTexture']) {
   const plain = renderer[name]
   const draw = (...q) => plain.apply(renderer, q)
@@ -239,7 +259,8 @@ sun.shadow.intensity = 0
 sun.shadow.autoUpdate = false
 export const finer = (dt) => comeUp(dt)
 scene.add(sun, sun.target, hemi)
-const weather = openAir(renderer, scene)
+// On a phone a car is a few centimetres long. The mirrored sky takes a quarter there.
+const weather = openAir(renderer, scene, { fine: phone ? 128 : 256 })
 weather.set({ morning: 0, noon: 0, evening: 0, winter: 0 })
 // Shadows of the houses beyond the sharp ones. A phone does without them.
 export const wide = phone || recovery ? null : wideShadows(renderer, scene, sun)
@@ -376,16 +397,18 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   bringMatterBack()
 })
 // The pictures of a model that travel inside its file, except those the graphics card
-// reads as they are.
-function inFile({ parser }, address) {
-  const { images = [], textures = [] } = parser.json
+// reads as they are. bytes: the file itself, if its packed pictures should stay at hand.
+function inFile({ parser }, address, bytes = null) {
+  const { images = [], textures = [] } = parser.json,
+    packed = new Map()
   for (const [texture, at] of parser.associations) {
     if (!texture?.isTexture || texture.isCompressedTexture || at.textures === undefined) continue
     const { extensions = {}, source } = textures[at.textures],
       n = extensions.EXT_texture_webp?.source ?? source
     if (images[n]?.bufferView === undefined) continue
+    if (bytes && !packed.has(n)) packed.set(n, pictureInside(bytes, n))
     photographs.known(texture, async () => {
-      const url = URL.createObjectURL(pictureInside(await (await fetch(address)).arrayBuffer(), n))
+      const url = URL.createObjectURL(packed.get(n) ?? pictureInside(await (await fetch(address)).arrayBuffer(), n))
       try {
         const next = new T.Texture(await new T.ImageBitmapLoader().loadAsync(url))
         next.flipY = false
@@ -402,7 +425,10 @@ function arrived(name, { scene, animations }) {
   models[name] = { scene, animations }
   if (empty) {
     dress(empty, figure(name))
-    for (const picture of Object.values(empty.material)) if (picture?.isTexture) photographs.adopt(picture)
+    const clothes = Object.values(empty.material).filter((q) => q?.isTexture)
+    for (const picture of clothes) photographs.adopt(picture)
+    // Whoever is in sight has been drawn by then. The clothes of the others can wait.
+    if (phone) setTimeout(() => photographs.fold(clothes), 1200)
   }
   const waiting = expected.get(name)
   expected.delete(name)
@@ -411,7 +437,10 @@ function arrived(name, { scene, animations }) {
 // Makes the graphics programs for something new on the side, so that a phone
 // does not stand still when it is first drawn.
 // Without graphics there is nothing to prepare, see lostPicture.js.
-export const warmUp = async (thing) => renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
+export const warmUp = async (thing) => {
+  await opening.whole()
+  return renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
+}
 let bringLate = async () => 0
 // Whose turn it is among the things a phone gets after the opening.
 export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce
@@ -470,6 +499,12 @@ export async function closeCars() {
   const path = 'models/fleet-near.glb'
   if (phone) return null
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(window.bundleFiles?.[path] || './' + path)
+}
+// The dogs, cats and birds. They come when everything else is there. Phones never show
+// the careful shapes.
+export async function animalBodies() {
+  const open = (path) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(window.bundleFiles?.[path] || './' + path)
+  return Promise.all([open('models/animals.glb'), phone ? null : open('models/animals-near.glb').catch(() => null)])
 }
 // Resolves when the city can be built. On a phone some files are still on their
 // way then. The city may be drawn once "rest" is done.
@@ -701,7 +736,7 @@ export async function load(progress) {
       async show(bytes) {
         if (!cityHere && cityOnly.includes(name)) return
         const gltf = await loader.parseAsync(bytes, './models/')
-        inFile(gltf, manager.resolveURL(path))
+        inFile(gltf, manager.resolveURL(path), phone && bytes)
         if (recovery) await lighten(gltf.scene)
         arrived(name, gltf)
       },
@@ -835,16 +870,27 @@ const plane = new T.PlaneGeometry(1, 1)
 const tmp = new T.Object3D(),
   color = new T.Color(),
   batches = new Map()
-// Keep transforms for movable street furniture without splitting the draw batches.
+// Keep transforms for movable street furniture without splitting the draw batches. In the
+// city madeThings.js makes things out of these that a car can knock over.
 let parts
+export const loose = []
 export function beginProp() {
   parts = []
 }
-export function endProp(x, z, w, d, y, height, kind) {
-  const object = solid(x, z, w, d, y, height)
-  object.kind = kind
-  object.parts = parts
+// turn: around the vertical, when its boxes are turned like that.
+export function endProp(x, z, w, d, y, height, kind, turn = 0) {
+  return keep(solid(x, z, w, d, y, height), height, kind, turn)
+}
+// The same for what had no wall of its own: people walk past it as before.
+export function endThing(x, z, w, d, y, height, kind, turn = 0) {
+  return keep({ x, z, w: w / 2, d: d / 2, y, top: y + height }, height, kind, turn)
+}
+function keep(object, high, kind, turn) {
+  if (turn) object.angle = -turn
+  Object.assign(object, { kind, high, parts })
+  loose.push(object)
   parts = null
+  return object
 }
 function submit(g, m, x, y, z, w, h, d, rx, ry, rz, tint, shadow = true) {
   if (typeof m === 'string' || typeof m === 'number') {
@@ -871,6 +917,10 @@ export function cyl(m, x, y, z, r, h, rx = 0, ry = 0, rz = 0, tint, shadow = tru
 export function cone(m, x, y, z, r, h, rx = 0, ry = 0, rz = 0) {
   submit(coneG, m, x, y, z, 2 * r, h, 2 * r, rx, ry, rz)
 }
+// Any other shape that stands there more than once, in its own size.
+export function shape(g, m, x, y, z, rx = 0, ry = 0, rz = 0, shadow = true) {
+  submit(g, m, x, y, z, 1, 1, 1, rx, ry, rz, undefined, shadow)
+}
 export function shade(x, y, z, w, d, angle = 0) {
   submit(plane, mat.shade, x, y + 0.018, z, w, d, 1, -PI / 2, angle, 0, 0xffffff, false)
 }
@@ -887,7 +937,7 @@ export function flush() {
   for (const { g, m, list, shadow } of batches.values()) {
     const mesh = new T.InstancedMesh(g, m, list.length)
     list.forEach(([matrix, tint, prop], i) => {
-      if (prop) prop.push({ mesh, i, matrix })
+      if (prop) prop.push({ mesh, i, matrix, flat: m === mat.shade, glow: m === mat.bulb })
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, tint)
     })

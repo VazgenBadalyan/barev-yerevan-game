@@ -15,23 +15,42 @@ import { pools } from './shahumyanPlan.js'
 import { poolSnow } from './basin.js'
 import { museum } from './sightcentreMuseum.js'
 import { streets } from './streets.js'
+import { treeAt, world as crashes } from './breaking.js'
 
 const { Kit, colours } = draw,
   { PI, sin, cos, hypot } = Math
 const time = { value: 0 }
 let paint, glow
 const night = evening
+// Where lights hang in a tree.
+const hung = []
+crashes.hung = (q) => winter.value > 0.5 && hung.some(({ x, z }) => hypot(q.x - x, q.z - z) < 0.6)
 
 // Everything of one place in one drawing.
 export function drawPlace(place, small = phone) {
   const o = new Kit(place.name.length * 7919)
   o.fine = small ? 0.5 : 1
-  for (const t of place.things) o.at(t.x, t.y, t.z, t.yaw, () => draw[t.make](o, t.o))
+  // Lights wound round a tree. In winter no car can fell it, and one that lay there already
+  // has no lights until it stands again, see markOf().
+  o.marks = []
+  const wind = (u, y, v, yaw, how) => {
+    const figures = o.position.length,
+      lights = o.points.length,
+      { x, z } = place.frame.world(u, v)
+    o.at(u, y, v, yaw, () => draw.woundTree(o, how))
+    hung.push({ x, z })
+    const lamp = { get down() { return treeAt(x, z)?.down } }
+    o.marks.push({ lamp, off: false, parts: [['figures', figures, o.position.length], ['lights', lights, o.points.length]] })
+  }
+  for (const t of place.things)
+    if (t.make === 'woundTree') wind(t.x, t.y, t.z, t.yaw, t.o)
+    else o.at(t.x, t.y, t.z, t.yaw, () => draw[t.make](o, t.o))
   for (const s of place.strings ?? []) o.string(s.a, s.b, { sag: s.sag, colour: colours[s.colour ?? 'honey'], step: small ? 0.7 : 0.42, size: 0.5 })
   if (place.grove)
     for (const { inst, h, type } of planted) {
       const q = place.frame.local(inst.position.x, inst.position.z)
-      if (type !== 3 && h > 5 && place.grove(q.x, q.z)) o.at(q.x, 0, q.z, 0, () => draw.woundTree(o, { h, r: 0.022 * h }))
+      if (type === 3 || h <= 5 || !place.grove(q.x, q.z)) continue
+      wind(q.x, 0, q.z, 0, { h, r: 0.022 * h })
     }
   if (place.museum) gallery(o, small)
   if (place.rink) boards(o)
@@ -183,10 +202,29 @@ function drawTile(i, j, slot, shops, strings) {
   o.fine = phone ? 0.45 : 0.8
   o.at(-X, 0, -Z, 0, () => {
     for (const q of strings) drawString(o, q, phone)
-    lampMarks(streets, slot.heads ?? []).forEach((q, k) => drawMark(o, q, k))
+    o.marks = lampMarks(streets, slot.heads ?? []).map((q, k) => {
+      const figures = o.position.length,
+        lights = o.points.length
+      drawMark(o, q, k)
+      return { lamp: q.lamp, off: false, parts: [['figures', figures, o.position.length], ['lights', lights, o.points.length]] }
+    })
     for (const s of shops) o.at(s.x, elevation(s.x, s.z), s.z, Math.atan2(s.nx, s.nz), () => drawShop(o, s, phone))
   })
   return o
+}
+// The ornament of a lamp goes when a car has knocked the lamp over, and comes back with it.
+const follow = (b) => {
+  for (const mark of b.marks) if (!!mark.lamp?.down !== mark.off) markOf(b, mark)
+}
+function markOf(b, mark) {
+  mark.off = !mark.off
+  for (const [part, from, to] of mark.parts) {
+    const position = b.children.find((m) => m.name.endsWith(part))?.geometry.attributes.position
+    if (!position) continue
+    for (let i = from + 1; i < to; i += 3) position.array[i] += mark.off ? -500 : 500
+    position.addUpdateRange(from, to - from)
+    position.needsUpdate = true
+  }
 }
 const group = (list, at) => {
   const map = new Map()
@@ -246,11 +284,14 @@ export function winterCity() {
         if (b) {
           b.position.set(slot.i * tile, 0, slot.j * tile)
           for (const part of b.children) if (part.isMesh) part.castShadow = false
+          b.marks = o.marks
           scene.add(b)
         }
         blocks.set(key, b)
       }
-      if (b) b.visible = near
+      if (!b) continue
+      b.visible = near
+      follow(b)
     }
   }
   return (p, t, tiles, shops) => {
@@ -262,7 +303,9 @@ export function winterCity() {
       if (!group) {
         if (!near || busy) continue
         busy = true
-        group = assemble(drawPlace(place), place.name + ' • New Year')
+        const o = drawPlace(place)
+        group = assemble(o, place.name + ' • New Year')
+        group.marks = o.marks
         group.position.set(place.frame.world(0, 0).x, 0, place.frame.world(0, 0).z)
         group.rotation.y = -place.frame.angle
         if (place.rink) {
@@ -274,6 +317,7 @@ export function winterCity() {
         built.set(place, group)
       }
       group.visible = !!near
+      follow(group)
     }
     dress(p, tiles, shops, busy)
   }

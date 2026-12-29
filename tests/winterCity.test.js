@@ -184,7 +184,7 @@ for (const small of [false, true])
 
 test('Nothing of the winter city is built in summer', async () => {
   const scene = new Scene()
-  const { winterCity } = await alone('winterCity.js', { engine: { phone: false, planted: [], scene }, winterSheet: { winterMaterial() { throw new Error('built in summer') }, glowMaterial() { throw new Error('built in summer') }, signs, banners } })
+  const { winterCity } = await alone('winterCity.js', { season: { winter: { value: 0 }, onSeason() {} }, engine: { phone: false, planted: [], scene }, winterSheet: { winterMaterial() { throw new Error('built in summer') }, glowMaterial() { throw new Error('built in summer') }, signs, banners } })
   const update = winterCity()
   for (const place of places) update({ ...place.frame.world(place.x, place.z), y: 0 }, 1, new Map(), [])
   assert.equal(scene.children.length, 0)
@@ -206,4 +206,33 @@ test('In winter the replies are about snow, with the same one protest in ten', (
   for (const [i, q] of batch.entries()) if (i) assert.notEqual(q.en, batch[i - 1].en)
   cold = false
   assert.ok(Array.from({ length: 40 }, () => lines.next().en).includes('Happy Vardavar!'))
+})
+
+test('A car cannot fell a tree with lights in winter, and one that lies there has none', async () => {
+  const breaking = await import('../src/breaking.js'),
+    { bring, hit, take, treeAt } = breaking
+  const { treeRule } = await import('../src/fallenTrees.js')
+  const scene = new Scene()
+  const winter = { value: 0 }
+  const { winterCity } = await alone('winterCity.js', { engine: { phone: false, planted: [], scene }, breaking, season: { winter, onSeason() {} }, streets: { streets: net }, winterSheet: { winterMaterial: () => ({}), glowMaterial: () => undefined, signs, banners } })
+  const place = places.find((q) => q.name === 'Khachkar Park'),
+    trees = place.things.filter((t) => t.make === 'woundTree').map((t) => place.frame.world(t.x, t.z)),
+    rule = treeRule(1, 5)
+  assert.ok(rule.from < 100)
+  bring('park', trees.map((q) => ({ kind: 'tree', rule, x: q.x, y: 0, z: q.z, angle: 0 })))
+  const run = ({ x, z }) => {
+    for (let s = 2; s > 0; s -= 0.1) hit(x, z - s, 0.93, 0, 0, { x: 0, z: 1 }, { x: 0, z: 45 }, 1680)
+    return !!treeAt(x, z).down
+  }
+  assert.equal(run(trees[0]), true, 'in summer it falls')
+  const update = winterCity(),
+    here = { ...place.frame.world(place.x, place.z), y: 0 }
+  winter.value = 1
+  for (let k = 0; k < places.length; k++) update(here, 1, new Map(), [])
+  const group = scene.children.find((g) => g.name === place.name + ' • New Year')
+  assert.deepEqual(group.marks.filter((m) => m.off).length, 1, 'the one that lies there has no lights')
+  assert.equal(run(trees[1]), false, 'the others stand')
+  take('park')
+  update(here, 1, new Map(), [])
+  assert.equal(group.marks.filter((m) => m.off).length, 0, 'it stands again, with its lights')
 })

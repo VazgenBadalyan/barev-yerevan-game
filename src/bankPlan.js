@@ -1,4 +1,5 @@
 import { size } from './streets.js'
+import { elevation } from './elevation.js'
 
 const chance = (n) => {
   const x = Math.sin(n * 78.233 + 1.71) * 43758.5453
@@ -49,3 +50,11 @@ export function bankPlan(pts, i, j, dry, gap = 0.85) {
   }
   return { stones, reeds }
 }
+
+// The stones that stop a car, see carWalls.js. The wheels take the small ones, as they take a
+// kerb. The rock is wider than deep, see riverBanks.js.
+export const rockWalls = (stones) => stones.flatMap(([x, z, h, turn]) => {
+  if (h * 0.8 < 0.42) return []
+  const y = elevation(x, z)
+  return [{ x, z, w: h, d: h * 0.8, c: Math.cos(turn), s: -Math.sin(turn), low: y - 0.5, top: y + h * 0.8 }]
+})

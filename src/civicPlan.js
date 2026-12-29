@@ -18,6 +18,7 @@ import { reservedYard } from './marketQuarter.js'
 import { moskovyanHeights, reserveMoskovyan } from './moskovyanPlan.js'
 import { observatoryClear, telescope } from './observatory.js'
 import { reserveSaryan, museumId as sarianMuseumId, postId as sarianPostId } from './saryanPlan.js'
+import { drawnByHand } from './saryanStairPlan.js'
 import { pushkinHeights, zoravor, zoravorId, churchWalk, pushkinClear } from './pushkinPlan.js'
 import { teryanHeights, onTeryanCourt } from './teryanPlan.js'
 import { narHeights, narReserve } from './narDosPlan.js'
@@ -154,8 +155,8 @@ export const civic = [
     'Matenadaran',
     'Մատենադարան',
     20960090,
-    472.97,
-    -763.31,
+    479.95,
+    -758.17,
     501.75,
     -781.6,
     0.392,
@@ -274,6 +275,7 @@ export const civicIds = new Set([
   260281399,
   32804173,
   ...eastChurches.map((q) => q.id),
+  ...drawnByHand,
 ])
 
 export function civicPins(east, south) {

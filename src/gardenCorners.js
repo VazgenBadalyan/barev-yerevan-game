@@ -2,7 +2,7 @@ import * as T from 'three'
 import { gardenPlanting, yardPlanting } from './tamanyanHomes.js'
 import { gameOfThree } from './yardShot.js'
 import { hill } from './sites.js'
-import { mesh, box, cyl, solid, orb, PI, paint, decal, std, label, shade, mat } from './engine.js'
+import { mesh, box, cyl, solid, orb, PI, paint, decal, std, label, shade, mat, beginProp, endProp } from './engine.js'
 
 const sides = [-1, 1]
 function gallery(b) {
@@ -160,14 +160,15 @@ function court() {
   }
 }
 function bench(x, z) {
+  beginProp()
   for (let i = -2; i <= 2; i++) box(0x875431, x, 0.489, z + i * 0.119, 2.42, 0.096, 0.106)
   for (let i of sides) {
     box(0x2e3b33, x + i * 0.93, 0.282, z, 0.111, 0.517, 0.53)
     box(0x2e3b33, x + i * 0.935, 0.817, z + 0.256, 0.094, 0.683, 0.086)
     box(0x99613b, x, 0.927 + 0.109 * i, z + 0.236, 2.426, 0.178, 0.098)
   }
-  solid(x, z, 2.4, 0.588, 0, 1.11)
   shade(x, 0, z, 3.37, 1.265)
+  endProp(x, z, 2.4, 0.588, 0, 1.11, 'bench')
 }
 export function laundry(x, z) {
   for (const k of sides) {

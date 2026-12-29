@@ -1,4 +1,5 @@
 import { size } from './streets.js'
+import { elevation } from './elevation.js'
 import { offRoad } from './walkPlan.js'
 
 // The map knows 448 bins. More stand where people sit and wait, one to a stretch
@@ -50,10 +51,14 @@ export function binSites(streets, i, j) {
     !bins.some((b) => near(b, q)) && !wanted.some((o) => o !== q && o.first > q.first && near(o, q)))
 }
 
+// Returns the bins, each as one thing that a car can knock over (breaking.js).
 export function litterBins(list, streets, i, j, blocked) {
+  const bins = []
   for (const { x, z, angle } of binSites(streets, i, j)) {
     if (blocked(x, z)) continue
-    const c = Math.cos(angle), s = Math.sin(angle)
-    binModel((u, y, v, w, h, d, color) => list.push([x + c * u - s * v, y, z + s * u + c * v, w, h, d, -angle, color]))
+    const c = Math.cos(angle), s = Math.sin(angle), bin = { kind: 'litterBin', x, y: elevation(x, z), z, parts: [] }
+    binModel((u, y, v, w, h, d, color) => list.push([x + c * u - s * v, y, z + s * u + c * v, w, h, d, -angle, color, 0, bin]))
+    bins.push(bin)
   }
+  return bins
 }

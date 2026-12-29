@@ -3,7 +3,7 @@ import { gardens, gardenBays } from './tamanyanDining.js'
 import { gardenCorners } from './gardenCorners.js'
 import { cafeGuests, charlesDoor, roofRidges } from './tamanyan.js'
 import { Stone, masonry } from './stonework.js'
-import { box, orb, cyl, mat, solid, PI, paint, label, std, shade, rnd } from './engine.js'
+import { box, orb, cyl, mat, solid, PI, paint, label, std, shade, rnd, beginProp, endProp } from './engine.js'
 import { galleryAboveArcade } from './tamanyanGarden.js'
 import { hill, localShops } from './sites.js'
 import { point } from './actors.js'
@@ -111,10 +111,12 @@ function bulb(f, m, x, y, d, w, h = w, l = w) {
   const [u, v] = f.point(x, d)
   orb(m, u, y, v, w, h, l, null, 0, f.yaw)
 }
-function obstacle(f, x, d, w, l, h = 1) {
+// kind: what a car can knock over there, see endProp() in engine.js.
+function obstacle(f, x, d, w, l, h = 1, kind = null) {
   const [u, v] = f.point(x, d)
   const side = Math.abs(f.cos) < 0.5
-  solid(u, v, side ? l : w, side ? w : l, 0, h)
+  if (kind) endProp(u, v, side ? l : w, side ? w : l, 0, h, kind)
+  else solid(u, v, side ? l : w, side ? w : l, 0, h)
 }
 function planter(f, x, d, length) {
   f.box(0x403933, x, 0.285, d, length, 0.57, 0.42)
@@ -149,7 +151,9 @@ function planter(f, x, d, length) {
   }
   obstacle(f, x, d, length, 0.44, 0.88)
 }
-function cafeSet(f, x, d, type) {
+// taken: somebody sits there, so it stays when a car comes.
+function cafeSet(f, x, d, type, taken) {
+  if (!taken) beginProp()
   const wood = type === 'mayis' ? 0xd7c6a4 : type === 'wine' ? 0x674934 : 0x9b623a
   const top = type === 'mayis' ? 0xf8e2ce : wood
   const [u, v] = f.point(x, d)
@@ -173,7 +177,7 @@ function cafeSet(f, x, d, type) {
   }
   post(f, 0x4b6441, x, 0.925, d - 0.224, 0.057, 0.25)
   bulb(f, 0xa82633, x, 1.074, d - 0.224, 0.136)
-  obstacle(f, x, d, 1.65, 0.79, 0.85)
+  obstacle(f, x, d, 1.65, 0.79, 0.85, !taken && 'set')
 }
 function lanterns(f, w, d) {
   for (let i = -4; i <= 4; i++) {
@@ -226,10 +230,11 @@ function menuBoard(f, x, d, items) {
     c.font = '36px "Yellowtail"'
     c.fillText('Anush lini!', w / 2, 337)
   })
+  beginProp()
   f.box(0x8c6041, x, 0.615, d, 0.707, 0.942, 0.097)
   f.sign(std(0xffffff, { map }), x, 0.615, d + 0.052, 0.637, 0.889)
   for (let k of [-1, 1]) f.box(0x6e4231, x + k * 0.306, 0.105, d, 0.063, 0.21, 0.186)
-  obstacle(f, x, d, 0.67, 0.19)
+  obstacle(f, x, d, 0.67, 0.19, 1, 'board')
 }
 function venue(guests, frame, f, name, kind, width, bg, items, type) {
   const recessed = frame === hill && f.x < -32
@@ -298,15 +303,14 @@ function venue(guests, frame, f, name, kind, width, bg, items, type) {
       const x = k * hw * 0.64
       if (k === -1 && (type === 'wine' || type === 'mayis')) bottles(f, x, 0.234, type === 'mayis')
       else {
-        cafeSet(f, x, d, type)
-        if (
+        const taken =
           (name === 'Limone' && k === 1) ||
           (name === 'Charles' && k === -1) ||
           (name === 'DABOO   •   ԲԱՐ' && k === 1) ||
           (name === 'WINE REPUBLIC' && k === 1) ||
           (name === 'Malocco' && k === -1)
-        )
-          guests?.table(f, x, d)
+        cafeSet(f, x, d, type, taken)
+        if (taken) guests?.table(f, x, d)
       }
       if (!garden || recessed || hw > 6.25) planter(f, k * (hw - 0.68), recessed ? 3.19 : 2.444, 1.19)
     }

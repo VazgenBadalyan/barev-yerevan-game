@@ -6,6 +6,7 @@ import { complexGrade } from './westHill.js'
 import { courtBounds, cathedralGrade } from './cathedralPlan.js'
 import { inGorge, gorgeHeight, onVictory } from './gorgePlan.js'
 import { nearReach, cutReach, onReachBridge, deckRise } from './hrazdanReach.js'
+import { riseAt } from './saryanRise.js'
 const west = -6000 + kond.x0,
   north = 3000 + kond.z0
 const eastEdge = west + kond.cell * ((kond.width ?? kond.rows[0].length) - 1),
@@ -125,7 +126,7 @@ export function elevation(x, z, wheel) {
   return pilotElevation(x, z, wheel)
 }
 function pilotElevation(x, z, wheel) {
-  const y = land(x, z, wheel)
+  const y = land(x, z, wheel) + riseAt(x, z, wheel)
   if (!nearReach(x, z)) return y
   const cut = cutReach(y, x, z)
   if (wheel && cut !== y) {

@@ -1,7 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three'
 import { angle, centre, cityPoint } from './republicPlan.js'
 import { avenueAngle, avenuePoint } from './northPlan.js'
-import { stage } from './matenadaranPlan.js'
 import { steps as museumStairs } from './sightcentreSteps.js'
 
 const PI = Math.PI
@@ -110,7 +109,7 @@ const east = [[58.3, -141], [56.6, -129], [54.1, -111], [51.5, -93], [49, -75], 
 export const terrace = [
   ...arc(37.4, -59.1, 9.5, PI / 2, 0, 8),
   ...[...east].reverse(),
-  ...west.toReversed(),
+  ...[...west].reverse(),
   ...arc(-40.4, -59.1, 9.5, PI, PI / 2, 8),
 ].filter((p, i, all) => !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.3)
 const slant = [Math.cos(0.038), Math.sin(0.038)]
@@ -201,7 +200,7 @@ export function squareFloor(pool) {
   out.kerb(terraceKerb(), { high: dip, back: { kind: kinds.terrace, lay: terraceLay } })
   for (const { ring, bed } of lawns) {
     // Seen from above the ring runs with the clock, the lawn on its right.
-    out.sweep(ring.toReversed(), [[-0.02, 0], [-0.02, 0.1], [0.14, 0.1], [0.14, 0]], { closed: true, seed: 0.5 })
+    out.sweep([...ring].reverse(), [[-0.02, 0], [-0.02, 0.1], [0.14, 0.1], [0.14, 0]], { closed: true, seed: 0.5 })
     if (bed) out.plate(bar(bed[2], bed[3], bed[0], bed[1]), kinds.soil, { y: 0.03 })
   }
   squareLines(out)
@@ -225,7 +224,7 @@ function poolStone(out, pool) {
   let area = 0
   pool.forEach(([x, z], i) => { const [a, b] = pool[(i + 1) % pool.length]; area += x * b - a * z })
   // The water has to lie on the right hand of the way.
-  const ring = area > 0 ? pool : pool.toReversed()
+  const ring = area > 0 ? pool : [...pool].reverse()
   const roll = [[-0.3, 0.1], [-0.3, 0.42], [-0.22, 0.47], [-0.06, 0.49], [0.14, 0.475], [0.27, 0.42], [0.33, 0.35], [0.31, 0.28], [0.2, 0.25], [0.2, 0.13], [0.3, 0.1], [0.3, 0]]
   out.sweep(ring, roll, { closed: true, seed: 0.02 })
   ring.forEach((p, i) => {
@@ -295,6 +294,12 @@ export const court = { x: 0, z: 2.2, r: 15.6 }
 export const courtBeds = [-1, 1].flatMap((s) => [
   [s * 6.7, 9.4, 2.2, 7.2],
 ])
+// Young limes and spruces close the view to the avenue on both sides: x, z, height, kind. None
+// on the asphalt: Mashtots and Sayat-Nova Avenue pass close behind the last ones.
+export const courtLimes = [
+  [-17.5, 6, 7.5, 0], [17.8, 7, 8, 1], [-15.4, 14.6, 7, 1], [15.2, 15.2, 7.4, 0], [-9, 20.4, 6.6, 0], [9.4, 20.8, 7, 1],
+  [-24, 11, 9, 0], [23.9, 12, 8.6, 0], [-19, 17.7, 8.4, 1], [18, 19.4, 9, 0], [-28, 2, 8, 1], [28.4, 3, 8.4, 1],
+]
 export function philharmonicCourt() {
   const out = floor(home, 0), { x, z, r } = court
   const ring = [[-r, z - 5.6], ...arc(x, z, r, PI, 0, 22), [r, z - 5.6]]
@@ -317,28 +322,6 @@ export function philharmonicCourt() {
   }
   return out
 }
-// The level court below the wall of the Matenadaran: grey slabs with a dark
-// band swinging around the stage, as the photo of 2026 shows it.
-export const courtLawn = [[4.3, 14.08], [4.3, 15.25], [6.85, 17.1], [7.7, 16.9], [8.55, 16.05], [9.2, 15], [9.55, 14.08]]
-export function matenadaranFloor(y) {
-  const out = floor(home, 0), { half, front, rise } = stage
-  out.plate(box4(-17.3, 17.3, 14.03, 28.9), kinds.slabs, { y: y + 0.006, seed: 0.22 })
-  const band = [[-9.6, 18.6], ...arc(0, 18.6, 9.6, PI, 0, 28), [9.6, 18.6]].slice(1, -1)
-  out.sweep(band, [[-0.2, y + 0.028], [0.2, y + 0.028]], { seed: 0.12 })
-  out.plate(box4(-17.2, 17.2, 28.35, 28.75), kinds.basalt, { y: y + 0.028, seed: 0.12 })
-  out.block(0, y, (14.03 + front) / 2, half * 2, rise, front - 14.03, { kind: kinds.slabs, seed: 0.62 })
-  // A pale kerb bends from the corners of the stage back to the wall.
-  const bend = [[7.2, 18.9], [7.75, 18.4], [8.45, 17.5], [9.05, 16.4], [9.45, 15.2], [9.62, 14.1]]
-  for (const s of [-1, 1]) {
-    const line = bend.map(([a, b]) => [s * a, b])
-    out.sweep(s > 0 ? line : line.toReversed(), [[-0.16, y], [-0.16, y + 0.4], [0.16, y + 0.4], [0.16, y]], { kind: kinds.slabs, seed: 0.95 })
-    // Dark border of the lawn on the stage.
-    const edge = [[4.3, 14.08], [4.3, 15.25], [6.85, 17.1]].map(([a, b]) => [s * a, b])
-    out.sweep(s > 0 ? edge : edge.toReversed(), [[-0.09, y], [-0.09, y + 0.4], [0.09, y + 0.4], [0.09, y]], { seed: 0.25 })
-  }
-  return out
-}
-
 // ---- Charles Aznavour Square before the Moscow cinema ----------------------
 // From the footway of Abovyan Street to the walls of the cinema and the hotel.
 export const cinemaGround = [

@@ -17,6 +17,9 @@ import {
   V,
   tree,
   arrival,
+  beginProp,
+  endThing,
+  shape,
 } from './engine.js'
 import { size, streets } from './streets.js'
 import { kinds } from './treeShapes.js'
@@ -144,9 +147,10 @@ function glassEntrance({ v, length, width, lift }, glass, board, arch, crest, nu
 
 function light(x, z, ring) {
   const q = point(x, z)
+  beginProp()
   pole(0x343432, x, 3.32, z, 0.069, 6.64)
   pole(0x494846, x, 0.37, z, 0.147, 0.74)
-  mesh(ring, mat.dark, q.x, 6.59, q.z, false).rotation.x = PI / 2
+  shape(ring, mat.dark, q.x, 6.59, q.z, PI / 2, 0, 0, false)
   for (let j = 0; j < 4; j++) {
     const a = (j * PI) / 2
     slab(0x4a4b48, x + 0.31 * Math.cos(a), 6.56, z + 0.31 * Math.sin(a), 0.69, 0.062, 0.052, a)
@@ -154,6 +158,7 @@ function light(x, z, ring) {
     cyl(mat.bulb, p.x, 6.512, p.z, 0.119, 0.052)
   }
   shade(q.x, 0.002, q.z, 0.87, 0.87)
+  endThing(q.x, q.z, 0.29, 0.29, 0, 6.64, 'lamp')
 }
 function planter(x, z, i, patches) {
   const q = point(x, z)
@@ -205,10 +210,13 @@ function plant(patches, model, beds, place) {
   })
 }
 function seat(x, z) {
+  // Blocks of granite carry it, so it only slides in a really hard hit.
+  beginProp()
   for (const k of [-1, 1]) slab(0xcca68d, x, 0.181, z + k * 1.02, 0.71, 0.36, 0.33)
   for (let j = -2; j <= 2; j++) slab(j % 2 ? 0x8e522f : 0xa8693b, x + j * 0.135, 0.417, z, 0.126, 0.108, 2.69)
   const p = point(x, z)
   shade(p.x, 0.002, p.z, 1.51, 3.07, -angle)
+  endThing(p.x, p.z, 0.71, 2.69, 0, 0.47, 'benchStone', -angle)
 }
 export function promenadeStreet() {
   pavingMesh('Stone floor of Northern Avenue', avenueFloor(crossings))
@@ -305,8 +313,11 @@ export function promenadeStreet() {
       seat(x, v + 3.61)
       if (i % 2 === 0) light(x, v + 6.39, ring)
       if (i % 3 === 0) {
+        const q = point(x, v - 3)
+        beginProp()
         pole(0x433b34, x, 0.51, v - 3, 0.299, 1.02)
         pole(0x211b18, x, 1.03, v - 3, 0.224, 0.019)
+        endThing(q.x, q.z, 0.6, 0.6, 0, 1.04, 'bin')
       }
     }
   }

@@ -5,6 +5,7 @@
 // camera are the ones of the streets (carFleet.js), the mesh has their shapes for afar.
 import * as T from 'three'
 import { phone, smoothGraphics, std } from './engine.js'
+import { handOver } from './smallNumbers.js'
 import { frame } from './sites.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
@@ -12,6 +13,8 @@ import { size, streets } from './streets.js'
 import { yardSheets } from './yardPaint.js'
 import { furnished, planYard } from './yardPlan.js'
 import { sweptStrips } from './living/plan.js'
+import { bring, take } from './breaking.js'
+import { ruleOf } from './madeThings.js'
 import { build, groundOf, Heap, order } from './yardShapes.js'
 import { CarStand } from './carFleet.js'
 
@@ -24,6 +27,7 @@ function yardMaterial() {
   const sheets = { value: yardSheets() },
     reach = { value: new T.Vector2(90, 45) }
   material.userData.reach = reach.value
+  material.userData.cut = true // see firstSight.js
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { yardSheets: sheets, winter, night: evening, wind, reach })
     s.vertexShader =
@@ -85,6 +89,9 @@ let last = 0,
 // So far from the camera the real cars stand, in metres.
 const real = phone ? 28 : smoothGraphics ? 48 : 62
 const pose = new T.Euler(0, 0, 0, 'YXZ')
+// What a car can knock over: what it is most like in breakables.js, and half its width, its
+// height and half its depth. The bins stand between walls of concrete and stay.
+const movable = { bench: ['bench', 0.95, 0.85, 0.28], table: ['set', 1, 0.78, 1], grill: ['grill', 0.45, 0.85, 0.2] }
 // Behaves like a level-of-detail node: the renderer calls update() each frame while
 // the tile is part of the scene.
 class YardTile extends T.Object3D {
@@ -94,6 +101,7 @@ class YardTile extends T.Object3D {
     this.isLOD = true
     this.autoUpdate = true
     this.matrixAutoUpdate = false
+    this.key = 'yard ' + plan.i + ' ' + plan.j
     this.plan = plan
     this.middle = { x: (plan.i + 0.5) * size, z: (plan.j + 0.5) * size }
     this.mesh = null
@@ -128,9 +136,22 @@ class YardTile extends T.Object3D {
     this.stands.clear()
     this.x = this.z = 1e9
   }
+  // Benches, tables and grills. Swings, sheds and everything with a foundation stays.
+  things() {
+    const { plan, mesh } = this
+    const list = plan.things.flatMap(({ kind, x, z, yaw, hw, hd, low, high, corners: [from, to] }) => {
+      const how = movable[kind]
+      if (!how || to === from) return []
+      const [w, h, d] = [Math.min(hw, how[1]), how[2], Math.min(hd, how[3])]
+      return [{ kind, rule: ruleOf(how[0], w, h, d), x, y: (low + high) / 2, z, angle: yaw, parts: [{ skin: mesh.geometry, from, count: to - from }], frame: mesh.matrixWorld.elements }]
+    })
+    bring(this.key, list)
+    for (const q of list) streets.claim(q, q.rule.size[0] + 0.1, q.rule.size[2] + 0.1)
+  }
   clear() {
     this.leave()
     if (!this.mesh) return
+    take(this.key)
     this.mesh.geometry.dispose()
     this.remove(this.mesh)
     this.mesh = this.parts = null
@@ -195,6 +216,9 @@ class YardTile extends T.Object3D {
     g.computeBoundingBox()
     g.computeBoundingSphere()
     this.top = g.boundingBox.max.y
+    // What a car can knock over moves later, so its corners have to stay.
+    const moves = this.plan.things.some(({ kind, corners: [from, to] }) => movable[kind] && to > from)
+    if (phone) handOver(g, g.index, ...(moves ? [g.attributes.position, g.attributes.normal] : []))
     const mesh = new T.Mesh(g, yardMaterial())
     mesh.name = 'Yard things'
     mesh.position.set(middle.x, 0, middle.z)
@@ -211,6 +235,7 @@ class YardTile extends T.Object3D {
     this.mesh = mesh
     this.add(mesh)
     mesh.updateMatrixWorld(true)
+    this.things()
   }
 }
 

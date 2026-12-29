@@ -4,6 +4,8 @@ import { elevation } from './elevation.js'
 import { wineLane, wineLaneWalls } from './sarianYards.js'
 import { wash, washId } from './saryanWash.js'
 import { frame } from './sites.js'
+import { onStairSite, saryanStair, stairRails } from './saryanStairPlan.js'
+export { halfStair, oldDrive, yardGround, runs, saryanFloor, saryanStair } from './saryanStairPlan.js'
 const local = (u, v, yaw) => frame(u - 6000, v + 3000, yaw)
 export const sarian = local(-489.35, -213.65, 2.50508),
   postOffice = local(-791.9, 38.85, -0.82851)
@@ -19,6 +21,8 @@ export const saryanHeights = new Map([
   [1344566106, 1.83],
   // One low covered gate instead of a guessed two-storey facade.
   [1042654409, 3.86],
+  // The House of Composers up to its cornice, by the photograph from the street.
+  [49735125, 18.7],
 ])
 // Keep the irregular rear wing and both party walls. Cut only the entry
 // tunnel and the room reached by that tunnel out of the solid footprint.
@@ -62,56 +66,6 @@ export const postSteps = Array.from({ length: 9 }, (_, i) => ({
   top: 0.408 - 0.131 * i,
   end: 4.163 + i * 0.464,
 }))
-// Stair between the Saryan kiosk and the garage, facing Pushkin.
-// The upper court meets the existing game grade again behind the shops.
-export const saryanStair = local(-618.2, -136.32, -0.824)
-const foot = 4.8,
-  tread = 0.38,
-  rise = 0.155,
-  width = 6.02
-export const halfStair = width / 2
-export const runs = []
-function flight(count, delta, step = tread) {
-  const last = runs.at(-1),
-    z = last?.end ?? foot,
-    y = last?.top ?? 0
-  runs.push({ z, y, count, step, delta, end: z - step * count, top: y + delta * count })
-}
-flight(12, rise)
-flight(1, 0, 1.02)
-flight(12, rise)
-flight(1, 0, 5.38)
-flight(12, -rise)
-flight(1, 0, 1.02)
-flight(12, -rise)
-export function saryanFloor(x, z, wheel) {
-  if (x < -6637 || x > -6612 || z < 2845 || z > 2870) return null
-  const p = saryanStair.local(x, z)
-  if (Math.abs(p.x) > width / 2 || p.z > foot) return null
-  for (const r of runs) {
-    if (p.z <= r.end) continue
-    const n = (r.z - p.z) / r.step
-    if (wheel) {
-      const slope = r.delta / r.step
-      wheel.gradeX = -Math.sin(saryanStair.angle) * slope
-      wheel.grade = Math.cos(saryanStair.angle) * slope
-      wheel.floor = r.y + n * r.delta + 0.008
-    }
-    return r.y + (Math.floor(n) + (r.delta > 0 ? 1 : 0)) * r.delta
-  }
-  return null
-}
-const stairRails = runs.flatMap((r) =>
-  [-1, 1].map((s) =>
-    wall((s * width) / 2, (r.z + r.end) / 2, 0.28, r.z - r.end, Math.max(r.y, r.top) + 0.95),
-  ),
-)
-stairRails.push(
-  wall(0, (foot + runs[2].end) / 2, 0.064, foot - runs[2].end, runs[2].top + 0.95),
-  wall(3.94, -6.36, 1.14, 2.91, 3),
-  wall(-6, 3.32, 4.21, 0.54, 0.88),
-  wall(6.81, -1.39, 4.03, 1.21, 4.1),
-)
 const postDatum = elevation(postOffice.origin.x, postOffice.origin.z)
 // A stepped fence follows the drop towards the south end of the site.
 // Store top elevations in world space like other registered street walls.
@@ -197,14 +151,42 @@ export const stairVisit = stop(
   saryanStair,
   'Saryan steps',
   'Սարյանի աստիճաններ',
-  -1.57,
-  6.96,
-  0.19,
-  0,
-  'Take the steps opposite Pushkin Street',
+  1.4,
+  5.42,
+  0.2,
+  0.02,
+  'Martiros Saryan’s “Armenia” of 1923 on 1,620 clay tiles by Mane Tiles, opened in September 2025. Climb up and look back',
   null,
-  ['Pushkin steps', 'Saryan 12/2'],
+  ['Pushkin steps', 'Saryan 12/2', 'Saryan Stairs', 'Armenia mosaic'],
 )
+// Up the three flights, and by the short stairs to the yard of the composers.
+export const stairTop = stop(
+  saryanStair,
+  'Top of the Saryan steps',
+  'Սարյանի աստիճանների վերևում',
+  1.6,
+  -17,
+  -0.16,
+  Math.PI + 0.05,
+  'Pushkin Street begins right below. Ten more steps lead to the yard of the Composers’ House',
+  null,
+  ['View from the Saryan steps'],
+)
+export const composersView = stop(
+  saryanStair,
+  'Composers’ House',
+  'Կոմպոզիտորների տուն',
+  0.4,
+  -27.6,
+  0.26,
+  0,
+  '25 Demirchyan, 1955. Its round front looks straight down the Saryan steps',
+  49735125,
+  ['Demirchyan 25', '25 Demirchyan', 'Composers’ Union'],
+)
+stairTop.curb = composersView.curb = saryanStair.world(1.6, 5.42)
+stairTop.walk.unshift(stairTop.curb)
+composersView.walk.unshift(stairTop.curb, saryanStair.world(1.6, -17), saryanStair.world(0.4, -21))
 export const ringo = stop(
   bakery,
   'Ringo',
@@ -277,12 +259,11 @@ export const saryanWalk = [
   house(29, 49735113, -841.18, 350.8, 1.538, 0, 41, 0.371),
   autoWash,
   house(36, 543673142, -862.79, 538.47, -1.922, 0, 48, 0.439),
+  stairTop,
+  composersView,
 ]
 export function reserveSaryan(x, z) {
-  if (x > -640 && x < -602 && z > -161 && z < -119) {
-    const p = saryanStair.local(x - 6000, z + 3000)
-    if (p.z < 6 && p.z > -22 && Math.abs(p.x) < 4.2) return true
-  }
+  if (onStairSite(x - 6000, z + 3000)) return true
   if (x > -533 && x < -455 && z > -260 && z < -203) {
     const p = sarian.local(x - 6000, z + 3000)
     if (p.z < 4.86 && p.z > -20.2 && Math.abs(p.x) < 12.6) return true
