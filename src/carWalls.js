@@ -1,15 +1,17 @@
 import data from './carWalls.json' with { type: 'json' }
 
-// Things only a car can hit: parapets, flower beds, columns, steps. Buildings and fences are
+// Things a car or the player on foot can hit: parapets, flower beds, columns, steps. Buildings and fences are
 // in streets.js, and stop people and cars alike. What is drawn there and what is solid there
 // can differ. tools/car-walls.js looks for every place in the city where a car could drive
 // into something you see, and writes these. Traffic lights, benches and bins are not in the
 // list, they come with their block of the city, see standing.js. So do lamps and trees, see
-// posts.js. People walk as before.
+// posts.js. The player on foot asks here too, see stops() and top() below.
 // Lengths are in centimetres and angles in tenths of a degree. Each kind is a list of
 // columns, and x, z and bottom hold only the step from the one before, to keep the file small.
 // boxes: x, z, half width, half depth, angle, bottom, height. posts: x, z, bottom, height.
 const size = 8
+// What a person on foot steps onto without a jump, and how tall he is.
+const step = 0.32, tall = 1.7
 const cell = (x, z) => Math.floor(x / size) * 65536 + Math.floor(z / size)
 
 export function carWalls({ boxes, posts }) {
@@ -79,6 +81,30 @@ export function carWalls({ boxes, posts }) {
       const [a, b] = turned ? [o.d, o.w] : [o.w, o.d]
       if (Math.abs(x * c - z * s) + a <= w && Math.abs(x * s + z * c) + b <= d) o.of = q
     }
+  }
+  // On foot: may somebody at height y go from (x0, z0) to (x, z)? floor(x, z) is the ground
+  // there. What it leads up to, like steps, is no obstacle, nor what he can step onto or pass
+  // under. Whoever stands in something already can always get out, only not further in.
+  contact.stops = (x, z, r, y, x0, z0, floor) => {
+    for (const o of cells.get(cell(x, z)) || []) {
+      if (o.top <= y + step || o.low >= y + tall || o.of?.down) continue
+      const way = out(o, x, z), far = Math.hypot(way.x, way.z)
+      if (far >= r) continue
+      const before = out(o, x0, z0), was = Math.hypot(before.x, before.z)
+      if (far > was || (far === was && Math.hypot(x - o.x, z - o.z) >= Math.hypot(x0 - o.x, z0 - o.z))) continue
+      if (floor(x - way.x, z - way.z) < o.top - step) return true
+    }
+    return false
+  }
+  // The highest thing below his feet at y that he can stand on, or -Infinity.
+  contact.top = (x, z, y) => {
+    let best = -Infinity
+    for (const o of cells.get(cell(x, z)) || []) {
+      if (!o.w || o.top > y + 0.32 || o.top <= best || o.of?.down) continue
+      const way = out(o, x, z)
+      if (Math.hypot(way.x, way.z) < 0.1) best = o.top
+    }
+    return best
   }
   contact.standsIn = (x, z, r, y) => (cells.get(cell(x, z)) || []).some((o) => inTheWay(o, y) && deep(o, x, z, r))
   // Traffic lights, benches and the like come with their block of the city and go with it,

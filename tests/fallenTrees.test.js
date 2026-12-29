@@ -18,11 +18,11 @@ const drive = (kmh, tree) => {
 }
 
 test('the thicker the trunk, the faster the car must be', () => {
-  assert.equal(speedFor(20), 35)
-  assert.equal(speedFor(30), 85)
-  assert.equal(speedFor(40), 175)
-  assert.equal(speedFor(41), Infinity)
-  for (let cm = 5; cm < 40; cm++) assert.ok(speedFor(cm + 1) > speedFor(cm))
+  assert.equal(speedFor(20), 30)
+  assert.equal(speedFor(30), 45)
+  assert.equal(speedFor(40), 80)
+  assert.equal(speedFor(71), Infinity)
+  for (let cm = 5; cm < 70; cm++) assert.ok(speedFor(cm + 1) > speedFor(cm))
 })
 
 test('an apricot tree never breaks, however fast the car is', () => {
@@ -112,4 +112,25 @@ test('a car that comes down a bank breaks the trunk wherever the trunk would sto
     clear('bank')
     take('bank')
   }
+})
+
+test('the green heart of a clipped tree falls with it, and is back when it stands again', async () => {
+  const { InstancedMesh, SphereGeometry, Matrix4 } = await import('three')
+  const list = [[0, 0, 4.2, kinds.maple]]
+  treeThings(list, looks, null)
+  const { thing } = list[0], batch = new InstancedMesh(new SphereGeometry(1), undefined, 1)
+  batch.setMatrixAt(0, new Matrix4().setPosition(0, 0, 0))
+  Object.assign(thing, { parts: [{ batch, from: 0, count: 1 }], frame: new Matrix4().elements })
+  const before = [...batch.instanceMatrix.array]
+  const top = () => { const m = new Matrix4(); batch.getMatrixAt(0, m); return m.elements }
+  bring(1, [thing])
+  hit(0, -0.95, 0.93, 0, 1.32, nose, { x: 0, z: 25 }, 1680)
+  for (let k = 0; k < 600 && moving.length; k++) update(1 / 60, { x: 0, z: 0 }, [], () => false)
+  assert.ok(thing.down)
+  const m = top(), pose = poseOf(thing, [])
+  // Both lie: up is no longer up, and the middle of the crown is where the tree has it.
+  assert.ok(m[5] < 0.6)
+  for (const k of [0, 1, 2]) assert.ok(Math.abs(m[4 + k] * 2.7 + m[12 + k] - pose[4 + k] * 2.7 - pose[12 + k]) < 1e-3)
+  take(1)
+  assert.deepEqual([...batch.instanceMatrix.array], before)
 })

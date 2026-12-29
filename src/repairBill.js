@@ -8,6 +8,7 @@ export const prices = {
   bin: ['Litter bin', 25000],
   container: ['Waste container', 120000],
   planter: ['Flower pot', 40000],
+  flowers: ['Flower bed', 80000],
   scooter: ['Electric scooter', 150000],
   rack: ['Bicycle rack', 60000],
   parasol: ['Parasol', 45000],

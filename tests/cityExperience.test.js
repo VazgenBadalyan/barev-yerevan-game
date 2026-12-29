@@ -12,6 +12,10 @@ import { loadBasin, wading } from '../src/basin.js'
 import { cityPoint, plazaPoint } from '../src/republicPlan.js'
 import { rounds, waterFight, keepInside } from '../src/vardavarPlan.js'
 import { jet } from '../src/jet.js'
+import { winter } from '../src/season.js'
+
+// The pools and fountains have water in summer.
+winter.value = 0
 
 const net = makeNetwork(JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url))))
 loadBasin(net.pool)

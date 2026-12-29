@@ -424,6 +424,8 @@ export function hero() {
     tip: rig.tip,
     // After somebody else has moved the arms.
     fitSleeves: updateArms,
+    // Closes both hands around something, from 0 to 1.
+    grasp: (hold) => updateHands(0, hold),
     shoot: (weight, lift) => {
       rig.shoot(weight, lift)
       updateArms()

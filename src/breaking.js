@@ -5,7 +5,7 @@
 // it looks there, so a fallen lamp stays fallen when the pavements are drawn anew. Nothing
 // is kept for later: far away and out of sight a thing simply stands again.
 import { breakables, corners, heightOf, sets, worth } from './breakables.js'
-import { body, feel, finish, gives, kick, point, speedOf, step, tick, tip } from './tumble.js'
+import { body, feel, finish, floorAt, gives, kick, letGo, point, shift, speedOf, step, tick, tip } from './tumble.js'
 
 const { abs, asin, cos, exp, floor, hypot, max, min, random, sign, sin, sqrt } = Math
 // The city around it: the ground, the way out of a wall like streets.contact(), whether
@@ -79,6 +79,89 @@ export function take(key) {
 export const all = () => [...tiles.values()].flat()
 // The tree that stands or stood there.
 export const treeAt = (x, z) => cells.get(cell(x, z))?.find(({ q, rule }) => rule.what === 'tree' && hypot(q.x - x, q.z - z) < 0.6)?.q
+
+// The nearest standing thing of this kind within r metres (up to one and a half), and what
+// takes it away for a while: it comes back like everything that fell.
+export function closest(kind, x, z, r, y) {
+  let best = null
+  for (const e of cells.get(cell(x, z)) ?? []) {
+    const far = hypot(e.q.x - x, e.q.z - z)
+    if (e.q.kind !== kind || e.q.down || far >= r || abs(e.q.y - y) > 1) continue
+    best = e
+    r = far
+  }
+  return best
+}
+export function borrow(e) {
+  e.q.down = { body: lies(e), time: 9, still: 0, lane: false, gone: true }
+  lying.push(e)
+  drawn.mark++
+  touched.add(e.q)
+}
+
+// Somebody rides a scooter from (x0, z0) to (x, z), looking to (hx, hz) at this speed: what is
+// in the way there? On foot one steps over such things, on two small wheels nobody does.
+// A light one that stands falls over, the others hold. true: there is no way on.
+const light = 22
+// How deep a wheel at (x, z) is in it. Inside, further in is deeper, so one can always get out.
+function inside(e, x, y, z) {
+  const { q, rule } = e,
+    b = q.down?.body
+  let u = x - q.x,
+    v = z - q.z,
+    w = e.w,
+    d = e.d
+  if (b) {
+    // The way back into the thing as it lies there: the turn the other way round.
+    const [X, Y, Z] = [x - b.x, y + 0.15 - b.y, z - b.z],
+      { qx, qy, qz, qw } = b,
+      a = 2 * (qz * Y - qy * Z),
+      c = 2 * (qx * Z - qz * X),
+      g = 2 * (qy * X - qx * Y)
+    u = X + qw * a + qz * c - qy * g
+    v = Z + qw * g + qy * a - qx * c
+    const h = Y + qw * c + qx * g - qz * a + b.middle
+    if (h < -wheel || h > rule.size[1] + wheel) return 0
+    w = rule.size[0]
+    d = rule.size[2]
+  } else {
+    if (y > q.y + rule.size[1] || y < q.y - 1) return 0
+    ;[u, v] = [u * e.c - v * e.s, u * e.s + v * e.c]
+  }
+  const gap = hypot(max(0, abs(u) - w), max(0, abs(v) - d))
+  return gap >= wheel ? 0 : gap ? wheel - gap : wheel + 9 - min(9, hypot(u, v))
+}
+const wheel = 0.2
+export function blocks(x0, z0, x, z, y, hx, hz, speed) {
+  let stop = false
+  const way = sign(speed) || 1
+  const meet = (e) => {
+    for (const s of [0.46 * way, 0]) {
+      const deep = inside(e, x + hx * s, y, z + hz * s)
+      if (!deep || deep <= inside(e, x0 + hx * s, y, z0 + hz * s)) continue
+      if (!e.q.down && e.rule.mass <= light && !e.rule.tall && abs(speed) > 2) {
+        const X = x + hx * s,
+          Z = z + hz * s
+        fall(e, hx * way, hz * way, abs(speed) * 0.6, X, Z, { x: 0, z: 0, much: 0 })
+        world.fell(e, abs(speed), X, Z)
+      }
+      return (stop = true)
+    }
+  }
+  for (const e of cells.get(cell(x, z)) ?? []) if (e.rule.soft && !e.q.down) meet(e)
+  for (const list of [lying, moving])
+    for (const e of list) if (!e.q.down.gone && abs(e.q.down.body.x - x) < 7 && abs(e.q.down.body.z - z) < 7) meet(e)
+  return stop
+}
+// The same for somebody on foot: he walks around what stands there, and over what lies.
+export function standsInWay(x0, z0, x, z, y) {
+  for (const e of cells.get(cell(x, z)) ?? []) {
+    if (!e.rule.soft || e.q.down) continue
+    const deep = inside(e, x, y, z)
+    if (deep && deep > inside(e, x0, y, z0)) return true
+  }
+  return false
+}
 
 const without = (list, e) => {
   const i = list.indexOf(e)
@@ -178,6 +261,8 @@ export function hit(X, Z, r, y, s, nose, velocity, mass, twist = 2) {
     const rx = nose.x * s + ox,
       rz = nose.z * s + oz
     lost.w = (rz * nx - rx * nz) * (hard / twist) + (any ? lost.w : 0)
+    // Where the hardest of them touched the car, for its dent.
+    if (!any || hard > lost.hard) (lost.px = X + ox), (lost.pz = Z + oz)
     lost.hard = max(hard, any ? lost.hard : 0)
     any = true
     fall(e, nx, nz, after, X + ox, Z + oz, { x: -nose.z * sign(-beside), z: nose.x * sign(-beside), much: min(1, abs(beside) / 0.93) })
@@ -189,7 +274,7 @@ const outlines = new Map()
 export function lies(e, at = e.q) {
   const { q, rule } = e
   if (!outlines.has(rule)) outlines.set(rule, corners(rule))
-  const b = body({ mass: rule.mass, points: outlines.get(rule), middle: heightOf(rule) * rule.middle, x: at.x, y: at.y, z: at.z, turn: upright(q) })
+  const b = body({ mass: rule.mass, points: outlines.get(rule), spine: rule.spine?.at, thick: rule.spine?.thick, middle: heightOf(rule) * rule.middle, x: at.x, y: at.y, z: at.z, turn: upright(q) })
   b.floor = at.y
   feel(b, world.ground)
   return b
@@ -471,18 +556,20 @@ function pushed(e, car, vx, vz) {
     long = (car.long ?? 4.6) / 2,
     wide = (car.wide ?? 1.8) / 2
   let any = false
-  for (let i = 0; i < b.n; i++) {
+  for (let i = 0; i < b.all; i++) {
     point(b, i, at)
     const [rx, ry, rz] = at,
+      // A trunk or a bough reaches this far around the point.
+      r = i < b.n ? 0 : b.thick[i - b.n],
       x = b.x + rx - car.pos.x,
       y = b.y + ry - car.pos.y,
       z = b.z + rz - car.pos.z,
       f = x * ux + z * uz,
       l = x * uz - z * ux
-    if (abs(f) >= long || abs(l) >= wide || y < 0.24) continue
+    if (abs(f) >= long + r || abs(l) >= wide + r || y + r < 0.24) continue
     const roof = top(car, f)
-    if (y >= roof) continue
-    const down = roof - y
+    if (y - r >= roof) continue
+    const down = roof - y + r
     let nx = 0,
       ny = 0,
       nz = 0,
@@ -493,24 +580,75 @@ function pushed(e, car, vx, vz) {
     } else if (long - abs(f) < wide - abs(l) + 0.35) {
       nx = ux * sign(f)
       nz = uz * sign(f)
-      deep = long - abs(f)
+      deep = long + r - abs(f)
     } else {
       nx = uz * sign(l)
       nz = -ux * sign(l)
-      deep = wide - abs(l)
+      deep = wide + r - abs(l)
     }
     const speed = (b.vx + b.wy * rz - b.wz * ry - vx) * nx + (b.vy + b.wz * rx - b.wx * rz) * ny + (b.vz + b.wx * ry - b.wy * rx - vz) * nz
     any = true
     if (speed < 0) {
-      const push = (-1.2 * speed) / gives(b, nx, ny, nz, rx, ry, rz)
+      // What only leans on a car that stands there may come to rest.
+      const { quiet } = b,
+        rests = speed > -0.4 && abs(vx) + abs(vz) < 0.1
+      const push = ((rests ? -1 : -1.2) * speed) / gives(b, nx, ny, nz, rx, ry, rz)
       kick(b, nx * push, ny * push + (ny ? 0 : 0.12 * push), nz * push, rx, ry, rz)
+      if (rests) (b.quiet = quiet), (b.leans = 0.1)
     }
-    const out = min(0.12, deep * 0.5)
+    // A tree has to be out at once: it is large, and everybody sees it.
+    const out = r ? min(0.4, deep * 0.8) : min(0.12, deep * 0.5)
     b.x += nx * out
     b.y += ny * out
     b.z += nz * out
   }
   return any
+}
+// While a tree tips over, its foot is loose. The bumper takes it along, a bit more to one
+// side with every metre, so that it never comes into the car. If the tree comes down on a
+// roof, it lies there like anything else.
+function meets(e, car, vx, vz, dt) {
+  const b = e.q.down.body,
+    a = car.group.rotation.y,
+    ux = sin(a),
+    uz = cos(a),
+    long = (car.long ?? 4.6) / 2,
+    wide = (car.wide ?? 1.8) / 2,
+    ahead = vx * ux + vz * uz,
+    r = b.thick[0]
+  let dx = 0,
+    dz = 0
+  for (let i = b.n; i < b.all; i++) {
+    point(b, i, at)
+    const x = b.x + at[0] + dx - car.pos.x,
+      y = b.y + at[1] - car.pos.y,
+      z = b.z + at[2] + dz - car.pos.z,
+      f = x * ux + z * uz,
+      l = x * uz - z * ux
+    if (abs(f) >= long + r || abs(l) >= wide + r || y + r < 0.24 || y - r >= top(car, f)) continue
+    // High up it touches the roof, or a car that stands under it.
+    if (abs(ahead) < 0.8 || y > 1.3) {
+      if (i - b.n < 3) continue
+      shift(b, dx, dz)
+      letGo(b)
+      return
+    }
+    const way = sign(ahead),
+      side = sign(l) || 1,
+      front = long + r - f * way,
+      flank = wide + r - abs(l)
+    if (front < flank + 0.35) {
+      const aside = min(flank, abs(ahead) * dt * 0.3) * side
+      dx += ux * way * front + uz * aside
+      dz += uz * way * front - ux * aside
+    } else {
+      dx += uz * side * flank
+      dz -= ux * side * flank
+    }
+  }
+  if (!dx && !dz) return
+  shift(b, dx, dz)
+  b.hinge.fy = floorAt(b, b.hinge.fx, b.hinge.fz)
 }
 function walls(b) {
   // The middle and two ends of it, others in the next picture.
@@ -563,8 +701,9 @@ export function update(dt, eye, cars, unseen) {
       const falling = b.hinge
       if (!b.hinge) {
         walls(b)
-        for (const [car, vx, vz] of cars) if (abs(car.pos.x - b.x) < 9 && abs(car.pos.z - b.z) < 9) pushed(e, car, vx, vz)
-      }
+        for (const [car, vx, vz] of cars) if (abs(car.pos.x - b.x) < 9 && abs(car.pos.z - b.z) < 9 && pushed(e, car, vx, vz)) e.q.down.on = [car, car.pos.x, car.pos.z]
+      } else if (b.all > b.n)
+        for (const [car, vx, vz] of cars) if (b.hinge && abs(car.pos.x - b.x) < 12 && abs(car.pos.z - b.z) < 12) meets(e, car, vx, vz, dt)
       let done = false
       for (let i = 0; i < steps && !done; i++) done = step(b)
       e.q.down.time += dt
@@ -587,6 +726,15 @@ export function update(dt, eye, cars, unseen) {
     q.down.still += dt
     if (floor(q.down.still * 3) !== looked && tidy(e, eye, unseen)) continue
     if (q.down.gone) continue
+    // It leaned on a car that has left.
+    const { on } = q.down
+    if (on && b.all > b.n && hypot(on[0].pos.x - on[1], on[0].pos.z - on[2]) > 0.3) {
+      q.down.on = null
+      lying.splice(k, 1)
+      moving.push(e)
+      b.quiet = b.age = 0
+      continue
+    }
     for (let i = 0; i < cars.length; i++) {
       // The other cars take turns, there are many.
       if (i && (k + i + round) % 3) continue

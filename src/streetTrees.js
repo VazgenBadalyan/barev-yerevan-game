@@ -112,7 +112,8 @@ const at = new T.Vector3(),
 const t = new T.Object3D(),
   tint = new T.Color(),
   leaning = new Array(16),
-  risen = new T.Matrix4()
+  risen = new T.Matrix4(),
+  upright = new T.Matrix4().elements
 export function forest() {
   let batch, ids, landmarks, known = 0, felled = 0
   const spots = [], arrived = []
@@ -228,6 +229,8 @@ export function forest() {
     for (const [nth, { thing, rise }] of spots.entries()) if (thing && !rise) hideCard(Object.assign(thing, { cards: landmarks, nth }))
     const fresh = spots.slice(first)
     treeThings(fresh, looks, landmarks, first)
+    // What belongs to a tree but is drawn on its own falls with it, see breaking.js.
+    for (const { heart, spot } of planted.slice(first)) if (heart && spot.thing) Object.assign(spot.thing, { parts: [heart], frame: upright })
     arrived.push(...fresh)
   }
   const tufts = grass()

@@ -1,5 +1,5 @@
 // Finds everything in the city a car could drive into although you can see it, and writes
-// src/carWalls.json, the list of things only cars bump into. Renew it after you add or move
+// src/carWalls.json, the list of things that cars and the player on foot bump into. Renew it after you add or move
 // walls, steps, benches or columns. With `npm run dev` open, play in a window you can see,
 // and run this in the browser console:
 //   await (await import('/tools/car-walls.js')).default()

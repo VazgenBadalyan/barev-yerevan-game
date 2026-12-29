@@ -20,6 +20,10 @@ import { frame } from '../src/sites.js'
 import { civicIds } from '../src/civicPlan.js'
 import { checkFront } from './checkFront.js'
 import { addressIndex, key } from '../src/address.js'
+import { winter } from '../src/season.js'
+
+// The pools and fountains have water in summer.
+winter.value = 0
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const net = makeNetwork(data)
 function clear(path, name, y = 0) {

@@ -24,7 +24,7 @@ body.parking #hud > *, body.parking #touch { visibility: hidden; }
 #parkingGuy .talk b { color: #f2c230; }
 #parkingGuy .hands {
   position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: flex; gap: 10px;
+  display: flex; gap: min(10px, 1.6vw);
 }
 #parkingGuy button {
   pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
@@ -46,5 +46,5 @@ body.parking #hud > *, body.parking #touch { visibility: hidden; }
 #parkingGuy .sum { margin: 0 0 18px; font-size: 15px; line-height: 1.5; }
 #parkingGuy .end button { padding: 13px 22px; margin: 0 5px; font-size: 16px; background: #ffffff1f; }
 #parkingGuy .end [data-do=again] { background: #f2c230; color: #17191c; }
-@media (pointer: coarse) { #parkingGuy kbd { display: none; } #parkingGuy .hands button { width: 80px; } }
+@media (pointer: coarse) { #parkingGuy kbd { display: none; } #parkingGuy .hands button { width: min(80px, 18vw); } }
 @media (max-width: 760px) { #parkingGuy .talk { top: 144px; } }

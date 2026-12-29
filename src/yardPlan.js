@@ -18,6 +18,7 @@ import { kerbPlan } from './carKerb.js'
 import { bodies } from './carBodies.js'
 import { lookOf, paintOf, pickCar, zoneAt } from './carMix.js'
 import { simpleOf } from './yardCars.js'
+import { inTheWay, lot as gameLot, toLot, toWorld } from './parkingGuyPlan.js'
 import { planLand } from './openLand.js'
 import { openSurface } from './openLandMap.js'
 import { onAsphalt } from './openLandGround.js'
@@ -80,6 +81,8 @@ const keepRows = new Map(
 // that was sown there before must look again, see streetTrees.js.
 export const furnished = []
 export function designed(x, z) {
+  // The five spaces of the parking guy, his own place and the drivers' way in.
+  if (Math.abs(x - gameLot.x) < 20 && Math.abs(z - gameLot.z) < 20 && inTheWay(toLot(x, z))) return true
   return (keepRows.get(Math.floor(z / kept.cell)) ?? []).some(([a, b]) => x >= a && x < b)
 }
 
@@ -363,6 +366,11 @@ export function survey(net, i, j, wood, stuff, east, south, strips = []) {
     g.band(q.x - dx, q.z - dz, q.x + dx, q.z + dz, 1.15, keep, 0)
   }
   for (const [u, v, r] of calm) if (Math.abs(u - g.x - 84) < r + 90 && Math.abs(v - g.z - 84) < r + 90) g.disc(u, v, r, keep)
+  if (Math.abs(gameLot.x - g.x - 84) < 120 && Math.abs(gameLot.z - g.z - 84) < 120) {
+    const a = toWorld(0, -6),
+      b = toWorld(0, 15)
+    g.band(a.x, a.z, b.x, b.z, 9.5, keep, 0)
+  }
   const zone = Math.floor((g.z + 1) / kept.cell)
   for (let k = zone; k * kept.cell < g.z + count * step; k++)
     for (const [a, b] of keepRows.get(k) ?? []) {

@@ -82,6 +82,7 @@ import { courtBounds, church } from './cathedralPlan.js'
 import { gardenPlanting } from './tamanyanHomes.js'
 import { farTrees, forest, looks, treeRange } from './streetTrees.js'
 import { hideCard, treeThings } from './fallenTrees.js'
+import { canopy } from './cityEars.js'
 import { paintWatered } from './watered.js'
 import { assign, gardenTrees as fruitTrees, lowPlants, paving as hardGround, wildPlants, streetRows } from './treePlan.js'
 import { davtashen } from './davtashenPlan.js'
@@ -2021,6 +2022,7 @@ export async function centreWorld(pace) {
     perf.changed()
     tileStands(i, j, true)
   }
+  canopy.tiles = tiles
   const create = builder(({ i, j, remote }) => building(i, j, remote))
   function dispose(slot) {
     carWall.take(slot.i * 2000 + slot.j)

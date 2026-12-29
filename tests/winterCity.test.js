@@ -184,7 +184,7 @@ for (const small of [false, true])
 
 test('Nothing of the winter city is built in summer', async () => {
   const scene = new Scene()
-  const { winterCity } = await alone('winterCity.js', { engine: { phone: false, planted: [], scene }, winterSheet: { winterMaterial() { throw new Error('built in summer') }, glowMaterial() { throw new Error('built in summer') }, signs, banners } })
+  const { winterCity } = await alone('winterCity.js', { season: { winter: { value: 0 }, onSeason() {} }, engine: { phone: false, planted: [], scene }, winterSheet: { winterMaterial() { throw new Error('built in summer') }, glowMaterial() { throw new Error('built in summer') }, signs, banners } })
   const update = winterCity()
   for (const place of places) update({ ...place.frame.world(place.x, place.z), y: 0 }, 1, new Map(), [])
   assert.equal(scene.children.length, 0)

@@ -70,10 +70,14 @@ export const behind = (car) => Math.min(...corners(car).map((q) => q[1])) - curb
 export function arriving(driver, i, size) {
   return {
     ...size, driver, slot: i, u: middle(i) + driver.off, v: 12.6, h: driver.off * 0.05, speed: 0, steer: 0,
-    order: 'wait', turn: 0, heard: [], left: driver.wait, still: 0, moved: false, touching: false,
+    order: 'wait', turn: 0, heard: [], left: driver.wait, still: 0, moved: false, touching: false, retry: 0,
   }
 }
-// One moment of a car that backs up. order is come or stop, turn is -1 for the
+// The part of the lot that has to be empty before the first driver comes.
+export const inTheWay = ({ u, v }) => Math.abs(u) < 9.5 && v > -6 && v < 15
+// How far he pulls out for another try.
+export const retry = 2.8
+// One moment of a car that backs up. order is come, stop or forward, turn is -1 for the
 // guy's left hand and 1 for his right. The driver obeys a little later, and then
 // keeps doing it until he sees something else.
 export function drive(car, order, turn, dt, others) {
@@ -87,17 +91,22 @@ export function drive(car, order, turn, dt, others) {
     if (car.heard.length === 1) break
     car.heard.shift()
   }
-  const goal = car.order === 'come' ? driver.pace : 0
-  car.speed += clamp(goal - car.speed, -dt * 4.2, dt * 1.5)
+  // After a bump, or crooked at the barrier, he pulls out by himself and waits for
+  // a new sign. Otherwise nobody could ever put it right.
+  const out = car.retry > 0
+  const goal = out || car.order === 'forward' ? -driver.pace * 1.15 : car.order === 'come' ? driver.pace : 0
+  car.speed += clamp(goal - car.speed, -dt * (goal < 0 && car.speed <= 0 ? 2.4 : 4.2), dt * (goal === 0 ? 4.2 : 1.5))
   // Without a hand he straightens up by himself.
-  const wheel = car.turn ? car.turn * 0.52 : clamp(-car.h * 1.5, -0.4, 0.4)
+  const wheel = car.speed < 0 ? clamp(car.h * 2.5, -0.52, 0.52) : car.turn ? car.turn * 0.52 : clamp(-car.h * 1.5, -0.4, 0.4)
   car.steer += clamp(wheel - car.steer, -dt * 2.2, dt * 2.2)
-  const before = { u: car.u, v: car.v, h: car.h }
+  const before = { u: car.u, v: car.v, h: car.h, speed: car.speed }
   car.h = clamp(car.h + (car.speed / 2.6) * Math.tan(car.steer) * dt, -0.62, 0.62)
   car.u -= Math.sin(car.h) * car.speed * dt
   car.v -= Math.cos(car.h) * car.speed * dt
   if (car.speed > 0.05) car.moved = true
-  car.left -= dt
+  if (out) car.retry = car.v > 12 ? 0 : Math.max(0, car.retry + car.speed * dt)
+  else car.left -= dt
+  if (car.v > 12.6) (car.v = 12.6), (car.speed = Math.max(0, car.speed))
   // A bump: back to where he was, and a scratch the first moment they touch.
   let event = null
   const back = Math.min(...corners(car).map((q) => q[1]))
@@ -107,15 +116,17 @@ export function drive(car, order, turn, dt, others) {
     // The driver rolls forward a little, so that one bump stays one bump.
     car.v += 0.22
     if (hit) car.u += Math.sign(car.u - hit.u) * 0.02
-    car.speed = 0
-    if (!car.touching) event = hit ? 'scratch' : 'edge'
+    // Forwards he only gives way. The scratch is already counted.
+    if (before.speed >= 0) car.speed = 0
+    if (!car.touching && before.speed >= 0) event = hit ? 'scratch' : 'edge'
     if (hit && event) car.touch = contact(car, hit)
     car.touching = true
     car.order = 'stop'
     car.heard.length = 0
+    if (event && (hit || !parked(car))) car.retry = retry
   } else if (car.speed > 0.3) car.touching = false
   if (Math.abs(car.u) > spaces * space / 2 + 3) car.u = clamp(car.u, -spaces * space / 2 - 3, spaces * space / 2 + 3)
-  car.still = car.speed < 0.03 && car.moved ? car.still + dt : 0
+  car.still = Math.abs(car.speed) < 0.03 && !car.retry && car.moved ? car.still + dt : 0
   if (!event && car.still > 0.45 && parked(car)) return 'parked'
   if (!event && car.left <= 0) return 'gone'
   return event

@@ -5,6 +5,8 @@ import { alone } from './alone.js'
 import * as dynamics from '../src/dynamics.js'
 import * as breaking from '../src/breaking.js'
 import { overlapOf } from '../src/trafficFlow.js'
+import { treeRule } from '../src/fallenTrees.js'
+import { kinds } from '../src/treeShapes.js'
 
 // drive() of the game on an empty plain, with one long wall and a few posts.
 const nothing = () => {},
@@ -38,9 +40,9 @@ const { interactions } = await alone('impacts.js', {
   carWalls: { carWall: Object.assign(() => null, { standsIn: () => false }) },
   terrain: { ground: () => 0, tyreSurface: (x, z, w) => Object.assign(w, { floor: 0, grade: 0, gradeX: 0 }) },
   dynamics, actors: { dist: (a, b) => a.distanceTo(b) },
-  snowballs: { thrownFX: drawing }, knocked: { sparks: drawing },
+  snowballs: { thrownFX: drawing }, knocked: { sparks: drawing }, squareShow: { evening: { value: 0 } },
   engine: {
-    V, PI: Math.PI, obstacles, scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b, r, dt) => b + (a - b) * Math.exp(-r * dt),
+    V, PI: Math.PI, obstacles, camera: { position: V(0, 3, 6) }, scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b, r, dt) => b + (a - b) * Math.exp(-r * dt),
     mesh: () => new T.Object3D(), std: nothing, flat: nothing,
   },
 })
@@ -50,7 +52,7 @@ const car = (x, z, yaw = 0, mass = 1680) => {
   group.rotation.y = Math.PI - yaw
   group.position.set(x, 0.008, z)
   const axles = [[0.76, 1.4], [-0.76, 1.4], [0.76, -1.4], [-0.76, -1.4]].map(([x, z]) => ({ x, z, rest: 0, scale: 1 }))
-  return { name: 'sedan', pos: group.position, group, obj: { scale: { y: 1 } }, axles, long: 4.6, wide: 1.8, roof: 1.45, mass, hit: null, body: dynamics.chassis(), update: nothing }
+  return { name: 'sedan', pos: group.position, group, obj: { scale: { y: 1 }, children: [] }, axles, long: 4.6, wide: 1.8, roof: 1.45, mass, hit: null, body: dynamics.chassis(), update: nothing }
 }
 const seen = ({ pos, group: { rotation: { y } }, long, wide }) => ({ x: pos.x, y: 0, z: pos.z, ux: Math.sin(y), uz: Math.cos(y), long, wide })
 function run(own, others, speed, seconds, { throttle = 0, dt = 1 / 60, each } = {}) {
@@ -63,9 +65,23 @@ function run(own, others, speed, seconds, { throttle = 0, dt = 1 / 60, each } = 
     game.update(dt, own.pos)
     each?.(t, yaw, v)
   }
-  return { yaw, v }
+  return { yaw, v, game }
 }
 const degrees = Math.PI / 180
+// How deep the trunk of a falling or fallen tree is inside a car, seen from above and from the side.
+const trunkIn = (own, { down }, rule) => {
+  const b = down.body, a = own.group.rotation.y, [r, high] = rule.size
+  let most = 0
+  for (let y = 0; y <= high; y += 0.2) {
+    const m = y - b.middle, { qx, qy, qz, qw } = b
+    const X = b.x + 2 * (qx * qy - qw * qz) * m - own.pos.x, Y = b.y + (1 - 2 * (qx * qx + qz * qz)) * m - own.pos.y, Z = b.z + 2 * (qy * qz + qw * qx) * m - own.pos.z
+    const f = Math.abs(X * Math.sin(a) + Z * Math.cos(a)), l = Math.abs(X * Math.cos(a) - Z * Math.sin(a))
+    const roof = own.roof * (f > 1.15 ? 0.66 : 1)
+    if (Y + r < 0.24 || Y > roof) continue
+    most = Math.max(most, Math.min(own.long / 2 - f, own.wide / 2 - l, roof - Y))
+  }
+  return most
+}
 
 test('scraping along a wall turns the car and leaves it nearly all of its speed', () => {
   wall = { x: 3, z: 0, nx: -1, nz: 0 }
@@ -185,4 +201,95 @@ test('only a real knock counts as a hit, a gentle touch does not', () => {
     assert.equal(game.impacts, count)
     breaking.take('knock')
   }
+})
+
+test('a tree that a car knocks over never ends up inside the car', () => {
+  wall = null
+  const seen = []
+  for (const [kind, h] of [[kinds.young, 5], [kinds.elm, 7], [kinds.globe ?? kinds.maple, 4.2]])
+    for (const kmh of [60, 90, 140])
+      for (const x of [0, 0.35, -0.8])
+        for (const throttle of [0, 1]) {
+          const rule = treeRule(kind, h)
+          const tree = { kind: 'tree', rule, x, y: 0, z: -10, angle: 0.7 }
+          breaking.bring(1, [tree])
+          posts = [[x, -10, rule.size[0], tree]]
+          const own = car(0, 0)
+          let deep = 0, long = 0
+          run(own, [], kmh / 3.6, 4, { throttle, each: () => {
+            if (!tree.down) return
+            const now = trunkIn(own, tree, rule)
+            deep = Math.max(deep, now)
+            if (now > 0.15) long += 1 / 60
+          } })
+          seen.push([h, kmh, x, throttle, !!tree.down, +deep.toFixed(2), +long.toFixed(2)])
+          breaking.take(1)
+        }
+  posts = []
+  if (process.env.SHOW) console.log(seen.map((q) => q.join(' ')).join('\n'))
+  for (const [h, kmh, x, throttle, fell, deep, long] of seen) if (fell) assert.ok(deep < 0.35 && long < 0.1, `${h} m, ${kmh} km/h, ${x} aside, foot ${throttle}: ${deep} m deep for ${long} s`)
+})
+
+test('the tow truck pushes cars out of its way and never stands in one', () => {
+  posts = []
+  for (const [x, turn, side] of [[0, 0, null], [0.9, 0.6, null], [-0.7, 1.57, null], [0.3, 0, 1.4]]) {
+    wall = side === null ? null : { x: side, z: 0, nx: -1, nz: 0 }
+    const truck = Object.assign(car(0, 0, 0, 6800), { bus: true, long: 7.45, wide: 2.2 }),
+      parked = car(x, -9, turn),
+      next = car(x, -14.5, 0),
+      game = interactions([], [parked, next], [])
+    game.cars.push(truck)
+    let v = 9, stops = 0
+    for (let t = 0; t < 3; t += 1 / 60) {
+      const from = truck.pos.z
+      truck.pos.z -= v / 60
+      if (game.plough(truck, 0, -v).held) (truck.pos.z = from), stops++
+      game.update(1 / 60, truck.pos)
+      for (const q of [parked, next]) assert.ok(overlapOf(seen(truck), seen(q)) < 0.05, `${x} ${turn} ${side}: ${overlapOf(seen(truck), seen(q)).toFixed(2)} m after ${t.toFixed(2)} s`)
+    }
+    assert.ok(truck.pos.z < -9, `it gets through, ${truck.pos.z.toFixed(1)}, stopped ${stops}`)
+    assert.ok(parked.harm > 0)
+  }
+  wall = null
+})
+
+test('a tree that comes down on a parked car lies on it, comes to rest and falls on when the car leaves', () => {
+  wall = null
+  for (const away of [5.5, 7, 8]) {
+    const rule = treeRule(kinds.elm, 7), tree = { kind: 'tree', rule, x: 0, y: 0, z: -10, angle: 0 }
+    breaking.bring(1, [tree])
+    posts = [[0, -10, rule.size[0], tree]]
+    const own = car(0, 0), parked = car(0.4, -10 - away, 1.57)
+    let late = 0
+    // It brakes as soon as the tree falls, and the parked car stands well ahead.
+    const { game } = run(own, [parked], 18, 9, { each: (t, yaw, v) => {
+      if (tree.down) v.multiplyScalar(0.8)
+      if (tree.down && t > 2) late = Math.max(late, trunkIn(parked, tree, rule), trunkIn(own, tree, rule))
+    } })
+    assert.ok(tree.down && late < 0.15, `${away}: ${late.toFixed(2)} m in a car`)
+    assert.equal(breaking.moving.length, 0, away + ': it lies still')
+    const high = tree.down.body.y
+    if (tree.down.on?.[0] === parked) {
+      parked.pos.x += 30
+      for (let t = 0; t < 4; t += 1 / 60) game.update(1 / 60, own.pos)
+      assert.ok(tree.down.body.y <= high + 0.01, 'it does not hang in the air')
+    }
+    breaking.take(1)
+  }
+  posts = []
+})
+
+test('who drives just ahead of the tow truck is nudged and not thrown away', () => {
+  posts = []
+  const truck = Object.assign(car(0, 0, 0, 6800), { bus: true, long: 7.45, wide: 2.2 }),
+    ahead = car(0, -5.95, 0),
+    line = { car: ahead, rolling: 14, edge: null },
+    game = interactions([], [truck], [line])
+  game.plough(truck, 0, -15)
+  assert.ok(Math.abs(ahead.hit.v.z + 15) < 0.5, 'goes on at ' + -ahead.hit.v.z)
+  assert.ok(!(ahead.harm > 0), 'a touch is no crash')
+  // What it carries, and what is far away, is left alone.
+  const load = car(0, 0), far = car(60, 0), other = interactions([], [truck, load, far], [])
+  assert.deepEqual({ ...other.plough(truck, 0, -15, load) }, { held: null, x: 0, z: 0 })
+  assert.equal(load.hit ?? far.hit, null)
 })

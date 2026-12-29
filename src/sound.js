@@ -1,8 +1,9 @@
 import { dialoguePlayer } from './lavashDialogue.js'
 import { live } from './liveStations.js'
+import { citySound } from './citySound.js'
 // Web Audio mixes the city, player actions, motor and offline radio.
 let actor
-let ctx, master, motor, vol, air, noiseBuf, ambience
+let ctx, master, motor, vol, air, rub, noiseBuf, ambience
 let enabled = true,
   menuOpen = false,
   pace = 0,
@@ -41,13 +42,14 @@ export function wake() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
   let data = noiseBuf.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  function noise(hz) {
+  function noise(hz, type = 'lowpass', q = 0.2) {
     let s = ctx.createBufferSource()
     s.buffer = noiseBuf
     s.loop = true
     let filter = ctx.createBiquadFilter()
+    filter.type = type
     filter.frequency.value = hz
-    filter.Q.value = 0.2
+    filter.Q.value = q
     let g = ctx.createGain()
     g.gain.value = 0
     s.connect(filter).connect(g).connect(master)
@@ -55,12 +57,37 @@ export function wake() {
     return g
   }
   air = noise(3600)
+  // Tyres that slide.
+  rub = noise(780, 'bandpass', 5)
   ambience = noise(420)
   ambience.gain.value = 0.115
   // A direct start can select music before the first gesture unlocks audio.
   if (inCar || atHome || inRestaurant) syncRadio()
   if (hall) venueMusic(hall.id)
 }
+// The city around the player, from recordings: street, passing cars, birds and water.
+// While it sounds, the simple hiss and bird call below keep quiet. A phone keeps to
+// those: the recordings take too much of its memory and data.
+export const cityRecordings = !globalThis.matchMedia?.('(pointer: coarse)').matches
+const cityLevels = { Full: 1, Soft: 0.45, Off: 0 }
+let around, cityMode = 'Full'
+try { if (localStorage.getItem('yerevan.city-sound') in cityLevels) cityMode = localStorage.getItem('yerevan.city-sound') } catch {}
+export const citySoundMode = () => cityMode
+export function cycleCitySound() {
+  const names = Object.keys(cityLevels)
+  cityMode = names[(names.indexOf(cityMode) + 1) % names.length]
+  try { localStorage.setItem('yerevan.city-sound', cityMode) } catch {}
+  return cityMode
+}
+export function cityAround(dt, view) {
+  if (!cityRecordings || !ctx || !enabled || menuOpen || (!around && cityMode === 'Off')) return
+  around ??= citySound(ctx, master)
+  around.level = cityLevels[cityMode]
+  // Lower while the radio plays, or a Niva that plays for the whole street.
+  view.music = (inCar && !!(source || stationNow())) || !!street?.number
+  around.update(dt, view)
+}
+const cityPlays = () => !!around?.alive && cityMode !== 'Off'
 function tone(hz, duration, gain, type = 'sine', delay = 0, end = hz) {
   if (!ctx || !enabled) return
   let o = ctx.createOscillator(),
@@ -128,8 +155,38 @@ export function whistle() {
 export function sensor(close) {
   tone(close ? 1480 : 1180, 0.045, 0.045, 'square')
 }
-export function honk(times = 1) {
-  for (let i = 0; i < times; i++) for (const hz of [392, 494]) tone(hz, 0.17, 0.09, 'square', i * 0.26)
+// Three recorded horns: 1 for most cars, 2 lower for big ones, 3 a short beep for small
+// and old ones. A new press cuts the one before it short.
+const deep = ['gclass', 'patrol', 'l9', 'rx', 'cyber', 'ambulance', 'minibus', 'fire', 'bus12', 'bus8', 'trolley']
+const small = ['lada07', 'priora', 'niva', 'nivaUp', 'tiida', 'astra']
+export const hornOf = (body) => (deep.includes(body) ? 2 : small.includes(body) ? 3 : 1)
+const horns = new Map()
+let pressed
+function hornSound(body) {
+  const path = `sounds/car-horn${hornOf(body)}.mp3`
+  if (!horns.has(path)) horns.set(path, fetch(window.bundleFiles?.[path] || './' + path)
+    .then((r) => r.arrayBuffer())
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .catch(() => void horns.delete(path)))
+  return horns.get(path)
+}
+// Loads it, so that the first press is not late.
+export const readyHorn = (body) => void (ctx && hornSound(body))
+export function carHorn(body, times = 1) {
+  if (!ctx || !enabled) return
+  hornSound(body).then((buffer) => {
+    if (!buffer) return
+    pressed?.gain.setTargetAtTime(0, ctx.currentTime, 0.015)
+    const gain = pressed = ctx.createGain()
+    gain.gain.value = 0.9
+    gain.connect(master)
+    for (let i = 0; i < times; i++) {
+      const from = ctx.createBufferSource()
+      from.buffer = buffer
+      from.connect(gain)
+      from.start(ctx.currentTime + i * 0.7)
+    }
+  })
 }
 export function chime(big = false) {
   ;(big ? [440, 554, 659, 880, 1108] : [659, 880]).forEach((hz, i) =>
@@ -170,7 +227,7 @@ export function quiet(flag, riding = inCar) {
   syncRadio()
   if (ctx) master.gain.setTargetAtTime(enabled && !flag ? 0.46 : 0, ctx.currentTime, 0.09)
 }
-export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
+export function soundscape(dt, speed, driving, wet, grounded, gallery = false, slide = 0, engine = true) {
   if (!ctx) return
   // Other places than the city do not ask for the music of the street any more.
   if (street?.number && performance.now() - heard > 500) streetMusic(0)
@@ -180,9 +237,12 @@ export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
   }
   if (!enabled) return
   const t = ctx.currentTime
-  air.gain.setTargetAtTime(0.147 * wet + 0.006, t, 0.19)
+  const city = cityPlays()
+  air.gain.setTargetAtTime(city ? 0 : 0.147 * wet + 0.006, t, 0.19)
+  ambience.gain.setTargetAtTime(city ? 0 : 0.115, t, 0.4)
+  rub.gain.setTargetAtTime(driving ? slide * 0.34 : 0, t, 0.06)
   motor.frequency.setTargetAtTime(39 + (speed % 10) * 4.7 + speed * 1.4, t, 0.075)
-  vol.gain.setTargetAtTime(driving ? (source ? 0.068 : 0.125) : 0, t, 0.07)
+  vol.gain.setTargetAtTime(driving && engine ? (source ? 0.068 : 0.125) : 0, t, 0.07)
   if (!driving && grounded && speed > 0.32) {
     pace -= dt
     if (pace < 0) {
@@ -202,7 +262,7 @@ export function soundscape(dt, speed, driving, wet, grounded, gallery = false) {
     }
   }
   bird -= dt
-  if (!inRestaurant && !gallery && bird < 0) {
+  if (!inRestaurant && !gallery && !city && bird < 0) {
     tone(2060, 0.19, 0.024, 'sine', 0, 3650)
     tone(2830, 0.13, 0.025, 'sine', 0.16, 2150)
     bird = 4 + Math.random() * 8
@@ -435,6 +495,13 @@ export function weddingRadio(start) {
   weddingOffset = 0
   syncRadio(true)
 }
+// For a story in which one has to hear something else. The song goes on afterwards.
+let hushed = false
+export function hushRadio(on) {
+  if (on === hushed) return
+  hushed = on
+  syncRadio()
+}
 async function syncRadio(changed = false, blend = false) {
   clearTimeout(handoff)
   const id = ++request
@@ -461,10 +528,11 @@ async function syncRadio(changed = false, blend = false) {
     source = null
   }
   // Stop network activity on exit or radio off. A menu pause keeps the cue buffered.
-  if (stream?.hasAttribute('src') && ((!inCar && !atHome) || !song || procession >= 0 || !enabled)) {
+  if (stream?.hasAttribute('src') && ((!inCar && !atHome) || !song || procession >= 0 || !enabled || hushed)) {
     stream.removeAttribute('src')
     stream.load()
   }
+  if (hushed) return
   if (station && (inCar || atHome) && enabled && !menuOpen) return tune(id, station, label)
   if ((!inCar && !atHome && !background) || !song || !enabled || menuOpen) return
   const path = 'music/' + song.id + '.mp3'
@@ -593,6 +661,29 @@ export function actionSound(kind, strength = 1) {
   }
 }
 
+// The motor of an electric scooter: a thin whine that climbs with the speed. skid: 0 to 1.
+let whine
+export function scooterHum(speed, skid = 0) {
+  if (!ctx || (!whine && !speed)) return
+  if (!whine) {
+    const tone = ctx.createOscillator(), over = ctx.createOscillator(), dull = ctx.createBiquadFilter(), gain = ctx.createGain()
+    tone.type = over.type = 'triangle'
+    dull.type = 'lowpass'
+    dull.frequency.value = 1500
+    gain.gain.value = 0
+    tone.connect(dull)
+    over.connect(dull)
+    dull.connect(gain).connect(master)
+    tone.start()
+    over.start()
+    whine = { tone, over, gain }
+  }
+  const t = ctx.currentTime, pace = Math.abs(speed)
+  whine.tone.frequency.setTargetAtTime(130 + pace * 34, t, 0.08)
+  whine.over.frequency.setTargetAtTime(262 + pace * 69, t, 0.08)
+  whine.gain.gain.setTargetAtTime(pace > 0.3 && enabled ? 0.018 + pace * 0.0022 : 0, t, 0.09)
+  rub.gain.setTargetAtTime(skid * 0.2, t, 0.05)
+}
 // Something that a car knocks over: a dull thump of the bumper and the ring of what it hit.
 // Each time a little higher or lower, and never more than two in a tenth of a second, or a
 // row of bins would be noise. Only the hit itself sounds, not every bounce.
@@ -678,7 +769,7 @@ export function streetMusic(number, away = 0, side = 0) {
   const now = performance.now(),
     t = ctx.currentTime
   heard = now
-  if (!number || !enabled || menuOpen || atHome || inRestaurant || away > streetReach) {
+  if (!number || !enabled || menuOpen || hushed || atHome || inRestaurant || away > streetReach) {
     if (!street?.number) return
     street.number = 0
     street.gain.gain.setTargetAtTime(0, t, 0.15)

@@ -8,16 +8,17 @@ export const tick = 1 / 120
 
 // points: x, y, z of the outside, from the foot of the thing. middle: height of its centre of
 // mass. The body starts standing at (x, y, z) with the turn [x, y, z, w] of the picture.
-export function body({ mass, points, middle = 0, x, y, z, turn }) {
+// spine: more points along the middle of a trunk, for cars only, and how thick it is there.
+export function body({ mass, points, spine = [], thick = [], middle = 0, x, y, z, turn }) {
   const b = {
-    mass, middle, points: new Float64Array(points.length), n: points.length / 3,
+    mass, middle, points: new Float64Array(points.length + spine.length), n: points.length / 3, all: (points.length + spine.length) / 3, thick,
     x, y, z, qx: turn[0], qy: turn[1], qz: turn[2], qw: turn[3],
     vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0,
     // One divided by how hard it is to turn around each of its own axes.
     ix: 0, iy: 0, iz: 0,
     // The ground below it, as a plane.
     floor: y, slopeX: 0, slopeZ: 0, atX: x, atZ: z, known: false,
-    reach: 0, quiet: 0, age: 0, hinge: null, touches: 0,
+    reach: 0, quiet: 0, age: 0, hinge: null, touches: 0, leans: 0,
   }
   let w = 0.02, h = 0.02, d = 0.02
   for (let i = 0; i < points.length; i += 3) {
@@ -29,6 +30,7 @@ export function body({ mass, points, middle = 0, x, y, z, turn }) {
     d = max(d, abs(points[i + 2]))
     b.reach = max(b.reach, hypot(points[i], points[i + 1] - middle, points[i + 2]))
   }
+  for (let i = 0; i < spine.length; i++) b.points[points.length + i] = spine[i] - (i % 3 === 1 ? middle : 0)
   // Like a box, only lighter at its ends than one: nothing here is made of solid wood.
   b.ix = 3 / (mass * (h * h + d * d))
   // A bare pole would spin around itself like a pencil. Real ones have a foot and a head.
@@ -208,7 +210,19 @@ function hinged(b, h) {
     point(b, i, at)
     lands = b.y + at[1] < floorAt(b, b.x + at[0], b.z + at[2])
   }
-  if (!lands) return
+  if (lands) letGo(b)
+}
+// The foot of a falling thing is pushed along.
+export function shift(b, x, z) {
+  const j = b.hinge
+  b.x += x
+  b.z += z
+  if (j) (j.fx += x), (j.fz += z)
+}
+// From here on it is a body like any other, as fast as it was falling.
+export function letGo(b) {
+  const j = b.hinge
+  rotate(b, 0, b.middle, 0)
   b.wx = j.z * j.rate
   b.wy = 0
   b.wz = -j.x * j.rate
@@ -225,7 +239,9 @@ export function step(b, h = tick) {
     return b.quiet > 0.3
   }
   free(b, h)
-  const slow = b.touches && b.vx * b.vx + b.vy * b.vy + b.vz * b.vz < 0.05 && b.wx * b.wx + b.wy * b.wy + b.wz * b.wz < 0.09
+  // leans: for this long a car that stands there still counts as ground, see breaking.js.
+  b.leans = max(0, b.leans - h)
+  const slow = (b.touches || b.leans) && b.vx * b.vx + b.vy * b.vy + b.vz * b.vz < 0.05 && b.wx * b.wx + b.wy * b.wy + b.wz * b.wz < 0.09
   b.quiet = slow ? b.quiet + h : 0
   return b.quiet > 0.3 || b.age > 12
 }

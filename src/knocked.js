@@ -16,7 +16,11 @@ export function shoved(X, Z, q, motion) {
 // further, but less and less so: a true throw at speed is not nice to watch.
 export const thrown = (speed) => 2.6 + 8 * (1 - Math.exp(-speed / 11))
 
-export function knockPerson(actor, dir, speed) {
+// Somebody hit by a car takes some of its speed. The true share of 80 kg would be three
+// or four percent, which nobody feels at the wheel, so it is more here.
+export const weight = (speed) => Math.min(speed * 0.4, 0.45 + speed * 0.075)
+// car: what the body lands on, see carried() in ragdoll.js. Without it there is only the push.
+export function knockPerson(actor, dir, speed, car = null) {
   if (actor.hit?.time < 0.22) return
   const { body } = actor
   const home = actor.hit?.home || body.pos.clone()
@@ -25,7 +29,7 @@ export function knockPerson(actor, dir, speed) {
     .setY(0)
     .normalize()
     .multiplyScalar(thrown(speed))
-  actor.hit = { time: 0, home, angle: actor.hit?.angle ?? body.group.rotation.y, velocity, force: Math.max(7.9, speed) }
+  actor.hit = { time: 0, home, angle: actor.hit?.angle ?? body.group.rotation.y, velocity, force: Math.max(7.9, speed), car }
 }
 const push = V()
 // step: the height of a free place to slide to, or nothing. floor: the way back.
@@ -47,7 +51,7 @@ export function react(actor, dt, step, floor) {
         if (y == null) return push.set(from.x - q.x, 0, from.z - q.z)
         from.set(q.x, y, q.z)
         return null
-      })
+      }, h.car)
     } else {
       body.move(dt, 0)
       h.standing = h.doll.rise(dt, under)

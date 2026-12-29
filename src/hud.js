@@ -34,7 +34,7 @@ export const hint = (text) => (handheld.matches ? touchWords(text) : text)
 el('weather').innerHTML = icon('sun')
 el('sound').innerHTML = icon('audio')
 export const key = (code, desc) => '<span><kbd>' + code + '</kbd>' + desc + '</span>'
-export function hints(driving, stairs, indoors) {
+export function hints(driving, stairs, indoors, scooter = false) {
   el('hints').innerHTML = indoors
     ? key('WASD', 'Walk') + key('Drag', 'Look') + key('E', 'Use') + key('M', 'Travel')
     : driving
@@ -43,13 +43,15 @@ export function hints(driving, stairs, indoors) {
         key('Shift', 'Boost') +
         key('E', 'Exit') +
         key('M', 'Travel')
+      : scooter
+      ? key('WASD', 'Ride') + key('Shift', 'Faster') + key('Space', 'Hop') + key('E', 'Get off')
       : key('WASD', 'Move') +
         key('Shift', 'Sprint') +
         key('Space', 'Jump') +
         (stairs ? key('Q', 'Ararat view') : '')
   for (let [i, v] of (driving
     ? ['Boost', 'Drift', 'Exit', 'View']
-    : ['Run', 'Jump', 'Use', 'View']
+    : scooter ? ['Faster', 'Hop', 'Use', 'View'] : ['Run', 'Jump', 'Use', 'View']
   ).entries())
     document.querySelectorAll('#touch button')[i].textContent = v
 }

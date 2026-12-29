@@ -586,6 +586,11 @@ export function shelterGlass() {
   return g.done()
 }
 // Every shape by name. Lamps have a second, plain one for the distance.
+export function oneShape(name) {
+  const s = new Shape()
+  things[name](s)
+  return s.done()
+}
 export function allShapes() {
   const list = new Map()
   for (const [name, draw] of Object.entries(masts)) {

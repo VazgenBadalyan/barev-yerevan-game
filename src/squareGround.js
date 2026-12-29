@@ -237,7 +237,7 @@ export function ornaments() {
     const free = z > 45 && Math.abs(x) < 40
     const h = free ? 6.4 + Math.sin(x * z) * 0.6 : 3.8 + Math.sin(x * z) * 0.25
     tree(p.x, 0, p.z, h, free ? plants.maple : globe, x)
-    if (!free) balls.push({ x: p.x, y: 0, z: p.z, h })
+    if (!free) balls.push({ x: p.x, y: 0, z: p.z, h, tree: planted.at(-1) })
     cyl(0x544c44, p.x, 0.028, p.z, 0.917, 0.056)
     cyl(0x3d3834, p.x, 0.06, p.z, 0.72, 0.032)
   }

@@ -1,5 +1,5 @@
 // Which trees a car can knock over, and what stays of them. The trunk decides: a young tree
-// breaks at 30 km/h, one of 40 cm only at 175, and thicker ones stop every car. Fruit trees
+// breaks at 25 km/h, one of 40 cm at 80, and only the thickest old ones stop every car. Fruit trees
 // never break, above all the apricots. Those that stand still tremble, see shaken().
 import * as T from 'three'
 import { species, nameOf } from './treeShapes.js'
@@ -8,7 +8,7 @@ import { lying, moving } from './breaking.js'
 
 const { min, PI, round, sin } = Math
 // How thick in centimetres, and the km/h a normal car needs there.
-const steps = [[0, 30], [20, 35], [30, 85], [40, 175]]
+const steps = [[0, 25], [20, 30], [30, 45], [40, 80], [55, 105], [70, 140]]
 export function speedFor(cm) {
   for (let k = 1; k < steps.length; k++) {
     const [a, from] = steps[k - 1],
@@ -18,6 +18,17 @@ export function speedFor(cm) {
   return Infinity
 }
 
+// Where a car can touch a tree that falls or lies: the trunk every half metre, and around it
+// the thick boughs. x, y, z and how far it reaches there.
+function spineOf(r, h, wide) {
+  const at = [], thick = []
+  for (let y = 0.25; y < h * 0.92; y += 0.45) {
+    const k = y / h
+    at.push(0, y, 0)
+    thick.push(Math.max(r, k < 0.34 ? 0 : wide * 0.34 * min(1, (k - 0.3) * 5) * min(1, (1 - k) * 3)))
+  }
+  return { at, thick }
+}
 // Trees of about the same size share their rule, so there are never more than a few hundred.
 const rules = new Map()
 export function treeRule(kind, h) {
@@ -38,6 +49,7 @@ export function treeRule(kind, h) {
       size: [r, h * 0.94, r],
       more: [...ring(h * 0.45, wide * 0.42), ...ring(h * 0.78, wide * 0.3)],
       foot: [r, r],
+      spine: spineOf(r, h, wide),
       middle: 0.45,
       sound: 'tree',
       what: 'tree',

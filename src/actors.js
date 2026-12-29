@@ -70,7 +70,9 @@ import { winter } from './season.js'
 import { fairPeople, oval, skaterLine, skaters } from './winterPeople.js'
 import { iceLevel } from './winterPlan.js'
 import { chassis } from './dynamics.js'
+import { rideOf } from './rides.js'
 import * as T from 'three'
+import { unwear, wear } from './dents.js'
 import { paint, models, camera, mat, scene, mesh, std, V, PI, autos, damp, rnd, pick, phone, warmUp } from './engine.js'
 import { ground, levels } from './cascade.js'
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -852,6 +854,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     rigs.add(() => {
       if (coming || (group.visible && detail.parent === obj)) return false
       detail.removeFromParent()
+      unwear(detail)
       for (const m of privateMaterials) {
         m.dispose()
         for (const bulbs of [headlamps, brake]) {
@@ -885,7 +888,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
     shadow,
     axles,
     body: chassis(),
-    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : 1680,
+    ride: rideOf(service?.kind ?? name, service?.roof ?? roof),
+    mass: service ? service.mass : name === 'SUV' ? 2070 : name === 'hatchback' ? 1290 : name === 'electric GT' ? 2080 : 1680,
     wheels,
     pos: group.position,
     detail(distanceSquared, smooth = false, player = null) {
@@ -921,6 +925,8 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       // Detach hidden hierarchies so Three doesn't walk their matrices.
       obj.clear().add(next)
       if(marked)obj.add(marked)
+      // Repaired cars and damaged ones both catch up when they are drawn again.
+      this.dents ? wear(next, this.dents) : unwear(next)
       this.lights(lit, this.braking)
     },
     // Resolves once the close view is on the car, or at once while its model is still on
@@ -953,7 +959,7 @@ export function vehicle(i, x, z, angle, paintColor, cab = false, service = null)
       }
       for (let w of steer) w.rotation.y = turn * 0.39
       this.lights(true, stopping)
-      shadow.visible = this.body.clearance < 0.135 && this.body.hang < 0.065
+      shadow.visible = this.body.clearance < 0.135 && !this.body.tip && this.body.hang < 0.065
     },
   }
 }
@@ -1035,8 +1041,9 @@ export function traffic(crossers) {
       if (centre) streets.signals.time += dt
       for (const v of buses) v.rise()
       for (const entry of fleet) {
-        // Parked cars and the unseen insides of a bus do not drive.
-        if (entry.kerb || entry.part) continue
+        // Parked cars and the unseen insides of a bus do not drive,
+        // and the tow truck has a driver of its own, see narekChase.js.
+        if (entry.kerb || entry.part || entry.own) continue
         const { car, horiz, sign, speed, lane } = entry
         car.group.visible = dist(car.pos, p) < (entry.central ? horizon + 22 : 95)
         if (car.hit) {

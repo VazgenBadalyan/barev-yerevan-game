@@ -21,6 +21,7 @@ species.globe = {
 export const globe = plants.globe
 // A tree that is cut every spring is so dense that no light comes through: behind
 // the leaves lies a dark round heart. In winter it is gone and the twigs are bare.
+// places: { x, y, z, h, tree }, tree as it is in planted. A car that fells it takes the heart along.
 export function hearts(places) {
   const g = new T.IcosahedronGeometry(1, 2), { position: p, normal, uv } = g.attributes
   const tint = new Float32Array(p.count * 3), wide = 1.56
@@ -51,6 +52,7 @@ export function hearts(places) {
   all.receiveShadow = true
   all.name = 'Hearts of the clipped trees'
   scene.add(all)
+  for (const [from, { tree }] of places.entries()) if (tree) tree.heart = { batch: all, from, count: 1 }
 }
 
 const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) =>
