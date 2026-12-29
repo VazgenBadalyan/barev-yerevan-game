@@ -8,8 +8,10 @@ import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
-const avan=process.argv.includes('--avan')
+const ajapnyak=process.argv.includes('--ajapnyak')
+const avan=ajapnyak||process.argv.includes('--avan')
 const areas=[
+  ...(ajapnyak ? [[-30,-6,-13,6]] : []), // Ajapnyak
   [-21,-6,-10,2], // Davtashen
   [-10,2,-3,10],  // Nork-Marash
   [-8,avan?-6:-1,4,11], // Nor Nork and Avan
@@ -24,8 +26,13 @@ const hash=a=>createHash('sha256').update(a).digest('hex')
 export function decodeGroundWindow(snapshot){
   const bytes=gunzipSync(Buffer.from(snapshot.gzip,'base64'))
   if (hash(bytes)!==snapshot.digest) throw Error('Damaged elevation window')
-  if(bytes.length!==width*height*3) throw Error('Check the regional survey dimensions')
-  return {...grid,bytes}
+  // The map compiler also opens the saved survey in a separate process.
+  // Old snapshots predate the western extension and used the original grid.
+  const dims=snapshot.grid??grid
+  if(![dims.width,dims.height,dims.x0,dims.z0].every(Number.isSafeInteger)||
+     dims.width<=0||dims.height<=0||dims.step!==step||dims.pad!==pad||
+     dims.clip!==true||bytes.length!==dims.width*dims.height*3) throw Error('Check the regional survey dimensions')
+  return {...dims,bytes}
 }
 function crop(full){
   const block=width*height
@@ -49,7 +56,7 @@ function crop(full){
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const full=readGround(), bytes=crop(full)
-  const snapshot={source:full.elevation,tile:full.tile,osm:full.osm,digest:hash(bytes),gzip:gzipSync(bytes,{level:9}).toString('base64')}
+  const snapshot={grid,source:full.elevation,tile:full.tile,osm:full.osm,digest:hash(bytes),gzip:gzipSync(bytes,{level:9}).toString('base64')}
   decodeGroundWindow(snapshot)
   writeFileSync(file,JSON.stringify(snapshot)+'\n')
   console.log('Regional survey',hash(bytes),'from',full.elevation,full.tile)

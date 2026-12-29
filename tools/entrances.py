@@ -36,6 +36,17 @@ rings = [footprint(c) for _,_,c in data['blocks']]
 city = sh.STRtree([sh.Polygon(poly).buffer(0) for poly in rings])
 doors = defaultdict(list)
 kinds = ['yes','main','staircase','shop','service','secondary']
+# A newly included service lane cuts into the old frontage. Only these
+# surveyed entrances may follow a recut wall, always on the same building.
+recut = {11990074091:(819782687,1.0)} if extended else {}
+if 'Ajapnyak' in selected:
+    for oid, limit, ids in [
+        (82692870, .75, [11035455034,11035455035]),
+        (82692810, 1.1, [11035455110,11035455111,11035455112]),
+        (82692829, 1.6, [12136469290,12136469291,12136469292]),
+        (373720029, 3.3, [11056391171,11056418609]),
+    ]:
+        recut.update({node:(oid,limit) for node in ids})
 nodes = (osmium.FileProcessor(source/'armenia.osm.pbf')
          .with_filter(osmium.filter.EntityFilter(osmium.osm.NODE))
          .with_filter(osmium.filter.KeyFilter('entrance')))
@@ -44,13 +55,10 @@ for node in nodes:
     if kind not in kinds or not inside_window(node):
         continue
     x,z = (node.lon-44.515)*85160, (40.185-node.lat)*111040
-    # The two service passages through Campus A on Paruyr Sevak 51/2
-    # move its middle wall 90 cm. Only its own door moves with that wall.
-    campus = extended and node.id == 11990074091
-    tolerance = 1.0 if campus else .55
+    building,tolerance = recut.get(node.id,(None,.55))
     options = []
     for i in city.query(sh.Point(x,z),predicate='dwithin',distance=tolerance):
-        if campus and data['blocks'][i][0]!=819782687:
+        if building and data['blocks'][i][0]!=building:
             continue
         ring = rings[i]
         sign = data['profiles'][i][8]
@@ -61,9 +69,16 @@ for node in nodes:
             dx,dz = (c-a)/length,(d-b)/length
             along = dx*(x-a)+dz*(z-b)
             offset = dx*(z-b)-dz*(x-a)
+            if building:
+                # Keep the whole threshold on one wall, including doors
+                # on either side of the customer passage.
+                safe = min(length-.77,max(.77,along))
+                offset = hypot(offset,along-safe)
+                along = safe
             if abs(offset)>tolerance or min(along,length-along)<.76:
                 continue
-            exit_point = sh.Point(x-dz*sign*1.1,z+dx*sign*1.1)
+            u,v = (a+dx*along,b+dz*along) if building else (x,z)
+            exit_point = sh.Point(u-dz*sign*1.1,v+dx*sign*1.1)
             if len(city.query(exit_point,predicate='intersects')):
                 continue
             options.append((abs(offset), int(i), k, round(along*100)))

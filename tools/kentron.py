@@ -3,12 +3,13 @@
 # dependencies = ["osmium>=4", "shapely>=2.1", "networkx>=3"]
 # ///
 """Build a compact, redistributable ODbL street and footprint extract for the offline game.
-Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan}] [path/to/armenia.osm.pbf]
+Usage: uv run tools/kentron.py [--city-source | --district {Kanaker-Zeytun,Davtashen,Nork-Marash,Nor Nork,Avan,Ajapnyak}] [path/to/armenia.osm.pbf]
 --city-source builds all 12 source areas in work/kentron/city, without changing the pilot.
 --district writes a connected candidate in work/kentron/expansion. It leaves both maps intact.
 When rerunning the pilot, changes go to work/kentron/candidate for comparison with the frozen map.
 """
 from pathlib import Path
+from shapely.ops import substring
 from collections import Counter
 import argparse,json,osmium,shapely as sh,networkx as nx,re
 from city_source import check_source, prepare, extraction_window, green_kind
@@ -18,7 +19,7 @@ work.mkdir(parents=True,exist_ok=True)
 parser=argparse.ArgumentParser(description=__doc__)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--city-source', action='store_true')
-districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan')
+districts = ('Kanaker-Zeytun', 'Davtashen', 'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak')
 mode.add_argument('--district', choices=districts)
 parser.add_argument('source', type=Path, nargs='?', default=work/'armenia.osm.pbf')
 args=parser.parse_args()
@@ -212,6 +213,14 @@ def road_rules(tags,one):
     meta=[n,n if one else nf,forward,backward,left,right]
     return meta if any(meta) else None
 
+# The short drives to workshop doors on Kirk Kerkorian are mapped all
+# the way to the wall. Reserve the last car length as a paved apron.
+# A round road cap there would instead cut a recess through each door.
+# Keep the shared ends of the through passage open to cars.
+workshops = {513242994,373720029,376692934,373720027,1190782302}
+bays = sh.STRtree([sh.Polygon(c).boundary for oid,_,c in buildings
+                   if 'Ajapnyak' in selected and oid in workshops])
+connections = Counter(tuple(p) for t,c in roads if t.get('highway') in widths for p in c)
 for tags,line in roads:
     k=tags['highway']
     road=k.removesuffix('_link')
@@ -224,6 +233,20 @@ for tags,line in roads:
         for seg in lines(sh.LineString(line).intersection(world)):
             if seg.length>4:paths.append([6 if k=='pedestrian' else 2,flatten(points(seg.simplify(.7)))])
         continue
+    if 'Ajapnyak' in selected and tags.get('service')=='driveway' and not tags.get('tunnel'):
+        for end in (0,-1):
+            point=line[end]
+            if connections[tuple(point)]!=1 or not len(bays.query(sh.Point(point),predicate='dwithin',distance=.12)):
+                continue
+            drive=sh.LineString(line if end==0 else line[::-1])
+            stop=drive.length if drive.length<6 else 3.2
+            paths.append([4.6,flatten(points(substring(drive,0,stop)))])
+            if stop==drive.length:
+                line=[]
+                break
+            rest=list(substring(drive,stop,drive.length).coords)
+            line=rest if end==0 else rest[::-1]
+        if not line:continue
     one=tags.get('oneway') in ('yes','1','-1') or tags.get('junction')=='roundabout'
     if tags.get('oneway')=='-1':line=line[::-1]
     lane=tags.get('lanes','')
@@ -340,6 +363,20 @@ for oid,t,points0 in buildings:
     elif t.get('building') in {'garage','garages','kiosk','service'}:height=3.25
     else:height=neighbourhood(poly)
     # Clip footprints at through-passages to keep vehicles clear on flat terrain.
+    # The four-lane centreline of Arzoumanian 134135264 passes 1.24 m
+    # from this small shop. Its inferred width would erase the shop.
+    # Keep its full surveyed outline on the same side, just off the kerb,
+    # clear of the apartment behind it. Flag this offset for field review.
+    if 'Ajapnyak' in selected and oid==688376267:
+        poly=translate(poly,-.74,6.55)
+        if len(index.query(poly,predicate='intersects')):
+            raise ValueError('Recheck the frontage of 688376267')
+    # Shinararneri 801931148 has a second overlap with a single-storey
+    # retail unit. Keep all four corners clear of the inferred four lanes.
+    if 'Ajapnyak' in selected and oid==1254670608:
+        poly=translate(poly,-5.45,-.67)
+        if len(index.query(poly,predicate='intersects')):
+            raise ValueError('Recheck the frontage of 1254670608')
     near=index.query(poly,predicate='intersects')
     if len(near):poly=poly.difference(sh.union_all([clearance[j] for j in near]))
     # The garage beside service road 203935270 starts at 22.58 m².
