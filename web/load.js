@@ -175,8 +175,14 @@ function start(file) {
     steady(async () => {
       const reply = await fetch(map)
       if (!reply.ok) throw missing(map, reply.status)
+      // The packaged site can start inflating its index during script download.
+      // Read the complete stream within steady so a truncated transfer retries.
+      const index = map.endsWith('/index.bin')
+        ? new Response(reply.body.pipeThrough(new DecompressionStream('gzip')))
+        : reply
+      const body = await index.blob()
       resumed()
-      return new Response(await reply.blob())
+      return new Response(body)
     }),
   )
   let game,

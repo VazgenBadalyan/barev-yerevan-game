@@ -9,6 +9,7 @@ import { nearCentre } from './region.js'
 import { inCentre, onStreetMap } from './sites.js'
 import { tileDetails, joinSquares, squareAt, squareCoverage, squareFiles, wallColumns, nearBounds } from './citySquares.js'
 import { mapData } from './mapData.js'
+import { unpackRoads } from './roadPacket.js'
 import { routeGraph } from './routeGraph.js'
 import { size, networkSteps, streets, useStreets } from './streets.js'
 import { reclaim } from './breaking.js'
@@ -220,10 +221,10 @@ export async function startCity(phone=false) {
     if (!index.squares[squareAt(spawn.x,spawn.z,index.side)]) spawn=overlook
     return nextRegion(index,spawn,still)
   })
-  const readGlobal = name => packedMap(name,controller.signal,undefined,undefined,
-    plain=>JSON.parse(decode.decode(plain)))
+  const readGlobal = (name,parse) => packedMap(name,controller.signal,undefined,undefined,parse)
   const [index,plan,graph,cues,extra,files,land]=await Promise.all([
-    manifest,request,readGlobal('routes').then(routeGraph),readGlobal('shared'),
+    manifest,request,readGlobal('links',unpackRoads).then(routeGraph),
+    readGlobal('shared',plain=>JSON.parse(decode.decode(plain))),
     request.then(plan=>plan.centre?mapData('city/centre'):null),
     request.then(plan=>readPages(plan.files,controller.signal)),
     packedMap('land',controller.signal).then(raw=>new Uint8Array(raw)),

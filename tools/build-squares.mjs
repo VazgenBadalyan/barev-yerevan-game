@@ -1,3 +1,4 @@
+import { roadPacket } from './road-packet.mjs'
 import { gzipSync } from 'node:zlib'
 import {readGroundWindow} from './read-ground.mjs'
 import { buildGround } from './build-ground.mjs'
@@ -39,10 +40,9 @@ cues.views=await buildVistas(temp)
 const atlas = JSON.parse(readFileSync('public/map/districts.json'))
 const regions = atlas.districts.map(([,name,,,,rings])=>[name,rings])
 save('shared',{...cues,regions,transit:transitSegments(net),parks:net.gardens.map(({ring,...park})=>park)})
-// Keep the exact JSON, including the extra precision of corrected road
-// junctions. Browsers and offline bundles can reuse the street inflater.
-for(const [name,file] of [['routes','public/map/routes.json'],['shared',resolve(temp,'shared.json')]])
-  writeFileSync(resolve(temp,name+'.bin'),gzipSync(readFileSync(file),{level:9}))
+// A distinct filename keeps cached JSON graphs out of the binary decoder.
+writeFileSync(resolve(temp,'links.bin'),roadPacket(JSON.parse(readFileSync('public/map/routes.json'))))
+writeFileSync(resolve(temp,'shared.bin'),gzipSync(readFileSync(resolve(temp,'shared.json')),{level:9}))
 writeCity(temp,city)
 // A previous build can have a different grid size. Never leave stale pages
 // behind in a release or overwrite a directory that isn't generated here.

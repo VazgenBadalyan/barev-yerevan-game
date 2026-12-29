@@ -1,6 +1,7 @@
 // Package the production Vite output for a static server, including subdirectories.
 // The desktop package keeps original normal maps, masks and interface assets.
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync, statSync, rmSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -68,7 +69,7 @@ let saved = 0
 for (const [folder, accepts] of Object.entries({
   nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, sounds:/\.mp3$/, music:/\.mp3$/, voice:/\.mp3$/, map:/^(kentron|roofs|aragats|districts|routes)\.json$/,
   'map/search':/^(index|[0-9a-f]+)\.json$/,
-  'map/city':/^(?:(index|river|centre|shared)\.json|(?:-?\d+_-?\d+(-edge|-d[0-9]+)?(-roofs)?|view-?\d+_-?\d+|land|routes|shared)\.bin|ground(?:-small)?(?:-[0-9]+)?\.webp)$/,
+  'map/city':/^(?:(index|river|centre|shared)\.json|(?:-?\d+_-?\d+(-edge|-d[0-9]+)?(-roofs)?|view-?\d+_-?\d+|land|links|shared)\.bin|ground(?:-small)?(?:-[0-9]+)?\.webp)$/,
   cards:/\.json$/, notes:/\.json$/, photos:/\.jpg$/, basis:/^basis_transcoder\.(wasm|js)$/, models:/^(?!woman-|man-|older-man-).*\.glb$/,
   textures:/\.(png|jpg|webp)$/
 })) {
@@ -202,7 +203,8 @@ const loader = buildSync({
   // The page counts from its first second, long before the game is here.
   define: { 'import.meta.env': JSON.stringify({ COUNTING: counts, WISHES: process.env.YEREVAN_WISHES || '' }) },
 }).outputFiles[0].text
-const bootstrap = `<script data-game="${entry[1]}" data-city="./map/city/index.json">
+put('map/city/index.bin', gzipSync(readFileSync('dist/map/city/index.json'), {level:9}))
+const bootstrap = `<script data-game="${entry[1]}" data-city="./map/city/index.bin">
 window.webTextures=${JSON.stringify(textures)};
 window.phoneTextures=${JSON.stringify(phone)};
 window.sharperPictures=${JSON.stringify(sharper)};

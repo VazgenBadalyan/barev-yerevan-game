@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { buildSync } from 'esbuild'
 import test from 'node:test'
@@ -311,7 +312,7 @@ const pack = (COUNTING) => buildSync({
 const script = pack(null)
 const counted = pack({ key: 'phc_test', host: 'https://eu.i.posthog.com' })
 const destination = 'https://example.com/play?start=pavel'
-function loader({ phone = false, ipad = false, gl = true, data = new Map(), share, preload = false, counts = false, answer, from = '', again = false, random = crypto, hidden = false } = {}) {
+function loader({ city, phone = false, ipad = false, gl = true, data = new Map(), share, preload = false, counts = false, answer, from = '', again = false, random = crypto, hidden = false } = {}) {
   if (ipad) phone = true
   const sent = [], page = { reloads: 0, clock: 0, waits: [] }
   const win = Object.assign(new EventTarget(), { phoneTextures: { 'models/aram.glb': './models/phone/aram.glb' }, webTextures: {} })
@@ -324,7 +325,7 @@ function loader({ phone = false, ipad = false, gl = true, data = new Map(), shar
   const document = Object.assign(new EventTarget(), {
     hidden, referrer: from,
     getElementById: id => elements[id],
-    currentScript: { dataset: { game: './assets/test.js' } },
+    currentScript: { dataset: { game: './assets/test.js', city } },
     createElement: tag => ({ tagName: tag.toUpperCase(), relList: { supports: () => preload } }),
     head: { append: s => scripts.push(s) },
   })
@@ -342,7 +343,7 @@ function loader({ phone = false, ipad = false, gl = true, data = new Map(), shar
     setInterval: (tick) => ((page.tick = tick), 1), clearInterval() {}, clearTimeout() {}, setTimeout: (go, ms) => { page.waits.push(ms); queueMicrotask(go) },
     screen: ipad ? { width: 820, height: 1180 } : { width: phone ? 375 : 1440, height: phone ? 667 : 900 },
     matchMedia: () => ({ matches: phone }),
-    Response,
+    Response, DecompressionStream,
     async fetch(url, options) {
       if (url.includes('posthog') && page.offline) throw TypeError('Load failed')
       if (url.includes('posthog')) return sent.push(...JSON.parse(options.body).batch)
@@ -775,4 +776,14 @@ test('A phone that gives up before the city is open tells its half of a trial', 
   const other = loader({ counts: true })
   other.win.dispatchEvent(new Event('pagehide'))
   assert.ok(!('half' in other.sent.at(-1).properties))
+})
+
+test('the early map index inflates on phone and desktop with one request', async () => {
+  const city = './map/city/index.bin'
+  const data = '{"street":"Աբովյան"}'
+  for (const phone of [true, false]) {
+    const {win, asked} = loader({phone, city, answer: () => new Response(gzipSync(data))})
+    assert.equal(await (await win.cityMap).text(), data)
+    assert.deepEqual(asked, [city])
+  }
 })
