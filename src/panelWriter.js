@@ -100,9 +100,9 @@ export class PanelWriter {
 // to half a degree and takes a third of the space.
 // All in one walk over the corners: the positions in the precision of the renderer,
 // the normals, and a ball around the box around everything (middle and radius).
-export function seal(pos, count) {
-  const position = new Float32Array(count * 3),
-    normal = new Int8Array(count * 4)
+export function seal(pos, count, take) {
+  const position = take ? take(Float32Array, count * 3) : new Float32Array(count * 3),
+    normal = take ? take(Int8Array, count * 4) : new Int8Array(count * 4)
   let l = Infinity,
     r = -Infinity,
     lo = Infinity,

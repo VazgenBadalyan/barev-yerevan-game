@@ -1,4 +1,5 @@
-import { acquireWriter, linear, releaseWriter, seal } from './panelWriter.js'
+import { acquireWriter, linear, releaseWriter } from './panelWriter.js'
+import { panelAttributes, panelBuffers } from './panelBuffers.js'
 import { panelIndex } from './panelIndex.js'
 import { weldPanels } from './weld.js'
 import { detail, sortOut } from './frontCells.js'
@@ -21,6 +22,7 @@ const clampTint = 0xebe0d5
 export { masonry }
 const corners = [0, 1, 2, 3]
 const col = new T.Color()
+const walls = panelBuffers()
 function letGo() {
   this.array = null
 }
@@ -54,20 +56,16 @@ export class Stone {
     const geo = new T.BufferGeometry()
     const b = this.writer
     const count = this.vertexCount
-    const sealed = this.indexed && b && seal(b.pos, count)
+    const sealed = this.indexed && b && panelAttributes(geo, b, phone, again ? walls : null)
     const welded = !this.indexed && b && weldPanels(b)
     if (welded) {
       for (const [key, n] of [['position', 3], ['uv', 2], ['patchID', 1], ['color', 3]]) geo.setAttribute(key, new T.BufferAttribute(welded[key], n))
       geo.setAttribute('normal', new T.BufferAttribute(welded.normal, 4, true))
       geo.setIndex(new T.BufferAttribute(welded.index, 1))
-    } else
-      for (const [key, data, n] of [
-        ['position', b?.pos, 3],
-        ['uv', b?.tex, 2],
-        ['patchID', b?.ids, 1],
-        ['color', b?.colors, 3],
-      ])
-        geo.setAttribute(key, !sealed ? new T.Float32BufferAttribute([], n) : new T.BufferAttribute(n === 3 && data === b.pos ? sealed.position : data.slice(0, n * count), n))
+    } else if (!sealed) {
+      for (const [key, n] of [['position', 3], ['uv', 2], ['patchID', 1], ['color', 3]])
+        geo.setAttribute(key, new T.Float32BufferAttribute([], n))
+    }
     let cells = []
     if (sealed) {
       let index
@@ -77,13 +75,12 @@ export class Stone {
         this.coarseCount = b.coarseCount
       }
       geo.setIndex(new T.BufferAttribute(index, 1))
-      geo.setAttribute('normal', new T.BufferAttribute(sealed.normal, 4, true))
       const [x, y, z, r] = sealed.ball
       geo.boundingSphere = new T.Sphere(new T.Vector3(x, y, z), r)
       if (again && count) {
         const [low, high] = sealed.box
         geo.boundingBox = new T.Box3(new T.Vector3(...low), new T.Vector3(...high))
-        for (const data of [...Object.values(geo.attributes), geo.index]) data.onUpload(letGo)
+        if (!phone) for (const data of [...Object.values(geo.attributes), geo.index]) data.onUpload(letGo)
       }
     } else {
       if (!welded) geo.computeVertexNormals()
@@ -94,7 +91,11 @@ export class Stone {
       this.writer = null
     }
     // The page of a phone opens anew when the card loses them, so nobody needs them twice.
-    if (phone) handOver(smallNumbers(geo))
+    if (phone) handOver(sealed ? geo : smallNumbers(geo))
+    if (again && sealed && count) {
+      const { position, normal, uv } = geo.attributes
+      for (const attribute of [position, normal, uv]) walls.reuse(attribute)
+    }
     const part = mesh(geo, this.map, 0, 0, 0, true)
     part.name = name
     if (cells.length) {
