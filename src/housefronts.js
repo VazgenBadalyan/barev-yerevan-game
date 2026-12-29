@@ -1,3 +1,4 @@
+import { localPlates } from './localPlates.js'
 import { buildingParts, plateLabels, regionalIndex } from './cityRecords.js'
 import { buildingEight, annex, serviceWing } from './ysuFront.js'
 import { school, schoolRoof, medicalEntry, facultySign, tower, headHouse } from './campusFronts.js'
@@ -304,8 +305,7 @@ export function character(b) {
   return style
 }
 
-// One shared atlas combines street plates and recurring numbers. All text
-// comes from the same address records used by the navigator.
+// The address records are shared. Individual blocks paint only what they display.
 function shopBays(net) {
   const retailers = new Map()
   for (const line of net.data.shops.concat(streetExtras)) {
@@ -326,10 +326,9 @@ let shared
 function materials() {
   if (shared) return shared
   // Texture coordinates remain stable when another square arrives.
-  const [rows, numbers] = (streets.cues?.labels ?? plateLabels(streets.blocks))
-    .map(list => new Map(list.map((value, i) => [value, i])))
-  const width = 2048,
-    header = Math.ceil(rows.size / 8) * 32
+  const labels = streets.cues?.labels ?? plateLabels(streets.blocks)
+  const [rows, numbers] = labels.map(list => new Map(list.map((value, i) => [value, i])))
+  const header = Math.ceil(rows.size / 8) * 32
   const signStart = header + Math.ceil(numbers.size / 32) * 46
   const titles = [
     ...fascia,
@@ -345,8 +344,7 @@ function materials() {
     ...southwestSigns,
     ...komitasSigns,
   ]
-  const height = signStart + Math.ceil(titles.length / 4) * 86
-  const atlas = paint(width, height, (c) => {
+  const sheet = ({ width, height, cells }) => paint(width, height, (c) => {
     c.fillStyle = '#123a59'
     c.fillRect(0, 0, width, height)
     c.textAlign = 'center'
@@ -355,22 +353,17 @@ function materials() {
     c.strokeStyle = '#f5e3b7'
     c.lineWidth = 1.4
     c.font = '700 19px "Noto Sans Armenian", sans-serif'
-    for (const [title, i] of rows) {
-      const x = (i % 8) * 256,
-        y = 32 * Math.floor(i / 8)
+    for (const { kind, index, left: x, top: y } of cells) if (kind === 'street') {
       c.strokeRect(x + 3, y + 3, 250, 26)
-      c.fillText(title, x + 128, y + 16, 241)
+      c.fillText(labels[0][index], x + 128, y + 16, 241)
     }
     c.font = 'bold 33px "Noto Sans Armenian", sans-serif'
-    for (const [num, i] of numbers) {
-      const x = (i % 32) * 64,
-        y = header + 46 * Math.floor(i / 32)
+    for (const { kind, index, left: x, top: y } of cells) if (kind === 'number') {
       c.strokeRect(x + 2, y + 2, 60, 42)
-      c.fillText(num, x + 32, y + 24, 55)
+      c.fillText(labels[1][index], x + 32, y + 24, 55)
     }
-    for (const [i, [title, bg, fg]] of titles.entries()) {
-      const x = (i % 4) * 512,
-        y = signStart + Math.floor(i / 4) * 86
+    for (const { kind, index: i, left: x, top: y } of cells) if (kind === 'shop') {
+      const [title, bg, fg] = titles[i]
       c.fillStyle = bg
       c.fillRect(x, y, 512, 86)
       if (i - fascia.length === yardLabels.ringo || i - fascia.length === yardLabels.ringoMenu) {
@@ -450,19 +443,26 @@ function materials() {
     stone: masonry(1),
     signStart,
     komitasStart: titles.length - komitasSigns.length,
-    signs: std(0xffffff, { map: atlas, side: T.DoubleSide }),
+    sheet,
     rows,
     numbers,
     header,
-    width,
-    height,
     retailers,
   }
   return shared
 }
 
+function blockSigns(geometry, map) {
+  const signs = std(0xffffff, { map, side: T.DoubleSide })
+  geometry.addEventListener('dispose', () => {
+    map?.dispose()
+    signs.dispose()
+  })
+  return signs
+}
+
 export function homes(group, trim) {
-  const { stone, signStart, komitasStart, signs, rows, numbers, header, width, height, retailers } =
+  const { stone, signStart, komitasStart, sheet, rows, numbers, header, retailers } =
     materials()
   const b = new Stone(stone, true, 0, local, true),
     pos = [],
@@ -473,7 +473,7 @@ export function homes(group, trim) {
         top = j >= 2
       const [X, Z] = f.point(x + (right ? 0.5 : -0.5) * w, depth)
       pos.push(X, y + (top ? 0.5 : -0.5) * h, Z)
-      uv.push((u + (right ? dx - 1 : 1)) / width, 1 - (v + (top ? 1 : dy - 1)) / height)
+      uv.push(u + (right ? dx - 1 : 1), v + (top ? 1 : dy - 1))
     }
   }
   // The enamel plates of the address: [column, row] in the atlas is the number, a
@@ -1557,6 +1557,8 @@ export function homes(group, trim) {
     if (!pos.length) return
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    const map = sheet(localPlates(uv, header, signStart))
+    const signs = blockSigns(geo, map)
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.computeVertexNormals()
     group.add(new T.Mesh(geo, signs))
