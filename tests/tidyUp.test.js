@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { tidying, tidyUp } from '../src/tidyUp.js'
+import { firstSeconds, tidyFirst, tidying, tidyUp } from '../src/tidyUp.js'
 
 // A browser that clears up after it was asked so many times.
 function browser(patience) {
@@ -60,9 +60,17 @@ test('other browsers clear up by themselves and do not wait', async () => {
   clearInterval(count)
   assert.equal(turns, 0)
 })
-test('nobody asks Safari to clear up during the game: iPhones gave up more often with it', () => {
+test('nobody asks Safari to clear up during the whole game, only in the first seconds', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   // Twice while the city is built: between its parts, and before the first picture.
   assert.equal(main.match(/tidyUp\(\)/g).length, 2)
   assert.doesNotMatch(readFileSync(new URL('../src/tidyUp.js', import.meta.url), 'utf8'), /setInterval/)
+})
+test('Safari is asked a few times in the first seconds, and never again', () => {
+  const at = [], ask = () => {}
+  tidyFirst(ask, (go, ms) => (assert.equal(go, ask), at.push(ms)), true)
+  assert.deepEqual(at, firstSeconds)
+  assert.ok(at.length < 10 && Math.max(...at) < 10000)
+  tidyFirst(ask, () => assert.fail('only Safari is asked'), false)
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /if \(phone\) tidyFirst\(\)/)
 })

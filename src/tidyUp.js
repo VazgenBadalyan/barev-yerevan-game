@@ -55,5 +55,12 @@ function askSafari() {
 // Only Safari, and every browser on an iPhone is Safari inside. Others clear up in time.
 export const safari = typeof GestureEvent !== 'undefined'
 export const tidyUp = safari ? tidying() : async () => {}
-// Only while the city opens. Asking every few seconds during the game was tried on real
-// iPhones, half with and half without: 11 of 22 phones gave up with it, 3 of 21 without.
+// Asking every few seconds during the whole game was tried on real iPhones: 11 of 22
+// phones gave up with it and 3 of 21 without. That may have been luck, but nothing showed
+// that it helps, so it is only asked for while the city opens and in the first seconds.
+// Then people, cars and graphics programs are still being made. Safari waits until the
+// page holds twice as much before it clears up: 2.2 GB on a Mac, 1.5 GB when it is asked.
+export const firstSeconds = [700, 1500, 2300, 3100, 4500, 6500, 9000]
+export function tidyFirst(ask = askSafari, later = setTimeout, wanted = safari) {
+  if (wanted) for (const ms of firstSeconds) later(ask, ms)
+}
