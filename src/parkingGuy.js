@@ -4,6 +4,7 @@ import { arriving, behind, curb, deep, drive, drivers, grade, lot, middle, sizeO
 import { alignToRoad, elevation } from './elevation.js'
 import { camera, label, mesh, paint, scene, std } from './engine.js'
 import { chime, impact, sensor, whistle, carHorn, readyHorn } from './sound.js'
+import { followLine } from './followLine.js'
 
 // The game around parkingGuyPlan.js: the cars, the guy's arms, the camera and the
 // buttons. The cars are made when somebody comes near, and only once.
@@ -204,6 +205,7 @@ export function parkingGuy({ vehicle, player, money, began, score, makeRoom }) {
     q('.end h2').textContent = title
     q('.end .stars').textContent = '★'.repeat(rank) + '☆'.repeat(3 - rank)
     q('.end .sum').textContent = `${all} of ${spaces} parked  ·  ${scratches} ${scratches === 1 ? 'scratch' : 'scratches'}  ·  + ֏${earned.toLocaleString('en-US')}` + (record && earned ? '  ·  New best!' : `  ·  Best ֏${best.toLocaleString('en-US')}`)
+    if (rank) q('.end').append(followLine('mission'))
     q('[data-do=again]').onclick = start
     q('[data-do=leave]').onclick = stop
     chime(true)

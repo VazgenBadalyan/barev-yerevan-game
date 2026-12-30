@@ -10,6 +10,7 @@ import { canComment, commentThread, soon } from './commentThread.js'
 import { heartButton, liked } from './hearts.js'
 import { answers } from './answers.js'
 import { tellMe } from './tellMe.js'
+import { followLine } from './followLine.js'
 import { draftShelf, fresh as unsent } from './commentShelf.js'
 import { signed } from './signIn.js'
 import { badgeHtml, face, identity, keepKeys, myFace, showBadge, showWays, signInHtml } from './signHere.js'
@@ -411,7 +412,11 @@ export function cityTalk({ hud, camera, markers, book, blocker, here, halt, toas
       <p></p><p class="state" role="status"></p><section class="thread"></section><section class="tell"></section>
       <footer><button data-share class="primary">Share</button>${tool('save', 'Save picture')}${tool('remove', 'Delete message')}</footer>`,
     )
-    if (just) bubble.pop(0.72)
+    // Only now, not each time you come back to it.
+    if (just) {
+      find('footer').after(followLine('message'))
+      bubble.pop(0.72)
+    }
     find('header b').textContent = card.name || 'You'
     find('p').textContent = tie(card.wish)
     asWritten(card)
