@@ -4,12 +4,12 @@ import * as T from 'three'
 import { label as sign, scene, std, V } from '../engine.js'
 import { ground } from '../terrain.js'
 import { streets } from '../streets.js'
-import { actionSound, carHorn, chime, impact, readyHorn, ringing, spoken, whistle } from '../sound.js'
+import { actionSound, chime, impact, ringing, spoken, whistle } from '../sound.js'
 import { file, parts, scoldNames } from './suitVoices.js'
 import { barber, courtyard, placeOf } from './places.js'
 import { cast, clock, groom, model, person, poses, set, snowy, soft } from './stage.js'
 import { guide } from './drives.js'
-import { balcony, blocks, cover, covers, flying, inside, line, onLine, rail, roof, solidAt, start, suits, taken, theft, topAt } from './suitPlan.js'
+import { balcony, blocks, flying, line, onLine, rail, roof, solidAt, start, suits, taken, theft, topAt } from './suitPlan.js'
 
 const { world, local } = placeOf(courtyard)
 const { sin, cos, min, max, hypot, atan2, abs, PI } = Math
@@ -154,11 +154,6 @@ function yard(cold) {
       }
       snow(b)
     }
-    // The racks for the sheets.
-    for (const c of covers) {
-      for (const k of [-1, 1]) at(new T.CylinderGeometry(0.03, 0.038, cover.high + 0.1, 12), iron, c.u - c.dv * k * (cover.wide / 2 + 0.06), roof + cover.high / 2, c.v + c.du * k * (cover.wide / 2 + 0.06))
-      at(new T.CylinderGeometry(0.014, 0.014, cover.wide + 0.14, 8), iron, c.u, roof + cover.high + 0.02, c.v, 0, atan2(c.du, -c.dv), PI / 2)
-    }
     // The pole at the far end, with its wheel.
     at(new T.CylinderGeometry(0.06, 0.08, line.y + 0.35, 10), iron, line.to.u, (line.y + 0.35) / 2, line.to.v)
     at(new T.TorusGeometry(0.12, 0.03, 6, 16), 0x3a4045, line.to.u, line.y, line.to.v, PI / 2)
@@ -270,46 +265,43 @@ const projectile = (kind) => model((put) => {
   if (kind === 'slipper') (put(box(0.15, 0.04, 0.36), 0xc2456a), put(new T.TorusGeometry(0.075, 0.028, 6, 10, PI), 0x8f2347, 0, 0.03, 0.07))
   else (put(new T.CylinderGeometry(0.27, 0.22, 0.08, 20), 0x1d2022), put(new T.CylinderGeometry(0.235, 0.2, 0.082, 20), 0x3a3f43, 0, 0.004), put(box(0.05, 0.03, 0.42), 0x5b3a28, 0, 0.02, 0.45))
 })
-// Where it is safe: a green place on the roof behind a sheet.
-function haven() {
-  const o = document.createElement('canvas'), g = o.getContext('2d')
-  o.width = 256
-  o.height = 200
-  g.fillStyle = '#35d07f55'
-  g.strokeStyle = '#2fe08a'
-  g.lineWidth = 10
-  g.setLineDash([26, 15])
-  g.beginPath()
-  g.roundRect(10, 10, 236, 180, 34)
-  g.fill()
-  g.stroke()
-  const t = new T.CanvasTexture(o)
-  t.colorSpace = T.SRGBColorSpace
-  return new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
-}
-// The sign over her balcony: an eye, a shut eye, or a warning.
-function badge(kind) {
+// The sign over her balcony. Red with a slipper: she throws. Green with a rope: her hands are full.
+function badge(busy) {
   const o = document.createElement('canvas'), g = o.getContext('2d')
   o.width = o.height = 128
-  g.fillStyle = { open: '#e0281e', shut: '#23a566', soon: '#f0a81c' }[kind]
+  g.fillStyle = busy ? '#23a566' : '#e0281e'
   g.beginPath()
   g.arc(64, 64, 58, 0, 7)
   g.fill()
   g.strokeStyle = g.fillStyle = '#fff'
-  g.lineWidth = 8
-  g.lineCap = 'round'
-  if (kind === 'soon') {
-    g.font = '900 84px sans-serif'
-    g.textAlign = 'center'
-    g.fillText('!', 64, 94)
-  } else {
+  g.lineCap = g.lineJoin = 'round'
+  if (busy) {
+    // The rope with a shirt on it.
+    g.lineWidth = 7
     g.beginPath()
-    g.moveTo(24, 64)
-    g.quadraticCurveTo(64, kind === 'open' ? 22 : 98, 104, 64)
-    if (kind === 'open') g.quadraticCurveTo(64, 106, 24, 64)
+    g.moveTo(18, 40)
+    g.quadraticCurveTo(64, 52, 110, 40)
     g.stroke()
-    if (kind === 'open') (g.beginPath(), g.arc(64, 64, 14, 0, 7), g.fill())
-    else for (const [x, y, a, b] of [[38, 78, 30, 92], [64, 84, 64, 100], [90, 78, 98, 92]]) (g.beginPath(), g.moveTo(x, y), g.lineTo(a, b), g.stroke())
+    g.beginPath()
+    for (const [i, [x, y]] of [[50, 46], [30, 60], [39, 74], [48, 68], [48, 98], [80, 98], [80, 68], [89, 74], [98, 60], [78, 46], [64, 55]].entries()) i ? g.lineTo(x, y) : g.moveTo(x, y)
+    g.closePath()
+    g.fill()
+  } else {
+    g.translate(64, 64)
+    g.rotate(0.6)
+    g.beginPath()
+    g.moveTo(-15, -30)
+    g.bezierCurveTo(-24, -54, 24, -54, 17, -26)
+    g.bezierCurveTo(8, -2, 14, 14, 14, 30)
+    g.bezierCurveTo(14, 48, -14, 48, -14, 30)
+    g.bezierCurveTo(-14, 10, -10, -10, -15, -30)
+    g.fill()
+    g.strokeStyle = '#e0281e'
+    g.lineWidth = 9
+    g.beginPath()
+    g.moveTo(-20, -8)
+    g.quadraticCurveTo(0, -30, 18, -10)
+    g.stroke()
   }
   const t = new T.CanvasTexture(o)
   t.colorSpace = T.SRGBColorSpace
@@ -322,8 +314,8 @@ function badge(kind) {
 
 export function suit(ctx) {
   const { ui, game } = ctx, p = game.player.pos
-  let run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 9
-  let stage = '', said = 0, warned = 0, car = null, home = null, reached = false, left = null, exit = false, score = 0
+  let hinted = false, run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 9
+  let stage = '', said = 0, warned = 0, car = null, home = null, reached = false, left = null, exit = false, score = 0, stuck = 0, rest = { x: 0, z: 0 }
   const voices = spoken(file, parts), at = V(), floor = ground(courtyard.x, courtyard.z)
   // The way in from the street, and the frame of the barber's: z towards the street.
   const kerb = streets.nearest(courtyard.x, courtyard.z, true), road = streets.nearest(barber.x, barber.z, true)
@@ -354,25 +346,7 @@ export function suit(ctx) {
       for (const y of [line.y + 0.1, line.y - 0.1]) put(new T.CylinderGeometry(0.012, 0.012, line.long, 5), 0xf4efe0, mid.u, y, -mid.v, 0, slope, PI / 2)
     })
     place.add(rope)
-    const sheets = covers.map((c) => {
-      const o = linen(cover.wide, cover.high - 0.12, c.look)
-      o.material.transparent = true
-      o.position.set(c.u, roof + cover.high, -c.v)
-      o.rotation.y = atan2(c.du, -c.dv)
-      place.add(o)
-      return o
-    })
-    const green = haven(), havens = covers.map((c) => {
-      const deep = cover.far - cover.near, o = new T.Mesh(new T.PlaneGeometry(cover.wide, deep).rotateX(-PI / 2), green), k = cover.near + deep / 2
-      o.position.set(c.u + c.du * k, roof + (snowy() ? 0.07 : 0.02), -(c.v + c.dv * k))
-      o.rotation.y = atan2(c.du, -c.dv)
-      place.add(o)
-      return o
-    })
-    const signs = Object.fromEntries(['open', 'shut', 'soon'].map((k) => { const o = badge(k); scene.add(o); return [k, o] }))
-    const glance = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(PI / 2).translate(0, 0, 0.5), new T.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, depthWrite: false, toneMapped: false }))
-    glance.visible = false
-    scene.add(glance)
+    const signs = [false, true].map((k) => { const o = badge(k); scene.add(o); return o })
     const hung = Object.fromEntries(Object.entries(suits).map(([k, s]) => [k, garment(s.color)]))
     const wash = [[4.4, 1, 1.1, 3], [6.4, 0.6, 0.7, 5], [8.2, 0.9, 1.15, 4], [11.8, 0.8, 1, 2], [15.3, 0.75, 0.9, 1], [18.6, 0.95, 1.2, 0]].map(([s, w, h, c]) => ({ s, o: linen(w, h, c) }))
     for (const o of [...Object.values(hung), ...wash.map((q) => q.o)]) {
@@ -386,7 +360,7 @@ export function suit(ctx) {
       scene.add(o)
       return o
     }
-    const flights = Object.fromEntries(['slipper', 'pan'].map((k) => [k, [0, 1, 2].map(() => { const o = projectile(k); o.visible = false; scene.add(o); return o })]))
+    const flights = Object.fromEntries(['slipper', 'pan'].map((k) => [k, [0, 1, 2, 3, 4].map(() => { const o = projectile(k); o.visible = false; scene.add(o); return o })]))
     // The chair stands where Narek sits.
     const inside = salon(), pole = stripes(), foam = model((put) => {
       put(new T.SphereGeometry(0.095, 12, 8), 0xffffff, 0, -0.03, 0.075, 0, 0, 0)
@@ -402,7 +376,7 @@ export function suit(ctx) {
     inside.rotation.y = pole.rotation.y = turned
     inside.castShadow = false
     scene.add(inside, pole)
-    made = { place, sheets, havens, green, signs, glance, grooms: {}, hung, wash, slope, rings: [ring(0xff4a2f), ring(0xff4a2f), ring(0xff4a2f)], wide: ring(0xff1f1f), flights, salon: inside, pole, foam, cape, narek: person({ ...cast.narek, indoors: true }), tatik: person(cast.tatik), man: person({ ...cast.valod, indoors: true }) }
+    made = { place, signs, grooms: {}, hung, wash, slope, rings: [ring(0xff4a2f), ring(0xff4a2f), ring(0xff4a2f)], wide: ring(0xff1f1f), flights, salon: inside, pole, foam, cape, narek: person({ ...cast.narek, indoors: true }), tatik: person(cast.tatik), man: person({ ...cast.valod, indoors: true }) }
     made.narek.body.bones.Head.add(foam)
     made.narek.body.bones.Chest.add(cape)
     made.man.pose((b) => {
@@ -412,7 +386,7 @@ export function suit(ctx) {
     })
     made.tatik.pose((b) => {
       const k = max(0, 1 - pant * 2.4), raise = run?.wind ? 1 : 0
-      if (run?.mode === 'look' && run.pull > 0) {
+      if (run?.pull > 0) {
         // Hand over hand.
         for (const [s, o] of [['L', 0], ['R', PI]]) (set(b['UpperArm_' + s], -1.5 + 0.35 * sin(t * 8 + o), 0, s === 'L' ? 0.25 : -0.25), set(b['LowerArm_' + s], -0.5 - 0.4 * sin(t * 8 + o), 0, 0))
         return
@@ -442,13 +416,13 @@ export function suit(ctx) {
 intro: { title: 'The suit' },
     get pause() {
       return stage === 'yard' || stage === 'walk'
-        ? 'Get up on the garages by the crates. While she looks, stand on the green behind a sheet: only there she cannot see you. Move while she is inside. Take the black suit off the line before she has pulled it in, then run to the car. Red ring: a slipper, jump aside. Big red ring: the pan.'
+        ? 'Get up on the garages by the crates. She sees you at once, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.'
         : stage === 'return' || stage === 'home' ? 'Drive back to the barber’s on Mashtots, park, and give Narek the suit.' : 'Get in the car and follow the gold route to Vartan’s yard. Park where you like: you will need the car in a hurry.'
     },
     get holds() { return stage === 'talk' || stage === 'after' },
     get indoors() { return own.holds || stage === 'back' },
     get drives() { return stage === 'drive' || stage === 'return' },
-    get action() { return own.drives ? 'Honk!' : '' },
+    get action() { return own.drives ? 'Get out' : '' },
     get prompt() { return prompt },
     get state() { return { ...run, me, stage } },
     // Says true when it goes on in the yard, without the talk and the drive.
@@ -491,7 +465,7 @@ intro: { title: 'The suit' },
       ui.root.classList.remove('spotted', 'dark', 'safe', 'spot')
       made.place.visible = made.salon.visible = made.pole.visible = false
       for (const k of ['narek', 'tatik', 'man']) made[k].hide()
-      for (const o of [...made.rings, made.wide, made.glance, ...Object.values(made.signs), ...Object.values(made.flights).flat()]) o.visible = false
+      for (const o of [...made.rings, made.wide, ...made.signs, ...Object.values(made.flights).flat()]) o.visible = false
       for (const o of Object.values(made.grooms)) o.hide()
       if (own.drives) getOut()
       if (home) (car.pos.copy(home.pos), car.group.rotation.copy(home.rot))
@@ -510,15 +484,15 @@ intro: { title: 'The suit' },
     },
     press(k) {
       if (own.drives) {
-        if (k === 'KeyE' && exit) return arrive(), true
-        if (k === 'KeyE' || k === 'KeyH' || k === 'Enter') carHorn(car.name)
-        if (k === 'KeyR') game.recover()
+        if (k === 'KeyE' && exit) arrive()
+        else if (k === 'KeyR') (game.recover(), (stuck = 0))
         return true
       }
       if (k !== 'KeyE' || !prompt) return false
       if (stage === 'come') return sitDown(), true
       if (stage === 'street') return drives('drive'), true
-      if (stage === 'home') return give(), true
+      if (stage === 'home') return prompt === 'Get in' ? drives('return') : give(), true
+      if (stage === 'walk') return drives('drive'), true
       if (stage !== 'yard') return false
       if (atCar()) return drives('return'), true
       const near = run.near(me)
@@ -629,7 +603,7 @@ intro: { title: 'The suit' },
     ui.root.classList.remove('spotted', 'safe', 'spot')
     const { x, z } = car.pos, to = which === 'drive' ? kerb : barberKerb
     game.drive(car, { x, z, yaw: PI - car.group.rotation.y, street: streets.nearest(x, z, true).edge.street })
-    readyHorn()
+    stuck = 0
     if (which === 'return') (draw(0), seat(), made.tatik.hide())
     game.nav.select({ x: to.x, z: to.z }, which === 'drive' ? 'Vartan’s yard' : 'The barber’s')
     ctx.turned()
@@ -639,16 +613,22 @@ intro: { title: 'The suit' },
     const there = stage === 'drive', to = there ? kerb : barberKerb, q = there ? courtyard : barber
     guide(ui, game.nav, car.pos, to, 'ԿՈՍՏՅՈՒՄԸ　/　The suit', there ? 'Vartan’s yard' : 'The barber’s')
     const near = hypot(q.x - car.pos.x, q.z - car.pos.z) < (there ? 68 : 26)
-    exit = near && abs(speed) < 2.2
+    // Wheels may spin while the car stands against a wall.
+    const step = hypot(car.pos.x - rest.x, car.pos.z - rest.z) / max(dt, 0.001)
+    rest = { x: car.pos.x, z: car.pos.z }
+    stuck = step < 0.5 ? stuck + dt : 0
+    exit = abs(speed) < 4 || stuck > 0.6
     ui.bars([])
-    ui.facts(near ? 'Park here, and mind which way the car points.' : there ? '' : 'Narek is waiting.')
-    ui.act(exit ? 'Get out' : 'Honk!')
+    ui.facts(near ? 'Park here, and mind which way the car points.' : stuck > 2.5 ? 'Stuck? R puts the car back on the road.' : there ? '' : 'Narek is waiting.')
+    ui.act('Get out')
   }
   // Out on the side of where he is going, if there is room.
   function getOut() {
     const a = car.group.rotation.y, q = stage === 'drive' ? kerb : barber, first = cos(a) * (q.x - car.pos.x) - sin(a) * (q.z - car.pos.z) < 0 ? -1 : 1
-    const side = [first, -first].find((s) => !game.blocked(car.pos.x + cos(a) * 1.9 * s, car.pos.z - sin(a) * 1.9 * s, car.pos.y)) ?? first
-    game.place({ x: car.pos.x + cos(a) * 1.9 * side, z: car.pos.z - sin(a) * 1.9 * side, y: car.pos.y, yaw: PI - a })
+    // Wedged between walls: by the front, by the back, or a step further.
+    const spots = [1.9, 2.8, 4].flatMap((r) => [[first * r, 0], [-first * r, 0], [0, r + 1.2], [0, -r - 1.2]]).map(([x, z]) => ({ x: car.pos.x + cos(a) * x + sin(a) * z, z: car.pos.z - sin(a) * x + cos(a) * z }))
+    const o = spots.find((e) => !game.blocked(e.x, e.z, car.pos.y)) ?? spots[0]
+    game.place({ x: o.x, z: o.z, y: car.pos.y, yaw: PI - a })
   }
   function arrive() {
     const there = stage === 'drive'
@@ -694,14 +674,15 @@ intro: { title: 'The suit' },
     }
     if (stage === 'home') {
       const d = from(door)
-      prompt = d < 1.7 ? 'Go in' : ''
+      prompt = d < 1.7 ? 'Go in' : from(car.pos) < 3.6 ? 'Get in' : ''
       ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', 'Take it to Narek')
       ui.facts('')
       return ui.where({ x: door.x, y: low, z: door.z }, 2.6, Math.round(d) + ' m')
     }
     const q = local(p.x, p.z), g = way(q, { u: 9, v: -7 }), e = world(g.u, g.v), goal = world(9, -7)
     ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', 'Into the yard')
-    ui.facts('On foot, and quietly.')
+    prompt = from(car.pos) < 3.6 ? 'Get in' : ''
+    ui.facts('')
     ui.where({ x: e.x, y: floor, z: e.z }, 2, Math.round(from(goal)) + ' m')
     if (abs(q.u) < 19 && q.v > -13.5 && q.v < 12) enter()
   }
@@ -712,7 +693,7 @@ intro: { title: 'The suit' },
     run = theft()
     last = null
     nest()
-    aram('She’s pulling the washing in. I wait until she goes inside.', 4.5)
+    hinted = false
   }
   // After a failure: at once in the yard, the car where he left it.
   function again() {
@@ -731,15 +712,10 @@ intro: { title: 'The suit' },
 
     warned = max(0, warned - dt)
     const h = made.tatik, on = (along) => { const w = rail(along), a = world(w.u, w.v); return { x: a.x, z: a.z, y: floor + balcony.floor } }
-    if (what === 'out') {
-      const d = world(inside.u, inside.v)
-      h.put(d.x, d.z, facing, floor + balcony.floor)
-      h.go([on(run.her.along)], 3.4)
+    if (what === 'pull') {
       actionSound('splash', 0.25)
-    }
-    if (what === 'in') {
-      const d = world(inside.u, inside.v)
-      h.go([{ x: d.x, z: d.z, y: floor + balcony.floor }], 2)
+      // Said once, when it matters.
+      if (!hinted) (aram('Both her hands are on the rope. Now!', 2.6), (hinted = true))
     }
     if (what === 'taken') chime()
     if (what === 'seen') whistle()
@@ -759,28 +735,26 @@ intro: { title: 'The suit' },
       ui.talk('Auntie', run.line, max(2.6, long))
       h.talks(long || 1.6)
     }
-    if (!h.walking && run.mode !== 'in') {
-      const w = on(run.her.along)
-      h.pos.x = w.x
-      h.pos.z = w.z
-      h.look(run.seen || run.mode === 'angry' ? p : lookout())
-    } else if (h.walking) h.look(null)
+    const w = on(run.her.along)
+    h.pos.x = w.x
+    h.pos.z = w.z
+    h.look(run.pull > 0 ? lookout() : p)
     draw(dt)
     h.tick(dt)
     const root = ui.root.classList
-    root.toggle('spotted', run.mode === 'angry' && run.seen)
+    root.toggle('spotted', warned > 0)
     root.toggle('dark', run.phase !== 'steal' && run.phase !== 'gone')
     if (run.phase === 'caught') {
       h.talks(voices.say('auntie-eat', { wait: 0.4 }))
       return ctx.fail('Մորքուր　/　Auntie', 'Knocked out by the pan', '“Sit. Eat. Then you explain.”　When she calls Vartan, the pan comes next. Get out of the big red ring.')
     }
-    if (run.phase === 'gone') return ctx.fail('Վարդան　/　Vartan', 'He is trying it on', 'She has pulled the suit in, and it fits him. Climb while she is inside, and stand on the green while she looks.')
+    if (run.phase === 'gone') return ctx.fail('Վարդան　/　Vartan', 'He is trying it on', 'She has pulled the suit in, and it fits him. Every time she pulls, it gets closer to her. That is also when you can run.')
     show()
   }
-  // While she has not seen anybody, her eyes go up and down the line.
+  // While she pulls she looks along the line.
   const eyes = V()
   function lookout() {
-    const w = onLine(6 + 5 * sin(t * 0.8)), a = world(w.u, w.v)
+    const w = onLine(6), a = world(w.u, w.v)
     return eyes.set(a.x, 0, a.z)
   }
   // Where a voice comes from: quieter from far, and from its side of the picture.
@@ -823,41 +797,20 @@ intro: { title: 'The suit' },
     stage = 'back'
     ctx.win(score, k === 'black' ? 'A groom without a ring' : 'It is a suit', `One suit found, one ring lost.　·　${clock(run.time)}　·　${run.hits} ${run.hits === 1 ? 'hit' : 'hits'}`)
   }
-  // What she sees, for everybody to see: the eye over her balcony, the line of her look, and
-  // the places where it does not reach.
+  // Over her balcony: does she throw, or are her hands full?
   function signals() {
     if (run.phase !== 'steal') return
-    const out = run.mode !== 'in', soon = !out && run.left < 1.1, o = made.signs[out ? 'open' : soon ? 'soon' : 'shut'], w = world(rail().u, rail().v)
+    const busy = run.pull > 0, o = made.signs[+busy], w = world(rail().u, rail().v)
     o.visible = true
     o.position.set(w.x, floor + balcony.floor + 3.6, w.z)
-    o.scale.setScalar(0.075 * (soon ? 1 + 0.15 * sin(t * 16) : 1))
-    made.green.opacity = out || soon ? 0.75 + 0.25 * sin(t * 6) : 0.55
-    if (!run.seen) return
-    const h = made.tatik.pos, g = made.glance, a = eyes2.set(h.x, h.y + 1.42, h.z), r = 0.012 + 0.03 * run.notice
-    g.visible = true
-    g.position.copy(a)
-    g.lookAt(p.x, p.y + 1.15, p.z)
-    g.scale.set(r, r, hypot(p.x - a.x, p.y + 1.15 - a.y, p.z - a.z))
-    g.material.opacity = 0.35 + 0.5 * run.notice
+    o.scale.setScalar(0.075 * (busy ? 1.1 + 0.12 * sin(t * 12) : 1))
   }
-  const eyes2 = V()
   function draw(dt) {
-    for (const o of [...made.rings, made.wide, made.glance, ...Object.values(made.signs), ...Object.values(made.flights).flat()]) o.visible = false
+    for (const o of [...made.rings, made.wide, ...made.signs, ...Object.values(made.flights).flat()]) o.visible = false
     if (stage === 'yard') signals()
     else if (stage !== 'walk') return
-    const eye = local(game.camera.position.x, game.camera.position.z), high = game.camera.position.y - floor
-    covers.forEach((c, i) => {
-      // Does this sheet hang between the camera and him?
-      const from = (eye.u - c.u) * c.du + (eye.v - c.v) * c.dv, to = (me.u - c.u) * c.du + (me.v - c.v) * c.dv, k = from / (from - to || 1e-9)
-      const u = eye.u + (me.u - eye.u) * k, v = eye.v + (me.v - eye.v) * k, y = high + (me.y + 1 - high) * k
-      const between = k > 0 && k < 1 && abs((v - c.v) * c.du - (u - c.u) * c.dv) < cover.wide / 2 + 0.4 && y > roof - 0.2 && y < roof + cover.high + 0.5
-      const o = made.sheets[i], m = o.material
-      m.opacity += ((between ? 0.25 : 1) - m.opacity) * min(1, (dt || 0.02) * 9)
-      m.depthWrite = m.opacity > 0.9
-      o.rotation.x = 0.02 * sin(t * 1.3 + i * 2)
-    })
     // The washing sways, more when she pulls.
-    const sway = run.pull > 0 && run.mode === 'look' ? 0.16 : 0.05
+    const sway = run.pull > 0 ? 0.16 : 0.05
     const hang = (o, s, on, i) => {
       const w = onLine(s)
       // Nothing hangs in front of him when he lies there.
@@ -891,15 +844,12 @@ intro: { title: 'The suit' },
   function show() {
     const near = run.near(me), k = run.carrying, away = atCar()
     prompt = near ? (k ? 'Swap for ' : 'Take ') + suits[near].name.toLowerCase() : away ? 'Drive off' : ''
-    const coming = run.mode === 'in' && run.left < 1.1
-    const up = me.y > 1.6
-    ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit',
-      run.phase === 'out' ? 'Bonk.' : warned ? 'THE PAN! Move!' : run.seen ? 'She sees you!' : run.mode === 'angry' ? (k ? 'To the car!' : run.hidden ? 'Hidden. Stay there.' : 'Stay hidden')
-        : coming ? 'She is coming back!' : run.mode === 'in' ? (k ? 'Inside. Run!' : 'She is inside. Go!') : run.hidden ? 'Hidden. Stay there.' : up ? 'Into the green!' : 'She is looking. Wait.')
-    ui.root.classList.toggle('safe', !run.seen && !warned && (run.hidden || run.mode === 'in') && !coming)
-    ui.root.classList.toggle('spot', run.seen || !!warned || coming)
-    ui.bars([{ name: 'She notices', value: run.notice, bad: true }, { name: 'Suit to her', value: run.hanging('black') ? 1 - (suits.black.s - run.moved - taken) / (suits.black.s - taken) : 0, bad: true, out: !run.hanging('black') }])
-    ui.facts(k ? 'You have a suit. Run to the car.' : 'Get the black one off the line. Green is safe.')
+    const up = me.y > 1.6, busy = run.pull > 0
+    ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', run.phase === 'out' ? 'Bonk.' : warned ? 'THE PAN! Move!' : k ? 'To the car!' : busy ? 'Her hands are full. Run!' : up ? 'She throws! Keep moving' : 'Up the crates!')
+    ui.root.classList.toggle('safe', busy && !warned)
+    ui.root.classList.toggle('spot', !busy && (run.seen || !!warned))
+    ui.bars([{ name: 'Suit to her', value: run.hanging('black') ? 1 - (suits.black.s - run.moved - taken) / (suits.black.s - taken) : 0, bad: true, out: !run.hanging('black') }])
+    ui.facts(k ? 'You have a suit. Run to the car.' : 'Get the black one off the line.')
     if (k) {
       const g = way(me, local(car.pos.x, car.pos.z)), w = world(g.u, g.v)
       at.set(w.x, floor, w.z)

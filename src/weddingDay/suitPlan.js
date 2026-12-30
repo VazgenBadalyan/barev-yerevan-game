@@ -13,30 +13,10 @@ export const blocks = [
 ]
 // Too high to climb from the ground: the crates are the only way up.
 export const roof = 3.7
-// Big sheets on racks, turned to face her. The place behind one, marked on the roof, is the
-// only place up there where she cannot see him.
-export const covers = [
-  { u: 4.0, v: 3.35, look: 0 },
-  { u: 1.35, v: 1.3, look: 1 },
-  { u: -3.85, v: 5.7, look: 2 },
-  { u: -5.75, v: 3.55, look: 0 },
-]
-export const cover = { wide: 2.1, high: 1.95, near: 0.12, far: 1.75 }
 // The balcony: a place on the wall, the way out of it, and how far it reaches.
 export const balcony = { u: -12.6, v: 7.9, nu: R, nv: -R, floor: 4.2, deep: 1.75, wide: 4.4, walk: 1.1 }
 const out = (d, along = 0) => ({ u: balcony.u + balcony.nu * d + R * along, v: balcony.v + balcony.nv * d + R * along })
 export const rail = (along = 0) => out(1.35, along)
-export const inside = out(-1.1)
-// away: from her, through the middle of the sheet.
-for (const c of covers) {
-  const q = rail(), l = hypot(c.u - q.u, c.v - q.v)
-  Object.assign(c, { du: (c.u - q.u) / l, dv: (c.v - q.v) / l })
-}
-// Which sheet he stands behind, or -1.
-export const behind = (u, v) => covers.findIndex((c) => {
-  const a = (u - c.u) * c.du + (v - c.v) * c.dv, b = (v - c.v) * c.du - (u - c.u) * c.dv
-  return a > cover.near && a < cover.far && Math.abs(b) < cover.wide / 2
-})
 // The line, from her end to the pole. s: metres from her.
 const near = out(1.95), far = { u: 7.4, v: 0.95 }
 export const line = { from: near, to: far, long: hypot(far.u - near.u, far.v - near.v), y: 5.62 }
@@ -60,10 +40,9 @@ export function topAt(u, v, y) {
   for (const b of blocks) if (b.top <= y + 0.32 && b.top > top && Math.abs(u - b.u) < b.w / 2 && Math.abs(v - b.v) < b.d / 2) top = b.top
   return top
 }
-// Can she see him? On a roof: unless he is behind a sheet. In the yard: unless a garage is in
-// the way.
+// Can she hit him? On a roof always. In the yard: unless a garage is in the way.
 export function sees(from, to) {
-  if (to.y > 1.6 && topAt(to.u, to.v, to.y + 0.1) > 1) return behind(to.u, to.v) < 0
+  if (to.y > 1.6 && topAt(to.u, to.v, to.y + 0.1) > 1) return true
   const a = { u: from.u, v: from.v, y: balcony.floor + 1.45 }, b = { u: to.u, v: to.v, y: to.y + 1.1 }
   for (let i = 1; i < 24; i++) {
     const k = i / 24, u = a.u + (b.u - a.u) * k, v = a.v + (b.v - a.v) * k, y = a.y + (b.y - a.y) * k
@@ -89,25 +68,17 @@ export function scolding(said, { carrying = '', y = 0 } = {}) {
   return [[6, carrying], [4, y > 2], [2, y > 1]].find(([i, now]) => now && left.includes(i))?.[0] ?? left[0]
 }
 
-// She looks and pulls, then goes in with what she has got. Who she notices gets slippers, and
-// after every third the pan. A slipper throws him off his feet. The pan ends it.
-export const slippers = 3, calmed = 7
+// She sees him at once and never looks away. Slippers for whoever climbs, and after every fifth
+// the pan. But pulling in the line takes both her hands: while she pulls, nothing flies. That is
+// the time to run. A slipper throws him off his feet. The pan ends it.
+export const slippers = 5, pulling = 2.3
 export function theft(random = Math.random) {
   const s = {
-    time: 0, phase: 'steal', mode: 'look', left: 4.4, notice: 0, seen: false, moved: 0, ever: false, hits: 0, stars: 0,
-    carrying: '', gone: [], thrown: [], told: [], line: '', said: 9, down: 0, her: { along: 0, ...rail() }, wind: 0, pull: 1.5,
+    time: 0, phase: 'steal', left: 0, next: 7, pull: 0, seen: false, spotted: false, moved: 0, hits: 0, stars: 0,
+    carrying: '', gone: [], thrown: [], told: [], line: '', said: 9, down: 0, her: { along: 0, ...rail() }, wind: 0,
   }
-  let count = 0, wait = 0, lost = 0
+  let count = 0, wait = 0.5, called = false
   const say = (i) => { s.told.push(i); s.line = scolds[i]; s.said = 0 }
-  const angry = () => {
-    if (s.mode === 'angry') return
-    s.mode = 'angry'
-    s.ever = true
-    s.notice = 1
-    count = lost = 0
-    wait = s.carrying ? 0.35 : 0.9
-    say(scolding(s.told, { carrying: s.carrying }))
-  }
   s.at = (k) => onLine(suits[k].s - s.moved)
   s.hanging = (k) => k !== s.carrying && !s.gone.includes(k)
   // me: { u, v, y, vu, vv }. Says what happened in this moment, or nothing.
@@ -118,67 +89,52 @@ export function theft(random = Math.random) {
     if (s.phase === 'out' && (s.left -= dt) <= 0) s.phase = 'caught'
     if (s.phase !== 'steal') return null
     let event = null
-    s.left -= dt
-    if (s.mode === 'in' && s.left <= 0) {
-      s.mode = 'look'
-      s.left = 3.7 + random() * 0.9
-      s.pull = 1.5
-      event = { kind: 'out' }
-      if (s.carrying) angry()
-    } else if (s.mode === 'look' && s.left <= 0) {
-      s.mode = 'in'
-      s.left = 5.2 + random() * 1.3
-      event = { kind: 'in' }
+    if (!s.spotted && s.time > 0.7) {
+      s.spotted = true
+      say(scolding(s.told))
+      event = { kind: 'seen' }
     }
-    if (s.pull > 0 && s.mode === 'look') {
+    // With a suit in his hand she lets go of the line and only throws.
+    if (s.pull > 0) {
       const d = min(dt, s.pull)
       s.pull -= d
-      s.moved += (tug * d) / 1.5
+      s.moved += (tug * d) / pulling
       for (const k of Object.keys(suits)) if (s.hanging(k) && suits[k].s - s.moved <= taken) (s.gone.push(k), (event = { kind: 'taken', suit: k }))
       if (s.gone.includes('black') && !s.carrying) return (s.phase = 'gone'), event
+    } else if (!s.carrying && (s.next -= dt) <= 0 && !called) {
+      s.pull = pulling
+      s.next = 5.6 + random() * 1.4
+      wait = pulling + 0.45
+      event ??= { kind: 'pull' }
     }
-    const out = s.mode !== 'in', wish = max(-balcony.walk, min(balcony.walk, (me.u - balcony.u) * R * 0.12 + (me.v - balcony.v) * R * 0.12))
-    if (out) s.her.along += max(-dt, min(dt, wish - s.her.along))
+    const wish = max(-balcony.walk, min(balcony.walk, (me.u - balcony.u) * R * 0.12 + (me.v - balcony.v) * R * 0.12))
+    s.her.along += max(-dt, min(dt, wish - s.her.along))
     Object.assign(s.her, rail(s.her.along))
     const far = hypot(me.u - s.her.u, me.v - s.her.v)
     // Standing in the yard is no crime. The washing is.
-    const guilty = me.y > 1.6 || !!s.carrying
-    s.hidden = me.y > 1.6 && behind(me.u, me.v) >= 0
-    s.seen = out && guilty && far < 44 && sees(s.her, me)
-    if (s.mode === 'look') {
-      s.notice = s.seen ? s.notice + dt / 1.1 : max(0, s.notice - dt * 0.6)
-      if (s.notice >= 1) (angry(), (event = { kind: 'seen' }))
-    } else if (s.mode === 'in') s.notice = max(0, s.notice - dt * 0.3)
-    if (s.mode === 'angry') {
-      lost = s.seen ? 0 : lost + dt
-      if (lost > calmed && !s.carrying && !s.wind) {
-        s.mode = 'in'
-        s.left = 5
-        s.notice = 0.35
-        event = { kind: 'in' }
-      }
-      wait -= dt
+    const guilty = me.y > 1.2 || !!s.carrying
+    s.seen = s.time > 1 && guilty && far < 44 && sees(s.her, me)
+    if (guilty || wait > 0.5) wait -= dt
+    s.wind = max(0, s.wind - dt)
+    if (wait <= 0 && s.seen && s.down <= 0 && !s.pull) {
       const pan = count % (slippers + 1) === slippers
-      if (s.wind && (s.wind -= dt) <= 0) s.wind = 0
-      if (wait <= 0 && s.seen && s.down <= 0) {
-        if (pan && !s.warned) {
-          // She calls for it first. That is the time to get out of the way.
-          s.warned = true
-          s.wind = wait = 1.7
-          say(5)
-          event = { kind: 'pan' }
-        } else {
-          const flight = pan ? 1.35 : 0.85 + far * 0.026, lead = flight * (pan ? 0.35 : 0.5 + random() * 0.35), a = random() * 2 * PI, off = random() * (pan ? 0.3 : 0.6)
-          s.thrown.push({
-            kind: pan ? 'pan' : 'slipper', reach: pan ? 1.15 : 0.85, flight, age: 0, spin: random() * 6, from: { u: s.her.u, v: s.her.v, y: balcony.floor + 1.7 },
-            to: { u: me.u + me.vu * lead + cos(a) * off, v: me.v + me.vv * lead + sin(a) * off, y: me.y },
-          })
-          s.warned = false
-          count++
-          wait = pan ? 2.8 : (s.carrying ? 0.8 : 1.7) + random() * 0.5
-          if (!pan && s.said > 4) say(scolding(s.told, { carrying: s.carrying, y: me.y }))
-          event = { kind: 'throw', with: pan ? 'pan' : 'slipper' }
-        }
+      if (pan && !called) {
+        // She calls for it first. That is the time to get out of the way.
+        called = true
+        s.wind = wait = 1.7
+        say(5)
+        event = { kind: 'pan' }
+      } else {
+        const flight = pan ? 1.35 : 0.85 + far * 0.026, lead = flight * (pan ? 0.35 : 0.8 + random() * 0.25), a = random() * 2 * PI, off = random() * (pan ? 0.3 : 0.6)
+        s.thrown.push({
+          kind: pan ? 'pan' : 'slipper', reach: pan ? 1.15 : 0.85, flight, age: 0, spin: random() * 6, from: { u: s.her.u, v: s.her.v, y: balcony.floor + 1.7 },
+          to: { u: me.u + me.vu * lead + cos(a) * off, v: me.v + me.vv * lead + sin(a) * off, y: me.y },
+        })
+        called = false
+        count++
+        wait = pan ? 2.8 : (s.carrying ? 0.75 : 0.95) + random() * 0.4
+        if (!pan && s.said > 4) say(scolding(s.told, { carrying: s.carrying, y: me.y }))
+        event = { kind: 'throw', with: pan ? 'pan' : 'slipper' }
       }
     }
     for (const o of s.thrown) {
@@ -190,7 +146,6 @@ export function theft(random = Math.random) {
         o.hit = true
         s.hits++
         s.down = 3
-
         event = { kind: 'hit', with: o.kind, u: (o.to.u - o.from.u) / l, v: (o.to.v - o.from.v) / l }
         if (o.kind === 'pan') (s.phase = 'out'), (s.left = 2.3)
       } else event ??= { kind: 'miss' }
@@ -206,9 +161,9 @@ export function theft(random = Math.random) {
     // The one he had goes back on the line, where this one was.
     if (s.carrying) s.gone.push(s.carrying)
     s.carrying = k
-    // Now it is personal. The wheel squeaks, and she is out in a moment.
-    if (s.mode !== 'in') angry()
-    else s.left = min(s.left, 1.3)
+    // Now it is personal. She lets go of the line.
+    s.pull = 0
+    wait = 0.7
   }
   s.give = () => {
     s.phase = 'done'

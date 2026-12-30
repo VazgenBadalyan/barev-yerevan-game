@@ -111,7 +111,7 @@ export const story = [
     'suit',
     'The suit',
     'Henry Verneuil Street',
-    'Narek lost his wedding suit at nardi. Now it hangs on Auntie’s washing line, and she is pulling it in. Sneak over the garages, hide behind the sheets, and be gone before the pan comes.',
+    'Narek lost his wedding suit at nardi. Now it hangs on Auntie’s washing line, and she is pulling it in. Up over the garages, dodge her slippers, and be gone before the pan comes.',
     'The black suit, without a single slipper.',
   ],
   [
