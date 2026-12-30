@@ -1,0 +1,378 @@
+/* Skating on Lake Sevan: what the hands can do, what has just been done, and the card.
+   The words stand at the side in the sky, so that the skater and the mirror image are free. */
+#outing.sevan .skateSays {
+  position: absolute;
+  right: var(--pad);
+  top: 88px;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  width: min(420px, 46vw);
+  text-shadow: 0 1px 10px #0b1a24b0;
+}
+/* No wider than its words: the sky is needed. */
+#outing.sevan .task {
+  box-sizing: border-box;
+  width: max-content;
+}
+/* The move that goes on just now. */
+#outing.sevan .doing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 15px;
+  border-radius: 20px;
+  background: linear-gradient(90deg, #137579e0 calc(var(--share, 0) * 100%), #0d1822b0 0);
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#outing.sevan .doing.on {
+  opacity: 1;
+}
+#outing.sevan .doing b {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+/* What has just been done, and what it brought. */
+#outing.sevan .done {
+  position: relative;
+  height: 46px;
+  width: 100%;
+}
+#outing.sevan .done p {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  font: italic 800 clamp(28px, 3.4vw, 42px) / 1.05 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+  white-space: nowrap;
+  animation: skateDone 2.1s ease-out forwards;
+}
+#outing.sevan .done p i {
+  color: var(--gold);
+}
+#outing.sevan .done p.soft {
+  font-size: clamp(20px, 2.4vw, 28px);
+}
+@keyframes skateDone {
+  0% { opacity: 0; transform: translateY(16px) scale(0.94) }
+  12% { opacity: 1; transform: none }
+  70% { opacity: 1 }
+  100% { opacity: 0; transform: translateY(-14px) }
+}
+#outing.sevan .chain {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#outing.sevan .chain.on {
+  opacity: 1;
+}
+#outing.sevan .chain span {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: #0d1822b0;
+  text-shadow: none;
+}
+#outing.sevan .chain b {
+  margin-left: 4px;
+  font: italic 800 26px / 1 'Barlow Condensed', sans-serif;
+  color: var(--gold);
+}
+
+/* The way there: a title, and a thin frame like in a film. */
+#outing.sevan .ride {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(70px, 13vh, 130px);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  text-shadow: 0 2px 14px #0b1a24;
+}
+#outing.sevan .ride p {
+  margin: 0;
+  max-width: min(640px, 88vw);
+  font-size: clamp(17px, 1.7vw, 22px);
+  font-weight: 700;
+  line-height: 1.35;
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+#outing.sevan .ride p.hy {
+  font-size: clamp(14px, 1.3vw, 17px);
+  font-weight: 600;
+  color: #dce8ee;
+}
+#outing.sevan .ride.on p {
+  opacity: 1;
+}
+
+/* Laces: which side is next. */
+#outing.sevan .laces {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(80px, 14vh, 140px);
+  display: flex;
+  gap: 12px;
+  transform: translateX(-50%);
+}
+#outing.sevan .laces i {
+  width: 34px;
+  height: 7px;
+  border-radius: 4px;
+  background: #ffffff55;
+  box-shadow: 0 0 0 1px #0d182255;
+  transition: background 0.25s;
+}
+#outing.sevan .laces i.on {
+  background: var(--gold);
+}
+#outing.sevan .laces i.next {
+  background: white;
+}
+#outing.sevan .laces i:is(:nth-child(2), :nth-child(4)) {
+  margin-right: 14px;
+}
+
+/* Four round buttons for a thumb. They are held, not tapped. */
+#outing.sevan .skateButtons {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 670px) {
+  #outing.sevan .skateButtons {
+    --key: 68px;
+    position: absolute;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: 20px;
+    display: grid;
+    grid-template: var(--key) var(--key) / var(--key) var(--key);
+    gap: 10px;
+  }
+  #outing.sevan .skateButtons[hidden],
+  #outing.sevan > footer:not(:has(button)) {
+    display: none;
+  }
+  /* What E and R do stands over the round buttons. */
+  #outing.sevan:has(.skateButtons:not([hidden])) > footer {
+    bottom: 184px;
+  }
+  #outing.sevan .skateButtons button {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: #10202bb0;
+    box-shadow: 0 0 0 2px #ffffff4d, 0 3px 12px #12192340;
+    color: white;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #outing.sevan .skateButtons svg {
+    width: 30px;
+    height: 30px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  #outing.sevan .skateButtons button.down {
+    background: var(--gold);
+    color: #101823;
+    transform: scale(0.95);
+  }
+  #outing.sevan .skateSays {
+    top: 142px;
+    width: min(420px, 92vw);
+  }
+  /* Under the names of the moves, over the head of the skater. */
+  #outing.sevan:has(.task:not([hidden])) .note:not(:empty),
+  #outing.sevan .note:not(:empty) {
+    top: 244px;
+  }
+  #outing.sevan .ride {
+    bottom: 134px;
+  }
+  #outing.sevan .chain span:not(:nth-last-of-type(-n + 3)) {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) {
+  #outing.sevan .skateButtons {
+    --key: 88px;
+    right: 26px;
+    bottom: clamp(48px, 9vh, 116px);
+    gap: 14px;
+  }
+}
+/* A phone on its side: little height, so everything stands closer. */
+@media (pointer: coarse) and (max-height: 520px) {
+  #outing.sevan .skateSays {
+    top: 56px;
+    width: 46vw;
+    gap: 3px;
+  }
+  #outing.sevan .chain {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  #outing.sevan .chain span:not(:nth-last-of-type(-n + 2)) {
+    display: none;
+  }
+  #outing.sevan .ride {
+    bottom: 24px;
+    padding: 0 180px;
+  }
+  /* Beside the task, not on the head of the skater. */
+  #outing.sevan:has(.task:not([hidden])) .note:not(:empty),
+  #outing.sevan .note:not(:empty) {
+    top: 14px;
+    right: 64px;
+    left: auto;
+    max-width: 42vw;
+    transform: none;
+  }
+  /* Between the stick and the round buttons. */
+  #outing.sevan:has(.skateButtons:not([hidden])) > footer {
+    right: 182px;
+    bottom: 14px;
+    max-width: calc(100% - 330px);
+  }
+}
+
+/* The card after a programme. */
+#outing.sevan .skateCard {
+  box-sizing: border-box;
+  position: relative;
+  width: min(600px, 94vw);
+  padding: 22px 26px 20px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #0f2c38f7, #101923f7 62%);
+}
+#outing.sevan .skateCard canvas.mark {
+  position: absolute;
+  right: 22px;
+  top: 18px;
+  width: 58px;
+  height: 58px;
+}
+#outing.sevan .skateCard h1 {
+  margin: 3px 70px 10px 0;
+  font-size: clamp(27px, 3.4vw, 38px);
+}
+#outing.sevan .skateCard .stars {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+#outing.sevan .skateCard .stars svg {
+  width: 44px;
+  height: 44px;
+  fill: #ffffff1f;
+  transition: fill 0.3s;
+}
+#outing.sevan .skateCard .stars svg.on {
+  fill: var(--gold);
+  animation: skateStar 0.55s backwards cubic-bezier(0.3, 1.7, 0.6, 1);
+  animation-delay: calc(0.35s + var(--at) * 0.4s);
+}
+@keyframes skateStar {
+  from { transform: scale(0.2) rotate(-40deg); opacity: 0 }
+}
+#outing.sevan .skateCard img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 8.6;
+  max-height: 36vh;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 5px solid #f3f6f6;
+  box-sizing: border-box;
+}
+#outing.sevan .skateCard dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 13px 0 10px;
+}
+#outing.sevan .skateCard dl div {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #ffffff12;
+}
+#outing.sevan .skateCard dt {
+  color: #b9ccd6;
+  font-size: 12px;
+  font-weight: 700;
+}
+#outing.sevan .skateCard dd {
+  margin: 2px 0 0;
+  font: italic 800 23px / 1.1 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+}
+#outing.sevan .skateCard p {
+  margin: 0 0 12px;
+  color: #dce6ec;
+  font-size: 15px;
+  line-height: 1.4;
+}
+#outing.sevan .skateCard .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#outing.sevan .skateCard .actions button {
+  min-height: 44px;
+  padding: 9px 16px;
+}
+@media (max-height: 520px) {
+  #outing.sevan .skateCard {
+    width: min(760px, 96vw);
+    padding: 12px 18px;
+  }
+  #outing.sevan .skateCard img {
+    float: left;
+    width: 42%;
+    max-height: none;
+    margin: 0 16px 8px 0;
+  }
+  #outing.sevan .skateCard .stars svg {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #outing.sevan :is(.done p, .stars svg.on) {
+    animation-duration: 0.01s, 2.1s;
+  }
+}
+
+/* On a phone the name of the place stands where the task comes: only one of them. */
+@media (pointer: coarse), (max-width: 670px) {
+  body:has(#outing.sevan .task:not([hidden])) #location {
+    visibility: hidden;
+  }
+}
