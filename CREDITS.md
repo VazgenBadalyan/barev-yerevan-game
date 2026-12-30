@@ -455,6 +455,10 @@ The game includes the edited audio. To reproduce the edits with FFmpeg, run `nod
 
 The new ground floors in `src/living/streets/abovyan1.js` are original geometry, modelled after looking at two street views in Yandex Panoramas dated 2024. No picture and no data from Yandex is stored or distributed here. The street file says which parts were seen and which are guesses. Footprints and the shop Axis come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The kinds of two shops without a name, a cocktail bar and a beauty salon, follow [Overture Maps Foundation](https://overturemaps.org) places data: the first from [Foursquare](https://opensource.foursquare.com/places-notice-txt/) under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), the second from Meta under [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/). Shop names belong to their owners and only describe the street.
 
+## Paulaner on Tamanyan Street
+
+The front in `src/beerHall.js` is original geometry, drawn after looking at pictures on [paulaner.am](https://paulaner.am/). They are not bundled. The address, Tamanyan 3, is from the same site. The exact stretch of wall and the menu are game interpretations. The name belongs to its owner, and the round sign has a beer glass instead of the brewery's own picture.
+
 ## Shop names from open data
 
 84 of the shop and café names in the centre come from the [Overture Maps Foundation](https://overturemaps.org), places data accessed 25 December 2026, with data from [Meta](https://about.meta.com/) under the [Community Data License Agreement, Permissive 2.0](https://cdla.dev/permissive-2-0/). We picked places whose address or position agrees with a house in the game, shortened some names to what a sign would say, and chose window pictures, widths and colours ourselves. The fronts are not copies of the real ones. Overture's record id and the source stand in every row of `src/openPlaces.json`.

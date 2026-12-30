@@ -66,7 +66,7 @@ const storefronts = [
   [1, 176.8, 'Sorriso', 12, 11.2, sage, italian, 'stripe'],
 ]
 // How else people look for a place.
-const alsoCalled = { PAULANER: ['Paulaner Beerhouse', 'Պաուլաներ', 'Пауланер'] }
+const alsoCalled = { PAULANER: ['Paulaner Beerhouse', 'Պաուլաներ', 'Պաուլանէր', 'Пауланер'] }
 const adontsStyle = {
   Mayis: [berry, coffee, 'mayis'],
   'MIX   •   ՀԱՑԱՏՈՒՆ': [umber, sweet, 'stripe'],
