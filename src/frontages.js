@@ -1,5 +1,6 @@
 import { venues as adontsVenues } from './yerazPlan.js'
 import { gardens, gardenBays } from './tamanyanDining.js'
+import { beerBoard, beerTable } from './beerHall.js'
 import { gardenCorners } from './gardenCorners.js'
 import { cafeGuests, charlesDoor, roofRidges } from './tamanyan.js'
 import { Stone, masonry } from './stonework.js'
@@ -31,13 +32,19 @@ const wine = [
   ['Tarragon lemonade', 650, 19],
   ['Cheese, walnuts & dried apricots', 1600, 51],
 ]
+const beer = [
+  ['Pretzel & mustard', 900, 30],
+  ['Grilled sausages', 2100, 66],
+]
 const ink = '#212c2d',
   berry = '#6d2030',
   cream = '#fff0cf',
   sage = '#234a3b',
-  umber = '#552f1c'
+  umber = '#552f1c',
+  navy = '#13294f'
 const storefronts = [
   // side, distance along Tamanyan, name, ground-floor glazing, width, fascia, food, type
+  [-1, 10.65, 'PAULANER', 14, 11.8, navy, beer, 'beer'],
   [-1, 24.9, 'Charles', 14, 13.7, ink, lunch, 'script'],
   [-1, 44.3, 'Gotcha', 12, 16.4, umber, coffee, 'script'],
   [-1, 62.55, 'Limone', 12, 18, cream, italian, 'lemon'],
@@ -58,6 +65,8 @@ const storefronts = [
   [1, 162.6, 'BEIJING', 14, 11.6, berry, lunch],
   [1, 176.8, 'Sorriso', 12, 11.2, sage, italian, 'stripe'],
 ]
+// How else people look for a place.
+const alsoCalled = { PAULANER: ['Paulaner Beerhouse', 'Պաուլաներ', 'Пауланер'] }
 const adontsStyle = {
   Mayis: [berry, coffee, 'mayis'],
   'MIX   •   ՀԱՑԱՏՈՒՆ': [umber, sweet, 'stripe'],
@@ -75,6 +84,7 @@ const adontsStyle = {
 }
 const adonts = adontsVenues.map((v) => [...v, ...adontsStyle[v[3]]])
 function wordmark(name, bg, type) {
+  if (type === 'beer') return beerBoard(name, bg)
   const map = paint(1024, 136, (c, w, h) => {
     c.fillStyle = bg
     c.fillRect(0, 0, w, h)
@@ -211,7 +221,7 @@ function bottles(f, x, d, red) {
   f.box(0xe1caac, x, 1.086, d + 0.325, 3.29, 0.072, 0.65)
   obstacle(f, x, d + 0.36, 3.2, 0.62)
 }
-function menuBoard(f, x, d, items) {
+function menuBoard(f, x, d, items, wish = 'Anush lini!') {
   const map = paint(272, 382, (c, w, h) => {
     c.fillStyle = '#20332e'
     c.fillRect(0, 0, w, h)
@@ -228,7 +238,7 @@ function menuBoard(f, x, d, items) {
       c.fillText(price + ' ֏', w / 2, 163 + 94 * i)
     })
     c.font = '36px "Yellowtail"'
-    c.fillText('Anush lini!', w / 2, 337)
+    c.fillText(wish, w / 2, 337)
   })
   beginProp()
   f.box(0x8c6041, x, 0.615, d, 0.707, 0.942, 0.097)
@@ -244,7 +254,7 @@ function venue(guests, frame, f, name, kind, width, bg, items, type) {
     awning = name === 'Charles' ? berry : type === 'lemon' ? cream : bg
   f.box(0x403934, 0, 1.91, -0.16, width, 3.82, 0.365)
   f.panel(0, 0, 3.91, 0.028, width, 0xd3b6a2, 0)
-  const n = width > 12 ? 4 : 3
+  const n = width > 12 || type === 'beer' ? 4 : 3
   for (let i = 0; i < n; i++) {
     const x = ((i - (n - 1) / 2) * w) / n
     // Alternate the views into the dining room with darker side glazing.
@@ -263,7 +273,7 @@ function venue(guests, frame, f, name, kind, width, bg, items, type) {
       f.box(0x44352d, x, 0.776, 0.267, w / n - 0.14, 0.116, 0.329)
       for (let j = -2; j <= 2; j++) {
         const u = x + j * 0.39
-        post(f, j % 2 ? 0x683129 : 0x263a29, u, 1.016, 0.257, 0.075, 0.379)
+        post(f, type === 'beer' ? 0x4a2712 : j % 2 ? 0x683129 : 0x263a29, u, 1.016, 0.257, 0.075, 0.379)
         post(f, 0xc3a583, u, 1.008, 0.257, 0.078, 0.102)
         post(f, 0x281e18, u, 1.236, 0.257, 0.033, 0.103)
       }
@@ -282,7 +292,7 @@ function venue(guests, frame, f, name, kind, width, bg, items, type) {
   f.box(bg, 0, 3.45, 0.213, w + 0.45, 0.816, 0.34)
   for (let side of [-1, 1]) f.box(0xcbaf84, 0, 3.45 + side * 0.366, 0.387, w + 0.45, 0.022, 0.019)
   const sign = wordmark(name, bg, type)
-  f.sign(sign, 0, 3.45, 0.399, Math.min(6, w), 0.789)
+  f.sign(sign, 0, 3.45, 0.399, type === 'beer' ? w : Math.min(6, w), 0.789)
   if (items) {
     const reach = recessed ? 1.18 : frame === hill && f.x < 0 ? 2.08 : 2.52
     const count = type === 'stripe' || type === 'lemon' ? Math.floor(w / 0.38) : 1
@@ -299,9 +309,12 @@ function venue(guests, frame, f, name, kind, width, bg, items, type) {
     const d = recessed ? 2.06 : 1.39
     if (type === 'lemon' || type === 'wine' || type === 'mayis' || type === 'script')
       menuBoard(f, 1.58, d + 0.2, items)
+    if (type === 'beer') menuBoard(f, 1.36, d + 0.2, items, 'Prost!')
     for (const k of [-1, 1]) {
       const x = k * hw * 0.64
       if (k === -1 && (type === 'wine' || type === 'mayis')) bottles(f, x, 0.234, type === 'mayis')
+      else if (type === 'beer')
+        for (const u of [2.74, 4.4]) beerTable(f, k * u, 1.5, k === 1 && u < 3 && guests, obstacle)
       else {
         const taken =
           (name === 'Limone' && k === 1) ||
@@ -347,7 +360,7 @@ function venue(guests, frame, f, name, kind, width, bg, items, type) {
   }
   const [u, v] = f.point(0, items ? 1.58 : 0.95)
   const q = frame.world(u, v)
-  localShops.push({ ...q, name, walk: [q] })
+  localShops.push({ ...q, name, aliases: alsoCalled[name], walk: [q] })
   if (items)
     stops.push(
       Object.assign(point(q.x, q.z), {
@@ -435,7 +448,7 @@ export function frontages(frame) {
     arcade(b)
     for (const [k, v, ...data] of storefronts) {
       const x =
-        k < 0 ? (v < 35 ? -27.94 : v < 90 ? -32.48 : v < 161 ? -28.27 : -27.83) : v < 86 ? 30.65 : 28.54
+        k < 0 ? (v < 18 ? -28.15 : v < 35 ? -27.94 : v < 90 ? -32.48 : v < 161 ? -28.27 : -27.83) : v < 86 ? 30.65 : 28.54
       venue(guests, frame, b.frame(x, v, (k * PI) / 2), ...data)
     }
     for (const k of [-1, 1]) {
