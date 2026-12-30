@@ -1,0 +1,243 @@
+/* A vase of your own: the finger's field over the picture, a small gauge, the three songs
+   to choose from, and the card at the end. */
+#outing .craft {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#outing .craft[hidden] {
+  display: none;
+}
+/* At the clay nobody walks: the stick would only cover the picture. */
+body:has(#outing .craft:not([hidden])) #touch {
+  display: none !important;
+}
+@media (max-height: 480px) {
+  #outing:has(.craft:not([hidden])) .task {
+    max-width: 44vw;
+  }
+}
+@media (max-width: 520px) {
+  #outing:has(.craft:not([hidden])) .task {
+    max-width: calc(100vw - 92px);
+  }
+}
+#outing .craft:active {
+  cursor: grabbing;
+}
+#outing .craft .feel {
+  position: absolute;
+  left: 50%;
+  bottom: max(86px, calc(env(safe-area-inset-bottom) + 78px));
+  width: min(300px, 62vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 3px #000a;
+}
+#outing .craft .feel small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#outing .craft .feel span {
+  position: relative;
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: #15181dcc;
+  box-shadow: 0 0 0 1px #fff3;
+  overflow: hidden;
+}
+#outing .craft .feel u {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--v) * 100%);
+  background: linear-gradient(90deg, #2348a8, #4a78dc);
+}
+#outing .craft .feel b {
+  display: none;
+}
+#outing .craft .feel.zone span {
+  overflow: visible;
+}
+#outing .craft .feel.zone u {
+  left: calc(var(--a) * 100%);
+  width: calc((var(--b) - var(--a)) * 100%);
+  border-radius: 6px;
+  background: #e9e2d4;
+}
+#outing .craft .feel.zone b {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: calc(var(--v) * 100%);
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border-radius: 50%;
+  background: #d4622a;
+  border: 3px solid #fff;
+  box-sizing: border-box;
+  box-shadow: 0 1px 4px #0008;
+}
+#outing .craft .feel.zone.good b {
+  background: #2f62c8;
+}
+@media (max-height: 480px) {
+  #outing .craft .feel {
+    bottom: 66px;
+  }
+}
+#outing .craft .songs {
+  position: absolute;
+  left: 50%;
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: min(760px, 94vw);
+}
+#outing .craft .songs button {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: #f4efe4f2;
+  color: #1c2a66;
+  justify-items: start;
+  justify-content: start;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+#outing .craft .songs button.on {
+  border-color: #2348a8;
+  background: #fffdf7;
+}
+#outing .craft .songs strong {
+  font-size: 18px;
+  line-height: 1.2;
+}
+#outing .craft .songs span {
+  font-size: 13px;
+  font-weight: 600;
+}
+#outing .craft .songs small {
+  font-size: 12px;
+  color: #5b5f70;
+}
+@media (max-width: 620px) {
+  #outing .craft .songs {
+    grid-template-columns: 1fr;
+    gap: 7px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  #outing .craft .songs button {
+    padding: 9px 13px;
+  }
+}
+@media (max-height: 480px) {
+  #outing .craft .songs {
+    bottom: 14px;
+  }
+  #outing .craft .songs button {
+    padding: 8px 12px;
+  }
+  #outing .craft .songs strong {
+    font-size: 15px;
+  }
+}
+#outing .sheet .vaseCard {
+  display: grid;
+  grid-template-columns: minmax(0, 230px) 1fr;
+  gap: 4px 22px;
+  align-items: center;
+  width: min(690px, 94vw);
+}
+#outing .sheet .vaseCard.small {
+  display: block;
+  width: min(400px, 92vw);
+}
+#outing .vaseCard canvas {
+  width: 100%;
+  height: auto;
+}
+#outing .vaseCard h1 {
+  margin: 4px 0 2px;
+}
+#outing .vaseCard .stars {
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: 5px;
+  color: var(--gold);
+}
+#outing .vaseCard p {
+  margin: 4px 0 10px;
+}
+#outing .vaseCard ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#outing .vaseCard li {
+  display: grid;
+  grid-template-columns: 74px 1fr 62px;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 14px;
+}
+#outing .vaseCard li i {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #5f8df0 calc(var(--k) * 100%), #ffffff22 0);
+}
+#outing .vaseCard li b {
+  text-align: right;
+  font-size: 13px;
+}
+#outing .vaseCard .actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+#outing .vaseCard .actions button {
+  flex: 1 1 auto;
+}
+@media (max-width: 520px) {
+  #outing .sheet .vaseCard:not(.small) {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+  #outing .vaseCard canvas {
+    width: min(44vw, 190px);
+  }
+  #outing .vaseCard ul {
+    width: 100%;
+    text-align: left;
+  }
+}
+@media (max-height: 480px) {
+  #outing .sheet .vaseCard:not(.small) {
+    grid-template-columns: 150px 1fr;
+  }
+  #outing .vaseCard .stars {
+    font-size: 24px;
+  }
+  #outing .vaseCard p {
+    margin: 2px 0 4px;
+  }
+}
