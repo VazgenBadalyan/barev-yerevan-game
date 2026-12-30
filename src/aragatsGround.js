@@ -2,6 +2,8 @@
 // crater. Metres east (x) and south (z) of the car park by the lake. Height 0 is
 // the lake, 3190 m above the sea. Pictures, tyres and shoes all ask the same
 // functions, so what looks like snow or a stone also feels like it.
+import { chance, noise } from './chance.js'
+export { chance, noise }
 export const seaLevel = 3190
 const { floor, min, max, abs, hypot, sqrt } = Math
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x))
@@ -13,21 +15,6 @@ export const smooth = (a, b, x) => {
 const spline = (a, b, c, d, t) =>
   b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
 
-// Repeatable chance: the same stone lies in the same place on every visit.
-export function chance(i, j, k = 0) {
-  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 2147483629)
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
-}
-export function noise(x, z, k = 0) {
-  const i = floor(x), j = floor(z)
-  let u = x - i, v = z - j
-  u *= u * (3 - 2 * u)
-  v *= v * (3 - 2 * v)
-  return mix(
-    mix(chance(i, j, k), chance(i + 1, j, k), u),
-    mix(chance(i, j + 1, k), chance(i + 1, j + 1, k), u), v) * 2 - 1
-}
 const layers = (x, z, k) => noise(x, z, k) * 0.57 + noise(x * 2.13, z * 2.13, k + 1) * 0.29 + noise(x * 4.41, z * 4.41, k + 2) * 0.14
 
 function unpack({ x0, z0, cell, rows }) {

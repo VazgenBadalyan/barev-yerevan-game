@@ -29,6 +29,17 @@ export function placeRest({ picture = () => {}, every = 60, patience = 8 } = {})
         if (seen(q.group)) q.away = 0
         else if (count && ++q.away === patience) waiting.push(q)
     },
+    // The player goes somewhere else altogether, such as down to the metro, and that needs
+    // the room at once. What was in sight stays, so that the way back is quick.
+    now() {
+      for (const q of places) {
+        if (q.away >= patience && !waiting.includes(q)) continue
+        if (seen(q.group)) continue
+        q.away = patience
+        letRest(q, picture)
+      }
+      waiting.length = 0
+    },
   }
 }
 function seen(o) {

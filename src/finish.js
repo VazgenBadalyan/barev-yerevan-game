@@ -231,6 +231,8 @@ export function finishing(renderer, dusk) {
   return {
     // A conversation: with the street behind it out of focus.
     focus: false,
+    // How strongly corners darken. Rooms that carry their own corner light ask for less.
+    corners: 1,
     // Asks for the soft street early, and says whether it is there. Until then a talk is
     // drawn like the street, instead of stopping the page.
     ready() {
@@ -281,7 +283,7 @@ export function finishing(renderer, dusk) {
       const e = camera.projectionMatrix.elements
       common.lens.value.set(1 / e[0], 1 / e[5])
       // Hair hangs a finger from a cheek and takes less light from it than this can know.
-      shade.value = faded(deep) * (this.focus ? 0.55 : 1)
+      shade.value = faded(deep) * this.corners * (this.focus ? 0.55 : 1)
       if (shade.value) {
         renderer.setRenderTarget(corners)
         draw(look, view)
