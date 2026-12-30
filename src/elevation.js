@@ -10,6 +10,7 @@ import { inGorge, gorgeHeight, onVictory } from './gorgePlan.js'
 import { nearReach, cutReach, onReachBridge, deckRise } from './hrazdanReach.js'
 import { terraceRelief } from './paronyanPlan.js'
 import { riseAt } from './saryanRise.js'
+import { yardGround } from './metroGateYard.js'
 import baseKond from './kondHeight.json' with { type: 'json' }
 const kond = terraceRelief(baseKond)
 const west = -6000 + kond.x0,
@@ -166,7 +167,12 @@ function land(x, z, wheel) {
 }
 // The piece of the Hrazdan that the map leaves out is cut into all of that.
 export function elevation(x, z, wheel) {
-  const y = land(x, z, wheel) + riseAt(x, z, wheel)
+  const map = land(x, z, wheel) + riseAt(x, z, wheel),
+    y = yardGround(x, z, map)
+  if (wheel && y !== map) {
+    wheel.gradeX = elevation(x - 0.5, z) - elevation(x + 0.5, z)
+    wheel.grade = elevation(x, z - 0.5) - elevation(x, z + 0.5)
+  }
   if (!nearReach(x, z)) return y
   const cut = cutReach(y, x, z)
   if (wheel && cut !== y) {

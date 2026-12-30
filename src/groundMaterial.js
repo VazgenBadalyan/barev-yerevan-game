@@ -5,7 +5,7 @@ import { treeActive, winter } from './season.js'
 import { bindLamps, lightFieldGLSL } from './streetLighting.js'
 import { bindCover, coverGLSL, groundLean, pavingGLSL, surfaceGLSL } from './groundCover.js'
 import { openings } from './northStreet.js'
-import { metroOpening } from './metroCourt.js'
+import { cutHoles } from './metroCuts.js'
 import { courtOpening } from './matenadaranPlan.js'
 import { east, south } from './streets.js'
 import { frameSide } from './roadPlan.js'
@@ -16,9 +16,10 @@ import { shineWater } from './waterCover.js'
 
 // Openings in the ground: the metro, the lake, the shops below the avenue and
 // the cutting under the bridge. Kerbs and road paint leave the same holes.
+// metro: names of the metro cuts in this tile, see cutsAt() in metroCuts.js.
 export const holes = (metro) => `
       ${openings}
-      ${metro ? metroOpening : ''}
+      ${metro ? cutHoles(metro) : ''}
       ${courtOpening}
       if(length(streetUV-vec2(-8080.71,2916.))<14.71)discard;
       vec2 bridge=streetUV-vec2(-5070.,711.);

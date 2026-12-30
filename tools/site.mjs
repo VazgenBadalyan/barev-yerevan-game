@@ -66,7 +66,7 @@ function followUp(name, full, small) {
 }
 let saved = 0
 for (const [folder, accepts] of Object.entries({
-  nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, sounds:/\.mp3$/, voice:/\.mp3$/, map:/^(kentron|roofs|aragats)\.json$/,
+  nardi:/\.js$/, assets:/\.(css|js|woff2?)$/, music:/\.mp3$/, sounds:/\.mp3$/, voice:/\.mp3$/, map:/^(kentron|roofs|aragats|sevan)\.json$/,
   cards:/\.json$/, notes:/\.json$/, photos:/\.jpg$/, basis:/^basis_transcoder\.(wasm|js)$/, models:/^(?!woman-|man-|older-man-).*\.glb$/,
   textures:/\.(png|jpg|webp)$/
 })) {
@@ -225,7 +225,7 @@ const sources = credits.split('\n').filter(line=>line.trim()).map(line => {
   return '<'+tag+'>'+links(line.replace(/^#+ /,'').replace(/\[([^\]]+)\]\((?!https?:)[^)]+\)/g,'$1').replaceAll('**',''))+'</'+tag+'>'
 }).join('\n')
 put('credits.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Credits · Barev, Yerevan!</title><link rel="icon" href="./sun.svg"><style>body{background:#101c2a;color:#e5eff6;max-width:48rem;padding:2rem 1.3rem;margin:auto;font:16px/1.6 system-ui;overflow-wrap:anywhere}a{color:#ffcf50}h2{line-height:1.25;margin-top:2em}nav{display:flex;flex-wrap:wrap;gap:1em}</style></head><body><nav><a href="./">← Barev, Yerevan!</a><a href="./licenses.txt">Software licenses</a><a href="./map/kentron.json" download>Map data · ODbL</a></nav><h1>Credits &amp; licenses</h1>'+sources+(counts?'<h2>Visit counts</h2><p>This site counts visits, missions, shares and loading problems with PostHog, to see what people enjoy and what needs fixing. It uses no cookies and never sends what you write. Your browser keeps a random number so a second visit is not counted as a new person. Turn on “Do not track” or Global Privacy Control in your browser and your visit is not counted. The site still counts how many messages and comments it receives, without anything about who wrote them.</p>':'')+'</body></html>')
-for(const path of [ ...Object.values(textures), ...Object.values(phone), ...Object.values(sharper).flatMap((q) => typeof q === 'string' ? q : Object.values(q)), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','map/roofs.json','map/aragats.json','ararat.jpg' ])
+for(const path of [ ...Object.values(textures), ...Object.values(phone), ...Object.values(sharper).flatMap((q) => typeof q === 'string' ? q : Object.values(q)), 'play.html','basis/basis_transcoder.wasm','map/kentron.json','map/roofs.json','map/aragats.json','map/sevan.json','ararat.jpg' ])
   if(!existsSync(dir+path))throw new Error(path)
 console.log(shared + ' card pages')
 console.log('Site built in release/site · '+(saved/1048576).toFixed(1)+' MiB saved in initial textures · '+(address||'relative URLs'))

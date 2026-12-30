@@ -631,6 +631,27 @@ Mushegh, Hasmik and the hikers use the CC0 models listed above and fictional lin
 
 The hall and the rest room of the cosmic ray station follow videos of the real rooms, which are not bundled. Pictures, plots and murals on the walls are drawn in code. The counting room, the positions of the detectors and Ashot, the physicist on duty, are invented. So is the diesel generator. The storm mission simplifies real research there: particle showers, and thunderclouds that speed up electrons until lightning ends it ([Cosmic Ray Division](http://crd.yerphi.am/)).
 
+## Yerevan Metro
+
+The ten stations, their entrances, the trains and the line outside the windows are drawn by the game's own code (`src/metro*.js`). Photographs were looked at and are not bundled: [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Yerevan_Metro) (Armineaghayan, Karen Demirchyan Museum, 23artashes, GeoO, Dor Shabashewitz, Strainu, Aleksey Chalabyan, Elena Arakelova, Palickap, Armenia The World, ArtoLeys, Marina Melik-Adamyan, Poshotenk, AndyHM), the gallery of the operator on [yermetro.am](https://yermetro.am/), [mirmetro.net](https://mirmetro.net/yerevan/), [yerevanmetro.ru](https://yerevanmetro.ru/) and [transphoto.org](https://transphoto.org/).
+
+- Tracks, tunnels, stairs, passages and outlines, `src/metroLine.json`, and the houses, streets and trees beside the open line in `src/metroYards.json` (made by `tools/metro-yards.mjs`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Heights and depths are our own estimate.
+- The stations are the work of these architects: Barekamutyun, Feniks Darbinyan. Marshal Baghramyan, Spartak Knteghtsyan and Albert Zurabyan. Yeritasardakan, Stepan Kyurkchyan. Republic Square, Jim Torosyan and Mkrtich Minasyan. Zoravar Andranik, L. Sadoyan, Romeo Julhakyan and Suren Burkhajyan. Sasuntsi David, B. Arzumanyan, S. Nersisyan and R. Israelyan. Gortsaranain, Henrik Ghukasyan. Shengavit, Romeo Julhakyan, Suren Burkhajyan and A. Mirzoyan. Garegin Nzhdeh Square, L. Gevorgyan. Charbakh, Valter Mnatsakanyan.
+- The game shows its own small versions of the art in the halls: the relief in Barekamutyun after Ghukas Chubaryan, the wall in Marshal Baghramyan after V. Petrosyan, the autumn trees in Yeritasardakan after S. Galstyan, and the reliefs in Sasuntsi David after Artashes Hovsepyan. The head in Marshal Baghramyan is not a portrait.
+- The sizes of the cars follow the [81-717/714](https://en.wikipedia.org/wiki/81-717/714). The posters in the halls and trains are invented. The name and the sign of the Yerevan Metro belong to its operator.
+
+## Skating on Lake Sevan
+
+The shore, islands, roads, houses and woods in `public/map/sevan.json` are derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Heights use [Mapzen elevation tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) (Skadi). SRTM data courtesy of the U.S. Geological Survey. `tools/sevan.mjs` builds the file.
+
+The ice, the camp, the car, the tent, the flags and the clothes are drawn in code, and the slow waltz and all sounds are made by the game. Photographs of [Scream of Soul](https://screamofsoul.am/en) and of the press were only looked at. The people at the camp are invented, and the look of the tent and the flags is a proposal of ours. The name and the sign of Scream of Soul belong to Scream of Soul.
+
+## A vase of your own
+
+The workshop, the clay, the glaze, the letters and the sounds are made in code. They follow public pictures of the studio and the vases of [Brutents Ceramics](https://brutents.co/), which are not bundled. Mane in the workshop is a figure of the game and not a portrait. The name and the sun sign of Brutents Ceramics belong to Brutents Ceramics. The windows face the way the house at 82 Araratyan Street does, after © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+The three songs that can be written on a vase are free of rights and follow the spelling of [Armenian Wikisource](https://hy.wikisource.org/): the medieval “Krunk”, “Tamam ashkharh” by Sayat-Nova (1712–1795) and “Yes im anush Hayastani” by Yeghishe Charents (1897–1937).
+
 ## Bus routes
 
 Bus route 1 follows the streets the [municipality announced in April 2023](https://www.yerevan.am/hy/news/12m-man-maknishi-nor-avtobowsnern-arden-shahagortsvowm-en/), as far as this map reaches. Stops are from OpenStreetMap. Turning places are estimates. Routes 13 and 18 follow the [city's list of routes](https://www.yerevan.am/uploads/media/default/0002/45/b3c45ed0711b4ec4432758ac1b0dea88c49c8a14.pdf), as far as this map reaches.

@@ -210,7 +210,7 @@ const models = [
     }),
   ]),
   ...aramSites.map((q) => [q.id, q.x, q.z, q.angle, aramDraw(q, { arch, portal, rail, tricolor })]),
-  ...upperSites.map((q) => [q.id, q.x, q.z, q.angle, upperDraw(q, { arch, portal, flight, rail, tricolor })]),
+  ...upperSites.filter((q) => q.key !== 'metro').map((q) => [q.id, q.x, q.z, q.angle, upperDraw(q, { arch, portal, flight, rail, tricolor })]),
   ...mashtotsSites.map((q) => [
     q.id,
     q.x,
@@ -218,7 +218,8 @@ const models = [
     q.angle,
     mashtotsDraw(q, { arch, portal, pediment, flight, rail, tricolor, rosette }),
   ]),
-  ...boulevardSites.map((q) => [
+  // The metro station is drawn by metroGateBaghramyan.js.
+  ...boulevardSites.filter((q) => q.key !== 'station').map((q) => [
     q.id,
     q.x,
     q.z,

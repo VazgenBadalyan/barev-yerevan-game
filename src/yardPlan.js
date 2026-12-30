@@ -13,6 +13,7 @@ import { lanes } from './junctions.js'
 import { isStreet } from './roadPlan.js'
 import { insidePolygon, size } from './streets.js'
 import { calm } from './sightsouthGround.js'
+import { cutClear, cutsAt } from './metroCuts.js'
 import { lotsOf } from './sightsouthLots.js'
 import { kerbPlan } from './carKerb.js'
 import { bodies } from './carBodies.js'
@@ -83,6 +84,8 @@ export const furnished = []
 export function designed(x, z) {
   // The five spaces of the parking guy, his own place and the drivers' way in.
   if (Math.abs(x - gameLot.x) < 20 && Math.abs(z - gameLot.z) < 20 && inTheWay(toLot(x, z))) return true
+  // The metro: its stairs, and the open line south of the centre.
+  if (cutClear(x, z, 0)) return true
   return (keepRows.get(Math.floor(z / kept.cell)) ?? []).some(([a, b]) => x >= a && x < b)
 }
 
@@ -378,6 +381,9 @@ export function survey(net, i, j, wood, stuff, east, south, strips = []) {
       const [from, to] = g.rows(k * kept.cell, (k + 1) * kept.cell)
       for (let r = from; r <= to; r++) g.row(r, a, b, keep)
     }
+  // Nobody's yard: the stairs of the metro and its open line. Hardly any tile has them.
+  if (cutsAt(g.x + 84, g.z + 84, 120))
+    for (let n = 0; n < g.cells.length; n++) if (cutClear(g.x + ((n % count) + 0.5) * step, g.z + (Math.floor(n / count) + 0.5) * step, 0.4)) g.cells[n] |= keep
   const out = ({ x, z, nx, nz }, length, r) => g.band(x, z, x + nx * length, z + nz * length, r, door, 0)
   for (const b of blocks) {
     g.fill(b.pts, house)

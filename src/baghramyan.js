@@ -1,4 +1,3 @@
-import { fareDoors } from './metroDoors.js'
 import { box, decal, cyl, orb, solid, label, PI } from './engine.js'
 import { scienceSteps, schoolSteps, courtSteps, campusSteps } from './baghramyanPlan.js'
 
@@ -236,44 +235,6 @@ function writers(f, outline, level, { height: h }, { arch, portal, rosette }) {
   })
   f.sign(label('ՀԱՅԱՍՏԱՆԻ ԳՐՈՂՆԵՐԻ ՄԻՈՒԹՅՈՒՆ', '#583526', '#ffe6b7', 10), 0.26, 4.29, 1.03, 4.25, 0.409)
 }
-function station(f, outline, level, { height: h }, { rail }) {
-  const trim = 0xc6beb1
-  fareDoors(f, 0, 0)
-  outline(h, 0x56545a, (e, w) => {
-    e.box(0x38353a, 0, 5.89, 0.44, w, 1.63, 1.09)
-    if (front(e)) return
-    const n = Math.round(w / 2.01)
-    for (let j = 0; j < n; j++) e.window(centre(j, n, w), 0.32, 4.92, 1.76, 0.081, j, false)
-  })
-  f.box(iron, 0, 5.93, 1.59, 35.77, 1.77, 3.51)
-  f.box(trim, 0, 6.88, 1.62, 36.02, 0.145, 3.74)
-  f.box(0x867e77, 0, 5.08, 1.62, 36.02, 0.115, 3.74)
-  for (let i = -8; i <= 8; i++) {
-    const x = i * 1.964
-    f.box(0x4d4848, x, 5.93, 3.361, 0.044, 1.77, 0.125)
-    f.panel(x, -1, 4.98, 0.125, 1.94, 0x465462, 7 + (i % 2), 0.57)
-    f.box(0x1a2025, x + 0.981, 2.46, 0.221, 0.093, 5.26, 0.183)
-    if (Math.abs(i) <= 3) {
-      f.window(x, 0.16, 2.83, 1.73, 0.252, i, false)
-      f.box(trim, x, 1.44, 0.307, 0.058, 2.77, 0.09)
-      f.box(trim, x, 1.12, 0.319, 1.77, 0.089, 0.1)
-    }
-  }
-  f.box(trim, 0, 3.73, 2.82, 15.41, 0.34, 5.75)
-  f.box(0x403a39, 0, 3.46, 5.62, 15.41, 0.26, 0.28)
-  f.sign(label('ՄԱՐՇԱԼ  ԲԱՂՐԱՄՅԱՆ', '#292830', '#f4edde', 10), 0, 5.94, 3.39, 12.9, 1.22)
-  for (const s of sides) {
-    for (const k of [7.29, 14.41]) {
-      f.box(0x595352, s * k, 2.41, 2.74, 0.323, 5.34, 0.36)
-      solid(s * k, 2.74, 0.32, 0.35, -0.21, 5.52)
-    }
-    const x = 7.25 * s
-    rail(f.shift(x, 5.14, PI / 2), 0, level(x, 5.14), 0.02, 8.41, 0xb3acab)
-    f.box(trim, x, level(x, 5.14) - 0.062, 5.14, 0.46, 0.59, 8.61)
-    solid(x, 5.14, 0.45, 8.61, level(x, 5.14) - 0.44, 1.51)
-    f.sign(label('Մ', '#cc4825', '#fff4da', 1), 12.18 * s, 5.89, 3.427, 1.34, 1.4)
-  }
-}
 function campus(f, outline, level, { height: h }, { tricolor, flight }) {
   const trim = 0xe4c5a3
   outline(h, trim, (e, w) => {
@@ -301,7 +262,7 @@ function campus(f, outline, level, { height: h }, { tricolor, flight }) {
   tricolor(f, -8.06, 22.55, 7.58, 3.84)
 }
 
-const models = { science, school, court, architects, writers, station, campus }
+const models = { science, school, court, architects, writers, campus }
 export function boulevardDraw(site, details) {
   return (f, outline, level) => models[site.key](f, outline, level, site, details)
 }

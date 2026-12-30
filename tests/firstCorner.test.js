@@ -28,6 +28,9 @@ test('Every value that is one for a whole triangle has been looked at', () => {
       'farCity.js': 'vHouse', // one house
       'foliage.js': 'vApart', // how far a leaf is, any corner will do
       'living/materials.js': 'surface box out3', // one piece of a wall, one room, one pane
+      'metroTunnel.js': 'vKind vCell', // one face of a tunnel, one piece of twelve metres: see metroCorners.test.js
+      'metroYardsKit.js': 'vKind', // one face beside the open line: see metroCorners.test.js
+      'metroRailsKit.js': 'railMark railCar', // one face of the open metro line, one car of a train
       'shopMaterial.js': 'shopPart', // one shop front
       'yardLife.js': 'yardKind', // one thing in a yard
     },

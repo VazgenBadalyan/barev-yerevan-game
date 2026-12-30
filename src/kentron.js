@@ -91,6 +91,7 @@ import { touchesReach, dryPieces, inReach } from './hrazdanReach.js'
 import { gardenStone } from './shahumyan.js'
 import { metroPaving } from './metroFountain.js'
 import { libraryId } from './metroCourt.js'
+import { cutsAt, paintCuts } from './metroCuts.js'
 import { atStation, cinemaPaving, southGround, southLow, squareTrees, stationRings } from './sightsouthGround.js'
 import { market } from './vernissagePlan.js'
 import { isakovStops } from './noragyughPlan.js'
@@ -874,6 +875,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
       c.restore()
     }
     if (special) plaza(c)
+    paintCuts(c, x + size / 2, z + size / 2, size * 0.71 + border)
     if (courtBounds(x + size / 2, z + size / 2, size / 2)) {
       c.save()
       c.translate(church.origin.x, church.origin.z)
@@ -953,7 +955,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
     z: z - border,
     span: size + 2 * border,
     designed,
-    metro: Math.hypot(x + size / 2 + 5913.12, z + size / 2 - 3705.82) < size * 0.71 + 65,
+    metro: cutsAt(x + size / 2, z + size / 2, size * 0.71),
   })
   const byCourt =
     Math.abs(x + size / 2 - court.origin.x) < size / 2 + 46 &&
@@ -1953,7 +1955,7 @@ export async function centreWorld(pace) {
     woods = forest(),
     walkLights = walkSignals(scene),
     leaves = fallenLeaves(scene, tiles),
-    grass = turf(scene, tiles, border, holes(true)),
+    grass = turf(scene, tiles, border, holes('court')),
     birds = pigeons(scene, tiles)
   // Houses that are drawn as the map says hide what is behind them.
   const perf = perfDraw(

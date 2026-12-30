@@ -1,7 +1,6 @@
 import { glassSteps } from './ysuCourt.js'
 import { terraceModel } from './greenGarden.js'
 import { fruitBoxes } from './abovyanWalk.js'
-import { fareDoors } from './metroDoors.js'
 import { musicHouse, abovyanSchool } from './isahakyanSites.js'
 import { upperSites, upperSteps } from './upperPlan.js'
 import { elevation } from './elevation.js'
@@ -12,7 +11,6 @@ import { nansenBust, streetWriter } from './upperWriters.js'
 const ivory = 0xe8d6ba,
   bronze = 0x835532,
   iron = 0x353236,
-  black = 0x302c29,
   green = 0x466339,
   pale = 0xddc09a
 const sides = [-1, 1]
@@ -43,88 +41,6 @@ function planter(f, x, z, y = 0.01) {
   f.box(0xc39c71, x, y + 0.505, z, 0.89, 0.1, 0.895)
   const [X, Z] = f.point(x, z)
   orb(green, X, y + 1.173, Z, 0.819, 1.53, 0.805)
-}
-// Yeritasardakan's inclined light well. Extrude in a tilted plane so the
-// ribs on the back and the reveals inside the rim also read from Teryan.
-function station(f, outline, h) {
-  const concrete = 0xdad1be
-  stationMarket(f)
-  fareDoors(f, 0, 1)
-  outline(h, concrete, (e, w) => {
-    e.panel(0, -3, 0.58, 0.027, w, 0x605956)
-    if (e.z > -18) {
-      panes(e, w - 0.182, -0.3, 3.107, 0.058, Math.max(1, Math.round(w / 1.48)), bronze, 0x62676d)
-      e.box(black, 0, 3.18, 0.044, w + 0.058, 0.164, 0.49)
-      e.box(concrete, 0, 3.953, 0.052, w + 0.1, 1.45, 0.38)
-      e.box(0xaaa397, 0, h, -0.002, w + 0.158, 0.213, 0.698)
-    }
-  })
-  f.box(concrete, 0, 3.99, 2.432, 12.95, 1.51, 1.19)
-  for (let i = -8; i <= 8; i++) f.box(0xb8ab97, i * 0.752, 3.966, 3.034, 0.014, 1.424, 0.015)
-  f.box(iron, 0, 3.215, 1.446, 12.59, 0.129, 3.31)
-  for (const s of sides) f.box(concrete, 5.97 * s, 1.35, 2.6, 0.46, 4.112, 0.833)
-  f.sign(label('Ե Ր Ի Տ Ա Ս Ա Ր Դ Ա Կ Ա Ն', '#0000', '#392f28', 12), 0, 3.953, 3.045, 9.37, 0.854)
-  f.sign(label('Մ', '#ee6227', '#fff9e7', 1), -5.28, 3.98, 3.05, 1.034, 1.067)
-  // Rotate the axis laterally as well as vertically. The ribs, soffit
-  // and parallel bars across the glass share the same inclined basis.
-  const tilt = 0.832,
-    turn = 0.525,
-    cs = Math.cos(tilt),
-    sn = Math.sin(tilt)
-  function incline(x, d, j) {
-    const z = j * sn + d * cs
-    return [
-      -1.924 + x * Math.cos(turn) + z * Math.sin(turn),
-      6.397 + j * cs - d * sn,
-      -13.335 - x * Math.sin(turn) + z * Math.cos(turn),
-    ]
-  }
-  const pt = (t, r, j) => incline(r * Math.cos(t), r * Math.sin(t), j)
-  const ribs = 80
-  for (let i = 0; i < ribs; i++) {
-    const a = (i * TAU) / ribs,
-      b = ((i + 1) * TAU) / ribs,
-      m = a + 0.027
-    const band = (r, y, R, Y, color, kind = 1) =>
-      f.quad([pt(a, r, y), pt(b, r, y), pt(b, R, Y), pt(a, R, Y)], kind, color, null, 0.945)
-    band(7.62, -6.061, 7.62, 8.14, 0xaaa497, 21)
-    for (const [l, t, r, u] of [
-      [a, 7.62, m, 7.94],
-      [m, 7.94, b, 7.62],
-    ])
-      f.quad(
-        [pt(l, t, -6.06), pt(r, u, -6.06), pt(r, u, 8.12), pt(l, t, 8.12)],
-        21,
-        l === a ? 0xe5dccc : 0x847d71,
-        null,
-        0.91,
-      )
-    // Recessed joints stay readable even in the flat evening light.
-    f.quad(
-      [pt(a, 7.625, -5.66), pt(a + 0.0068, 7.726, -5.66), pt(a + 0.0068, 7.726, 8.12), pt(a, 7.625, 8.12)],
-      21,
-      0x665f56,
-    )
-    band(7.947, 8.122, 7.947, 8.534, ivory, 21)
-    band(7.947, 8.534, 7.031, 8.534, 0xefe6d4, 21)
-    band(7.031, 8.534, 7.031, 6.264, 0xb7afa1, 21)
-    band(7.031, 6.264, 0, 6.264, 0x47515f, 21)
-    band(6.894, 6.3, 7.034, 6.3, 0x1f242b, 21)
-  }
-  for (let i = -5; i <= 5; i++) {
-    const x = i * 1.211,
-      span = Math.sqrt(6.975 ** 2 - x * x)
-    f.quad(
-      [
-        incline(x - 0.069, -span, 6.392),
-        incline(x + 0.069, -span, 6.392),
-        incline(x + 0.069, span, 6.392),
-        incline(x - 0.069, span, 6.392),
-      ],
-      21,
-      0x1d2227,
-    )
-  }
 }
 // Two long wings meet a faceted rotunda at the corner of Koryun.
 function medical(f, outline, h, { arch, tricolor }) {
@@ -489,7 +405,6 @@ function supermarket(f, outline, h) {
 const models = {
   chamber: musicHouse,
   abovyanSchool,
-  metro: station,
   medical,
   seminary,
   clinic,
@@ -562,65 +477,6 @@ export function plazaDraw(f, q) {
   }
   portalRoof(f)
   solid(0, 0, 2.79, 6.921, 0, 3.477)
-}
-
-// Small street sellers alongside the station. Keep the immediate approach
-// clear along both crossing lines used by commuting pedestrians.
-function stationMarket(f) {
-  const books = [0x4d653c, 0x9d3028, 0x89674b, 0xe7b15c, 0x33445a, 0xbd826a, 0xe6d4b0]
-  const e = f.shift(8.63, 3.26)
-  e.box(0x745037, 0, 0.419, 0, 2.644, 0.878, 1.057)
-  e.box(0x563524, 0, 0.874, 0, 2.778, 0.091, 1.176)
-  for (let side of sides) e.box(iron, side * 1.224, 1.442, -0.442, 0.062, 2.804, 0.062)
-  for (let i = -5; i <= 5; i++) {
-    e.box(i % 2 ? 0x224c45 : 0x2f7161, i * 0.274, 2.651, 0, 0.276, 0.084, 1.778)
-    e.box(i % 2 ? 0x224c45 : 0x2f7161, i * 0.274, 2.527, 0.863, 0.275, 0.243, 0.052)
-    for (let j = 0; j < 2; j++) {
-      const x = i * 0.229,
-        z = 0.241 - j * 0.484
-      e.box(0x836448, x, 0.978, z, 0.237, 0.142, 0.46)
-      for (let k = 0; k < 3; k++)
-        e.box(
-          books[(i + 8 + j * 2 + k * 4) % 7],
-          x,
-          1.097 + 0.089 * k,
-          z - 0.116 * k + 0.082,
-          0.206,
-          0.201,
-          0.039,
-        )
-    }
-  }
-  e.sign(label('Բ Ա Ց Ի Կ Ն Ե Ր', '#183e34', '#f5df9e', 6), 0, 0.65, 0.549, 1.881, 0.368)
-  solid(8.63, 3.26, 2.72, 1.14, 0, 1.434)
-  const u = -13.62,
-    z = 2.39,
-    t = f.shift(u, z)
-  cyl(iron, u, 1.362, z, 0.036, 2.772)
-  for (let i = 0; i < 12; i++) {
-    const a = (i * PI) / 6,
-      b = ((i + 1) * PI) / 6
-    const part = (a, r, h) => [r * Math.sin(a), h, r * Math.cos(a)]
-    t.quad(
-      [part(a, 1.41, 2.159), part(b, 1.41, 2.159), part(b, 0.043, 2.773), part(a, 0.043, 2.773)],
-      21,
-      i % 2 ? 0xf4dbc2 : 0xa94238,
-    )
-  }
-  t.box(0x836e57, 0, 0.368, 0, 1.908, 0.824, 0.84)
-  for (let i = -2; i <= 2; i++) {
-    let x = i * 0.361
-    t.box(0xbc8b58, x, 0.851, 0, 0.343, 0.191, 0.774)
-    for (let j = 0; j < 8; j++)
-      orb(
-        [0xb43226, 0xf9972f, 0x94a636, 0xce6c35, 0x923f23][i + 2],
-        u + x + ((j % 2) - 0.5) * 0.143,
-        0.972 + 0.051 * (j % 3),
-        z + 0.172 * (Math.floor(j / 2) - 1.5),
-        0.163,
-      )
-  }
-  solid(u, z, 2, 0.924, 0, 1.126)
 }
 
 let stairSign, glassCanopy, shopSign

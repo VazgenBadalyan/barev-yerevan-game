@@ -105,8 +105,11 @@ test('the three station flights work uphill and downhill and exclude cars', () =
       assert.equal(clear(line.reverse(), 'up', lower), 0)
     }
     for (let j = 0; j < q.count; j++) {
-      const p = at(((j + 0.5) * q.length) / q.count)
-      assert.ok(Math.abs(ground(p.x, p.z) - (lower * (j + 1)) / q.count) < 0.0001)
+      // The pavement goes on over the lower part of the stair.
+      const u = ((j + 0.5) * q.length) / q.count,
+        p = at(u)
+      assert.ok(Math.abs(ground(p.x, p.z, u < q.open ? 0 : lower) - (lower * (j + 1)) / q.count) < 0.0001)
+      if (u > q.open) assert.equal(ground(p.x, p.z, 0), 0)
     }
     assert.equal(ground(b.x, b.z, lower), lower)
     assert.equal(ground(b.x, b.z, 0), 0)
@@ -116,7 +119,7 @@ test('the three station flights work uphill and downhill and exclude cars', () =
     assert.ok(net.contact(p.x, p.z, 0.451))
     assert.ok(!net.contact(p.x, p.z, 0.451, lower))
   }
-  clear([to(-17.31, 21.7), to(-15, 14), to(1, 16), to(20.35, 19), to(20.35, 31)], 'park exit', lower)
+  clear([to(-17.31, 21.7), to(-10, 19), to(10, 19), to(20.35, 19), to(20.35, 31)], 'park exit', lower)
   clear([to(-17.31, 21.7), to(-18.25, 1), to(-18.25, -12.72)], 'north exit', lower)
 })
 test('stadium west tunnel clears the stands and leads onto the pitch', () => {

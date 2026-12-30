@@ -11,6 +11,7 @@ import { walkArms, walkTime } from './walkPlan.js'
 import { central, isStreet } from './roadPlan.js'
 import { raisedRoad, roadLevel } from './gorgePlan.js'
 import { streetFloor } from './elevation.js'
+import { cutHides, cutWays } from './metroCuts.js'
 
 const { min, max, abs, hypot, floor, round } = Math
 export const stride = 1.5 // metres between two places of a way
@@ -345,8 +346,9 @@ export function pathsOf(net, i, j) {
     key = i + ',' + j
   if (!book.legs.has(key)) {
     const legs = []
-    for (const f of net.features(i, j)) {
-      if (f.type !== 'path' || book.done.has(f)) continue
+    // The ways down to the metro know their height. They take the place of flat ones.
+    for (const f of [...net.features(i, j), ...cutWays(i, j).map((pts) => ({ type: 'path', pts }))]) {
+      if (f.type !== 'path' || book.done.has(f) || cutHides(f.pts)) continue
       book.done.add(f)
       for (let k = 1; k < f.pts.length; k++) {
         const a = f.pts[k - 1],
@@ -370,6 +372,7 @@ export function pathsOf(net, i, j) {
 export function openLeg(net, leg) {
   if (leg.open !== undefined) return leg.open
   leg.open = true
+  if (leg.a.y !== undefined) return true
   for (let s = 0; s <= leg.length && leg.open; s += 1.4) {
     const x = leg.a.x + ((leg.b.x - leg.a.x) * s) / leg.length,
       z = leg.a.z + ((leg.b.z - leg.a.z) * s) / leg.length,

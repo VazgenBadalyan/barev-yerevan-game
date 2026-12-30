@@ -18,11 +18,13 @@ import { zodiacGarden } from './zodiac.js'
 import { letterWall } from './alphabetWall.js'
 import { museumGarden } from './matenadaranGarden.js'
 import { gerdaMemorial } from './gerdaMemorial.js'
+import { metroRails } from './metroRails.js'
 import { victoryBridge } from './victoryBridge.js'
 import { footbridges } from './reachBridges.js'
 import { operaSculptures } from './operaSculptures.js'
 import { shahumyan } from './shahumyan.js'
 import { fountainCourt } from './metroFountain.js'
+import { metroGates } from './metroGates.js'
 import { kondLanes } from './kondLanes.js'
 import { stationFountain } from './david.js'
 import { parkBoard } from './chessCorner.js'
@@ -196,6 +198,7 @@ export async function places(pace) {
   const alley = shahumyan(build)
   await pace(0.20)
   const metro = fountainCourt(build)
+  const gates = metroGates(build)
   const lanes = kondLanes(build)
   await pace(0.24)
   const festival = aznavourArt(build)
@@ -203,6 +206,7 @@ export async function places(pace) {
   letterWall()
   museumGarden()
   gerdaMemorial()
+  const openLine = metroRails()
   await pace(0.28)
   const board = parkBoard(build)
   const updateFair = fair(build)
@@ -289,10 +293,12 @@ export async function places(pace) {
     lanes(p, t)
     alley(p, t)
     metro(p, t)
+    gates(p, t)
     board.visible = Math.hypot(p.x - board.position.x, p.z - board.position.z) < 225
     updateFair(p, t)
     festival(p, t)
     zodiac(p, t)
+    openLine(p, t)
     updateCivic(p, t)
     wheel(p, t)
     // Mother Armenia is seen from afar, but not on a phone: it would build the whole

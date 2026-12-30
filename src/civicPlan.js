@@ -41,6 +41,7 @@ import { centreSites, centreClear } from './centrePlan.js'
 import { inShahumyan } from './shahumyanPlan.js'
 import { eastSites, eastClear, eastSteps } from './eastPlan.js'
 import { metroClear } from './metroCourt.js'
+import { cutClear } from './metroCuts.js'
 import { westSites, westClear } from './kondPlan.js'
 import { southSites, plazaTower, southSteps, stationClear } from './stationPlan.js'
 import { crossSites, crossSteps, crossClear } from './crossroadsPlan.js'
@@ -354,6 +355,7 @@ export function reserve(x, z) {
     reservedYard(x - 6000, z + 3000) ||
     inShahumyan({ x: x - 6000, z: z + 3000 }) ||
     metroClear(x, z) ||
+    cutClear(x - 6000, z + 3000) ||
     gorgeClear(x, z) ||
     museumClear(x, z) ||
     centreClear(x, z) ||

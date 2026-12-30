@@ -138,7 +138,7 @@ export function passersby(locals, net = streets) {
   const alone = (x, z, room, mate) => !locals.some((o) => o !== mate && o.route && hypot(o.body.pos.x - x, o.body.pos.z - z) < room)
   function put(a, q, yaw) {
     kerbField(net, q.x, q.z, field)
-    a.body.pos.set(q.x, streetFloor(q.x, q.z, null, field.street ? roadLevel(field.street) : undefined), q.z)
+    a.body.pos.set(q.x, q.y ?? streetFloor(q.x, q.z, null, field.street ? roadLevel(field.street) : undefined), q.z)
     a.body.group.rotation.y = yaw
     a.start.copy(a.body.pos)
     a.end.copy(a.body.pos)
@@ -303,7 +303,7 @@ export function passersby(locals, net = streets) {
     const x = from.x + (at.x - from.x) * t,
       z = from.z + (at.z - from.z) * t
     if (!unseen(x, z, p) || !alone(x, z, 1.9)) return 0
-    put(a, { x, z }, atan2(at.x - x, at.z - z))
+    put(a, { x, z, y: from.y && from.y + (at.y - from.y) * t }, atan2(at.x - x, at.z - z))
     a.speed = a.gait * 0.88
     a.route = { path: true, from, at, places: [], over: true, turns: 0, mate: null }
     a.end.set(at.x, a.body.pos.y, at.z)

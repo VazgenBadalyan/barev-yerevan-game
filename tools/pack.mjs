@@ -10,8 +10,10 @@ const { output } = await build({
   logLevel: 'error',
 })
 const js = output.find((part) => part.isEntry).code
-// The offline file has to carry every alphabet itself.
-const css = read(html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(/url\((?:\.\/)?([\w-]+\.woff2)\)/g, (_, name) =>
+// The offline file has to carry every alphabet itself, and the styles that the site loads
+// only for the lake and the workshop.
+const first = html.match(/href="\.\/assets\/([^"]+\.css)"/)[1], later = readdirSync('dist/assets').filter((name) => name.endsWith('.css') && name !== first)
+const css = [first, ...later].map((name) => read('assets/' + name)).join('\n').replace(/url\((?:\.\/)?([\w-]+\.woff2)\)/g, (_, name) =>
   'url(data:font/woff2;base64,' + readFileSync('dist/assets/' + name).toString('base64') + ')')
 const types = {
   mp3: 'audio/mpeg',

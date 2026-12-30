@@ -1,3 +1,5 @@
+import { agreed } from './outingPlaces.js'
+
 // Keep high scores across visits. This is independent from the per-session
 // wallet and the invitation stamps, which control first-finish payouts.
 export const challenges = [
@@ -42,7 +44,7 @@ export const challenges = [
     '4',
   ],
 ]
-export const encounters = [
+const invited = [
   [
     'wedding',
     'A wedding at Dvin',
@@ -85,9 +87,26 @@ export const encounters = [
     'Join the night shift on Aragats. Find where a shower of particles hit, repair a detector and keep the station alive in a storm.',
     'Read the map at once, bring the power back fast, and save the burst just before lightning ends it.',
   ],
+  [
+    'sevan',
+    'Wild ice on Sevan',
+    'Lake Sevan',
+    'Drive out to the lake with Scream of Soul. Lace up your skates, learn a few moves on the frozen inlet and skate your own programme with the mountains all around.',
+    'Skate five different moves and link them in long lines.',
+  ],
+  [
+    'brutents',
+    'A vase of your own',
+    'Brutents Ceramics',
+    'Visit Mane in the workshop. Shape a round vase, paint a song on it in blue, and open the kiln when it has cooled.',
+    'Work with a calm hand, from the clay to the last letter.',
+  ],
 ]
+// A mission in a real company is only there when the company has said yes.
+export const encounters = invited.filter(([id]) => agreed[id] !== false)
 export const missions = [...challenges, ...encounters]
-// These two are given on Mount Aragats, a scene of its own.
+// These two are given on Mount Aragats, a scene of its own. The ones at the lake and in the
+// workshop are in outingPlaces.js.
 export const mountainMissions = ['aragats', 'storm']
 const storageKey = 'yerevan.missionStars.v1'
 export function scoreBook(store) {

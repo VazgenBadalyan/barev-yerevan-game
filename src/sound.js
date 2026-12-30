@@ -1244,67 +1244,6 @@ export function collegeBeat(i) {
   })
 }
 
-// Metro pneumatic doors, traction motor and pairs of wheel joints use the game's mute bus.
-export function metroSound() {
-  if (!ctx) return () => {}
-  const s = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter(),
-    gain = ctx.createGain()
-  s.buffer = noiseBuf
-  s.loop = true
-  filter.type = 'lowpass'
-  gain.gain.value = 0
-  s.connect(filter).connect(gain).connect(master)
-  s.start()
-  let previous = '',
-    distance = 0,
-    stopped = false
-  return (state, dt) => {
-    if (stopped) return
-    const t = ctx.currentTime
-    if (!state) {
-      stopped = true
-      gain.gain.setTargetAtTime(0, t, 0.035)
-      s.stop(t + 0.17)
-      return
-    }
-    const { phase, progress: u } = state
-    const speed = phase === 'travel' ? 4 * u * (1 - u) : phase === 'arrive' ? 0.94 * (1 - u) : 0
-    filter.frequency.setTargetAtTime(220 + 536 * speed, t, 0.085)
-    gain.gain.setTargetAtTime(0.046 + speed * 0.65, t, 0.065)
-    distance += speed * dt
-    if (distance > 0.304) {
-      distance -= 0.304
-      tone(131, 0.095, 0.068 * speed, 'triangle', 0, 47)
-      tone(107, 0.123, 0.055 * speed, 'triangle', 0.084, 38)
-    }
-    if (previous === phase) return
-    previous = phase
-    if (phase === 'open' || phase === 'close') {
-      if (phase === 'close') {
-        tone(831, 0.36, 0.057)
-        tone(622, 0.39, 0.064, 'sine', 0.197)
-      }
-      const start = t + (phase === 'close' ? 0.54 : 0)
-      const source = ctx.createBufferSource(),
-        f = ctx.createBiquadFilter(),
-        g = ctx.createGain()
-      source.buffer = noiseBuf
-      f.type = 'bandpass'
-      f.frequency.value = 1964
-      g.gain.value = 0
-      g.gain.setValueAtTime(0, start)
-      g.gain.linearRampToValueAtTime(0.136, start + 0.18)
-      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.86)
-      source.connect(f).connect(g).connect(master)
-      source.start(start)
-      source.stop(start + 0.89)
-      tone(147, 0.217, 0.099, 'triangle', start - t + 0.825, 49)
-    }
-    if (phase === 'travel') tone(55, 3, 0.087, 'triangle', 0, 169)
-  }
-}
-
 // The dance calls share the existing master bus, mute switch and noise sample.
 export function weddingSound(event) {
   if (!ctx || !enabled) return

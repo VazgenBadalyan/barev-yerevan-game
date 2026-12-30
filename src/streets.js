@@ -153,6 +153,9 @@ import { centreStops, centreHeights } from './centrePlan.js'
 import { garden as fountainAlley, parkWalls } from './shahumyanPlan.js'
 import { easternStops, eastHeights, stadiumId, stadiumSite, stadiumWalls } from './eastPlan.js'
 import { libraryId, courtSite, undergroundWalls } from './metroCourt.js'
+import { cuts } from './metroCuts.js'
+import { metroHouseId } from './metroGateYard.js'
+import { stationId } from './metroGateYouthPlan.js'
 import { westStops, westHeights } from './kondPlan.js'
 import { laneHeight, kondParcel } from './kondHomes.js'
 import { southernStops, southHeights, centralPool } from './stationPlan.js'
@@ -767,7 +770,7 @@ export function makeNetwork(data, room = roadRoom) {
     if (id === chalet.id || id === sail || id === kiosk.id) building.custom = true
     // Keep the footprint and address. The stadium's stands get their own
     // collisions, while the library and shopping gallery are underground.
-    if (id === 15806889 || id === 18474969 || id === stadiumId || id === libraryId || id === metronomeId)
+    if (id === 15806889 || id === 18474969 || id === stadiumId || id === libraryId || id === metronomeId || id === metroHouseId || id === stationId)
       continue
     addTo(features, size, pts, 6, building)
     if (id === sail) continue
@@ -1090,6 +1093,10 @@ export function makeNetwork(data, room = roadRoom) {
   registerSite(riverFrame, banks)
   for (const q of reachBridges) registerSite(q.site, bridgeRails(q))
   registerSite(courtSite, undergroundWalls)
+  for (const { site, walls = [], roofs = [] } of cuts) {
+    registerSite(site, walls)
+    for (const { pts, top, ceiling } of roofs) suspend(pts, top, { ceiling })
+  }
   for (const [site, walls] of siteWalls) registerSite(site, walls)
   registerSite(stadiumSite, stadiumWalls)
   registerSite(training, trainingWalls)

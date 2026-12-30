@@ -28,7 +28,7 @@ function city() {
   const look = (times) => {
     for (let i = 0; i < times; i++) rest.look()
   }
-  return { common, commonPicture, pictures, group, own, sign, lamps, look, went: [own, lamps, lamps.geometry, common].map(heard) }
+  return { rest, common, commonPicture, pictures, group, own, sign, lamps, look, went: [own, lamps, lamps.geometry, common].map(heard) }
 }
 
 test('A place that is out of sight for a while leaves the graphics card, with its signs', () => {
@@ -63,6 +63,26 @@ test('It rests again after every visit, and only once in between', () => {
     group.visible = true
     look(4)
   }
+})
+
+test('Whoever leaves the city makes room at once, and what was in sight is there on the way back', () => {
+  const { rest, group, look, went, pictures, sign } = city()
+  rest.now()
+  assert.deepEqual([...went.map((q) => q()), pictures.length], [0, 0, 0, 0, 0])
+  group.visible = false
+  look(1)
+  rest.now()
+  assert.deepEqual(went.map((q) => q()), [1, 1, 1, 0])
+  assert.deepEqual(pictures, [sign])
+  // Once is enough, until somebody has been there again.
+  rest.now()
+  look(20)
+  assert.equal(pictures.length, 1)
+  group.visible = true
+  look(1)
+  group.visible = false
+  rest.now()
+  assert.equal(pictures.length, 2)
 })
 
 test('A place inside a hidden one rests as well', () => {

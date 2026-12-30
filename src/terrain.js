@@ -27,6 +27,7 @@ import { westernFloor } from './westHill.js'
 import { churchFloor } from './cathedralPlan.js'
 import { araratStep } from './gorgePlan.js'
 import { metroFloor } from './metroCourt.js'
+import { cutFloor } from './metroCuts.js'
 import { kondTread, onSimeonStair } from './kondSteps.js'
 import { gardenWalk } from './gardenPlan.js'
 import { approachHeight } from './civicPlan.js'
@@ -85,6 +86,8 @@ export function ground(x, z, y) {
     if (cathedral !== -Infinity) return cathedral
     const court = metroFloor(x, z, y)
     if (court != null) return court
+    const cut = cutFloor(x, z, y)
+    if (cut != null) return cut
     const step = onSteps(x, z)
     if (!step)
       return (

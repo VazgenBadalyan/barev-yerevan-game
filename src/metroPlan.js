@@ -1,10 +1,14 @@
 import { frame } from './sites.js'
 import { lower, courtSite, metroFlights, pointOnFlight, nearMetro } from './metroCourt.js'
 import { elevation } from './elevation.js'
-import { upperSites } from './upperPlan.js'
-import { boulevardSites } from './baghramyanPlan.js'
+import { entrance as youthEntrance } from './metroGateYouthPlan.js'
+import { marshal } from './metroGateBaghramyanPlan.js'
+import { friendship } from './metroGateBarekamutyunPlan.js'
+import { davidDoors } from './metroGateDavidPlan.js'
+import { andranikDoor } from './metroGateAndranikPlan.js'
 
-function station(name, hy, site, depth, reach) {
+// id: the stop on the line (metroLine.js) that lies behind this door.
+function station(id, name, hy, site, depth, reach) {
   const court = site === courtSite
   const f = court ? site : frame(site.x - 6000, site.z + 3000, site.angle)
   const x = court ? 3.75 : 0
@@ -14,32 +18,43 @@ function station(name, hy, site, depth, reach) {
   // Clear the vestibule, with enough pavement left to turn back and reboard.
   const out = f.world(x, depth + (court ? -1.79 : 1.79))
   const exit = { ...door, ...out, yaw: yaw + Math.PI, y: court ? lower : elevation(out.x, out.z) }
-  return { name, hy, door, exit, reach, f, x, depth }
+  return { id, name, hy, door, exit, reach, f, x, depth }
 }
 
+// A street door of another station. door is where one stands before the glass, yaw the way
+// one looks there; exit is where one comes out, looking away from the door. reach: half the
+// width of the doors. heads: the tops of the stairs, where a sign tells you to walk down.
+// gate: which of several ways out of the same station (metroVisit.js). walk: the way down.
+export function street({ id, name, hy, gate = 0, x, z, y, yaw, reach = 3, heads = [], walk = [], label = 'Metro entrance', side, back = 1.79, turn = Math.PI }) {
+  const f = frame(x, z, yaw), out = { x: x - Math.sin(yaw) * back, z: z + Math.cos(yaw) * back }
+  const door = { x, y, z, visit: true, yaw, pitch: 0.015 }
+  return { id, name, hy, gate, door, exit: { ...door, ...out, yaw: yaw + turn }, reach, f, x: 0, depth: 0, heads, walk: [...walk, door], label, side }
+}
 export const stations = [
-  station(
-    'Marshal Baghramyan',
-    'Մարշալ Բաղրամյան',
-    boulevardSites.find((q) => q.key === 'station'),
-    4.2,
-    6.8,
-  ),
-  station(
-    'Yeritasardakan',
-    'Երիտասարդական',
-    upperSites.find((q) => q.key === 'metro'),
-    4,
-    5.5,
-  ),
-  station('Republic Square', 'Հանրապետության հրապարակ', courtSite, 21.8, 8.84),
+  // Down a stair beside the avenue, below the bridge. See metroGateBaghramyanPlan.js.
+  street({
+    id: 'baghramyan',
+    name: 'Marshal Baghramyan',
+    hy: 'Մարշալ Բաղրամյան',
+    ...marshal.door,
+    reach: marshal.reach,
+    heads: marshal.heads,
+    walk: marshal.walk,
+  }),
+  street({ id: 'yeritasardakan', name: 'Yeritasardakan', hy: 'Երիտասարդական', ...youthEntrance }),
+  station('republic', 'Republic Square', 'Հանրապետության հրապարակ', courtSite, 21.8, 4.2),
+  // The two ends of the passage under the railway: Sevan street, then the railway station.
+  ...davidDoors.map((q) => street({ id: 'david', name: 'Sasuntsi David', hy: 'Սասունցի Դավիթ', ...q })),
+  street({ id: 'andranik', name: 'Zoravar Andranik', hy: 'Զորավար Անդրանիկ', ...andranikDoor }),
+  street({ id: 'barekamutyun', name: 'Barekamutyun', hy: 'Բարեկամություն', ...friendship.door, reach: friendship.reach, heads: friendship.heads, walk: friendship.walk }),
 ]
-export const metroVisits = stations.map(({ name, hy, door }, i) => ({
+// side: [English, Armenian] words that tell the second way out of a station from the first.
+export const metroVisits = stations.map(({ name, hy, door, walk = [door], side = ['', ''] }, i) => ({
   ...door,
-  name: 'Metro ride · ' + name,
-  hy: 'Մետրո · ' + hy,
+  name: 'Metro ride · ' + name + side[0],
+  hy: 'Մետրո · ' + hy + side[1],
   aliases: i === 2 ? ['Metro ride', 'Ride the Metro', 'Մետրո'] : [],
-  walk: [door],
+  walk,
   lookout: door,
   hint: 'Yerevan Metro',
 }))
@@ -47,7 +62,7 @@ export const metroVisits = stations.map(({ name, hy, door }, i) => ({
 const heads = metroFlights.map(q => ({
   ...courtSite.world(...pointOnFlight(q,1.55)), y: 2.2, label: 'Walk down to the Metro',
 }))
-const doors = stations.map(({door}) => ({ ...door, y: door.y + 2.82, label: 'Metro entrance' }))
+const doors = stations.map(({ door, label = 'Metro entrance' }) => ({ ...door, y: door.y + 2.82, label }))
 
 // A short-range walking cue, only on the approach side and on the same
 // level. At the doors the existing E prompt takes over.
@@ -62,8 +77,10 @@ export function metroApproach(p) {
       }
     } else if (p.y < -4.5 && q.z > -10 && platformAt(p) < 0) return doors[2]
   }
-  for (let i=0; i<2; i++) {
-    const { door, f, depth, reach } = stations[i]
+  for (let i=0; i<stations.length; i++) {
+    if (i === 2) continue
+    const { door, f, depth, reach, heads: tops = [] } = stations[i]
+    for (const q of tops) if (Math.hypot(p.x-q.x, p.z-q.z) < (q.near ?? 11) && Math.abs(p.y-q.y+2.2) < 1.6) return { label: 'Walk down to the Metro', ...q }
     if (Math.abs(p.x-door.x)>22 || Math.abs(p.z-door.z)>22 || Math.abs(p.y-door.y)>3) continue
     const q=f.local(p.x,p.z)
     if (q.z>depth && q.z<depth+18 && Math.abs(q.x)<reach+4 && platformAt(p)<0) return doors[i]
@@ -92,94 +109,4 @@ export function lobbyCamera(p, dx, dz) {
   if (towards <= 0) return 1
   const room = 2.62 - (p.x - door.x) * nx - (p.z - door.z) * nz
   return Math.max(0, Math.min(1, room / towards))
-}
-export const seconds = {
-  arrive: 3.65,
-  open: 1.04,
-  board: 2.7,
-  close: 1.64,
-  travel: 9.8,
-  alight: 2.3,
-  stop: 2.6,
-}
-export function journey(origin) {
-  let from = origin,
-    to = origin === 2 ? 1 : origin + 1,
-    phase = 'arrive',
-    time = 0,
-    onTrain = false,
-    queued = false,
-    leaving = false
-  const change = (name) => {
-    phase = name
-    time = 0
-  }
-  const next = () => from + Math.sign(to - from)
-  function board() {
-    if (phase === 'choose') change('board')
-    else if (!onTrain) queued = true
-  }
-  return {
-    get state() {
-      return {
-        from,
-        to,
-        next: next(),
-        phase,
-        time,
-        onTrain,
-        leaving,
-        queued,
-        through: origin !== from,
-        progress: Math.min(time / (seconds[phase] || 1), 1),
-      }
-    },
-    select(i) {
-      if (!onTrain && phase !== 'board' && stations[i] && i !== from) {
-        to = i
-        board()
-      }
-    },
-    press() {
-      if (phase === 'exit') change('alight')
-      else if (phase === 'stop') {
-        to = from
-        change('alight')
-      } else if (phase === 'travel') time = seconds.travel
-      else board()
-    },
-    cancel() {
-      if (!onTrain || phase === 'stop' || phase === 'exit') change('outside')
-      else if (phase !== 'alight') leaving = true
-    },
-    step(dt) {
-      time += dt
-      if (!(time >= seconds[phase])) return
-      switch (phase) {
-        case 'arrive':
-          change('open')
-          break
-        case 'open':
-          change(onTrain ? (to === from || leaving ? 'exit' : 'stop') : queued ? 'board' : 'choose')
-          break
-        case 'board':
-          onTrain = true
-          change('close')
-          break
-        case 'stop':
-          change('close')
-          break
-        case 'close':
-          change('travel')
-          break
-        case 'travel':
-          from = next()
-          change('open')
-          break
-        case 'alight':
-          change('outside')
-          break
-      }
-    },
-  }
 }
