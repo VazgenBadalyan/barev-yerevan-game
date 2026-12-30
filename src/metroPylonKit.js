@@ -180,7 +180,8 @@ export function rows(parent, fine, rough, places, { tints, slips, name = 'bays',
     lists.push({ wants, kinds, meshes, last: null })
     return meshes
   }
-  const all = grade(fine, rough ? 2 : 0)
+  // A list of its own: every grade counts only its own pieces, see write().
+  const all = [...grade(fine, rough ? 2 : 0)]
   if (rough) all.push(...grade(rough, 1), ...grade(rough, 0, true))
   // 0: not seen, 1: far, 2: near. A list is only written again when it has changed.
   const state = new Uint8Array(n), eye = new T.Vector3(), way = new T.Vector3(), back = new T.Matrix4()
