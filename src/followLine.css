@@ -93,6 +93,13 @@
   display: none;
 }
 
+/* A photo already fills the bubble on a small phone. */
+@media (max-height: 760px) {
+  #sayBubble:has(.photo) .followLine {
+    display: none;
+  }
+}
+
 /* Under the buttons of a finished mission. */
 .followLine[data-from='mission'] {
   justify-content: center;

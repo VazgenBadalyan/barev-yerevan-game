@@ -11,6 +11,7 @@ test('the way to Instagram opens our page beside the game', () => {
   assert.match(code, /'https:\/\/www\.instagram\.com\/yerevanbarev\/'/)
   assert.match(code, /target = '_blank'/)
   assert.match(code, /rel = 'noopener'/)
+  assert.match(code, /'keydown', \(e\) => e\.key === 'Enter' && e\.stopPropagation\(\)/)
 })
 test('every place that asks has its own words', () => {
   const asked = readdirSync('src').filter((f) => f.endsWith('.js') && f !== 'followLine.js')

@@ -29,5 +29,7 @@ export function followLine(from) {
     // Enter goes back to the game's own buttons when you return.
     link.blur()
   })
+  // On the page, Enter also presses the main button of the card.
+  link.addEventListener('keydown', (e) => e.key === 'Enter' && e.stopPropagation())
   return link
 }
