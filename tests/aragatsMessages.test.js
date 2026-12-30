@@ -8,7 +8,7 @@ import { packSpot, readSpot, readWish, wishLink } from '../src/wishLink.js'
 import { aragatsDots, cardDots, cardStops } from '../src/cityCards.js'
 import { city } from '../src/cityWishes.js'
 import { shelf } from '../src/wishShelf.js'
-import { nearestView } from '../server/messagePage.js'
+import { nearestView } from '../src/nearestView.js'
 import views from '../server/views.json' with { type: 'json' }
 import kentron from '../public/map/kentron.json' with { type: 'json' }
 import { aragatsGround } from '../src/aragatsGround.js'

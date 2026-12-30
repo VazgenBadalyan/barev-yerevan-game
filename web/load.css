@@ -10,6 +10,8 @@
   background: #8d7f70 url(data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAAAQBQCdASogABIAPuVgpE2pJaMiMAwBIByJYwAAW+l+yQc5YhgggiNQTDh5piYPJKsAAP7e3ks3u7qs+gBmGiFlUUnY1Wq9s9qFOlS/tmfPU0ekIwH9B7GIwAHuqrelTke8deLZXTzQJcM3b6G2tfTlSO1s5t1gWBaV94S0gm03Tu2uJZZjhp71CaczdjiA6FXGaFOGf6D1HpdwAAA=) center / cover;
   backdrop-filter: none;
 }
+/* The sketch above is Republic Square. A link to another place waits without it. */
+#loading.place { background-image: none }
 /* The day breaks when the city opens: the same view, without the shade and the words. */
 #loading[hidden]:not(.gone) {
   display: grid !important;
@@ -29,7 +31,6 @@
   transition: opacity 0.35s;
 }
 #firstView.here { opacity: 1 }
-#firstView.hint { filter: blur(16px); transform: scale(1.1) }
 /* Dark enough to read. */
 #loading::before {
   content: '';

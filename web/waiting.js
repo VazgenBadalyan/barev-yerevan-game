@@ -1,3 +1,5 @@
+import { linkedView } from '../src/nearestView.js'
+import { waitingSpot } from '../src/sameSpot.js'
 import { each, slides } from './slides.js'
 
 // While the city is on its way, people already see it: a picture of the first
@@ -7,28 +9,39 @@ const slide = 'yerevan.scene.v1'
 
 // Written without taking objects apart: this runs in browsers from 2019 too.
 export function waitingRoom(page, wishes, own) {
-  const tools = Object.assign({ get: (url) => fetch(url), dice: Math.random, wide: () => innerWidth / innerHeight > 0.75, elsewhere: () => new URLSearchParams(location.search).has('start') || !!location.hash, seen: (what) => getComputedStyle(what).opacity > 0 }, own)
+  const tools = Object.assign({ get: (url) => fetch(url), dice: Math.random, wide: () => innerWidth / innerHeight > 0.75, place: () => (waitingSpot() ? '' : linkedView(location.search)), seen: (what) => getComputedStyle(what).opacity > 0 }, own)
   const loading = page.getElementById('loading'),
     picture = page.getElementById('firstView'),
     said = page.getElementById('said'),
     bar = page.getElementById('bar')
   // A page without them, or one that already gave up.
   if (!picture || !said) return
-  let winter = false,
+  // The city starts in winter unless somebody chose summer, see src/season.js.
+  let winter = true,
     next = 0
   try {
     const kept = tools.storage || localStorage
-    winter = kept.getItem(season) === 'winter'
+    winter = kept.getItem(season) !== 'summer'
     // The next visit begins with the next line.
     next = Number(kept.getItem(slide)) || 0
     kept.setItem(slide, String((next + 1) % slides.length))
   } catch {}
   loading.style.setProperty('--from', -(next % slides.length) * each + 's')
   loading.classList.add('slides')
-  // A link to another place opens there. Then the square is only a hint of the city.
-  if (tools.elsewhere()) picture.classList.add('hint')
   picture.onload = () => picture.classList.add('here')
-  picture.src = './views/opening-' + (tools.wide() ? 'wide' : 'tall') + (winter ? '-winter' : '') + '.webp'
+  const square = './views/opening-' + (tools.wide() ? 'wide' : 'tall') + (winter ? '-winter' : '') + '.webp'
+  // A link to a message or a highlight opens there, so people see that place already,
+  // the same picture as on the message's own page. A phone that opens anew in the middle
+  // of a walk goes on where it was, not at the link.
+  const place = tools.place()
+  if (place) {
+    loading.classList.add('place')
+    picture.onerror = () => {
+      picture.onerror = null
+      picture.src = square
+    }
+  }
+  picture.src = place ? '.' + place : square
 
   const over = () => loading.hidden || bar.hidden
   async function read() {

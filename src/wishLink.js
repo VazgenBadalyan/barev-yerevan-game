@@ -1,6 +1,8 @@
 // A wish and its spot, checked the same way in a link, in this browser and on
 // the server. In a link the words sit after the #, which browsers do not send
 // to the web host.
+import { readSpot } from './wishSpot.js'
+export { readSpot }
 export const nameLimit = 40
 export const placeLimit = 40
 export const wishLimit = 120
@@ -29,7 +31,6 @@ export const wishId = (value) => (/^(w_[0-9a-z]{10}|first-\d{1,3})$/.test(value)
 export const commentId = (value) => (/^c_[0-9a-z]{10}$/.test(value) ? value : '')
 
 const degrees = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 1800) / Math.PI) / 10
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const tenth = (v) => Math.round(v * 10) / 10
 
 // [x, z, turn°, tilt°], and a height for places above the street.
@@ -37,14 +38,6 @@ export function packSpot(spot) {
   const at = [tenth(spot.x), tenth(spot.z), degrees(spot.yaw), degrees(spot.pitch)]
   if (Number.isFinite(spot.y)) at.push(tenth(spot.y))
   return at
-}
-export function readSpot(at) {
-  if (!Array.isArray(at) || at.length < 4 || at.length > 5) return null
-  if (!at.every((n) => /^-?\d{1,5}(\.\d{1,3})?$/.test(n))) return null
-  const [x, z, yaw, pitch, y] = at.map(Number)
-  const spot = { x, z, yaw: (yaw * Math.PI) / 180, pitch: clamp((pitch * Math.PI) / 180, -0.87, 0.72) }
-  if (y !== undefined) spot.y = clamp(y, -20, 300)
-  return spot
 }
 
 // Armenian letters grow sixfold in a normal link, which looks like junk in a
