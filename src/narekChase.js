@@ -13,6 +13,7 @@ import { ground } from './terrain.js'
 import { carHorn, chime, hushRadio, impact, readyHorn } from './sound.js'
 import { crowd } from './carTraffic.js'
 import { tally } from './counting.js'
+import { followLine } from './followLine.js'
 import { chase, grace, leash, nose, reach, tail, tumble, yard } from './narekPlan.js'
 import { weddingDecor } from './weddingDecor.js'
 import { ragdoll } from './ragdoll.js'
@@ -335,6 +336,7 @@ export function narekChase({ pink, contacts, fleet, garage, enter, exit, clear, 
     card.querySelector('small').textContent = eyebrow
     card.querySelector('h2').textContent = title
     card.querySelector('p').textContent = words
+    if (phase === 'saved') card.append(followLine('mission'))
   }
   function start() {
     if (!made) make()

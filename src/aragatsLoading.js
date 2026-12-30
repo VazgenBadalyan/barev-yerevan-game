@@ -51,7 +51,8 @@ export function aragatsLoading({ leave, dice = Math.random }) {
     // elsewhere: you will not stand where the picture was taken, so it is only a hint.
     // ride: the road from Yerevan takes the place of the lines.
     // brief: you are up there already, and only the land around you is missing.
-    show({ to = 'Aragats', elsewhere = false, ride = false, brief = false } = {}) {
+    // view: a picture of the message you will stand at, the same as on its own page.
+    show({ to = 'Aragats', elsewhere = false, view = '', ride = false, brief = false } = {}) {
       page?.remove()
       place = places[to]
       share = 0
@@ -60,7 +61,7 @@ export function aragatsLoading({ leave, dice = Math.random }) {
       page.setAttribute('aria-label', to)
       const there = to === 'Aragats', from = Math.floor(dice() * lines.length)
       page.classList.toggle('mountain', there)
-      page.classList.toggle('hint', elsewhere || brief)
+      page.classList.toggle('hint', (elsewhere && !view) || brief)
       page.innerHTML = `<img alt="">
         ${brief ? '' : `<small>ԲԱՐԵՎ, ${place.name} &nbsp; / &nbsp; ARMENIA</small><strong>Barev,</strong><em>${to}!</em>`}
         <div class="middle">${!there || ride || brief ? '' : `<p class="lines" aria-hidden="true">${lines.map(([what, more], i) => `<span style="--at:${(i - from + lines.length) % lines.length}"><b>${what}</b><small>${more}</small></span>`).join('')}</p>`}</div>
@@ -69,7 +70,14 @@ export function aragatsLoading({ leave, dice = Math.random }) {
         ${there && !brief ? '<button type="button" class="back">Back to Yerevan</button>' : ''}`
       const picture = find('img')
       picture.onload = () => picture.classList.add('here')
-      picture.src = place.view()
+      const usual = place.view()
+      if (view) {
+        picture.onerror = () => {
+          picture.onerror = null
+          picture.src = usual
+        }
+      }
+      picture.src = view ? '.' + view : usual
       const back = find('.back')
       if (back) back.onclick = leave
       document.body.append(page)

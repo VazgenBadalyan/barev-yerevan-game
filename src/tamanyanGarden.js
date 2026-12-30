@@ -414,12 +414,11 @@ export function gardenSide(q, w, h, t) {
   }
   if (q.primary && lines.has(q.id)) {
     gardenLine(q.id, w, h, q.floors - 1, t, 4.03)
-    if (q.id === 512846992 || q.id === 33075064) {
-      const west = q.id === 512846992
-      const sign = west ? 1 : -1
-      const span = west ? 12.05 : 13.86
-      const x = sign * (w / 2 - span / 2 - 0.38)
-      awnings(t, x, span, west ? 0x6a342d : 0x933739)
+    // Paulaner has this end of No. 5 across the garden, see frontages.js.
+    if (q.id === 33075064) {
+      const span = 13.86
+      const x = span / 2 + 0.38 - w / 2
+      awnings(t, x, span, 0x933739)
       for (const dir of sides)
         t.block(0x8a5f46, x + dir * (span / 2 - 0.13), 1.975, 0.129, 0.256, 3.95, 0.241)
       t.block(0x392c29, x, 3.668, 0.146, span - 0.41, 0.381, 0.242)

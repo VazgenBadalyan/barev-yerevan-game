@@ -3,6 +3,7 @@
 import { quietly } from './aragatsFree.js'
 import { mountainCode } from './aragatsCode.js'
 import { aragatsLoading } from './aragatsLoading.js'
+import { nearestView } from './nearestView.js'
 import { whyClosed } from './whyClosed.js'
 import './aragats.css'
 
@@ -106,7 +107,7 @@ export function aragatsTrip(options) {
       if (trip) return
       const mine = (trip = { way: [byTaxi, mission, at], anew, again })
       options.away?.(true)
-      wait({ elsewhere: !!(byTaxi || mission || at), ride: byTaxi })
+      wait({ elsewhere: !!(byTaxi || mission || at), view: at && nearestView(at), ride: byTaxi })
       try {
         // One mountain at a time: the last one has to be out of memory first.
         const [{ aragatsVisit }] = await Promise.all([fetchCode(), cleared])

@@ -7,6 +7,7 @@ import { waterFight, rounds, range, keepInside, splashRange } from './vardavarPl
 import { waterScene } from './waterScene.js'
 import { chime, splashSound } from './sound.js'
 import { tally } from './counting.js'
+import { followLine } from './followLine.js'
 
 const drop =
   '<svg viewBox="0 0 24 28" fill="currentColor" aria-hidden="true"><path d="M12 0C10 4 2 12 2 17a10 10 0 1 0 20 0C22 12 14 4 12 0Z"/><path fill="none" stroke="white" stroke-linecap="round" stroke-width="2" d="M6 16q-1 5 4 6"/></svg>'
@@ -53,6 +54,8 @@ export function createVardavar({ record, player, enter, exit, award, canvas, hel
   const el = (id) => byId('v-' + id)
   const marks = Array.from(el('marks').children)
   const ammo = Array.from(el('ammo').children)
+  const follow = followLine('mission')
+  el('card').append(follow)
   const wet = Array.from(el('wet').children)
   const projected = V()
   const lens = el('lens')
@@ -137,6 +140,7 @@ export function createVardavar({ record, player, enter, exit, award, canvas, hel
     const won = phase === 'won'
     el('card').hidden = false
     panel.classList.add('decision')
+    follow.hidden = paused || !won || index !== 2
     el('kicker').textContent = site.hy + '   /   ' + (index + 1) + ' of 3'
     el('result').textContent = paused
       ? 'Water break'

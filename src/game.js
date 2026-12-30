@@ -21,6 +21,7 @@ import { softly } from './softly.js'
 import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook, mountainMissions } from './missionBook.js'
 import { beat, doing, trouble, tally } from './counting.js'
+import { followLine } from './followLine.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
 import { narekChase } from './narekChase.js'
@@ -1784,6 +1785,7 @@ export function game(world, home) {
           '</button>' + (cityRecordings ? '<button data-act="city-sound"></button>' : '') + '<button data-act="full">Full screen</button>' +
           (up ? '' : '<button data-act="again">' + (!free || stage === 7 ? 'Replay story' : 'Cascade story') + '</button>')) +
       '</div></article>'
+    if (!map) links.querySelector('.actions').append(followLine('menu'))
     // A phone keeps the time of day and the sound here, off the main screen.
     const labels = () => {
       for (const [act, text] of [

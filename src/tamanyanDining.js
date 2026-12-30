@@ -1,4 +1,5 @@
 import { box, orb, mat, label } from './engine.js'
+import { roundel } from './beerHall.js'
 // Canvas outside the No. 3 colonnade and the garden-facing restaurant
 // rows. Keeping the support line out of the arcade leaves its doors open.
 const wine = 0x88222d,
@@ -7,6 +8,7 @@ const wine = 0x88222d,
   walnut = 0x633a25,
   iron = 0x322c27
 export const gardens = new Map([
+  ['PAULANER', [0x17305c, 0xc49a3a, 'beer']],
   ['Charles', [burgundy, 0xcca55d, 'brass']],
   ['Gotcha', [0x8e2b2a, 0xeee3c7, 'slats']],
   ['Limone', [wine, 0xe8d6af, 'lemon']],
@@ -124,6 +126,12 @@ export function gardenBays(f, name, w, items, sign, recessed, obstacle) {
   }
   if (recessed) {
     f.sign(sign, 0, 3.644, offset + 0.062, 4.13, 0.505)
+  } else if (style === 'beer') {
+    // One on the bare wall towards Charles, one over the awning for whoever walks along it.
+    const x = 0.62 - width * 0.5
+    f.box(iron, x, 4.3, 0.62, 0.05, 0.06, 1.24)
+    roundel(f.shift(x, 0.72, Math.PI * 0.5), 3.79, 0.96, true)
+    roundel(f.shift(-width * 0.5 - 1.33, 0), 2.42, 1.16)
   } else if (items) {
     const x = width * 0.5 - 0.486
     const dir = f.shift(x, 0.87, Math.PI * 0.5)

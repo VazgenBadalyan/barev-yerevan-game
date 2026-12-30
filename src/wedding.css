@@ -89,7 +89,7 @@
   align-self: center;
   font-size: 14px;
 }
-#invitation.wedding .answers button:is(:hover, :focus-visible),
+#invitation.wedding .answers button:is(:hover, :focus),
 #invitation.wedding .answers button:only-of-type {
   background: #ffcf5c;
   color: #211520;

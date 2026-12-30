@@ -1,6 +1,4 @@
 import { signIcons, signNames } from '../src/signWays.js'
-import { onAragats } from '../src/aragatsSpot.js'
-import views from './views.json' with { type: 'json' }
 
 // The page behind a shared message: /m/w_… opens at once, on any phone, and shows
 // the words in a bubble over Yerevan. From here people open it on its spot, answer
@@ -372,24 +370,6 @@ if(mail){
     button.disabled=false
   }
 }`
-
-// The photographed place nearest to a message, preferably one that looks the same way.
-// The pictures are taken in the game and live in web/views, his head always at the same
-// point so the bubble fits. views.json has [name, x, z, turn°] for each. Far from all of
-// them the page shows Ararat. The climb up Aragats has a few pictures, and one of them
-// always fits better than the city.
-const reach = 110,
-  climb = 3000
-export function nearestView(spot, list = views) {
-  let best = '',
-    least = Infinity
-  for (const [id, x, z, turn] of spot ? list : []) {
-    const far = Math.hypot(x - spot.x, z - spot.z),
-      off = Math.abs(((((turn - (spot.yaw * 180) / Math.PI) % 360) + 540) % 360) - 180)
-    if (far <= (onAragats(spot) ? climb : reach) && far + off / 3 < least) [best, least] = [id, far + off / 3]
-  }
-  return best && `/views/${best}.jpg`
-}
 
 // message: { id, wish, name, place, photo } as far as the server may tell, or null
 // when it is gone. view: a picture of its spot. carried: the link itself may hold the rest, after the #.

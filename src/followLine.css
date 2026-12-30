@@ -1,0 +1,127 @@
+.followLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  color: #c3ccd8;
+  font: 550 13px/1.35 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  letter-spacing: 0;
+  text-align: left;
+  text-decoration: none;
+  text-shadow: none;
+  pointer-events: auto;
+}
+.followLine[hidden] {
+  display: none;
+}
+.followLine svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+}
+.followLine :is(b, span) {
+  display: block;
+}
+.followLine b {
+  color: #fff;
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.followLine:is(:hover, :focus-visible) b {
+  color: var(--gold);
+}
+
+/* The last row of the menu, as wide as its buttons. */
+.followLine[data-from='menu'] {
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  gap: 13px;
+  margin-top: 8px;
+  padding: 14px 2px 0;
+  border-top: 1px solid #ffffff1c;
+}
+.followLine[data-from='menu'] div {
+  flex: 1;
+}
+.followLine[data-from='menu'] b {
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.followLine[data-from='menu'] span {
+  color: #aab4c2;
+  font-size: 12.5px;
+}
+.followLine[data-from='menu'] svg:last-child {
+  width: 17px;
+  height: 17px;
+  color: #aab4c2;
+}
+@media (pointer: fine) and (min-width: 671px) {
+  .followLine[data-from='menu'] {
+    margin-top: 4px;
+    padding-top: 12px;
+  }
+  .followLine[data-from='menu'] div {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+}
+
+/* Dark ink on your own yellow bubble. */
+#sayBubble .followLine {
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid #17202b26;
+  color: #3c300b;
+}
+#sayBubble .followLine :is(svg, b) {
+  color: var(--ink);
+}
+#sayBubble .followLine:is(:hover, :focus-visible) {
+  outline: 0;
+}
+#sayBubble .followLine:is(:hover, :focus-visible) b {
+  text-decoration-thickness: 2.5px;
+}
+/* The bubble is read from far away, or its room is needed for something else. */
+#sayBubble:is(.far, .typing) .followLine,
+#sayBubble:has(.pass) .followLine {
+  display: none;
+}
+
+/* A photo already fills the bubble on a small phone. */
+@media (max-height: 760px) {
+  #sayBubble:has(.photo) .followLine {
+    display: none;
+  }
+}
+
+/* Under the buttons of a finished mission. */
+.followLine[data-from='mission'] {
+  justify-content: center;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid #ffffff1c;
+}
+#aragats .followLine {
+  grid-column: 1 / -1;
+}
+/* A phone held sideways: one slim row, and in the bubble the room goes to Share. */
+@media (max-height: 480px) {
+  .followLine[data-from='mission'] {
+    margin-top: 10px;
+    padding-top: 9px;
+  }
+  .followLine[data-from='mission'] div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  #sayBubble .followLine {
+    display: none;
+  }
+}

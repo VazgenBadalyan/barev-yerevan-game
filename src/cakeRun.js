@@ -7,6 +7,7 @@ import { pickupScene } from './cakePickup.js'
 import { chime, mealSound, nextTrack, weddingRadio, weddingSound } from './sound.js'
 import { bakery, delivery, pickup, stops } from './cakePlan.js'
 import { tally } from './counting.js'
+import { followLine } from './followLine.js'
 import './cakeRun.css'
 
 // One draw per tier. The flowers, piping, ribbons and cherries move with
@@ -206,6 +207,7 @@ export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
       choices +
       '</footer>'
     if (phase === 'ready') card.innerHTML += button('Escape', 'Leave')
+    if (phase === 'done') card.append(followLine('mission'))
   }
   function route() {
     leg = run.s.leg

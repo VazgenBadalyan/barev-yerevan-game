@@ -4,6 +4,7 @@ import * as T from 'three'
 import { damp, renderer } from './engine.js'
 import { chime, mealSound, shutter } from './sound.js'
 import { khashRun, jelly, steps, table } from './khashRun.js'
+import { followLine } from './followLine.js'
 
 const { PI, hypot, sin, cos, atan2, exp, min, max } = Math
 
@@ -154,7 +155,7 @@ export function aragatsKhash({ world, people, player, camera, say, speak, card, 
     card(`<article class="atlas result"><div><small>ԽԱՇ &nbsp; / &nbsp; ԱՐԱԳԱԾ</small><h1>While the khash is hot</h1></div>
       ${picture ? `<img src="${picture}" alt="You at the crater of Aragats">` : ''}
       <ul>${row(photo, 'A photo from the crater')}${row(hot, `Back in ${minutes}, the khash at ${Math.round(run.degrees)}°`)}${row(clean, clean ? 'Not a dent in the car' : s.dents + (s.dents === 1 ? ' dent' : ' dents') + ' in the car')}</ul>
-      <div class="actions"><button class="primary" data-key="Stay">Stay on Aragats</button><button data-key="Again">Once more</button><button data-key="Leave">Back to Yerevan</button></div></article>`)
+      <div class="actions"><button class="primary" data-key="Stay">Stay on Aragats</button><button data-key="Again">Once more</button><button data-key="Leave">Back to Yerevan</button></div></article>`, followLine('mission'))
   }
   const { pos } = guide.body
   return {

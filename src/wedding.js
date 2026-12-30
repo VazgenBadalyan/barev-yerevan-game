@@ -2,6 +2,7 @@ import { receptionWalk, places } from './receptionWalk.js'
 import { reception, steps } from './weddingStory.js'
 import { renderer } from './engine.js'
 import { saveToast } from './toastCard.js'
+import { followLine } from './followLine.js'
 import { restaurantSound, venueMusic, stopVenue, weddingSound, venueBeat, dancePlayhead } from './sound.js'
 import './wedding.css'
 
@@ -56,6 +57,9 @@ export function wedding(room, tiers, leave) {
     leave(best > 0, best)
   }
   get('.depart').onclick = end
+  const follow = followLine('mission')
+  follow.hidden = true
+  get('footer').append(follow)
   function choose(i) {
     if (closed) return
     if (story.complete) {
@@ -94,6 +98,7 @@ export function wedding(room, tiers, leave) {
     const tag = [walk.ate, walk.danced, walk.eating, selected].join('/')
     if (tag === previousWalk) return
     previousWalk = tag
+    follow.hidden = true
     root.dataset.phase = walk.eating ? 'dining' : 'walk'
     const labels = walk.available()
     progress(walk.eating ? 0 : selected)
@@ -136,7 +141,7 @@ export function wedding(room, tiers, leave) {
   }
   let heldPointer = false
   root.addEventListener('pointerdown', (e) => {
-    heldPointer = !e.target.closest('button')
+    heldPointer = !e.target.closest('button, a')
     if (heldPointer) root.setPointerCapture(e.pointerId)
   })
   root.addEventListener('pointermove', (e) => {
@@ -165,6 +170,7 @@ export function wedding(room, tiers, leave) {
       progress(act + 1)
     }
     const { who, line, hint, options: labels } = story.view
+    follow.hidden = !story.complete
     get('footer small').textContent = who
     get('h2').textContent = line
     get('p').textContent = hint

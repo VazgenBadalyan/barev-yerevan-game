@@ -8,13 +8,20 @@ export function keepSpot(spot, page = window, now = Date.now()) {
     page.sessionStorage.setItem(key, JSON.stringify({ ...spot, kept: now }))
   } catch {}
 }
-export function keptSpot(page = window, now = Date.now()) {
+// Only a look: the loading screen asks before the game does.
+export function waitingSpot(page = window, now = Date.now()) {
   try {
     const spot = JSON.parse(page.sessionStorage.getItem(key))
-    page.sessionStorage.removeItem(key)
     const age = now - spot.kept
     return Number.isFinite(spot.x) && Number.isFinite(spot.z) && age >= 0 && age < soon ? spot : null
   } catch {
     return null
   }
+}
+export function keptSpot(page = window, now = Date.now()) {
+  const spot = waitingSpot(page, now)
+  try {
+    page.sessionStorage.removeItem(key)
+  } catch {}
+  return spot
 }
