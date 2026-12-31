@@ -32,12 +32,13 @@ export function street({ id, name, hy, gate = 0, x, z, y, yaw, reach = 3, heads 
 }
 // Stations in the wider city whose halls above the ground are not built yet: one comes out on
 // the pavement nearest to the real one, beside a sign of the metro (metroGates.js).
+// y is written down, for the ground out there comes long after this list.
 export const signs = [
-  { id: 'gortsaranain', name: 'Gortsaranain', hy: 'Գործարանային', x: -7449.3, z: 7964.8, yaw: 0.77 },
-  { id: 'shengavit', name: 'Shengavit', hy: 'Շենգավիթ', x: -8482.6, z: 7457, yaw: 0.31 },
-  { id: 'nzhdeh', name: 'Garegin Nzhdeh Square', hy: 'Գարեգին Նժդեհի Հրապարակ', x: -8704, z: 6801.3, yaw: 0.79 },
-  { id: 'charbakh', name: 'Charbakh', hy: 'Չարբախ', x: -9751.5, z: 7901.6, yaw: -2.45 },
-].map((q) => ({ ...q, y: elevation(q.x, q.z), reach: 1.7 }))
+  { id: 'gortsaranain', name: 'Gortsaranain', hy: 'Գործարանային', x: -7449.3, z: 7964.8, y: -76.78, yaw: 0.77 },
+  { id: 'shengavit', name: 'Shengavit', hy: 'Շենգավիթ', x: -8482.6, z: 7457, y: -94.21, yaw: 0.31 },
+  { id: 'nzhdeh', name: 'Garegin Nzhdeh Square', hy: 'Գարեգին Նժդեհի Հրապարակ', x: -8704, z: 6801.3, y: -68.41, yaw: 0.79 },
+  { id: 'charbakh', name: 'Charbakh', hy: 'Չարբախ', x: -9751.5, z: 7901.6, y: -106.53, yaw: -2.45 },
+].map((q) => ({ ...q, reach: 1.7 }))
 export const stations = [
   // Down a stair beside the avenue, below the bridge. See metroGateBaghramyanPlan.js.
   street({

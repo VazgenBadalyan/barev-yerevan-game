@@ -47,11 +47,11 @@ export const moves = {
 export const novelty = [1, 0.65, 0.4, 0.25, 0.15]
 export const most = 5 // the highest factor of a combination
 export const length = 110 // seconds of a programme
-// One star for coming, two for a real programme, three for one with many points and with
+// One star for coming, two for a real programme of at least three things, three for one with many points and with
 // different things in it.
 export const stars = [0, 700, 2200]
 export const variety = 5
-export const starsFor = (points, kinds = variety) => 1 + +(points >= stars[1]) + +(points >= stars[2] && kinds >= variety)
+export const starsFor = (points, kinds = variety) => 1 + +(points >= stars[1] && kinds >= 3) + +(points >= stars[2] && kinds >= variety)
 
 const free = { on: true, snow: 0, edge: 999, inward: 0 }
 

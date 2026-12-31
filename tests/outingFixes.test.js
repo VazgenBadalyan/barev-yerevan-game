@@ -6,6 +6,9 @@ import { skating } from '../src/skating.js'
 import { glazing } from '../src/vaseCraft.js'
 import { signs, stations } from '../src/metroPlan.js'
 import { stops } from '../src/metroLine.js'
+import { ground } from '../src/terrain.js'
+import { readFileSync } from 'node:fs'
+import { makeNetwork } from '../src/streets.js'
 
 test('a jump goes on over the floor and never over an edge', () => {
   const plan = floorPlan()
@@ -48,4 +51,6 @@ test('whoever lets go of the vase too early may dip it again', () => {
 test('every station of the line has a way up to the city', () => {
   for (const { id } of stops) assert.ok(stations.some((q) => q.id === id), id)
   assert.equal(signs.length, 4)
+  makeNetwork(JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url))))
+  for (const q of signs) assert.ok(Math.abs(ground(q.x, q.z, 0) - q.y) < 0.02, `${q.id} ${ground(q.x, q.z, 0)}`)
 })
