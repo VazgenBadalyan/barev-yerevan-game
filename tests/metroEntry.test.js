@@ -17,3 +17,6 @@ test('Out of Yeritasardakan one looks at the wide stairs, not at the wall', () =
   const to = Math.atan2(top.x - exit.x, -(top.z - exit.z)), off = Math.atan2(Math.sin(exit.yaw - to), Math.cos(exit.yaw - to))
   assert.ok(Math.abs(off) < 0.25, 'off by ' + off)
 })
+test('Trains run on straight past the ends of the line, so their cars never meet', () => {
+  assert.ok(!/max\(1, min\(way\.length - 1/.test(read('metroVisit.js')))
+})

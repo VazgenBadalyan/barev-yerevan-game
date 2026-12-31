@@ -111,6 +111,8 @@ export async function gortsaranainGate({ heap, paint, plan, shaft, lower, parts,
     // Slopes of dark granite between the outer handrails and the walls.
     const inner = size.width / 2, h = (z) => k.escalator.height(z - foot), n = 14
     for (const s of [-1, 1]) {
+      // Behind the end of the handrail there is a corner nobody comes out of again.
+      plan.wall(s * 3.7, -75.75, 1.3, 0.5, { y: deep, h: 4.7 })
       for (let i = 0; i < n; i++) {
         const at = (q) => foot - 0.3 + ((size.run + 0.6) * q) / n, Y = (z) => h(min(top, max(foot, z))) + 0.86, a = s * (inner - 0.05), b = s * wall
         facing(k, stone, [[a, Y(at(i)), at(i)], [b, Y(at(i)), at(i)], [b, Y(at(i + 1)), at(i + 1)], [a, Y(at(i + 1)), at(i + 1)]], [0, 1, 0], { colour: '#5d5f61', size: 1.4 })

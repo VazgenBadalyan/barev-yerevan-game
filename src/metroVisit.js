@@ -155,7 +155,11 @@ export default async function metroVisit(stage, how, step) {
     train.group.visible = true
     train.cars.forEach((car, k) => {
       const here = s - head * (k - (train.cars.length - 1) / 2) * model.pitch
-      poseAt(way, max(1, min(way.length - 1, here)), course(route, here).side * dir, head < 0, at)
+      // Before the first and behind the last point the rails go on straight, like the tunnel.
+      const on = max(0, min(way.length, here)), more = here - on, { yaw } = way.at(on)
+      poseAt(way, on, course(route, on).side * dir, head < 0, at)
+      at.elements[12] += Math.sin(yaw) * more
+      at.elements[14] -= Math.cos(yaw) * more
       car.matrix.copy(at)
     })
   }
@@ -336,7 +340,8 @@ export default async function metroVisit(stage, how, step) {
         await nextPicture()
       }
     } catch (error) {
-      if (wish !== i) return false
+      // Chosen, let go and chosen again: only the last request counts.
+      if (wish !== i || error.message === 'Not needed any more') return false
       const why = await stage.trouble(error, { station: stops[i].id, platform: true })
       if (wish === i) stage.say(why === 'dropped' ? 'The connection dropped.' : 'This station didn’t open.', 5)
     }
