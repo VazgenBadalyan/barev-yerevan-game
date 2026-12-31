@@ -1,6 +1,7 @@
 // Each trip keeps a coordinate and a callback. A late completion, including
 // a retry after a different choice, never moves the player.
-export function districtTravel({view,ready,load,cancel,here,reset,restore,failed}) {
+// sights: what stands beside the place and comes later than its streets, see nearCode.js.
+export function districtTravel({view,ready,load,cancel,here,reset,restore,failed,sights={ready:()=>true,async bring(){},async prepare(){}}}) {
   let job,applying=false
   function apply(fn) {
     applying=true
@@ -12,10 +13,12 @@ export function districtTravel({view,ready,load,cancel,here,reset,restore,failed
     reset()
     view.show(trip.name)
     try {
-      const loaded=await load(trip.point,amount=>{
+      const [loaded]=await Promise.all([load(trip.point,amount=>{
         if(job===trip)view.progress(amount)
-      })
+      }),sights.bring(trip.point)])
       if(job!==trip || !loaded)return
+      await sights.prepare(trip.point)
+      if(job!==trip)return
       if(!ready(trip.point,25)) throw Error('Destination unavailable')
       apply(trip.arrive)
       job=null
@@ -43,7 +46,7 @@ export function districtTravel({view,ready,load,cancel,here,reset,restore,failed
     get origin(){return job?.origin},
     back,
     request(point,name,arrive) {
-      if(applying || (!job && ready(point,470)))return false
+      if(applying || (!job && ready(point,470) && sights.ready(point)))return false
       const origin=job?.origin??here()
       start({point:{x:point.x,z:point.z},name,arrive,origin,blocked:job?.blocked})
       return true

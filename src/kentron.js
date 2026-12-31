@@ -32,7 +32,7 @@ import { vegetation, treeHeight } from './vegetation.js'
 import { pitGround } from './cascadePitPlan.js'
 import { refreshLand } from './openLandGround.js'
 import { paintSurfaces, keys } from './groundCover.js'
-import { groundMaterial, holes } from './groundMaterial.js'
+import { groundMaterial, holes, streetSamples } from './groundMaterial.js'
 import { noteGrass, turf } from './turf.js'
 import { aprons, cornerPath, forecourts, frames, isStreet, joints, lawns, look, narrows, oldLane } from './roadPlan.js'
 import { kinds, paintFar, paintPlan, wheelTracks } from './roadPaint.js'
@@ -1980,6 +1980,20 @@ export async function centreWorld(pace) {
   const roofsHere = (m) =>
     atTheStart((m.i + 0.5) * size - east, (m.j + 0.5) * size - south, size * Math.SQRT1_2)
   const plain = new Set()
+  // Ground with a hole of the metro has graphics programs of its own. They are made on the
+  // side before the block is shown, or the picture would stand still for them. Whoever needs
+  // the block at once runs through this without waiting.
+  const cutKinds = new Set()
+  function* prepared(i, j, ground) {
+    const kind = cutsAt((i + 0.5) * size, (j + 0.5) * size, size * 0.71)
+    if (!kind || cutKinds.has(kind) || !opening.open || renderer.getContext().isContextLost()) return
+    cutKinds.add(kind)
+    // Its kerbs and its paint come only when somebody is close.
+    const list = [ground, ...streetSamples(ground)]
+    prepareViews(renderer, scene, camera, list)
+    const coming = () => list.some((q) => renderer.properties.get(q.material).currentProgram?.isReady() === false)
+    for (let n = 0; n < 60 && coming(); n++) yield
+  }
   // A block takes about as long to build as a frame has room for. Those further
   // away are built in steps, and stand in the city when the last one is done.
   function* building(i, j, remote) {
@@ -1999,6 +2013,7 @@ export async function centreWorld(pace) {
       // The plain ground of the far city below it goes away in the same frame.
       ground.userData.atOnce = true
       yield
+      yield* prepared(i, j, ground)
       buildings = items.filter(
         (b) =>
           b.type === 'block' &&

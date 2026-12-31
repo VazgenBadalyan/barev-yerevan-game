@@ -47,7 +47,7 @@ const words = {
 }
 
 export default async function sevanVisit(stage, how, step) {
-  const scene = new T.Scene(), plan = floorPlan(), { p, player } = stage
+  const scene = (stage.building = new T.Scene()), plan = floorPlan(), { p, player } = stage
   const world = await sevanWorld({ stage, scene, plan, step, phone })
   const tracks = iceTracks(scene, { phone }), spray = iceSpray(scene, { phone }), sounds = skateSounds(), hud = skateHud(stage)
   // Who has skated here once wears the red hat.

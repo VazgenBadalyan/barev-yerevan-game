@@ -176,6 +176,16 @@ export function kerbMaterial(ground) {
   return m
 }
 
+// Something with the materials of the kerbs and of the paint that belong to this ground, to
+// have their programs made early. They stay: a program goes away with its last material.
+const kept = []
+export function streetSamples(ground) {
+  const { uniforms, metro } = ground.material.userData.street
+  const things = [kerbMaterial({ userData: { street: { uniforms, metro } }, map: null }), paintMaterial(metro)].map((m) => new T.Mesh(new T.BufferGeometry(), m))
+  kept.push(things)
+  return things
+}
+
 // All flat shapes on a street, one material for the whole city. The number of
 // the kind comes from kinds in roadPaint.js.
 const paints = new Map()

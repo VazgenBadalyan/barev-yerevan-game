@@ -448,8 +448,11 @@ function arrived(name, { scene, animations }) {
 // Without graphics there is nothing to prepare, see lostPicture.js.
 export const warmUp = async (thing) => {
   await opening.whole()
-  return renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
+  return warmNow(thing)
 }
+// The same for something people are already waiting for: it does not stand in line behind
+// what the opening still has to do.
+export const warmNow = async (thing) => renderer.getContext().isContextLost() || prepare(renderer, thing, camera, scene)
 let bringLate = async () => 0
 // Whose turn it is among the things a phone gets after the opening.
 export const extras = lean ? inTurn({ most: phoneStart?.most, begin: phoneStart?.begin }) : atOnce

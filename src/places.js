@@ -173,7 +173,7 @@ export function* places(pace) {
   letterWall()
   museumGarden()
   gerdaMemorial()
-  const openLine = nearCode(() => import('./metroRails.js'), (p) => toLine(p) - railsSeen(phone), (q) => q.metroRails())
+  const openLine = nearCode(() => import('./metroRails.js'), toLine, railsSeen(phone), (q) => q.metroRails())
   yield pace(0.28)
   const board = parkBoard(build)
   const updateFair = fair(build)

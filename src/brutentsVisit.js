@@ -20,7 +20,7 @@ const talks = [
 ]
 
 export default async function (stage, how, step) {
-  const scene = new T.Scene(), plan = floorPlan()
+  const scene = (stage.building = new T.Scene()), plan = floorPlan()
   const room = await brutentsRoom({ stage, scene, plan, step: (share) => step(share * 0.86) })
   stage.undo.push(() => room.dispose(), () => seeGlass())
   seeGlass(opening)

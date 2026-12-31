@@ -1,3 +1,5 @@
+import { late } from './lateCode.js'
+
 // The places of their own, and what the loading page says about them. Only the words are
 // here; the code of a place comes when you go there.
 
@@ -16,7 +18,7 @@ export const outingPlaces = {
     colours: ['#10151c', '#26313d'],
     quick: true,
     map: true,
-    load: () => import('./metroVisit.js'),
+    load: late(() => import('./metroVisit.js')),
   },
   sevan: {
     name: 'Lake Sevan',
@@ -28,7 +30,7 @@ export const outingPlaces = {
       ['Tea from the thermos', 'And mountains all around'],
     ],
     missions: ['sevan'],
-    load: () => import('./sevanVisit.js'),
+    load: late(() => import('./sevanVisit.js')),
   },
   brutents: {
     name: 'Brutents Ceramics',
@@ -40,7 +42,7 @@ export const outingPlaces = {
       ['A song in blue', 'Painted by hand, letter by letter'],
     ],
     missions: ['brutents'],
-    load: () => import('./brutentsVisit.js'),
+    load: late(() => import('./brutentsVisit.js')),
   },
 }
 // Which place a mission belongs to.

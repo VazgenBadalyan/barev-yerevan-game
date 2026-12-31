@@ -544,3 +544,9 @@ body:has(#outing .sheet:not([hidden])) #hud {
     display: none;
   }
 }
+/* A finger needs more room than the line of stations shows. */
+#outing .metroStrip button::after {
+  content: '';
+  position: absolute;
+  inset: -12px 0 -14px;
+}

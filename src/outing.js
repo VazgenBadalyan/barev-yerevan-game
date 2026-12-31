@@ -6,6 +6,9 @@ import { outingLoading } from './outingLoading.js'
 import { askedTwice, outingPlaces } from './outingPlaces.js'
 import { whyClosed } from './whyClosed.js'
 import './outing.css'
+import { late } from './lateCode.js'
+
+const stageCode = late(() => import('./outingStage.js'))
 
 export function outings(options) {
   let trip = null, stage = null, cleared = Promise.resolve()
@@ -68,7 +71,7 @@ export function outings(options) {
       if (twice && !how.anew) return reopen(mine)
       try {
         if (twice) throw new Error('The game was asked for twice')
-        const [{ outingStage }, code] = await Promise.all([import('./outingStage.js'), about.load(), cleared])
+        const [{ outingStage }, code] = await Promise.all([stageCode(), about.load(), cleared])
         if (trip !== mine) return
         loading.at(0.08)
         stage = outingStage({ ...options, id, title: about.name, small: about.hy, loading, leave: (...how) => self.leave(...how), go: (...on) => self.go(...on), again, trouble })

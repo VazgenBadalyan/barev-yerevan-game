@@ -16,6 +16,7 @@ import { pageTitle } from './pageTitle.js'
 import './roofView.css'
 import { districtTravel, travelView } from './districtTravel.js'
 import './districtTravel.css'
+import { sightsBeside } from './nearCode.js'
 import { cancelRegion, followRoad, readyAt, stopStreaming, streamStats, travelTo } from './cityStream.js'
 import { openRoofView } from './roofView.js'
 import { pondView, hideVapour } from './pondTerrace.js'
@@ -114,7 +115,7 @@ import { inZoravor, churchWalk, pushkin, zoravor } from './pushkinPlan.js'
 import { zoravorCandle, flicker } from './zoravor.js'
 import { driveParts, driveView, primeDrive } from './streaming.js'
 import { restful } from './rest.js'
-import { cityPrep } from './cityPrep.js'
+import { cityPrep, oneOfEach } from './cityPrep.js'
 import { frameBudget } from './frameBudget.js'
 import { bookFloor, khnko } from './teryanPlan.js'
 import { arnoStop, atPiano, pianoSite } from './babajanyanPlan.js'
@@ -266,6 +267,7 @@ import {
   models,
   cityOver,
   resting,
+  warmNow,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
 import { keepSpot, keptSpot } from './sameSpot.js'
@@ -841,8 +843,14 @@ export function game(world, home) {
     show(name){ quiet(true); view.show(name) },
     hide(){ view.hide(); if(!paused)quiet(false,driving) },
   })
+  // Behind the page of a journey there is time to make the graphics programs of everything
+  // around the goal, so that the first picture there does not stand still.
+  const besideRoad=(sights)=>({...sights,async prepare(p) {
+    await sights.prepare(p)
+    await Promise.race([warmNow(oneOfEach(scene)).catch((error)=>console.warn(error)),new Promise((ok)=>setTimeout(ok,2500))])
+  }})
   const travel=districtTravel({
-    view:silently(travelView()),ready:readyAt,load:travelTo,cancel:cancelRegion,
+    view:silently(travelView()),ready:readyAt,load:travelTo,cancel:cancelRegion,sights:besideRoad(sightsBeside()),
     here:()=>spot.here(),
     async failed(still, error) {
       // Slow is not gone: Retry goes on with what has already arrived.

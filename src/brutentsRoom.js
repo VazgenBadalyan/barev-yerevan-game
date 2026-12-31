@@ -10,6 +10,7 @@ import { litSurfaces, roomLight } from './brutentsLight.js'
 import { curtains, dust, frames, opening, outside, panes } from './brutentsWindow.js'
 import { furniture, gathered } from './brutentsFurniture.js'
 import { forgetPieces, pieces } from './brutentsPieces.js'
+import { prepare } from './prepare.js'
 import { fillRoom } from './brutentsThings.js'
 import { kilnAt, wheelAt } from './brutentsKiln.js'
 import { pine, plaster, scars, sheet, terrazzo } from './brutentsPictures.js'
@@ -174,9 +175,10 @@ export async function brutentsRoom({ stage, scene, plan, step }) {
     m.envMap = first.texture
     m.needsUpdate = true
   }
-  await renderer.compileAsync?.(scene, stage.camera)
+  await prepare(renderer, scene, stage.camera)
   await step(0.78)
   const env = await seen(renderer, scene, eye, step)
+  stage.undo.push(() => env.dispose())
   for (const m of shiny) m.envMap = env.texture
   first.dispose()
   day(share)

@@ -35,7 +35,13 @@ let handset = null
 function newPhone() {
   if (!handset) {
     const shape = new T.BoxGeometry(0.074, 0.154, 0.009), dark = new T.MeshStandardMaterial({ color: 0x15171b, roughness: 0.35 }), lit = new T.MeshBasicMaterial({ color: 0x9fb9d6 })
-    handset = [shape, [dark, dark, dark, dark, lit, dark]]
+    // The screen is the fifth of the six sides. It comes last, so that the case is one piece.
+    const sides = [...shape.index.array]
+    shape.setIndex([...sides.slice(0, 24), ...sides.slice(30), ...sides.slice(24, 30)])
+    shape.clearGroups()
+    shape.addGroup(0, 30, 0)
+    shape.addGroup(30, 6, 1)
+    handset = [shape, [dark, lit]]
   }
   const o = new T.Mesh(...handset)
   o.name = 'phone'

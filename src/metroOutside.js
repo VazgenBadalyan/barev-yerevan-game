@@ -9,6 +9,9 @@ import { renderer, textures } from './engine.js'
 import { routes, stops } from './metroLine.js'
 import { metroTunnel } from './metroTunnel.js'
 import { dayAt, hallSpan, inOpen, nameOf, toOpen, tubes } from './metroTunnelPlan.js'
+import { late } from './lateCode.js'
+
+const yardsCode = late(() => import('./metroYards.js'))
 
 const { abs, hypot, max, min } = Math
 const near = 1000, gone = 1700
@@ -48,7 +51,7 @@ export function metroOutside(paint, { phone = false, light = {} } = {}) {
   // ---------------------------------------------------------------- the open line
   function need() {
     if (yards || loading || off || performance.now() < wait) return loading
-    loading = import('./metroYards.js').then(({ metroYards }) => {
+    loading = yardsCode().then(({ metroYards }) => {
       if (off) return
       yards = metroYards({ renderer, phone, winter, evening, sun, image: textures.panorama ?? textures.ararat?.image })
       tunnel.shared.dayColour.value.copy(yards.light.horizon.value).multiplyScalar(1.5)

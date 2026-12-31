@@ -360,19 +360,22 @@ export function outingStage({ id, title, small = '', player, held: steer, input,
     if (state === 'here') show(dt)
   }
 
+  // What the city goes on using, whatever a place has borrowed of it.
+  const cityScenes = () => [city, ...Object.values(models).map((q) => q?.scene).filter(Boolean)]
   function letGo() {
     const last = place
     place = null
     if (!last) return
     last.dispose?.()
-    free([last.scene, ...(last.scenes ?? [])], [city, ...Object.values(models).map((q) => q?.scene).filter(Boolean)])
+    free([last.scene, ...(last.scenes ?? [])], cityScenes())
   }
 
   const self = {
     id, ui, layer: $('.layer'), camera, p, player, phone, renderer, velocity, held, input,
     say, speak, card, closeCard, fade, put, chime, record, begun, money, toast, leave, go, trouble, photo,
-    // What has to be tidied up when a place is left before it was finished.
-    undo: [],
+    // What has to be tidied up when a place is left before it was finished, and the scene
+    // that is being built: its shapes and pictures go as well.
+    undo: [], building: null,
     find: $,
     get yaw() {
       return yaw
@@ -418,7 +421,10 @@ export function outingStage({ id, title, small = '', player, held: steer, input,
         place = await build(self, how, step)
       } catch (error) {
         for (const tidy of self.undo.splice(0).reverse()) await quietly(Promise.resolve().then(tidy))
+        if (self.building) free([self.building], cityScenes())
         throw error
+      } finally {
+        self.building = null
       }
       if (state !== 'loading') {
         place.gone?.()

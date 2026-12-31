@@ -136,6 +136,24 @@ export function cityPrep(renderer, scene, { now = () => performance.now(), cores
   }
 }
 
+// Every material of the city once for each way its shapes are put together. Asking for all
+// things would take the renderer much longer and give the same programs.
+export function oneOfEach(scene) {
+  const known = new Map(), list = []
+  scene.traverse((q) => {
+    if (!q.material || !q.geometry) return
+    const shape = shapeKind(q)
+    for (const m of [q.material].flat()) {
+      let seen = known.get(m)
+      if (!seen) known.set(m, (seen = new Set()))
+      if (seen.has(shape)) continue
+      seen.add(shape)
+      if (list.at(-1) !== q) list.push(q)
+    }
+  })
+  return group(list)
+}
+
 // A moving actor may first appear simultaneously in the main picture and
 // a mirror. Request the same variants as the incremental city preparation.
 export function prepareViews(renderer, scene, camera, list, mirror) {

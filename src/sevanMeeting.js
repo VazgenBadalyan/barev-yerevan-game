@@ -5,6 +5,9 @@ import { frame } from './sites.js'
 import { winter } from './season.js'
 import { agreed, askedTwice } from './outingPlaces.js'
 import { beanieOf, earned } from './redBeanie.js'
+import { late } from './lateCode.js'
+
+const carCode = late(() => import('./sevanMeetingCar.js'))
 
 const { sin, cos, hypot } = Math
 // On the wide pavement across the street, the front of the Conservatory behind it. The car
@@ -34,7 +37,7 @@ export function sevanMeeting({ scene, streets, ground, phone, player, speak, go 
       }
       if (here && !asked) {
         asked = true
-        import('./sevanMeetingCar.js').then(({ meetingCar }) => (made = meetingCar({ scene, ground, phone, at: meeting, guideAt })), (error) => {
+        carCode().then(({ meetingCar }) => (made = meetingCar({ scene, ground, phone, at: meeting, guideAt })), (error) => {
           // Without a connection he is simply not there yet.
           console.warn(error)
           setTimeout(() => (asked = false), 10e3)
