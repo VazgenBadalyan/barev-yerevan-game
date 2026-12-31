@@ -291,13 +291,6 @@ const came = () => globalThis.window?.cityCame ?? { arrived: arrival(location.se
 // came. "again" says why the page started over by itself.
 const loadingKey = 'yerevan.loading.v1',
   cameKey = 'yerevan.came.v1'
-// Treat the session marker as untrusted even when restoring a previous
-// version. Only the twelve municipal names are valid event dimensions.
-const districts = new Set(['Arabkir', 'Kentron', 'Kanaker-Zeytun', 'Davtashen',
-  'Nork-Marash', 'Nor Nork', 'Avan', 'Ajapnyak', 'Malatia-Sebastia',
-  'Erebuni', 'Shengavit', 'Nubarashen'])
-const districtField = name => districts.has(name) ? { district:name } : {}
-
 export function watchOpening(again) {
   const counts = connect()
   if (!counts) return null
@@ -337,7 +330,6 @@ export function watchOpening(again) {
     counts.add('city crashed', {
       // Not unpacked, see counter(). What is undefined is not sent.
       ...before,
-      district: districtField(before.district).district,
       city: undefined,
       at: undefined,
       seconds: before.city,
@@ -405,7 +397,7 @@ export function watchOpening(again) {
     },
     // A phone can give up at any moment of a visit. As long as somebody looks at the
     // city, the page writes down that it is alive and what it is doing.
-    opened(lighter, extra, district) {
+    opened(lighter, extra) {
       if (over) return
       end()
       const begun = Date.now()
@@ -413,7 +405,7 @@ export function watchOpening(again) {
         note(
           document.hidden
             ? null
-            : { ...cityState(), ...counts.recent(), ...build(), ...districtField(district?.()), at: Date.now(), city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter, extra: extra?.() },
+            : { ...cityState(), ...counts.recent(), ...build(), at: Date.now(), city: Math.round((Date.now() - begun) / 1000), lighter: !!lighter, extra: extra?.() },
         )
       stay()
       const staying = setInterval(stay, 1000)

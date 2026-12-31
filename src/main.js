@@ -5,7 +5,6 @@ import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
 import { connectedDistricts } from './districts.js'
 import { onSteps, inStorySet } from './sites.js'
-import { districtAt } from './districtMap.js'
 import { streets, inCentre } from './streets.js'
 import { startCity, loadLocalRoofs } from './cityStream.js'
 import { centreWorld } from './kentron.js'
@@ -216,10 +215,7 @@ async function init() {
       if (!first.back) firstWalk(document.querySelector('#hud'), first)
       if (phone) window.cityState = phoneLog({ renderer, going: first.going, arrivals, tidied, half })
       startCounting({ language: document.documentElement.lang || 'en', ...(half && { half }), ...(first.back && { again: first.back }) })
-      window.cityOpened?.(() => {
-        const point = first.spot()
-        if (inCentre(point.x, point.z)) return districtAt(streets.cues?.regions, point)
-      })
+      window.cityOpened?.()
       shelf.open = true
       watchPicture(document.querySelector('#game'), {
         tell: (back, seconds) => tally('graphics lost', { back, seconds, ...(half && { half }) }),

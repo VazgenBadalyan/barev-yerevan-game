@@ -664,12 +664,6 @@ test('A page that was killed is reported when the browser opens it again', () =>
   assert.deepEqual(next.events()[0], { event: 'city crashed', seconds: 0 })
   assert.equal(next.sent[0].properties.lighter, false)
   assert.equal(next.sent[0].properties.late, false)
-  for (const name of ['Arabkir', 'Kentron', 'a private map pin']) {
-    const notes = new Map()
-    loader({ counts: true, phone: true, data: notes }).win.cityOpened(() => name)
-    const visit = loader({ counts: true, phone: true, data: notes })
-    assert.equal(visit.sent[0].properties.district, name === 'a private map pin' ? undefined : name)
-  }
   // One that opened and was left leaves nothing behind.
   const calm = new Map(), good = loader({ counts: true, data: calm })
   good.win.cityOpened()
