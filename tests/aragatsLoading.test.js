@@ -54,6 +54,13 @@ test('The way to Aragats shows its first view, what there is to do and a bar, li
   phone.loading.show({ elsewhere: true })
   assert.equal(phone.page.querySelector('img').src, './textures/aragats-tall.webp')
   assert.equal(phone.page.names.has('hint'), true, 'another place does not promise the lake')
+  // A message up there has a picture of its own, clear like on its page.
+  phone.loading.show({ elsewhere: true, view: '/views/aragats-lake-kari.jpg' })
+  const own = phone.page.querySelector('img')
+  assert.equal(own.src, './views/aragats-lake-kari.jpg')
+  assert.equal(phone.page.names.has('hint'), false)
+  own.onerror()
+  assert.equal(own.src, './textures/aragats-tall.webp')
 })
 test('The bar only goes forward, and the page makes room when the mountain is there', () => {
   const q = open(), said = () => q.page.querySelector('.progress').textContent

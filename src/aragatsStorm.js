@@ -6,6 +6,7 @@ import { sit } from './aragatsKhash.js'
 import { detectors, sheet } from './stationArray.js'
 import { O, paintMap, rooms as plan } from './stationRooms.js'
 import { close, enough, green, stormRun } from './stormRun.js'
+import { followLine } from './followLine.js'
 import { say as inWords } from './words.js'
 
 const { PI, abs, ceil, floor, hypot, max, min, round, sin } = Math
@@ -205,7 +206,7 @@ export function aragatsStorm({ world, player, camera, held, indoors, panel, say,
     card(`<article class="atlas result"><div><small>ԱՄՊՐՈՊ &nbsp; / &nbsp; ԱՐԱԳԱԾ</small><h1>Thunderstorm accelerator</h1></div>
       <img src="${picture}" alt="The burst you saved">
       <ul>${row(shower, shower ? 'Read the shower on the map' : `Found the shower after ${s.tries} tries`)}${row(fast, `Power back after ${round(s.dark)} seconds`)}${row(burst, `${round(s.saved * 100)}% of the burst saved`)}</ul>
-      <div class="actions"><button class="primary" data-key="Stay">Stay on Aragats</button><button data-key="Again">Once more</button><button data-key="Leave">Back to Yerevan</button></div></article>`)
+      <div class="actions"><button class="primary" data-key="Stay">Stay on Aragats</button><button data-key="Again">Once more</button><button data-key="Leave">Back to Yerevan</button></div></article>`, followLine('mission'))
   }
   function tea() {
     seated = 0.001

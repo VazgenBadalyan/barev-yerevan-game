@@ -1,5 +1,6 @@
 import { service } from './servicePlan.js'
 import { chime, mealSound } from './sound.js'
+import { followLine } from './followLine.js'
 import './breakfast.css'
 
 const names = ['tomato', 'egg', 'parsley']
@@ -34,6 +35,8 @@ export function kitchen(id, leave) {
     pan = find('.pan'),
     food = find('.fall'),
     foam = find('.brew')
+  const follow = followLine('mission')
+  find('article').append(follow)
   function end() {
     if (closed) return
     closed = true
@@ -87,6 +90,7 @@ export function kitchen(id, leave) {
       : coffee
         ? 'Three rises. Each one comes faster.'
         : 'Slide the pan with A and D, or tap a lane.'
+    follow.hidden = !s.done
     find('footer').innerHTML = s.done
       ? button('KeyE', 'E　Back to the city') + button('KeyR', 'R　Play again')
       : !s.started

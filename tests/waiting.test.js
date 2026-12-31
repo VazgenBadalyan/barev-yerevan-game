@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { waitingRoom } from '../web/waiting.js'
+import { linkedView, nearestView } from '../src/nearestView.js'
+import { keepSpot, keptSpot } from '../src/sameSpot.js'
+import { readSpot } from '../src/wishLink.js'
+import pins from '../src/cardPins.json' with { type: 'json' }
 import { each, slides } from '../web/slides.js'
 import { comeEarly } from '../web/early.js'
 
@@ -19,8 +23,9 @@ function page() {
   return { heard, parts, told: () => [parts.said.textContent, parts.said.name], document: { getElementById: (id) => parts[id], createElement: () => ({}) } }
 }
 const wishes = [{ wish: 'Can I have this car in green?', name: 'Garen, LA' }, { wish: 'I won at nardi!', name: 'Yura, Yerevan' }, { name: 'Nobody, Nowhere' }]
-const memory = (kept = {}) => ({ getItem: (key) => kept[key] ?? null, setItem: (key, value) => (kept[key] = value) })
-const own = (more) => ({ get: async () => new Response(JSON.stringify(wishes)), dice: () => 0.99, storage: memory(), wide: () => false, elsewhere: () => false, seen: () => false, ...more })
+const summer = { 'yerevan.season.v2': 'summer' }
+const memory = (kept = { ...summer }) => ({ getItem: (key) => kept[key] ?? null, setItem: (key, value) => (kept[key] = value) })
+const own = (more) => ({ get: async () => new Response(JSON.stringify(wishes)), dice: () => 0.99, storage: memory(), wide: () => false, place: () => '', seen: () => false, ...more })
 
 test('People who wait see the first view, and what others left in the city, another message every round', async () => {
   const q = page(), asked = []
@@ -68,13 +73,53 @@ test('Winter and a wide screen have a first view of their own', () => {
   const q = page()
   waitingRoom(q.document, '', own({ storage: { getItem: (key) => (key === 'yerevan.season.v2' ? 'winter' : null) }, wide: () => true }))
   assert.equal(q.parts.firstView.src, './views/opening-wide-winter.webp')
-  assert.equal(q.parts.firstView.classList.has('hint'), false)
-  const linked = page()
-  waitingRoom(linked.document, '', own({ elsewhere: () => true }))
-  assert.equal(linked.parts.firstView.classList.has('hint'), true, 'a link to another place does not promise the square')
   const closed = page()
   waitingRoom(closed.document, '', own({ storage: { getItem() { throw Error('SecurityError') } } }))
-  assert.equal(closed.parts.firstView.src, './views/opening-tall.webp')
+  assert.equal(closed.parts.firstView.src, './views/opening-tall-winter.webp', 'the city starts in winter')
+  const first = page()
+  waitingRoom(first.document, '', own({ storage: memory({}) }))
+  assert.equal(first.parts.firstView.src, './views/opening-tall-winter.webp')
+})
+test('A link to a message or a highlight shows its place while the city loads, never a blur', () => {
+  // The same picture as on the message's own page.
+  const cafe = '?start=wish&at=-5987.2,2440.2,-99,-10'
+  assert.equal(linkedView(cafe), nearestView(readSpot(['-5987.2', '2440.2', '-99', '-10'])))
+  assert.match(linkedView(cafe), /^\/views\/[\w-]+\.jpg$/)
+  assert.equal(linkedView('?start=card&card=afraid-of-heights'), '/views/afraid-of-heights.jpg')
+  for (const [id] of pins) {
+    const picture = linkedView('?start=card&card=' + id)
+    if (picture) assert.ok(existsSync('web' + picture), id)
+  }
+  // Nowhere, far away, broken or another way in: the square.
+  for (const search of ['', '?start=wish', '?start=wish&at=0,0,0,0', '?start=wish&at=here', '?start=card', '?start=card&card=nobody', '?start=vardavar']) assert.equal(linkedView(search), '', search)
+  const linked = page()
+  waitingRoom(linked.document, '', own({ place: () => linkedView(cafe) }))
+  assert.equal(linked.parts.firstView.src, '.' + linkedView(cafe))
+  assert.equal(linked.parts.loading.classList.has('place'), true, 'without the sketch of the square')
+  linked.parts.firstView.onerror()
+  assert.equal(linked.parts.firstView.src, './views/opening-tall.webp', 'a picture that does not come leaves the square')
+  assert.equal(linked.parts.firstView.onerror, null, 'asked for once')
+  const css = readFileSync('web/load.css', 'utf8')
+  assert.ok(css.includes('#loading.place { background-image: none }'))
+  assert.equal(/#firstView[^}]*blur/.test(css), false)
+})
+test('A phone that goes on where it was does not show the place of the link', () => {
+  const kept = new Map(), before = { window: globalThis.window, location: globalThis.location }
+  globalThis.window = { sessionStorage: { setItem: (k, v) => kept.set(k, v), getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k) } }
+  globalThis.location = { search: '?start=card&card=afraid-of-heights' }
+  const open = () => {
+    const q = page(), { place, ...rest } = own()
+    waitingRoom(q.document, '', rest)
+    return q.parts.firstView.src
+  }
+  try {
+    assert.equal(open(), './views/afraid-of-heights.jpg')
+    keepSpot({ x: 1, z: 2 })
+    assert.equal(open(), './views/opening-tall.webp')
+    assert.ok(keptSpot(), 'the game still finds the spot')
+  } finally {
+    Object.assign(globalThis, before)
+  }
 })
 test('The messages stop when the city opens, and nobody misses the ones that did not come', async () => {
   const open = page()
@@ -93,8 +138,11 @@ test('The messages stop when the city opens, and nobody misses the ones that did
 
 test('The front page brings the game in quietly, but not over a slow or expensive connection', async () => {
   const asked = [], get = async (url, how) => (asked.push([url, how.priority]), new Response('<script data-game="./assets/index-a_B-1.js"></script>'))
-  assert.equal(await comeEarly({ get, connection: undefined, tall: true }), true)
+  assert.equal(await comeEarly({ get, connection: undefined, tall: true, summer: true }), true)
   assert.deepEqual(asked, ['./play.html', './views/opening-tall.webp', './assets/index-a_B-1.js'].map((url) => [url, 'low']))
+  asked.length = 0
+  await comeEarly({ get, connection: undefined, tall: false })
+  assert.equal(asked[1][0], './views/opening-wide-winter.webp', 'the city starts in winter')
   asked.length = 0
   for (const connection of [{ saveData: true }, { effectiveType: '3g' }, { effectiveType: 'slow-2g' }]) assert.equal(await comeEarly({ get, connection, tall: true }), false)
   assert.deepEqual(asked, [])

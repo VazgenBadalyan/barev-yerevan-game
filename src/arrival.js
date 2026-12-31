@@ -4,12 +4,12 @@ import pins from './cardPins.json' with {type:'json'}
 import { yard, hill, onStreetMap, savedApartment, entrance } from './sites.js'
 import { overlook } from './republicPlan.js'
 import { komitas } from './komitasPlan.js'
-import { peekSpot } from './sameSpot.js'
+import { waitingSpot } from './sameSpot.js'
 
 // Decide this before requesting geometry. Reading a crash recovery point must
 // leave the one-shot record intact until game() has restored the whole visit.
 export function arrivalSite(location, page, starts, plotKey) {
-  const back = peekSpot(page)
+  const back = waitingSpot(page)
   if (savedApartment(back)) return entrance
   if (back && onStreetMap(back.x, back.z) && !onAragats(back)) return {x:back.x,z:back.z}
   const params=new URLSearchParams(location.search)

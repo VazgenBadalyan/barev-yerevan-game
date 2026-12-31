@@ -150,9 +150,10 @@ export function aragatsVisit({ player, makeRoom = () => {}, held: steer, leave, 
           cars: () => [car, cab],
           onSplash: (person, from, carShot) => replies.say(person, people.splash(person, from, carShot)),
         })
-        const cardUp = (html) => {
+        const cardUp = (html, last) => {
           input().reset()
           $('.sheet').innerHTML = html
+          if (last) $('.sheet').firstElementChild.append(last)
           $('.sheet').hidden = false
           result = true
         }

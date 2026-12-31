@@ -50,7 +50,7 @@ test('Nor Nork links and recovery select the eastern streets while the story kee
     assert.equal(home.use(q,{}),false)
     const at=packSpot(q).join(',')
     assert.deepEqual(arrivalSite({search:'?start=wish&at='+at},{}),{x,z})
-    // Store the record before peekSpot reads its comparison clock.
+    // Store the record before waitingSpot reads its comparison clock.
     // A lazy timestamp inside getItem can put the save in the future.
     const saved=JSON.stringify({...q,kept:Date.now()})
     const page={sessionStorage:{getItem:()=>saved}}
