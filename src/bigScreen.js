@@ -9,6 +9,7 @@ import { screenCard } from './bigScreenCard.js'
 import { screenTurns, usual } from './screenTurns.js'
 import { readName, tidyName, wordsOf } from './bigScreenWishes.js'
 
+export { prepare }
 const face = '"Screen Armenian","Noto Sans Armenian","Inter Variable",sans-serif'
 
 function canvasTexture(canvas, anisotropy = 8) {

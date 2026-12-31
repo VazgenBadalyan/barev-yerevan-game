@@ -603,3 +603,113 @@ test('A box that asks what shows is never left out', () => {
   q.add('question', 0, -10).asks = true
   assert.deepEqual(q.picture(), ['question'])
 })
+
+// Like the real renderer: things that are drawn in the same way share a program.
+function sharing(q) {
+  const own = new Map(), made = new Map()
+  q.renderer.properties = { get: (m) => (own.has(m) || own.set(m, {}), own.get(m)) }
+  q.renderer.compile = (list) =>
+    list.traverse((thing) => {
+      const { material: m } = thing
+      if (!made.has(m.kind)) {
+        const program = { name: m.kind, ready: false, isReady: () => program.ready }
+        made.set(m.kind, program)
+        q.programs.push(program)
+      }
+      q.renderer.properties.get(m).currentProgram = made.get(m.kind)
+    })
+  return made
+}
+
+test('A program that was asked for while the city was built is not asked for again', () => {
+  const q = stage(), made = sharing(q)
+  const like = (kind) => {
+    const thing = new Mesh(new BoxGeometry(), new MeshBasicMaterial())
+    thing.material.kind = kind
+    thing.name = 'the ' + kind
+    return thing
+  }
+  q.seen.material.kind = 'wall'
+  const door = like('door')
+  door.position.z = -6
+  q.scene.add(door)
+  q.opening.foretell([like('wall')])
+  q.opening.foretell([like('fence')])
+  assert.deepEqual([...made.keys()], ['wall', 'fence'])
+  assert.equal(q.opening.open, false, 'nothing waits, and nothing opens because of it')
+  q.opening.hold(q.camera)
+  assert.deepEqual([...made.keys()], ['wall', 'fence', 'door'], 'only the door is new')
+  // The fence is nowhere in the picture, so nobody waits for it.
+  made.get('door').ready = true
+  assert.equal(q.opening.waiting, true, 'the wall is still missing')
+  made.get('wall').ready = true
+  while (q.opening.waiting) q.tick(10)
+  q.opening.drew()
+  assert.deepEqual(q.opening.foretold, { early: 1, needed: 2, late: ['the door'], idle: ['fence'] })
+})
+test('When the graphics were gone while the city was built, nobody waits for what was asked for before', () => {
+  const opens = (lost) => {
+    const q = chip(), house = q.add('house', 0, -20), fence = wall(0, -5)
+    fence.material.userData.cut = 'if(streetUV.x>9.)discard;'
+    q.opening.foretell([fence])
+    if (lost) q.canvas.dispatchEvent(new Event('webglcontextrestored'))
+    q.ready(q.seen, house)
+    q.opening.hold(q.camera)
+    q.wait()
+    return !q.opening.waiting
+  }
+  assert.equal(opens(false), false, 'the outline of the fence is still on its way')
+  assert.equal(opens(true), true, 'it will never come')
+})
+test('Nothing is asked for early where it does not help', () => {
+  const old = stage(false), before = old.programs.length
+  old.opening.foretell([wall(0, -5)])
+  assert.equal(old.programs.length, before, 'without preparing side by side the page would stand still')
+  const lost = stage(), own = lost.programs.length
+  lost.renderer.getContext = () => ({ isContextLost: () => true })
+  lost.opening.foretell([wall(0, -5)])
+  assert.equal(lost.programs.length, own, 'the graphics are gone')
+  const open = stage()
+  open.first()
+  const after = open.programs.length
+  open.opening.foretell([wall(0, -5)])
+  assert.equal(open.programs.length, after, 'the city is open already')
+  assert.equal(open.opening.foretold, null)
+})
+
+test('The early things may go once the city behind the player is prepared, and not before', async () => {
+  for (const broken of [false, true]) {
+    const q = stage()
+    let whole = false, settled = false
+    q.opening.whole().then(() => (whole = true))
+    q.opening.settled().then(() => (settled = true))
+    assert.equal(q.opening.early, true)
+    q.first()
+    assert.equal(q.opening.early, false)
+    q.opening.fill(q.camera)
+    await null
+    assert.deepEqual([whole, settled], [true, false], 'the first picture is there, but not what is behind')
+    const house = new Mesh(new BoxGeometry(), new MeshBasicMaterial())
+    house.position.z = 20
+    q.scene.add(house)
+    q.scene.updateMatrixWorld(true)
+    const before = q.programs.length
+    if (broken) q.renderer.compile = () => { throw new Error('gone') }
+    for (let i = 0; i < 2000 && !settled; i++) {
+      q.opening.follow(q.camera, () => null, q.arrive)
+      q.tick(16)
+      await null
+    }
+    assert.equal(settled, true)
+    // The first drive comes right after everything around the player.
+    assert.equal(q.arrived[0], 'drive')
+    if (!broken) assert.ok(q.programs.length > before, 'the house behind has its program by then')
+    await q.opening.settled()
+  }
+})
+test('Asking early is for browsers that make programs on the side', () => {
+  assert.equal(stage(false).opening.early, false)
+  const lost = stage()
+  lost.renderer.getContext = () => ({ isContextLost: () => true })
+  assert.equal(lost.opening.early, false)
+})

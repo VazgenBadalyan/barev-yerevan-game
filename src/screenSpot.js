@@ -50,3 +50,6 @@ export const screenCrowd = Object.fromEntries(
   }),
 )
 export const screenCode = late(() => import('./bigScreen.js'))
+// It is in the first picture, so its code, letters and mountain come with the other files.
+// Only once the city stands would be too late where the graphics programs are ready by then.
+export const screenEarly = (code = screenCode) => code().then(({ prepare }) => prepare()).catch(() => {})

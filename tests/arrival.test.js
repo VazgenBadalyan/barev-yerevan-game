@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {arrivalSite} from '../src/arrival.js'
+import {arrivalSite,outlook} from '../src/arrival.js'
 import {keptSpot} from '../src/sameSpot.js'
 import {overlook} from '../src/republicPlan.js'
 import pins from '../src/cardPins.json' with {type:'json'}
@@ -110,4 +110,25 @@ test('The mapped lift can create the room on demand and Avan cannot retrigger it
   assert.equal(home.use(lobby,{},true),true)
   assert.equal(home.use(lobby,{}),false)
   assert.equal(uses,1)
+})
+
+test('what the first picture shows is known before the city is built',()=>{
+  const link=(search,hash='')=>outlook({search,hash},{})
+  const near='?start=wish&at=-5293.4,-20.5,15,0'
+  assert.equal(link(''),'screen')
+  // The buttons of the front page, links whose place is gone, and a name on the big screen.
+  for (const search of ['?start=wish','?start=card','?start=vardavar','?start=wish&at=invalid','?start=card&card=nobody-knows-it','?start=screen&id=c_1']) assert.equal(link(search),'museum',search)
+  for (const search of ['?start=metro',near,'?start=card&card='+pins[0][0]]) assert.equal(link(search),'streets',search)
+  assert.equal(link('','#somewhere'),'streets')
+  for (const search of ['?start=aragats','?start=wish&at=-34000,-30000,0,0']) assert.equal(link(search),'',search)
+})
+
+test('a reload shows the place where the player stood',()=>{
+  const back=(spot,search='')=>outlook({search,hash:''},{sessionStorage:{getItem:()=>JSON.stringify({kept:Date.now(),...spot})}})
+  const street={x:-5293,y:0,z:-20}
+  assert.equal(back(street),'streets')
+  assert.equal(back(street,'?start=aragats'),'streets')
+  assert.equal(back({...street,up:[false]}),'','on the way up')
+  assert.equal(back({x:-34000,z:-30000}),'','on the mountain')
+  assert.equal(back({x:204,y:16.85,z:26,scene:'apartment'}),'','at home')
 })

@@ -2,6 +2,7 @@ import * as T from 'three'
 
 // Grow groups of tapered ribbons directly from the scanned hair surface.
 // The shared roots keep flyaways attached through turns of the head.
+export const strands = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.69, side: T.DoubleSide })
 export function playerHair(head, geometry, rnd) {
   const { position, normal } = geometry.attributes
   const candidates = []
@@ -91,7 +92,7 @@ export function playerHair(head, geometry, rnd) {
   geo.setIndex(indices)
   const hair = new T.Mesh(
     geo,
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.69, side: T.DoubleSide }),
+    strands(),
   )
   hair.name = 'Swept hair'
   head.add(hair)

@@ -212,3 +212,17 @@ test('after a phone has taken the picture away, clouds, far trees and wide shado
   wide.update({ x: 1, y: 0, z: 0 })
   assert.equal(street.drawn, 2, 'an empty one would leave the street in the dark')
 })
+
+test('the programs of the tree pictures are asked for as they are used later', () => {
+  let target = null
+  const asked = [], used = []
+  const note = (list) => (things, camera, world = things) => things.traverse((q) => q.isMesh && list.push([q.material, target, world]))
+  const renderer = { ...counter(), getRenderTarget: () => target, setRenderTarget: (q) => (target = q), compile: note(asked), render: note(used) }
+  const plain = new T.MeshLambertMaterial(), album = photographer(renderer, 3, true, plain)
+  album.ask()
+  assert.equal(target, null, 'the next one draws where it always did')
+  assert.equal(asked.length, 2)
+  album.add(0, new T.BoxGeometry(3, 8, 3), plain, 8)
+  for (const [material, sheet, world] of used)
+    assert.ok(asked.some((q) => q[0] === material && q[1] === sheet && q[2] === world), 'another sheet or other lights would need another program')
+})

@@ -16,7 +16,7 @@ const range = document.createElement('canvas')
 let mountain = null,
   ready = null
 export function prepare() {
-  return (ready ??= Promise.all([
+  ready ??= Promise.all([
     new Promise((ok) => {
       const image = new Image()
       // Without its mountain the screen still shows the name.
@@ -28,9 +28,11 @@ export function prepare() {
       .load()
       .then((font) => document.fonts.add(font))
       .catch(() => {}),
-    document.fonts.load('500 90px "Inter Variable"', 'Happy').catch(() => {}),
-    document.fonts.load('500 90px "Inter Variable"', 'Анна').catch(() => {}),
-  ]))
+  ])
+  // Asked for along with the first files, before the page may know this typeface. So it is
+  // asked for again when the screen is made. What is here already takes no time.
+  const letters = ['Happy', 'Анна'].map((text) => document.fonts.load('500 90px "Inter Variable"', text).catch(() => {}))
+  return Promise.all([ready, ...letters])
 }
 
 function sky(k, name) {

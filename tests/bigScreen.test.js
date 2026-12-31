@@ -6,7 +6,7 @@ import { known } from '../server/firstNames.js'
 import { card } from '../server/telegram.js'
 import { sqlite } from '../server/local.mjs'
 import { cityPoint } from '../src/republicPlan.js'
-import { atScreen, beforeScreen, firstView } from '../src/screenSpot.js'
+import { atScreen, beforeScreen, firstView, screenEarly } from '../src/screenSpot.js'
 import { screenTurns } from '../src/screenTurns.js'
 import { languageOf, languages, nameSize, readName, tidyName, wishes, wordsOf } from '../src/bigScreenWishes.js'
 
@@ -230,4 +230,15 @@ test('A new player begins on the plaza with the whole screen in the picture and 
     for (const x of [-7.2, 7.2]) assert.ok(Math.abs(aside(atScreen(x, 0))) < half, `${upright} ${x} ${aside(atScreen(x, 0))}`)
     if (!upright) assert.ok(Math.abs(aside(tree)) < half)
   }
+})
+
+test('The big screen comes along with the other files, and the city opens without it when it is lost', async () => {
+  let ready = 0
+  await screenEarly(async () => ({ prepare: async () => ready++ }))
+  assert.equal(ready, 1, 'its letters and its mountain too')
+  await screenEarly(() => Promise.reject(new Error('no connection')))
+  // Asked for before anybody waits for the other files, and only where it is in the picture.
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  const early = main.indexOf("if (view === 'screen') screenEarly()")
+  assert.ok(early > 0 && early < main.indexOf('const files = await'))
 })

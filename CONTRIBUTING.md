@@ -41,6 +41,8 @@ The city has to stay smooth on phones and ordinary laptops. Check the speed when
 3. Do the same on your branch, on the same computer, with the same window size and from the same spot.
 4. Turn on the phone view in the browser's developer tools, reload and repeat both. The game picks its phone settings while loading.
 
+5. If you changed something that one sees when the city opens, open `/` as well and look at the console. It says which surfaces of the first picture were not asked for early. Add those to `src/firstSurfaces.js`, or the city opens later on slow computers and phones.
+
 | Moving and standing still, on a computer and in the phone view | Limit |
 | --- | --- |
 | `ms`, the time to draw one picture | At most 10% more than `main` |
