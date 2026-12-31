@@ -48,7 +48,7 @@ function clockFace() {
   })
   return flat(0xffffff, { map: dial })
 }
-function clockTower(b, tickers) {
+function clockTower(b, tickers, decorations) {
   // The gateway is centred on the service drive underneath Government House.
   const x = 85.3,
     z = -71.65,
@@ -57,6 +57,7 @@ function clockTower(b, tickers) {
   for (let j = 0; j < 4; j++) {
     const f = b.frame(x, z, a + (j * PI) / 2).shift(0, 6.9)
     const w = 13.8
+    if (j === 0) decorations.tower(f)
     if (j % 2 === 0) {
       f.arch(0, 6, 3.75, 0, 12, w, 6.91, 'pass')
       f.panel(0, 12, 22.9, 0, w)
@@ -457,7 +458,7 @@ export function squareBuildings() {
   streets.registerSite?.(frame(0, 0, 0), [{ ...slit, w: 0.2, d: gap.half, angle, top: 12 }])
   // The hotel forecourt canopy occupies its own imported outline.
   const patio = buildSquarePatio(hotel)
-  clockTower(government, tickers)
+  clockTower(government, tickers, decorations)
   const animate = flyingFlag(government)
   // Return along Nalbandyan. Leave the square-facing side of the gateway clear.
   governmentWing(government, mat.bulb)
