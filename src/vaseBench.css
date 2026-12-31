@@ -140,7 +140,8 @@ body:has(#outing .craft:not([hidden])) #touch {
   #outing .craft .songs {
     grid-template-columns: 1fr;
     gap: 7px;
-    bottom: max(20px, env(safe-area-inset-bottom));
+    /* Below them there is the button to leave. */
+    bottom: max(76px, calc(env(safe-area-inset-bottom) + 56px));
   }
   #outing .craft .songs button {
     padding: 9px 13px;
@@ -149,6 +150,8 @@ body:has(#outing .craft:not([hidden])) #touch {
 @media (max-height: 480px) {
   #outing .craft .songs {
     bottom: 14px;
+    /* Beside them there is the button to leave. */
+    width: min(760px, calc(100vw - 210px));
   }
   #outing .craft .songs button {
     padding: 8px 12px;

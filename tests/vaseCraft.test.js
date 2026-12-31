@@ -264,3 +264,37 @@ test('the shelf keeps the last six vases and survives a broken note', () => {
   assert.equal(readShelf(JSON.stringify(list)).at(-1).seed, 8)
   for (const bad of [null, '', '{', '{}', '[1,null,{"outline":[]}]']) assert.deepEqual(readShelf(bad), [])
 })
+
+const opened = () => {
+  const clay = throwing()
+  for (let i = 0; i < 900 && clay.s.part === 'open'; i++) clay.tick(1 / 60, { up: -1 })
+  assert.equal(clay.s.part, 'raise')
+  return clay
+}
+test('Whoever only holds the key brings the wall up: the hands begin again at the foot', () => {
+  const clay = opened()
+  let t = 0
+  for (; t < 12 && clay.s.part === 'raise'; t += 1 / 60) clay.tick(1 / 60, { up: 1 })
+  assert.equal(clay.s.part, 'round')
+  assert.ok(clay.s.passes > 1 && t > 2)
+})
+test('A finger brings the wall up in a few strokes from the bottom', () => {
+  const clay = opened()
+  let strokes = 0
+  for (; strokes < 10 && clay.s.part === 'raise'; strokes++) {
+    const from = clay.s.hand.y
+    for (let i = 0; i < 70 && clay.s.part === 'raise'; i++) clay.tick(1 / 60, { to: { y: from + i / 6 } })
+    for (let i = 0; i < 45; i++) clay.tick(1 / 60, {})
+  }
+  assert.equal(clay.s.part, 'round')
+  assert.ok(strokes < 7, strokes + ' strokes')
+})
+test('A short tap does not end the dipping', () => {
+  const g = glazing(), hold = (s, on) => { for (let i = 0; i < s * 60; i++) g.tick(1 / 60, on) }
+  hold(0.2, true)
+  hold(2, false)
+  assert.ok(!g.done)
+  hold(1.5, true)
+  hold(2, false)
+  assert.ok(g.done && g.coat === 1)
+})

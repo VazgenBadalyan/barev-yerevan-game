@@ -45,7 +45,13 @@ export function skateSounds() {
     return { ctx, out, noise, hall, wind: hiss('lowpass', 420, 0.2), gust: hiss('bandpass', 620, 1.1), blade: hiss('bandpass', 3600, 0.7), sing: hiss('bandpass', 1150, 22), sing2: hiss('bandpass', 1730, 30), scrape: hiss('bandpass', 1500, 0.5), snow: hiss('lowpass', 900, 0.3), car: hiss('lowpass', 150, 0.6), all: [] }
   }
   const ready = () => (nodes ??= build())
-  const audible = () => !over && !!soundRoom() && !!ready()
+  const audible = () => {
+    if (over) return false
+    if (soundRoom()) return !!ready()
+    // Without sound nothing may stay on, or it would still be there when the sound comes back.
+    if (nodes) for (const q of Object.values(nodes)) if (q?.s && q.g) to(q.g.gain, 0)
+    return false
+  }
   const to = (param, value, slow = 0.09) => param.setTargetAtTime(value, nodes.ctx.currentTime, slow)
   function puff(hz, long, loud, { delay = 0, q = 0.7, type = 'bandpass', end = hz, far = 0, soft = 0.004 } = {}) {
     if (!audible()) return

@@ -188,6 +188,9 @@ export default async function sevanVisit(stage, how, step) {
     earn()
     stage.record('sevan', end.stars)
   }
+  // Closing the page before the card is there loses nothing.
+  addEventListener('pagehide', count)
+  stage.undo.push(() => removeEventListener('pagehide', count))
   function result() {
     phase = 'result'
     count()
@@ -519,6 +522,7 @@ export default async function sevanVisit(stage, how, step) {
     },
     gone() {
       count()
+      removeEventListener('pagehide', count)
       sounds.dispose()
       hud.remove()
       ride?.end()

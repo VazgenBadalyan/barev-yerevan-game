@@ -203,6 +203,8 @@ const city = (x, z, y) => ({ ...g.world(x, z), y })
 export const entrance = {
   ...city(doorway.x, doorway.z, H(low)),
   yaw: g.angle,
+  // Straight ahead is the wall of the planter: one comes out looking at the wide stairs.
+  turn: atan2(-flights[0].way[0], flights[0].way[1]),
   reach: doorway.reach,
   heads: flights.map((q) => ({ ...city(...onFlight(q, -1.2), H(q.y0) + 2.2), near: 6.5 })),
   walk: [city(...onFlight(flights[0], -2.2), H(flights[0].y0)), city(...onFlight(flights[0], 0), H(flights[0].y0)), city(...onFlight(flights[0], 4.6), H(low))],

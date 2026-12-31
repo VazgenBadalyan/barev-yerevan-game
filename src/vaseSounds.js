@@ -9,7 +9,7 @@ export function vaseSounds() {
   let room = null, nodes = null
   function make() {
     const now = soundRoom()
-    if (!now) return null
+    if (!now) return hush()
     if (nodes && room?.ctx === now.ctx) return nodes
     room = now
     const { ctx, master, noise } = now, out = ctx.createGain()
@@ -43,6 +43,12 @@ export function vaseSounds() {
     })
   }
   const to = (param, value, slow = 0.09) => room && param.setTargetAtTime(value, room.ctx.currentTime, slow)
+  const steady = ['hum', 'belt', 'slip', 'hair', 'kiln', 'warm']
+  // Without sound nothing may stay on, or it would still be there when the sound comes back.
+  function hush() {
+    if (nodes) for (const k of steady) to(nodes[k].g.gain, 0, 0.12)
+    return null
+  }
   // One short sound that ends by itself.
   function ping({ type = 'sine', from, till = from, long = 0.1, loud = 0.05, wait = 0, soft = 0.004 }) {
     if (!make()) return
@@ -128,12 +134,10 @@ export function vaseSounds() {
     ring() {
       for (const [k, loud, long] of [[1, 0.05, 1.9], [2.71, 0.022, 1.1], [5.1, 0.009, 0.5]]) ping({ from: 1240 * k, till: 1236 * k, long, loud, soft: 0.002 })
     },
-    quiet() {
-      if (nodes) for (const k of ['hum', 'belt', 'slip', 'hair', 'kiln', 'warm']) to(nodes[k].g.gain, 0, 0.12)
-    },
+    quiet: () => void hush(),
     free() {
       if (!nodes) return
-      for (const k of ['hum', 'belt', 'slip', 'hair', 'kiln', 'warm']) {
+      for (const k of steady) {
         try {
           nodes[k].s.stop()
         } catch {}

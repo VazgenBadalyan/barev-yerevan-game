@@ -132,6 +132,8 @@ export function outingStage({ id, title, small = '', player, held: steer, input,
   // A page in the middle, such as the result of a mission.
   function card(html, onKey = null, gone = null) {
     input().reset()
+    // In a photo everything is hidden, a page as well.
+    if (picture) photo(false)
     $('.sheet').innerHTML = html
     $('.sheet').hidden = false
     ;[panelKeys, panelGone] = [onKey, gone]

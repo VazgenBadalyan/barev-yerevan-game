@@ -193,6 +193,7 @@ export function shaping(kit, work) {
       },
       end() {
         kit.gauge('')
+        sounds.wheel(0)
       },
     }
   }
@@ -257,7 +258,7 @@ export function shaping(kit, work) {
     }
     return {
       n: 3,
-      goal: () => (over ? 'It is round. Leave it, or go on as you like' : goals[s.part]?.[fingers ? 1 : 0] ?? ''),
+      goal: () => (over ? 'It is round. Leave it, or go on as you like' : s.part === 'raise' && s.passes ? 'Again from the bottom to the top' : goals[s.part]?.[fingers ? 1 : 0] ?? ''),
       share: () => (s.part === 'open' ? s.hole * 0.15 : s.part === 'raise' ? 0.15 + 0.25 * clamp((s.high - 6) / 9, 0, 1) : 0.4 + 0.6 * craft.share),
       hints: () => (s.part !== 'round' ? [] : [...(s.partTime > 14 && !over ? [['KeyQ', 'Q', 'Together with Mane']] : []), ...(s.partTime > 5 ? [['KeyE', 'E', 'Leave it like this']] : [])]),
       start() {
@@ -280,7 +281,7 @@ export function shaping(kit, work) {
           if (q) {
             // The finger keeps the distance to the hand that it had when it came down.
             const half = q.x < 0 ? -1 : 1
-            if (finger.fresh || !hold || hold.part !== s.part) hold = { part: s.part, half, y: s.hand.y - q.y * 100, r: craft.at(s.hand.y) - q.x * half * 100, moved: false }
+            if (finger.fresh || !hold?.moved || hold.part !== s.part) hold = { part: s.part, half, y: s.hand.y - q.y * 100, r: craft.at(s.hand.y) - q.x * half * 100, moved: false }
             if (finger.moved > 5) hold.moved = true
             if (hold.moved) to = { y: q.y * 100 + hold.y, r: q.x * hold.half * 100 + hold.r }
           }

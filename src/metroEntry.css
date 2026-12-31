@@ -1,0 +1,32 @@
+#metroEntry {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-size: clamp(12px, 1.14vw, 16px);
+  color: #fff;
+  font-weight: 740;
+  white-space: nowrap;
+  background: #0b262aee;
+  box-shadow: 0 2px 8px #10182155;
+  border: 1px solid #93f3da99;
+}
+#metroEntry::before {
+  content: 'Մ';
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  margin-right: 8px;
+  background: #93f3da;
+  color: #0b262a;
+}
+#metroEntry::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top: 9px solid #93f3da;
+}

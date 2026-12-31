@@ -160,6 +160,7 @@ export function vaseMission(kit, { scene, keep, done }) {
     // n: only for trying one step; what comes before it is made up then.
     begin(n = 0) {
       clear()
+      if (stage.ui.classList.contains('photo')) stage.photo(false)
       stage.begun?.('brutents')
       fresh()
       kit.clothes.on(true)

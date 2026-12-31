@@ -98,7 +98,7 @@ export function throwing() {
   const r = new Float32Array(rings), bump = new Float32Array(64)
   const s = {
     part: 'open', high: lump.h, hole: 0, hand: { y: lump.h, r: 1.2, press: 0, fast: 0 },
-    sway: 0, time: 0, partTime: 0, helped: 0, help: 0, still: 0, passes: 0, rest: 0,
+    sway: 0, time: 0, partTime: 0, helped: 0, help: 0, still: 0, passes: 0, back: false, rest: 0,
   }
   // A round loaf at first.
   const loaf = (t) => lump.r * sqrt(max(0, 1 - (t * 0.985) ** 3.4)) * (0.97 + 0.03 * t)
@@ -154,6 +154,15 @@ export function throwing() {
       s.time += dt
       s.partTime += dt
       const { hand } = s, wasY = hand.y, wall = self.wall
+      // At the rim there is nothing more to pull: the hands go back to the foot by themselves,
+      // and the next pass begins there. Also when somebody lets go on the way up.
+      if (s.part !== 'raise' || to || up < 0) s.back = false
+      else if ((up > 0 && hand.y >= s.high - 0.05) || (!up && !out && s.still > 0.25 && hand.y > s.high * 0.6)) s.back = true
+      if (s.back) {
+        hand.y = max(0.8, hand.y - 18 * dt)
+        if (hand.y <= 0.8) s.back = false
+        up = out = 0
+      }
       const works = !!(up || out || to)
       s.still = works ? 0 : s.still + dt
       hand.press = glide(hand.press, works ? 1 : 0, works ? 14 : 5, dt)
@@ -388,8 +397,9 @@ export function glazing() {
       s.deep = clamp(s.deep + (hold ? dt / 1.15 : -dt / 0.95))
       s.most = max(s.most, s.deep)
       if (s.deep > 0.97) s.under += dt
-      // Whoever lets go too early may push it down again. Up in the air it is over.
-      if (!hold && (s.most > 0.97 || (s.most > 0.05 && s.deep <= 0))) s.lets = true
+      // Whoever lets go too early may push it down again. Up in the air it is over, unless it
+      // has hardly been in there.
+      if (!hold && (s.most > 0.97 || (s.most > 0.4 && s.deep <= 0))) s.lets = true
     },
     get done() {
       return s.lets && s.deep <= 0
