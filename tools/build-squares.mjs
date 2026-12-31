@@ -8,7 +8,6 @@ import { transitSegments } from './transit.mjs'
 import { buildVistas } from './build-vistas.mjs'
 import { historicOutlines } from './city-outlines.mjs'
 import { roughGround } from './rough-ground.mjs'
-import { quarryOf } from '../src/oldTints.js'
 import { oldSurvey } from './old-survey.mjs'
 import { signedPages } from './signed-pages.mjs'
 import { terrain } from '../src/surveyedTerrain.js'
@@ -49,13 +48,19 @@ signedPages(city,readGroundWindow())
 roughGround(city)
 save('centre',prepare)
 await buildGround(temp,net,city)
-cues.views=await buildVistas(temp)
+const {views,quarryOf}=await buildVistas(temp)
+cues.views=views
+let dealt=0
 // The far houses have just been painted. Close by they are of the same stone.
 for (const page of city.files.values())
   for (const [kind,at] of [['blocks',4],['supplements',3]]) for (const row of page[kind] ?? []) {
     const quarry=quarryOf(row[2][0])
-    if (quarry!==undefined) row[at]={...(row[at] || {}),quarry}
+    if (quarry===undefined) continue
+    row[at]={...(row[at] || {}),quarry}
+    dealt++
   }
+if (!dealt) throw Error('No house got its stone')
+console.log('Stone for',dealt,'houses')
 const atlas = JSON.parse(readFileSync('public/map/districts.json'))
 const regions = atlas.districts.map(([,name,,,,rings])=>[name,rings])
 save('shared',{...cues,regions,transit:transitSegments(net),parks:net.gardens.map(({ring,...park})=>park)})

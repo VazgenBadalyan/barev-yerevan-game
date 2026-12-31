@@ -416,7 +416,7 @@ export function squareArt(build) {
     for (const g of groups) g.visible = visible
     if (!visible) return
     time.value = t
-    update()
+    update?.()
     const minute = 42 + (Math.floor(t / 35) % 18)
     const hour = (evening.value > 0.5 ? 9 : 6) + minute / 60
     for (const [h, m] of hands) {

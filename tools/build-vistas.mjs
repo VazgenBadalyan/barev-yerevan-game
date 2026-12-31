@@ -1,6 +1,7 @@
 // Produce the same distance-weighted meshes as the renderer, one sector
 // per file. Never fetch a district's navigation data just to see its roofs.
 import { gzipSync } from 'node:zlib'
+import first from './map-source/first-stones.json' with { type: 'json' }
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { city } from '../src/houseFacts/node.mjs'
@@ -53,7 +54,10 @@ function plant(streets, i, j) {
 
 const block = 4, span = size * block
 export async function buildVistas(dir) {
-  const { streets, character, typeOf } = await city()
+  const { streets, character, typeOf, quarryOf, deal } = await city()
+  // Nobody's house changes its colour because more districts came.
+  let id = 0
+  deal(new Map(first.ids.map((step, k) => [id += step, Number(first.stones[k])])))
   const sectors = new Map()
   const get = (i,j) => {
     const key = i+'_'+j
@@ -103,5 +107,5 @@ export async function buildVistas(dir) {
     index.push([i,j,...vistaBounds(x,base,z,position,forest)])
   }
   console.log('Prepared',index.length,'views of the far city,',Math.round(bytes/1024),'KiB')
-  return index
+  return { views: index, quarryOf }
 }

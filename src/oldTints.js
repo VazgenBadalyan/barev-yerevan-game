@@ -30,22 +30,30 @@ const redder = (hex) => {
 // five are enough. Decided once for the whole city, in the order of the map.
 // A page of streets knows only a few of them, so tools/build-squares.mjs deals for all
 // and writes the answer into the houses.
+// given: the houses that have theirs already. The new districts choose after them.
 let quarries = null
-function deal() {
-  quarries = new Map()
+export function deal(given) {
+  quarries = new Map(given)
   const grid = new Map(),
     { blocks } = streets
-  for (const b of blocks) {
-    const { pts } = b
-    if (!pts?.length) continue
+  function middle({ pts }) {
     let x = 0,
       z = 0
     for (const q of pts) {
       x += q.x
       z += q.z
     }
-    x /= pts.length
-    z /= pts.length
+    return { x: x / pts.length, z: z / pts.length }
+  }
+  const stand = (key, q) => (grid.get(key) ?? grid.set(key, []).get(key)).push(q)
+  if (given) for (const b of blocks) {
+    if (!b.pts?.length || !given.has(b.id)) continue
+    const { x, z } = middle(b)
+    stand(Math.floor(x / cell) * 8192 + Math.floor(z / cell), { x, z, n: given.get(b.id) })
+  }
+  for (const b of blocks) {
+    if (!b.pts?.length || given?.has(b.id)) continue
+    const { x, z } = middle(b)
     const X = Math.floor(x / cell),
       Z = Math.floor(z / cell),
       far = [0, 0, 0, 0, 0]
@@ -54,8 +62,7 @@ function deal() {
         for (const o of grid.get((X + i) * 8192 + Z + j) ?? []) far[o.n] += 1 / (9 + (o.x - x) ** 2 + (o.z - z) ** 2)
     let n = stir(b.id | 0) % 5
     for (let i = 0; i < 5; i++) if (far[i] < far[n]) n = i
-    const key = X * 8192 + Z
-    ;(grid.get(key) ?? grid.set(key, []).get(key)).push({ x, z, n })
+    stand(X * 8192 + Z, { x, z, n })
     quarries.set(b.id, n)
   }
 }

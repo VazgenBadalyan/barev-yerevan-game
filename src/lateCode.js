@@ -17,6 +17,8 @@ export function lateCode({ running = import.meta.url, get = (url) => import(/* @
       const at = /^index-[\w-]+\.js$/.test(name) ? running : await address(new URL(name, url).href)
       text = text.replaceAll(`"./${name}"`, () => JSON.stringify(at)).replaceAll(`'./${name}'`, () => JSON.stringify(at))
     }
+    // Its own neighbours, such as the worker that shapes the statues, stay where they are.
+    text = text.replaceAll('import.meta.url', () => JSON.stringify(url))
     return URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))
   }
   function address(url) {

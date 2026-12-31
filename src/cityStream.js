@@ -285,7 +285,7 @@ async function replace(plan,spawn,progress,fast) {
   let timeout
   const alive=()=>{
     clearTimeout(timeout)
-    timeout=setTimeout(()=>controller.abort(new Error('The road took too long to load')),15000)
+    timeout=setTimeout(()=>controller.abort(Object.assign(new Error('The road took too long to load'),{slow:true})),15000)
   }
   const report=amount=>{ alive(); progress?.(amount) }
   alive()

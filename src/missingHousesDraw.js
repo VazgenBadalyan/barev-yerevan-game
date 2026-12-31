@@ -553,6 +553,7 @@ function clearer(material) {
 
 // A node the renderer asks before every picture, as yardLife.js does it. Until the
 // pictures of the walls are there it waits, then it makes one part in a frame.
+const levels = (site) => site.yards.flatMap(({ pts }) => pts.map((p) => elevation(p.x, p.z)))
 class Sites extends T.Object3D {
   constructor() {
     super()
@@ -560,6 +561,7 @@ class Sites extends T.Object3D {
     this.isLOD = this.autoUpdate = true
     this.matrixAutoUpdate = false
     this.near = new Map()
+    this.rough = []
   }
   // A phone builds the sites when they come into view. All of them at once, across the
   // whole city, were too much for it right after the opening.
@@ -587,11 +589,23 @@ class Sites extends T.Object3D {
     towards(this.tower.matrix, e[12], e[13], e[14])
     this.tower.matrixWorld.copy(this.tower.matrix)
     const next = phone ? this.inView(e[12], e[14]) : this.waiting.pop()
-    if (next) {
+    const known = (site) => streets.resident?.(site.gate.x, site.gate.z) ?? true
+    const shell = (site) => {
       const h = new Heap()
-      drawSite(h, next)
-      this.add(h.finish(this.material, 'Building site shell ' + next.id))
-      return
+      drawSite(h, site)
+      const mesh = h.finish(this.material, 'Building site shell ' + site.id)
+      this.add(mesh)
+      // In the outer city the ground is a rough one until the street is here.
+      if (!known(site)) this.rough.push([site, mesh, levels(site)])
+    }
+    if (next) return shell(next)
+    const late = this.rough.findIndex(([site]) => known(site))
+    if (late >= 0) {
+      const [[site, mesh, before]] = this.rough.splice(late, 1)
+      if (levels(site).every((y, i) => Math.abs(y - before[i]) < 0.05)) return
+      this.remove(mesh)
+      mesh.geometry.dispose()
+      return shell(site)
     }
     const reach = phone ? 70 : smoothGraphics ? 100 : 170
     let made = false

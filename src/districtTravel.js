@@ -24,7 +24,7 @@ export function districtTravel({view,ready,load,cancel,here,reset,restore,failed
       if(job!==trip)return
       view.fail(error,()=>{ if(job===trip)start({...trip}) },back)
       // After a release these streets are gone from the site, and no Retry brings them.
-      failed?.(()=>job===trip)
+      failed?.(()=>job===trip,error)
     }
   }
   function back() {

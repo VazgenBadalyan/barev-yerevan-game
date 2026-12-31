@@ -307,10 +307,10 @@ export function proshyanShops(build) {
     const d = Math.hypot(p.x - grill.origin.x, p.z - grill.origin.z)
     bread.visible = grillShop.visible = d < 114
     if (d > 55) return
-    heat(t)
+    heat?.(t)
     const f = Math.min(1, Math.max(0, (t - cook.flipped) * 3.15))
     const turn = cook.flipped < 0 ? 0 : PI * (cook.phase === 'served' ? f + 1 : f)
-    if (turn !== angle) {
+    if (flip && turn !== angle) {
       angle = turn
       flip(angle)
     }

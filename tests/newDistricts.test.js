@@ -32,7 +32,7 @@ test('Pieces that late scripts share arrive once, and never bring a second game'
   const texts = {
     'one-A.js': 'import{a}from"./index-Ab_1.js";import{b}from"./both-C.js";export{a,b}',
     'two-B.js': "import'./both-C.js';import{a}from'./index-Ab_1.js'",
-    'both-C.js': 'import{x}from"./index-Ab_1.js";export const b=x',
+    'both-C.js': 'import{x}from"./index-Ab_1.js";export const b=x,w=new URL("worker.js",import.meta.url)',
   }
   const made = [], asked = []
   t.mock.method(URL, 'createObjectURL', (blob) => (made.push(blob.text()), 'blob:' + made.length))
@@ -42,7 +42,8 @@ test('Pieces that late scripts share arrive once, and never bring a second game'
   await Promise.all([late(first('one-A.js'))(), late(first('two-B.js'))()])
   assert.equal(asked.filter((url) => url.endsWith('both-C.js')).length, 1)
   const all = (await Promise.all(made)).join('\n')
-  assert.doesNotMatch(all, /\.\/index|\.\/both/)
+  assert.doesNotMatch(all, /\.\/index|\.\/both|import\.meta/)
+  assert.ok(all.includes(`new URL("worker.js","${site}both-C.js")`))
   assert.equal(all.split(JSON.stringify(running)).length, 4)
 })
 
@@ -91,11 +92,14 @@ test('A sight waits for its own street, unless it is made to be seen from afar',
   let here = false, built = 0
   const group = whenNear({ userData: {} }, () => built++, () => here)
   group.visible = true
-  assert.deepEqual([group.visible, built], [true, 0])
+  // Whoever turns its wheel in every picture has to see that there is none yet.
+  assert.deepEqual([group.visible, built], [false, 0])
   here = true
   group.visible = true
   group.visible = true
-  assert.equal(built, 1)
+  assert.deepEqual([group.visible, built], [true, 1])
+  group.visible = false
+  assert.equal(group.visible, false)
   const far = whenNear({ userData: {} }, () => built++)
   far.visible = true
   assert.equal(built, 2)
@@ -110,11 +114,11 @@ test('Streets that did not come ask whether the site was renewed', async () => {
   const asked = []
   const travel = districtTravel({
     view: { show() {}, hide() {}, progress() {}, fail: () => asked.push('shown') }, ready: () => false, cancel() {}, reset() {}, restore() {},
-    here: () => ({ x: 0, z: 0 }), load: async () => { throw Error('gone') }, failed: (still) => asked.push(still()),
+    here: () => ({ x: 0, z: 0 }), load: async () => { throw Error('gone') }, failed: (still, error) => asked.push(still(), error.message),
   })
   travel.request({ x: 1, z: 1 }, 'Avan', () => {})
   await new Promise((ok) => setTimeout(ok, 5))
-  assert.deepEqual(asked, ['shown', true])
+  assert.deepEqual(asked, ['shown', true, 'gone'])
 })
 
 test('Names on the map of districts speak the language of the player', () => {
@@ -131,4 +135,25 @@ test('A house keeps its stone, near and far', () => {
   const colours = new Set([0, 1, 2, 3, 4].map((quarry, i) => pale(910001 + i * 20, quarry)))
   assert.ok(colours.size > 3)
   assert.equal(quarryOf(1), undefined)
+})
+
+test('The houses of the first city keep the stone they had', async () => {
+  const { city } = await import('../src/houseFacts/node.mjs')
+  const { default: first } = await import('../tools/map-source/first-stones.json', { with: { type: 'json' } })
+  let id = 0
+  const had = new Map(first.ids.map((step, k) => [(id += step), Number(first.stones[k])]))
+  assert.equal(had.size, first.stones.length)
+  const { streets, character, deal, quarryOf } = await city()
+  deal(had)
+  const counts = [0, 0]
+  for (const b of streets.blocks) {
+    if (!b.pts?.length || b.curb) continue
+    character(b)
+    const stone = quarryOf(b.id)
+    if (stone === undefined) continue
+    if (had.has(b.id)) assert.equal(stone, had.get(b.id), 'house ' + b.id)
+    else assert.ok(stone >= 0 && stone < 5)
+    counts[had.has(b.id) ? 0 : 1]++
+  }
+  assert.ok(counts[0] > 1000, counts.join())
 })

@@ -54,6 +54,7 @@ export { towerPlan } from './src/types/towerPlan.js'
 export { lowPlan } from './src/types/lowPlan.js'
 export { plotId } from './src/plotVisit.js'
 export { elevation } from './src/elevation.js'
+export { deal, quarryOf } from './src/oldTints.js'
 export * as T from 'three'`,
       resolveDir: root,
       loader: 'js',
@@ -149,7 +150,7 @@ export * as T from 'three'`,
   }
   return {
     T, S, elevation, streets, character, typeOf, draw,
-    roadAhead: m.roadAhead,
+    roadAhead: m.roadAhead, quarryOf: m.quarryOf, deal: m.deal,
     designOf: (b, style = character(b)) => plans[typeOf(b, style)]?.(b, style),
     nameOf: (b) => m.plotId(b, S.east, S.south),
   }

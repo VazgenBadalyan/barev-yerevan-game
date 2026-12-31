@@ -833,13 +833,15 @@ export function game(world, home) {
   const travel=districtTravel({
     view:silently(travelView()),ready:readyAt,load:travelTo,cancel:cancelRegion,
     here:()=>spot.here(),
-    async failed(still) {
-      if (!window.cityAgain || await whyClosed() !== 'renewed' || !still()) return
+    async failed(still, error) {
+      // Slow is not gone: Retry goes on with what has already arrived.
+      if (error?.slow || !window.cityAgain || await whyClosed() !== 'renewed' || !still()) return
       keepSpot(savedSpot({ forReload: true }))
       window.cityAgain('new version')
     },
     reset(){ queuedTrip=undefined;input.reset();keys.clear();stick.x=stick.y=0 },
     restore(q) {
+      rail.close()
       if (q.scene === 'apartment') {
         warp(V(q.x, F, q.z), q.yaw, 'apartment')
         pitch = q.pitch
