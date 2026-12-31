@@ -480,20 +480,20 @@ test('An exception in the game module still offers recovery', () => {
 
 test('A phone gets the game and the map first, then the first view while it reads the game', async () => {
   const { win, scripts, asked } = loader({ phone: true, preload: true })
-  assert.deepEqual(asked, ['./map/kentron.json'])
+  assert.deepEqual(asked, ['./map/city/index.json'])
   assert.deepEqual(scripts.map((q) => [q.tagName, q.rel, q.href]), [['LINK', 'modulepreload', './assets/test.js']])
   scripts[0].onload()
   assert.equal(scripts[1].src, './assets/test.js')
   assert.ok(asked.includes('./models/phone/aram.glb') && asked.length > firstFiles.length)
   assert.equal(await (await win.firstFiles['./models/phone/aram.glb']).text(), 'contents of ./models/phone/aram.glb')
-  assert.equal(await (await win.cityMap).text(), 'contents of ./map/kentron.json')
+  assert.equal(await (await win.cityMap).text(), 'contents of ./map/city/index.json')
   await assert.rejects(win.firstFiles['./textures/dining.png'], /Failed to fetch/)
   // A computer, an older phone browser and a second attempt keep the plain start.
   const data = new Map([['yerevan.opening', 'loading']])
   for (const plain of [{ preload: true }, { phone: true }, { phone: true, preload: true, data }]) {
     const start = loader(plain)
     assert.deepEqual(start.scripts.map((q) => q.tagName), ['SCRIPT'])
-    assert.deepEqual(start.asked, ['./map/kentron.json'])
+    assert.deepEqual(start.asked, ['./map/city/index.json'])
   }
 })
 
@@ -608,11 +608,11 @@ test('Starting over keeps the lighter opening, and needs a memory', () => {
 
 test('The map is asked for again when it got lost', async () => {
   let times = 0
-  const { win, progress } = loader({ answer: (url) => url.includes('kentron') && ++times < 3 && TypeError('Load failed') })
+  const { win, progress } = loader({ answer: (url) => url.includes('city/index') && ++times < 3 && TypeError('Load failed') })
   let told = 0
   const tell = win.cityDropped
   win.cityDropped = () => { told++; tell(); assert.match(progress.textContent, /connection dropped/) }
-  assert.equal(await (await win.cityMap).text(), 'contents of ./map/kentron.json')
+  assert.equal(await (await win.cityMap).text(), 'contents of ./map/city/index.json')
   assert.equal(times, 3)
   assert.equal(told, 2)
   assert.equal(progress.textContent, 'Loading Yerevan…', 'and says so')

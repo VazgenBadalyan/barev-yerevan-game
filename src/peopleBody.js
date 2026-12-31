@@ -36,7 +36,7 @@ export function thin(at, index, size = 0.04) {
       sizes[c]++
     }
   }
-  const own = [], spots = [], islands = []
+  const own = [], spots = [], islands = [], slot = [], leader = [], nearest = []
   for (let c = 0; c < first.length; c++) {
     const n = sizes[c]
     if (n < 2) continue
@@ -63,24 +63,30 @@ export function thin(at, index, size = 0.04) {
       if (far < least) { least = far; best = i }
     }
     const x = p.getX(best), y = p.getY(best), z = p.getZ(best)
+    // Everyone on the same texture island aims for the same point. Find
+    // its closest corner once, keeping the first corner in a tie.
     for (let k = 0; k < n; k++) {
-      let lead = own[k], near = Infinity
-      for (let j = 0; j < n; j++) {
-        if (islands[j] !== islands[k]) continue
-        const i = own[j], d = Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z)
-        if (d < near) { near = d; lead = i }
-      }
-      to[own[k]] = lead
+      let j = 0
+      while (j < k && islands[j] !== islands[k]) j++
+      slot[k] = j
+      const i = own[k], d = Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z)
+      if (j === k || d < nearest[j]) { nearest[j] = d; leader[j] = i }
     }
+    for (let k = 0; k < n; k++) to[own[k]] = leader[slot[k]]
   }
-  const out = new Uint32Array(index.length), seen = new Set()
+  // Reuse the cell links as heads of short lists of faces at the lowest
+  // corner. The first appearance determines the original winding.
+  const out = new Uint32Array(index.length), heads = next.fill(-1), links = new Int32Array(index.length / 3)
   let length = 0
-  for (let i = 0; i < index.length; i += 3) {
+  face: for (let i = 0; i < index.length; i += 3) {
     const a = to[index[i]], b = to[index[i + 1]], c = to[index[i + 2]]
     if (a === b || b === c || a === c) continue
-    const low = Math.min(a, b, c), high = Math.max(a, b, c), key = triple(low, a + b + c - low - high, high)
-    if (seen.has(key)) continue
-    seen.add(key)
+    const low = Math.min(a, b, c), high = Math.max(a, b, c), sum = a + b + c
+    for (let j = heads[low]; j >= 0; j = links[j / 3]) {
+      if (out[j] + out[j + 1] + out[j + 2] === sum && Math.max(out[j], out[j + 1], out[j + 2]) === high) continue face
+    }
+    links[length / 3] = heads[low]
+    heads[low] = length
     out[length++] = a
     out[length++] = b
     out[length++] = c

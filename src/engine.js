@@ -936,11 +936,32 @@ export function shade(x, y, z, w, d, angle = 0) {
 export function decal(m, x, y, z, w, h, ry = 0, rx = 0) {
   submit(plane, m, x, y, z, w, h, 1, rx, ry, 0, 0xffffff, false)
 }
-let staticParts = []
+let staticParts = [], lateFixtures
 export function indexStreetFixtures() {
   const update = streetFixtures(scene, staticParts)
   staticParts = null
-  return update
+  return (eye, density) => {
+    update(eye, density)
+    lateFixtures?.(eye, density)
+  }
+}
+// The deferred centre spans multiple frames. Collect only its batches,
+// never the vehicles or scenery submitted between those frames.
+export function centreFixtures(advance) {
+  const parts = []
+  return steps => {
+    flush()
+    const before = staticParts
+    staticParts = parts
+    try {
+      const step = advance(steps)
+      flush()
+      if (step.done) lateFixtures = streetFixtures(scene, parts)
+      return step
+    } finally {
+      staticParts = before
+    }
+  }
 }
 export function flush() {
   for (const { g, m, list, shadow } of batches.values()) {

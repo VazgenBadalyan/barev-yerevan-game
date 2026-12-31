@@ -270,11 +270,13 @@ function behindView(q) {
 // ---------------------------------------------------------------- driving
 
 // One plan of the kerbs for the traffic and for the parked cars themselves.
-let shared, kerbRoads
+let shared, kerbRoads, parkedAtStart
 export function cityKerbs(garage) {
   if (kerbRoads !== streets.edges) {
     kerbRoads = streets.edges
-    shared = kerbPlan(streets, garage.map(c => ({ x:c.pos.x, z:c.pos.z })))
+    // A moving player car cannot change permanent parking bays on a swap.
+    parkedAtStart ??= garage.map(c => ({ x:c.pos.x, z:c.pos.z }))
+    shared = kerbPlan(streets, parkedAtStart)
   }
   return shared
 }
@@ -333,7 +335,7 @@ export function localTraffic(fleet, crossers = []) {
         }
         v.entry = null
       }
-      origin = null
+      arms = null
       queue = []
       clock = 0
     }
@@ -348,7 +350,7 @@ export function localTraffic(fleet, crossers = []) {
   // Populate the block once on arrival, with staggered queues already at
   // red lights. During a drive replacements enter beyond the near field.
   function neighbourhood(p) {
-    if (origin && distance(origin, p) < 24) return
+    if (arms && origin && distance(origin, p) < 24) return
     const jump = !origin || distance(origin, p) > 115
     origin = p.clone()
     arms = streets.signals.arms.filter((a) => distance(a, p) < horizon + 40)
@@ -747,7 +749,7 @@ export function localTraffic(fleet, crossers = []) {
       if (v.pause > 0 || !(v.bus ? daylight.index < 3 || v.order % 4 === 0 : onShift(v.order, daylight.index, car.service))) return
       join(v, p)
       // Where there is no room now, there will be none in the next frame either.
-      if (!v.edge) return void (v.pause = v.recycled ? 0.35 : 0)
+      if (!v.edge) return void (v.pause = 0.35)
     }
     if (car.service) {
       v.responding = !v.stopped && responding(car.service, streets.signals.time)

@@ -57,7 +57,7 @@ export function districtCourse(route = 'boundary') {
     ]
   }
   if (route === 'malatia') {
-    if (!data.blocks.some(([id]) => id === 26374409)) throw Error('Run npm run map:malatia first')
+    if (!data.blocks.some(([id]) => id === 26374409)) throw Error('Rebuild the current survey with npm run map or extract all districts with npm run map:nubarashen')
     const approach=[-9050,1713], market=[-11176,4203], airport=[-15923,6761]
     return [
       leg('TUMO via the Malatia market to the airport', [approach,[-10630,2955],market,[-13012,5990],airport]),
@@ -65,7 +65,7 @@ export function districtCourse(route = 'boundary') {
     ]
   }
   if (route === 'ajapnyak') {
-    if (!data.blocks.some(([id]) => id === 425327581)) throw Error('Run npm run map:ajapnyak first')
+    if (!data.blocks.some(([id]) => id === 425327581)) throw Error('Rebuild the current survey with npm run map or extract all districts with npm run map:nubarashen')
     const approach=[-7881,987], tumo=[-9033,1735], edge=[-12410,103]
     return [
       leg('Kievyan Bridge to the western workshops', [approach,tumo,[-9700,2203],[-11100,1310],edge]),
@@ -73,7 +73,7 @@ export function districtCourse(route = 'boundary') {
     ]
   }
   if (route === 'avan') {
-    if (!data.blocks.some(([id]) => id === 1425208985)) throw Error('Run npm run map:avan first')
+    if (!data.blocks.some(([id]) => id === 1425208985)) throw Error('Rebuild the current survey with npm run map or extract all districts with npm run map:nubarashen')
     const approach=[-3174,978.5], north=[-1130,-2020], east=[-64,-282]
     return [
       leg('Botanical Garden to northern Avan', [approach,[-2378,67],[-2125,-920],north]),
@@ -81,7 +81,7 @@ export function districtCourse(route = 'boundary') {
     ]
   }
   if (route === 'nor-nork') {
-    if (!data.blocks.some(([id]) => id === 212251220)) throw Error('Run npm run map:nor-nork first')
+    if (!data.blocks.some(([id]) => id === 212251220)) throw Error('Rebuild the current survey with npm run map or extract all districts with npm run map:nubarashen')
     const approach=[-3174,978.5], gai=[-1615,1354], mayak=[986,2863]
     return [
       leg('Gai Avenue via Moldovakan to Mayak', [approach,gai,[-1127,1706],[-1009,2914],mayak]),
@@ -89,7 +89,7 @@ export function districtCourse(route = 'boundary') {
     ]
   }
   if (route === 'nork') {
-    if (!data.blocks.some(([id]) => id === 33837634)) throw Error('Run npm run map:nork-marash first')
+    if (!data.blocks.some(([id]) => id === 33837634)) throw Error('Rebuild the current survey with npm run map or extract all districts with npm run map:nubarashen')
     const lower=[-4474.8,2161.7], south=[-4141.4,4800.7]
     return [
       leg('From Myasnikyan up Sero Khanzadyan to Garegin Hovsepyan',[
@@ -110,7 +110,7 @@ export function districtCourse(route = 'boundary') {
   if (route === 'kanaker') {
     // Use a connected round trip through both sides of the extension.
     // Fail loudly if the two-district map is selected by mistake.
-    if (!data.blocks.some(([id]) => id === 136362742)) throw Error('Run npm run map:nork-marash first')
+    if (!data.blocks.some(([id]) => id === 136362742)) throw Error('Rebuild the current survey with npm run map or extract all districts with npm run map:nubarashen')
     const kochar = [-6908,1058], sarkavag = [-2889.4,-2015.1]
     return [
       leg('Kochar to Sarkavag', [kochar,[-4927.6,880.4],[-3174,978.5],[-3293.8,371.9],sarkavag]),

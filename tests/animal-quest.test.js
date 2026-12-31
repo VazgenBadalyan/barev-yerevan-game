@@ -96,3 +96,17 @@ test('a cat leaves the bonnet when somebody pushes the car away', () => {
     assert.ok(cat.y < 0.1, 'it is down on the ground: ' + cat.y)
   }
 })
+
+test('checking a distant dog leaves the mission, story and navigation untouched',()=>{
+  const actions=[]
+  const {quest,nav}=city({here:()=>false,travel:q=>actions.push(q),leaveStory:()=>actions.push('leave')})
+  const old=nav.destination={x:1,z:1}
+  const target=quest.travelTarget()
+  assert.ok(target)
+  assert.equal(quest.pending,false)
+  assert.equal(nav.destination,old)
+  assert.deepEqual(actions,[])
+  quest.start()
+  assert.equal(actions[0],'leave')
+  assert.deepEqual(target,{x:actions[1].x,z:actions[1].z})
+})

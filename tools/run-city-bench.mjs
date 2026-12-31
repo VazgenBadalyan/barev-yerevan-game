@@ -1,5 +1,6 @@
 // Run from the game checkout. Supply the CLI wrapper in PWCLI and open a named
 // session beforehand. Results and temporary scripts stay outside the bundle.
+import { driveSpeed } from './drive-pauses.mjs'
 import { measureCity, textureStorage } from './city-bench.mjs'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -22,7 +23,7 @@ const transfer = variant === 'transfer'
 const starts = ['kanaker','davtashen','nubarashen','shengavit','erebuni','malatia','ajapnyak','avan','nor-nork','nork','komitas'].includes(route) ? ['komitas'] : variant === 'pilot' || transfer ? ['square','adonts','yeraz','komitas'] : variant === 'cold' ? ['square','adonts'] : ['square']
 for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=1;i<=+count;i++) for(const place of starts) {
   const name=[variant,phone?'phone':'desktop',place,i].join('-')
-  const options={url:new URL('?start='+place,base).href, phone, course, speed:variant==='quick'||variant.endsWith('-fast')?148:34, jumps,
+  const options={url:new URL('?start='+place,base).href, phone, course, speed:driveSpeed(variant), jumps,
     transfer, collect:variant==='retained',
     shot:i===1?out+'/'+name+'.png':null}
   const file=out+'/run.js'
@@ -31,6 +32,7 @@ for(const phone of (device==='both'?[false,true]:[device==='phone'])) for(let i=
   const line=result.split('### Result')[1]?.trim().split('\n')[0]
   if(!line) throw Error(result.slice(0,420))
   const data=JSON.parse(line)
+  data.speed=options.speed
   if(transfer||variant==='pilot'||variant==='komitas') {
     const all=data.settled.maps
     const square=place==='square'

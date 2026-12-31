@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BoxGeometry, BufferGeometry, Group, Mesh, PlaneGeometry } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, PlaneGeometry } from 'three'
 import { dent, kept, packed, straighten, wear } from '../src/dents.js'
 
 // A box of sheet metal with a number plate and wheels, 4.5 m long.
@@ -36,6 +36,61 @@ test('A wall folds the nose back to where it stands, and nothing else', () => {
     assert.ok(Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i)))
   }
 })
+test('Indexed, interleaved and unindexed panels keep the same crease normals', () => {
+  const flat = car(), packed = car(), regular = car()
+  const g = flat.metal.geometry.toNonIndexed()
+  flat.metal.geometry = g
+  const count = g.attributes.position.count
+  const pairs = new Uint32Array(2 * count)
+  for (let i = 0; i < count; i++) pairs[2 * i + 1] = i
+  packed.metal.geometry = g.clone().setIndex(new InterleavedBufferAttribute(new InterleavedBuffer(pairs, 2), 1, 1))
+  regular.metal.geometry = g.clone().setIndex(Array.from({ length: count }, (_, i) => i))
+  for (const blow of [{ x: 0, z: 1, deep: 0.25 }, { x: -1, z: 0, deep: 0.12, at: 1.25, wide: 0.8 }]) {
+    const loss = dent(regular, { ...blow })
+    assert.ok(loss > 0)
+    for (const other of [flat, packed]) {
+      assert.equal(dent(other, { ...blow }), loss)
+      for (const key of ['normal', 'position'])
+        assert.deepEqual(other.metal.geometry.attributes[key].array, regular.metal.geometry.attributes[key].array)
+    }
+  }
+})
+
+test('Packed vehicle positions and normals match decoded values across repeated hits and repair', () => {
+  const packed = car(), decoded = car()
+  for (const c of [packed, decoded]) {
+    c.metal.scale.setScalar(2.25)
+    c.metal.rotation.y = 0.14
+  }
+  for (const name of ['position', 'normal']) {
+    const src = packed.whole.attributes[name]
+    const position = name === 'position', range = position ? 32767 : 127
+    const data = position ? new Int16Array(src.count * 5) : new Int8Array(src.count * 5)
+    // Exercise padding, a nonzero offset and the most negative signed value.
+    for (let i = 0; i < src.count; i++) {
+      for (let j = 0; j < 3; j++) {
+        const value = src.array[3 * i + j] / (position ? 2.25 : 1)
+        data[5 * i + j + 1] = value === -1 ? -range - 1 : Math.round(value * range)
+      }
+    }
+    const attr = new InterleavedBufferAttribute(new InterleavedBuffer(data, 5), 3, 1, true)
+    packed.whole.setAttribute(name, attr)
+    // Keep Three's full precision until the transform into car space.
+    const plain = new BufferAttribute(new Float64Array(src.count * 3), 3)
+    for (let i = 0; i < src.count; i++) plain.setXYZ(i, attr.getX(i), attr.getY(i), attr.getZ(i))
+    decoded.whole.setAttribute(name, plain)
+  }
+  for (const hit of [{ x: 0, z: 1, deep: 0.24, wide: 0.8 }, { x: 0, z: -1, deep: 0.17 }, { x: 1, z: 0, deep: 0.1 }]) {
+    const lost = dent(decoded, { ...hit })
+    assert.ok(lost > 0)
+    assert.equal(dent(packed, { ...hit }), lost)
+    for (const key of ['position', 'normal'])
+      assert.deepEqual(packed.metal.geometry.attributes[key].array, decoded.metal.geometry.attributes[key].array)
+  }
+  straighten(packed)
+  assert.equal(packed.metal.geometry, packed.whole)
+})
+
 test('The cabin stays, however hard the blow', () => {
   const c = car()
   dent(c, { x: 0, z: 1, far: 0.3 })
@@ -87,4 +142,39 @@ test('An ordinary car keeps a few dents as numbers for the shader', () => {
   assert.ok(Math.abs((code % 10) - 4 - Math.PI) < 1e-6 && far === 1.8 && Math.abs(deep - 0.45) < 1e-9)
   straighten(c)
   assert.equal(stand.dents, null)
+})
+
+test('Overlapping dents match fresh face sums through changes of side, topology and repair', () => {
+  const fast = car(), fresh = car()
+  for (let round = 0; round < 2; round++) {
+    const hits = [
+      { x: 0, z: 1, deep: 0.15, at: 0.3, wide: 0.55 },
+      { x: 0, z: 1, deep: 0.12, at: 0.3, wide: 0.42 },
+      { x: 0, z: 1, deep: 0.10, at: -0.1, wide: 0.8 },
+      { x: 1, z: 0, deep: 0.13 },
+      { x: 0, z: 1, deep: 0.06 },
+    ]
+    for (const [i, hit] of hits.entries()) {
+      if (i === 2) {
+        // Changing triangle winding must invalidate the old sums.
+        for (const c of [fast, fresh]) {
+          const index = c.metal.geometry.index
+          index.array.reverse()
+          index.needsUpdate = true
+        }
+      }
+      // Force a full old-face pass on the comparison car.
+      fresh.metal.geometry.index.needsUpdate = true
+      const lost = dent(fast, { ...hit })
+      assert.ok(lost > 0)
+      assert.equal(dent(fresh, { ...hit }), lost)
+      assert.deepEqual(fast.dents, fresh.dents)
+      for (const name of ['normal', 'position'])
+        assert.deepEqual(fast.metal.geometry.attributes[name].array, fresh.metal.geometry.attributes[name].array)
+    }
+    for (const c of [fast, fresh]) {
+      straighten(c)
+      assert.equal(c.metal.geometry, c.whole)
+    }
+  }
 })

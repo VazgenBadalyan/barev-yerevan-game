@@ -16,6 +16,7 @@
 // Pass { i, j } to survey a single download square. Regenerate the
 // index after installing the merged wall file. The extra margin allows a
 // long rail or a bench on the boundary to be scanned from either side.
+import { onStreetMap } from '../src/sites.js'
 import { squareSide, squareKey, replaceWalls } from '../src/citySquares.js'
 import existing from '../src/carWalls.json' with { type: 'json' }
 
@@ -130,7 +131,7 @@ const levels = [0.36, 0.5, 0.7, 0.95, 1.2]
 // than its middle, and the side of steps or of a terrace, whose top is ground for a car too.
 function box(b, reach, points = []) {
   const e = b.m, hy = 0.5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])), top = e[13] + hy, low = e[13] - hy
-  if (!(e[12] < -1250)) return
+  if (!onStreetMap(e[12], e[14])) return
   // A pillar under a bridge has two floors: the road on top of it, and the one it stands on.
   const floors = Math.abs(ground(e[12], e[14], top - 0.3) - ground(e[12], e[14], low + 0.3)) > 1 ? [top - 0.3, low + 0.3] : [top - 0.3]
   if (floors.every((y) => { const g = ground(e[12], e[14], y); return top < g - 2 || low > g + 3 })) return
@@ -257,7 +258,7 @@ async function scanShapes(others, reach, area) {
       const m = o.matrixWorld.clone()
       if (o.isInstancedMesh) { o.getMatrixAt(c, m); m.premultiply(o.matrixWorld) }
       const e = m.elements, sphere = g.boundingSphere.clone().applyMatrix4(m)
-      if (sphere.center.x - sphere.radius > -1250 || !(sphere.radius < 6000) || outside(sphere.center.x, sphere.center.z, sphere.radius)) continue
+      if (!(sphere.radius < 6000) || outside(sphere.center.x, sphere.center.z, sphere.radius)) continue
       if (sphere.radius < 60) {
         const y = ground(sphere.center.x, sphere.center.z, sphere.center.y)
         if (sphere.center.y - sphere.radius > y + 30 || sphere.center.y + sphere.radius < y - 30) continue

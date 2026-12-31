@@ -25,7 +25,7 @@ const button = (k, label) => `<button type="button" data-k="${k}"><kbd>${names[k
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 
-export function narekChase({ pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won }) {
+export function narekChase({ request, pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won }) {
   const hud = document.getElementById('hud'), root = document.createElement('div')
   root.id = 'narekRun'
   root.hidden = true
@@ -346,6 +346,7 @@ export function narekChase({ pink, contacts, fleet, garage, enter, exit, clear, 
   function start() {
     if (!made) make()
     if (!line) return
+    if (request(at(4, 0, spot), 'Where is Narek?', start)) return
     if (!phase) tally('mission started', { mission: 'narek' })
     for (const o of made.things) o.live = o.view.visible = false
     run = chase()

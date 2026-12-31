@@ -215,7 +215,18 @@ export function routeGraph({ names, points, ways, count, adjusted=[] }) {
     }
     if(last<0) return []
     const path=[b]
-    while(last>=0) { path.push(point(last)); last=previous[last] }
+    // Keep the junction choice, not the adjacency buffers, for spoken turns.
+    while (last >= 0) {
+      const p = point(last), target = path.at(-1)
+      p.degree = 0
+      for (let k = first[last]; k !== noLink; k = next[k]) {
+        ++p.degree
+        if (target !== b && vertex(k ^ 1) === target.id && p.outgoing === undefined)
+          p.outgoing = names[titles[way[k >> 1]]][0]
+      }
+      path.push(p)
+      last = previous[last]
+    }
     path.push(a)
     return path.reverse()
   }

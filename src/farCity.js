@@ -218,7 +218,7 @@ export function farCity(compressed) {
     s.built = false
   }
 
-  let pending = 0
+  let pending = 0, firstView = false
   function request(s) {
     const controller = s.request = new AbortController()
     pending++
@@ -266,6 +266,17 @@ export function farCity(compressed) {
   let inactive, lastX = Infinity, lastZ = Infinity, lastFar, nearby = []
   return {
     group, sectors,
+    dispose() {
+      for (const s of sectors.values()) retire(s)
+      sectors.clear()
+      nearby = []
+      // Permanent phone exit. Sector retirement alone shares these across
+      // the city and leaves no meshes for the final scene walk to inspect.
+      material.dispose()
+      cards?.dispose()
+      cards = undefined
+      standing.dispose()
+    },
     update(p, active) {
       group.visible = active
       const now = performance.now()
@@ -310,12 +321,16 @@ export function farCity(compressed) {
           build(s)
           show(s,p,far)
         } else if (waiting < (phone ? 2 : 3)) {
+          // Under the title, prioritise the closest sector. The first live
+          // camera, including its shadows, picks the rest after the opening.
+          if (!shelf.open && firstView) break
           if (!looking) {
             lens.look(camera, wide?.light)
             looking = true
           }
           if (!lens.wanted(s.bounds, s.distance)) continue
           request(s)
+          firstView = true
           waiting++
         }
       }
@@ -331,13 +346,18 @@ export function farGround(compressed) {
   const base = new T.Group()
   base.position.set(east, -0.08, south)
   base.rotation.x = -Math.PI / 2
-  const stream = groundStream(renderer, camera, phone, groundMaterial, compressed)
-  const follow = terrainWindow(base, stream, elevation, east, south)
+  let stream = groundStream(renderer, camera, phone, groundMaterial, compressed)
+  let follow = terrainWindow(base, stream, elevation, east, south)
   scene.add(base)
-  return (p, active) => {
+  const update = (p, active) => {
     base.visible = active
-    follow(p, active, camera, streets.activeSquares, streets.squareSide)
+    follow?.(p, active, camera, streets.activeSquares, streets.squareSide)
   }
+  update.dispose = () => {
+    stream?.dispose()
+    follow = stream = null
+  }
+  return update
 }
 
 function groundMaterial(plan, overview, uv) {
@@ -363,7 +383,7 @@ function groundMaterial(plan, overview, uv) {
         vec4 wide=texture2D(groundNoise,gp*.043), calm=texture2D(groundNoise,gp*.0061);
         vec3 looks=normalize(inverseTransformDirection(normalize(vNormal),viewMatrix));
         vec3 wild=wildGround(gp,groundAt.y,looks,ndvi,wide,calm,pixel,rock);
-        vec4 plan=texture2D(cityPlan,sheet*patchUv.xy+patchUv.zw), around=textureLod(cityOverview,sheet,2.);
+        vec4 plan=texture2D(cityPlan,sheet*patchUv.xy+patchUv.zw), around=textureLod(cityOverview,sheet,${phone ? '2.' : '1.'});
         // Among houses the open ground is dust, asphalt and gardens.
         float town=smoothstep(.10,.34,around.r+around.b)*(1.-rock);
         // The same land as in the detailed tiles.

@@ -31,6 +31,9 @@ const postAt = (x, z, r) => {
   }
   return null
 }
+const knocked = await alone('knocked.js', {
+  engine: { V, PI: Math.PI, clamp: (x, a, b) => Math.max(a, Math.min(b, x)) }, actors: {}, ragdoll: {},
+})
 const { interactions } = await alone('impacts.js', {
   albaPlan: {}, khorovats: {}, isahakyanPlan: {}, basin: {}, jet: {}, waterKit: { blaster: () => null },
   sites: {}, season: { winter: false }, winterPlan: {}, sound: { actionSound: nothing, impact: nothing, knockSound: nothing }, city: { parks: [] },
@@ -40,7 +43,7 @@ const { interactions } = await alone('impacts.js', {
   carWalls: { carWall: Object.assign(() => null, { standsIn: () => false }) },
   terrain: { ground: () => 0, tyreSurface: (x, z, w) => Object.assign(w, { floor: 0, grade: 0, gradeX: 0 }) },
   dynamics, actors: { dist: (a, b) => a.distanceTo(b) },
-  snowballs: { thrownFX: drawing }, knocked: { sparks: drawing }, squareShow: { evening: { value: 0 } },
+  snowballs: { thrownFX: drawing }, knocked: { ...knocked, sparks: drawing }, squareShow: { evening: { value: 0 } },
   engine: {
     V, PI: Math.PI, obstacles, camera: { position: V(0, 3, 6) }, scene: new T.Scene(), clamp: (x, a, b) => Math.min(b, Math.max(a, x)), damp: (a, b, r, dt) => b + (a - b) * Math.exp(-r * dt),
     mesh: () => new T.Object3D(), std: nothing, flat: nothing,
@@ -292,4 +295,45 @@ test('who drives just ahead of the tow truck is nudged and not thrown away', () 
   const load = car(0, 0), far = car(60, 0), other = interactions([], [truck, load, far], [])
   assert.deepEqual({ ...other.plough(truck, 0, -15, load) }, { held: null, x: 0, z: 0 })
   assert.equal(load.hit ?? far.hit, null)
+})
+
+test('Bumper probes keep the exact reach and pick up people who move between frames', () => {
+  wall = null
+  posts = []
+  obstacles.length = 0
+  const pedestrian = (x, y, z) => ({ body: { group: new T.Group(), pos: V(x, y, z) } })
+  for (const direction of [-1, 1]) {
+    const own = car(0, 0)
+    // Align with the first substep exactly, including rolling resistance.
+    const guide = car(0, 0)
+    interactions([], [guide], []).drive(guide, 1 / 120, V(0, 0, direction * 8), 0, 0, 0, false, false)
+    const near = pedestrian(1.25, 0, guide.pos.z)
+    const far = pedestrian(-1.251, 0, guide.pos.z)
+    const high = pedestrian(0, 3, 0)
+    const absent = pedestrian(0, 0, 0)
+    absent.inactive = true
+    const entering = pedestrian(17, 0, 3)
+    const game = interactions([far, high, absent, near, entering], [own], [])
+    const v = V(0, 0, direction * 8)
+    game.drive(own, 1 / 30, v, 0, 0, 0, false, false)
+    assert.ok(near.hit)
+    assert.equal(game.impacts, 1)
+    assert.ok(!far.hit && !high.hit && !absent.hit && !entering.hit)
+    entering.body.pos.copy(own.pos)
+    game.drive(own, 1 / 30, v, 0, 0, 0, false, false)
+    assert.ok(entering.hit)
+    assert.equal(game.impacts, 2)
+  }
+})
+
+test('Fast movement can leave the initial pedestrian search area during a single drive call', () => {
+  wall = null
+  posts = []
+  obstacles.length = 0
+  const own = car(0, 0)
+  const actor = { body: { group: new T.Group(), pos: V(0, 0, -8) } }
+  const game = interactions([actor], [own], [])
+  game.drive(own, 0.25, V(0, 0, -40), 0, 0, 0, false, false)
+  assert.ok(actor.hit)
+  assert.equal(game.impacts, 1)
 })

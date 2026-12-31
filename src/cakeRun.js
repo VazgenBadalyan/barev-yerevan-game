@@ -123,7 +123,7 @@ const button = (k, label) =>
   '</kbd>' +
   label +
   '</button>'
-export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
+export function cakeRun({ request, enter, exit, clear, recover, nav, won, join }) {
   // There are no keys to name on a touch screen.
   const touch = matchMedia('(pointer: coarse)').matches
   const hud = document.getElementById('hud')
@@ -219,6 +219,7 @@ export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
     mode('offer')
   }
   function start() {
+    if (request(pickup, 'Cake delivery', start)) return
     tally('mission started', { mission: 'cake' })
     run = delivery()
     lastNote = ''
@@ -281,9 +282,7 @@ export function cakeRun({ enter, exit, clear, recover, nav, won, join }) {
       if (k === 'Escape') leave()
       else if (k === 'KeyR') start()
       else if (k === 'KeyE' && (phase === 'done' || phase === 'lost')) {
-        const n = run.s.layers
-        leave()
-        join(n)
+        join(run.s.layers, leave)
       }
     }
   }

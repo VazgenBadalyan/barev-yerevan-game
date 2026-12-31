@@ -69,22 +69,29 @@ export function pulpulakTrail(book, nav, guide, travel) {
     canJump(near) {
       return !!next && !next.walkUp && book.drank.size > 0 && !jumped && near !== next
     },
+    travelTarget(action, near) {
+      if (action === 'leave') return
+      if (!next || action === 'restart') {
+        const first = !next && !book.done.has('water') && near
+        if (!first && near !== springs) return springs
+      } else if (action === 'jump' && this.canJump(near)) return next
+    },
     choose(action, p, near) {
       if (action === 'leave') {
         if (active()) nav.select(null, '')
         return 'Trail paused   ·   J to resume'
       }
+      const target = this.travelTarget(action, near)
       let message = next && !active() ? 'Trail resumed' : undefined
       if (!next || action === 'restart') {
         if (next) message = 'Trail restarted   ·   Seven Springs'
-        const first = !next && !book.done.has('water') && near
         book.drank.clear()
         jumps = 0
         jumped = false
         last = path = null
-        next = first || springs
-        if (next !== near) travel(next)
-      } else if (action === 'jump' && this.canJump(near)) {
+        next = target || near || springs
+        if (target) travel(target)
+      } else if (target) {
         message = 'Fast travel   ·   −1 ★'
         jumps++
         jumped = true

@@ -42,13 +42,16 @@ export class LivingTile {
       this.props.push(...kit.props)
     } catch (e) {
       // The walls are already missing from the houses. Put up plain ones.
-      console.error('Living street "' + piece.name + '", place ' + (piece.place.name ?? '') + ' is drawn plain:', e)
+      if (!piece.module) (this.missing ??= []).push(piece)
+      else console.error('Living street "' + piece.name + '", place ' + (piece.place?.name ?? '') + ' is drawn plain:', e)
       for (const [n, s] of sheets.entries()) {
         pen[s].count = first[n][0]
         pen[s].levels.length = first[n][1]
       }
       const kit = newKit(streets, pen)
       for (const [id, k] of piece.walls) kit.wall(id, k).stone()
+      if (!piece.module) for (const {x,z,w,d,high,angle} of piece.fallback)
+        kit.ground(x, z, (angle || 0) * 180 / Math.PI).box({w:2*w, d:2*d, h:high, z:-d})
       kit.finish()
     }
     const part = { state: undefined, lo: [Infinity, Infinity], hi: [-Infinity, -Infinity] }

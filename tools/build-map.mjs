@@ -1,5 +1,5 @@
 // Rebuild from the checked-in snapshot. Never fetch a replacement extract.
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkSurveys } from './check-surveys.mjs'
@@ -20,16 +20,9 @@ export function buildMap(raw = source, doors = entrances) {
   return stringify(map)
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const extend = process.argv.includes('--extension')
-  const folder = new URL('../work/kentron/expansion/', import.meta.url)
-  const raw = extend ? new URL('reconciled.json', folder) : source
-  const doors = extend ? new URL('entrances.json', folder) : entrances
-  const output = buildMap(raw, doors)
+  if (process.argv.includes('--extension')) throw Error('Use npm run map:nubarashen to validate the complete candidate')
+  const output = buildMap()
   const wires = wiredRoads(JSON.parse(output).roads)
-  if (extend) {
-    copyFileSync(raw, source)
-    copyFileSync(doors, entrances)
-  }
   writeFileSync(target, output)
   writeFileSync(new URL('../src/streetFurnitureWires.json', import.meta.url), JSON.stringify(wires)+'\n')
 }

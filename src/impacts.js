@@ -32,7 +32,7 @@ import { overlapOf } from './trafficFlow.js'
 import { dent } from './dents.js'
 
 const lawn = (x, z) =>
-  Math.abs(x) < 6.5 && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
+  Math.abs(x) < 6.5 && !inCentre(x, z) && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
 const forward = (a) => V(Math.sin(a), 0, -Math.cos(a))
 const carDir = (v) => forward(PI - v.group.rotation.y)
 function surface(x, z, wheel, y) {
@@ -716,18 +716,37 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       return { x, z, up, vx: velocity.x, vz: velocity.z, sx: cos * left, sz: -sin * left }
     }
   }
+  // People move between drive calls. A hit changes velocity but leaves
+  // their position in place until the next crowd update. Preserve actor
+  // order and refresh even mid-step if a slide leaves the covered square.
+  const candidates = []
+  const reach = 1.25, margin = 4
+  let centreX, centreZ
+  function peopleAt(x, z) {
+    if (Math.abs(x - centreX) <= margin && Math.abs(z - centreZ) <= margin) return candidates
+    centreX = x
+    centreZ = z
+    candidates.length = 0
+    for (const actor of people) {
+      if (actor.inactive) continue
+      const p = actor.body.pos
+      if (Math.abs(p.x - x) <= margin + reach && Math.abs(p.z - z) <= margin + reach) candidates.push(actor)
+    }
+    return candidates
+  }
+
   // Whoever stands in front of a car at this place falls. s: which end of the car it is.
   function knockDown(car, s, X, Y, Z, motion, force, velocity) {
+    if (force < 0.38) return
     const at = V(X, Y + 0.59, Z)
-    for (const actor of people) {
+    for (const actor of peopleAt(X, Z)) {
       if (actor.inactive) continue
       const q = actor.body.pos
       if (
-        force < 0.38 ||
         actor.hit?.time < 0.88 ||
         q.y - Y > 1.56 ||
         Y - q.y > 1.48 ||
-        distanceUpTo(at, q, 1.25) > 1.25
+        distanceUpTo(at, q, reach) > reach
       )
         continue
       impacts++
@@ -823,6 +842,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     const p = car.pos,
       b = car.body
     mine = car
+    centreX = Infinity
     const steps = stepCount(dt),
       h = dt / steps
     let landing = 0,

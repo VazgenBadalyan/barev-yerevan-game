@@ -505,7 +505,7 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
     // Twins side by side look like a mistake.
     const twin = () => plan.cars.some((c) => c.look.body === look.body && c.look.color === look.color && Math.hypot(c.x - x, c.z - z) < 14)
     for (let k = 0; k < 30 && twin() && !look.cab && !look.music; k++) look.color = paintOf(look.body, at(x, z, 40 + k), at(x, z, 80 + k))
-    plan.cars.push({ x, z, yaw: a, type: simpleOf(look.body), tone: look.color, look })
+    plan.cars.push({ x, z, yaw: a, type: simpleOf(look.body), tone: look.color, look, solid: plan.solids.length })
     g.take(x, z, w / 2 + 0.3, l / 2 + 0.3, c, s)
     solid(x, z, w / 2 - 0.06, l / 2 - 0.08, yaw, high - 0.05)
     return true

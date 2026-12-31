@@ -29,14 +29,19 @@ import { pavingMesh } from './sightcentrePaving.js'
 
 const stones = '#aaa49f'
 // Walks of the park around the Opera and the lake: small grey pavers.
-let walks
+// The first approach can see just the southern paths. A new street
+// window supplies a new features index and must recompute the park.
+const walks = new WeakMap()
 function parkWalks() {
-  if (walks) return walks
+  const index = streets.features
+  if (walks.has(index)) return walks.get(index)
   const seen = new Set()
   const o = point(0, 0), i = Math.floor(o.x / size), j = Math.floor(o.z / size)
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 1; b++)
     for (const f of streets.features(i + a, j + b)) if (f.type === 'path' && f.pts.some((q) => Math.hypot(q.x - o.x, q.z - o.z + 60) < 190)) seen.add(f)
-  return (walks = [...seen])
+  const paths = [...seen]
+  walks.set(index, paths)
+  return paths
 }
 // Draw in the avenue's own frame before painting the drivable cross streets.
 export function paveNorth(c) {

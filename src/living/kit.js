@@ -429,8 +429,8 @@ export class Spot {
         })
       }
   }
-  // An existing car model, parked with its nose to the right. It is scenery. With
-  // drive: true it is a real car to get into, which costs far more to draw.
+  // An existing car model, parked with its nose to the right. By default it
+  // borrows a driving slot on entry. drive: true reserves one from the start.
   car({ x = 0, z = 0, turn = 0, model = 'sedan', tone: colour = 0xd9d7d0, drive = false } = {}) {
     const type = { sedan: 1, hatchback: 2, gt: 3, suv: 4 }[model]
     if (!type) throw new Error('Unknown car "' + model + '"')

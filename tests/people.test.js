@@ -4,7 +4,7 @@ import { readFileSync, statSync } from 'node:fs'
 import * as T from 'three'
 import sharp from 'sharp'
 import data from '../src/peopleData.json' with { type: 'json' }
-import { names, summerBody, winterBody, PersonBody } from '../src/peopleBody.js'
+import { names, thin, summerBody, winterBody, PersonBody } from '../src/peopleBody.js'
 import { counts, lookOf, skins } from '../src/peopleLooks.js'
 import { legOf, peopleStride } from '../src/peopleStride.js'
 import { restPose, walkPose } from '../src/peopleWalk.js'
@@ -98,6 +98,20 @@ test('Every file holds two people with a face and hair of their own', async () =
     assert.ok(count > 1000 && sum / count > 4, `${name} ${count} ${sum / count}`)
   }
   for (let n = 0; n < 10; n++) for (const who of [false, true]) for (let k = 0; k < 6; k++) assert.equal(lookOf(n, k, 1, who).wear.includes(11), who)
+})
+
+test('Distant faces keep texture seams, tied corners and the first winding', () => {
+  // 0 and 1 are equidistant from 2 in the same cell. 1 occurs first,
+  // and 2 belongs to a different material. The last two faces share a
+  // minimum and sum but have different corners.
+  const position = new T.Float32BufferAttribute([
+    -0.01, 0, 0, 0.01, 0, 0, 0, 0, 0,
+    1, 0, 0, 0, 1, 0, -1, 0, 0, 0, -1, 0,
+  ], 3)
+  const uv = new T.BufferAttribute(new Float32Array(14), 2)
+  const _zone = new T.Float32BufferAttribute([0, 0, 1, 0, 0, 0, 0], 1)
+  const faces = [1, 3, 4, 0, 4, 3, 0, 1, 2, 2, 4, 3, 0, 4, 5, 1, 3, 6]
+  assert.deepEqual([...thin({ position, uv, _zone }, faces)], [1, 3, 4, 2, 4, 3, 1, 4, 5, 1, 3, 6])
 })
 
 test('Far away a person has few triangles and still the same outline', () => {

@@ -64,9 +64,10 @@ export function nextTurn(path) {
       v = path[j]
     const angle = Math.atan2(v.z - b.z, v.x - b.x) - Math.atan2(b.z - u.z, b.x - u.x)
     if (Math.cos(angle) > 0.69 || distance(v, b) < 2) continue
-    if (!b.links?.length || (b.links.length < 3 && Math.cos(angle) > 0.1)) continue
+    const degree = b.degree ?? b.links?.length
+    if (!degree || (degree < 3 && Math.cos(angle) > 0.1)) continue
     const c = path[i + 1]
-    const road = (b.links?.find((l) => l.to === c)?.edge || c.edge)?.street.en
+    const road = b.outgoing ?? (b.links?.find((l) => l.to === c)?.edge || c.edge)?.street.en
     turn = (Math.sin(angle) > 0 ? '↱ Right' : '↰ Left') + ' in ' + fmt(d)
     if (road) turn += ' · ' + road.replace(/ (Street|Avenue|Highway)$/, '')
     meters = d

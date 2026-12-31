@@ -4,7 +4,7 @@
 import {storyClearance} from '../src/sites.js'
 import {readGround,trimSurvey} from './signed-pages.mjs'
 import {gzipSync,gunzipSync} from 'node:zlib'
-import {writeFileSync} from 'node:fs'
+import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
@@ -29,7 +29,7 @@ const east=Math.max(...areas.map(a=>a[2])), south=Math.max(...areas.map(a=>a[3])
 const step=12, pad=2
 const width=(east-west)/step+2*pad+1, height=(south-north)/step+2*pad+1
 const grid={x0:west-pad*step,z0:north-pad*step,width,height,step,pad,clip:true}
-const file=new URL('./map-source/regional-ground.json',import.meta.url)
+const file=new URL('../work/kentron/expansion/regional-ground.json',import.meta.url)
 const hash=a=>createHash('sha256').update(a).digest('hex')
 export function decodeGroundWindow(snapshot){
   const bytes=gunzipSync(Buffer.from(snapshot.gzip,'base64'))
@@ -66,6 +66,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   const full=readGround(), bytes=crop(full)
   const snapshot={grid,source:full.elevation,tile:full.tile,osm:full.osm,digest:hash(bytes),gzip:gzipSync(bytes,{level:9}).toString('base64')}
   decodeGroundWindow(snapshot)
+  mkdirSync(new URL('./',file),{recursive:true})
   writeFileSync(file,JSON.stringify(snapshot)+'\n')
   console.log('Regional survey',hash(bytes),'from',full.elevation,full.tile)
 }

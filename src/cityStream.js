@@ -4,7 +4,7 @@ import { transitNear } from './transit.js'
 import { stageTerrain } from '#city-terrain'
 import { overlook } from './republicPlan.js'
 import { arrivalSite } from './arrival.js'
-import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, streetCacheBytes, placementCacheBytes, skylineCacheBytes, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
+import { nextRegion, canReuse, parcelRadius, hasRoad, byteCache, streetCacheBytes, placementCacheBytes, skylineCacheBytes, duringLoad, batchFiles, nextFrame, buildInFrames } from './nextRegion.js'
 import { nearCentre } from './region.js'
 import { inCentre, onStreetMap } from './sites.js'
 import { tileDetails, joinSquares, squareAt, squareCoverage, squareFiles, wallColumns, nearBounds } from './citySquares.js'
@@ -168,7 +168,12 @@ function install(region) {
   failure=undefined
 }
 
-export function setSurfaceBuilder(build) { prepareSurface=build }
+let prepareStreets, disposeStreams
+export function setSurfaceBuilder(build, prepare, dispose) {
+  prepareSurface = build
+  prepareStreets = prepare
+  disposeStreams = dispose
+}
 export function setCentreBuilder(build) { prepareCentre=build }
 export function streamStats() {
   return {cache:cache?.stats(),distant:distantFiles.stats(),placements:placements.stats(),latency,swaps,cancelled,sites:scenery.size,loading:!!pending,
@@ -177,12 +182,18 @@ export function streamStats() {
 export function stopStreaming() {
   cancelRegion()
   current?.controller.abort()
+  disposeStreams?.()
+  disposeStreams = prepareStreets = undefined
   cache?.clear()
   distantFiles.clear()
   details.retire(() => false)
   placements.clear()
   scenery.clear()
   observers.clear()
+  // This is the permanent phone exit. The ordinary region swap must
+  // preserve the graph for routing and keep its stable object reference.
+  if (current) for (const key of ['graph','route','nearest','busNear','towNear','cues','detail','covered','resident',
+      'localSite','registerSite','officialNames','activeSquares','signals']) delete current.net[key]
   current=shared=central=prepareCentre=prepareSurface=last=failure=undefined
   stageTerrain([])()
   useCarWalls(null)
@@ -214,8 +225,12 @@ export async function startCity(phone=false) {
   const controller=new AbortController()
   const manifest=window.cityMap ? window.cityMap.then(res=>res.json()) : mapData('city/index')
   window.cityMap=null
-  const request=manifest.then(index=>{
-    spawn=arrivalSite(location,window,index.starts)
+  const query = new URLSearchParams(location.search)
+  let plot = query.get('start') === 'plot' && query.get('plot')
+  const aliases = plot ? mapData('plotKeys',controller.signal) : null
+  const request=Promise.all([manifest, aliases]).then(([index, keys])=>{
+    if (keys && Object.hasOwn(keys,plot)) plot = keys[plot]
+    spawn=arrivalSite(location,window,index.starts,plot || undefined)
     // A broken old link can point beyond every file. Always start on
     // drawable ground while the normal link validation runs in game().
     if (!index.squares[squareAt(spawn.x,spawn.z,index.side)]) spawn=overlook
@@ -233,9 +248,29 @@ export async function startCity(phone=false) {
   central=extra
   const region=prepareRegion(index,files,plan.active,graph,{...shared,...central,landOverview:land},spawn)
   files.clear()
+  if (plot) region.net.startPlot = plot
   install({...region,index,controller,key:plan.key,phone:plan.phone})
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadLocalRoofs()
   return streets
+}
+
+// Central landmarks are built once, even when the first trip there is
+// cancelled. Their geometry must always use that first complete candidate.
+// Keep registering permanent sites in the live registry so that install()
+// can replay them for this or any subsequent region.
+function centreStep(region, steps) {
+  if (!current) throw new DOMException('City closed', 'AbortError')
+  const live = streets, {net} = region
+  const restore = region.activate(), register = net.registerSite
+  try {
+    net.registerSite = live.registerSite
+    useStreets(net)
+    return steps.next()
+  } finally {
+    net.registerSite = register
+    useStreets(live)
+    restore()
+  }
 }
 
 async function replace(plan,spawn,progress,fast) {
@@ -261,16 +296,26 @@ async function replace(plan,spawn,progress,fast) {
     const region=await buildInFrames(builder,signal,()=>progress?.(fraction+=(.83-fraction)*.17),fast?9:3)
     files.clear()
     progress?.(.84)
-    const roofs=await readPages(region.roofs,signal,4,(n,total)=>progress?.(.84+.1*n/total),!fast,wanted)
+    // No network dependency may strand the player on a different graph.
+    // Resolve central code and facade imports against the candidate first.
+    const [roofs, centreModule] = await duringLoad(signal, Promise.all([
+      readPages(region.roofs,signal,4,(n,total)=>progress?.(.84+.1*n/total),!fast,wanted),
+      extra && prepareCentre?.load(),
+      prepareStreets?.(region.net, spawn),
+    ]))
     signal.throwIfAborted()
     region.net.addRoofs(Object.assign({},...roofs.values()))
     roofs.clear()
     region.net.roofed=true
     region.net.awaited=false
     if(extra) central=extra
+    if (centreModule && prepareCentre) {
+      await duringLoad(signal, prepareCentre.build(centreModule, steps => centreStep(region, steps)))
+      signal.throwIfAborted()
+    }
+    // No yield after this point. Escape can always return to the old graph
+    // until the new one has everything needed to place the player.
     install({...region,index,controller,key:plan.key,phone:plan.phone})
-    if(extra && prepareCentre) await prepareCentre()
-    signal.throwIfAborted()
     latency=.7*latency+.3*(performance.now()-then)
     progress?.(1)
     return true
@@ -310,9 +355,8 @@ export function readyAt(p,pad=35) {
 export async function travelTo(p,progress) {
   if(!current || !onStreetMap(p.x, p.z)) { cancelRegion();return true }
   const plan=nextRegion(current.index,p,still,null,900,current.phone)
-  if(plan.key===current.key) {
+  if(plan.key===current.key && !(plan.centre && prepareCentre)) {
     cancelRegion()
-    if(plan.centre && prepareCentre)await prepareCentre()
   } else if(!await replace(plan,{x:p.x,z:p.z},amount=>progress?.(.91*amount),true)) return false
   const active=current
   if(active.key!==plan.key)return false

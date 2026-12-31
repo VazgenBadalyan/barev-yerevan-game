@@ -20,16 +20,43 @@ export const districtStops = [
 
 // The first-minute marker needs only a municipal name. No search, asset
 // requests, player coordinates or user-provided labels go to analytics.
-export function districtAt(regions,{x,z}) {
+export function districtAt(regions,{x,z}, cache) {
   for (const [name,rings] of regions ?? []) {
     let inside=false
     for (const ring of rings) {
       for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2) {
         const a=ring[i+1], b=ring[j+1]
+        // Reuse the result for a short walk only when no boundary segment
+        // could intersect the square. On a border, recheck even a small step.
+        if (cache?.radius && (a >= z-16 || b >= z-16) && (a <= z+16 || b <= z+16) &&
+          (ring[i] >= x-16 || ring[j] >= x-16) && (ring[i] <= x+16 || ring[j] <= x+16)) cache.radius = 0
         if ((a>z)!==(b>z) && x < ring[i]+(ring[j]-ring[i])*(z-a)/(b-a)) inside=!inside
       }
     }
     if(inside)return name
+  }
+}
+
+// Same translated names as the map, without fetching the overview to show the HUD.
+const localNames = {
+  Ajapnyak: 'ԱՋԱՓՆՅԱԿ', Arabkir: 'ԱՐԱԲԿԻՐ', Avan: 'ԱՎԱՆ', Davtashen: 'ԴԱՎԹԱՇԵՆ',
+  Erebuni: 'ԷՐԵԲՈՒՆԻ', 'Kanaker-Zeytun': 'ՔԱՆԱՔԵՌ-ԶԵՅԹՈՒՆ', Kentron: 'ԿԵՆՏՐՈՆ',
+  'Malatia-Sebastia': 'ՄԱԼԱԹԻԱ-ՍԵԲԱՍՏԻԱ', 'Nor Nork': 'ՆՈՐ ՆՈՐՔ',
+  'Nork-Marash': 'ՆՈՐՔ ՄԱՐԱՇ', Nubarashen: 'ՆՈՒԲԱՐԱՇԵՆ', Shengavit: 'ՇԵՆԳԱՎԻԹ',
+}
+export function districtReader() {
+  let previous, x, z, label
+  const cache = { radius: 0 }
+  return (regions, p) => {
+    if (label && previous === regions && Math.abs(p.x-x) <= cache.radius && Math.abs(p.z-z) <= cache.radius) return label
+    previous = regions
+    x = p.x
+    z = p.z
+    cache.radius = 16
+    const name = districtAt(regions, p, cache)
+    const hy = localNames[name]
+    label = {name: name ?? 'Yerevan', hy: hy ?? 'ԵՐԵՎԱՆ', area: hy ? 'YEREVAN   •   ' + hy : 'ԵՐԵՎԱՆ   •   YEREVAN'}
+    return label
   }
 }
 

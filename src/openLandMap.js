@@ -104,22 +104,23 @@ function crop(spawn) {
   return {left,top,farLeft,farTop}
 }
 
-// Divide the survey around the centre of its extent. At most three pieces
+// Align the grid between the Square and Komitas. Both starts fit
+// four pages with identical survey pixels. At most three pieces
 // across and three down overlap a view. Even nine complete pieces plus the
 // moving texture fit in 1 MiB. Keep the three channels separate on disk.
-const span = 160
+const columns = 144, rows = 176
 export function* landSections(spawn) {
   const {farLeft,farTop} = spawn ? crop(spawn) : {farLeft:0,farTop:0}
   const right = spawn ? farLeft+sheetWidth : overviewWidth
   const bottom = spawn ? farTop+sheetWidth : overviewHeight
-  const start = n => Math.floor(n/2) % span - span
-  for (let z=start(overviewHeight); z<bottom; z+=span) {
-    if (z+span<=farTop) continue
-    for (let x=start(overviewWidth); x<right; x+=span) {
-      if (x+span<=farLeft) continue
+  const start = (metres, origin, span) => Math.floor((metres-origin)/(landFrame.spacing*reduction)) % span - span
+  for (let z=start(2300,landFrame.z,rows); z<bottom; z+=rows) {
+    if (z+rows<=farTop) continue
+    for (let x=start(-6500,landFrame.x,columns); x<right; x+=columns) {
+      if (x+columns<=farLeft) continue
       const u=Math.max(0,x), v=Math.max(0,z)
       yield {name:'land-'+u+'_'+v, u,v,
-        width:Math.min(overviewWidth,x+span)-u, height:Math.min(overviewHeight,z+span)-v}
+        width:Math.min(overviewWidth,x+columns)-u, height:Math.min(overviewHeight,z+rows)-v}
     }
   }
 }

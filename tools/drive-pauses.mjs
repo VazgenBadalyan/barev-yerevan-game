@@ -1,3 +1,6 @@
+// Both the runner and the reader accept hyphenated district names.
+export const driveSpeed = variant => variant === 'quick' || variant.endsWith('-fast') ? 148 : 34
+
 // Replay position follows elapsed animation time, including time lost to
 // stalls. Polls are recorded only when the region counter changes.
 export function drivePauses(trip, speed, samples) {

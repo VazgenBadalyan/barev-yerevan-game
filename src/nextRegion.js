@@ -124,6 +124,17 @@ export function byteCache(limit) {
   return {take,put,clear(){values.clear();size=0},stats:()=>({hits,size,files:values.size,limit})}
 }
 
+// Imports cannot be cancelled. Stop waiting on a superseded request and
+// leave any late module in the browser cache without activating it.
+export function duringLoad(signal, work) {
+  signal.throwIfAborted()
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, {once:true})
+    Promise.resolve(work).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+  })
+}
+
 // Include late roofs without changing download order or retaining decoded
 // pages in the cache. This set belongs to one replacement transaction.
 export function batchFiles(files) {

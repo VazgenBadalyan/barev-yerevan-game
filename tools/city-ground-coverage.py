@@ -42,7 +42,7 @@ process.stdout.write(JSON.stringify(points.map(([x,z])=>elevation(x,z))))
 
 
 def sample(expanded):
-    result = subprocess.check_output(['node',*(['--conditions=expanded'] if expanded else []),
+    result = subprocess.check_output(['node',*(['--conditions=expanded'] if expanded else ['--conditions=pilot']),
               '--input-type=module','-e',js,'--',*(['--expanded'] if expanded else [])],
               input=json.dumps(points).encode(),cwd=ROOT)
     values = np.array(json.loads(result))

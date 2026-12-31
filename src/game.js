@@ -1,3 +1,4 @@
+import { spaces } from './parkingSpaces.js'
 import { pink, pinkOne } from './pinkCar.js'
 import { english } from './words.js'
 import { languageButtons, languageRow } from './language.js'
@@ -9,7 +10,8 @@ import { veil } from './veil.js'
 import { streetCameras } from './streetCamera.js'
 import { handMeal } from './handMeal.js'
 import { yardNardi, startNardi } from './courtyardNardi.js'
-import { arabkirArea, arabkirNote, storyYard, savedApartment, setStorySet } from './sites.js'
+import { districtReader } from './districtMap.js'
+import { arabkirNote, storyYard, savedApartment, setStorySet } from './sites.js'
 import { pageTitle } from './pageTitle.js'
 import './roofView.css'
 import { districtTravel, travelView } from './districtTravel.js'
@@ -444,6 +446,9 @@ export function game(world, home) {
   let car = garage[0],
     driving = false
   const wakeWater = waterSteps(scene)
+  const readDistrict = districtReader()
+  const compactArea = matchMedia('(max-width: 420px)')
+  const districtHere = () => readDistrict(streets.cues?.regions, p)
   let p = player.pos,
     velocity = V(),
     jumpV = 0,
@@ -531,12 +536,14 @@ export function game(world, home) {
     centreTravel({ x: q.x + dx, z: q.z + dz, visit: true, pitch: -0.22, yaw: Math.atan2(-dx, dz) })
   }
   function takeInvitation(id, actionName) {
-    if (mountainMissions.includes(id)) {
-      coffeeShot = roomShot = sip = null
-      return setOff(() => visitAragats(false, id))
-    }
+    if (mountainMissions.includes(id)) return setOff(() => visitAragats(false, id))
     const q = invitations.find((q) => q.id === id)
     if (!q) return
+    let target = q.spot
+    if (id === 'khinkali') target = lavash.world(0, 6.51)
+    if (id === 'water') target = trail.travelTarget(actionName, atTap())
+    if (id === 'paws') target = quest.travelTarget(actionName)
+    if (target && travel.request(target, q.title, () => takeInvitation(id, actionName))) return
     if (arcade.type) arcade.finish()
     coffeeShot = roomShot = sip = null
     if (id !== 'paws') quest.drop()
@@ -557,8 +564,7 @@ export function game(world, home) {
     }
     nav.select(null, '')
     if (id === 'khinkali') {
-      action('KeyL')
-      return
+      return visitLavash()
     }
     centreTravel(q.spot)
     toast(q.greeting ?? (q.prompt ? 'E   ·   ' + q.prompt : 'E to order   ·   ' + q.hint), 4)
@@ -635,6 +641,7 @@ export function game(world, home) {
     centreTravel({ ...onLot(0, -1.6), yaw: Math.PI + parkingLot.angle, pitch: -0.05, visit: true })
   }
   function workTheLot() {
+    if (travel.request(onLot(0, -1.6), 'The parking guy', workTheLot)) return
     toTheLot()
     keys.clear()
     input.reset()
@@ -815,14 +822,33 @@ export function game(world, home) {
   let runIndex = 0,
     runStart = 0
   const canRun = () => !driving && !runIndex && dist(p, promenade[0]) < 5.8
-  let safeRoad
+  let safeRoad, queuedTrip
   const travel=districtTravel({
     view:travelView(),ready:readyAt,load:travelTo,cancel:cancelRegion,
     here:()=>spot.here(),
-    reset(){ input.reset();keys.clear();stick.x=stick.y=0 },
+    reset(){ queuedTrip=undefined;input.reset();keys.clear();stick.x=stick.y=0 },
     restore(q) {
-      if(driving) placeVehicle(car,q.x,q.z,q.yaw,streets.nearest(q.x,q.z,false,q.y)?.edge?.street)
-      else spot.travel(q)
+      if (q.scene === 'apartment') {
+        warp(V(q.x, F, q.z), q.yaw, 'apartment')
+        pitch = q.pitch
+        return
+      }
+      // Backing away from a missing road is not a teleport. Keep the
+      // navigation, mission, vehicle damage and passenger state intact.
+      p.set(q.x, q.y ?? ground(q.x,q.z), q.z)
+      yaw = q.yaw
+      pitch = q.pitch
+      if (driving) {
+        rideYaw = yaw
+        car.group.rotation.y = PI - rideYaw
+        hSpeed.set(0, 0, 0)
+        carSpeed = steer = 0
+        car.body.vertical = car.body.yawRate = 0
+      } else {
+        velocity.set(0, 0, 0)
+        air = jumpV = 0
+        player.group.rotation.y = PI - yaw
+      }
     },
   })
   function visitAvenue() {
@@ -894,19 +920,21 @@ export function game(world, home) {
   })
   const metro = metroRide(renderer, held, (door, name) => {
     keys.clear()
-    centreTravel(door)
-    toast(name + '   ·   Yerevan Metro', 3)
-    quality.reset()
+    centreTravel(door, () => {
+      toast(name + '   ·   Yerevan Metro', 3)
+      quality.reset()
+    })
   })
   const rail = railVisit(
     heldOrPushed,
     money,
     (pos, path) => {
-      centreTravel(pos)
-      if (path) {
-        const drop = streets.nearest(path[0].x, path[0].z, false)
-        nav.select({ ...drop, ...path.at(-1), drop, walk: path, lookout: path[0] }, 'Hayrenik')
-      }
+      centreTravel(pos, () => {
+        if (path) {
+          const drop = streets.nearest(path[0].x, path[0].z, false)
+          nav.select({ ...drop, ...path.at(-1), drop, walk: path, lookout: path[0] }, 'Hayrenik')
+        }
+      })
     },
     () => {
       keys.clear()
@@ -942,9 +970,9 @@ export function game(world, home) {
       animals.forget()
       herdLeaves()
       const people = Object.values(models).map((q) => q?.scene).filter(Boolean)
+      stopStreaming()
       letCityGo(scene, [...stays, player.group, ...fleetParts(), ...people, ...Object.values(mat)])
       forgetBodies()
-      stopStreaming()
       streets.forget()
       obstacles.length = vegetation.length = 0
       // The browser clears up when it has a moment. The mountain needs the room next.
@@ -989,9 +1017,11 @@ export function game(world, home) {
   })
   // In winter the road up lies under snow. Whoever still wants to go makes it summer first.
   // A link leads straight up: somebody has sent it to show you something there.
-  function setOff(go) {
-    leaveStory()
-    arcade.finish()
+  function setOff(go, taxiTrip = false) {
+    if (taxiTrip) {
+      leaveStory()
+      arcade.finish()
+    }
     if (!winter.value) return go()
     keys.clear()
     input.reset()
@@ -1004,6 +1034,7 @@ export function game(world, home) {
   }
   function visitAragats(byTaxi = false, mission = null, at = null, how) {
     if (travel.request(cityPoint(8, -70), 'Mount Aragats', () => visitAragats(byTaxi, mission, at, how))) return
+    if (mission) coffeeShot = roomShot = sip = null
     leaveStory()
     arcade.finish()
     home.resetVisit()
@@ -1022,7 +1053,7 @@ export function game(world, home) {
   const callTaxi = () => setOff(() => {
     taxi.call(p)
     aragats.prepare()
-  })
+  }, true)
   // By taxi you come back to the street where it picked you up.
   const rideToAragats = () => setOff(() => {
     nav.select(null, '')
@@ -1030,7 +1061,7 @@ export function game(world, home) {
     conversation(null)
     taxi.away()
     aragats.begin(true)
-  })
+  }, true)
   // On the map Aragats lies past the edge, in the direction it really has.
   alsoOffer.add('Mount Aragats')
   function aragatsPin(panel) {
@@ -1157,9 +1188,10 @@ export function game(world, home) {
   function arriveByCabin() {
     const up = !line.down
     line.reset()
-    centreTravel(up ? landing : tramView)
-    chime(true)
-    toast(up ? 'Նորք   ·   Nork station' : 'Հերացի   ·   Charents Street', 3)
+    centreTravel(up ? landing : tramView, () => {
+      chime(true)
+      toast(up ? 'Նորք   ·   Nork station' : 'Հերացի   ·   Charents Street', 3)
+    })
   }
   player.group.traverse((q) => q.layers.enable(3))
   const shopping = () => !driving && (mall.riding || below(p))
@@ -1289,17 +1321,10 @@ export function game(world, home) {
               : 'Climb either staircase   ·   M  Travel',
         'mountain',
       )
-    else if (arabkirArea(p))
+    else if (inCentre(p.x, p.z) && districtHere().name !== 'Kentron')
       objective(
-        'ԱՐԱԲԿԻՐ   /   FREE ROAM',
-        nav.name || 'Explore Arabkir',
-        nav.destination ? 'Follow the gold route on the map' : 'H  Adonts   ·   C  Cascade   ·   M  Travel',
-        nav.destination ? 'flag' : 'car',
-      )
-    else if (inCentre(p.x, p.z) && p.z < 1250)
-      objective(
-        'ԵՐԵՎԱՆ   /   FREE ROAM',
-        nav.name || 'Explore Yerevan',
+        districtHere().hy + '   /   FREE ROAM',
+        nav.name || 'Explore ' + districtHere().name,
         nav.destination ? 'Follow the gold route on the map' : 'H  Adonts   ·   C  Cascade   ·   M  Travel',
         nav.destination ? 'flag' : 'car',
       )
@@ -1401,6 +1426,21 @@ export function game(world, home) {
     pitch = 0.175
     car = squareCars.reduce((a, b) => (dist(a.pos, p) < dist(b.pos, p) ? a : b))
   }
+  function toggleFountains() {
+    if (!nearSquare(p) && !inShahumyan(p)) {
+      if (travel.request(overlook, 'Republic Square', toggleFountains)) return
+      visitSquare()
+    }
+    show.active = !show.active
+    mission()
+    toast(
+      show.active
+        ? inShahumyan(p)
+          ? 'Շահումյանի այգի  ·  Fountain lights'
+          : 'Երգող շատրվաններ  ·  Singing Fountains'
+        : daylight.names[daylight.index],
+    )
+  }
   function driveKentron() {
     const [u, v] = avenueCoords(p)
     if (Math.abs(u) < 16 && v > 100 && v < 549) {
@@ -1413,10 +1453,10 @@ export function game(world, home) {
     const q = inCentre(p.x, p.z) && dist(p, point(east + 6, south - 24)) > 60 ? p : pins[0]
     centreTravel(streets.nearest(q.x, q.z, true))
   }
-  function centreTravel(location) {
+  function centreTravel(location, arrived) {
     const dest=location??{x:east+2,z:south-24}
-    const name=location?.name || nav.name || location?.edge?.street?.en || (location?'Yerevan':'Opera')
-    if(travel.request(dest,name,()=>centreTravel(location)))return
+    const name=location?.name || location?.edge?.street?.en || (location?'Yerevan':'Opera')
+    if(travel.request(dest,name,()=>centreTravel(location, arrived)))return
     setStorySet(false)
     leaveStory()
     arcade.finish()
@@ -1439,6 +1479,7 @@ export function game(world, home) {
       car = cityCar
       warp(point(east + 2, south - 24), 0.06)
     }
+    if (typeof arrived === 'function') arrived()
   }
   function travelBar(panel) {
     const destinations = [
@@ -1490,10 +1531,7 @@ export function game(world, home) {
       b.onclick = () => {
         showScene('')
         if (b.dataset.travel === 'opera') {
-          softly(() => {
-            nav.select(null, '')
-            centreTravel()
-          })
+          transitionTrip(() => centreTravel(undefined, () => nav.select(null, '')))
         } else if (b.dataset.travel === 'KeyA') setOff(visitAragats)
         else action(b.dataset.travel)
       }
@@ -1681,7 +1719,10 @@ export function game(world, home) {
           mission()
           showScene('')
         },
-        centreTravel,
+        (location, arrived) => {
+          showScene('')
+          centreTravel(location, arrived)
+        },
         () => showScene('districts'),
         driving,
       )
@@ -1804,48 +1845,59 @@ export function game(world, home) {
         } else if (a === 'again' || a === 'garden') {
           beginStory()
         } else if (a !== 'play') {
-          leaveStory()
-          arcade.finish()
-          if (/^v[0-2]$/.test(a)) {
-            const name = ['Limone', 'Malocco', 'Saroyan Pub'][Number(a[1])]
-            const dest = stops.find(q => q.name === name && inCentre(q.x, q.z))
-            if (dest) {
-              nav.select(null, '')
-              warp(dest, hill.angle + Math.sign(hill.local(dest.x, dest.z).x) * PI / 2)
-            }
-          }
-          if (a === 'v3') festival.start()
-          if (a === 'v4') {
-            nav.select(null, '')
-            warp(stops[4], hill.angle)
-          }
-          if (a === 'adonts' || a === 'home') homeTravel(a === 'home')
-          if (a === 'descent') {
-            const chosen = driving && car !== garage[0] ? car : cityCar
-            const q = hill.world(-20.45, -298)
-            nav.select(null, '')
-            placeVehicle(chosen, q.x, q.z, PI + hill.angle)
-            boost = 1
-            toast('Cascade descent  ·  Hold W to roll, Shift to boost', 4)
-          }
-          if (a === 'stairs') visitSite(hill, -20.45, 3.1)
-          if (a === 'view' || a === 'top') {
-            const l = levels[a === 'view' ? 2 : 4]
-            visitSite(hill, -7.16, -l.end - 3.35, PI + 0.154)
-            pitch = -0.092
-          }
-          if (a === 'gt') {
-            respawnCar()
-            nav.select(null, '')
-            const spot = hill.local(car.pos.x, car.pos.z)
-            warp(hillPoint(spot.x, spot.z + 2.5), hill.angle)
-          }
+          visitActivity(a)
         }
         showScene('')
       }
     languageButtons(links)
     if (map) travelBar(links)
     else pauseSeasons(links)
+  }
+  function visitActivity(a) {
+    // Preflight the same point that will be used for a warp or vehicle.
+    // A failed transfer must leave the old story and car untouched.
+    const name = ['Limone', 'Malocco', 'Saroyan Pub'][Number(a?.[1])]
+    const cafe = /^v[0-2]$/.test(a) && stops.find(q => q.name === name && inCentre(q.x, q.z))
+    const level = levels[a === 'view' ? 2 : 4]
+    let target = cafe
+    if (a === 'v4') target = stops[4]
+    if (a === 'descent') target = hill.world(-20.45, -298)
+    if (a === 'gt') target = gtAtGarden
+    if (a === 'view' || a === 'top') target = hill.world(-7.16, -level.end - 3.35)
+    if (target && travel.request(target, target.name || 'Cascade', () => visitActivity(a))) return
+    if (a === 'adonts' || a === 'home') return homeTravel(a === 'home')
+    if (a === 'stairs') return visitSite(hill, -20.45, 3.1)
+    if (a === 'v3') return festival.start()
+    leaveStory()
+    arcade.finish()
+    if (cafe) {
+      nav.select(null, '')
+      warp(cafe, hill.angle + Math.sign(hill.local(cafe.x, cafe.z).x) * PI / 2)
+    }
+    if (a === 'v4') {
+      nav.select(null, '')
+      warp(stops[4], hill.angle)
+    }
+    if (a === 'descent') {
+      setStorySet(false)
+      home.resetVisit()
+      const chosen = driving && car !== garage[0] ? car : cityCar
+      const q = target
+      nav.select(null, '')
+      placeVehicle(chosen, q.x, q.z, PI + hill.angle)
+      boost = 1
+      toast('Cascade descent  ·  Hold W to roll, Shift to boost', 4)
+    }
+    if (a === 'view' || a === 'top') {
+      visitSite(hill, -7.16, -level.end - 3.35, PI + 0.154)
+      pitch = -0.092
+    }
+    if (a === 'gt') {
+      respawnCar()
+      nav.select(null, '')
+      const spot = hill.local(car.pos.x, car.pos.z)
+      warp(hillPoint(spot.x, spot.z + 2.5), hill.angle)
+    }
   }
   function park() {
     if (!driving || p !== car.pos) return
@@ -1995,6 +2047,10 @@ export function game(world, home) {
     } else homeTravel()
   }
   function ride(v) {
+    if (v.parked) {
+      v = cars.borrow(v, garage)
+      if (!v) return
+    }
     stalled = null
     conversation(null)
     input.reset()
@@ -2028,8 +2084,8 @@ export function game(world, home) {
       mission()
     }
   }
-  function exit() {
-    let a = rideYaw
+  function besideCar() {
+    const a = rideYaw
     for (const [side, front] of [
       [-1.81, 0],
       [1.81, 0],
@@ -2044,12 +2100,15 @@ export function game(world, home) {
       )
       if (inCentre(q.x, q.z)) q.y = ground(q.x, q.z, p.y)
       if (onMap(q.x, q.z, 0.36) && Math.abs(q.y - p.y) < 1.65 && !overlaps(q.x, q.z)) {
-        warp(q, rideYaw)
-        mission()
-        return
+        return q
       }
     }
-    toast('Move away from the wall first')
+  }
+  function exit() {
+    const q = besideCar()
+    if (!q) return toast('Move away from the wall first')
+    warp(q, rideYaw)
+    mission()
   }
   let notebookReplyUntil = 0
   const terraceChat = supperConversation()
@@ -2140,14 +2199,15 @@ export function game(world, home) {
           const i = Number(b.dataset.bus)
           const q = destinations[i]
           showScene('')
-          nav.select(null, '')
-          centreTravel(q.lookout || q.walk.at(-1))
-          if (q === ridgeWalk) {
-            const drop = streets.nearest(q.curb.x, q.curb.z)
-            nav.select({ ...drop, ...q, drop }, q.name)
-          }
-          actionSound('confirm')
-          toast('Կիլիկիա   →   ' + busRoutes[i][1], 3.5)
+          centreTravel(q.lookout || q.walk.at(-1), () => {
+            nav.select(null, '')
+            if (q === ridgeWalk) {
+              const drop = streets.nearest(q.curb.x, q.curb.z)
+              nav.select({ ...drop, ...q, drop }, q.name)
+            }
+            actionSound('confirm')
+            toast('Կիլիկիա   →   ' + busRoutes[i][1], 3.5)
+          })
         }),
     )
   }
@@ -2577,8 +2637,41 @@ export function game(world, home) {
       return false
     return !diningCoords(p) && !shopping() && !inside(p) && !home.busy && !photo && !paused && snap <= 0
   }
+  function visitMonumentRoute() {
+    if (travel.request(cascadeDrop, 'Cascade', visitMonumentRoute)) return
+    leaveStory()
+    const q = scenic(streets, cascadeDrop, streets.nearest(adontsDrop.x, adontsDrop.z))
+    nav.select(q, 'Adonts via Monument')
+    centreTravel({ ...cascadeDrop, yaw: hill.angle + PI })
+    toast('Saralanj → Victory Park → Lambada → Adonts', 5)
+  }
+  function visitLavash() {
+    if (travel.request(lavash.world(0, 6.51), 'Lavash', visitLavash)) return
+    leaveStory()
+    arcade.finish()
+    nav.select(null, '')
+    home.resetVisit()
+    const q = lavash.world(0, 6.51)
+    warp(point(q.x, q.z), lavash.angle)
+    pitch = 0.187
+  }
+  // A browser can defer a transition callback by a frame. Supersede an
+  // active load now, and ignore any callback cancelled before it ran.
+  function transitionTrip(change) {
+    if (travel.busy) return change()
+    queuedTrip = change
+    return softly(() => {
+      if (queuedTrip !== change) return
+      queuedTrip = undefined
+      change()
+    })
+  }
   let going = false
   function action(k) {
+    if (queuedTrip && k === 'Escape') {
+      queuedTrip = undefined
+      return
+    }
     if(travel.busy) {
       if(k==='Escape')return travel.back()
       if(!/^Key[CHGTULI]$/.test(k))return
@@ -2645,7 +2738,7 @@ export function game(world, home) {
     if (k === 'Digit4' && !photo) return narek.start()
     if (k === 'Digit1' && !photo) return festival.start()
     if (!going && ((k === 'KeyC' && !focus.aiming) || (k === 'KeyL' && !arcade.type) || /^Key[HUIBGT]$/.test(k)))
-      return softly(() => {
+      return transitionTrip(() => {
         going = true
         try {
           action(k)
@@ -2655,29 +2748,9 @@ export function game(world, home) {
       })
     if (k === 'KeyC' && !focus.aiming) return visitSite(hill, -9.1, 36.8, 0.09)
     if (k === 'KeyH') return visitSite(yard, 208, 114.12)
-    if (k === 'KeyU') {
-      leaveStory()
-      const q = scenic(streets, cascadeDrop, streets.nearest(adontsDrop.x, adontsDrop.z))
-      nav.select(q, 'Adonts via Monument')
-      centreTravel({ ...cascadeDrop, yaw: hill.angle + PI })
-      toast('Saralanj → Victory Park → Lambada → Adonts', 5)
-      return
-    }
-    if (k === 'KeyL' && !arcade.type) {
-      if(travel.request(lavash.world(0,6.51),'Lavash',()=>action(k)))return
-      leaveStory()
-      arcade.finish()
-      nav.select(null, '')
-      home.resetVisit()
-      const q = lavash.world(0, 6.51)
-      warp(point(q.x, q.z), lavash.angle)
-      pitch = 0.187
-      return
-    }
-    if (k === 'KeyI') {
-      nav.select(null, '')
-      return centreTravel(tashirStop.walk.at(-1))
-    }
+    if (k === 'KeyU') return visitMonumentRoute()
+    if (k === 'KeyL' && !arcade.type) return visitLavash()
+    if (k === 'KeyI') return centreTravel(tashirStop.walk.at(-1), () => nav.select(null, ''))
     if (k === 'KeyB') return driveKentron()
     if (k === 'KeyG') return visitSquare()
     if (k === 'KeyT') return visitAvenue()
@@ -2686,19 +2759,7 @@ export function game(world, home) {
       toast(daylight.skip() + '  ·  Z to change time')
       return
     }
-    if (k === 'KeyY') {
-      if (!nearSquare(p) && !inShahumyan(p)) visitSquare()
-      show.active = !show.active
-      mission()
-      toast(
-        show.active
-          ? inShahumyan(p)
-            ? 'Շահումյանի այգի  ·  Fountain lights'
-            : 'Երգող շատրվաններ  ·  Singing Fountains'
-          : daylight.names[daylight.index],
-      )
-      return
-    }
+    if (k === 'KeyY') return toggleFountains()
     if (k === 'KeyP') {
       eyePhoto = !photo && !driving && held('ShiftLeft', 'ShiftRight')
       input.reset()
@@ -2815,6 +2876,7 @@ export function game(world, home) {
     },
   })
   const cake = cakeRun({
+    request: travel.request,
     nav,
     enter(q) {
       showScene('')
@@ -2844,8 +2906,10 @@ export function game(world, home) {
       previousMode = ''
       mission()
     },
-    join(tiers) {
+    join: function deliver(tiers, leave) {
       const q = invitations.find((a) => a.id === 'wedding')
+      if (travel.request(q.spot, q.title, () => deliver(tiers, leave))) return
+      leave()
       centreTravel(q.spot)
       join(q, tiers)
     },
@@ -2853,6 +2917,7 @@ export function game(world, home) {
   let festivalWinter = false
   // The groom's wedding rental is the pink one that parks at the Cascade.
   const narek = narekChase({
+    request: travel.request,
     pink: garage.find((v) => v.stand?.tone === pink),
     contacts, fleet: cars.fleet, garage,
     enter(q) {
@@ -2896,6 +2961,7 @@ export function game(world, home) {
     },
   })
   const festival = createVardavar({
+    request: travel.request,
     record: (stars) => records.record('vardavar', stars),
     player,
     canvas,
@@ -2984,7 +3050,7 @@ export function game(world, home) {
       closest = v
       best = d
     }
-    return closest
+    return spaces.nearest(p, best, onMap) ?? closest
   }
   const chaseFloor = chaseSurface(contacts.cars, blocked, rail)
   const groundNear = (x, z) => ground(x, z, p.y)
@@ -3418,12 +3484,8 @@ export function game(world, home) {
     }
     if (inCentre(p.x, p.z)) {
       const district = neighbourCourt(p) || yerazPlace(p)
-        ? 'ARABKIR   •   ԵՐԱԶ ԹԱՂԱՄԱՍ'
-        : arabkirArea(p)
-          ? 'YEREVAN   •   ԱՐԱԲԿԻՐ'
-          : p.z < 1750
-            ? 'ԵՐԵՎԱՆ   •   YEREVAN'
-            : 'YEREVAN   •   ԿԵՆՏՐՈՆ'
+        ? compactArea.matches ? 'ԵՐԱԶ ԹԱՂԱՄԱՍ' : 'ARABKIR   •   ԵՐԱԶ ԹԱՂԱՄԱՍ'
+        : compactArea.matches ? districtHere().hy : districtHere().area
       if (english(el('area')) !== district) el('area').textContent = district
       if (
         !cake.active &&
@@ -4342,6 +4404,7 @@ export function game(world, home) {
     )
   }
   const trip = homecoming({
+    request: travel.request,
     travel(q) {
       nav.select(null, '')
       wave = 0
@@ -4649,7 +4712,7 @@ export function game(world, home) {
     nav.select({ ...drop, ...q, ...q.walk.at(-1), drop }, q.name)
     pageTitle('Children’s Railway')
   } else if (arrival === 'plot') {
-    const key = new URLSearchParams(location.search).get('plot')
+    const key = streets.startPlot || new URLSearchParams(location.search).get('plot')
     const block = buildingPart(streets, key, east, south)
     const way = Number(new URLSearchParams(location.search).get('way'))
     const tunnel =
@@ -5007,6 +5070,7 @@ export function game(world, home) {
     const tending = care.step(dt, u, v, yaw, !driving && !scooter.active && !scooter.falling && !air && !speaker && !arcade.type && !focus.aiming)
     if (tending) ({ u, v } = tending)
     const ridePose = mall.tick(dt, t, p)
+    const driveStart = driving ? performance.now() : 0
     const finished = line.tick(dt, p, shift)
     if (line.active) {
       player.obj.position.y = 0.007
@@ -5045,6 +5109,9 @@ export function game(world, home) {
     )
     arcade.update(dt, p, t, driving)
     people.update(dt, p, chaseFloor, contacts.returnSplash, driving || festival.active || !!speaker || !!arcade.type)
+    // A collision can take several physics steps. New passersby can also
+    // need their first mesh. Count both before starting distant street work.
+    const busyStreet = driving && performance.now() - driveStart >= 1000 / (phone ? 30 : 60)
     animals.update(dt, p, {
       vx: driving ? Math.sin(car.group.rotation.y) * carSpeed : velocity.x,
       vz: driving ? Math.cos(car.group.rotation.y) * carSpeed : velocity.z,
@@ -5093,7 +5160,8 @@ export function game(world, home) {
     }
     runTick()
     const onAvenue = inAvenue(p) && avenueCoords(p)[1] > 83
-    const inArabkir = arabkirArea(p)
+    const municipality = inCentre(p.x, p.z) ? districtHere().name : ''
+    const inArabkir = municipality === 'Arabkir'
     const district = shopping()
       ? 'tashir'
       : diningCoords(p)
@@ -5108,7 +5176,7 @@ export function game(world, home) {
                 ? p.y < 3.65
                   ? 'summerStairs'
                   : 'summerSeats'
-                : yerazPlace(p) || siteName(p) || (inArabkir ? 'arabkir' : p.z < 1250 ? 'north' : '')
+                : yerazPlace(p) || siteName(p) || municipality
     if (!mentionedArabkir && inArabkir && !cake.active && !narek.active && !festival.active && !photo && !inside(p)) {
       mentionedArabkir = showingArabkir = true
       toast(arabkirNote, 6)
@@ -5212,7 +5280,7 @@ export function game(world, home) {
       snow.update(t, !roomShot && !inside(p) && !shopping() && !diningCoords(p) && !inHall(p) && !inLobby(p))
     headlights(driving ? car : null)
     lensGlow(driving ? car : null, renderer.domElement.height)
-    world(camera, t)
+    world(camera, t, busyStreet)
     if (wishes.wantsPlace) {
       const visible = player.group.visible
       player.group.visible = false
@@ -5360,7 +5428,16 @@ export function game(world, home) {
     drive: () => driveKentron,
     // For phoneLog.js.
     going: () => ({ driving: !!driving, x: p.x, z: p.z }),
-    spot: () => ({ ...(travel.origin??spot.here()), ...pockets() }),
+    spot: ({ forReload = false } = {}) => {
+      const saved = { ...(travel.origin ?? spot.here()), ...pockets() }
+      // Reloads resume on foot. The parked car can return to this bay
+      // after the spawn check, so save a clear exit while it is still here.
+      if (forReload && !travel.origin && !yerevan && !aragats.active && driving && p === car.pos && inCentre(p.x, p.z)) {
+        const q = besideCar()
+        if (q) Object.assign(saved, { x: q.x, y: q.y, z: q.z })
+      }
+      return saved
+    },
     back: back && (back.from ?? 'here'),
   }
 }

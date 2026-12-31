@@ -1042,6 +1042,7 @@ export function traffic(crossers) {
   const follow = localTraffic(fleet, crossers)
   return {
     fleet,
+    borrow: parked.borrow,
     // Remove the same vehicle from autonomous traffic as soon as the player enters.
     claim(car, garage) {
       const i = fleet.findIndex((v) => v.car === car)

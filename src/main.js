@@ -115,7 +115,7 @@ async function init() {
   if (bar.hidden) return
   window.cityStep?.('city built')
   if (!streets.roofed) loadLocalRoofs()
-  const first = game((camera, t) => {
+  const first = game((camera, t, busyStreet) => {
     const central = inCentre(camera.position.x, camera.position.z)
     // Beyond the museum turn the city still needs its distant tile proxies.
     // An upper lookout has a longer line of sight than a street corner.
@@ -204,7 +204,7 @@ async function init() {
       spray(t)
     }
     districts(camera.position, t)
-    centre(camera.position, t)
+    centre(camera.position, t, busyStreet)
   }, home)
   let ready = 0
   const reveal = () => {
@@ -226,7 +226,7 @@ async function init() {
         // A phone doesn't keep the walls and pictures that it sent to the card.
         whole: !phone,
         anew(shown) {
-          keepSpot(first.spot())
+          keepSpot(first.spot({ forReload: true }))
           if (window.cityStopped) return window.cityStopped(true, shown)
           // The offline copy has no loading page around it.
           phoneStart?.dropped(shown)

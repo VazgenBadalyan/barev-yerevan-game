@@ -2,7 +2,7 @@
 // RSS is a comparison on this machine, not a total of unique physical pages.
 import { readFileSync,readdirSync,writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { drivePauses } from './drive-pauses.mjs'
+import { drivePauses, driveSpeed } from './drive-pauses.mjs'
 const stats=values=>{
   const v=values.filter(Number.isFinite).sort((a,b)=>a-b)
   if(!v.length)return null
@@ -13,7 +13,9 @@ for(const folder of process.argv.slice(2)) {
   const read=name=>readFileSync(resolve(folder,name),'utf8')
   const rss=read('browser-rss.jsonl').trim().split('\n').filter(Boolean).map(row=>JSON.parse(row))
   const tests={}, pauses={}
-  for(const name of readdirSync(folder).filter(f=>/^(drive|arabkir|addresses|pilot|quick|cold|jumps|repeat|retained|komitas)-.*-\d+.json$/.test(f))) {
+  for(const name of readdirSync(folder)) {
+    const match = /^([a-z-]+)-(desktop|phone)-[a-z-]+-\d+\.json$/.exec(name)
+    if (!match) continue
     const data=JSON.parse(read(name))
     const {start,settled,trips,travel}=data
     const end=travel.at(-1)??trips.at(-1)?.end??settled
@@ -21,7 +23,9 @@ for(const folder of process.argv.slice(2)) {
     const last=samples.at(-1)
     const gpu=end.gpuBytes
     const metrics={
-      controlsMs:start.ms,requests:start.maps.length,mapBytes:start.mapBytes,totalBytes:start.bytes,
+      controlsMs:settled.download?.control ?? start.ms,
+      controlJsBytes:settled.download?.js, controlMapBytes:settled.download?.initial,
+      observedMapBytes:settled.download?.full, requests:start.maps.length,mapBytes:start.mapBytes,totalBytes:start.bytes,
       settledMiB:last?.rssKiB/1024,peakMiB:Math.max(...samples.map(r=>r.rssKiB))/1024,
       heapMiB:end.heap/1048576, gpuProcessMiB:last?.gpu/1024,rendererMiB:last?.renderer/1024,
       geometryMiB:gpu?.geometry/1048576,textureMiB:gpu?.textures/1048576,
@@ -29,7 +33,7 @@ for(const folder of process.argv.slice(2)) {
       lost:Number(end.lost),errors:data.errors.length
     }
     if(trips.length) {
-      const speed=name.startsWith('quick-') ? 148 : 34
+      const speed=data.speed ?? driveSpeed(match[1])
       pauses[name]=trips.flatMap(leg=>drivePauses(leg,speed,samples))
     }
     for(const [i,trip] of trips.entries()){
@@ -40,7 +44,7 @@ for(const folder of process.argv.slice(2)) {
       metrics['drawCalls'+i]=trip.draw?.calls
       metrics['triangles'+i]=trip.draw?.triangles
     }
-    const key=name.replace(/-\d+.json$/,'')
+    const key=name.replace(/-\d+\.json$/,'')
     const rows=tests[key]??={}
     for(const [k,v] of Object.entries(metrics))(rows[k]??=[]).push(v)
   }

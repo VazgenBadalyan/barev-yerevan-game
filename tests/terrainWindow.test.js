@@ -100,3 +100,17 @@ test('Changing a survey under the camera updates retained patches in both direct
   update(p, true, camera, prior, 576)
   assert.equal(views().length, 0)
 })
+
+test('Valley checks skip border-only edges but still cover both sides of every seam', () => {
+  let probes = 0
+  const write = patchWriter((x, z) => { probes++; return height(x, z) }, east, south)
+  const local = new PlaneGeometry(1, 1, 27, 27)
+  write(groundColumns + 1, local)
+  // 30x30 posts, 28 rows and columns with 29 edges each, and all
+  // diagonals except the two whose endpoints are both outside the patch.
+  assert.equal(probes, 30 * 30 + 2 * 28 * 29 + 29 * 29 - 2)
+  const first = local.attributes.normal.array.slice()
+  write(0, local)
+  write(groundColumns + 1, local)
+  assert.deepEqual(local.attributes.normal.array, first)
+})

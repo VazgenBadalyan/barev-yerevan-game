@@ -60,6 +60,36 @@ export function tipOf(sheets, { x, z, at = 0, wide = 0 }) {
 
 const fixed = /wheel|steer_|caliper|axle/i
 const point = new Vector3()
+// Convert between the car and the mesh without repeated per-component
+// attribute calls. Keep the same operation order as Vector3.applyMatrix4.
+function transform(out, k, e, x, y, z) {
+  const w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15])
+  out[k] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w
+  out[k + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w
+  out[k + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w
+}
+
+// The car GLBs store signed, normalized 16-bit positions and 8-bit
+// normals, usually padded to four components. Decode directly, including
+// the extra negative value. Round only after transforming into car space.
+function readTriples(from, out, matrix) {
+  const raw = from.array
+  const divisor = from.normalized && (raw instanceof Int16Array ? 32767 : raw instanceof Int8Array ? 127 : 0)
+  const stride = from.isInterleavedBufferAttribute ? from.data.stride : from.itemSize
+  const offset = from.isInterleavedBufferAttribute ? from.offset : 0
+  for (let i = 0, k = 0, j = offset; i < from.count; i++, k += 3, j += stride) {
+    const x = divisor ? Math.max(raw[j] / divisor, -1) : from.getX(i)
+    const y = divisor ? Math.max(raw[j + 1] / divisor, -1) : from.getY(i)
+    const z = divisor ? Math.max(raw[j + 2] / divisor, -1) : from.getZ(i)
+    if (matrix) transform(out, k, matrix.elements, x, y, z)
+    else {
+      out[k] = x
+      out[k + 1] = y
+      out[k + 2] = z
+    }
+  }
+}
+
 // The metal of a car as points in its own space. Wheels keep their shape, but a hard
 // blow moves them with what holds them.
 function sheetsOf(root) {
@@ -78,8 +108,8 @@ function sheetsOf(root) {
       // Plates and signs share one flat shape. They move as a whole.
       const rigid = /Plane|Box/.test(o.geometry.type) || !normal
       const count = rigid ? 1 : position.count, points = new Float32Array(count * 3)
-      for (let i = 0; i < count; i++)
-        (rigid ? point.setFromMatrixPosition(matrix) : point.fromBufferAttribute(position, i).applyMatrix4(matrix)).toArray(points, i * 3)
+      if (rigid) point.setFromMatrixPosition(matrix).toArray(points)
+      else readTriples(position, points, matrix)
       sheets.push({ mesh: o, points, rigid, back: matrix.clone().invert(), whole: rigid ? o.position.clone() : o.geometry })
     }
     o.children.forEach(walk)
@@ -88,27 +118,61 @@ function sheetsOf(root) {
   if (root.isMesh) walk(root)
   return sheets
 }
-const a = new Vector3(), b = new Vector3(), c = new Vector3()
-// How the faces around each touched point have turned, added to the normals it had. Hard
-// edges and round panels stay what they were.
-function faces(points, index, touched, out, sign) {
+// A second blow often hits the same metal. Its old face sum is the last
+// blow's new one, but only at vertices included in that last pass. Keep
+// those working arrays briefly, with one budget across all cars.
+let recent, bytes
+function remember(sheet, index, touched, sizes) {
+  if (!recent) {
+    recent = new WeakMap()
+    bytes = 0
+    setTimeout(() => { recent = null }, 750)
+  }
+  if (!recent.has(sheet)) {
+    const extra = touched.byteLength + sizes.byteLength
+    if (bytes + extra > 1024 * 1024) return
+    bytes += extra
+  }
+  recent.set(sheet, { index, version: index?.data?.version ?? index?.version, touched, sizes })
+}
+
+function addFace(out, sizes, k, x, y, z) {
+  out[k] += x
+  out[k + 1] += y
+  out[k + 2] += z
+  if (sizes) {
+    // Only the magnitude matters for this hit. Accumulate with the sign
+    // needed for the next hit, in the same Float32 order as its first pass.
+    sizes[k] -= x
+    sizes[k + 1] -= y
+    sizes[k + 2] -= z
+  }
+}
+// A 1 needs both passes. A 2 already has its old sum. Always read all
+// three corners of a contributing face, even if only one vertex needs it.
+function faces(points, index, touched, out, sign, sizes) {
+  const mask = sizes ? 3 : 1
   const n = index ? index.count : points.length / 3
+  const ids = index?.itemSize === 1 && !index.normalized && !index.isInterleavedBufferAttribute ? index.array : null
   for (let i = 0; i < n; i += 3) {
-    const p = index ? index.getX(i) : i, q = index ? index.getX(i + 1) : i + 1, r = index ? index.getX(i + 2) : i + 2
-    if (!touched[p] && !touched[q] && !touched[r]) continue
-    a.fromArray(points, p * 3)
-    b.fromArray(points, q * 3).sub(a)
-    c.fromArray(points, r * 3).sub(a)
-    b.cross(c)
-    const size = b.length()
+    const p = ids ? ids[i] : index ? index.getX(i) : i
+    const q = ids ? ids[i + 1] : index ? index.getX(i + 1) : i + 1
+    const r = ids ? ids[i + 2] : index ? index.getX(i + 2) : i + 2
+    if (!((touched[p] | touched[q] | touched[r]) & mask)) continue
+    // The two edges and their cross product stay local to this face.
+    const u = 3 * p, v = 3 * q, w = 3 * r
+    const ax = points[u], ay = points[u + 1], az = points[u + 2]
+    const bx = points[v] - ax, by = points[v + 1] - ay, bz = points[v + 2] - az
+    const cx = points[w] - ax, cy = points[w + 1] - ay, cz = points[w + 2] - az
+    const x = by * cz - bz * cy, y = bz * cx - bx * cz, z = bx * cy - by * cx
+    const size = Math.sqrt(x * x + y * y + z * z)
     if (!size) continue
     // The square root lets small faces count too.
-    b.multiplyScalar(sign / Math.sqrt(size))
-    for (const k of [p, q, r]) {
-      out[k * 3] += b.x
-      out[k * 3 + 1] += b.y
-      out[k * 3 + 2] += b.z
-    }
+    const weight = sign / Math.sqrt(size)
+    const nx = x * weight, ny = y * weight, nz = z * weight
+    if (touched[p] & mask) addFace(out, sizes, u, nx, ny, nz)
+    if (touched[q] & mask) addFace(out, sizes, v, nx, ny, nz)
+    if (touched[r] & mask) addFace(out, sizes, w, nx, ny, nz)
   }
 }
 function wearOne(state, d) {
@@ -146,20 +210,44 @@ function wearOne(state, d) {
       mesh.geometry = g
     }
     const { position, normal } = g.attributes
-    const turned = new Float32Array(points.length)
-    faces(before, g.index, touched, turned, -1)
-    faces(points, g.index, touched, turned, 1)
-    const sizes = new Float32Array(points.length)
-    faces(points, g.index, touched, sizes, 1)
+    const last = recent?.get(sheet), index = g.index
+    const reuse = last && last.index === index && last.version === (index?.data?.version ?? index?.version)
+    // The saved sum is zero wherever the previous hit did no work.
+    const turned = reuse ? last.sizes : new Float32Array(points.length)
+    let missing = !reuse
+    if (reuse) {
+      for (let v = 0; v < touched.length; v++) {
+        if (!touched[v]) continue
+        if (last.touched[v]) touched[v] = 2
+        else missing = true
+      }
+    }
+    if (missing) faces(before, index, touched, turned, -1)
+    const sizes = before.fill(0)
+    faces(points, index, touched, turned, 1, sizes)
+    remember(sheet, index, touched, sizes)
+    // Only private, unpacked attributes reach this point. Keep both
+    // normalizations in the original order for successive impacts.
+    const e = back.elements, out = normal.array
     for (let i = 0; i < touched.length; i++) {
       if (!touched[i]) continue
-      point.fromArray(points, i * 3).applyMatrix4(back)
-      position.setXYZ(i, point.x, point.y, point.z)
-      const size = Math.hypot(sizes[i * 3], sizes[i * 3 + 1], sizes[i * 3 + 2]) || 1
-      // Models are only scaled evenly and turned, so directions go the same way back.
-      a.fromArray(turned, i * 3).divideScalar(size)
-      b.set(normal.getX(i), normal.getY(i), normal.getZ(i)).add(a.transformDirection(back).multiplyScalar(Math.hypot(turned[i * 3], turned[i * 3 + 1], turned[i * 3 + 2]) / size)).normalize()
-      normal.setXYZ(i, b.x, b.y, b.z)
+      const k = i * 3
+      transform(position.array, k, e, points[k], points[k + 1], points[k + 2])
+      const size = Math.hypot(sizes[k], sizes[k + 1], sizes[k + 2]) || 1
+      const inv = 1 / size
+      const x = turned[k] * inv, y = turned[k + 1] * inv, z = turned[k + 2] * inv
+      const u = e[0] * x + e[4] * y + e[8] * z
+      const v = e[1] * x + e[5] * y + e[9] * z
+      const w = e[2] * x + e[6] * y + e[10] * z
+      const unit = 1 / (Math.sqrt(u * u + v * v + w * w) || 1)
+      const weight = Math.hypot(turned[k], turned[k + 1], turned[k + 2]) / size
+      const nx = out[k] + u * unit * weight
+      const ny = out[k + 1] + v * unit * weight
+      const nz = out[k + 2] + w * unit * weight
+      const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
+      out[k] = nx * scale
+      out[k + 1] = ny * scale
+      out[k + 2] = nz * scale
     }
     position.needsUpdate = normal.needsUpdate = true
   }
@@ -167,11 +255,7 @@ function wearOne(state, d) {
 }
 function plain(from) {
   const list = new Float32Array(from.count * 3)
-  for (let i = 0; i < from.count; i++) {
-    list[i * 3] = from.getX(i)
-    list[i * 3 + 1] = from.getY(i)
-    list[i * 3 + 2] = from.getZ(i)
-  }
+  readTriples(from, list)
   return new BufferAttribute(list, 3)
 }
 const worn = new WeakMap()

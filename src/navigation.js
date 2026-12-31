@@ -139,7 +139,7 @@ import { inMarket, marketLeg } from './vernissagePlan.js'
 import { museumName } from './matenadaranPlan.js'
 import shopWalks from './shopWalks.json' with { type: 'json' }
 import { key as addressKey } from './address.js'
-import { searchAddresses } from './mapData.js'
+import { addressMatch, searchAddresses } from './mapData.js'
 import { overview, districtHit, districtStops, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
 import { alsoOffer, dropdown, searchNames } from './mapSearch.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
@@ -657,12 +657,24 @@ export function navigation() {
     let atlas, districtLabels = []
     const input = get('street')
     const searchIndex = searchAddresses()
-    const isCurrent = () => input.isConnected && get('street') === input
-    const loadAddresses = async key => {
+    let selection = 0
+    let resolving = false
+    function pendingAddress(active) {
+      resolving = active
+      get('visit').disabled = get('jump').disabled = active
+      get('go').disabled = active || !path.length
+    }
+    function changed() {
+      if (resolving) pendingAddress(false)
+      return ++selection
+    }
+    input.addEventListener('input', changed)
+    const isCurrent = version => version === selection && input.isConnected && get('street') === input
+    const loadAddresses = async (key, version) => {
       try {
         return await searchIndex.lookup(key)
       } catch {
-        if (isCurrent()) get('detail').textContent = 'Address search is offline. Try again when connected.'
+        if (isCurrent(version)) get('detail').textContent = 'Address search is offline. Try again when connected.'
         return new Map()
       }
     }
@@ -676,11 +688,14 @@ export function navigation() {
       canvas.scrollIntoView({ block: 'center', inline: 'nearest' })
     }
     get('districts').onclick = async () => {
+      const version = changed()
       try {
-        atlas = await overview()
-        if (isCurrent()) showOverview()
+        const result = await overview()
+        if (!isCurrent(version)) return
+        atlas = result
+        showOverview()
       } catch {
-        if (isCurrent()) get('detail').textContent = 'District map unavailable. Try again when connected.'
+        if (isCurrent(version)) get('detail').textContent = 'District map unavailable. Try again when connected.'
       }
     }
     const homes = new Map(
@@ -732,12 +747,12 @@ export function navigation() {
     const beyond = [...alsoOffer].map((name) => [name, name])
     const offers = { places: [...localNames, ...beyond], streets: streetsByName, shops: shopNames }
     const list = dropdown(input, get('roads'), (typed, update) => {
-      const key = addressKey(typed)
+      const key = addressKey(typed), version = selection
       // Streets, places and shops are local. Fill in the house numbers
       // when their initial arrives, without holding up the first results.
       if (key.length < 2) searchIndex.close()
-      else loadAddresses(key).then(houses => {
-        if (isCurrent() && input.value === typed && houses.size)
+      else loadAddresses(key, version).then(houses => {
+        if (isCurrent(version) && input.value === typed && houses.size)
           update(searchNames(typed, { ...offers, houses }))
       })
       return searchNames(typed, offers)
@@ -827,7 +842,7 @@ export function navigation() {
           : 'Drive here'
       get('visit').textContent = q.tour || (q.climb ? 'Start climb' : 'Visit on foot')
       get('visit').hidden = !q.walk?.at(-1)?.visit
-      get('go').disabled = !path.length
+      get('go').disabled = resolving || !path.length
       get('detail').textContent = [
         name,
         // The street's Armenian name too, unless the game is in Armenian already.
@@ -891,6 +906,7 @@ export function navigation() {
         .join('   ·   ')
     }
     function choose(pos, title, recenter = false) {
+      changed()
       if (pos.walk) {
         const walk = pos.entrance ? (pos.viaView ? [pos.walk[0], pos.entrance] : [pos.entrance]) : pos.walk
         const lookout = pos.entrance ? pos.walk[0] : pos.lookout
@@ -1074,6 +1090,7 @@ export function navigation() {
       )
     }
     function destinationsTab(list) {
+      changed()
       if (list !== districtStops && atlas && scale < .134 && list.length) {
         x = list[0].x
         z = list[0].z
@@ -1222,32 +1239,41 @@ export function navigation() {
     async function search() {
       const v = get('street').value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan')
       if (!v) return
-      const matches = /\d/.test(v) ? await loadAddresses(addressKey(v)) : new Map()
-      if (!isCurrent() || input.value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan') !== v) return
-      const entry = matches.get(addressKey(v))
+      const version = changed()
+      // A selected local result must replace the previous pin synchronously.
+      // A shard need only be consulted before trying partial matches.
+      const cleanName = t => t.toLowerCase().replace(/[’']/g, '').trim()
+      const exact = names => [...names].find(([k]) => cleanName(k) === cleanName(v))?.[1]
+      function showPlace(place) {
+        destinationsTab(sectionFor(place))
+        return choose(place, place.name, true)
+      }
+      const showStreet = e => choose({ x: e.a.x + e.dx * 0.5, z: e.a.z + e.dz * 0.5 }, e.street.en, true)
+      const local = exact(localNames) || exact(shopNames)
+      if (local) return showPlace(local)
+      const street = streetsByName.get(input.value) || exact(streetsByName)
+      // A numbered street may have exactly the name of a house, as on
+      // Northern Ray 2. Resolve the building before the street midpoint.
+      if (street && !/\d/.test(v)) return showStreet(street)
+      pendingAddress(true)
+      const matches = await loadAddresses(addressKey(v), version)
+      if (!isCurrent(version) || input.value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan') !== v) return
+      pendingAddress(false)
+      const entry = addressMatch(matches, addressKey(v), street && v)
       if (entry) {
         const pin = homes.get(entry.id)
         if (pin) destinationsTab(sectionFor(pin))
         return choose(pin || entry.destination, entry.name, true)
       }
-      const cleanName = (t) => t.toLowerCase().replace(/[’']/g, '').trim()
-      const place =
-        [...localNames].find(([k]) => cleanName(k) === cleanName(v))?.[1] ||
-        localNames.get(get('street').value) ||
-        [...shopNames].find(([k]) => cleanName(k) === cleanName(v))?.[1] ||
-        [...localNames].find(([k]) => k.toLowerCase().includes(v))?.[1]
-      if (place) {
-        destinationsTab(sectionFor(place))
-        return choose(place, place.name, true)
-      }
-      const e =
-        streetsByName.get(get('street').value) ||
-        [...streetsByName].find(([k]) => k.toLowerCase().includes(v))?.[1]
+      if (street) return showStreet(street)
+      const place = [...localNames].find(([k]) => k.toLowerCase().includes(v))?.[1]
+      if (place) return showPlace(place)
+      const e = [...streetsByName].find(([k]) => k.toLowerCase().includes(v))?.[1]
       if (!e && addressKey(v).length >= 2) {
         const shop = [...shopNames].find(([k]) => addressKey(k).startsWith(addressKey(v)))?.[1]
         if (shop) return choose(shop, shop.name, true)
       }
-      if (e && v) choose({ x: e.a.x + e.dx * 0.5, z: e.a.z + e.dz * 0.5 }, e.street.en, true)
+      if (e) showStreet(e)
     }
     get('street').onchange = search
     get('street').onkeydown = (e) => {
@@ -1276,6 +1302,7 @@ export function navigation() {
       revealActions = false
     }
     canvas.onpointerdown = (e) => {
+      changed()
       revealActions = false
       canvas.setPointerCapture(e.pointerId)
       down = { point: toWorld(e), x: e.clientX, z: e.clientY }
@@ -1310,6 +1337,7 @@ export function navigation() {
     }
     canvas.onpointercancel = () => (down = null)
     function zoom(f) {
+      changed()
       if (scale*f < .134 && !atlas) {
         get('districts').click()
         return
@@ -1327,26 +1355,25 @@ export function navigation() {
       select(q, name)
       close()
     }
+    function travel(point, route) {
+      const title = route ? name : ''
+      drive({ ...point, name }, () => {
+        select(route, title)
+        close()
+      })
+    }
     get('visit').onclick = () => {
       if (!q.walk?.at(-1)?.visit) return
-      select(null, '')
-      drive(q.lookout || q.walk.at(-1))
-      if (q.tour || q.climb) select(q, name)
-      close()
+      travel(q.lookout || q.walk.at(-1), q.tour || q.climb ? q : null)
     }
     get('jump').onclick = () => {
       if (q.driveIn) {
         // Both access roads are two-way. Start facing the yard whichever way the map edge runs.
         const { x, z, yaw } = q.driveIn
         const lane = streets.nearest(x, z)
-        select(null, '')
-        drive({ ...lane, x, z, yaw })
-        close()
-        return
+        return travel({ ...lane, x, z, yaw }, null)
       }
-      select(q.walk ? q : null, q.walk ? name : '')
-      drive(q.driveFrom ? streets.nearest(q.driveFrom.x, q.driveFrom.z) : q.drop || q)
-      close()
+      travel(q.driveFrom ? streets.nearest(q.driveFrom.x, q.driveFrom.z) : q.drop || q, q.walk ? q : null)
     }
     get('clear').onclick = () => {
       select(null, '')

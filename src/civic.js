@@ -270,11 +270,11 @@ const models = [
 const southRoofs = { 17797379: 0x6f7072, 31651862: 0x7b7e80, 1009118074: 0x77797a, 31654049: 0x696a6b }
 
 // pace: lets the page breathe between two buildings.
-export async function civicBuildings(build, pace) {
+export function* civicBuildings(build, pace) {
   const stone = masonry()
   const sights = []
   for (const [i, [id, x, z, dir, draw]] of models.entries()) {
-    await pace(i / models.length)
+    yield pace(i / models.length)
     const site = frame(east + x, south + z, dir)
     const name =
       (id === ai9ID && ai9Stop.hy) ||

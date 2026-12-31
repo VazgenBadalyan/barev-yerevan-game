@@ -54,7 +54,7 @@ import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { atTheStart } from './roofRange.js'
 import { nextBlocks, blockMargin, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
-import { phone, renderer, smoothGraphics, loose, opening } from './engine.js'
+import { phone, renderer, smoothGraphics, loose, opening, centreFixtures } from './engine.js'
 import { prepareViews } from './cityPrep.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
@@ -1987,18 +1987,26 @@ export async function centreWorld(pace) {
       remote,
     )
     group.add(ground)
-    // The plain ground of the far city below it goes away in the same frame.
-    ground.userData.atOnce = true
-    yield
-    const buildings = items.filter(
-      (b) =>
-        b.type === 'block' &&
-        !b.custom &&
-        Math.floor(b.pts[0].x / size) === i &&
-        Math.floor(b.pts[0].z / size) === j,
-    )
-    yield* shell(buildings, material, roofs, group)
-    yield
+    // A region swap can interrupt either yield. The texture also owns a
+    // canvas on the shelf, even if this group never reached the scene.
+    let buildings, complete = false
+    try {
+      // The plain ground of the far city below it goes away in the same frame.
+      ground.userData.atOnce = true
+      yield
+      buildings = items.filter(
+        (b) =>
+          b.type === 'block' &&
+          !b.custom &&
+          Math.floor(b.pts[0].x / size) === i &&
+          Math.floor(b.pts[0].z / size) === j,
+      )
+      yield* shell(buildings, material, roofs, group)
+      yield
+      complete = true
+    } finally {
+      if (!complete) releaseGraphics(group, ground)
+    }
     retail(i, j, group)
     const lamps = []
     const { wood, heads, things, wires } = treesAndLights(i, j, group, lamps)
@@ -2024,6 +2032,7 @@ export async function centreWorld(pace) {
   onRegion(net => {
     refreshLand(net)
     // A half-built tile belongs to the graph on which it was started.
+    create?.cancel()
     create = builder(({ i, j, remote }) => building(i, j, remote))
     if (net.resident) retireTiles(tiles, size, net.resident, dispose)
     restoreFurniture(net)
@@ -2034,8 +2043,18 @@ export async function centreWorld(pace) {
     const missing=nextBlocks(p.x,p.z,size,tiles,0,0,252,true)
     for(const m of missing) if(m.urgent && streets.resident((m.i+.5)*size,(m.j+.5)*size))
       create({ i: m.i, j: m.j, remote: false }, true)
+  }, updateLiving.prepare, () => {
+    renderer.domElement.removeEventListener('webglcontextrestored', restoreTiles)
+    create?.cancel()
+    // Leave meshes attached for letCityGo's shared-resource walk. Remove
+    // registrations before car walls and the street network go away.
+    for (const slot of tiles.values()) unregister(slot)
+    tiles.clear()
+    updateLiving.retire?.()
+    farHouses.dispose()
+    updateGround.dispose()
   })
-  function dispose(slot) {
+  function unregister(slot) {
     plain.delete(slot.i * 2000 + slot.j)
     forgetFurniture(slot.i * 2000 + slot.j)
     carWall.take(slot.i * 2000 + slot.j)
@@ -2044,14 +2063,19 @@ export async function centreWorld(pace) {
     tileStands(slot.i, slot.j, false)
     clearPosts(slot.i * 2000 + slot.j)
     takeBreakables(slot.i * 2000 + slot.j)
+  }
+  function dispose(slot) {
+    unregister(slot)
     scene.remove(slot.group)
-    for (const obj of slot.group.children) {
+    releaseGraphics(slot.group, slot.ground)
+  }
+  function releaseGraphics(group, ground) {
+    for (const obj of group.children) {
       if (obj.isInstancedMesh) obj.dispose()
       else obj.geometry.dispose()
     }
-    const surface = slot.ground.material.map
-    surface.dispose()
-    slot.ground.material.dispose()
+    ground.material.map.dispose()
+    ground.material.dispose()
   }
   // Trees at the sights belong to no block. They stand from when their place is built.
   let groves = 0
@@ -2076,29 +2100,34 @@ export async function centreWorld(pace) {
   }
   // The walls of a block are only kept by the graphics card (stonework.js). When it
   // has lost them, the blocks are built again, those close by before the next picture.
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
+  function restoreTiles() {
     for (const slot of tiles.values()) dispose(slot)
     tiles.clear()
     lastX = Infinity
     firstSquare = true
-  })
+  }
+  renderer.domElement.addEventListener('webglcontextrestored', restoreTiles)
   let { underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = landmarks
   if(!streets.cues?.water) {
     let making
-    setCentreBuilder(() => making ??= import('./centrePlaces.js').then(async ({buildCentre})=>{
+    async function build({buildCentre}, advance) {
       let last=performance.now()
       const built=await buildCentre(async ()=>{
         if(performance.now()-last<4)return
         await new Promise(requestAnimationFrame)
         last=performance.now()
-      })
+      }, centreFixtures(advance))
       ;({ underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = built)
       setCentreBuilder(null)
-    }).catch(error=>{making=null;throw error}))
+    }
+    setCentreBuilder({
+      load: () => import('./centrePlaces.js'),
+      build: (module, advance) => making ??= build(module, advance).catch(error => { making = null; throw error }),
+    })
   }
   const updateGround = farGround(distantFiles),
     farHouses = farCity(distantFiles)
-  return (p, t) => {
+  return (p, t, busyStreet = false) => {
     const began = performance.now()
     breeze.value = t
     northBridge(p, t)
@@ -2147,9 +2176,10 @@ export async function centreWorld(pace) {
     }
     for (const slot of tiles.values()) slot.group.userData.signals?.()
     const view = camera.matrixWorld.elements
-    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], blocksTo, firstSquare).filter(
+    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], blocksTo, firstSquare,
       (m) => (!streets.awaited || m.urgent || roofsHere(m)) &&
-        (!streets.resident || streets.resident((m.i+.5)*size,(m.j+.5)*size)),
+        (!streets.resident || streets.resident((m.i+.5)*size,(m.j+.5)*size)) &&
+        (m.urgent || updateLiving.ready(m.i*2000+m.j)),
     )
     // The ground nearby cannot wait. Blocks further away take turns with the
     // game, so a slower computer gets a few smooth frames after each of them.
@@ -2159,6 +2189,8 @@ export async function centreWorld(pace) {
     // Nor do they come on top of other work in the same frame.
     const start = performance.now(),
       full = start - began > 5
+    const pausedBlock = busyStreet && !prime && !full &&
+      create.defer(missing[0], ({ i, j }) => distantPavement(i, j, size, p))
     let done = false
     const build = ({ i, j }, whole) => {
       if (!streets.roofed && !roofsHere({ i, j })) plain.add(i * 2000 + j)
@@ -2167,7 +2199,7 @@ export async function centreWorld(pace) {
     }
     for (const m of missing) {
       const whole = m.urgent || prime
-      if (whole || !full) build(m, whole)
+      if (whole || (!full && !pausedBlock)) build(m, whole)
     }
     // Built before all roofs were here, for somebody who was faster than the file.
     // One after another, so that no part of the city goes away meanwhile.

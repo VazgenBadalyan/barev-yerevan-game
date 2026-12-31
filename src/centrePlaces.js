@@ -12,28 +12,39 @@ import { swanLake } from './swanLake.js'
 import { promenadeStreet } from './northStreet.js'
 import { ornaments } from './squareGround.js'
 
-export async function buildCentre(pace) {
-  const updatePlaces = await places((part) => pace(part * 0.8))
+// Advance one synchronous chunk with the destination graph bound. Restore
+// the playable streets before handing a frame back to the browser.
+export async function buildCentre(pace, advance = steps => steps.next()) {
+  const steps = centreSteps()
+  for (;;) {
+    const step = advance(steps)
+    if (step.done) return step.value
+    await pace(step.value)
+  }
+}
+
+function* centreSteps() {
+  const updatePlaces = yield* places(part => part * 0.8)
   operaHouse()
-  await pace(0.80)
+  yield 0.80
   buildKentronWorks()
-  await pace(0.82)
+  yield 0.82
   const lights = squareBuildings(),
     water = squareWater(),
     details = plazaDetails()
-  await pace(0.84)
+  yield 0.84
   ornaments()
-  await pace(0.86)
+  yield 0.86
   abovyan()
-  await pace(0.88)
+  yield 0.88
   const updateDining = northernFacades()
-  await pace(0.90)
+  yield 0.90
   const updatePlanters = promenadeStreet()
   const underground = gallery()
-  await pace(0.92)
+  yield 0.92
   streetArt()
-  await pace(0.94)
+  yield 0.94
   const { update: lake, water: lakeSurface } = swanLake()
-  await pace(0.96)
+  yield 0.96
   return { underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details }
 }

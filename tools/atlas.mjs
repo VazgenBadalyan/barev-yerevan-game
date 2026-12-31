@@ -5,7 +5,8 @@ import { sourceCity } from './split-city.mjs'
 import { stringify } from './build-map.mjs'
 import { resolve } from 'node:path'
 import { initial } from '../src/mapData.js'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { plotKeys } from './plot-keys.mjs'
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 // Build from the same aligned streets as the simulation. Parallel lanes,
@@ -68,6 +69,8 @@ export function addresses(net) {
 export function writeAtlas(net) {
   const write = (name,data) => writeFileSync(new URL('../public/map/'+name+'.json',import.meta.url),stringify(data))
   write('routes',graphData(net))
+  const pilot = JSON.parse(readFileSync(new URL('./map-source/kentron.json',import.meta.url)))
+  write('plotKeys', plotKeys(pilot.blocks, sourceCity().data.blocks))
   const shards = addresses(net)
   mkdirSync(new URL('../public/map/search/', import.meta.url),{recursive:true})
   for (const [key,shard] of shards) write('search/'+key,shard)

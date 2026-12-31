@@ -227,8 +227,9 @@ doors and 3 balconies 4,900 and 630. A window 22 to 44, a stone balcony 750, an 
 one 430, a street tree 490 and 160, a hedge of 5 m 64, a table with umbrella 180. A
 parked car is 3,500 (suv) to 10,500 (hatchback) at any distance up to 120 m, so at
 most 8 cars in sight and mostly `suv` and `sedan`.
-`drive: true` makes a real car people can get into. It costs 50 draw calls close
-by: at most 2 for a stretch.
+Players can drive any parked car. By default it uses a shared vehicle slot only
+when someone gets in. Use `drive: true` to reserve a garage car from the start.
+That costs 50 draw calls close by, so keep it to at most 2 per stretch.
 
 All stretches on a tile share four draw calls (stone, glass, signs, leaves), and
 all parked cars one for each model. Check with `tools/photo.mjs` that calls and triangles

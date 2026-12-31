@@ -30,10 +30,11 @@ export function districtTravel({view,ready,load,cancel,here,reset,restore}) {
     const {origin,blocked}=job
     job=null
     cancel()
-    if(ready(origin,25)){
+    // The apartment is a separate scene above a point on the Avan map.
+    if(origin.scene === 'apartment' || ready(origin,25)){
       if(blocked)apply(()=>restore(origin))
       view.hide()
-    } else start({point:origin,origin,name:origin.place||'Return',arrive:()=>restore(origin)})
+    } else start({point:origin,origin,blocked,name:origin.place||'Return',arrive:()=>restore(origin)})
   }
   return {
     get busy(){return !!job},
@@ -42,7 +43,7 @@ export function districtTravel({view,ready,load,cancel,here,reset,restore}) {
     request(point,name,arrive) {
       if(applying || (!job && ready(point,470)))return false
       const origin=job?.origin??here()
-      start({point:{x:point.x,z:point.z},name,arrive,origin})
+      start({point:{x:point.x,z:point.z},name,arrive,origin,blocked:job?.blocked})
       return true
     },
     barrier(point,lastSafe) {

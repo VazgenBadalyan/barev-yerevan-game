@@ -145,14 +145,15 @@ canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 
 function boot() {
   const file = document.currentScript.dataset.game
+  const map = document.currentScript.dataset.city || './map/city/index.json'
   window.cityBuild = /-([\w-]+)\.js$/.exec(file)?.[1] || ''
-  if (!phone) return start(file)
+  if (!phone) return start(file, map)
   window.phoneStart = watchPhoneStart(window)
   if (window.phoneStart.interrupted) return window.cityLoadFailed({ type: 'interrupted' })
-  if (remembered() === fromAragats) setTimeout(() => start(file), clearing)
-  else start(file)
+  if (remembered() === fromAragats) setTimeout(() => start(file, map), clearing)
+  else start(file, map)
 }
-function start(file) {
+function start(file, map) {
   if (phone) {
     // Use the actual game canvas. Three.js reuses this context, so the
     // capability check never creates a second GPU surface or a second city.
@@ -170,7 +171,6 @@ function start(file) {
   }
   const ask = (url) => early(fetch(url).then(async (reply) => (reply.ok ? new Response(await reply.blob()) : reply)))
   // The map comes along with the game.
-  const map = document.currentScript.dataset.city || './map/kentron.json'
   window.cityMap = early(
     steady(async () => {
       const reply = await fetch(map)

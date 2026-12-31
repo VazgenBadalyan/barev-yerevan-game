@@ -8,7 +8,9 @@ import { mapData } from './mapData.js'
 export function groundStream(renderer, camera, phone, material, cache) {
   const layout = groundLayout(phone)
   const gl = renderer.getContext()
-  const path = 'map/city/' + layout.name + '.webp'
+  // The overview only fills gaps while the GPU selects the visible patches.
+  // Desktop still requests the original 4.63 m data for every such patch.
+  const path = 'map/city/ground-small.webp'
   const configure = texture => {
     texture.flipY = false
     texture.colorSpace = NoColorSpace
@@ -19,10 +21,11 @@ export function groundStream(renderer, camera, phone, material, cache) {
   const coarse = material(overview, overview, [1, 1, 0, 0])
   const testing = new Set(), resident = new Set(), pages = new Set()
   let now = 0, inactive, pending = 0
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
+  function restored() {
     for (const page of testing) page.query = null
     testing.clear()
-  })
+  }
+  renderer.domElement.addEventListener('webglcontextrestored', restored)
 
   async function request(page) {
     const controller = page.controller = new AbortController()
@@ -74,7 +77,7 @@ export function groundStream(renderer, camera, phone, material, cache) {
       gl.endQuery(gl.ANY_SAMPLES_PASSED)
       page.drawing = false
     }
-    return () => {
+    return page.detach = () => {
       pages.delete(page)
       testing.delete(page)
       resident.delete(page)
@@ -132,5 +135,11 @@ export function groundStream(renderer, camera, phone, material, cache) {
         page.mesh.visible = !batch.add(page.mesh.geometry)
     }
   }
-  return { attach, update, coarse, collect }
+  function dispose() {
+    renderer.domElement.removeEventListener('webglcontextrestored', restored)
+    for (const page of pages) page.detach()
+    coarse.dispose()
+    overview.dispose()
+  }
+  return { attach, update, coarse, collect, dispose }
 }

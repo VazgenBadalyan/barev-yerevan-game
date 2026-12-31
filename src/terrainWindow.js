@@ -1,7 +1,7 @@
 // Distant terrain follows the camera. Every patch uses exactly the same
 // survey posts as the old continuous plane. Include the triangles on the
 // other side of each boundary when computing normals and valley clearance.
-import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, PlaneGeometry, Sphere, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, Sphere, Vector3 } from 'three'
 import { groundColumns, groundFrame, groundRows } from './groundPages.js'
 import { terrainBatch } from './terrainTiles.js'
 
@@ -11,50 +11,79 @@ const width = groundFrame.w / groundColumns, depth = groundFrame.d / groundRows
 const across = groundColumns * cells, down = groundRows * cells
 
 export function patchWriter(height, east, south) {
-  const work = new PlaneGeometry(1, 1, cells + 2, cells + 2)
   const stride = edge + 2
-  const pos = work.attributes.position
-  const drop = new Float32Array(pos.count)
+  const x = new Float32Array(stride), y = new Float32Array(stride)
+  const h = new Float32Array(stride * stride), drop = new Float32Array(h.length)
+  const sums = new Float32Array(3 * h.length)
   const point = new Vector3()
   // Round just as PlaneGeometry does before applying the translation.
   const xs = Float32Array.from({ length: across + 1 }, (_, i) =>
     Math.fround(i * (groundFrame.w / across) - groundFrame.w / 2) + (groundFrame.x + groundFrame.w / 2 - east))
   const ys = Float32Array.from({ length: down + 1 }, (_, j) =>
     Math.fround(groundFrame.d / 2 - j * (groundFrame.d / down)) + (south - groundFrame.z - groundFrame.d / 2))
-  function between(n, m) {
-    const mid = height(east + (pos.getX(n) + pos.getX(m)) / 2, south - (pos.getY(n) + pos.getY(m)) / 2)
-    const over = 0.8 + (pos.getZ(n) + pos.getZ(m)) / 2 - mid
+  function add(n, u, v, w) {
+    sums[3 * n] += u
+    sums[3 * n + 1] += v
+    sums[3 * n + 2] += w
+  }
+  function normals() {
+    sums.fill(0)
+    // The grid is axis aligned. Expand the two triangle cross products
+    // using the shared width and depth. Preserve PlaneGeometry face order
+    // and round each addition to float32, including the one-post border.
+    for (let j = 0; j < stride - 1; j++) {
+      const dy = y[j] - y[j + 1]
+      for (let i = 0, a = j * stride; i < stride - 1; i++, a++) {
+        const b = a + stride, c = b + 1, d = a + 1
+        const dx = x[i + 1] - x[i], w = dx * dy
+        const u = dy * (h[a] - h[d]), v = dx * (h[b] - h[a])
+        add(a, u, v, w)
+        add(b, u, v, w)
+        add(d, u, v, w)
+        const s = dy * (h[b] - h[c]), t = dx * (h[c] - h[d])
+        add(b, s, t, w)
+        add(c, s, t, w)
+        add(d, s, t, w)
+      }
+    }
+  }
+  function between(n, m, u, v) {
+    const mid = height(east + u, south - v)
+    const over = 0.8 + (h[n] + h[m]) / 2 - mid
     if (over > drop[n]) drop[n] = over
     if (over > drop[m]) drop[m] = over
   }
   return (id, geometry, offset = 0) => {
     const col = (id % groundColumns) * cells, row = Math.floor(id / groundColumns) * cells
-    for (let j = -1, n = 0; j <= edge; j++) {
-      const y = ys[Math.max(0, Math.min(down, row + j))]
-      for (let i = -1; i <= edge; i++) {
-        const x = xs[Math.max(0, Math.min(across, col + i))]
-        pos.setXYZ(n++, x, y, height(east + x, south - y))
+    for (let i = 0; i < stride; i++) {
+      x[i] = xs[Math.max(0, Math.min(across, col + i - 1))]
+      y[i] = ys[Math.max(0, Math.min(down, row + i - 1))]
+    }
+    for (let j = 0, n = 0; j < stride; j++)
+      for (let i = 0; i < stride; i++, n++) h[n] = height(east + x[i], south - y[j])
+    normals()
+    drop.fill(.8)
+    // An edge wholly in the border cannot lower an exported vertex.
+    for (let j = 0, n = 0; j < stride; j++) {
+      const downOne = j < stride - 1 && y[j] !== y[j + 1]
+      const midY = downOne ? (y[j] + y[j + 1]) / 2 : y[j]
+      for (let i = 0; i < stride; i++, n++) {
+        if (j > 0 && j <= edge && i < stride - 1 && x[i] !== x[i + 1])
+          between(n, n + 1, (x[i] + x[i + 1]) / 2, y[j])
+        if (!downOne) continue
+        if (i > 0 && i <= edge) between(n, n + stride, x[i], midY)
+        if (i > 0 && x[i] !== x[i - 1] && !(j === 0 && i === 1) && !(j === edge && i === edge + 1))
+          between(n, n + stride - 1, (x[i] + x[i - 1]) / 2, midY)
       }
     }
-    work.computeVertexNormals()
-    drop.fill(.8)
-    for (let j = 0, n = 0; j < stride; j++)
-      for (let i = 0; i < stride; i++, n++) {
-        const x = col + i - 1, y = row + j - 1
-        if (x < 0 || x > across || y < 0 || y > down) continue
-        if (i + 1 < stride && x < across) between(n, n + 1)
-        if (j + 1 < stride && y < down) {
-          between(n, n + stride)
-          if (i && x > 0) between(n, n + stride - 1)
-        }
-      }
     const { position, normal } = geometry.attributes
     const bounds = (geometry.boundingBox ??= new Box3()).makeEmpty()
     for (let j = 0, k = offset; j < edge; j++) {
       let n = (j + 1) * stride + 1
       for (let i = 0; i < edge; i++, n++, k++) {
-        position.setXYZ(k, pos.getX(n), pos.getY(n), pos.getZ(n) - drop[n])
-        normal.copyAt(k, work.attributes.normal, n)
+        position.setXYZ(k, x[i + 1], y[j + 1], h[n] - drop[n])
+        point.fromArray(sums, n * 3).normalize()
+        normal.setXYZ(k, point.x, point.y, point.z)
         bounds.expandByPoint(point.fromBufferAttribute(position, k))
       }
     }

@@ -3,7 +3,7 @@ import { readCity } from './read-city.mjs'
 // Run after npm run squares. Count typed-array bytes separately from JS heap.
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import * as local from '../src/localTerrain.js'
+import * as local from '../src/expandedTerrain.js'
 import { arrivalSite } from '../src/arrival.js'
 import { nextRegion } from '../src/nextRegion.js'
 const root=resolve(process.argv[2]??'public/map/city')
@@ -19,7 +19,9 @@ function check(place,point) {
   let before=0, after=0, samples=0
   try {
     const expected={}
-    for(const page of sources) for(const [name,[left,top,slices]] of Object.entries(page)) {
+    for(const page of sources) for(const [name,data] of Object.entries(page)) {
+      if (name === 'signed') continue
+      const [left,top,slices] = data
       const rows=expected[name]??=[]
       const field=local[name]
       for(let i=0;i<slices.length;i++) {
@@ -48,7 +50,7 @@ function check(place,point) {
       }
     }
     assert.ok(after<=before)
-    return {place,before,after,samples}
+    return {place,before,after,samples,signed:local.signedBytes()}
   } finally { restore() }
 }
 for (const place of ['square','adonts','yeraz','komitas']) {
@@ -57,12 +59,14 @@ for (const place of ['square','adonts','yeraz','komitas']) {
   assert.ok(counts.after<counts.before)
   console.log(counts)
 }
-let samples=0, peak=0, oldPeak=0
+let samples=0, peak=0, oldPeak=0, signedPeak=0, combinedPeak=0
 for(const name of Object.keys(index.squares)) {
   const [x,z]=name.split('_').map(v=>(Number(v)+.5)*index.side)
   const result=check(name,{x,z})
   samples+=result.samples
+  signedPeak=Math.max(signedPeak,result.signed)
+  combinedPeak=Math.max(combinedPeak,result.after+result.signed)
   peak=Math.max(peak,result.after)
   oldPeak=Math.max(oldPeak,result.before)
 }
-console.log({windows:Object.keys(index.squares).length,samples,oldPeak,peak})
+console.log({windows:Object.keys(index.squares).length,samples,oldPeak,peak,signedPeak,combinedPeak})

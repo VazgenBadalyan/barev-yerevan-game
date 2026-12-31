@@ -19,7 +19,12 @@ export function searchAddresses(load = mapData) {
   }
   function lookup(key) {
     const id = initial(key)
-    if (!id || !/^[a-zա-ֆ0-9]/u.test(key)) return Promise.resolve(new Map())
+    if (!id || !/^[a-zա-ֆа-яё0-9]/u.test(key)) return Promise.resolve(new Map())
+    const bundle = globalThis.window?.bundleFiles
+    if (bundle && !Object.hasOwn(bundle, 'map/search/' + id + '.json')) {
+      close()
+      return Promise.resolve(new Map())
+    }
     if (id===prefix && pending) return pending
     close()
     prefix=id
@@ -38,6 +43,15 @@ export function searchAddresses(load = mapData) {
     return pending
   }
   return {lookup,close}
+}
+
+// Normalisation removes "Street" and punctuation. An exact numbered street
+// beats a house on another road unless their displayed labels coincide.
+export function addressMatch(matches, key, street) {
+  const entry = matches.get(key)
+  if (!entry || !street) return entry
+  const clean = label => label.toLowerCase().replace(/[’']/g, '').trim()
+  if ([entry.name, entry.hy].some(label => label && clean(label) === clean(street))) return entry
 }
 
 export function decodeAddress([name,hy,id,details,z,yaw,pitch]) {

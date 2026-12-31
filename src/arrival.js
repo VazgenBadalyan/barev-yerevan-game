@@ -8,7 +8,7 @@ import { peekSpot } from './sameSpot.js'
 
 // Decide this before requesting geometry. Reading a crash recovery point must
 // leave the one-shot record intact until game() has restored the whole visit.
-export function arrivalSite(location, page, starts) {
+export function arrivalSite(location, page, starts, plotKey) {
   const back = peekSpot(page)
   if (savedApartment(back)) return entrance
   if (back && onStreetMap(back.x, back.z) && !onAragats(back)) return {x:back.x,z:back.z}
@@ -27,7 +27,7 @@ export function arrivalSite(location, page, starts) {
   if (start==='yeraz' || start==='yeraz-courts') return yard.world(188,72)
   if (start==='komitas') return komitas[2].lookout
   if (start==='plot') {
-    const key=params.get('plot')?.split(',').map(Number)
+    const key=(plotKey ?? params.get('plot'))?.split(',').map(Number)
     if (key?.length===3 && key.every(Number.isFinite)) return {x:-6000+key[1]/10,z:3000+key[2]/10}
   }
   if (start==='limone') return hill.world(-19.8,64)

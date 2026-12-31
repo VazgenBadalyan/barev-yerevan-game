@@ -28,7 +28,9 @@ The benchmark checks the street version after frame zero, every 15 frames and at
 
 ## Building data
 
-The raw input is `tools/map-source/kentron.json`. It retains the original outlines, street names and address tags. Use the pinned local Armenia PBF for any extraction. The script checks the checksum and cache date and never downloads a replacement. After editing a survey, run `npm run map`. Commit the resulting `public/map/kentron.json` together with its inputs. The game reads this file without loading the build-time survey modules. A façade layout lists its attribute names once, including any undefined fields. Each matching building stores only values. Details follow the order of the drawn blocks, then the additional heritage buildings. Original first corners remain the keys for links, roofs and addresses.
+The current inputs are `tools/map-source/city.json` and its matching `city-entrances.json`. Keep the original `kentron.json` pilot frozen. Its signed terrain samples and first building corners protect old streets and links. Use the pinned local Armenia PBF for extraction. The script checks the checksum and cache date and never downloads a replacement.
+
+Run `npm run map` for a prepared survey. For a complete extraction use `npm run map:nubarashen`. It stages all twelve districts in a temporary directory and replaces the map only after every compiler succeeds. Earlier district commands write historical comparisons to `work/kentron/expansion`. Run one extraction at a time. After an interrupted extraction, check that no generator is running before removing the empty `work/kentron/.extracting` lock directory. Check the inputs and all generated files together, including the legacy plot aliases, search shards, streets and ground pages. Use `node tools/terrain-memory.mjs` to verify the terrain window.
 
 Run `node --test tests/preparedMap.test.js` to check for missing survey targets and stale outputs. For a change to the data format, run `node tools/compare-map.mjs /path/to/original/checkout` before accepting it. This compares each finished building, the grids in their actual order (including shared records), paths and the late roof pass. Roof tests compare values recursively because the shipped map and the source surveys are parsed separately.
 
@@ -156,7 +158,7 @@ The local review and CSV files offer Yandex Maps links for orientation. All coor
 
 ### Offline city source and signed ground
 
-The game still opens the Kentron and Arabkir pilot. Prepare the larger data set locally with the existing 16 December Armenia extract at `work/kentron/armenia.osm.pbf` and the original Mapzen Skadi tile at `work/monument/N40E044.hgt.gz`. Both are checked by SHA-256. Do not replace either file with a fresh download.
+The game opens the requested area of the twelve-district survey. Reproduce the survey locally with the existing 16 December Armenia extract at `work/kentron/armenia.osm.pbf` and the original Mapzen Skadi tile at `work/monument/N40E044.hgt.gz`. Both are checked by SHA-256. Do not replace either file with a fresh download.
 
 ```sh
 uv run tools/kentron.py --city-source
@@ -170,7 +172,7 @@ The local source covers the twelve administrative outlines plus an approach marg
 
 The city grid uses signed decimetres at 12 m intervals relative to 1,018 m. It anchors to the playable outline, which includes approaches beyond the municipal borders. A 95 m edge offset gets about 1,330 m to return to the smoothed terrain. A 30 m offset gets about 420 m. Road probes guide a local correction on steep sections. These are game grades. A bridge, tunnel or unusual road still needs its own survey before play.
 
-The default builder leaves the grid out. The expanded test passes `readGround()` to `terrainPages` and uses `#city-terrain` under the `expanded` condition. For a selected square the height field travels inside its existing ground payload, with a two-cell overlap. The interior uses the old survey directly. Outer pages skip the old survey. At the join the wheel slope includes the derivative of the blend. Staging and rollback exchange both windows together. The all-city array belongs to the build tool only.
+The default builder passes the signed grid from `readGroundWindow()` to `terrainPages`. The `expanded` condition is used for the independent terrain checks. For a selected square the height field travels inside its existing ground payload, with a two-cell overlap. The interior uses the old survey directly. Outer pages skip the old survey. At the join the wheel slope includes the derivative of the blend. Staging and rollback exchange both windows together. The all-city array belongs to the build tool only.
 
 The coverage test compares one point per exterior to raw Skadi. The difference includes intentional levelling of the existing city, smoothing and the join. It measures ground, not storeys or façade accuracy. The test does not enable travel to those areas. Separate the story sets before activating east-side streets. Keep the building review and real-device checks ahead of any new district.
 

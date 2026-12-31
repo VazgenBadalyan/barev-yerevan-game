@@ -60,3 +60,11 @@ test('a missing road stops movement and can return to the last safe point',async
   t.manager.back()
   assert.deepEqual(t.changes,['restore30'])
 })
+test('a replacement trip cancelled at a road barrier restores the last safe position',()=>{
+  const t=trip()
+  t.manager.barrier({x:52,z:20},{x:30,z:12})
+  t.jump(75)
+  t.manager.back()
+  assert.deepEqual(t.changes,['restore30'])
+  assert.equal(t.manager.busy,false)
+})
