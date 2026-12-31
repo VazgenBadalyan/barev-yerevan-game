@@ -47,9 +47,14 @@ test('under the bridge the street stays free, as high as the sign on it says', (
   assert.ok(ground(middle(5419), 5419, 5) > 4)
   assert.equal(railFloor(middle(6120), 6120, 0), null, 'above the short tunnel the ground goes on')
 })
+test('Garegin Nzhdeh street goes on over the tunnel', () => {
+  assert.ok(rail(farEnd) < -4, 'low enough for a train')
+  for (let z = farEnd + 2.5; z < 6865; z += 1) for (const o of [-6, 0, 6]) assert.ok(railFloor(middle(z) + o, z) === null, 'no rails at ' + z)
+  for (let z = 6846; z < 6857; z += 1) for (const o of [-6, 0, 6]) assert.ok(!streets.contact(middle(z) + o, z, 1.2, ground(middle(z) + o, z)), 'free at ' + z)
+})
 test('nobody gets over the fences, and whoever does stands outside again', () => {
   for (const side of [-1, 1])
-    for (let z = mouth + 2; z < 6630; z += 0.5) {
+    for (let z = mouth + 2; z < farEnd - 1; z += 0.5) {
       if ((z > bridge.from - 1 && z < bridge.to + 1) || (z > cover.from - 1 && z < cover.to + 1)) continue
       let closed = false
       for (let d = 0.6; d > -0.6; d -= 0.1) closed ||= !!streets.contact(reach(z, side) + side * d, z, 0.39, 0)
@@ -63,7 +68,7 @@ test('nobody gets over the fences, and whoever does stands outside again', () =>
       assert.ok(out, 'on the tracks at ' + z)
       assert.equal(railFloor(out.x, out.z), null)
       const y = ground(out.x, out.z, 0)
-      assert.ok(inCentre(out.x) && streets.contains(out.x, out.z) && abs(y) < 0.3)
+      assert.ok(inCentre(out.x, out.z) && streets.contains(out.x, out.z) && abs(y) < 0.3)
       assert.ok(!streets.solid(out.x, out.z, y) && !streets.contact(out.x, out.z, 0.5, y), `put down in a wall at ${out.x}, ${out.z}`)
     }
   strayed({ ...wayOut(middle(5600) + 1, 5600), y: 0 }, () => assert.fail('outside is outside'))

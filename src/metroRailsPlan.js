@@ -1,5 +1,5 @@
 // The open part of the metro in the city: from the tunnel mouth beside Sevan street past
-// Sasuntsi David to the edge of the map. Numbers only, so tests and other files can ask
+// Sasuntsi David to where it dips under Garegin Nzhdeh street. Numbers only, so tests and other files can ask
 // where the tracks lie, how high the rails are and where nobody may plant a tree.
 // The line runs from north (z 5037) to south, so every shape here is a function of z.
 import { frame } from './sites.js'
@@ -15,11 +15,12 @@ const course = [
   [6480, -6672.4, 12.4], [6520, -6675.8, 9], [6560, -6678.7, 6], [6600, -6679.8, 5.3], [6660, -6673.4, 5.2], [6700, -6667.2, 5.2], [6750, -6659.8, 5.2], [6800, -6652, 5.2], [6860, -6646.9, 5.2], [6930, -6646.9, 5.2],
 ]
 // Height of the rail heads above the street. No photo shows them: out of the tunnel, over
-// Kristapor street, down under the sidings and up to the platform, never steeper than 1 in 24.
+// Kristapor street, down under the sidings, up to the platform and down again before Garegin
+// Nzhdeh street, never steeper than 1 in 24.
 const climb = [
-  [4960, -7.2], [5037, -6.3], [5152, -2.2], [5215, 0], [5385, 5], [5452, 5], [5670, 0.55], [5964, 0.55], [6088, -4.1], [6170, -4.1], [6304, 1.2], [6520, 1.2], [6600, 0.55], [6930, 0.55],
+  [4960, -7.2], [5037, -6.3], [5152, -2.2], [5215, 0], [5385, 5], [5452, 5], [5670, 0.55], [5964, 0.55], [6088, -4.1], [6170, -4.1], [6304, 1.2], [6520, 1.2], [6560, 0.9], [6702, -4.2], [6930, -4.4],
 ]
-export const from = 4960, to = 6930, mouth = 5037, farEnd = 6838
+export const from = 4960, to = 6930, mouth = 5037, farEnd = 6714
 export const gauge = 1.52, sill = 1.12
 
 // A soft curve through the points: a tangent for each of them from its two neighbours.
@@ -83,7 +84,7 @@ export const atStation = (z) => z > 6262 && z < 6500
 export const reach = (z, side) => track(z, side) + side * (wallAt + thick)
 
 // Where the ground is cut open. The walls stand on both edges of these.
-export const cuts = [{ from: mouth, to: 5226 }, { from: 5966, to: cover.from }, { from: cover.to, to: 6287 }]
+export const cuts = [{ from: mouth, to: 5226 }, { from: 5966, to: cover.from }, { from: cover.to, to: 6287 }, { from: 6578, to: farEnd }]
 export const inCut = (z) => cuts.some((q) => within(z, q))
 const spacing = 8
 const row = (q, side) => Array.from({ length: ceil((q.to - q.from) / spacing) + 1 }, (_, i) => track(q.from + i * spacing, side) + side * (wallAt + 0.12))
@@ -107,7 +108,7 @@ export const touches = (x, z, r) => cuts.some((q) => {
 
 // Is a place inside the fences, with pad metres to spare? Nothing is planted or parked here.
 export function onLine(x, z, pad = 0) {
-  if (z < mouth - 3 - pad || z > farEnd + 30 || x < -6720 || x > -6540) return false
+  if (z < mouth - 3 - pad || z > farEnd || x < -6720 || x > -6540) return false
   const m = middle(z), half = gap(z) / 2 + wallAt + thick + pad
   return abs(x - m) < half
 }
@@ -128,12 +129,12 @@ export function railFloor(x, z, y = 0) {
 }
 // The nearest place outside the fences for somebody who got in, on the side he is nearer to:
 // not on the street under the bridge, not in the house that stands close to the platform and
-// not beyond the edge of the map.
+// not in the tunnel.
 export function wayOut(x, z) {
   const side = x > middle(z) ? 1 : -1
   if (within(z, { from: bridge.from - 3, to: bridge.to + 3 })) z = z < (bridge.from + bridge.to) / 2 ? bridge.from - 4 : bridge.to + 4
   else if (side < 0 && z > 6408 && z < 6464) z = z < 6440 ? 6406 : 6466
-  z = max(mouth + 2, min(6626, z))
+  z = max(mouth + 2, min(farEnd - 4, z))
   return { x: reach(z, side) + side * 1.4, z, yaw: side > 0 ? Math.PI / 2 : -Math.PI / 2 }
 }
 // Has somebody got onto the tracks? Then "back" puts him down outside the fences at once.
@@ -163,8 +164,8 @@ export function barriers(long = 9) {
       z = next
     }
   }
-  // The two ends of the ramp at the street, and the parapet above the tunnel mouth.
-  for (const [z, top] of [[bridge.from - 0.2, 3.9], [bridge.to + 0.2, 3.9], [mouth - 0.2, 1.1]]) {
+  // The two ends of the ramp at the street, and the parapets above the tunnel mouths.
+  for (const [z, top] of [[bridge.from - 0.2, 3.9], [bridge.to + 0.2, 3.9], [mouth - 0.2, 1.1], [farEnd + 0.2, 1.1]]) {
     const w = track(z, -1) - wallAt - thick, e = track(z, 1) + wallAt + thick
     out.push({ x: (w + e) / 2, z, w: (e - w) / 2, d: 0.2, angle: 0, y: 0, top })
   }

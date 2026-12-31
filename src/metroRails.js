@@ -345,8 +345,9 @@ function portal(p, fine) {
   }
 }
 function underSidings(p, a, b, fine) {
-  for (const [z, way] of [[cover.from, -1], [cover.to, 1]]) {
-    if (z < a || z >= b) continue
+  // The last mouth lies before Garegin Nzhdeh street.
+  for (const [z, way] of [[cover.from, -1], [cover.to, 1], [farEnd, -1]]) {
+    if (z < a || (z >= b && z < farEnd) || b < z - 0.1) continue
     // way: where the open air is. The front of the slab with the sidings on it, and a railing.
     const w = track(z, -1) - wallAt - thick, e = track(z, 1) + wallAt + thick
     p.box((w + e) / 2, -0.2, z - way * 0.2, e - w, 0.66, 0.44, look.wall, { skip: '', top: look.cope })
@@ -368,24 +369,6 @@ function underSidings(p, a, b, fine) {
     p.quad(...(way > 0 ? q : q.reverse()), look.void)
   }
 }
-// Where the map ends the line goes under a road bridge, as it does a little farther south.
-function lastBridge(p, fine) {
-  const z = farEnd, w = track(z, -1) - 16, e = track(z, 1) + 16, m = (w + e) / 2
-  p.box(m, 5.9, z + 7, e - w, 0.9, 14, look.wall, { skip: 'f' })
-  p.box(m, 6.85, z + 0.2, e - w, 1, 0.24, look.cope)
-  for (const x of [track(z, -1) - 4.6, track(z, 1) + 4.6, middle(z)]) p.box(x, 2.7, z + 0.9, 0.9, 5.6, 0.9, look.wall)
-  for (const s of [-1, 1]) {
-    // Banks of earth carry the road down to the ground on both sides.
-    const x = s < 0 ? w : e, far = x + s * 46, q = [[x, 6.3, z], [far, 0, z + 2], [far, 0, z + 12], [x, 6.3, z + 14]]
-    p.quad(...(s > 0 ? [q[0], q[3], q[2], q[1]] : q), look.grass)
-    const f = [[x, 6.3, z], [x + s * 2, -0.1, z - 7], [far, 0, z + 2]]
-    p.tri(...(s > 0 ? [f[1], f[2], f[0]] : f), look.grass)
-    p.tri(...(s > 0 ? [[x, 6.3, z], [track(z, s) + s * 6, -0.1, z], [x + s * 2, -0.1, z - 7]] : [[x + s * 2, -0.1, z - 7], [track(z, s) + s * 6, -0.1, z], [x, 6.3, z]]), look.grass)
-  }
-  p.quad([w, -0.2, z + 13], [e, -0.2, z + 13], [e, 5.5, z + 13], [w, 5.5, z + 13], look.void)
-  if (fine) for (let x = w + 1; x < e; x += 2) p.box(x, 7.7, z + 0.2, 0.05, 0.8, 0.05, look.grey)
-}
-
 // fine: 2 on a computer, 1 on a phone, 0 from far.
 function stretch(p, a, b, fine) {
   for (const [u, v] of without(a, b, [cover])) {
@@ -418,7 +401,6 @@ function stretch(p, a, b, fine) {
   if (a <= mouth) portal(p, fine)
   if (bridge.from >= a && bridge.from < b) overStreet(p, fine)
   underSidings(p, a, b, fine)
-  if (b >= farEnd - 0.1) lastBridge(p, fine)
 }
 
 export function metroRails() {
