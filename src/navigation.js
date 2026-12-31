@@ -141,7 +141,7 @@ import shopWalks from './shopWalks.json' with { type: 'json' }
 import { key as addressKey } from './address.js'
 import { addressMatch, mapFile, searchAddresses } from './mapData.js'
 import { overview, districtHit, districtStops, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
-import { alsoOffer, dropdown, searchNames } from './mapSearch.js'
+import { alsoOffer, dropdown, houseNumber, searchNames } from './mapSearch.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
 import { hill, onSteps, siteName, localShops } from './sites.js'
 import { tashirStop, avenueNames, placeName, avenuePoint, avenueCoords } from './northPlan.js'
@@ -990,8 +990,9 @@ export function navigation() {
         const walk = pos.entrance ? (pos.viaView ? [pos.walk[0], pos.entrance] : [pos.entrance]) : pos.walk
         const lookout = pos.entrance ? pos.walk[0] : pos.lookout
         const anchor = pos.curb || (pos.id ? walk[0] : pos)
+        // The fountain walk and the dogs give a plain point: the road there belongs to it.
         const drop =
-          pos.drop ||
+          (pos.drop && (pos.drop.edge ? pos.drop : { ...streets.nearest(pos.drop.x, pos.drop.z), ...pos.drop })) ||
           streets.nearest(
             anchor.x,
             anchor.z,
@@ -1085,6 +1086,7 @@ export function navigation() {
           )
       }
       paint()
+      farther()
     }
     const tabLists = {
       landmarks: pins,
@@ -1194,7 +1196,10 @@ export function navigation() {
           b.append(sign)
         }
         b.setAttribute('aria-pressed', picked && pin.name === name)
-        b.onclick = () => choose(pin, pin.name, true)
+        b.onclick = () => {
+          input.value = ''
+          choose(pin, pin.name, true)
+        }
         panel.querySelector('.stops').append(b)
       }
       paint()
@@ -1313,7 +1318,8 @@ export function navigation() {
       if (!isCurrent(version) || input.value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan') !== v) return
       pendingAddress(false)
       if (message === looking) message = ''
-      const entry = addressMatch(matches, addressKey(v), street && v)
+      const house = houseNumber(v)
+      const entry = addressMatch(matches, addressKey(v), street && v) || (house.number && [...matches].find(([k]) => house.of(k) === house.number)?.[1])
       if (entry) {
         const pin = homes.get(entry.id)
         if (pin) destinationsTab(sectionFor(pin))
@@ -1330,8 +1336,16 @@ export function navigation() {
       if (e) return showStreet(e)
       if (!message) tell('Nothing found. Try another spelling.')
     }
-    get('street').onchange = search
-    input.onfocus = () => input.select()
+    // Whoever touches something else has given up typing: what they touched counts, and
+    // a search now would move the map or renew the list under their finger.
+    let elsewhere = false
+    page.addEventListener('pointerdown', (e) => (elsewhere = !e.target.closest('.find')), true)
+    input.addEventListener('input', () => (elsewhere = false))
+    get('street').onchange = () => elsewhere || search()
+    input.onfocus = () => {
+      elsewhere = false
+      input.select()
+    }
     // An iPhone pushes the page up for its keyboard and does not always bring it back.
     input.onblur = () => globalThis.scrollTo?.(0, 0)
     get('street').onkeydown = (e) => {
@@ -1376,7 +1390,9 @@ export function navigation() {
       if (down.pinch) {
         if (fingers.size !== 2) return
         at = pinch()
-        scale = limited(down.scale * (at.apart / Math.max(1, down.pinch.apart)))
+        const wanted = down.scale * (at.apart / Math.max(1, down.pinch.apart))
+        farther(wanted)
+        scale = limited(wanted)
       }
       const pos = toWorld(at)
       x += down.point.x - pos.x
@@ -1386,6 +1402,7 @@ export function navigation() {
     canvas.onpointerup = (e) => {
       fingers.delete(e.pointerId)
       if (down && !down.pinch && Math.hypot(e.clientX - down.x, e.clientY - down.z) < 5) {
+        input.value = ''
         const pos = toWorld(e),
           pin = choices
             .filter((a) => distance(a, pos) * scale < 29)
@@ -1401,29 +1418,38 @@ export function navigation() {
           choose(pin || pos, pin?.name)
         else tell('Outside the playable streets. Choose a road inside the highlighted area.')
       }
-      if (down?.pinch) farther()
       down = null
     }
     canvas.onpointercancel = (e) => {
       fingers.delete(e.pointerId)
       down = null
     }
-    const limited = (scale) => Math.max(0.02, Math.min(16, scale))
+    // Without the districts every road of the city would be drawn at each move of a finger.
+    const limited = (scale) => Math.max(atlas ? 0.02 : far(), Math.min(16, scale))
     // From far away the map shows the districts.
-    async function farther() {
-      if (scale >= far() || atlas) return
+    let fetching = false
+    async function farther(wanted = scale) {
+      if (wanted >= far() || atlas || fetching) return
       const version = selection
+      fetching = true
       try {
-        atlas = await overview()
-        if (input.isConnected) paint()
+        const map = await overview()
+        fetching = false
+        atlas = map
+        if (!input.isConnected) return
+        // Still the same wish: go there.
+        if (isCurrent(version) && !fingers.size) scale = limited(wanted)
+        paint()
       } catch {
+        fetching = false
         if (isCurrent(version)) tell('District map unavailable. Try again when connected.')
       }
     }
     function zoom(f) {
       changed()
-      scale = limited(scale * f)
-      farther()
+      const wanted = scale * f
+      scale = limited(wanted)
+      farther(wanted)
       paint()
     }
     canvas.onwheel = (e) => {
@@ -1466,7 +1492,7 @@ export function navigation() {
       changed()
       picked = false
       input.value = ''
-      show(listed)
+      show(listed === 'browse' ? listed : choices === districtStops ? 'districts' : choices === tabLists.wishes ? 'highlights' : 'places')
       for (const b of panel.querySelectorAll('.stops button')) b.setAttribute('aria-pressed', false)
       paint()
     }

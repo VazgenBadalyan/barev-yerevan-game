@@ -7,6 +7,12 @@ export const alsoOffer = new Set() // places past the edge of the map
 const most = 24
 
 const plain = (text) => text.toLowerCase().replace(/[’'"“”«»]/g, '').trim()
+// The street is "Կոմիտասի", and people type "Կոմիտաս 15": the number of a house whose
+// street begins as typed and goes on with an ending at most.
+export function houseNumber(typed) {
+  const [, street, number] = /^([^\d]*[ա-և][^\d]*)(\d.*)$/.exec(key(typed)) || []
+  return { number, of: (k) => (street?.length > 1 && k.startsWith(street) ? k.slice(street.length).replace(/^[ա-և]{1,2}(?=\d)/, '') : '') }
+}
 // Best first: names that begin like this, then names with a word that does, then the rest.
 // A place with several names comes once, with the name that fits.
 export function searchNames(typed, { places, streets, houses = new Map(), shops = new Map(), translate = say }) {
@@ -41,9 +47,8 @@ export function searchNames(typed, { places, streets, houses = new Map(), shops 
     }
   if (short.length > 1) {
     const armenian = /[ա-և]/.test(raw)
-    // The street is "Կոմիտասի", and people type "Կոմիտաս 15".
-    const [, street, number] = (armenian && /^(\D{2,})(\d.*)$/.exec(short)) || []
-    const fits = (k) => k.startsWith(short) || (street && k.startsWith(street) && k.slice(street.length).replace(/^[ա-և]{1,2}(?=\d)/, '').startsWith(number))
+    const house = houseNumber(raw)
+    const fits = (k) => k.startsWith(short) || (house.number && house.of(k).startsWith(house.number))
     let n = 0
     for (const [k, entry] of houses) {
       if (!fits(k) || found.has(entry)) continue

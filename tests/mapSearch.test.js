@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { dropdown, searchNames } from '../src/mapSearch.js'
+import { dropdown, houseNumber, searchNames } from '../src/mapSearch.js'
 import { key } from '../src/address.js'
 
 const opera = { id: 1 }, cascade = { id: 2 }, cafe = { id: 3 }
@@ -30,6 +30,10 @@ test('An Armenian street with a house number is found without its ending', () =>
   const some = { places: [], streets: new Map(), houses }
   assert.deepEqual(searchNames('Կոմիտաս 15', some), ['Կոմիտասի 15', 'Կոմիտասի 15/2'])
   assert.deepEqual(searchNames('Կոմիտասի 15', some), ['Կոմիտասի 15', 'Կոմիտասի 15/2'])
+  // Enter goes to that very house, not to the first that begins like it.
+  const wanted = houseNumber('Կոմիտաս 15')
+  assert.deepEqual([...houses.keys()].filter((k) => wanted.of(k) === wanted.number), ['կոմիտասի15'])
+  for (const other of ['Komitas 15', 'Կոմիտաս', '15']) assert.equal(houseNumber(other).number, undefined, other)
 })
 test('It works in Armenian and Russian too, and a place comes once', () => {
   assert.deepEqual(searchNames('աբով', offers), ['Աբովյան փողոց', 'Աբովյան 1', 'Աբովյան 2', 'Աբովյան 10'])

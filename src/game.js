@@ -1091,9 +1091,15 @@ export function game(world, home) {
     corner.className = 'aragatsCorner'
     corner.append(b)
     // On a phone the card stands above the list of places, so that the map stays free.
-    const list = matchMedia('(min-width: 700px)').matches ? null : panel.querySelector('.mapLists')
-    if (list) list.prepend(corner)
-    else panel.querySelector('#atlas').before(corner)
+    // It moves over when the phone is turned.
+    const roomy = matchMedia('(min-width: 700px) and (min-height: 521px)'), lists = panel.querySelector('.mapLists'), map = panel.querySelector('#atlas')
+    const settle = () => {
+      if (!map.isConnected) return roomy.removeEventListener('change', settle)
+      if (roomy.matches) map.before(corner)
+      else lists.prepend(corner)
+    }
+    roomy.addEventListener('change', settle)
+    settle()
     // Typing its name and Enter works as well, or picking it from the list. Leaving
     // the field for another button is not a call.
     const street = panel.querySelector('#street')
@@ -1474,11 +1480,13 @@ export function game(world, home) {
   function kerbside({ x, z }) {
     const road = streets.nearest(x, z)
     if (!road) return
-    const { nx, nz, street } = road.edge
+    const { nx, nz, street } = road.edge, level = ground(road.x, road.z)
     // Further out where lanes run side by side.
     for (const out of [1.7, 1.1, 2.6, 3.6, 5, 7, 10, 14, 19])
       for (const side of [1, -1]) {
         const far = side * (street.w / 2 + out), q = { x: road.x - nz * far, z: road.z + nx * far }
+        // Beside a bridge is the bottom of the gorge.
+        if (Math.abs(ground(q.x, q.z) - level) > 1.5) continue
         if (!onMap(q.x, q.z, 0.36) || blocked(q.x, q.z, 0.36, ground(q.x, q.z))) continue
         const other = streets.nearest(q.x, q.z)
         if (other.d >= other.edge.street.w / 2 + 0.4) return q
