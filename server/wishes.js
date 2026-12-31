@@ -43,8 +43,10 @@ export const limits = {
   photoReports: 1,
   // Messages for the big screen from one internet connection in a day. Many phones share one.
   screenPerDay: 200,
-  // How many of them can be own words, because somebody has to read each one.
-  screenWordsPerDay: 40,
+  // How many of them can be own words, because somebody has to read each one: from one
+  // connection, and from one browser.
+  screenWordsPerDay: 120,
+  screenWordsEach: 20,
   // The newest messages on it, and how many of them one browser and one connection can have.
   screen: 24,
   screenEach: 4,
@@ -405,7 +407,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
   }
   // A message for the big screen on Republic Square. It is kept like a comment on the
   // screen, so the same yes, no and mute work for it: `words` is the message, and `name`
-  // says its language and its sky. The first ones, of 31 December 2026, were a name in
+  // says its language, its sky and whether somebody has to read it. The first ones, of 31 December 2026, were a name in
   // `words`, and `name` said which of the ten lines goes before it and in which language.
   const onIt = (q) => {
     const [kind, lang, sky] = q.name.split(' ')
@@ -413,7 +415,14 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     const text = kind === 'text' ? q.words : begin(kind, lang, q.words),
       start = startOf(text)
     // A game that was opened before then knows only a line and a name.
-    return { id: q.id, text, lang, sky: start?.sky ?? sky, ...(start?.rest ? { wish: start.key, lang: start.lang, name: start.rest } : {}) }
+    return { id: q.id, text, lang, sky: start?.sky ?? sky, ...(start?.rest ? { wish: start.key, lang: start.lang, name: start.end ? start.rest.replace(/\?$/, '') : start.rest } : {}) }
+  }
+  // Counted the same for everybody, whatever became of them, so a muted writer notices nothing.
+  async function tooManyWords(who, ip, me) {
+    const own = "wish = ? AND comments.name LIKE 'text % own'"
+    if ((await count(`comments WHERE who = ? AND ${own}`, who, onScreen)) >= limits.screenWordsPerDay) return true
+    const { browser } = await mutes.writer(connection(ip), me)
+    return !!browser && (await count(`comments JOIN writers ON writers.id = comments.id WHERE ${own} AND browser = ? AND comments.made > ?`, onScreen, browser, now() - day)) >= limits.screenWordsEach
   }
   async function putUp(request, who, ip) {
     const sent = Object(await body(request, 2000)),
@@ -424,20 +433,21 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     await forget()
     if ((await count('comments WHERE who = ? AND wish = ?', who, onScreen)) >= limits.screenPerDay) return sorry(429, 'That’s enough for one day. Come back tomorrow.')
     const up = atOnce(text)
-    if (!up && (await count("comments WHERE who = ? AND wish = ? AND state <> 'shown'", who, onScreen)) >= limits.screenWordsPerDay) return sorry(429, 'That’s enough for one day. Come back tomorrow.')
+    if (!up && (await tooManyWords(who, ip, sent.me))) return sorry(429, 'That’s enough for one day. Come back tomorrow.')
     if (await crowded()) return sorry(503, tooMany)
     const id = 'c_' + code(10),
       lock = code(24),
       lang = startOf(text)?.lang ?? languageOf(text, sent.lang),
-      sky = startOf(text)?.sky ?? (skies.includes(sent.sky) ? sent.sky : skies[0])
+      sky = startOf(text)?.sky ?? (skies.includes(sent.sky) ? sent.sky : skies[0]),
+      kind = ['text', lang, sky, up ? 'known' : 'own'].join(' ')
     let { state, decided } = await receive(id, ip, sent.me)
     if (state === 'waiting' && up) [state, decided] = ['shown', now()]
     await db.run(
       'INSERT INTO comments (id, wish, words, name, state, made, decided, lock, who) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      ...[id, onScreen, text, ['text', lang, sky].join(' '), state, now(), decided, await digest(lock), who],
+      ...[id, onScreen, text, kind, state, now(), decided, await digest(lock), who],
     )
     // A muted writer gets the same answer as everybody.
-    return json({ lock, up, ...onIt({ id, words: text, name: ['text', lang, sky].join(' ') }) }, 201)
+    return json({ lock, up, ...onIt({ id, words: text, name: kind }) }, 201)
   }
   async function screen() {
     const rows = await db.all(
@@ -461,10 +471,10 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     return json(list, 200, { 'cache-control': 'public, max-age=10' })
   }
   async function oneOnIt(id) {
-    const [q] = await db.all('SELECT id, words, name, state FROM comments WHERE id = ? AND wish = ?', id, onScreen)
-    // The link of a muted writer opens like every other. Only the square leaves it out.
+    const [q] = await db.all('SELECT id, words, name, state, made, decided FROM comments WHERE id = ? AND wish = ?', id, onScreen)
+    // The link of a muted writer opens like every other, unless it got a No of its own later. Only the square leaves it out.
     const one = q && onIt(q)
-    return one && (q.state === 'shown' || (q.state === 'refused' && atOnce(one.text) && (await mutes.caught(id)))) ? one : null
+    return one && (q.state === 'shown' || (q.state === 'refused' && q.decided - q.made < 2000 && atOnce(one.text) && (await mutes.caught(id)))) ? one : null
   }
   async function screenMessage(id) {
     const one = await oneOnIt(id)

@@ -181,10 +181,13 @@
 }
 /* A whole message runs over several lines, and stays clear of the button in the corner. */
 #screenSheet .done b.long {
+  margin: 4px 0 12px;
   padding: 0 34px;
+  font-size: clamp(21px, 5.4vw, 32px);
+}
+#screenSheet .done b.plain {
   color: #f6dda0;
   background: none;
-  font-size: clamp(21px, 5.4vw, 32px);
 }
 #screenSheet .done p {
   max-width: 34em;
@@ -243,10 +246,6 @@
   #screenSheet .wishes > div {
     width: max(100%, 610px);
   }
-  /* The keyboard leaves room for the message and the button, and for the screen above. */
-  #screenSheet.typing :is(.or, .wishes, .foot) {
-    display: none;
-  }
 }
 @media (max-height: 480px) {
   #screenSheet {
@@ -270,6 +269,17 @@
   }
   #screenSheet form {
     margin-right: 44px;
+  }
+}
+/* The keyboard leaves room for the message and the button, and for the screen above. */
+@media (pointer: coarse) and (max-width: 670px), (pointer: coarse) and (max-height: 480px) {
+  #screenSheet.typing :is(.or, .wishes, .foot) {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-height: 480px) {
+  #screenSheet.typing textarea {
+    max-height: 80px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

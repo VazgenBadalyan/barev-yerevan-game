@@ -65,6 +65,8 @@ test('The name is big and what stands before it small, any other message is all 
   assert.equal(wordsOf({ text: 'Hello', sky: 'pink' }).sky, 'night')
   assert.equal(startOf('you’re late AGAIN, Aram').key, 'late')
   assert.equal(startOf("You're late again, Aram").key, 'late')
+  assert.deepEqual(['Բարև, Անի', 'ԲԱՐԵՎ, Անի', 'Բարև՛, Անի'].map((text) => startOf(text).rest), ['Անի', 'Անի', 'Անի'])
+  assert.deepEqual([startOf('Barev Ani'), startOf('Barev Ani', true).rest, startOf('Barevner', true)], [null, 'Ani', null])
   for (const lang of [...languages, 'de']) assert.ok(invite(lang).top && invite(lang).big)
 })
 
@@ -112,8 +114,8 @@ test('A ready line and a known first name go up at once, own words wait for a ye
 })
 
 test('Only words that nobody can hurt with go up without a yes', () => {
-  for (const good of ['Happy New Year', 'С Новым годом!', 'Happy New Year, Ani', 'I love you, mama ❤️', 'Ani', 'Barev, Ani, Aram and Nare!', 'Happy New Year Ani', 'С Новым годом Анна!', 'Բարև՛, Անի և Արամ', 'I miss you so much, Mary Ann']) assert.ok(atOnce(good), good)
-  for (const wait of ['Happy New Year, Jesus Loves You', 'I love you so much', 'Barev, Anna Dura', 'Ani 🇹🇷', 'Happy New Year, 🖕', 'Ani www.site.am', 'and', 'Barev, and', 'Barev, Nikol', 'You’re late again, 123', '❤️']) assert.ok(!atOnce(wait), wait)
+  for (const good of ['Happy New Year', 'С Новым годом!', 'Happy New Year, Ani', 'I love you, mama ❤️', 'Ani', 'Barev, Ani, Aram and Nare!', 'Happy New Year Ani', 'С Новым годом Анна!', 'Բարև, Անի ջան', 'ԲԱՐԵՎ, ՍԵՎԱԿ', 'Спасибо тебе за все, мама', 'Ереван ждет тебя, Алена', 'mama jan', 'Ani, mama and Aram', 'Բարև՛, Անի և Արամ', 'I miss you so much, Mary Ann']) assert.ok(atOnce(good), good)
+  for (const wait of ['Happy New Year, Jesus Loves You', 'I love you so much', 'Barev, Anna Dura', 'Ani 🇹🇷', 'Happy New Year, 🖕', 'Ani www.site.am', 'and', 'Barev, and', 'Barev, Nikol', 'С Новым годом, Вова баба', 'Вова, баба', 'Арам дочка', 'Barev, Rob Mom and Dad', 'Barev, Ani Everyone', 'Ani Aram Nare', 'Barev, аni', 'You’re late again, 123', '❤️']) assert.ok(!atOnce(wait), wait)
   assert.ok(known('Анна-Мария') && known('Mary Ann') && !known('Анна Дура') && !known(''))
   assert.equal(named('Barev, NARINE and mary ann!'), 'Barev, Narine and Mary Ann!')
   assert.equal(named('ani'), 'Ani')
@@ -132,13 +134,16 @@ test('The server takes only real words, and puts its own sky behind a ready line
 })
 
 test('Names that were put up before whole messages stay, and an older game still understands', async () => {
-  const { ask, db, texts } = await city()
+  const { ask, db, texts, clock } = await city()
   assert.deepEqual(await texts(), [])
   await db.run("INSERT INTO comments (id, wish, words, name, state, made, decided, lock, who) VALUES ('c_0000000001', 'screen', 'Hayko', 'newyear en', 'shown', 1, 1, 'x', 'y')")
   assert.deepEqual(await texts(), ['Happy New Year, Hayko'])
   const { body } = await ask('POST', 'screen', { body: { name: 'Kate', wish: 'marry', lang: 'en' } })
   assert.deepEqual([body.up, body.name, body.text], [true, 'Kate', 'Will you marry me, Kate'])
-  assert.deepEqual((await ask('GET', 'screen')).body.map((q) => [q.wish, q.lang, q.name]), [['marry', 'en', 'Kate'], ['newyear', 'en', 'Hayko']])
+  // An older game puts the question mark there itself.
+  clock.now += 1000
+  assert.equal((await ask('POST', 'screen', { body: { text: 'Will you marry me, Ani?' } })).body.name, 'Ani')
+  assert.deepEqual((await ask('GET', 'screen')).body.map((q) => [q.wish, q.lang, q.name]), [['marry', 'en', 'Ani'], ['marry', 'en', 'Kate'], ['newyear', 'en', 'Hayko']])
   for (const bad of [{ name: 'Ani', wish: 'constructor', lang: 'en' }, { name: 'Ani', wish: 'newyear', lang: 'xx' }, { name: '', wish: 'newyear', lang: 'en' }]) assert.equal((await ask('POST', 'screen', { body: bad })).status, 400)
 })
 
@@ -169,12 +174,31 @@ test('A family on one WiFi has room for all its names, one connection not for th
   assert.equal((await ask('POST', body.id + '/comments', { body: { words: 'Hi' } })).status, 201)
 })
 
-test('One connection can ask for so many own words a day, ready lines go on', async () => {
-  const { put } = await city()
-  for (let i = 0; i < limits.screenWordsPerDay; i++) assert.equal((await put('Own words number ' + i)).status, 201)
-  assert.equal((await put('One too many')).status, 429)
-  assert.equal((await put('Barev, Ani')).status, 201)
+test('One browser and one connection can ask for so many own words a day, ready lines go on', async () => {
+  const { put, admin } = await city(),
+    me = 'a'.repeat(24)
+  const first = await put('Own words', { me })
+  await admin('POST', first.body.id, { state: 'shown' })
+  for (let i = 1; i < limits.screenWordsEach; i++) assert.equal((await put('Own words number ' + i, { me })).status, 201)
+  assert.equal((await put('One too many', { me })).status, 429)
+  assert.equal((await put('Barev, Ani', { me })).status, 201)
+  // A mobile network is one connection for many phones.
+  for (let i = limits.screenWordsEach; i < limits.screenWordsPerDay; i++) assert.equal((await put('Own words number ' + i, { me: String(100000 + i).repeat(4) })).status, 201)
+  assert.equal((await put('One too many', { me: 'b'.repeat(24) })).status, 429)
   assert.equal((await put('Own words from a neighbour', {}, '10.0.0.2')).status, 201)
+})
+
+test('A muted writer meets the same limit, and a message with its own No stays away', async () => {
+  const { ask, put, admin, clock } = await city(),
+    me = 'a'.repeat(24)
+  const no = await put('Barev, Ani', { me })
+  clock.now += 60000
+  await admin('POST', no.body.id, { state: 'refused' })
+  const bad = await put('Something rude', { me })
+  await admin('POST', bad.body.id, { mute: true })
+  assert.equal((await ask('GET', 'screen/' + no.body.id)).status, 404)
+  for (let i = 0; i < limits.screenWordsPerDay; i++) await put('Barev, Aram', { me })
+  assert.equal((await put('More own words', { me })).status, 201)
 })
 
 test('A muted writer cannot put up even a known name, and is not told', async () => {
@@ -227,7 +251,7 @@ test('A shared message opens a page with its words, and nothing else on the addr
   assert.equal(shown.status, 200)
   assert.match(html, /<meta property="og:title" content="Անահիտ, քո անունը/)
   assert.match(html, new RegExp('start=screen&amp;id=' + id))
-  assert.match(html, /<p>Երևանը քեզ սպասում է,<\/p><h1[^>]*><span>Անահիտ<\/span><\/h1>/)
+  assert.match(html, /<p style="font-size:4\.7cqw">Երևանը քեզ սպասում է,<\/p><h1[^>]*><span>Անահիտ<\/span><\/h1>/)
   assert.equal(await (await page(id, 'HEAD')).text(), '')
   // One that waits for its yes says nothing at all. After it the page has every word.
   const own = await send('Grandma <b>Rosa</b>, we are coming home in the summer', { lang: 'en', sky: 'dawn' })
@@ -240,6 +264,10 @@ test('A shared message opens a page with its words, and nothing else on the addr
   assert.match(words, /screen\/dawn\.jpg/)
   assert.doesNotMatch(words, /<b>|undefined|null/)
   assert.ok(words.match(/<h1.*<\/h1>/)[0].split('<span>').length > 2)
+  // An emoji keeps its colours, and a long first line gets smaller letters instead of a second line.
+  const glad = await (await page((await send('Թող բոլոր երազանքներդ իրականանան, Անի ❤️')).id)).text()
+  assert.match(glad, /Անի <i>❤️<\/i><\/span>/)
+  assert.ok(Number(glad.match(/<p style="font-size:([\d.]+)cqw/)[1]) < 4.7)
 })
 
 test('The page of a message has its four skies and one picture for the chats, all light', async () => {

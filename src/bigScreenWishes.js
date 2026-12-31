@@ -20,7 +20,8 @@ export const skies = ['night', 'rose', 'gold', 'dawn']
 export const textSize = 80
 
 const long = (text) => Array.from(text).length
-const plain = (text) => text.replace(/[’‘`´]/g, "'").toLowerCase()
+// Two ways to write the same: capitals, е for ё, եվ for և, and Armenian marks left out.
+export const plain = (text) => text.replace(/[’‘`´]/g, "'").replace(/[՛՞՜]/g, '').toLowerCase().replace(/ё/g, 'е').replace(/եւ|եվ/g, 'և')
 const starts = wishes
   .flatMap(({ key, sky, end, ...q }) => languages.map((lang) => ({ key, sky, lang, end: end?.[lang] || '', bare: q[lang].slice(0, -1) })))
   .sort((a, b) => b.bare.length - a.bare.length)
@@ -37,8 +38,11 @@ export function readText(value) {
 // without a comma, so "I love you so much" begins with "I love you" too.
 export function startOf(text, loose = false) {
   for (const q of starts) {
-    if (plain(text.slice(0, q.bare.length)) !== plain(q.bare)) continue
-    const rest = text.slice(q.bare.length)
+    // With or without its marks the line can be a little longer or shorter here.
+    let n = q.bare.length + 4
+    while (n > q.bare.length - 4 && plain(text.slice(0, n)) !== plain(q.bare)) n--
+    if (n === q.bare.length - 4) continue
+    const rest = text.slice(n)
     if (/^[\s,?!.…]*$/u.test(rest)) return { ...q, rest: '' }
     if (/^\s*,/.test(rest) || (loose && /^\s/.test(rest))) return { ...q, rest: rest.replace(/^\s*,?\s*/, '') }
   }

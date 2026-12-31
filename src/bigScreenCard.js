@@ -1,7 +1,7 @@
 // The sheet below the big screen: one field for the whole message, ten lines to start with
 // and one button. What you type is on the screen itself at once, for you alone, until you
 // put it up.
-import { begin, languageOf, readText, skies, startOf, textSize, wishes } from './bigScreenWishes.js'
+import { begin, languageOf, plain, readText, skies, startOf, textSize, wishes } from './bigScreenWishes.js'
 import { shareButtons, shareMenu } from './shareButtons.js'
 import { tally } from './counting.js'
 import './bigScreenCard.css'
@@ -11,6 +11,8 @@ const say = (line) => line
 const names = { hy: 'Հայ', ru: 'Рус', en: 'Eng' }
 const cross = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
 const touch = () => matchMedia('(pointer: coarse)').matches
+const oneWord = (text) => /^[\p{L}\p{M}'’-]+$/u.test(text)
+const tooLong = (text) => Array.from(text).length > textSize
 
 // draft(q) shows it to the one who writes, put(q) → { id, text, up }, link(id) → address.
 // guest: the message somebody came for by a link. Then it is shown first, with two ways on.
@@ -49,7 +51,7 @@ export function screenCard({ game = 'en', guest = null, draft, put, link, closed
   }
   function fill(text) {
     const field = find('textarea')
-    q.text = field.value = Array.from(text).slice(0, textSize).join('')
+    q.text = field.value = text
     note(say('Everyone on the square can see it.'))
     choose()
     grow()
@@ -61,16 +63,25 @@ export function screenCard({ game = 'en', guest = null, draft, put, link, closed
   }
   // One of the ten lines goes in front of what is there: "Ani" becomes "I love you, Ani",
   // and so does "Happy New Year, Ani". More than one word makes room for it, and comes
-  // back when the line is pressed again.
+  // back when the line is pressed again. Nothing that somebody wrote is ever cut off.
   function start(key) {
-    const now = startOf(q.text)
-    if (now?.key === key) return fill(own || now.rest), (own = '')
-    const short = /^[\p{L}\p{M}'’-]*$/u.test(q.text.trim())
-    const rest = now ? now.rest : short ? q.text.trim() : ''
-    if (!now && !short) own = q.text
-    const lang = now?.lang || chosen || languageOf(rest, game),
-      text = begin(key, lang, rest)
-    fill(Array.from(text).length > textSize ? begin(key, lang) : text)
+    const now = startOf(q.text),
+      typed = q.text.trim()
+    if (now?.key === key) {
+      const back = own || now.rest
+      own = ''
+      return fill(back)
+    }
+    // Without its comma too: "Happy New Year Ani".
+    const near = now || startOf(typed, true)
+    let rest = now ? now.rest : near && oneWord(near.rest) ? near.rest : oneWord(typed) ? typed : ''
+    const lang = near?.lang || chosen || languageOf(rest, game)
+    // Somebody began to type this very line.
+    if (!now && plain(begin(key, lang)).startsWith(plain(rest))) rest = ''
+    const text = begin(key, lang, rest)
+    if (tooLong(text)) return note(say('That would be too long. Make it a little shorter first.'), true)
+    if (!now && typed !== rest) own = q.text
+    fill(text)
   }
   function note(line, trouble = false) {
     const p = find('.foot p')
@@ -101,7 +112,8 @@ export function screenCard({ game = 'en', guest = null, draft, put, link, closed
       // Some Android keyboards send only the new line and not the key.
       if (e.inputType === 'insertLineBreak' && touch()) field.blur()
       q.text = field.value
-      own = ''
+      if (!startOf(q.text)) own = ''
+      if (find('.foot .trouble')) note(say('Everyone on the square can see it.'))
       choose()
       grow()
       draft(q)
@@ -122,9 +134,11 @@ export function screenCard({ game = 'en', guest = null, draft, put, link, closed
     for (const b of sheet.querySelectorAll('.wishes button')) b.onclick = () => start(b.dataset.wish)
     for (const b of sheet.querySelectorAll('.langs button'))
       b.onclick = () => {
+        const now = startOf(q.text),
+          text = now && begin(now.key, b.dataset.lang, now.rest)
+        if (now && tooLong(text)) return note(say('That would be too long. Make it a little shorter first.'), true)
         chosen = b.dataset.lang
-        const now = startOf(q.text)
-        if (now) return fill(begin(now.key, chosen, now.rest))
+        if (now) return fill(text)
         choose()
         draft(q, true)
       }
@@ -155,6 +169,13 @@ export function screenCard({ game = 'en', guest = null, draft, put, link, closed
       busy = false
     }
   }
+  // Polished gold for a few words. Several lines and emojis stay readable in a plain one.
+  function show(text) {
+    const b = find('b')
+    b.textContent = text
+    b.classList.toggle('long', text.length > 18)
+    b.classList.toggle('plain', text.length > 18 || /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text))
+  }
   function done(sent) {
     sheet.className = ''
     sheet.dataset.waits = sent.up ? '' : sent.id
@@ -162,8 +183,7 @@ export function screenCard({ game = 'en', guest = null, draft, put, link, closed
       <div class="more"><button type="button" class="gold" data-share></button><button type="button" data-link></button><button type="button" data-again></button></div><p role="status"></p></div>`
     sheet.setAttribute('aria-label', say('On the big screen now'))
     find('small').textContent = sent.up ? say('On the big screen now') : say('Almost there')
-    find('b').textContent = sent.text
-    find('b').classList.toggle('long', sent.text.length > 18)
+    show(sent.text)
     find('.done p').textContent = sent.up ? say('Send the link. It opens right here, with your words on the screen.') : say('Only you see it for now. We read it first, then it goes up for everyone.')
     find('[data-share]').textContent = say('Share')
     find('[data-link]').textContent = say('Copy link')
@@ -184,8 +204,7 @@ export function screenCard({ game = 'en', guest = null, draft, put, link, closed
     sheet.innerHTML = `<button class="shut" type="button" aria-label="${say('Close')}">${cross}</button><div class="done"><small></small><b translate="no" data-own></b>
       <div class="more"><button type="button" class="gold" data-again></button><button type="button" data-walk></button></div></div>`
     find('small').textContent = say('For you, on the big screen')
-    find('b').textContent = guest.text
-    find('b').classList.toggle('long', guest.text.length > 18)
+    show(guest.text)
     find('[data-again]').textContent = say('Write one too')
     find('[data-walk]').textContent = say('Walk around Yerevan')
     find('[data-again]').onclick = write
