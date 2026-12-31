@@ -31,6 +31,7 @@ import { arrivals } from './whenNear.js'
 import { phoneLog } from './phoneLog.js'
 import { watchPicture } from './lostPicture.js'
 import './mapSearch.css'
+import './travelMap.css'
 import './phone.css'
 import './tablet.css'
 // The page gets to draw, and files that have arrived meanwhile get unpacked.

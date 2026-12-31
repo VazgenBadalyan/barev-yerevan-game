@@ -1002,13 +1002,6 @@ article p {
 .atlasHead input::placeholder {
   color: #c0cbd2;
 }
-@media (max-width: 949px) and (orientation: landscape) {
-  .atlas .mapSurface {
-    max-width: 172dvh;
-    margin-inline: auto;
-  }
-  .atlas #districtNote { max-width: 31%; font-size: 11px; }
-}
 #atlas {
   display: block;
   width: 100%;
@@ -1113,54 +1106,10 @@ article p {
   }
 }
 
-.atlas-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  margin-top: 10px;
-}
-.atlas-tabs small {
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  margin-right: 6px;
-}
-.atlas-tabs button {
-  font-size: 12px;
-  padding: 6px 12px;
-}
-.atlas-tabs button[aria-pressed='true'] {
-  background: #9ee4d5;
-  color: #152724;
-}
-.atlas .stops {
-  margin: 7px 0 10px;
-  gap: 5px;
-}
-.atlas .stops button {
-  padding: 6px 9px;
-}
-.atlas .stops button[aria-pressed='true'] {
-  color: #ffcb55;
-  box-shadow: inset 0 0 0 1px #ffcb55;
-}
-
 /* Keep the map, selected route and travel actions in view while the list scrolls. */
-.atlas .stops {
-  max-height: 22vh;
-  overflow-y: auto;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: #ffffff50 transparent;
-}
-.atlas-tabs {
-  flex-wrap: wrap;
-}
-.atlas .actions button,
-.atlas .stops button {
+.atlas .actions button {
   transition: background-color 130ms;
 }
-.atlas .stops button:hover,
 .atlas .actions button:not(.primary):hover {
   background: #ffffff27;
 }
@@ -1174,53 +1123,9 @@ article p {
     padding: 20px 25px 15px;
   }
   .atlasHead,
-  .atlas .destinations,
   .atlas #detail,
   .atlas .actions {
     grid-column: 1 / -1;
-  }
-  .atlas .mapSurface {
-    grid-column: 1;
-    grid-row: 3 / 5;
-    align-self: start;
-  }
-  .atlas-tabs {
-    grid-column: 2;
-    grid-row: 3;
-    margin: 0 0 10px;
-    gap: 4px;
-    padding-bottom: 9px;
-    border-bottom: 1px solid #ffffff21;
-  }
-  .atlas-tabs small {
-    display: none;
-  }
-  .atlas-tabs button {
-    flex: auto;
-    padding: 9px 3px;
-    font-size: 11px;
-  }
-  .atlas .stops {
-    grid-column: 2;
-    grid-row: 4;
-    margin: 0;
-    height: 0;
-    min-height: max(100%, 148px);
-    max-height: none;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-content: start;
-    padding: 1px 6px 2px 1px;
-  }
-  .atlas .stops button {
-    text-align: left;
-    justify-content: flex-start;
-    padding: 10px 11px;
-    border-radius: 6px;
-  }
-  .atlas .stops.avenue button {
-    padding: 5px 10px;
-    min-height: 26px;
   }
   .atlas #detail {
     grid-row: 5;
@@ -1230,10 +1135,6 @@ article p {
   .atlas .actions {
     grid-row: 6;
   }
-  .atlas .mapHelp {
-    grid-row: 7;
-    margin-top: 13px;
-  }
   .atlas footer {
     grid-column: 2;
     justify-self: end;
@@ -1241,20 +1142,8 @@ article p {
     grid-row: 7;
     text-align: right;
   }
-  .atlas .destinations button {
-    padding: 6px 9px;
-  }
-  .atlas .actions #back {
-    margin-left: auto;
-  }
 }
 @media (max-width: 949px) {
-  .atlas-tabs small {
-    display: none;
-  }
-  .atlas-tabs button {
-    padding: 7px 8px;
-  }
   .atlas .actions button {
     padding: 10px;
   }
@@ -1354,16 +1243,6 @@ article p {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-}
-@media (min-width: 950px) {
-  .atlas-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-  }
-  .atlas-tabs button {
-    padding: 6px 2px;
-  }
 }
 
 #arax {
@@ -1583,23 +1462,6 @@ article p {
 }
 @media (pointer: coarse) {
   #hud.chatting #dialog:not(:empty) { bottom: 23%; }
-}
-
-.mapSurface {position:relative}
-#districtNote {
-  position:absolute;
-  left:10px;
-  bottom:10px;
-  max-width: min(350px, 86%);
-  text-align:left;
-  background:rgba(12, 23, 34, .94);
-  padding:8px 12px;
-  border-left:3px solid #65d4c6;
-  border-radius:5px;
-  font-size:clamp(11px,1.1vw,14px);
-  line-height:1.35;
-  color:#edf8f7;
-  pointer-events:none;
 }
 
 /* Live stations: a red light that beats while one is on. */

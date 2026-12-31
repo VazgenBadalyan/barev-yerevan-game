@@ -24,6 +24,13 @@ test('Typing on the map offers streets, places, houses and shops, the best first
   assert.deepEqual(searchNames('', offers), [])
   assert.deepEqual(searchNames('zzz', offers), [])
 })
+test('An Armenian street with a house number is found without its ending', () => {
+  const house = (hy) => ({ hy, name: hy })
+  const houses = new Map([['կոմիտասի15', house('Կոմիտասի 15')], ['կոմիտասի152', house('Կոմիտասի 15/2')], ['կոմիտասի25', house('Կոմիտասի 25')], ['կոմիտասյան15', house('Կոմիտասյան 15')]])
+  const some = { places: [], streets: new Map(), houses }
+  assert.deepEqual(searchNames('Կոմիտաս 15', some), ['Կոմիտասի 15', 'Կոմիտասի 15/2'])
+  assert.deepEqual(searchNames('Կոմիտասի 15', some), ['Կոմիտասի 15', 'Կոմիտասի 15/2'])
+})
 test('It works in Armenian and Russian too, and a place comes once', () => {
   assert.deepEqual(searchNames('աբով', offers), ['Աբովյան փողոց', 'Աբովյան 1', 'Աբովյան 2', 'Աբովյան 10'])
   assert.deepEqual(searchNames('опер', offers), ['Opera Theatre'])

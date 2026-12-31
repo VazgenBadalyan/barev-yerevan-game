@@ -1090,7 +1090,10 @@ export function game(world, home) {
     const corner = document.createElement('div')
     corner.className = 'aragatsCorner'
     corner.append(b)
-    panel.querySelector('#atlas').before(corner)
+    // On a phone the card stands above the list of places, so that the map stays free.
+    const list = matchMedia('(min-width: 700px)').matches ? null : panel.querySelector('.mapLists')
+    if (list) list.prepend(corner)
+    else panel.querySelector('#atlas').before(corner)
     // Typing its name and Enter works as well, or picking it from the list. Leaving
     // the field for another button is not a call.
     const street = panel.querySelector('#street')
@@ -1467,6 +1470,20 @@ export function game(world, home) {
     const q = inCentre(p.x, p.z) && dist(p, point(east + 6, south - 24)) > 60 ? p : pins[0]
     centreTravel(streets.nearest(q.x, q.z, true))
   }
+  // On foot to a spot in the road: the pavement next to it, on the side with more room.
+  function kerbside({ x, z }) {
+    const road = streets.nearest(x, z)
+    if (!road) return
+    const { nx, nz, street } = road.edge
+    // Further out where lanes run side by side.
+    for (const out of [1.7, 1.1, 2.6, 3.6, 5, 7, 10, 14, 19])
+      for (const side of [1, -1]) {
+        const far = side * (street.w / 2 + out), q = { x: road.x - nz * far, z: road.z + nx * far }
+        if (!onMap(q.x, q.z, 0.36) || blocked(q.x, q.z, 0.36, ground(q.x, q.z))) continue
+        const other = streets.nearest(q.x, q.z)
+        if (other.d >= other.edge.street.w / 2 + 0.4) return q
+      }
+  }
   function centreTravel(location, arrived) {
     const dest=location??{x:east+2,z:south-24}
     const name=location?.name || location?.edge?.street?.en || (location?'Yerevan':'Opera')
@@ -1476,7 +1493,8 @@ export function game(world, home) {
     arcade.finish()
     home.resetVisit()
     if (location?.visit) {
-      const place = point(location.x, location.z, location.y)
+      const beside = location.kerb && kerbside(location)
+      const place = beside ? point(beside.x, beside.z) : point(location.x, location.z, location.y)
       if (nearMetro(place.x, place.z) && location.y < 0) place.y = location.y
       warp(place, location.yaw)
       pitch = location.pitch
@@ -1499,13 +1517,13 @@ export function game(world, home) {
     const destinations = [
       ['C', 'Cascade'],
       ['G', 'Republic Square'],
-      ['T', 'Northern Ave.'],
-      ['I', 'Underground'],
-      ['H', 'Adonts'],
-      ['U', 'Monument drive'],
-      ['L', 'Lavash'],
       ['', 'Opera'],
+      ['T', 'Northern Ave.'],
       ['A', 'Mount Aragats'],
+      ['L', 'Lavash'],
+      ['H', 'Adonts'],
+      ['I', 'Underground'],
+      ['U', 'Monument drive'],
     ]
     const buttons = destinations
       .map(
@@ -1518,12 +1536,10 @@ export function game(world, home) {
           '</button>',
       )
       .join('')
-    panel
-      .querySelector('canvas, .story-start')
-      .insertAdjacentHTML(
-        'beforebegin',
-        '<nav class="destinations" aria-label="Fast travel"><small>FAST TRAVEL</small>' + buttons + '</nav>',
-      )
+    const bar = '<nav class="destinations" aria-label="Fast travel"><small>FAST TRAVEL</small>' + buttons + '</nav>',
+      map = panel.querySelector('.mapTrips')
+    if (map) map.innerHTML = bar
+    else panel.querySelector('.story-start').insertAdjacentHTML('beforebegin', bar)
     if (canTravelHome() && !trip.active) {
       const button = document.createElement('button')
       button.dataset.homecoming = ''
@@ -1532,7 +1548,8 @@ export function game(world, home) {
         showScene('')
         trip.start()
       }
-      panel.querySelector('.destinations small').after(button)
+      if (map) map.firstChild.append(button)
+      else panel.querySelector('.destinations small').after(button)
       const wish = document.createElement('button')
       wish.textContent = leaveWish
       wish.onclick = () => {

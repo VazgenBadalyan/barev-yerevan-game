@@ -5,18 +5,18 @@ import { say } from './words.js'
 // on the overview are for typesetting and can fall on roofs or steep slopes.
 // Choosing a district uses the normal route and travel controls.
 export const districtStops = [
-  { name: 'Ajapnyak', x: -9045.93, z: 1733.26 },
-  { name: 'Arabkir', x: -6930.86, z: 1081.81 },
-  { name: 'Avan', x: -2439.59, z: -815.32 },
-  { name: 'Davtashen', x: -8136.29, z: -735.41 },
-  { name: 'Erebuni', x: -4314.02, z: 7916.02 },
-  { name: 'Kanaker-Zeytun', x: -3306.03, z: 358.81 },
-  { name: 'Kentron', x: -6189.52, z: 3798.17 },
-  { name: 'Malatia-Sebastia', x: -11959.1, z: 4205.6 },
-  { name: 'Nor Nork', x: -1662.15, z: 1339.3 },
-  { name: 'Nork-Marash', x: -3849.59, z: 4270.85 },
-  { name: 'Nubarashen', x: -3288.12, z: 14148.34 },
-  { name: 'Shengavit', x: -7275.21, z: 6379.67 },
+  { name: 'Ajapnyak', hy: 'Աջափնյակ', x: -9045.93, z: 1733.26 },
+  { name: 'Arabkir', hy: 'Արաբկիր', x: -6930.86, z: 1081.81 },
+  { name: 'Avan', hy: 'Ավան', x: -2439.59, z: -815.32 },
+  { name: 'Davtashen', hy: 'Դավթաշեն', x: -8136.29, z: -735.41 },
+  { name: 'Erebuni', hy: 'Էրեբունի', x: -4314.02, z: 7916.02 },
+  { name: 'Kanaker-Zeytun', hy: 'Քանաքեռ-Զեյթուն', x: -3306.03, z: 358.81 },
+  { name: 'Kentron', hy: 'Կենտրոն', x: -6189.52, z: 3798.17 },
+  { name: 'Malatia-Sebastia', hy: 'Մալաթիա-Սեբաստիա', x: -11959.1, z: 4205.6 },
+  { name: 'Nor Nork', hy: 'Նոր Նորք', x: -1662.15, z: 1339.3 },
+  { name: 'Nork-Marash', hy: 'Նորք-Մարաշ', x: -3849.59, z: 4270.85 },
+  { name: 'Nubarashen', hy: 'Նուբարաշեն', x: -3288.12, z: 14148.34 },
+  { name: 'Shengavit', hy: 'Շենգավիթ', x: -7275.21, z: 6379.67 },
 ]
 
 // The first-minute marker needs only a municipal name. No search, asset

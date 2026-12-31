@@ -41,9 +41,12 @@ export function searchNames(typed, { places, streets, houses = new Map(), shops 
     }
   if (short.length > 1) {
     const armenian = /[ա-և]/.test(raw)
+    // The street is "Կոմիտասի", and people type "Կոմիտաս 15".
+    const [, street, number] = (armenian && /^(\D{2,})(\d.*)$/.exec(short)) || []
+    const fits = (k) => k.startsWith(short) || (street && k.startsWith(street) && k.slice(street.length).replace(/^[ա-և]{1,2}(?=\d)/, '').startsWith(number))
     let n = 0
     for (const [k, entry] of houses) {
-      if (!k.startsWith(short) || found.has(entry)) continue
+      if (!fits(k) || found.has(entry)) continue
       // With a number the houses are what somebody looks for.
       offer((armenian && entry.hy) || entry.name, entry, /\d/.test(raw) ? 0 : 3)
       if (++n === 60) break

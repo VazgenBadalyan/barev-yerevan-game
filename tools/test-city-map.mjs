@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-async function inspect(page,{url, folder, phone}) {
-  const viewport = phone ? {width:915,height:412} : {width:1280,height:720}
+async function inspect(page,{url, folder, phone, upright}) {
+  const viewport = upright ? {width:393,height:852} : phone ? {width:915,height:412} : {width:1280,height:720}
   const context=await page.context().browser().newContext({viewport, screen:viewport, deviceScaleFactor:phone?2:1, isMobile:phone, hasTouch:phone})
   const game=await context.newPage()
   const errors=[], files=[]
@@ -46,7 +46,7 @@ async function inspect(page,{url, folder, phone}) {
     })
     await game.locator('#districts').click()
     await wait(()=>document.querySelector('#districts')?.getAttribute('aria-pressed')==='true')
-    const kind=phone?'phone':'desktop'
+    const kind=upright?'upright':phone?'phone':'desktop'
     await game.screenshot({path:folder+'/map-'+kind+'.png'})
     const stops=game.locator('.stops button')
     if (await stops.count()!==12) errors.push('Missing district choices')
@@ -57,8 +57,10 @@ async function inspect(page,{url, folder, phone}) {
     })
     if (phone) await game.touchscreen.tap(x,y)
     else await game.mouse.click(x,y)
-    const selected=await game.locator('.stops button[aria-pressed=true]').allTextContents()
+    const selected=await game.locator('.stops button[aria-pressed=true]').evaluateAll(rows=>rows.map(row=>row.dataset.name))
     if (selected.length!==1 || selected[0]!=='Shengavit') errors.push('Wrong district after tap: '+selected)
+    // On a phone what is chosen takes the place of the lists.
+    if (phone) await game.locator('#unpick').tap()
     await game.locator('#districts').click()
     const box=await game.locator('#atlas').boundingBox()
     await game.mouse.move(box.x+box.width/2,box.y+box.height/2)
@@ -78,8 +80,15 @@ async function inspect(page,{url, folder, phone}) {
       await game.keyboard.press('Enter')
     }
     await wait(()=>document.getElementById('street').getAttribute('aria-expanded')==='false')
-    await wait(()=>document.querySelector('#detail')?.textContent.includes('18'))
-    const detail=await game.locator('#detail').innerText()
+    await wait(()=>document.querySelector('#chosen')?.textContent.includes('18'))
+    const detail=await game.locator('.mapChosen').innerText()
+    // Both ways to get there are on the screen without scrolling, and the keyboard is gone.
+    const seen=await game.evaluate(()=>['teleport','go'].every(id=>{
+      const box=document.getElementById(id).getBoundingClientRect()
+      return box.width>0 && box.top>=0 && box.bottom<=innerHeight && box.right<=innerWidth
+    }))
+    if (!seen) errors.push('Teleport and Navigate are off the screen')
+    if (phone && await game.evaluate(()=>document.activeElement?.id==='street')) errors.push('The keyboard stays open')
     await game.screenshot({path:folder+'/address-'+kind+'.png'})
     return {before,after,overview,search:files.slice(offset+overview.length),detail,errors}
   } catch(error) {
@@ -93,15 +102,15 @@ async function inspect(page,{url, folder, phone}) {
 const [base,out]=process.argv.slice(2)
 const folder=resolve(out)
 mkdirSync(folder,{recursive:true})
-for (const phone of [false,true]) {
-  const opts={url:new URL('?start=square',base).href,folder,phone}
+for (const [kind,phone,upright] of [['desktop',false],['phone',true],['upright',true,true]]) {
+  const opts={url:new URL('?start=square',base).href,folder,phone,upright}
   const name=folder+'/map-run.js'
   writeFileSync(name,'async page => ('+inspect.toString()+')(page,'+JSON.stringify(opts)+')')
   const result=execFileSync(process.env.PWCLI,['run-code','--filename='+name],{encoding:'utf8'})
   const line=result.split('### Result')[1]?.trim().split('\n')[0]
   if (!line) throw Error(result.slice(0,340))
   const report=JSON.parse(line)
-  writeFileSync(folder+'/map-'+(phone?'phone':'desktop')+'.json',JSON.stringify(report,null,2))
+  writeFileSync(folder+'/map-'+kind+'.json',JSON.stringify(report,null,2))
   console.log(report)
   if(report.errors.length || report.overview.some(p=>p!=='/map/districts.json') ||
       report.search.some(p=>!p.startsWith('/map/search/')) ||

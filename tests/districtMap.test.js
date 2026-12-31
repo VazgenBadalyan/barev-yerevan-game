@@ -87,6 +87,8 @@ test('Each district stays legible with the player and destination on the overvie
 test('Every district button lands on a road inside the selected district', () => {
   const regions = JSON.parse(read('districts')).districts.map(([, name,,,, rings]) => [name, rings])
   assert.deepEqual(districtStops.map(q => q.name), regions.map(([name]) => name).sort())
+  const hy = new Map(JSON.parse(read('districts')).districts.map(([, name, own]) => [name, own.replace('-', ' ')]))
+  for (const q of districtStops) assert.equal(q.hy.replace('-', ' '), hy.get(q.name))
   for (const {name,x,z} of districtStops) {
     const q = net.nearest(x,z)
     assert.ok(q.d < .02, name)
