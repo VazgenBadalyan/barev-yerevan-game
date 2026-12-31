@@ -1064,7 +1064,14 @@ export function game(world, home) {
       if (first) money(700)
     },
     begin() {
+      // Whatever you are in the middle of ends here, as with every other journey: nothing of
+      // the city runs while you are away, so nothing would end it.
       endPerformance()
+      endPiano()
+      visit.reset()
+      home.hush()
+      scooter.leave()
+      player.group.rotation.z = 0
       replies.clear()
       conversation(null)
       // The car you sit in waits with its engine off.
@@ -1085,8 +1092,9 @@ export function game(world, home) {
         quality.reset()
       }
       // Another station can lie in streets that are not loaded yet.
-      if (where) centreTravel(where, out)
-      else out()
+      if (where) return centreTravel(where, out)
+      out()
+      mission()
     },
     closed: (id, why, error) => tally(id + ' did not open', { why, error: trouble(error) }),
     // The page opens again at the same spot and goes straight there.
@@ -5506,6 +5514,8 @@ export function game(world, home) {
       prep,
       aragats,
       outing,
+      scooter,
+      visit,
       taxi,
       book,
       cake,

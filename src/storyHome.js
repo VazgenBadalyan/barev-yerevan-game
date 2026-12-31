@@ -7,6 +7,7 @@ export function storyHome(build, inCity) {
   return {
     get busy() { return !!room?.busy },
     resetVisit() { room?.resetVisit() },
+    hush() { room?.hush() },
     capture(canvas) { room?.capture(canvas) },
     update(dt,p) {
       if (!room && !inCity(p.x, p.z)) ready()

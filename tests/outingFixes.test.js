@@ -54,3 +54,13 @@ test('every station of the line has a way up to the city', () => {
   makeNetwork(JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url))))
   for (const q of signs) assert.ok(Math.abs(ground(q.x, q.z, 0) - q.y) < 0.02, `${q.id} ${ground(q.x, q.z, 0)}`)
 })
+
+test('What goes on in the city ends when a trip begins', () => {
+  const read = (path) => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8')
+  const game = read('game.js'), at = game.indexOf('    begin() {\n      // Whatever you are in the middle of'), begin = game.slice(at, game.indexOf('    back(id, where', at))
+  assert.ok(at > 0)
+  for (const call of ['endPerformance()', 'endPiano()', 'visit.reset()', 'home.hush()', 'scooter.leave()']) assert.ok(begin.includes(call), call)
+  // The home comes later than the game; until then a small stand-in answers for it.
+  const home = read('storyHome.js')
+  for (const [, name] of game.matchAll(/\bhome\.(\w+)\(/g)) assert.match(home, new RegExp('\\b' + name + '\\b'), name)
+})

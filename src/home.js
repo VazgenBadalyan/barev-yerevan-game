@@ -183,13 +183,15 @@ export function apartment() {
     }
     return true
   }
+  function hush() {
+    if (!playing) return
+    stereo(false)
+    playing = false
+  }
   function update(dt, p) {
     illumination(p)
     nextBrew -= dt
-    if (playing && !upstairs(p)) {
-      stereo(false)
-      playing = false
-    }
+    if (!upstairs(p)) hush()
     if (transition) {
       const t = (transition.time += dt)
       fade.style.opacity = clamp(Math.min(t / 0.27, (1.46 - t) / 0.34), 0, 1)
@@ -238,6 +240,7 @@ export function apartment() {
   }
   return {
     update,
+    hush,
     guide,
     capture,
     room,
