@@ -134,17 +134,18 @@ export default async function metroVisit(stage, how, step) {
 
   // ---------------------------------------------------------------- the trains
   // One train for each track. Yours is one of them.
+  const trains = []
   // Its first train is built in small steps, so that the loading page keeps moving.
   let first = halls[stops.find((q) => q.id === how?.station)?.id]?.single ? 'shuttle' : model.pick()
   await model.prepare(first, () => new Promise((run) => setTimeout(run)))
-  const trains = [-1, 1].map((dir) => {
+  trains.push(...[-1, 1].map((dir) => {
     const q = model.make(first)
     q.dir = dir
     q.group.visible = false
     world.add(q.group)
     q.riders = outingPeople(world, null)
     return q
-  })
+  }))
   const trainOf = (dir) => trains.find((q) => q.dir === dir)
   const at = new T.Matrix4()
   function put(train, route, s) {
@@ -252,7 +253,7 @@ export default async function metroVisit(stage, how, step) {
     // The car that will stop next to you.
     const q = local(poseOf(here)), k = max(0, min(count - 1, round((count - 1) / 2 + ((train.turned ? -table.dir : table.dir) > 0 ? q.z : -q.z) / model.pitch)))
     const spots = [...train.seats[k]].sort(() => random() - 0.5).slice(0, phone ? 3 : 6), stands = [...train.stands[k]].sort(() => random() - 0.5).slice(0, phone ? 1 : 2)
-    table.car = k
+    riders.car = k
     spots.concat(stands).forEach((spot, n) => {
       const person = riders.add({ ...spot, y: 0, parent: train.cars[k], style: 2 + mod(n + floor(t), 5), face: mod(n * 5 + floor(t), 16), serial: n, shirt: shirts[mod(n * 3 + floor(t), shirts.length)] })
       person.inCar = true
@@ -280,7 +281,8 @@ export default async function metroVisit(stage, how, step) {
     const r = riding, whole = r.j.whole
     // A hall that is still on its way keeps the train in the tunnel a little longer.
     const ready = r.next?.ready
-    if (ready || r.j.at(r.t).left > 260 || r.t < 4) r.t += dt
+    const runs = ready || r.j.at(r.t).left > 260 || r.t < 4
+    if (runs) r.t += dt
     if (r.lost && r.t > 5) turnBack(r)
     const q = r.j.at(r.t)
     put(r.train, r.route, q.s)
@@ -288,7 +290,7 @@ export default async function metroVisit(stage, how, step) {
     settle()
     r.v = q.v
     if (q.d > 240 && !r.lost && r.next && built.has(r.from) && r.from !== r.to && wish !== r.from) forget(r.from)
-    outside.update(dt, r.route, q.s, r.j.dir, q.v, frame)
+    outside.update(dt, r.route, q.s, r.j.dir, q.v, !runs)
     shine(outside.sky, outside.daylight ?? 0)
     sounds.run(dt, q.v / 19.5, r.route.way.at(q.s).kind)
     strip.at(q.d / r.j.far)
@@ -369,12 +371,15 @@ export default async function metroVisit(stage, how, step) {
       const b = e.target.closest('button')
       if (!b) return
       stage.closeCard()
-      const i = stops.findIndex((q) => q.id === b.dataset.stop)
-      if (i < 0) return
-      if (i === here && !riding) return void (wish = null)
-      stage.say('On the way to ' + stops[i].name, 5)
-      go(i)
+      travel(b.dataset.stop)
     }
+  }
+  function travel(id) {
+    const i = stops.findIndex((q) => q.id === id)
+    if (i < 0) return
+    if (i === here && !riding) return void (wish = null)
+    stage.say('On the way to ' + stops[i].name, 5)
+    go(i)
   }
 
   // Up to the street, where the game has one. A station may have more than one way out.
@@ -388,13 +393,17 @@ export default async function metroVisit(stage, how, step) {
 
   // ---------------------------------------------------------------- a seat by the window
   let seat = null
+  const sleepy = () => riding && riding.t > 6 && riding.j.whole - riding.t > 14
+  const doze = () => stage.fade(() => riding && riding.next?.ready && (riding.t = max(riding.t, riding.j.whole - 9)))
   const inCar = new T.Matrix4(), eyes = new T.Vector3()
   const place = () => inCar.copy(frame).invert().multiply(seat.train.cars[seat.k].matrix)
+  // Everybody else rides in one car, the one that stopped next to you.
+  const others = (train, k) => (train.riders.car === k ? train.riders.people : [])
   function freeSeat(train, k, q) {
     let best = null, d = 0.95
     for (const spot of train.seats[k]) {
       const far = hypot(spot.x * 0.75 - q.x, spot.z - q.z)
-      if (far < d && !train.riders.people.some(({ body: { pos } }) => abs(pos.x - spot.x) < 0.3 && abs(pos.z - spot.z) < 0.42)) [best, d] = [spot, far]
+      if (far < d && !others(train, k).some(({ body: { pos } }) => abs(pos.x - spot.x) < 0.3 && abs(pos.z - spot.z) < 0.42)) [best, d] = [spot, far]
     }
     return best
   }
@@ -421,9 +430,9 @@ export default async function metroVisit(stage, how, step) {
       seat.turn = max(-1.5, min(1.5, seat.turn + dx))
       seat.tip = max(-0.7, min(0.5, seat.tip + dy))
     },
-    press: (k) => ['KeyE', 'Space', 'KeyW'].includes(k) && stand(),
+    press: (k) => (k === 'KeyZ' ? sleepy() && doze() : ['KeyE', 'Space', 'KeyW'].includes(k) && stand()),
     leave: stand,
-    hints: () => [['KeyE', 'E', 'Stand up']],
+    hints: () => [['KeyE', 'E', 'Stand up'], ...(sleepy() ? [['KeyZ', 'Z', 'Doze until the next stop']] : []), ['KeyM', 'M', 'Travel']],
     view(camera) {
       const m = place(), { spot } = seat
       camera.position.copy(eyes.set(spot.x * 0.86, 1.2, spot.z).applyMatrix4(m))
@@ -437,13 +446,14 @@ export default async function metroVisit(stage, how, step) {
   }
 
   // ---------------------------------------------------------------- once a picture
-  const strip = lineStrip(stage.layer)
+  const strip = lineStrip(stage.layer, travel)
   let over = false
   const leaving = () => over
   function dispose() {
     over = true
     wish = null
     for (const i of [...built.keys()]) forget(i)
+    for (const { riders } of trains) riders.clear()
     forgetReflections()
     model.dispose?.()
     outside.dispose?.()
@@ -537,7 +547,7 @@ export default async function metroVisit(stage, how, step) {
       for (const table of riding ? [riding.table] : tables) {
         const { train } = table
         if (!train.group.visible) continue
-        if (train.riders.people.length) train.riders.update(dt, t, local(train.cars[min(train.cars.length - 1, riding ? riding.k : table.car ?? 0)].matrix).clone())
+        if (train.riders.people.length) train.riders.update(dt, t, local(train.cars[min(train.cars.length - 1, train.riders.car ?? 0)].matrix).clone())
         train.update(dt, riding ? riding.v : table.speed, place)
       }
       if (!riding) outside.still?.(dt, trains)
@@ -545,7 +555,12 @@ export default async function metroVisit(stage, how, step) {
       outside.group.visible = !!riding || !hall.below?.(p)
     },
     solid(x, z, y, r, visit) {
-      if (riding) return riding.train.riders.contact(x, z, y, r, visit)
+      if (riding) return riding.k === riding.train.riders.car && riding.train.riders.contact(x, z, y, r, visit)
+      if (inside && inside.k === inside.table.train.riders.car) {
+        // The people in a waiting car, as the car stands.
+        const m = back.copy(frame).invert().multiply(inside.car.matrix).elements, turn = Math.atan2(m[8], m[10]), c = Math.cos(turn), s = Math.sin(turn), q = local(inside.car.matrix)
+        inside.table.train.riders.contact(q.x, q.z, q.y, r, (nx, nz, deep) => visit(nx * c + nz * s, -nx * s + nz * c, deep))
+      }
       hall.crowd.contact(x, z, y, r, visit)
     },
     job: sitting,
@@ -557,11 +572,13 @@ export default async function metroVisit(stage, how, step) {
       const q = eyes.set(x, y, z).applyMatrix4(frame).applyMatrix4(turned.copy(inside.car.matrix).invert())
       return abs(q.x) > 1.16 || q.y > 2.04
     },
-    greet: (q) => (riding ? riding.train.riders : hall.crowd).greet(q),
+    greet: (q) => (riding ? riding.k === riding.train.riders.car && riding.train.riders.greet(q) : hall.crowd.greet(q)),
+    // On a phone there is no M to press.
+    hints: () => [['KeyM', 'M', 'Travel']],
     offers(q) {
       const car = riding ? { train: riding.train, k: riding.k } : inside && { train: inside.table.train, k: inside.k }
       const spot = car && freeSeat(car.train, car.k, riding ? q : local(car.train.cars[car.k].matrix)), sits = spot && { text: 'Sit down', d: 0.8, press: () => sit(car.train, car.k, spot) }
-      if (riding) return [sits, riding.t > 6 && riding.j.whole - riding.t > 14 && { text: 'Doze until the next stop', d: 9, press: () => stage.fade(() => riding && riding.next?.ready && (riding.t = max(riding.t, riding.j.whole - 9))) }]
+      if (riding) return [sits, sleepy() && { text: 'Doze until the next stop', d: 9, press: doze }]
       const list = (hall.exits ?? []).map((e) => ({ d: hypot(e.x - q.x, e.z - q.z), e })).filter(({ d, e }) => d < (e.r ?? 1.7) && abs((e.y ?? 0) - q.y) < 1.4)
       const who = hall.crowd.near(q)
       return [

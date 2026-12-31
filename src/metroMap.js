@@ -9,15 +9,21 @@ export function lineCard(here) {
     <div class="metroLine">${main.map((q) => stop(q) + (q.id === 'shengavit' ? `<div class="branch">${stop(last)}</div>` : '')).join('')}</div>
     <p>Or walk to the platform: a train comes every half a minute.</p></article>`
 }
-export function lineStrip(layer) {
+// choose(id): somebody has tapped a station on the strip.
+export function lineStrip(layer, choose) {
   const box = document.createElement('div')
   box.className = 'metroStrip'
   box.hidden = true
   layer.append(box)
+  box.onclick = (e) => {
+    const b = e.target.closest('button')
+    b?.blur()
+    if (b) choose?.(b.dataset.stop)
+  }
   let from = 0, to = 0, way = 0
   function draw() {
     const list = stops[to].branch || stops[from].branch ? [stops[7], last] : main
-    box.innerHTML = list.map((q) => `<span data-stop="${q.id}" class="${q === stops[to] ? 'next' : ''}"><i></i><b>${q.name}</b></span>`).join('') + '<em></em>'
+    box.innerHTML = list.map((q) => `<button data-stop="${q.id}" class="${q === stops[to] ? 'next' : ''}"><i></i><b>${q.name}</b></button>`).join('') + '<em></em>'
   }
   const self = {
     shown: false,

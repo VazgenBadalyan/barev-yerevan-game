@@ -3566,6 +3566,12 @@
    "name": "Metro",
    "read": false,
    "lines": {
+    "Where to?": "Ո՞ւր գնանք",
+    "Or walk to the platform: a train comes every half a minute.": "Կամ իջիր կառամատ. գնացքը գալիս է ամեն կես րոպեն մեկ։",
+    "Metro ride · Gortsaranain": "Մետրո · Գործարանային",
+    "Metro ride · Shengavit": "Մետրո · Շենգավիթ",
+    "Metro ride · Garegin Nzhdeh Square": "Մետրո · Գարեգին Նժդեհի հրապարակ",
+    "Metro ride · Charbakh": "Մետրո · Չարբախ",
     "Go up to the street": "Դուրս գալ փողոց",
     "GATE HALL": "ՆԱԽԱՍՐԱՀ",
     "ESCALATORS": "ՇԱՐԺԱՍԱՆԴՈՒՂՔՆԵՐ",

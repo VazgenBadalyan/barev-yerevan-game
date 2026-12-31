@@ -388,7 +388,8 @@ export function glazing() {
       s.deep = clamp(s.deep + (hold ? dt / 1.15 : -dt / 0.95))
       s.most = max(s.most, s.deep)
       if (s.deep > 0.97) s.under += dt
-      if (s.most > 0.05 && !hold) s.lets = true
+      // Whoever lets go too early may push it down again. Up in the air it is over.
+      if (!hold && (s.most > 0.97 || (s.most > 0.05 && s.deep <= 0))) s.lets = true
     },
     get done() {
       return s.lets && s.deep <= 0

@@ -93,6 +93,7 @@ class Shell extends T.Object3D {
 }
 
 export function metroTrain(paint, { phone = false, light = { evening: 0 } } = {}) {
+  let gone = false
   const mats = trainPaint({ phone }), kept = new Map(), built = new Map(), trains = [], rooms = new Map(), textures = new Set()
   const once = (key, make) => kept.get(key) ?? kept.set(key, make()).get(key)
   const picture = (key, make) => once(key, () => {
@@ -387,12 +388,14 @@ export function metroTrain(paint, { phone = false, light = { evening: 0 } } = {}
         job()
         if (performance.now() - since < 14) continue
         await step()
+        if (gone) return
         since = performance.now()
       }
       kindOf(kind)
       recent(kind)
     },
     dispose() {
+      gone = true
       for (const q of kept.values()) for (const g of [q, q?.g, q?.body?.g, q?.glass?.g, q?.glare]) if (g?.isBufferGeometry) g.dispose()
       for (const map of textures) map.dispose()
       for (const target of rooms.values()) target.dispose()

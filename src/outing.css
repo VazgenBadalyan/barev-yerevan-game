@@ -330,13 +330,21 @@ body:has(#outing .sheet:not([hidden])) #hud {
   background: #0d1520b8;
   transform: translateX(-50%);
 }
-#outing .metroStrip span {
+#outing .metroStrip button {
   position: relative;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   flex: 1;
   min-width: 0;
   text-align: center;
 }
-#outing .metroStrip span + span::before {
+#outing .metroStrip button + button::before {
   content: '';
   position: absolute;
   top: 4px;
@@ -365,7 +373,7 @@ body:has(#outing .sheet:not([hidden])) #hud {
   font-weight: 650;
   line-height: 1.15;
 }
-#outing .metroStrip .next b {
+#outing .metroStrip :is(.next, button:hover, button:focus-visible) b {
   color: #fff;
 }
 #outing .metroStrip em {
@@ -502,7 +510,7 @@ body:has(#outing .sheet:not([hidden])) #hud {
   }
 }
 @media (max-height: 520px), (max-width: 670px) {
-  #outing .metroStrip span:not(.next) b {
+  #outing .metroStrip button:not(.next) b {
     visibility: hidden;
   }
   #outing .metroStrip b {
@@ -516,4 +524,23 @@ body:has(#outing .sheet:not([hidden])) #hud {
 [lang='hy'] #outing .crowdReply b:not([hidden]) + span,
 [lang='hy'] #outing .ride p.hy:not(:empty) + p {
   display: none;
+}
+
+/* With a stick on the screen the right corner belongs to the thumb: Run and what one can do. */
+@media (pointer: coarse), (max-width: 670px) {
+  body:not(:has(#outing .craft:not([hidden]))) #outing.metro > footer {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  /* The name of the place stands where the task comes: only one of them. */
+  body:has(#outing .task:not([hidden])) #location {
+    visibility: hidden;
+  }
+}
+/* With keys the bar at the top already offers the way to other stations. */
+@media (pointer: fine) and (min-width: 671px) {
+  #outing.metro > footer:has(> button:only-child[data-key='KeyM']) {
+    display: none;
+  }
 }

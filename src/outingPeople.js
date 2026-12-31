@@ -1,5 +1,6 @@
 // People in a place of its own: they wait, sit, read their phones, chat, hold on to a rail
 // or walk their way. The bodies are the same as in the streets.
+import * as T from 'three'
 import { blob } from './actors.js'
 import { resident } from './residents.js'
 import { mat, phone } from './engine.js'
@@ -27,6 +28,43 @@ export function stepAside(eye) {
     if (out || person.out) group.visible = !out && person.shown
     person.out = out
   }
+}
+
+// The phone in somebody's hand: one shape and one paint for everybody.
+let handset = null
+function newPhone() {
+  if (!handset) {
+    const shape = new T.BoxGeometry(0.074, 0.154, 0.009), dark = new T.MeshStandardMaterial({ color: 0x15171b, roughness: 0.35 }), lit = new T.MeshBasicMaterial({ color: 0x9fb9d6 })
+    handset = [shape, [dark, dark, dark, dark, lit, dark]]
+  }
+  const o = new T.Mesh(...handset)
+  o.name = 'phone'
+  o.userData.shared = true
+  return o
+}
+const wrist = new T.Vector3(), tips = new T.Vector3(), other = new T.Vector3(), face = new T.Vector3(), way = new T.Vector3(), side = new T.Vector3(), basis = new T.Matrix4(), turned = new T.Quaternion()
+// Puts it into the right hand, or between both, the screen towards the eyes. Once: from
+// then on it goes with the hand.
+function hold(person) {
+  const { bones, group } = person.body, { Hand_R, Hand_L, Fingers_R, Head } = bones, o = (person.phone = newPhone())
+  group.updateWorldMatrix(true, true)
+  Hand_R.getWorldPosition(wrist)
+  Fingers_R.getWorldPosition(tips)
+  Head.getWorldPosition(face)
+  Hand_L.getWorldPosition(other)
+  tips.lerp(wrist, 0.35)
+  const both = person.pose === 'sit' && other.distanceTo(wrist) < 0.24
+  if (both) tips.lerp(bones.Fingers_L.getWorldPosition(side).lerp(other, 0.35), 0.5)
+  // Out of the page, up along the page, and across.
+  way.copy(face).sub(tips).normalize()
+  other.set(0, 1, 0).addScaledVector(way, -way.y).normalize()
+  side.crossVectors(other, way)
+  basis.makeBasis(side, other, way)
+  o.quaternion.setFromRotationMatrix(basis).premultiply(Hand_R.getWorldQuaternion(turned).invert())
+  Hand_R.worldToLocal(o.position.copy(tips).addScaledVector(way, 0.022).addScaledVector(other, 0.035))
+  Hand_R.getWorldScale(side)
+  o.scale.set(1 / side.x, 1 / side.y, 1 / side.z)
+  Hand_R.add(o)
 }
 
 // Figures of the city: 2–6 stand and sit well in any scene, 1 is an older woman.
@@ -90,12 +128,16 @@ export function outingPeople(scene, plan) {
       bones.LowerArm_R.rotation.x += (-0.55 - bones.LowerArm_R.rotation.x) * up
       bones.LowerArm_R.rotation.z = 0.4 * sin(person.wave * 11) * up
     }
+    const reads = person.pose === 'phone' || (person.pose === 'sit' && k % 3 === 1 && !person.posed)
+    if (reads && !person.phone && person.wave <= 0) hold(person)
+    if (person.phone) person.phone.visible = reads && person.wave <= 0
     person.posed?.(person, dt, t)
   }
   // Shapes, faces and the spot under the feet belong to everybody in the game. Only the
   // joints and the dyes are a person's own.
   function free(person) {
     drawn.delete(person)
+    person.phone?.removeFromParent()
     const gone = []
     person.body.group.traverse((o) => (o.isSkinnedMesh || o.material === mat.shade) && gone.push(o))
     for (const o of gone) {

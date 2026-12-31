@@ -146,8 +146,10 @@ function sideOfBay(k, m, parts, grade) {
 
   // The side of the platform: smooth marble, a ledge with tubes.
   const ledge = 3.02
+  // Its outline: up one side, along the ledge, down the other.
+  const plain = (t) => [mix(-bay / 2, bay / 2, min(1, max(0, (t - 0.27) / 0.46))), ledge * min(1, t / 0.27, (1 - t) / 0.27)]
   k.add(m.marble, skin((t, v) => {
-    const a = arch(0, t), b = (() => { const [z, y] = outer(t); return [abs(z) > bay / 2 - notch - 0.01 ? Math.sign(z) * bay / 2 : z, y > 2.4 ? ledge : (y * ledge) / 2.46] })()
+    const a = arch(0, t), b = plain(t)
     return [back, mix(a[1], b[1], v), mix(a[0], b[0], v)]
   }, 0, 0, { us: more, vs: [[0, 1], [0, 0.5, 1], [0, 0.25, 0.5, 0.75, 1]][grade], to: [1, 0, 0], uv: () => [0, 0] }), 0, 0, 0, { size: S, colour: 0xe2e6e2 })
   const { gloss, metal } = parts.materials

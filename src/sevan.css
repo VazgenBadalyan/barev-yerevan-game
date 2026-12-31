@@ -365,14 +365,15 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #outing.sevan :is(.done p, .stars svg.on) {
-    animation-duration: 0.01s, 2.1s;
+  /* The words stay as long as ever, only nothing moves. */
+  #outing.sevan .done p {
+    animation-name: skateShown;
+  }
+  #outing.sevan .skateCard .stars svg.on {
+    animation: none;
   }
 }
-
-/* On a phone the name of the place stands where the task comes: only one of them. */
-@media (pointer: coarse), (max-width: 670px) {
-  body:has(#outing.sevan .task:not([hidden])) #location {
-    visibility: hidden;
-  }
+@keyframes skateShown {
+  0%, 90% { opacity: 1 }
+  100% { opacity: 0 }
 }

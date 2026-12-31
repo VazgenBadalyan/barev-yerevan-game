@@ -10,6 +10,7 @@ import { goalOnWheel, trimmed, worth } from './vaseCraft.js'
 import { krunkOutline, textOf } from './vaseLetters.js'
 
 const { abs, cos, asin, min, round, PI } = Math
+const fingers = matchMedia('(pointer: coarse)').matches
 
 export function vaseMission(kit, { scene, keep, done }) {
   const { stage, room } = kit
@@ -28,6 +29,8 @@ export function vaseMission(kit, { scene, keep, done }) {
     at = n
     step = steps[n]()
     step.start()
+    // From here on it is finished: it counts even if the page is closed now.
+    if (last()) count()
   }
   // A finished piece counts and stands on the shelf, also when you walk out before the
   // card is there. Once.
@@ -54,6 +57,7 @@ export function vaseMission(kit, { scene, keep, done }) {
     room.wheel.turn(0)
     room.kiln.lid(0)
     room.kiln.heat(0)
+    room.day(0.42)
     work = null
   }
 
@@ -119,8 +123,8 @@ export function vaseMission(kit, { scene, keep, done }) {
     looking = null
   }
   function card() {
+    if (!carded) stage.chime?.()
     carded = true
-    if (!work.data) stage.chime?.()
     count()
     const { result } = work, text = textOf(work.text), row = (name, value, all) => `<li><span>${name}</span><i style="--k:${(value / all).toFixed(3)}"></i><b>${value} / ${all}</b></li>`
     const sheet = stage.card(`<article class="atlas vaseCard"><canvas width="300" height="300"></canvas><div>
@@ -197,7 +201,8 @@ export function vaseMission(kit, { scene, keep, done }) {
       })
     },
     press: (k) => step?.press?.(k),
-    hints: () => step?.hints() ?? [],
+    // The hands take the whole screen of a phone, the button for a break as well.
+    hints: () => [...(step?.hints() ?? []), ...(step && fingers ? [['Escape', '✕', 'Leave']] : [])],
     // At the end nothing stands before the vase.
     task: () => step && !last() && {
       title: 'A vase of your own', goal: step.goal(), value: step.value?.() || '', share: step.share?.() ?? 0, step: step.n, steps: 9, low: step.low?.(),

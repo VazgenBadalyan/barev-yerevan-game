@@ -30,6 +30,14 @@ export function street({ id, name, hy, gate = 0, x, z, y, yaw, reach = 3, heads 
   const door = { x, y, z, visit: true, yaw, pitch: 0.015 }
   return { id, name, hy, gate, door, exit: { ...door, ...out, yaw: yaw + turn }, reach, f, x: 0, depth: 0, heads, walk: [...walk, door], label, side }
 }
+// Stations in the wider city whose halls above the ground are not built yet: one comes out on
+// the pavement nearest to the real one, beside a sign of the metro (metroGates.js).
+export const signs = [
+  { id: 'gortsaranain', name: 'Gortsaranain', hy: 'Գործարանային', x: -7449.3, z: 7964.8, yaw: 0.77 },
+  { id: 'shengavit', name: 'Shengavit', hy: 'Շենգավիթ', x: -8482.6, z: 7457, yaw: 0.31 },
+  { id: 'nzhdeh', name: 'Garegin Nzhdeh Square', hy: 'Գարեգին Նժդեհի Հրապարակ', x: -8704, z: 6801.3, yaw: 0.79 },
+  { id: 'charbakh', name: 'Charbakh', hy: 'Չարբախ', x: -9751.5, z: 7901.6, yaw: -2.45 },
+].map((q) => ({ ...q, y: elevation(q.x, q.z), reach: 1.7 }))
 export const stations = [
   // Down a stair beside the avenue, below the bridge. See metroGateBaghramyanPlan.js.
   street({
@@ -47,6 +55,7 @@ export const stations = [
   ...davidDoors.map((q) => street({ id: 'david', name: 'Sasuntsi David', hy: 'Սասունցի Դավիթ', ...q })),
   street({ id: 'andranik', name: 'Zoravar Andranik', hy: 'Զորավար Անդրանիկ', ...andranikDoor }),
   street({ id: 'barekamutyun', name: 'Barekamutyun', hy: 'Բարեկամություն', ...friendship.door, reach: friendship.reach, heads: friendship.heads, walk: friendship.walk }),
+  ...signs.map(street),
 ]
 // side: [English, Armenian] words that tell the second way out of a station from the first.
 export const metroVisits = stations.map(({ name, hy, door, walk = [door], side = ['', ''] }, i) => ({

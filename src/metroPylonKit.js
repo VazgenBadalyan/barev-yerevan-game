@@ -268,9 +268,19 @@ export function roomShine(renderer, materials, look) {
 // each picture of the game, small, and only of what is on layer 3.
 export function polished({ power = 1, blur = 1, dark = 0.04, floors }) {
   const wide = phone ? 320 : 720, high = phone ? 200 : 450
-  const target = new T.WebGLRenderTarget(wide, high, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })
+  const target = new T.WebGLRenderTarget(wide, high, { type: T.HalfFloatType })
+  // The same picture with its lamps held back, and only that one is made smaller and smaller.
+  // A lamp of forty times white would otherwise fill whole squares of the small pictures.
+  const calm = new T.WebGLRenderTarget(wide, high, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })
+  const calming = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: { seen: { value: target.texture } }, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: 'varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: 'uniform sampler2D seen;varying vec2 at;void main(){vec3 c=max(texture2D(seen,at).rgb,0.);gl_FragColor=vec4(c/(1.+max(c.r,max(c.g,c.b))),1.);}',
+  })), flat = new T.Scene(), front = new T.Camera()
+  calming.frustumCulled = false
+  flat.add(calming)
   const eye = new T.PerspectiveCamera(), into = new T.Matrix4(), plane = new T.Plane(), cut = new T.Vector4(), q = new T.Vector4(), here = new T.Vector3(), up = new T.Vector3(), from = new T.Vector3(), aim = new T.Vector3(), spin = new T.Matrix4()
-  const uniforms = { mirrorAt: { value: into }, mirrorMap: { value: target.texture }, mirrorPower: { value: power }, mirrorBlur: { value: blur }, mirrorDark: { value: dark } }
+  const uniforms = { mirrorAt: { value: into }, mirrorMap: { value: calm.texture }, mirrorPower: { value: power }, mirrorBlur: { value: blur }, mirrorDark: { value: dark } }
   let fresh = true, busy = false, lit = false, on = true, y = 0
   eye.layers.set(3)
   // Adds the reflection to a lit material. Its picture may carry the wear of the stone in
@@ -298,8 +308,9 @@ float slope=saturate(dot(normalize(vViewPosition),normal));
 float shineOf=(mirrorDark+(1.-mirrorDark)*pow(1.-slope,4.5)*.8)*(.55+.9*slab.b);
 vec3 sum=vec3(0.);float all=0.;
 for(int i=-5;i<=5;i++){float f=float(i)*.2,w=exp(-f*f*2.4);
-sum+=min(textureLod(mirrorMap,lookAt+vec2((slab.g-.5)*.006*f,f*.05*mirrorBlur),1.2+1.6*abs(f)).rgb,vec3(48.))*w;all+=w;}
-outgoingLight+=sum/all*shineOf*mirrorPower*vec3(${tint.map((q) => (q * strong).toFixed(3))})*step(0.,vMirror.w);
+sum+=min(textureLod(mirrorMap,lookAt+vec2((slab.g-.5)*.006*f,f*.05*mirrorBlur),1.2+1.6*abs(f)).rgb,vec3(1.))*w;all+=w;}
+sum/=all;sum/=max(1.-max(sum.r,max(sum.g,sum.b)),.03);
+outgoingLight+=sum*shineOf*mirrorPower*vec3(${tint.map((q) => (q * strong).toFixed(3))})*step(0.,vMirror.w);
 #include <opaque_fragment>`)
     }
     m.customProgramCacheKey = () => key + ' polished' + amount + ' ' + strong + tint
@@ -355,6 +366,8 @@ outgoingLight+=sum/all*shineOf*mirrorPower*vec3(${tint.map((q) => (q * strong).t
         renderer.state.buffers.depth.setMask(true)
         if (!renderer.autoClear) renderer.clear()
         renderer.render(scene, eye)
+        renderer.setRenderTarget(calm)
+        renderer.render(flat, front)
         renderer.setRenderTarget(before)
         renderer.shadowMap.autoUpdate = shadows
         for (const o of hidden) o.visible = true
@@ -362,7 +375,12 @@ outgoingLight+=sum/all*shineOf*mirrorPower*vec3(${tint.map((q) => (q * strong).t
       }
       return mesh
     },
-    dispose: () => target.dispose(),
+    dispose() {
+      target.dispose()
+      calm.dispose()
+      calming.geometry.dispose()
+      calming.material.dispose()
+    },
   }
   return self
 }

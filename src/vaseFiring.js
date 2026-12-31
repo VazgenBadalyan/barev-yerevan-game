@@ -254,7 +254,7 @@ export function firing(kit, work) {
         if (k !== 'KeyE') return
         if (part === 'night') t = max(t, this_.long - 0.4)
         else if (part === 'dial') right = rules.right ? 9 : right
-        else if (['lid', 'in', 'shut', 'wait'].includes(part)) held = 1
+        else if (!held && ['lid', 'in', 'shut', 'wait'].includes(part)) held = 1
       },
       tick(dt) {
         t += dt

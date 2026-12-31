@@ -5,6 +5,9 @@ import { site as friendship } from './metroGateBarekamutyunPlan.js'
 import { east, west } from './metroGateDavidPlan.js'
 import { mall } from './metroGateAndranikPlan.js'
 import { youth } from './metroGateYouthPlan.js'
+import { signs } from './metroPlan.js'
+import { metroSign } from './metroSign.js'
+import { frame } from './sites.js'
 
 // The entrances of the metro in the streets that are cut into the ground. Every gate gets
 // build() of places.js, draws itself and gives back what it wants to do in every frame:
@@ -23,6 +26,11 @@ const gates = [
 
 export function metroGates(build) {
   const running = gates.map(([{ origin }, seen, code, gate]) => nearCode(code, (p) => Math.hypot(p.x - origin.x, p.z - origin.z) - seen, (q) => gate(q)(build)))
+  for (const { x, z, yaw, name } of signs) {
+    // The sign stands a step behind the place where one goes down.
+    const place = build(frame(x, z, yaw), name + ' metro, sign', () => metroSign(0, -1.1, 0, { one: true }))
+    running.push((p) => (place.visible = Math.hypot(p.x - x, p.z - z) < (phone ? 150 : 300)))
+  }
   return (p, t) => {
     for (const run of running) run(p, t)
   }

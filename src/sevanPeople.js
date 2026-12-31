@@ -280,7 +280,10 @@ export function sevanPeople({ scene, plan, ground, phone, layer, chairs }) {
         o.geometry = far ? plainBoot(kind) : fine
       }
     },
-    dispose: far.dispose,
+    dispose() {
+      crowd.clear()
+      far.dispose()
+    },
     solid(x, z, y, r, visit) {
       if (y > 1) return
       for (const [cx, cz, yaw, w, l] of lying) {

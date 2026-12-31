@@ -145,6 +145,9 @@ export function outingStage({ id, title, small = '', player, held: steer, input,
   }
   function press(k) {
     if (state === 'loading') return k === 'Escape' && leave()
+    // A button chosen with the Tab key is what Enter means.
+    const chosen = k === 'Enter' && open() && document.activeElement?.closest?.('#outing .sheet button')
+    if (chosen) return chosen.click()
     if (panelKeys) return panelKeys(k)
     if (open()) return ['Escape', 'KeyE', 'Enter'].includes(k) ? closeCard() : undefined
     if (k === 'KeyP') return photo(!picture)

@@ -70,7 +70,8 @@ export function skating({ ground = () => free } = {}) {
     t: 0, snow: 0, on: true, edge: 999, spray: 0, scrape: 0,
     doing: null, // the move that is going on: { id, share, points }
   }
-  const input = { push: 0, brake: 0, steer: 0, jump: false, spin: false, spiral: false, low: false }
+  // plain: the brake only stops, for the first steps.
+  const input = { push: 0, brake: 0, steer: 0, jump: false, spin: false, spiral: false, low: false, plain: false }
   const last = { x: 0, z: 0, y: 0, course: 0, turned: 0, lean: 0 }
   const show = { ...last }
   let rest = 0, events = [], under = free, look = 0
@@ -314,11 +315,11 @@ export function skating({ ground = () => free } = {}) {
     go('spiral', wantSpiral, wantSpiral ? 3.6 : 5)
     go('low', wantLow, wantLow ? 4.4 : 5)
     go('clown', wantClown && s.spiral < 0.3, 4.5)
-    hold('spiral', wantSpiral && s.spiral > 0.6, h, (t) => clamp(0.55 + t * 0.32, 0, 1.7), 0.9)
-    hold('clown', wantClown && s.clown > 0.6, h, () => 1, 0.8)
+    hold('spiral', wantSpiral && s.spiral > 0.6, h)
+    hold('clown', wantClown && s.clown > 0.6, h)
     if (wantLow) held.lean += (abs(s.lean) - held.lean) * min(1, h / max(0.1, held.low))
     go('duck', wantLow && abs(steer) < 0.3 && abs(s.lean) < 0.24, 4)
-    hold('low', wantLow && s.low > 0.6, h, (t) => clamp(0.55 + t * 0.36, 0, 1.7), 0.9, () => (held.lean > 0.24 ? 'hydro' : 'duck'))
+    hold('low', wantLow && s.low > 0.6, h)
     const posed = max(s.spiral, s.low, s.clown)
 
     // Bending the knees for a jump.
@@ -371,7 +372,7 @@ export function skating({ ground = () => free } = {}) {
         return tell('scrape', { power: clamp(v / 6) })
       }
     } else {
-      if (braked >= 0 && braked < 0.2 && v > 1.6 && s.on && !turn) {
+      if (braked >= 0 && braked < 0.2 && v > 1.6 && s.on && !turn && !input.plain) {
         chosen = !back
         goBack(!back, 0.3, leaning())
         tell('turn', {})
@@ -381,7 +382,7 @@ export function skating({ ground = () => free } = {}) {
       brakeUsed = false
     }
     // Standing still and pulling back: small fish shapes, backwards.
-    if (brake > 0.4 && braked > 0.2 && v <= 1.1) fish = true
+    if (brake > 0.4 && braked > 0.2 && v <= 1.1) fish = !input.plain
     if (brake <= 0.4) fish = false
     const swizzle = fish && s.on
     if (swizzle && !back) {
@@ -454,7 +455,13 @@ export function skating({ ground = () => free } = {}) {
     } else still = 0
   }
   // A pose that brings more the longer it is held, up to a point.
-  function hold(key, on, h, value, least, which = () => key) {
+  const poses = {
+    spiral: { value: (t) => clamp(0.55 + t * 0.32, 0, 1.7), least: 0.9, which: () => 'spiral' },
+    clown: { value: () => 1, least: 0.8, which: () => 'clown' },
+    low: { value: (t) => clamp(0.55 + t * 0.36, 0, 1.7), least: 0.9, which: () => (held.lean > 0.24 ? 'hydro' : 'duck') },
+  }
+  function hold(key, on, h) {
+    const { value, least, which } = poses[key]
     if (on) {
       held[key] += h
       if (held[key] > 0.25) s.doing = { id: which(), share: clamp(held[key] / 3.6), ...worth(which(), value(held[key])) }
@@ -610,6 +617,9 @@ export function skating({ ground = () => free } = {}) {
       trail.length = 0
     },
     end() {
+      // What is going on when the music ends counts as well.
+      for (const key in poses) hold(key, false, 0)
+      if (spinning && spinning.out === undefined && spinning.turns >= 1.4) pay(spinning.one ? 'onefoot' : 'spin', spinWorth(spinning), { turns: floor(spinning.turns), clean: true })
       score.open = false
       const kinds = new Set(score.done).size
       return { points: score.points, best: score.best, longest: score.longest, kinds, stars: starsFor(score.points, kinds) }

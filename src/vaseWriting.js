@@ -168,7 +168,7 @@ export function writing(kit, work) {
   // ------------------------------------------------------------ writing
   function brushwork(self, id) {
     const { mesh } = self, page = written(id, work.seed, work.outline), own = page.lines.slice(0, ownRows), sheet = letterSheet(work.outline), { side } = sheet, u = work.clay.u
-    const fast = page.strokes.findIndex((q) => q.row >= ownRows), rows = page.lines.map(() => [])
+    const rest = page.strokes.findIndex((q) => q.row >= ownRows), fast = rest < 0 ? page.strokes.length : rest, rows = page.lines.map(() => [])
     work.text = id
     // Where the middle of the writing is at every moment: letters jump, the vase turns evenly.
     for (const q of page.strokes) rows[q.row].push([(q.from + q.to) / 2, q.turn + q.pts[floor(q.pts.length / 2)][0] / q.r])
@@ -190,6 +190,8 @@ export function writing(kit, work) {
       const found = page.lines.findIndex((l) => pos <= l.to), row = found < 0 ? page.lines.length - 1 : found, line = page.lines[row], a = smooth[row], q = clamp((pos - line.from) * 2, 0, a.length - 1.001), i = floor(q)
       return { row, turn: a[i] + (a[i + 1] - a[i]) * (q - i), share: clamp((pos - line.from) / (line.to - line.from), 0, 1) }
     }
+    // A small thin vase may have no more rows than you write yourself.
+    const first = page.lines[ownRows]?.from ?? page.length
     const rules = brushing(own, place), dir = kit.way(spot, -cos(0.16), -sin(0.16), 0), phi = atan2(dir.x, dir.z)
     let next = 0, live = null, hold = null, alone = 0, pos = own[0].from, turn = place(pos).turn, wait = 6, finished = 0, dirty = [], level = own[0].s, lift = 1, pressed = 0, said = false, shown = false
     const tip = V(), out = V(), fineOf = new Map()
@@ -235,7 +237,7 @@ export function writing(kit, work) {
       },
       value: () => (alone ? '' : `${min(ownRows, rules.s.row + 1)}/${ownRows}`),
       low: () => !alone && rules.s.ink < 0.1,
-      share: () => (alone ? 0.5 + 0.5 * clamp((next - fast) / (page.strokes.length - fast), 0, 1) : 0.5 * rules.share),
+      share: () => (alone ? 0.5 + 0.5 * clamp((next - fast) / max(1, page.strokes.length - fast), 0, 1) : 0.5 * rules.share),
       hints: () => (alone ? [] : [['KeyQ', 'Q', 'Dip the brush'], ...(fingers ? [] : [['', 'E', 'Write'], ['', 'W S', 'Up, down']])]),
       start() {
         sheet.pencil(page.lines)
@@ -288,13 +290,13 @@ export function writing(kit, work) {
           if (s.ink < 0.08 && wait < 3 && !s.dipping) {
             kit.tell(lines.dry, 3)
             wait = 12
-          } else if (!said && s.pos > own[1].from && wait < 0) {
+          } else if (!said && s.pos > (own[1]?.from ?? 0) && wait < 0) {
             said = true
             kit.tell(s.miss > 0.35 ? lines.own : lines.violet, 4.5)
           }
         } else if (next < page.strokes.length || live) {
           alone += dt
-          const first = page.lines[ownRows].from, all = page.length - first, q = clamp(alone / 9.5, 0, 1)
+          const all = page.length - first, q = clamp(alone / 9.5, 0, 1)
           // It gathers speed first.
           pos = first + (all * (q < 0.12 ? (q * q) / 0.24 : q - 0.06)) / 0.94
           draw(pos, (q2) => q2.ink, (q2) => pencil(q2.row, q2.turn) / 100)

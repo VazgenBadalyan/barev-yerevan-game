@@ -61,10 +61,7 @@ export function floorPlan(cell = 6) {
     },
     height: (x, z, y = 0) => plan.under(x, z, y)?.y ?? -Infinity,
     // Is there ground to go on, not further down than a step?
-    open(x, z, y = 0) {
-      const q = plan.under(x, z, y)
-      return !!q && q.y > y - stepDown
-    },
+    open: (x, z, y = 0, from = y) => open(plan, x, z, y, from),
     // Calls visit with the way out and how far, for everything that a round body touches.
     contact(x, z, y, r, visit, tall = 1.7) {
       for (const q of near(x, z)) {
@@ -102,7 +99,13 @@ export function floorPlan(cell = 6) {
   }
   return plan
 }
-// One step on foot. Moves p, and returns how far it really went.
+// from: how high the ground is that you come from, when your feet are above it in a jump.
+function open(plan, x, z, y, from) {
+  const q = plan.under(x, z, y)
+  return !!q && q.y > from - stepDown
+}
+// One step on foot. Moves p, and returns how far it really went. In the air the ground below
+// you counts, not your feet: a jump goes on over a floor, but not over an edge.
 function walk(plan, p, dx, dz, r = 0.3) {
   let x = p.x + dx, z = p.z + dz
   for (let n = 0; n < 2; n++)
@@ -110,10 +113,10 @@ function walk(plan, p, dx, dz, r = 0.3) {
       x += nx * deep
       z += nz * deep
     })
-  const ox = p.x, oz = p.z
-  if (plan.open(x, z, p.y)) [p.x, p.z] = [x, z]
-  else if (plan.open(x, p.z, p.y)) p.x = x
-  else if (plan.open(p.x, z, p.y)) p.z = z
+  const ox = p.x, oz = p.z, below = plan.height(ox, oz, p.y), from = below > -Infinity ? min(p.y, below) : p.y
+  if (plan.open(x, z, p.y, from)) [p.x, p.z] = [x, z]
+  else if (plan.open(x, p.z, p.y, from)) p.x = x
+  else if (plan.open(p.x, z, p.y, from)) p.z = z
   return hypot(p.x - ox, p.z - oz)
 }
 // Several plans as one, each in its own place: a train that stands at a platform.
@@ -133,10 +136,7 @@ export function joined(list) {
       return best
     },
     height: (x, z, y = 0) => plan.under(x, z, y)?.y ?? -Infinity,
-    open(x, z, y = 0) {
-      const q = plan.under(x, z, y)
-      return !!q && q.y > y - stepDown
-    },
+    open: (x, z, y = 0, from = y) => open(plan, x, z, y, from),
     contact(x, z, y, r, visit, tall) {
       for (const q of list()) {
         const c = cos(q.turn), s = sin(q.turn)

@@ -180,10 +180,11 @@ export function metroOutside(paint, { phone = false, light = {} } = {}) {
       landscape(dt)
       weather()
     },
-    update(dt, route, s, dir, v) {
+    // held: the train waits for the next hall, and the tunnel goes on passing by.
+    update(dt, route, s, dir, v, held = false) {
       // The middle of a long tunnel is left out: rings and lamps go on as if nothing was.
       const jump = s - now.s
-      if (abs(jump) > 40 && !now.still && now.route === route) shift += dir * v * dt - jump
+      if ((held || abs(jump) > 40) && !now.still && now.route === route) shift += dir * v * dt - jump
       now = { still: false, route, s, dir, stop: closest(route, s) }
       blur += ((v / 60) * 0.65 - blur) * min(1, dt * 6)
       tunnel.shared.blur.value = blur

@@ -335,6 +335,7 @@ export default async function sevanVisit(stage, how, step) {
     } else {
       hands(stage, hud, k.input)
       // The first steps are only pushing, leaning and stopping.
+      k.input.plain = phase === 'first'
       if (phase === 'first') Object.assign(k.input, { jump: false, spin: false, spiral: false, low: false })
       else if (k.input.spin && onSkates()) k.input.spin = false
     }

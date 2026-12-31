@@ -270,6 +270,7 @@ export function workshopPeople(scene, plan, spots, { env } = {}) {
     crowd, mane,
     update: (dt, t, at) => crowd.update(dt, t, at),
     dispose() {
+      crowd.clear()
       picturesOf(vase)
       for (const m of extra) m.dispose()
     },
