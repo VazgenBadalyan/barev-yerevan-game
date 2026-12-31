@@ -188,9 +188,12 @@ export default async function sevanVisit(stage, how, step) {
     earn()
     stage.record('sevan', end.stars)
   }
-  // Closing the page before the card is there loses nothing.
-  addEventListener('pagehide', count)
-  stage.undo.push(() => removeEventListener('pagehide', count))
+  // Closing the page before the card is there loses nothing. A phone may only say that the
+  // page is hidden. This comes before the counting, which sends what it has at the same moment.
+  const closing = new AbortController(), early = { capture: true, signal: closing.signal }
+  addEventListener('pagehide', count, early)
+  addEventListener('visibilitychange', () => document.hidden && count(), early)
+  stage.undo.push(() => closing.abort())
   function result() {
     phase = 'result'
     count()
@@ -522,7 +525,7 @@ export default async function sevanVisit(stage, how, step) {
     },
     gone() {
       count()
-      removeEventListener('pagehide', count)
+      closing.abort()
       sounds.dispose()
       hud.remove()
       ride?.end()

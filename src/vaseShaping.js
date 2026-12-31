@@ -281,8 +281,12 @@ export function shaping(kit, work) {
           if (q) {
             // The finger keeps the distance to the hand that it had when it came down.
             const half = q.x < 0 ? -1 : 1
+            // A new stroke up the wall begins at the foot, however quickly it comes.
+            if (finger.fresh && s.part === 'raise' && s.hand.y > s.high * 0.6) s.hand.y = 0.8
             if (finger.fresh || !hold?.moved || hold.part !== s.part) hold = { part: s.part, half, y: s.hand.y - q.y * 100, r: craft.at(s.hand.y) - q.x * half * 100, moved: false }
             if (finger.moved > 5) hold.moved = true
+            // Farther down than the foot there is nothing: from there it goes up again at once.
+            if (s.part === 'raise') hold.y = max(hold.y, 0.8 - q.y * 100)
             if (hold.moved) to = { y: q.y * 100 + hold.y, r: q.x * hold.half * 100 + hold.r }
           }
         } else hold = null
