@@ -221,9 +221,16 @@ body:has(#outing .craft:not([hidden])) #touch {
 }
 @media (max-width: 520px) {
   #outing .sheet .vaseCard:not(.small) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     text-align: center;
+  }
+  /* A long word of another language has to fit as well. */
+  #outing .vaseCard > * {
+    max-width: 100%;
+  }
+  #outing .vaseCard:not(.small) h1 {
+    font-size: min(38px, 8.6vw);
   }
   #outing .vaseCard canvas {
     width: min(44vw, 190px);
@@ -236,6 +243,9 @@ body:has(#outing .craft:not([hidden])) #touch {
 @media (max-height: 480px) {
   #outing .sheet .vaseCard:not(.small) {
     grid-template-columns: 150px 1fr;
+  }
+  #outing .vaseCard:not(.small) h1 {
+    font-size: 27px;
   }
   #outing .vaseCard .stars {
     font-size: 24px;

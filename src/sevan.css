@@ -315,7 +315,7 @@
 }
 #outing.sevan .skateCard dl {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 13px 0 10px;
 }
@@ -347,6 +347,19 @@
 #outing.sevan .skateCard .actions button {
   min-height: 44px;
   padding: 9px 16px;
+}
+@media (max-width: 520px) {
+  /* Long words of other languages, three boxes beside each other. */
+  #outing.sevan .skateCard dl {
+    grid-template-columns: repeat(3, auto);
+    gap: 6px;
+  }
+  #outing.sevan .skateCard dl div {
+    padding-inline: 7px;
+  }
+  #outing.sevan .skateCard dt {
+    font-size: 10.5px;
+  }
 }
 @media (max-height: 520px) {
   #outing.sevan .skateCard {
