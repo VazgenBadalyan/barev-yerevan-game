@@ -19,7 +19,8 @@ import { zodiacGarden } from './zodiac.js'
 import { letterWall } from './alphabetWall.js'
 import { museumGarden } from './matenadaranGarden.js'
 import { gerdaMemorial } from './gerdaMemorial.js'
-import { metroRails } from './metroRails.js'
+import { nearCode } from './nearCode.js'
+import { seen as railsSeen, toLine } from './metroRailsPlan.js'
 import { victoryBridge } from './victoryBridge.js'
 import { footbridges } from './reachBridges.js'
 import { operaSculptures } from './operaSculptures.js'
@@ -172,7 +173,7 @@ export function* places(pace) {
   letterWall()
   museumGarden()
   gerdaMemorial()
-  const openLine = metroRails()
+  const openLine = nearCode(() => import('./metroRails.js'), (p) => toLine(p) - railsSeen(phone), (q) => q.metroRails())
   yield pace(0.28)
   const board = parkBoard(build)
   const updateFair = fair(build)

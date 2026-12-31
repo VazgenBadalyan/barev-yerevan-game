@@ -4,7 +4,7 @@
 // other parts of the city it is not there at all. Where it lies: metroRailsPlan.js.
 import * as T from 'three'
 import { phone, scene } from './engine.js'
-import { bed, bridge, cover, farEnd, gap, heading, middle, mouth, platform, rail, reach, thick, track, trainAt, wallAt } from './metroRailsPlan.js'
+import { bed, bridge, cover, farEnd, gap, heading, middle, mouth, platform, rail, reach, seen, thick, toLine, track, trainAt, wallAt } from './metroRailsPlan.js'
 import { lineMaterial, made, Pile } from './metroRailsKit.js'
 import { stationShell } from './metroRailsStation.js'
 import { trainFleet } from './metroRailsTrain.js'
@@ -16,7 +16,6 @@ const luck = (n, k = 0) => { const v = sin(n * 12.9898 + k * 78.233) * 43758.545
 const long = (farEnd - mouth) / 19 // metres of one stretch
 const stretches = Array.from({ length: 19 }, (_, i) => [mouth + i * long, mouth + (i + 1) * long])
 const detail = phone ? 85 : 150 // so far away the full detail is shown
-const seen = phone ? 420 : 900 // and so far the line at all
 
 const { plain, concrete, stones, track: laid, tin, slab, steel, dark, lamp, earth } = made
 const look = {
@@ -438,16 +437,12 @@ export function metroRails() {
     coarse = ends
   }
   const shell = stationShell(group, material), fleet = trainFleet(group), sound = trainSound()
-  const away = (p) => {
-    const z = max(mouth, min(farEnd, p.z))
-    return hypot(p.x - middle(z), p.z - z)
-  }
   let trains = []
   function update(p, t) {
-    const d = away(p)
-    group.visible = d < seen
+    const d = toLine(p)
+    group.visible = d < seen(phone)
     if (!group.visible) {
-      if (near.size && d > seen + 150) {
+      if (near.size && d > seen(phone) + 150) {
         for (const o of near.values()) drop(o)
         near.clear()
       }

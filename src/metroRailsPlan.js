@@ -80,6 +80,12 @@ export const station = frame(middle(6374.5), 6374.5, -atan((middle(6440) - middl
 export const wallAt = 2.32, thick = 0.34
 const within = (z, q) => z > q.from && z < q.to
 export const atStation = (z) => z > 6262 && z < 6500
+// How far it is from a place to the line, and from how far away the line is drawn at all.
+export function toLine(p) {
+  const z = max(mouth, min(farEnd, p.z))
+  return hypot(p.x - middle(z), p.z - z)
+}
+export const seen = (phone) => (phone ? 420 : 900)
 // The outer face of the line on one side: where it ends for people on the street.
 export const reach = (z, side) => track(z, side) + side * (wallAt + thick)
 
