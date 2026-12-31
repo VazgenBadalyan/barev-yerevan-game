@@ -1,7 +1,8 @@
+import { climbRails, signApproaches } from './cityCues.js'
 import { venuePrep } from './venuePrep.js'
-import { renderer, camera, phone, resting } from './engine.js'
+import { renderer, camera, phone } from './engine.js'
+import { buildPlace as build } from './buildPlace.js'
 import { sights as view } from './air.js'
-import { whenNear } from './whenNear.js'
 import { nalbandyanDetails } from './nalbandyanDetails.js'
 import { makeMyHotel } from './myHotel.js'
 import { island } from './sakharovPlan.js'
@@ -10,8 +11,8 @@ import { albaHotel } from './albaHotel.js'
 import { hillside } from './demirchyan.js'
 import { lane18 } from './isahakyanPlan.js'
 import { backOfEighteen } from './isahakyanCourt.js'
+import { prepareSilhouette } from './sighthillsStatue.js'
 import { mother, motherSquare } from './sighthillsMother.js'
-import { makeDavtashen } from './davtashenBridge.js'
 import { makeKievyan } from './kievyanBridge.js'
 import { squareArt as aznavourArt } from './aznavourArt.js'
 import { zodiacGarden } from './zodiac.js'
@@ -61,40 +62,6 @@ import {
   withSeed,
 } from './engine.js'
 import { Stone, masonry } from './stonework.js'
-
-// Republic Square, where everybody arrives. Further than this from it, a phone
-// waits with a place until the player comes near.
-const arrivalPoint = { x: east - 207, z: south + 815 },
-  atHand = 450
-
-function build(site, name, draw, datum) {
-  const { x, z } = site.origin,
-    h = datum ?? elevation(x, z)
-  const o = new T.Group()
-  o.name = name
-  o.position.set(x, h, z)
-  o.rotation.y = -site.angle
-  const fill = () => {
-    const from = resting?.begin()
-    flush()
-    const start = scene.children.length,
-      n = obstacles.length
-    withSeed(625, draw)
-    flush()
-    const parts = scene.children.slice(start)
-    if (parts.length) o.add(...parts)
-    const walls = obstacles.splice(n)
-    for (const w of walls) w.top += h
-    streets.registerSite(site, walls)
-    resting?.add(o, from)
-  }
-  // Part of another place, which puts it where it belongs afterwards.
-  const loose = !x && !z
-  if (phone && !loose && Math.hypot(x - arrivalPoint.x, z - arrivalPoint.z) > atHand) whenNear(o, fill)
-  else fill()
-  scene.add(o)
-  return o
-}
 
 function terrace() {
   const m = fabrics()
@@ -180,37 +147,36 @@ function hotel() {
   decal(label('Radisson   BLU', '#dec9ae', '#112448', 6), 14, 5, 3.82, 8.41, 1.61)
 }
 const bridgeSite = frame(lambada.x, lambada.z, lambada.angle)
-export async function places(pace) {
+export function* places(pace) {
   routeDetails()
   approach()
-  await pace(0.04)
+  yield pace(0.04)
   const ravine = victoryBridge(build)
   const crossings = footbridges(build)
   const greatBridge = makeKievyan(build)
-  await pace(0.08)
-  const northBridge = makeDavtashen(build)
+  yield pace(0.08)
   const squareArt = operaSculptures(build)
-  await pace(0.12)
+  yield pace(0.12)
   const historicParks = gardenSites(build)
   const updateGardens = gardens(build)
-  await pace(0.16)
+  yield pace(0.16)
   const station = stationFountain(build)
   const alley = shahumyan(build)
-  await pace(0.20)
+  yield pace(0.20)
   const metro = fountainCourt(build)
   const gates = metroGates(build)
   const lanes = kondLanes(build)
-  await pace(0.24)
+  yield pace(0.24)
   const festival = aznavourArt(build)
   const zodiac = zodiacGarden(build)
   letterWall()
   museumGarden()
   gerdaMemorial()
   const openLine = metroRails()
-  await pace(0.28)
+  yield pace(0.28)
   const board = parkBoard(build)
   const updateFair = fair(build)
-  const updateCivic = await civicBuildings(build, (part) => pace(0.3 + part * 0.6))
+  const updateCivic = yield* civicBuildings(build, (part) => pace(0.3 + part * 0.6))
   // Street views show deep shade at the theatre, the university end
   // of Abovyan and the café. Keep clear of each doorway and walker.
   for (const [x, z, h, type] of [
@@ -249,21 +215,23 @@ export async function places(pace) {
     if (streets.contact(p.x, p.z, 0.3, y) || streets.solid(p.x, p.z, y)) continue
     tree(p.x, y - 0.16, p.z, h, kind, z)
   }
-  await pace(0.92)
+  yield pace(0.92)
   const wheel = ferrisWheel()
   const updateUniversity = nalbandyanDetails(build)
   const updateHotel = makeMyHotel(build)
-  await pace(0.94)
+  yield pace(0.94)
   const updateAlba = albaHotel(build)
   const memorialIsland = build(island, 'Սախարովի հրապարակ', sakharov)
-  await pace(0.96)
+  yield pace(0.96)
   const updateHillside = hillside(build)
   const courtyard = build(lane18, 'Իսահակյան 18 · բակ', backOfEighteen)
-  await pace(0.98)
+  yield pace(0.98)
+  const silhouette = prepareSilhouette()
+  let refineMother
   const sights = [
     build(lavash, 'Լավաշ · 21 Tumanyan', terrace),
     build(frame(east + 187, south - 1210, 2.2), 'Հաղթանակի զբոսայգի', arch),
-    build(mother, 'Մայր Հայաստան', motherSquare),
+    build(mother, 'Մայր Հայաստան', () => { refineMother = motherSquare(silhouette.take()) }, undefined, true),
     build(frame(east + 342, south - 1320, 0.817), 'Radisson Blu', hotel),
     build(bridgeSite, 'Լամբադա', bridge),
   ]
@@ -286,7 +254,6 @@ export async function places(pace) {
     ravine(p, t)
     crossings(p)
     greatBridge(p, t)
-    northBridge(p)
     squareArt(p)
     historicParks(p, t)
     station(p, t)
@@ -304,8 +271,12 @@ export async function places(pace) {
     // Mother Armenia is seen from afar, but not on a phone: it would build the whole
     // hill at the start and never draw it.
     const hill = phone ? Math.min(2300, view.reach + 110) : 2300
-    for (const [i, o] of sights.entries())
-      o.visible = Math.hypot(p.x - o.position.x, p.z - o.position.z) < [195, 500, hill, 490, 650][i]
+    for (const [i, o] of sights.entries()) {
+      const distance = Math.hypot(p.x - o.position.x, p.z - o.position.z)
+      if (i === 2 && !refineMother) silhouette.approach(distance - hill)
+      o.visible = distance < [195, 500, hill, 490, 650][i]
+      if (i === 2) refineMother?.(distance)
+    }
   }
 }
 
@@ -392,50 +363,15 @@ function bridge() {
 function routeDetails() {
   // Small granite and metal barriers on the outside of the Saralanj climb.
   const color = 0x80756d
-  for (const e of streets.edges) {
-    if (
-      e.street.en !== 'Saralanj Highway' ||
-      !e.street.one ||
-      e.nx > -0.3 ||
-      e.a.x < east + 245 ||
-      e.a.x > east + 1440
-    )
-      continue
-    const d = e.street.w / 2 + 2.52,
-      angle = Math.atan2(e.nx, e.nz)
-    const n = Math.ceil(e.length / 6),
-      len = e.length / n
-    for (let i = 0; i < n; i++) {
-      const x = e.a.x + e.nx * len * (i + 0.5) - e.nz * d
-      const z = e.a.z + e.nz * len * (i + 0.5) + e.nx * d
-      if (streets.nearest(x, z).d < d - 0.32 || streets.solid(x, z)) continue
-      const y = elevation(x, z)
-      const tilt = -Math.atan2(
-        elevation(x + e.nx * len * 0.5, z + e.nz * len * 0.5) -
-          elevation(x - e.nx * len * 0.5, z - e.nz * len * 0.5),
-        len,
-      )
-      box(color, x, y + 0.75, z, 0.51, 3.97, len + 0.063, null, tilt, angle)
-      box(0xc5ae91, x, y + 2.76, z, 0.64, 0.26, len + 0.076, null, tilt, angle)
-      box(0xb19c83, x, y + 1.17, z, 0.63, 3.17, 0.43, null, 0, angle)
-    }
+  for (const [x, y, z, len, tilt, angle] of streets.cues?.rails ?? climbRails(streets)) {
+    box(color, x, y + 0.75, z, 0.51, 3.97, len + 0.063, null, tilt, angle)
+    box(0xc5ae91, x, y + 2.76, z, 0.64, 0.26, len + 0.076, null, tilt, angle)
+    box(0xb19c83, x, y + 1.17, z, 0.63, 3.17, 0.43, null, 0, angle)
   }
 }
 function approach() {
-  for (let [x, z, angle, text, hy] of [
-    [1513, -847, 1.26, '↗  MONUMENT', 'ՄՈՆՈՒՄԵՆՏ'],
-    [1124, -1035, -1.56, '↑  AZATUTYAN', 'ԱԶԱՏՈՒԹՅԱՆ'],
-    [335, -1028, -1.18, '↑  VICTORY PARK', 'ՀԱՂԹԱՆԱԿԻ ԱՅԳԻ'],
-    [705, -1967, 0.637, '↗  KOMITAS', 'ԿՈՄԻՏԱՍ'],
-    [878, -2652, 0.08, '↑  ADONTS', 'ԱԴՈՆՑ'],
-  ]) {
-    const q = streets.nearest(east + x, south + z)
-    const d = q.edge.street.w / 2 + 1.88,
-      cos = Math.cos(angle),
-      sin = Math.sin(angle)
-    const u = q.x + d * cos,
-      v = q.z + d * sin,
-      y = elevation(u, v)
+  for (const [u,v,angle,text,hy] of streets.cues?.approaches ?? signApproaches(streets)) {
+    const cos = Math.cos(angle), sin = Math.sin(angle), y = elevation(u,v)
     cyl(0x6c7472, u, y + 3.43, v, 0.129, 6.86)
     const a = u - 3.73 * cos,
       b = v - 3.73 * sin

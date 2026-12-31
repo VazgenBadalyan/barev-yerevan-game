@@ -113,18 +113,7 @@ export function cityPrep(renderer, scene, { now = () => performance.now(), cores
     }
     if (!list.length) return
     const before = renderer.info.programs.length
-    // Reflections use linear colour, which takes programs of its own. The
-    // ordinary ones come last, so materials stay set up for the main picture.
-    if (mirror) {
-      const target = renderer.getRenderTarget()
-      try {
-        renderer.setRenderTarget(mirror.getRenderTarget())
-        renderer.compile(group(list), mirror.camera, scene)
-      } finally {
-        renderer.setRenderTarget(target)
-      }
-    }
-    renderer.compile(group(list), camera, scene)
+    prepareViews(renderer, scene, camera, list, mirror)
     making.push(...renderer.info.programs.slice(before))
   }
   return {
@@ -145,4 +134,21 @@ export function cityPrep(renderer, scene, { now = () => performance.now(), cores
       else while (queue.length && making.length < atOnce && now() < until) ask(camera)
     },
   }
+}
+
+// A moving actor may first appear simultaneously in the main picture and
+// a mirror. Request the same variants as the incremental city preparation.
+export function prepareViews(renderer, scene, camera, list, mirror) {
+  // Reflections use linear colour, which takes programs of its own. The
+  // ordinary ones come last, so materials stay set up for the main picture.
+  if (mirror) {
+    const target = renderer.getRenderTarget()
+    try {
+      renderer.setRenderTarget(mirror.getRenderTarget())
+      renderer.compile(group(list), mirror.camera, scene)
+    } finally {
+      renderer.setRenderTarget(target)
+    }
+  }
+  renderer.compile(group(list), camera, scene)
 }

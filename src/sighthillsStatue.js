@@ -2,7 +2,7 @@
 // one hand grips the hilt from above, the other carries the blade from below,
 // and a round shield with six rays leans at her feet. Metres above the plinth,
 // x to the right of the visitor, z towards him.
-import { carve, egg, limb, net, shade, slab, soft, trunk } from './sighthillsNet.js'
+import { carve, egg, limb, finish, netSteps, shadeSteps, slab, soft, trunk } from './sighthillsNet.js'
 
 const { PI, abs, cos, hypot, max, min, sin } = Math
 export const height = 22
@@ -297,11 +297,14 @@ function buckler(out, around) {
 // city. A wider net at her feet would cost her the mouth and the fingers.
 const nets = { 1: [0.21, 0.105, 108, 10, 40], 0.5: [0.3, 0.15, 72, 5, 28], 0: [0.34, 0, 40, 4, 18] }
 export function motherArmenia(fine = 1) {
+  return finish(statueSteps(fine))
+}
+export function* statueSteps(fine = 1) {
   const [body, head, around, up, rim] = nets[fine]
   const out = { pos: [], normal: [], open: [], index: [] }
-  const add = (from, to, step, f = figure) => {
-    const n = net(f, from, to, step),
-      { normal, open } = shade(f, n.pos),
+  function* add(from, to, step, f = figure) {
+    const n = yield* netSteps(f, from, to, step),
+      { normal, open } = yield* shadeSteps(f, n.pos),
       start = out.pos.length / 3
     for (const p of n.pos) out.pos.push(p)
     for (const p of normal) out.normal.push(p)
@@ -309,10 +312,10 @@ export function motherArmenia(fine = 1) {
     for (const i of n.index) out.index.push(start + i)
   }
   if (fine) {
-    add([-6.4, 11.95, -2.2], [4.4, 19.25, 3.2], body)
+    yield* add([-6.4, 11.95, -2.2], [4.4, 19.25, 3.2], body)
     // The head begins inside the neck, so its seam is out of sight.
-    add([-1.1, 19.05, -1.7], [1.75, 22.2, 1.9], head)
-  } else add([-6.6, 11.8, -2.4], [4.6, 22.3, 3.4], body)
+    yield* add([-1.1, 19.05, -1.7], [1.75, 22.2, 1.9], head)
+  } else yield* add([-6.6, 11.8, -2.4], [4.6, 22.3, 3.4], body)
   column(out, null, around, up)
   sword(out)
   buckler(out, rim)
@@ -322,4 +325,62 @@ export function motherArmenia(fine = 1) {
   // The end of the sash behind her left hip.
   for (let i = 0; i < 3; i++) brick(out, 2.22 + i * 0.13, 10.95 - i * 0.12, 0.55 - i * 0.34, 0.34, 2.5 - i * 0.3, 0.42, 0.6 + i * 0.12)
   return out
+}
+
+// The distant silhouette is already in view. Prepare the two closer
+// meshes before their original LOD distances of 230 m and 72 m. Skip
+// intermediate work on a detour and finish immediately on a direct visit.
+export function refineStatue(attach, now = () => performance.now()) {
+  let next = 0, work
+  const levels = [[0.5, 670, 246], [1, 365, 88]]
+  return (distance) => {
+    if (next === levels.length) return
+    const [, approach] = levels[next]
+    if (distance > approach) {
+      work = undefined
+      return
+    }
+    const deadline = now() + 1.4
+    do {
+      work ??= statueSteps(levels[next][0])
+      const part = work.next()
+      if (part.done) {
+        attach(levels[next][0], part.value)
+        work = undefined
+        next++
+        if (next === levels.length || distance > levels[next][2]) return
+      }
+    } while (distance <= levels[next][2] || now() < deadline)
+  }
+}
+
+// A distant place is first drawn when it crosses the view limit. Use
+// the last 240 m before that crossing to prepare its silhouette. A turn
+// away releases the partial arrays. An immediate visit can finish in place.
+export function prepareSilhouette(now = () => performance.now()) {
+  let work, surface
+  return {
+    approach(remaining) {
+      if (remaining > 240) {
+        work = surface = undefined
+        return
+      }
+      if (surface || remaining <= 0) return
+      work ??= statueSteps(0)
+      const deadline = now() + 1.2
+      do {
+        const part = work.next()
+        if (part.done) {
+          surface = part.value
+          work = undefined
+          return
+        }
+      } while (now() < deadline)
+    },
+    take() {
+      const mesh = surface ?? finish(work ?? statueSteps(0))
+      work = surface = undefined
+      return mesh
+    },
+  }
 }

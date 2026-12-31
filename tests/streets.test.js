@@ -1,7 +1,7 @@
 import { roadLevel } from '../src/gorgePlan.js'
 import { elevation, streetFloor } from '../src/elevation.js'
 import { ground, tyreSurface, levels, summit } from '../src/terrain.js'
-import { hill, yard, adontsDrop, cascadeDrop, siteName, onSteps } from '../src/sites.js'
+import { hill, yard, adontsDrop, cascadeDrop, siteName, onSteps, setStorySet } from '../src/sites.js'
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
@@ -52,7 +52,7 @@ test('the ground and vehicle clearance hold along every imported centreline', ()
       if (
         !Number.isFinite(y) ||
         y !== streetFloor(x, z, null, level) ||
-        !inCentre(x) ||
+        !inCentre(x, z) ||
         !map.contains(x, z) ||
         map.solid(x, z, y) ||
         map.contact(x, z, 1.32, y)
@@ -73,7 +73,11 @@ test('the Opera blocks sightlines from Freedom Square and the spawn is clear', (
   assert.equal(map.rayDistance({ ...p, y: 95 }, { x: 0, y: 0, z: -1 }, 100), 100)
 })
 
-test('both mapped staircases reach the summit and match the course tyre profile', () => {
+test('both mapped staircases reach the summit and match the course tyre profile', t => {
+  // Sample the old course in its own scene. The rotated streets at hill
+  // stay mapped while these same local coordinates also exist in Avan.
+  setStorySet(true)
+  t.after(() => setStorySet(false))
   for (const k of [-1, 1]) {
     for (let z = -301; z <= 5; z += 0.21) {
       const x = k * 20.45,

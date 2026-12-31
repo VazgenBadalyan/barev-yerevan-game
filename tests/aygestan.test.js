@@ -10,7 +10,8 @@ import { ground } from '../src/terrain.js'
 import { sheetRoof } from '../src/noragyugh.js'
 import { roofKind } from '../src/tinRoof.js'
 import { aygestanWall } from '../src/aygestanWalls.js'
-import { gardenSigns, gardenStops, hasAygestan } from '../src/aygestanPlan.js'
+import { gardenSigns, gardenStops } from '../src/aygestanPlan.js'
+import { hasAygestan } from '../tools/surveys/aygestanPlan.js'
 import { eastGardens } from '../src/norkPlan.js'
 import trees from '../src/aygestanTrees.json' with { type: 'json' }
 const net = makeNetwork(data)

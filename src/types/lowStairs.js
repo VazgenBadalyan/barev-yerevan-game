@@ -1,7 +1,7 @@
 // Stairs of stone or concrete outside the house, up to the floor of the family.
 // They stand along a wall to the yard, away from the road, and are as solid as
 // they look: the walls of the map know about them.
-import { streets } from '../streets.js'
+import { size, streets } from '../streets.js'
 import { frame } from '../sites.js'
 import { cheek, level, upwards, across } from './lowParts.js'
 import { boards, dice, sheet } from './lowPlan.js'
@@ -34,9 +34,28 @@ export function stairsOf(q) {
   const key = id + ':' + k
   if (places.has(key)) return places.get(key)
   places.set(key, null)
+  // The first corner chooses the drawing tile, including at a seam.
+  // Keep only the wall number and direction for a later visit.
+  const planKey = 'steps:' + id
+  const earlier = streets.placements?.take(planKey)
+  let forget, chosen
+  if (streets.whenTileLeaves) {
+    const { x, z } = building.pts[0]
+    streets.whenTileLeaves(Math.floor(x / size), Math.floor(z / size), () => {
+      if (forget || !streets.placements?.take(planKey))
+        streets.placements?.put(planKey, { wall: forget ? k : -1, dir: chosen, byteLength: 128 })
+      if (forget) {
+        forget()
+        owners.delete(id)
+      }
+      places.delete(key)
+    })
+  }
+  if (earlier && earlier.wall !== k) return null
   if (owners.has(id) || half < 2.75) return null
   const s = dice(id, 51) < 0.5 ? -1 : 1
   for (const dir of [s, -s]) {
+    if (earlier && dir !== earlier.dir) continue
     // They begin near one corner and climb towards the other.
     const foot = grade(-dir * (half - 0.4)),
       rise = ground + step - foot
@@ -47,11 +66,13 @@ export function stairsOf(q) {
     if (long > 2 * half - 0.5) continue
     const x0 = -dir * (half - 0.25)
     const [l, r] = [x0, x0 + dir * long].sort((a, b) => a - b)
-    if (Math.abs(grade(x0 + dir * long) - foot) > 0.7 || reserved((l + r) / 2, long / 2) || !open(building, f, l, r)) continue
+    if (Math.abs(grade(x0 + dir * long) - foot) > 0.7 || reserved((l + r) / 2, long / 2)) continue
+    if (!earlier && !open(building, f, l, r)) continue
+    chosen = dir
     const spot = { x0, dir, n, run, foot, deck: ground + step, l, r, turn: x0 + dir * run }
     const [x, z] = f.point((l + r) / 2, deep / 2)
-    streets.registerSite(frame(0, 0, 0), [
-      { x, z, w: long / 2, d: deep / 2, angle: -Math.atan2(f.sin, f.cos), top: spot.deck },
+    forget = streets.registerSite(frame(0, 0, 0), [
+      { x, z, yardObject: true, w: long / 2, d: deep / 2, angle: -Math.atan2(f.sin, f.cos), top: spot.deck },
     ])
     owners.add(id)
     places.set(key, spot)

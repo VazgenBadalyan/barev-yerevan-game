@@ -1,4 +1,4 @@
-import { surfaceOf } from '../houseFacts/index.js'
+import { surfaceOf } from '../factWalls.js'
 import { dealt, dice, quarterDesign, quarterOf, quarterSkin, rust } from './lowQuarter.js'
 export { dice }
 

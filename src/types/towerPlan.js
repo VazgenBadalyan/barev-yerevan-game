@@ -5,7 +5,7 @@
 //   g  glass from floor to floor    b  a bay of balconies in the second stone
 //   -  stone without an opening
 import { choose, dice } from './lowPlan.js'
-import { surfaceOf } from '../houseFacts/index.js'
+import { surfaceOf } from '../factWalls.js'
 
 export const towerDesigns = ['slots', 'stacks', 'frame', 'bands', 'glass']
 const work = new Set(['commercial', 'office', 'hotel', 'retail'])

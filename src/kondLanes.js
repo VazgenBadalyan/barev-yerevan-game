@@ -1,3 +1,4 @@
+import { linesAcrossKond } from './cityCues.js'
 import { paintedCorner } from './paintedCorner.js'
 import * as T from 'three'
 import { mesh, box, paint, std } from './engine.js'
@@ -196,8 +197,7 @@ function serviceWires(site, base, x, z, nx, nz, l, r) {
   }
 }
 function lines(site, base) {
-  const animated = [],
-    used = []
+  const animated = []
   const fabrics = colours.map((c) => std(c, { side: T.DoubleSide }))
   const towels = []
   for (let i = 0; i < 4; i++) {
@@ -213,18 +213,9 @@ function lines(site, base) {
     g.computeVertexNormals()
     towels.push(g)
   }
-  for (const e of streets.edges) {
-    const simeon = e.street.en === 'Simeon Yerevantsi Street'
-    if (e.length < 4.75 || (!simeon && (!/^(Kond|Rustaveli)/.test(e.street.en) || e.street.w > 6))) continue
-    const x = (e.a.x + e.b.x) / 2,
-      z = (e.a.z + e.b.z) / 2
-    if (used.some((p) => Math.hypot(p.x - x, p.z - z) < 13.5)) continue
-    const nx = -e.nz,
-      nz = e.nx
-    const origin = { x, z, y: elevation(x, z) + 1.63 }
-    const [l, r] = [-1, 1].map((k) => streets.rayDistance(origin, { x: nx * k, z: nz * k, y: 0 }, 9.5))
-    if (Math.max(l, r) > 8.92 || l + r < 3.35) continue
-    used.push({ x, z })
+  let count = 0
+  for (const [x, z, nx, nz, l, r, simeon] of streets.cues?.lines ?? linesAcrossKond(streets)) {
+    count++
     if (simeon) {
       serviceWires(site, base, x, z, nx, nz, l, r)
       continue
@@ -266,7 +257,7 @@ function lines(site, base) {
     }
     const n = Math.min(7, Math.floor((len - 1.18) / 0.841))
     for (let k = 0; k < n; k++) {
-      const i = k + used.length * 3
+      const i = k + count * 3
       const q = point(0.5 + (0.86 / len) * (k + 0.5 - n / 2))
       const item = mesh(towels[i % 4], fabrics[i % 7], q.x, q.y, q.z)
       item.rotation.order = 'YXZ'

@@ -120,10 +120,10 @@ function serviceRoof(f, base) {
 }
 export function drawInnerCourts(b, building, style, top) {
   const { id, profile } = building
-  const [wall, accent, bay] = finishes[id],
+  const [wall, accent, bay] = finishes[id] ?? [style.tint, 0x725951, 3.5],
     expo = id === 2887670,
     hotel = id === 13999706
-  const floors = profile.floors || Math.round(building.h / 3.42)
+  const floors = profile.floors || profile.estimate || Math.round(building.h / 3.42)
   for (const court of building.courts) {
     const { pts } = court,
       world = b.frame(0, 0)
@@ -165,6 +165,21 @@ export function drawInnerCourts(b, building, style, top) {
       f.panel(0, base - 0.01, base + 0.62, 0.018, w, accent, 0, 0.85)
       ledge(f, 0, top - 0.13, 0.225, w, 0.29, 0.228, accent)
       ledge(f, 0, top + 0.038, 0.293, w, 0.076, 0.3, linen)
+      // The Arabkir wells have a surveyed perimeter, with no reference
+      // for individual openings. Reuse the exterior finish and a simple
+      // window rhythm. Keep the sightlines clear in the narrow returns.
+      if (!finishes[id]) {
+        if (w > 1.8) for (let j = 0; j < floors; j++) {
+          const y = base + j * height
+          row(count, w, x => {
+            const width = Math.min(span * 0.53, 1.7)
+            f.panel(x, y + height * 0.24, y + height * 0.8, 0.04, width, linen, 21)
+            f.panel(x, y + height * 0.27, y + height * 0.77, 0.07, width - 0.14, 0x404e59, 21)
+            f.panel(x, y + height * 0.27, y + height * 0.77, 0.09, 0.056, linen, 21)
+          })
+        }
+        continue
+      }
       if (hotel) f.panel(0, top, top + 0.46, 0, w, accent, 21)
       for (let j = 0; j < floors; j++) {
         const y = base + height * j

@@ -125,6 +125,22 @@ test('The fronts of a street differ', () => {
   for (const style of ['box', 'panel', 'letters', 'cloth']) assert.ok(styles.get(style) > 40, style)
   assert.ok(new Set(drawn.map(({ answer }) => answer?.board)).size > 25)
 })
+test('A tight letter sheet reclaims only empty padding and measures each name once', () => {
+  const names = Array.from({length: 210}, (_, i) => [String(i),0])
+  let calls = 0
+  const compact = plan(names, () => { calls++; return 2040 })
+  assert.equal(calls,names.length)
+  assert.equal(compact.height,105*row)
+  assert.ok(compact.widths.every(w=>w-2*compact.pad===2040))
+  const tight=plan(names,()=>2044)
+  assert.equal(tight.pad,2)
+  assert.equal(tight.height,105*row)
+  assert.ok(tight.widths.every(w=>w-2*tight.pad===2044))
+  const normal=plan(names.slice(0,2),()=>2040)
+  assert.equal(normal.pad,6)
+  assert.ok(normal.widths.every(w=>w-2*normal.pad===2040))
+})
+
 test('All words fit one picture, and each has a place of its own', () => {
   assert.ok(sheet.height <= 4096, String(sheet.height))
   const rows = new Map()
@@ -214,7 +230,15 @@ test('Names of streets hang on a post at the crossing of two streets, Armenian a
       }
     }), s, sheet.find)
     // Both streets, both languages, both sides.
-    assert.equal(boards.length, 8)
+    assert.equal(boards.length, 2 * plateWords([s]).length)
+    for (const plate of s.plates) {
+      const spans = plateWords([{ plates:[plate] }])
+      for (const [font, text] of [[0,plate.hy],[1,plate.en]]) {
+        const parts = spans.filter(([,f])=>f===font)
+        assert.equal(parts.map(([part])=>part).join(''), text)
+        assert.ok(parts.every(([part])=>sheet.find(part,font)))
+      }
+    }
     assert.ok(boards.every((q) => q.tint === '#25479a'))
   }
 })
@@ -261,4 +285,18 @@ test('A car knocks the sign of a street over instead of standing in it', () => {
   assert.ok(Math.max(...heights) < 9.4 && Math.min(...heights) > 6.8, `it lies on the ground, ${Math.min(...heights)} to ${Math.max(...heights)}`)
   take('sign')
   world.ground = before
+})
+
+test('a crowded city keeps the dimensions of signs while staying within a single texture', () => {
+  const labels = Array.from({length: 220}, (_, i) => ['Ա' + i, 0])
+  let measured = 0
+  const atlas = plan(labels, () => { measured++; return 2040 })
+  assert.equal(measured, labels.length)
+  assert.ok(atlas.height <= 4096)
+  for (const [i, pair] of labels.entries()) {
+    const spot = atlas.find(...pair)
+    assert.equal(spot.long, (2040 + 2 * atlas.pad) / row)
+    assert.ok(atlas.widths[i] > 2 * atlas.pad)
+    assert.ok(spot.left >= 0 && spot.right <= 1 && spot.top <= 1 && spot.bottom >= 0)
+  }
 })

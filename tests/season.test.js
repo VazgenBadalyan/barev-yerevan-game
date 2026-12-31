@@ -188,6 +188,37 @@ for (const phone of [false, true])
     }
   })
 
+test('the square lights cover the clock tower, leave its dial and doorway free, and stay few', () => {
+  changeSeason(overlook, 1)
+  // How many lights each kind of screen drew before the tower had any.
+  for (const [phone, most] of [
+    [true, 9246],
+    [false, 16640],
+  ]) {
+    const scene = new Scene()
+    const square = winterSquare(scene, phone)
+    square.tower({ X: centre.x + 80, Z: centre.z - 70, cos: 1, sin: 0 })
+    square.update(0, true, 1)
+    const arch = scene.getObjectByName('Republic Square • winter').children.find((o) => o.isPoints)
+    const { array } = arch.geometry.attributes.position
+    let count = 0
+    for (let i = 0; i < array.length; i += 3) {
+      const x = array[i] - 80,
+        y = array[i + 1]
+      assert.ok(Math.abs(x) < 7.2 && y > 0 && y < 30, 'on the tower')
+      assert.ok(Math.hypot(x, y - 18.64) > 2.7, 'not on the dial')
+      assert.ok(Math.abs(x) > 3.9 || Math.hypot(x, Math.max(0, y - 6)) > 3.9, 'not in the doorway')
+      count++
+    }
+    assert.ok(count > 500)
+    let all = 0
+    scene.traverse((o) => {
+      if (o.isPoints) all += o.geometry.attributes.position.count
+    })
+    assert.ok(all < most, all + ' lights')
+  }
+})
+
 test('a summer mission borrows the season and does not lose the winter somebody chose', async () => {
   const kept = new Map()
   const before = globalThis.localStorage

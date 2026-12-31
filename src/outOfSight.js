@@ -73,6 +73,8 @@ export class OutOfSight {
     this.scene = scene
     this.camera = camera
     this.picture = 0
+    this.nested = 0
+    this.collecting = false
     this.turn = 0
     this.things = new Map()
     this.free = [] // questions that can be used again
@@ -113,7 +115,9 @@ export class OutOfSight {
     const own = mesh.onBeforeRender
     mesh.onBeforeRender = (renderer, scene, camera, ...rest) => {
       own.call(mesh, renderer, scene, camera, ...rest)
-      if (scene !== this.scene || camera !== this.camera) return
+      // A render target can use the city camera for every frame. Its
+      // passes never advance the query clock or retire the previous set.
+      if (!this.collecting || scene !== this.scene || camera !== this.camera) return
       let it = this.things.get(mesh)
       if (!it) {
         this.things.set(mesh, (it = new Thing(mesh, this.turn++)))
@@ -125,13 +129,31 @@ export class OutOfSight {
   // Right before a picture. leave(mesh) keeps something out of it. Mirrors and
   // portraits show everything.
   begin(renderer, camera, target, leave) {
+    // A reflector can render this scene again while the outer render list
+    // still has our boxes queued. Hide them for the inner pass and resume
+    // the original frame after it returns. Only its own end releases them.
+    if (camera !== this.camera || target) {
+      if (this.nested) this.nested++
+      else if (this.collecting) {
+        this.nested = 1
+        this.resumeBoxes = this.boxes.visible
+        this.boxes.visible = this.collecting = false
+      }
+      return
+    }
+    // The next main pass also recovers from an interrupted mirror (for
+    // example, if a lost context prevented the matching scene callback).
+    if (this.nested) {
+      this.nested = 0
+      this.boxes.visible = this.resumeBoxes
+    }
     this.end()
-    if (camera !== this.camera || target) return
     const gl = renderer.getContext()
     if (!gl.createQuery || gl.isContextLost()) return
     if (!this.gl) renderer.domElement.addEventListener('webglcontextrestored', () => this.forget())
     this.gl = gl
     if (!this.prepared(renderer)) return
+    this.collecting = true
     const now = ++this.picture, e = camera.matrixWorld.elements
     const step = Math.hypot(this.eye.x - e[12], this.eye.y - e[13], this.eye.z - e[14])
     this.eye.set(e[12], e[13], e[14])
@@ -185,6 +207,22 @@ export class OutOfSight {
     return Math.sqrt(sum)
   }
   end() {
+    if (this.nested) {
+      if (--this.nested === 0) {
+        this.collecting = true
+        this.boxes.visible = this.resumeBoxes
+      }
+      return
+    }
+    this.collecting = false
+    // Pooled boxes outlive individual streets. The active queries already
+    // live on Thing and need no reference from an idle box.
+    if (this.boxes.visible) {
+      for (const box of this.pool) {
+        if (!box.visible) break
+        box.it = null
+      }
+    }
     this.boxes.visible = false
   }
   box() {
@@ -196,6 +234,7 @@ export class OutOfSight {
     let asking = null
     box.onBeforeRender = () => {
       const { gl } = this, { it } = box
+      if (!this.collecting || !it) return
       it.last = this.picture
       if (it.asked.length > 3) return
       asking = this.free.pop() ?? gl.createQuery()

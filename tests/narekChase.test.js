@@ -3,11 +3,23 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { chase, reach, tumble, yard } from '../src/narekPlan.js'
 import { makeNetwork, east, south } from '../src/streets.js'
+import { towLine } from '../src/towLine.js'
+import { lanePlan } from '../src/trafficFlow.js'
+import { transitSegments } from '../tools/transit.mjs'
+import { transitNear } from '../src/transit.js'
 import { cascadeDrop } from '../src/sites.js'
 
 const dt = 1 / 30
 const route = JSON.parse(readFileSync(new URL('../src/towRoute.json', import.meta.url)))
 const net = makeNetwork(JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url))))
+
+test('The chase follows every lane before those streets load', () => {
+  const streamed = towLine(route, transitNear(transitSegments(net)), lanePlan([]))
+  const original = towLine(route, net.near, lanePlan([]))
+  assert.equal(streamed.n, original.n)
+  assert.deepEqual(streamed.leg, original.leg)
+  for (let s = 0; s < original.n; s++) assert.deepEqual(streamed.at(s), original.at(s))
+})
 
 test('the tow truck keeps to real lanes, from the Cascade round the centre', () => {
   const names = new Set()

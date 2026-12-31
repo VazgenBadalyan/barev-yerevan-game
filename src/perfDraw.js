@@ -2,7 +2,7 @@ import * as T from 'three'
 import { renderer, scene, camera, sun } from './engine.js'
 import { perfShadow } from './perfShadow.js'
 import { elevation } from './elevation.js'
-import { inCentre, streets, size } from './streets.js'
+import { inCentre } from './streets.js'
 import { Welcome } from './perfFirst.js'
 import { winter } from './season.js'
 import { quarter, rings, skylines, wallOf } from './perfSight.js'
@@ -275,15 +275,20 @@ function sideways(view) {
 // blocks of the city stand in full detail.
 export function perfDraw(solid, tiles) {
   if (!perfOn) return { changed() {}, sky }
-  const walls = []
-  for (const b of streets.blocks) {
-    if (!(b.h > 2.6) || !solid(b)) continue
-    const h = b.upperWing?.base ?? (b.watch ? 10.6 : b.h)
-    const wall = wallOf(b.pts, Math.max(...b.pts.map((p) => elevation(p.x, p.z))) + h - 0.35)
-    wall.tile = Math.floor(b.pts[0].x / size) * 2000 + Math.floor(b.pts[0].z / size)
-    walls.push(wall)
+  // Only a tile that stands can hide the scene. Its occluders are made
+  // once with its walls, and vanish with the tile after a jump or eviction.
+  function outlines(blocks, tile) {
+    const walls = []
+    for (const b of blocks) {
+      if (!(b.h > 2.6) || !solid(b)) continue
+      const h = b.upperWing?.base ?? (b.watch ? 10.6 : b.h)
+      const wall = wallOf(b.pts, Math.max(...b.pts.map(p => elevation(p.x, p.z))) + h - .35)
+      wall.tile = tile
+      walls.push(wall)
+    }
+    return walls
   }
-  const nearby = quarter(walls)
+  let nearby
   const was = new Float64Array(16)
   let list = null,
     standing = [],
@@ -308,12 +313,13 @@ export function perfDraw(solid, tiles) {
     room = 24000
     front.begin(open)
     lens = (renderer.domElement.height / 2) * view.projectionMatrix.elements[5]
-    covered = inCentre(x) && y > elevation(x, z) - 0.2
+    covered = inCentre(x, z) && y > elevation(x, z) - 0.2
     if (!covered) {
       list = null
       Object.assign(eye, { x, y, z })
       return
     }
+    nearby ??= quarter([...tiles.values()].flatMap(slot => slot.occluders ?? []))
     const around = nearby(x, z)
     if (around !== list) {
       list = around
@@ -349,7 +355,8 @@ export function perfDraw(solid, tiles) {
   }
   return {
     // A block has been built or taken away.
-    changed: () => (list = null),
+    outlines,
+    changed: () => { nearby = list = null },
     sky,
   }
 }

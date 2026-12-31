@@ -77,7 +77,9 @@ export function printHouse(id, p, h) {
     style,
     floors,
     edges,
-    front,
+    // A mapped door is more precise than the default face of a plot.
+    // Keep the original face in the seed so moving a door never repaints it.
+    front: p.pin ? p.front : front,
     material:
       p.material === 'brick'
         ? 23

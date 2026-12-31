@@ -1,3 +1,3 @@
-// Vite picks each.js for the dev server and all.js for "npm run build", see
-// package.json here. One file with both would load everything in both cases.
-export { files } from '#streets'
+// The website imports only nearby stretches. The standalone builder in
+// tools/pack.mjs inlines these imports for play without a connection.
+export const files = import.meta.glob('../streets/*.js')

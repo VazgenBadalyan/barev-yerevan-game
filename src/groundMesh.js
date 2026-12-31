@@ -1,3 +1,14 @@
+// The pilot's southern streets used one plane at the local datum. An outer
+// district can now sit well below it. Check every 12 m survey post,
+// including the last shared row and column, before taking that shortcut.
+// A tile is 144 m wide and its origin is on the same grid as the survey.
+export function streetCuts(x,z,size,height) {
+  for (let v=z;v<=z+size;v+=12)
+    for (let u=x;u<=x+size;u+=12)
+      if (height(u,v)!==0) return 48
+  return 1
+}
+
 // The ground of a tile as it is drawn: a net of triangles, not the smooth hill
 // of elevation(). Flat things on a street are cut along these triangles, so
 // that they lie on the asphalt everywhere and never sink in or float.

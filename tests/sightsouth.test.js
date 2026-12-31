@@ -142,3 +142,17 @@ test('coaches and people can cross the forecourt of Kilikia', () => {
       assert.ok(!net.contact(p.x, p.z, 0.4), 'blocked at ' + v)
     }
 })
+
+test('Overlapping parking fields keep a single set of painted bays and a clear approach', () => {
+  // The two inferred rows by the Malatia junction used to paint
+  // individual stalls only 20 cm apart on the common apron.
+  const local = [...lots].filter(l=>l.box.west < -13165 && l.box.east > -13228 &&
+    l.box.north < 5150 && l.box.south > 4970)
+  assert.ok(local.reduce((n,l)=>n+l.stalls.length,0)>50)
+  for (const lot of lots) for (const p of lot.stalls) {
+    for (const other of lotsOf(net, Math.floor(p.x/size), Math.floor(p.z/size))) {
+      if (other===lot || !insidePolygon(other.pts,p.x,p.z)) continue
+      assert.ok(!other.stalls.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<2.49), 'Overlapping bays at '+[p.x,p.z])
+    }
+  }
+})

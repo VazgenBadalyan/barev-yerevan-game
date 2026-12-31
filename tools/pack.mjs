@@ -17,6 +17,7 @@ const css = [first, ...later].map((name) => read('assets/' + name)).join('\n').r
   'url(data:font/woff2;base64,' + readFileSync('dist/assets/' + name).toString('base64') + ')')
 const types = {
   mp3: 'audio/mpeg',
+  bin: 'application/octet-stream',
   glb: 'model/gltf-binary',
   jpg: 'image/jpeg',
   png: 'image/png',
@@ -28,7 +29,7 @@ const types = {
 const bootstrap = [
   'window.bundleFiles={};',
   `function add(path,mime,string){
-     if(path.startsWith('music/')){
+     if(path.startsWith('music/') || path.startsWith('map/')){
        Object.defineProperty(window.bundleFiles,path,{enumerable:true,configurable:true,get(){
          const url=blobURL(mime,string)
          Object.defineProperty(window.bundleFiles,path,{value:url})
@@ -47,10 +48,12 @@ const bootstrap = [
      return URL.createObjectURL(new Blob([data],{type:mime}))
   }`,
 ]
-for (const dir of ['models', 'textures', 'basis', 'music', 'voice', 'sounds', 'map']) {
+for (const dir of ['models', 'textures', 'basis', 'music', 'voice', 'sounds', 'map', 'map/search', 'map/city']) {
   for (const name of readdirSync('dist/' + dir)) {
     if (dir === 'models' && /^(man-|woman-|older-man-)/.test(name)) continue
     if (['red-fox.glb', 'mountain-hare.glb', 'bronze-ribbon-sculpture.glb', 'mission-family.jpg'].includes(name)) continue
+    if (dir === 'map' && ['roofs.json','routes.json'].includes(name)) continue
+    if (dir === 'map/city' && name === 'shared.json') continue
     const mime = types[name.split('.').pop()]
     if (!mime) continue
     const path = dir + '/' + name

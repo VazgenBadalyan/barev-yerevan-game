@@ -322,6 +322,17 @@ kbd {
   font-size: 14px;
   color: var(--gold);
 }
+/* The welcome at Adonts can cover the route into the courtyard. Leave
+   room for the mission, including when its directions wrap. */
+@media (pointer: fine) and (min-width: 671px) {
+  #mission {
+    anchor-name: --mission;
+  }
+  :where(#mission:not(.roam)) ~ #toast {
+    top: max(14%, calc(var(--pad) + 140px));
+    top: max(14%, calc(anchor(--mission bottom, 0px) + 10px));
+  }
+}
 #speed {
   position: absolute;
   right: var(--pad);
@@ -990,6 +1001,13 @@ article p {
 }
 .atlasHead input::placeholder {
   color: #c0cbd2;
+}
+@media (max-width: 949px) and (orientation: landscape) {
+  .atlas .mapSurface {
+    max-width: 172dvh;
+    margin-inline: auto;
+  }
+  .atlas #districtNote { max-width: 31%; font-size: 11px; }
 }
 #atlas {
   display: block;

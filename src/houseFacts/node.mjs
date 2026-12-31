@@ -31,7 +31,7 @@ function listened() {
   let n = 0,
     after = ''
   const text = readFileSync(root + 'src/housefronts.js', 'utf8').replace(/^import \{([^}]+)\} from '(\.\/[^']+)'$/gm, (line, names, file) => {
-    if (/engine|streets|elevation|stonework|panelWriter|wallPlates|houseFacts|wallTints|stalinPlan|lowPlan/.test(file)) return line
+    if (/engine|streets|shopPlan|elevation|stonework|panelWriter|wallPlates|houseFacts|wallTints|stalinPlan|lowPlan/.test(file)) return line
     const list = names.split(',').map((s) => s.trim()).filter(Boolean)
     return `import { ${list.map((s) => `${s.split(' as ')[0]} as _${n}_${s.split(' as ').pop()}`).join(', ')} } from '${file}'` +
       ((after += list.map((s) => s.split(' as ').pop()).map((s) => `const ${s} = heard(${JSON.stringify(file.slice(2))}, '${s}', _${n}_${s})\n`).join('')), n++, '')
@@ -48,13 +48,13 @@ export async function city({ facts, listen = false } = {}) {
       contents: `export { homes, character } from './src/housefronts.js'
 export * as S from './src/streets.js'
 export { typeOf } from './src/types/index.js'
-export { add } from './src/houseFacts/index.js'
 export { housePlan, roadAhead } from './src/types/stalinPlan.js'
 export { sovietPlan } from './src/types/sovietPlan.js'
 export { towerPlan } from './src/types/towerPlan.js'
 export { lowPlan } from './src/types/lowPlan.js'
 export { plotId } from './src/plotVisit.js'
 export { elevation } from './src/elevation.js'
+export { deal, quarryOf } from './src/oldTints.js'
 export * as T from 'three'`,
       resolveDir: root,
       loader: 'js',
@@ -88,7 +88,13 @@ export * as T from 'three'`,
   globalThis.fetch = async () => ({ json: async () => JSON.parse(map) })
   const m = await import(pathToFileURL(outfile))
   rmSync(dir, { recursive: true })
-  if (facts) m.add(facts, true)
+  if (facts) {
+    const { finishBuildings } = await import('../../tools/finish-buildings.mjs')
+    const { source, entrances } = await import('../../tools/map-snapshot.mjs')
+    const data = JSON.parse(readFileSync(source, 'utf8'))
+    const doors = JSON.parse(readFileSync(entrances, 'utf8'))
+    globalThis.fetch = async () => ({ json: async () => finishBuildings(data, facts, doors) })
+  }
   // As in the game a moment after the start: all roofs are here, see loadRoofs.
   globalThis.location ??= { search: '', hash: '' }
   await m.S.loadStreets()
@@ -144,7 +150,7 @@ export * as T from 'three'`,
   }
   return {
     T, S, elevation, streets, character, typeOf, draw,
-    roadAhead: m.roadAhead,
+    roadAhead: m.roadAhead, quarryOf: m.quarryOf, deal: m.deal,
     designOf: (b, style = character(b)) => plans[typeOf(b, style)]?.(b, style),
     nameOf: (b) => m.plotId(b, S.east, S.south),
   }

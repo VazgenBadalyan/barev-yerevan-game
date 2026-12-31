@@ -1,6 +1,6 @@
 import { bracket, face, paint, sash, shelf, storey, tone } from './stalinParts.js'
 import { trades, wordWidth, write } from './stalinLetters.js'
-import { goodsOf, shopAt } from '../houseFacts/index.js'
+import { goodsOf, shopAt } from '../factWalls.js'
 
 // The ground floor of a tuff house: real shops and mapped doors keep their
 // place, everything between them gets plain shop fronts, windows, the house

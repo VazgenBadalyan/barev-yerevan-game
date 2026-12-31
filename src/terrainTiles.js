@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, BufferAttribute, Sphere, Vector3 } from 'three'
+import { DynamicDrawUsage, Frustum, Matrix4, Mesh, Box3, BufferGeometry, BufferAttribute, Sphere, Vector3 } from 'three'
 
 // Partition an indexed, height-adjusted PlaneGeometry. Tiles share the
 // original normals, UVs and positions, including every vertex along seams.
@@ -33,4 +33,52 @@ export function terrainTiles(plane, width = 24, height = 27) {
     }
   }
   return tiles
+}
+
+// Draw patches that use the same overview in one call. Reuse their
+// attributes, with room for at most 32 index lists (486 KiB). Overflow
+// draws as usual. Select the indices for each view, including reflections.
+export function terrainBatch(tile, material, limit = 32) {
+  const geometry = new BufferGeometry()
+  for (const [name, attribute] of Object.entries(tile.attributes)) geometry.setAttribute(name, attribute)
+  const index = new BufferAttribute(new tile.index.array.constructor(tile.index.count * limit), 1)
+  geometry.setIndex(index.setUsage(DynamicDrawUsage))
+  const mesh = new Mesh(geometry, material)
+  mesh.frustumCulled = false
+  mesh.raycast = () => {}
+  mesh.visible = false
+  const projection = new Matrix4(), frustum = new Frustum()
+  const tiles = [], previous = []
+  mesh.onBeforeRender = (_, scene, camera) => {
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+    frustum.setFromProjectionMatrix(projection)
+    let n = 0, count = 0, dirty = false
+    for (const tile of tiles) {
+      if (!frustum.intersectsBox(tile.boundingBox)) continue
+      if (previous[n] !== tile) dirty = true
+      if (dirty) index.array.set(tile.index.array, count)
+      previous[n++] = tile
+      count += tile.index.count
+    }
+    previous.length = n
+    geometry.setDrawRange(0, count)
+    if (dirty) {
+      index.clearUpdateRanges()
+      index.addUpdateRange(0, count)
+      index.needsUpdate = true
+    }
+  }
+  return {
+    mesh,
+    reset() {
+      tiles.length = 0
+      mesh.visible = false
+    },
+    add(part) {
+      if (tiles.length >= limit || part.index.count > tile.index.count) return false
+      tiles.push(part)
+      mesh.visible = true
+      return true
+    },
+  }
 }

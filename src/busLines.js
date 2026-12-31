@@ -25,7 +25,7 @@ export function wayOf(route, net = streets) {
   for (let i = 1; i < nodes.length; i++) {
     const a = nodes[i - 1],
       b = nodes[i]
-    const edge = net.near(b.x, b.z).find((e) => (same(e.a, a) && same(e.b, b)) || (same(e.b, a) && same(e.a, b)))
+    const edge = (net.busNear ?? net.near)(b.x, b.z).find((e) => (same(e.a, a) && same(e.b, b)) || (same(e.b, a) && same(e.a, b)))
     // A street was edited. This route rests until somebody runs tools/bus-routes.mjs.
     if (!edge) {
       console.warn('Bus route ' + route.number + ' leaves the map: run tools/bus-routes.mjs')
@@ -62,6 +62,12 @@ export function timetable(net = streets) {
   }
   return {
     runs,
+    // A timetable is long-lived, the junctions it uses are local. Rebind
+    // each shared route once, keeping every bus's driver, leg and mileage.
+    reconnect() {
+      const ways = routes.map(route => wayOf(route, net))
+      for (const run of runs) run.way = ways[run.line]
+    },
     pass(dt) {
       for (const run of runs) if (!run.driver) run.s = (run.s + unseen * dt) % run.way.length
     },
@@ -75,7 +81,7 @@ export function timetable(net = streets) {
         const along = Math.min(edge.length, run.s - s),
           a = dir > 0 ? edge.a : edge.b
         const far = Math.hypot(a.x + edge.nx * along * dir - p.x, a.z + edge.nz * along * dir - p.z)
-        if (far < reach) out.push({ edge, dir, along, run, leg, far })
+        if (far < reach && (!net.busNear || edge.a.links && edge.b.links)) out.push({ edge, dir, along, run, leg, far })
       }
       return out.sort((a, b) => a.far - b.far)
     },

@@ -4,7 +4,7 @@ from shapely import Polygon, LineString, Point, STRtree
 from shapely.geometry.polygon import orient
 import osmium
 
-def outlets(source, structures, roads):
+def outlets(source, structures, roads, within=None):
     def points(c):
         return [(x/10,z/10) for x,z in zip(c[::2],c[1::2])]
     buildings=[Polygon(points(c)) for _,_,c in structures]
@@ -19,7 +19,7 @@ def outlets(source, structures, roads):
     entries=[]
     nodes=osmium.FileProcessor(source,osmium.osm.NODE).with_filter(osmium.filter.KeyFilter('shop','amenity'))
     for node in nodes:
-        if not node.location.valid() or not(44.46<node.lon<44.59 and 40.15<node.lat<40.255): continue
+        if not node.location.valid() or not (within(node) if within else 44.46<node.lon<44.59 and 40.15<node.lat<40.255): continue
         t=node.tags
         kind=foods.get(t.get('amenity'),retail.get(t.get('shop')))
         if not kind or t.get('level','0') not in ('0','0;1'): continue
@@ -55,6 +55,10 @@ def outlets(source, structures, roads):
                 if index.query(LineString([q,near]),predicate='intersects').size:continue
                 if any((round((cx+u*a)*.25),round((cz+v*a)*.25)) in used for a in [-w*.42,0,w*.42]):continue
                 depth=max(.27,min(1.5,reach-roads[r][1]/2-.35))
+                # The extra service lane changes the nearest road, not
+                # the earlier narrow frontage at Sushi Ninja Yerevan.
+                if oid==32806993 and name=='Sushi Ninja Yerevan':
+                    depth=min(depth,.35)
                 matches.append((dist+reach*.28,oid,cx,cz,u,v,w,depth))
         if not matches:continue
         _,oid,x,z,u,v,w,depth=min(matches)

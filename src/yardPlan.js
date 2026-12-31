@@ -126,9 +126,9 @@ export const isMain = (street) => street.w >= 7 || (street.w >= 6 && !!street.en
 
 const shopRows = new WeakMap()
 function shopsOf(net, key, east, south) {
-  let rows = shopRows.get(net)
+  let rows = shopRows.get(net.blocks ?? net)
   if (!rows) {
-    shopRows.set(net, (rows = new Map()))
+    shopRows.set(net.blocks ?? net, (rows = new Map()))
     for (const [, x, z, nx, nz, width] of net.data?.shops ?? []) {
       const q = { x: east + x / 10, z: south + z / 10, nx, nz, width }
       const k = Math.floor(q.x / size) * 2000 + Math.floor(q.z / size)
@@ -316,11 +316,46 @@ function neighbours(g, blocks) {
 // The cars that stand at the kerbs of a tile.
 const rows = new WeakMap()
 export function kerbCars(net, i, j) {
-  if (!rows.has(net)) rows.set(net, kerbPlan(net))
-  const plan = rows.get(net),
+  if (!rows.has(net.blocks ?? net)) rows.set(net.blocks ?? net, kerbPlan(net))
+  const plan = rows.get(net.blocks ?? net),
     edges = new Set()
   for (let x = 0; x <= size; x += 48) for (let z = 0; z <= size; z += 48) for (const e of net.near(i * size + x, j * size + z)) edges.add(e)
   return [...edges].flatMap((e) => plan.spots(e)).filter((q) => q.x > i * size - margin && q.x < (i + 1) * size + margin && q.z > j * size - margin && q.z < (j + 1) * size + margin)
+}
+
+// The first layout uses the trees and street furniture actually present.
+// A radius of at most 1.1 m covers at most three rows and columns on
+// this 0.8 m grid. Save the first cell and nine bits per disc, without
+// retaining the models, geometry, or a reference to the street network.
+export function yardSpace(g, wood, stuff) {
+  const records = []
+  function disc(x, z, radius, kind) {
+    const [first,last] = g.rows(z - radius, z + radius)
+    const origin = Math.max(0, Math.ceil((x - radius - g.x) / step - 0.5))
+    let mask = 0
+    for (let j = first; j <= last; j++) {
+      const dz = g.z + (j + 0.5) * step - z
+      const w = Math.sqrt(Math.max(0, radius * radius - dz * dz))
+      const a = Math.max(0, Math.ceil((x - w - g.x) / step - 0.5))
+      const b = Math.min(count - 1, Math.floor((x + w - g.x) / step - 0.5))
+      for (let i = a; i <= b; i++) mask |= 1 << (3 * (j - first) + i - origin)
+    }
+    if (mask) records.push((first * count + origin) | (mask << 16) | (kind === keep ? 1 << 25 : 0))
+  }
+  for (const [x,z] of wood) disc(x,z,1.1,tree)
+  for (const [x,z] of wood.low ?? []) disc(x,z,1.1,tree)
+  for (const q of stuff) disc(q.x,q.z,1,keep)
+  return new Uint32Array(records)
+}
+
+export function coverYard(g, records) {
+  for (const record of records) {
+    const start = record & 65535
+    const kind = record & (1 << 25) ? keep : tree
+    let mask = (record >>> 16) & 511
+    for (let k = 0; mask; k++, mask >>>= 1)
+      if (mask & 1) g.cells[start + (k % 3) + Math.floor(k / 3) * count] |= kind
+  }
 }
 
 // wood: trees, with hedges and bushes in wood.low. stuff: lamps, benches, poles.
@@ -395,9 +430,20 @@ export function survey(net, i, j, wood, stuff, east, south, strips = []) {
   for (const q of shopsOf(net, i * 2000 + j, east, south)) out(q, 6, q.width / 2)
   for (const q of net.fixtures(i, j))
     g.disc(q.x, q.z, q.kind === 'crossing' ? 5 : q.kind === 'bus_stop' ? 6 : q.kind === 'tree' ? 1.1 : 1.7, q.kind === 'tree' ? tree : keep)
-  for (const [x, z] of wood) g.disc(x, z, 1.1, tree)
-  for (const [x, z] of wood.low ?? []) g.disc(x, z, 1.1, tree)
-  for (const q of stuff) g.disc(q.x, q.z, 1, keep)
+  if (net.placements) {
+    const key = 'yard:' + (i * 2000 + j)
+    let hint = net.placements.take(key)
+    if (!hint) {
+      const cells = yardSpace(g, wood, stuff)
+      hint = { cells, byteLength: 192 + cells.byteLength }
+      net.placements.put(key, hint)
+    }
+    coverYard(g, hint.cells)
+  } else {
+    for (const [x, z] of wood) g.disc(x, z, 1.1, tree)
+    for (const [x, z] of wood.low ?? []) g.disc(x, z, 1.1, tree)
+    for (const q of stuff) g.disc(q.x, q.z, 1, keep)
+  }
   return { g, items, blocks, streets, near: neighbours(g, blocks) }
 }
 
@@ -465,7 +511,7 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
     // Twins side by side look like a mistake.
     const twin = () => plan.cars.some((c) => c.look.body === look.body && c.look.color === look.color && Math.hypot(c.x - x, c.z - z) < 14)
     for (let k = 0; k < 30 && twin() && !look.cab && !look.music; k++) look.color = paintOf(look.body, at(x, z, 40 + k), at(x, z, 80 + k))
-    plan.cars.push({ x, z, yaw: a, type: simpleOf(look.body), tone: look.color, look })
+    plan.cars.push({ x, z, yaw: a, type: simpleOf(look.body), tone: look.color, look, solid: plan.solids.length })
     g.take(x, z, w / 2 + 0.3, l / 2 + 0.3, c, s)
     solid(x, z, w / 2 - 0.06, l / 2 - 0.08, yaw, high - 0.05)
     return true
@@ -731,6 +777,10 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
       z = (f.az + f.bz) / 2
     // Nobody builds a wall along the face of a cliff.
     if (Math.abs(elevation(x + f.ox, z + f.oz) - elevation(x - f.ox, z - f.oz)) > 1.5) return
+    // The occupancy grid can miss a diagonal wall crossing the centre
+    // of a fence. Check the exact outline before adding either model.
+    const home = near(x,z).b
+    if (home && insidePolygon(home.pts, x, z)) return
     plan.fences.push(f)
     solid(x, z, l / 2 + 0.05, 0.09, Math.atan2(-dz, dx), wallHeight(f.kind, f.gate))
     g.take(x, z, l / 2, 0.3, dx / l, -dz / l)
@@ -857,7 +907,15 @@ export function planYard(net, i, j, wood = [], stuff = [], east = -6000, south =
           if (side === pipeSide) {
             const y = way ? 4.35 : 2.62
             run ??= { tone: at(f.pts[0].x, f.pts[0].z, 12) < 0.7 ? 0xc9a02a : 0x9a9c98, at: [] }
-            run.at.push([p.x + ox * 0.32, p.z + oz * 0.32, y], [e.x + ox * 0.32, e.z + oz * 0.32, y])
+            // At an acute bend the lower span can overshoot into the gate.
+            // Give the riser one foot, shared by the mesh and collisions.
+            const start = [p.x + ox * 0.32, p.z + oz * 0.32, y]
+            const last = run.at.at(-1)
+            if (last && last[2] < y && (last[0] - start[0]) * nx + (last[1] - start[1]) * nz > 0.2) {
+              last[0] = start[0]
+              last[1] = start[1]
+            }
+            run.at.push(start, [e.x + ox * 0.32, e.z + oz * 0.32, y])
           }
           const r = dice(home.id | 0, side + 5)
           const kind = chance([['stone', 32], ['sheet', 30], ['block', 20], ['plaster', 10], ['mesh', 8]], r())

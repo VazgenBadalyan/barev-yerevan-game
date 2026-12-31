@@ -1,3 +1,4 @@
+import { buildingParts } from './cityRecords.js'
 import { ai9ID, ai9Frame, ai9Stop } from './campusNinePlan.js'
 import { movEntry } from './pushkinDining.js'
 import { campusNine } from './campusNine.js'
@@ -270,22 +271,11 @@ const models = [
 const southRoofs = { 17797379: 0x6f7072, 31651862: 0x7b7e80, 1009118074: 0x77797a, 31654049: 0x696a6b }
 
 // pace: lets the page breathe between two buildings.
-export async function civicBuildings(build, pace) {
+export function* civicBuildings(build, pace) {
   const stone = masonry()
-  const footprints = new Map()
-  const roofPlans = new Map()
-  for (const block of streets.blocks)
-    if (civicIds.has(block.id)) {
-      if (!footprints.has(block.id)) footprints.set(block.id, [])
-      // The round portico replaces the straight facets of the map trace.
-      const ring =
-        block.id === 133000049 ? block.pts.filter((p) => national.local(p.x, p.z).z < 0.7) : block.pts
-      footprints.get(block.id).push(ring)
-      if (block.roofSurvey || block.earlierRoof) roofPlans.set(ring, block.roofSurvey ?? block.earlierRoof)
-    }
   const sights = []
   for (const [i, [id, x, z, dir, draw]] of models.entries()) {
-    await pace(i / models.length)
+    yield pace(i / models.length)
     const site = frame(east + x, south + z, dir)
     const name =
       (id === ai9ID && ai9Stop.hy) ||
@@ -313,12 +303,16 @@ export async function civicBuildings(build, pace) {
         return elevation(p.x, p.z) - elevation(site.origin.x, site.origin.z)
       }
       function outline(roof, tint, detail, source = id, omitEdge, storey) {
-        for (const ring of footprints.get(source) || []) {
+        // A deferred sight may first appear after several changes of region.
+        if (!civicIds.has(source)) return
+        for (const block of buildingParts(streets, source)) {
+          // The round portico replaces the straight facets of the map trace.
+          const ring = source === 133000049 ? block.pts.filter(p => national.local(p.x, p.z).z < 0.7) : block.pts
           const footprint = ring.map((p) => site.local(p.x, p.z))
           const nodes = storey ? storey.ring(footprint) : footprint
           if (nodes.length < 3) continue
           const height = typeof roof === 'function' ? roof(nodes) : roof
-          const roofPlan = roofPlans.get(ring)
+          const roofPlan = block.roofSurvey ?? block.earlierRoof
           if (roofPlan && !storey) surveyedRoof(roofPlan, ring[0], height, f, site)
           const shape = nodes.map((v) => new T.Vector2(v.x, v.z))
           if (!T.ShapeUtils.isClockWise(shape)) {

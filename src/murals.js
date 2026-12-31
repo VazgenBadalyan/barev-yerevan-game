@@ -3,10 +3,11 @@
 // again when the player is far away.
 import * as T from 'three'
 import { phone, renderer, scene, std } from './engine.js'
+import { onRegion } from './cityStream.js'
 import { painting } from './muralArt.js'
 import { murals } from './muralPlan.js'
 import { paintedRoad } from './muralRoad.js'
-import { ahead, choose, lineFrame, roadShape, wallFrame, wallShape } from './muralShape.js'
+import { ahead, choose, lineFrame, muralHere, roadShape, wallFrame, wallShape } from './muralShape.js'
 import { evening } from './squareShow.js'
 
 const slice = 3.5 // milliseconds in a frame
@@ -112,12 +113,24 @@ class Mural {
 // Gives back what has to run every frame.
 export function paintedWalls() {
   const all = []
-  for (const plan of murals)
-    try {
-      all.push(new Mural(plan))
-    } catch (e) {
-      console.error('The mural "' + plan.key + '" is left out:', e)
+  onRegion(net => {
+    for (const plan of murals) {
+      const index = all.findIndex(m => m.plan === plan)
+      if (!muralHere(plan, net)) {
+        if (index < 0) continue
+        const [m] = all.splice(index, 1)
+        m.letGo()
+        m.mesh.geometry.dispose()
+        scene.remove(m.mesh)
+      } else if (index < 0) {
+        try {
+          all.push(new Mural(plan))
+        } catch (e) {
+          console.error('The mural "' + plan.key + '" is left out:', e)
+        }
+      }
     }
+  })
   // A graphics card that lost everything gets the pictures painted again.
   renderer.domElement.addEventListener('webglcontextrestored', () => all.forEach((m) => m.letGo()))
   return (p) => {

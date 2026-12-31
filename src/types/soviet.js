@@ -3,7 +3,7 @@ import partly from './partly.json' with { type: 'json' }
 import { bays, hash, sovietPlan, wallRole } from './sovietPlan.js'
 import { wordWidth, write } from './stalinLetters.js'
 import { roadAhead } from './stalinPlan.js'
-import { goodsOf, shopAt, shopsOn } from '../houseFacts/index.js'
+import { goodsOf, shopAt, shopsOn } from '../factWalls.js'
 import {
   aerial, apron, balcony, cheek, cooler, deck, dish, downpipe, gas, glass, glazing, homePaint, laundry, portal, rail,
   sheetPaint, sill, tank,

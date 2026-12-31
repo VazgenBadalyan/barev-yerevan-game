@@ -195,6 +195,19 @@ export const places = [square(), shahumyan(), lake(), seasonsPark(), khachkars()
 const cell = 8,
   grid = new Map()
 export const solids = []
+// A replacement shop list retires just its own entries. The permanent
+// winter sights share this index and may still be standing in the same cell.
+export function retireSolids(items) {
+  if (!items.size) return
+  for (const [key, row] of grid) {
+    const kept = row.filter(s => !items.has(s))
+    if (kept.length) grid.set(key, kept)
+    else grid.delete(key)
+  }
+  for (let i = solids.length-1; i >= 0; i--) if (items.has(solids[i])) solids.splice(i,1)
+  for (const s of items) spared.delete(s)
+  items.clear()
+}
 export function addSolid(s) {
   s.reach = s.r ?? hypot(s.w, s.d) / 2
   solids.push(s)

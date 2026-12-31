@@ -3,7 +3,7 @@
 // own, made from the one in breakables.js that is most like it.
 import { breakables, made } from './breakables.js'
 import { carWall } from './carWalls.js'
-import { inCentre } from './sites.js'
+import { onStreetMap } from './sites.js'
 
 const { abs, atan2, max, min, round } = Math
 const like = { post: 'bollard', table: 'set', advert: 'poster' }
@@ -65,15 +65,25 @@ export function thingOf(o) {
   }
 }
 
-// Hands over whatever has been built since the last time. Story places near the middle of
-// the map keep their own way of falling, see knockProp in impacts.js.
+// Only props from the mapped world belong to the city collision index.
+// The original set has its own obstacles and knockProp in impacts.js.
+// Its benches can share x,z with Avan, so separate them at construction.
+export function storyProps(list, build) {
+  const first = list.length
+  try {
+    return build()
+  } finally {
+    list.length = first
+  }
+}
+
 let places = 0
 export function bringMade(list, { bring, claim }) {
   const waiting = [],
     things = []
   for (const o of list.splice(0)) {
     const q = o.parts?.[0]?.mesh.parent && thingOf(o)
-    if (!q || !inCentre(q.x)) continue
+    if (!q || !onStreetMap(q.x, q.z)) continue
     // A bush in a pot: streetTrees.js draws it, and has it a moment later.
     if (o.bush && !o.bush.spot) {
       waiting.push(o)

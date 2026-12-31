@@ -7,6 +7,8 @@ import { streets, inCentre } from './streets.js'
 import { alignToRoad, elevation } from './elevation.js'
 import { CarStand } from './carFleet.js'
 import { cityCar } from './carRig.js'
+import { chassis } from './dynamics.js'
+import { spaces } from './parkingSpaces.js'
 import { cityKerbs } from './carTraffic.js'
 
 const reach = phone ? 105 : 172
@@ -63,9 +65,11 @@ export function parkedAlongKerbs(fleet) {
     loose.push({ entry, key: spot.key })
   }
   function fill(p, garage) {
-    if (!plan) {
-      plan = cityKerbs(garage)
+    const next = cityKerbs(garage)
+    if (plan !== next) {
+      plan = next
       plan.empty = taken
+      last = at = null
     }
     if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 22) {
       last = { x: p.x, z: p.z }
@@ -128,9 +132,9 @@ export function parkedAlongKerbs(fleet) {
     to.quaternion.copy(model.quaternion)
   }
   // Real cars go where the player is, or where he drives to.
-  function lend(p, velocity) {
-    if (at && Math.hypot(p.x - at.x, p.z - at.z) < 2.5) return
-    at = { x: p.x, z: p.z }
+  function lend(p, velocity, garage, active) {
+    if (at && (spares.length || active || at.walking) && Math.hypot(p.x - at.x, p.z - at.z) < 2.5) return
+    at = { x: p.x, z: p.z, walking: !active }
     const ahead = velocity ? 0.9 : 0,
       cx = p.x + (velocity?.x ?? 0) * ahead,
       cz = p.z + (velocity?.z ?? 0) * ahead
@@ -140,6 +144,8 @@ export function parkedAlongKerbs(fleet) {
       const d = Math.min(Math.hypot(spot.x - p.x, spot.z - p.z) * 1.6, Math.hypot(spot.x - cx, spot.z - cz))
       if (d < (velocity ? 60 : 32)) list.push([d, spot, stand])
     }
+    // Leave a slot for a nearby kerb, even after filling the pool in one lot.
+    if (list.length && !spares.length && !active) makeRoom(p, garage)
     list.sort((a, b) => a[0] - b[0])
     const want = new Map(list.slice(0, spares.length).map(([, spot, stand]) => [spot.key, [spot, stand]]))
     const free = []
@@ -159,15 +165,71 @@ export function parkedAlongKerbs(fleet) {
       }
       const [spot, stand] = next
       want.delete(spot.key)
-      sink(entry, false)
-      entry.spot = spot
-      const { car } = entry
-      car.become(spot.body, spot)
-      car.pos.copy(stand.position)
-      car.group.quaternion.copy(stand.quaternion)
-      car.group.visible = false
-      Object.assign(car.body, { vertical: 0, pitchRate: 0, rollRate: 0, hang: 0, clearance: 0, load: 1 })
+      assign(entry, spot, stand, spot)
     }
+  }
+
+  function assign(entry, spot, stand, look) {
+    sink(entry, false)
+    entry.spot = spot
+    const { car } = entry
+    car.become(stand.body, look)
+    car.pos.copy(stand.position)
+    car.group.quaternion.copy(stand.quaternion)
+    car.group.visible = false
+    Object.assign(car.body, { vertical: 0, pitchRate: 0, rollRate: 0, hang: 0, clearance: 0, load: 1 })
+    return car
+  }
+
+  function recycle(k, garage) {
+    const { entry, key } = loose[k]
+    const { car } = entry
+    const i = garage.indexOf(car)
+    if (i >= 0) garage.splice(i, 1)
+    if (!fleet.includes(entry)) fleet.push(entry)
+    loose.splice(k, 1)
+    taken.delete(key)
+    spaces.release(key)
+    // A recycled slot may have been stalled, skidding or lying on its side.
+    car.body = chassis()
+    car.group.visible = false
+    car.pos.copy(entry.home)
+    entry.spot = null
+    spares.push(entry)
+    at = last = null
+  }
+
+  // Prefer the most distant idle car. Never reclaim the last ride or a moving car.
+  function makeRoom(p, garage) {
+    let index = -1, far = -1
+    for (let k = 0; k < loose.length; k++) {
+      const { entry } = loose[k]
+      if (entry === latest || entry.car.hit) continue
+      const d = Math.hypot(entry.car.pos.x - p.x, entry.car.pos.z - p.z)
+      if (d > far) { index = k; far = d }
+    }
+    if (index >= 0) recycle(index, garage)
+    return index >= 0
+  }
+
+  // Only entering a yard car needs a slot. The fixed fleet already participates
+  // in impacts, headlights and traffic, so don't append another physics car.
+  function borrow({ parked, stand }, garage) {
+    let index = -1, far = -1
+    for (let k = 0; k < spares.length; k++) {
+      const entry = spares[k]
+      if (entry.car.hit || !fleet.includes(entry)) continue
+      if (!entry.spot) { index = k; break }
+      const d = Math.hypot(entry.spot.x - parked.x, entry.spot.z - parked.z)
+      if (d > far) { index = k; far = d }
+    }
+    if (index < 0) {
+      if (!makeRoom(parked, garage)) return null
+      index = spares.length - 1
+    }
+    const [entry] = spares.splice(index, 1)
+    at = null
+    return assign(entry, { key: spaces.take(parked) }, stand, parked.look)
   }
 
   return {
@@ -175,8 +237,9 @@ export function parkedAlongKerbs(fleet) {
       return plan
     },
     shown,
+    borrow,
     update(dt, p, active, garage, velocity) {
-      if (!inCentre(p.x)) return
+      if (!inCentre(p.x, p.z)) return
       fill(p, garage)
       for (let k = spares.length - 1; k >= 0; k--) {
         const entry = spares[k]
@@ -188,7 +251,7 @@ export function parkedAlongKerbs(fleet) {
         } else if (!fleet.includes(entry)) spares.splice(k, 1)
       }
       const fast = active && velocity && Math.hypot(velocity.x, velocity.z) > 2
-      lend(p, fast ? velocity : null)
+      lend(p, fast ? velocity : null, garage, active)
       for (const entry of spares) {
         if (!entry.spot) continue
         const { x, z, yaw } = entry.spot,
@@ -205,21 +268,12 @@ export function parkedAlongKerbs(fleet) {
       }
       // Moved cars stay where they were left until nobody can see them any more.
       for (let k = loose.length - 1; k >= 0; k--) {
-        const { entry, key } = loose[k],
+        const { entry } = loose[k],
           { car } = entry
         const far = Math.hypot(car.pos.x - p.x, car.pos.z - p.z)
         if (far < reach + 30 || car === active || car.hit) continue
-        const i = garage.indexOf(car)
         // The car somebody drove last stays his.
-        if (entry === latest) continue
-        if (i >= 0) garage.splice(i, 1)
-        if (!fleet.includes(entry)) fleet.push(entry)
-        loose.splice(k, 1)
-        taken.delete(key)
-        car.group.visible = false
-        car.pos.copy(entry.home)
-        entry.spot = null
-        spares.push(entry)
+        if (entry !== latest) recycle(k, garage)
       }
     },
   }

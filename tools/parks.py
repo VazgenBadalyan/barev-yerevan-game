@@ -78,7 +78,7 @@ def named_parks(source,data):
 if __name__=='__main__':
     root=Path(__file__).resolve().parents[1]
     cache=root/'work/kentron'
-    output=root/'public/map/kentron.json'
+    output=root/'tools/map-source/kentron.json'
     data=json.loads(output.read_text())
     data['gardens']=named_parks(cache/'armenia.osm.pbf',data)
     output.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))

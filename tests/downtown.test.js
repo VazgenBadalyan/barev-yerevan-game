@@ -1,3 +1,4 @@
+import { plotId } from '../src/plotVisit.js'
 import facts from '../src/houseFacts/missing.js'
 import avenueTrees from '../src/avenueTrees.json' with { type: 'json' }
 import { vegetation } from '../src/vegetation.js'
@@ -14,10 +15,11 @@ import { sheetRoof } from '../src/noragyugh.js'
 import { roofKind } from '../src/tinRoof.js'
 import { downtownWall } from '../src/downtownWalls.js'
 import { kiosk } from '../src/alphabetWallPlan.js'
-import { hasDowntown, downtownSigns, downtownStops } from '../src/downtownPlan.js'
+import { downtownSigns, downtownStops } from '../src/downtownPlan.js'
+import { hasDowntown } from '../tools/surveys/downtownPlan.js'
 
 // Houses whose floors nobody had written down when the table was made.
-const guessed = new Set(Object.values(facts))
+const guessed = b => Object.hasOwn(facts, b.id) || Object.hasOwn(facts, plotId(b, -6000, 3000))
 const net = makeNetwork(data)
 const plots = net.blocks.filter((b) => b.profile?.downtown)
 test('Inner Kentron records bind by map ID and first corner, including every wing', () => {
@@ -30,7 +32,7 @@ test('Inner Kentron records bind by map ID and first corner, including every win
   assert.equal(index.size, 1311)
   assert.equal(data.blocks.filter(([id, , c]) => hasDowntown(id, c)).length, 1311)
   assert.equal(plots.length, 1311)
-  assert.equal(plots.filter((b) => b.profile.floors && !guessed.has(b.fact)).length, 464)
+  assert.equal(plots.filter((b) => b.profile.floors && !guessed(b)).length, 464)
   for (const { id, pts, h, profile: p, fact } of plots) {
     const q = p.downtown
     const key = prospectKey(id, [Math.round((pts[0].x - east) * 10), Math.round((pts[0].z - south) * 10)])
@@ -42,7 +44,7 @@ test('Inner Kentron records bind by map ID and first corner, including every win
     // The table was measured from the air. A fact from a photo (src/houseFacts) knows better.
     // The black glass kiosk beside the wall of the letters is drawn by hand after its photo.
     const measured = id === kiosk.id ? kiosk.h : Number(fact?.height ?? row[15])
-    if (!guessed.has(fact)) assert.ok(Math.abs(h - measured) < 0.01, key)
+    if (!guessed({id,pts})) assert.ok(Math.abs(h - measured) < 0.01, key)
     if (p.floors) assert.equal(fact?.floors ?? q.floors, p.floors)
     assert.ok(q.front >= 0 && q.front < pts.length)
     index.delete(key)

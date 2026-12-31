@@ -4,21 +4,25 @@ import { lower } from './norkPlan.js'
 import { church } from './cathedralPlan.js'
 import { victory } from './gorgePlan.js'
 import { connectedDistricts } from './districts.js'
-import { onSteps } from './sites.js'
-import { loadRoofs, loadStreets, streets, inCentre } from './streets.js'
+import { onSteps, inStorySet } from './sites.js'
+import { streets, inCentre } from './streets.js'
+import { startCity, loadLocalRoofs } from './cityStream.js'
 import { centreWorld } from './kentron.js'
 import './missingHousesDraw.js'
 import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
 import { herdArrives, herdStaysAway } from './animalHerd.js'
-import { load, sharpen, closeCars, animalBodies, shelf, flush, scene, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
+import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, loose, planted, resting, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
 import { whenItsTurn } from './extras.js'
 import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
 import { winter } from './season.js'
-import { city } from './city.js'
+import { city, skyline } from './city.js'
+import { Group } from 'three'
+import { storyProps } from './madeThings.js'
 import { eraz } from './eraz.js'
+import { storyHome } from './storyHome.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
@@ -51,7 +55,7 @@ async function init() {
   }
   const files = await Promise.all([
     startLanguage(),
-    loadStreets().then(() => streetWords(streets.officialNames)),
+    startCity(phone).then(() => streetWords(streets.officialNames)),
     document.fonts.load('36px "Yellowtail"'),
     document.fonts.load('700 72px "Barlow Condensed"'),
     document.fonts.load('italic 800 32px "Barlow Condensed"'),
@@ -79,8 +83,25 @@ async function init() {
     await pace(part)
     return build()
   }
-  const world = await step(0, city)
-  const home = await step(0.08, eraz)
+  const ararat = await step(0, skyline)
+  // Only the apartment needs the original miniature city. Its coordinates
+  // overlap Avan, so keep the whole set separate on the return journey.
+  let story, spray
+  const home = storyHome(() => storyProps(loose, () => {
+    flush()
+    const start = scene.children.length, firstTree = planted.length, from = resting.begin()
+    spray = withSeed(4289, city)
+    const apartment = withSeed(6037, eraz)
+    flush()
+    story = new Group()
+    story.name = 'Apartment and story courtyard'
+    story.add(...scene.children.slice(start))
+    for (const mark of planted.slice(firstTree)) mark.story = story
+    story.visible = inStorySet
+    scene.add(story)
+    resting.add(story, from)
+    return apartment
+  }), inCentre)
   const districts = await step(0.16, connectedDistricts)
   const centre = await step(0.28, () => centreWorld((part) => pace(0.28 + part * 0.52)))
   const updateFixtures = await step(0.8, () => {
@@ -92,9 +113,9 @@ async function init() {
   if (phone) await tidyUp()
   if (bar.hidden) return
   window.cityStep?.('city built')
-  if (!streets.roofed) loadRoofs()
-  const first = game((camera, t) => {
-    const central = inCentre(camera.position.x)
+  if (!streets.roofed) loadLocalRoofs()
+  const first = game((camera, t, busyStreet) => {
+    const central = inCentre(camera.position.x, camera.position.z)
     // Beyond the museum turn the city still needs its distant tile proxies.
     // An upper lookout has a longer line of sight than a street corner.
     const eye = camera.position
@@ -176,9 +197,13 @@ async function init() {
     // How far the small things of the streets are drawn.
     updateFixtures(camera, near)
     scene.fog.density = !central ? near : (phone ? 0.0017 : clearAir) * (1 + 0.45 * winter.value)
-    world(camera, t)
+    ararat(camera)
+    if (story) {
+      story.visible = inStorySet
+      spray(t)
+    }
     districts(camera.position, t)
-    centre(camera.position, t)
+    centre(camera.position, t, busyStreet)
   }, home)
   let ready = 0
   const reveal = () => {
@@ -197,7 +222,7 @@ async function init() {
         // A phone doesn't keep the walls and pictures that it sent to the card.
         whole: !phone,
         anew(shown) {
-          keepSpot(first.spot())
+          keepSpot(first.spot({ forReload: true }))
           if (window.cityStopped) return window.cityStopped(true, shown)
           // The offline copy has no loading page around it.
           phoneStart?.dropped(shown)

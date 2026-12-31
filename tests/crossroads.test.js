@@ -42,7 +42,10 @@ test('both streets, including spelling variants, have parcel and frontage assign
     ['Tumanyan Street', 72],
     ['Sayat-Nova Avenue', 54],
   ]) {
-    const blocks = net.blocks.filter((b) => b.profile.en?.toLowerCase() === name.toLowerCase() && !isMissing(b.id))
+    // The western backdrop includes another Tumanyan Street beyond
+    // Yerevan. Only the central street has the custom Kentron façades.
+    const blocks = net.blocks.filter((b) => b.profile.en?.toLowerCase() === name.toLowerCase() &&
+      !isMissing(b.id) && net.contains(b.profile.door.x,b.profile.door.z))
     assert.equal(blocks.length, n)
     assert.ok(blocks.every((b) => b.profile.en === name))
     for (const { id } of blocks)
@@ -171,4 +174,14 @@ test('each park puzzle has a unique mate and a legal reply cannot change the pla
   const fool = newGame()
   for (const san of ['f3', 'e5', 'g4']) fool.move(san)
   assert.equal(reply(fool).san, 'Qh4#')
+})
+
+test('The second Tumanyan Street in the backdrop does not redirect the central address', () => {
+  const matches = addressIndex(net).matches
+  assert.equal(matches.get(key('Tumanyan Street 2')).id,217810440)
+  for (const id of [594622883,594622887]) {
+    const {door,en} = net.blocks.find(b=>b.id===id).profile
+    assert.equal(en,'Tumanyan Street')
+    assert.equal(net.contains(door.x,door.z),false)
+  }
 })

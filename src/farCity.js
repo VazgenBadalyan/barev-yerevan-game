@@ -1,25 +1,20 @@
+import { decodeVista, packedVista } from './vistaData.js'
 import * as T from 'three'
-import { scene, std, phone, wide, shelf, smoothGraphics } from './engine.js'
+import { vistaLens } from './vistaRange.js'
+import { groundStream } from './groundStream.js'
+import { groundFrame as plot } from './groundPages.js'
+import { scene, camera, renderer, std, phone, wide, shelf, smoothGraphics } from './engine.js'
 import { handOver } from './smallNumbers.js'
 import { streets, east, south, size } from './streets.js'
-import { atTheStart } from './roofRange.js'
 import { elevation } from './elevation.js'
-import { character } from './housefronts.js'
-import { typeOf } from './types/index.js'
 import { evening } from './squareShow.js'
 import { winter } from './season.js'
-import { vegetation, treeHeight } from './vegetation.js'
 import { farTrees } from './streetTrees.js'
-import { assign, streetRows } from './treePlan.js'
-import { inReach } from './hrazdanReach.js'
-import { insidePolygon } from './streets.js'
-import { terrainTiles } from './terrainTiles.js'
-import { farther, openTrees } from './openLandTrees.js'
+import { terrainWindow } from './terrainWindow.js'
 import { bindCover, coverGLSL } from './groundCover.js'
 import { hillGLSL } from './hillCover.js'
 import { openGroundGLSL } from './openLandGround.js'
 import { shineWater, waterGLSL } from './waterCover.js'
-import { Faces, farHouse, weight } from './farShapes.js'
 
 // The city beyond the detailed blocks. Four by four tiles are one mesh with one
 // material, built from the same map, heights and colours as the houses close by.
@@ -140,42 +135,6 @@ function houseMaterial() {
   return m
 }
 
-// The trees of a tile stand where the detailed ones will stand. The few rules
-// for single courts and gardens are left out, nobody sees them from here.
-const random = (n) => {
-  const x = Math.sin(n * 217.17 + 4.35) * 43321.79
-  return x - Math.floor(x)
-}
-function* plant(i, j) {
-  const items = streets.features(i, j),
-    found = []
-  const parks = items.filter((f) => f.type === 'park')
-  const put = (x, z, h, source) => {
-    if (Math.floor(x / size) !== i || Math.floor(z / size) !== j) return
-    h = treeHeight(vegetation(x - east, z - south), h, source, random(x * 0.541 + z * 0.827))
-    if (h < 3.4 || streets.solid(x, z) || inReach(x, z, 0.8)) return
-    found.push([x, z, h, 1])
-  }
-  for (const f of parks) if (f.w === 1) for (let k = 0; k < f.pts.length; k += 5) put(f.pts[k].x, f.pts[k].z, 8 + random(f.pts[k].x) * 7, 'park')
-  for (const [x, z, h] of streetRows(streets, i, j, items)) put(x, z, h, 'row')
-  for (let n = 0; n < 108; n++) {
-    if (n % 27 === 0) yield
-    const hash = i * 7421 + j * 953 + n,
-      x = (i + random(hash)) * size,
-      z = (j + random(hash + 0.1)) * size
-    const here = parks.filter((f) => insidePolygon(f.pts, x, z)),
-      y = elevation(x, z)
-    if (here.some((f) => f.w === 2) || (!here.length && n > 47 && !(y < -1.8 && y > -29))) continue
-    if (streets.near(x, z).some((e) => {
-      const t = Math.max(0, Math.min(e.length, (x - e.a.x) * e.nx + (z - e.a.z) * e.nz))
-      return Math.hypot(x - e.a.x - t * e.nx, z - e.a.z - t * e.nz) < e.street.w * 0.5 + 3.2
-    })) continue
-    put(x, z, (y < -1.8 ? 7.3 : 4.5) + random(hash + 0.17) * 9.5, here.length ? 'park' : 'infill')
-  }
-  yield
-  for (const t of farther(openTrees(streets, i, j, items))) if (!found.some(([x, z]) => Math.abs(x - t[0]) < 3 && Math.abs(z - t[1]) < 3)) found.push(t)
-  return assign(found, streets, items)
-}
 // The cards of streetTrees.js, without those of tiles in full detail.
 let cards
 function treeMaterial(original) {
@@ -197,41 +156,27 @@ function treeMaterial(original) {
 
 const near = (p, s) => Math.hypot(Math.max(0, Math.abs(p.x - s.x) - span / 2), Math.max(0, Math.abs(p.z - s.z) - span / 2))
 
-export function farCity(isSight) {
+export function farCity(compressed) {
   const group = new T.Group(),
     material = houseMaterial()
   group.name = 'Far city'
   scene.add(group)
   const sectors = new Map()
-  for (const b of streets.blocks) {
-    if (b.curb || b.h < 2.4) continue
-    const I = Math.floor(b.pts[0].x / span),
-      J = Math.floor(b.pts[0].z / span),
-      key = I * 1000 + J
-    let s = sectors.get(key)
-    if (!s) sectors.set(key, (s = { I, J, x: (I + 0.5) * span, z: (J + 0.5) * span, blocks: [], state: 0 }))
-    s.blocks.push(b)
+  const lens = vistaLens()
+  for (const [i,j,x0,y0,z0,x1,y1,z1] of streets.cues.views) {
+    const key = i+'_'+j
+    const bounds = new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1))
+    sectors.set(key, { key, bounds, x:(i+.5)*span, z:(j+.5)*span })
   }
-  // Hills and fields without a house have their trees too.
-  for (let I = Math.floor(plot.x / span); I * span < plot.x + plot.w; I++)
-    for (let J = Math.floor(plot.z / span); J * span < plot.z + plot.d; J++)
-      if (!sectors.has(I * 1000 + J)) sectors.set(I * 1000 + J, { I, J, x: (I + 0.5) * span, z: (J + 0.5) * span, blocks: [], state: 0 })
-  const matrix = new T.Matrix4()
-  function stand(s, out, base, steps) {
+  function stand(s, a) {
+    const { base, steps } = a
     s.steps = steps
-    // The same houses with the roofs that arrived later.
-    if (s.mesh) {
-      group.remove(s.mesh)
-      if (s.caster) wide.casters.remove(s.caster)
-      s.mesh.geometry.dispose()
-    }
-    const a = out.arrays(),
-      g = new T.BufferGeometry()
+    const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(a.position, 4))
     g.setAttribute('facing', new T.BufferAttribute(a.normal, 4, true))
     g.setAttribute('paint', new T.BufferAttribute(a.color, 4, true))
     g.setAttribute('wall', new T.BufferAttribute(a.wall, 4))
-    g.setIndex(new T.BufferAttribute(out.count < 65536 ? new Uint16Array(a.index) : a.index, 1))
+    g.setIndex(new T.BufferAttribute(a.index, 1))
     g.computeBoundingBox()
     g.computeBoundingSphere()
     if (phone) handOver(g)
@@ -253,39 +198,48 @@ export function farCity(isSight) {
       wide.changed()
     }
   }
-  // Takes a little time and gives back control after every few houses.
-  function* build(s) {
-    const base = Math.round(elevation(s.x, s.z))
-    const out = new Faces(s.x, base, s.z, s.blocks.length * 40)
-    const steps = []
-    // Built before all roofs were here, see loadRoofs in streets.js.
-    s.plain = !streets.roofed && !atTheStart(s.x - east, s.z - south, span * Math.SQRT1_2)
-    let n = 0
-    for (const [b, w] of s.blocks.map((b) => [b, weight(b)]).sort((a, b) => b[1] - a[1])) {
-      if (w < 1500 && !steps.length) steps.push(out.indices)
-      if (w < 380 && steps.length < 2) steps.push(out.indices)
-      const sight = b.custom || isSight(b)
-      const style = character(b)
-      farHouse(out, b, style, sight ? null : typeOf(b, style), sight)
-      if (++n % 24 === 0) yield
-    }
-    while (steps.length < 3) steps.push(out.indices)
-    yield
-    if (s.blocks.length) stand(s, out, base, steps)
-    s.state = 2
-    if (s.planted) return
-    yield
-    const trees = []
-    for (let i = s.I * block; i < (s.I + 1) * block; i++)
-      for (let j = s.J * block; j < (s.J + 1) * block; j++) {
-        trees.push(...(yield* plant(i, j)))
-        yield
+  function retire(s) {
+    s.request?.abort()
+    s.request = s.ready = undefined
+    if (s.mesh) {
+      group.remove(s.mesh)
+      s.mesh.geometry.dispose()
+      if (s.caster) {
+        wide.casters.remove(s.caster)
+        wide.changed()
       }
-    // Mixed, so that any first part of them is spread evenly.
-    for (let k = trees.length - 1; k > 0; k--) {
-      const r = Math.floor(random(k + s.I) * (k + 1))
-      ;[trees[k], trees[r]] = [trees[r], trees[k]]
     }
+    if (s.trees) {
+      group.remove(s.trees)
+      // The cards and material are shared with the next sector.
+      s.trees.dispose()
+    }
+    s.mesh = s.caster = s.trees = undefined
+    s.built = false
+  }
+
+  let pending = 0, firstView = false
+  function request(s) {
+    const controller = s.request = new AbortController()
+    pending++
+    packedVista('view'+s.key, controller.signal, compressed).then(bytes => {
+      if (!controller.signal.aborted) s.ready = bytes
+    }).catch(error => {
+      if (controller.signal.aborted) return
+      s.retry = performance.now()+10000
+      console.warn('Far city sector '+s.key, error)
+    }).finally(() => {
+      pending--
+      if (s.request === controller) s.request = undefined
+    })
+  }
+
+  function build(s) {
+    const data = decodeVista(s.ready, s.x, s.z)
+    s.ready = undefined
+    s.built = true
+    if (data.count) stand(s, data)
+    const { trees } = data
     if (trees.length) {
       s.trees = farTrees(group, trees)
       s.trees.material = treeMaterial(s.trees.material)
@@ -294,11 +248,7 @@ export function farCity(isSight) {
       s.trees.renderOrder = 5
       s.total = trees.length
     }
-    s.planted = true
   }
-  let work = null,
-    current = null,
-    started = false
   const show = (s, p, far) => {
     const d = near(p, s)
     const seen = d < far
@@ -311,48 +261,79 @@ export function farCity(isSight) {
       s.trees.count = Math.ceil(s.total * (d < 420 ? 1 : d < 700 ? 0.72 : d < 1200 ? 0.55 : d < 1700 ? 0.35 : 0.2))
     }
   }
-  const last = { x: Infinity, z: Infinity }
-  let hurry = 0
+  // The wide view can move across a border without retaining a single
+  // detailed building. Bound both the request queue and the work per frame.
+  let inactive, lastX = Infinity, lastZ = Infinity, lastFar, nearby = []
   return {
-    group,
-    sectors,
-    // "far" says how much of it can be seen at all now.
+    group, sectors,
+    dispose() {
+      for (const s of sectors.values()) retire(s)
+      sectors.clear()
+      nearby = []
+      // Permanent phone exit. Sector retirement alone shares these across
+      // the city and leaves no meshes for the final scene walk to inspect.
+      material.dispose()
+      cards?.dispose()
+      cards = undefined
+      standing.dispose()
+    },
     update(p, active) {
       group.visible = active
-      // A phone has no memory to spare while it opens the city. Its far houses come after
-      // that, a few in every picture.
-      if (!active || (phone && !shelf.open)) return
-      const far = smoothGraphics && !phone ? reach * 0.82 : reach
-      const from = performance.now()
-      // After a jump across the city everything loads at once anyway, so the
-      // houses around the new place get more time than on a walk.
-      if (started && Math.hypot(p.x - last.x, p.z - last.z) > 260) hurry = from + 1600
-      // While the page still shows its title there is time to build what
-      // stands closest.
-      const time = !started && !phone ? 420 : from < hurry ? 7 : smoothGraphics ? 1.1 : 1.6
-      started = true
-      let fresh = false
-      do {
-        if (!work) {
-          let best = far
-          current = null
-          for (const s of sectors.values())
-            if (s.state ? s.plain && streets.roofed && s.planted : !streets.awaited || atTheStart(s.x - east, s.z - south)) {
-              const d = near(p, s)
-              if (d < best) [best, current] = [d, s]
+      const now = performance.now()
+      if (!active || (phone && !shelf.open)) {
+        inactive ??= now
+        if (lastX !== Infinity && now - inactive > 5000) {
+          for (const s of sectors.values()) retire(s)
+          compressed.clear()
+          nearby = []
+          lastX = Infinity
+        }
+        return
+      }
+      inactive = undefined
+      const far = smoothGraphics && !phone ? reach*.82 : reach
+      if (Math.hypot(p.x-lastX,p.z-lastZ) >= 25 || lastFar !== far) {
+        lastX = p.x
+        lastZ = p.z
+        lastFar = far
+        nearby = []
+        for (const s of sectors.values()) {
+          const d = near(p,s)
+          if (d > far+180) retire(s)
+          else {
+            if (s.built) show(s,p,far)
+            if (d < far) {
+              s.distance = d
+              nearby.push(s)
             }
-          if (!current) break
-          current.state = 1
-          work = build(current)
+          }
         }
-        if (work.next().done) {
-          work = null
-          fresh = true
+        nearby.sort((a,b)=>a.distance-b.distance)
+      }
+      let waiting = pending, looking = false
+      for (const s of nearby) {
+        if (s.built || s.request || now < s.retry) continue
+        if (s.ready) {
+          if (performance.now()-now > 1.6) {
+            waiting++
+            continue
+          }
+          build(s)
+          show(s,p,far)
+        } else if (waiting < (phone ? 2 : 3)) {
+          // Under the title, prioritise the closest sector. The first live
+          // camera, including its shadows, picks the rest after the opening.
+          if (!shelf.open && firstView) break
+          if (!looking) {
+            lens.look(camera, wide?.light)
+            looking = true
+          }
+          if (!lens.wanted(s.bounds, s.distance)) continue
+          request(s)
+          firstView = true
+          waiting++
         }
-      } while (performance.now() - from < time)
-      if (!fresh && Math.hypot(p.x - last.x, p.z - last.z) < 25 && far === last.far) return
-      Object.assign(last, { x: p.x, z: p.z, far })
-      for (const s of sectors.values()) if (s.state) show(s, p, far)
+      }
     },
   }
 }
@@ -361,102 +342,36 @@ export function farCity(isSight) {
 
 // Streets, water and the shade of the houses in one picture from above, five
 // metres for each dot. Red, green and blue are painted on top of each other.
-const plot = { x: east - 4740, z: south - 1310 - 5580, w: 9480, d: 11160 }
-function drawPlan() {
-  const k = phone ? 1 / 9.26 : 1 / 4.63,
-    canvas = document.createElement('canvas')
-  canvas.width = Math.round(plot.w * k)
-  canvas.height = Math.round(plot.d * k)
-  const c = canvas.getContext('2d', { willReadFrequently: true })
-  c.fillStyle = '#000'
-  c.fillRect(0, 0, canvas.width, canvas.height)
-  c.setTransform(k, 0, 0, k, -plot.x * k, -plot.z * k)
-  c.globalCompositeOperation = 'lighter'
-  const outline = (path, pts, dx = 0, dz = 0) => {
-    for (const [i, p] of pts.entries()) i ? path.lineTo(p.x + dx, p.z + dz) : path.moveTo(p.x + dx, p.z + dz)
-    path.closePath()
-  }
-  // In the afternoon the shadows point east, a little north. A path gets slower with
-  // every shape that is in it already: all houses in one took two seconds.
-  c.fillStyle = '#0000ff'
-  let shade = new Path2D(),
-    shapes = 0
-  for (const b of streets.blocks) {
-    if (!(b.h > 3)) continue
-    outline(shade, b.pts, b.h * 0.42, -b.h * 0.3)
-    if (++shapes % 60) continue
-    c.fill(shade)
-    shade = new Path2D()
-  }
-  c.fill(shade)
-  const wet = new Path2D()
-  const waters = new Set()
-  for (let i = Math.floor(plot.x / size); i * size < plot.x + plot.w; i++)
-    for (let j = Math.floor(plot.z / size); j * size < plot.z + plot.d; j++)
-      for (const f of streets.features(i, j)) if (f.type === 'park' && f.w === 2) waters.add(f)
-  for (const f of waters) outline(wet, f.pts)
-  c.fillStyle = '#00ff00'
-  c.fill(wet)
-  const roads = new Map()
-  for (const { a, b, street } of streets.edges) {
-    const w = Math.round(street.w)
-    if (!roads.has(w)) roads.set(w, new Path2D())
-    roads.get(w).moveTo(a.x, a.z)
-    roads.get(w).lineTo(b.x, b.z)
-  }
-  c.globalCompositeOperation = 'lighten'
-  c.strokeStyle = '#ff0000'
-  c.lineCap = 'round'
-  for (const [w, path] of roads) {
-    c.lineWidth = w + 1.5
-    c.stroke(path)
-  }
-  return canvas
-}
-function cityPlan() {
-  const canvas = drawPlan(),
-    map = new T.CanvasTexture(canvas)
-  map.flipY = false
-  map.colorSpace = T.NoColorSpace
-  map.anisotropy = phone ? 2 : 8
-  return shelf.add(map, canvas, drawPlan, Infinity)
-}
-export function farGround() {
-  const plane = new T.PlaneGeometry(plot.w, plot.d, 288, 297).translate(0, south - plot.z - plot.d / 2, 0)
-  const at = plane.attributes.position,
-    { widthSegments: across, heightSegments: down } = plane.parameters
-  const ground = (n, m = n) => elevation(east + (at.getX(n) + at.getX(m)) / 2, south - (at.getY(n) + at.getY(m)) / 2)
-  for (let n = 0; n < at.count; n++) at.setZ(n, ground(n))
-  plane.computeVertexNormals()
-  // Its steps are 33 m long. Across a dip they would stand above the fine ground
-  // of the tiles and one would see the sky through the gap, so they go lower there.
-  const drop = new Float32Array(at.count).fill(0.8)
-  const between = (n, m) => {
-    const over = 0.8 + (at.getZ(n) + at.getZ(m)) / 2 - ground(n, m)
-    drop[n] = Math.max(drop[n], over)
-    drop[m] = Math.max(drop[m], over)
-  }
-  for (let j = 0, n = 0; j <= down; j++)
-    for (let i = 0; i <= across; i++, n++) {
-      if (i < across) between(n, n + 1)
-      if (j < down) between(n, n + across + 1)
-      if (i && j < down) between(n, n + across)
-    }
-  for (let n = 0; n < at.count; n++) at.setZ(n, at.getZ(n) - drop[n])
-  const base = new T.Group(),
-    material = std(0xffffff, { roughness: 0.95 })
-  material.name = 'Far ground'
-  material.userData.cut = true // see firstSight.js
+export function farGround(compressed) {
+  const base = new T.Group()
   base.position.set(east, -0.08, south)
   base.rotation.x = -Math.PI / 2
-  const plan = cityPlan()
+  let stream = groundStream(renderer, camera, phone, groundMaterial, compressed)
+  let follow = terrainWindow(base, stream, elevation, east, south)
+  scene.add(base)
+  const update = (p, active) => {
+    base.visible = active
+    follow?.(p, active, camera, streets.activeSquares, streets.squareSide)
+  }
+  update.dispose = () => {
+    stream?.dispose()
+    follow = stream = null
+  }
+  return update
+}
+
+function groundMaterial(plan, overview, uv) {
+  const material = std(0xffffff, { roughness: 0.95 })
+  material.name = 'Far ground'
+  material.userData.cut = true // see firstSight.js
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { winter, dusk: evening, standing: hidden, cityPlan: { value: plan } })
+    Object.assign(s.uniforms, { winter, dusk: evening, standing: hidden, cityPlan: { value: plan },
+      cityOverview: { value: overview }, patchUv: { value: new T.Vector4(...uv) } })
     bindCover(s, east, south)
     s.vertexShader = 'varying vec3 groundAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n groundAt=(modelMatrix*vec4(position,1.)).xyz;')
     s.fragmentShader =
       coverGLSL + hillGLSL + waterGLSL + openGroundGLSL +
-      `uniform float winter, dusk; uniform sampler2D standing, cityPlan; varying vec3 groundAt;\n` +
+      `uniform float winter, dusk; uniform sampler2D standing, cityPlan, cityOverview; uniform vec4 patchUv; varying vec3 groundAt;\n` +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -468,7 +383,7 @@ export function farGround() {
         vec4 wide=texture2D(groundNoise,gp*.043), calm=texture2D(groundNoise,gp*.0061);
         vec3 looks=normalize(inverseTransformDirection(normalize(vNormal),viewMatrix));
         vec3 wild=wildGround(gp,groundAt.y,looks,ndvi,wide,calm,pixel,rock);
-        vec4 plan=texture2D(cityPlan,sheet), around=textureLod(cityPlan,sheet,5.);
+        vec4 plan=texture2D(cityPlan,sheet*patchUv.xy+patchUv.zw), around=textureLod(cityOverview,sheet,${phone ? '2.' : '1.'});
         // Among houses the open ground is dust, asphalt and gardens.
         float town=smoothstep(.10,.34,around.r+around.b)*(1.-rock);
         // The same land as in the detailed tiles.
@@ -491,14 +406,5 @@ export function farGround() {
         )
     shineWater(s)
   }
-  for (const tile of terrainTiles(plane, 48, 54)) {
-    const mesh = new T.Mesh(tile, material)
-    mesh.raycast = () => {}
-    mesh.userData.distant = true
-    // After everything close by: what that covers costs nothing.
-    mesh.renderOrder = 6
-    base.add(mesh)
-  }
-  scene.add(base)
-  return base
+  return material
 }

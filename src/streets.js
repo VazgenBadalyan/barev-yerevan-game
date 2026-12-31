@@ -1,190 +1,127 @@
+import { finishProfile } from './finishedProfile.js'
+import { plotId } from './plotVisit.js'
 import { CellMap } from './cellMap.js'
 import { ysu, universityStop, hallBarriers } from './ysuCourt.js'
-import { curbSites, stopId } from './curbSites.js'
-import { houses, houseAt, doubled, overhead, eaves, yerazWalls, yerazTrees, chalet, sail } from './yerazPlan.js'
+import { curbSites, gateId, serviceGate, stopId } from './curbSites.js'
+import { houses, houseAt, doubled, overhead, yerazWalls, yerazTrees, chalet, sail } from './yerazPlan.js'
 import { lake as lakeRing } from './yerazGround.js'
 import { pyunik, pyunikWalls, clay, clayWalls, lawns, smallGoals } from './pyunikPlan.js'
 import { training, trainingWalls } from './academyPlan.js'
 import { bank, bankWalls } from './evocaPlan.js'
-import innerCourtPlans from './innerCourtPlans.json' with { type: 'json' }
-import earlierRoofs from './earlierRoofs.json' with { type: 'json' }
-import { roofObservation } from './roofSurvey.js'
 import { floorPlan, pedestrianRoutes } from './footwayPlan.js'
 import { passagePlans, narrowPassage, beneath, ceilingHit } from './passagePlan.js'
-import { yardUse, planYardUse } from './yardUsePlan.js'
-import { fitReviewedStoreys } from './reviewedStoreys.js'
-import { fitRecordedLevels } from './roofLevelPlan.js'
-import { fitSouthwest } from './southwestPlan.js'
+import { planYardUse } from './yardUsePlan.js'
 import { firdus, yardEdges } from './firdusCourt.js'
-import { fitCampus } from './campusPlan.js'
-import { fitDowntown } from './downtownPlan.js'
-import { fitCore } from './corePlan.js'
-import { fitAygestan } from './aygestanPlan.js'
-import { fitNoragyugh } from './noragyughPlan.js'
-import noragyughInfill from './noragyughInfill.json' with { type: 'json' }
-import { fitPlaza } from './plazaPlan.js'
-import { fitSoutheast } from './southPlan.js'
-import southInfill from './southInfill.json' with { type: 'json' }
-import { fitProspect } from './prospectPlan.js'
 import { eminWalls } from './eminStreet.js'
 import { sarmenSite, courtScreens } from './sarmenKerb.js'
-import { fitCascade, hillWalk } from './cascadePlots.js'
-import { attachSurvey } from './entrances.js'
-import { attachFact, factOf, fitFact } from './houseFacts/index.js'
-import { fenceHeight, missingProfile, missingRows, missingSites } from './missingHouses.js'
+import { hillWalk } from './cascadePlots.js'
+import { placeEntries } from './entrances.js'
+import { attachFact } from './factWalls.js'
+import { fenceHeight, missingSites } from './missingHouses.js'
 import { loadBasin } from './basin.js'
 import { missing, steady } from './steady.js'
-import surfaces from './hardscape.json' with { type: 'json' }
-import {
-  ringStops,
-  ringHeights,
-  horse,
-  poet,
-  horseWalls,
-  poetWalls,
-  messierGarden,
-  terraceWalls,
-  abovyanCourt,
-  abovyanWalls,
-} from './ringPlan.js'
-import {
-  charentsStreetHeights,
-  charentsHeights,
-  charentsStops,
-  nuryan,
-  nuryanWalls,
-  roses,
-  roseWalls,
-} from './charentsPlan.js'
+import { hardscape } from '#city-obstacles'
+import { ringStops, horse, poet, horseWalls, poetWalls, messierGarden, terraceWalls, abovyanCourt, abovyanWalls } from './ringPlan.js'
+import { charentsStops, nuryan, nuryanWalls, roses, roseWalls } from './charentsPlan.js'
 import { mansion, mansionWalls, hanraHeights, hanraStops, yardWalls, yard76 } from './hanraPlan.js'
 import { hayatId, hayat, hayatWalls, paintedWalk } from './hayatPlan.js'
 import { vineCourt, vineObstacles } from './vineCourtPlan.js'
 import { rustaveliStops, schoolObstacles, schoolPorch } from './rustaveliPlan.js'
-import { markRustaveliDoor, rustaveliShop } from './rustaveliHomes.js'
-import { artsHeights } from './kingPapHomes.js'
-import { paronyanHeights } from './paronyanHomes.js'
 import { westVisits, hillLookouts, screen, screenBays } from './paronyanPlan.js'
 import { president, hotelObstacles, belfry, belfryId, parishObstacles } from './paronyanPlan.js'
 import { mosStops, toumanian, gardenBanks } from './moskovyanWalk.js'
 import { blueSite, blueWalls } from './bluePlan.js'
 import { shuka, shukaWalls } from './shukaPlan.js'
 import { marketStair, marketRails } from './abovyanSteps.js'
-import { centralHeights, squareHospital, hospitalEaves, hospitalTop } from './centralHeights.js'
-import { wallHeights } from './moskovyanHomes.js'
-import { nalHeights, myHotelId, hotelSite, hotelWalls } from './nalbandyanPlan.js'
+import { squareHospital, hospitalEaves } from './centralHeights.js'
+import { myHotelId, hotelSite, hotelWalls } from './nalbandyanPlan.js'
 import { island, rim } from './sakharovPlan.js'
 import { laneGates } from './firstLanePlan.js'
 import { alba, albaId, albaWalls } from './albaPlan.js'
 import { quarterStops, pitch as yardPitch, netting, furniture as yardFixtures } from './marketQuarter.js'
-import {
-  musicId,
-  musicFootprint,
-  moskovyanHeights,
-  recital,
-  schoolView,
-  youthView,
-  posterView,
-} from './moskovyanPlan.js'
+import { musicId, musicFootprint, recital, schoolView, youthView, posterView } from './moskovyanPlan.js'
 import { observatoryStop } from './observatory.js'
-import { courtCode } from './courtHomes.js'
 import { bloom, bloomWalls, bloomStop } from './bloomCourt.js'
 import { garden, gardenWalls, gardenStop } from './lettersGarden.js'
 import { campusWalls, springStop } from './campusCourt.js'
-import { dining as diningPavilion, kitchen as parkKitchen, garden as greenGarden, gardenStop as greenStop, gardenWalls as greenWalls } from './greenGarden.js'
+import { garden as greenGarden, gardenStop as greenStop, gardenWalls as greenWalls } from './greenGarden.js'
 import { shadeId, eave, shadeColumns, shopRow, dentist, shopWalls, clinicWalls, fruitStand, fruitStop, fruitWalls } from './abovyanWalk.js'
 import { gateStop, office, officeWalls, serviceWalls } from './moskovyanGardens.js'
 import { service, serviceId, serviceStop, serviceFloor, lintel } from './moskovyanCourts.js'
 import { washId, washFootprint, soffit } from './saryanWash.js'
-import { saryanHeights, saryanWalk, saryanWalls, museumFootprint, museumId, oldDrive, yardGround } from './saryanPlan.js'
+import { saryanWalk, saryanWalls, museumFootprint, museumId, oldDrive, yardGround } from './saryanPlan.js'
 import { bakeryStop, terraceStop, terraceWall, cafeFurniture } from './moskovyanLane.js'
 import { yardObstacles } from './sayatYards.js'
-import { pushkinGate, pushkinWalls, pushkinHeights, zoravorId } from './pushkinPlan.js'
-import { teryanWalls, teryanHeights, teryanStreetHeights } from './teryanPlan.js'
+import { pushkinGate, pushkinWalls, zoravorId } from './pushkinPlan.js'
+import { teryanWalls } from './teryanPlan.js'
 import { junctions } from './junctions.js'
 import { pianoSite, pianoBase, arnoStop } from './babajanyanPlan.js'
 import { storeId, storeFootprint } from './cityShopPlan.js'
 import { narDos, narHeights, narWalls } from './narDosPlan.js'
 import { lane, laneWalls } from './buzandLane.js'
-import { koghHeights, koghWalls, kogh } from './koghPlan.js'
+import { koghWalls, kogh } from './koghPlan.js'
 import { aramCourts, aramYardVisits } from './aramCourts.js'
 import { summerStop, summerId, hall as summerSite, hallWalls } from './summerPlan.js'
 import { movieNight } from './cinemaPlan.js'
-import { railHeights, railwayWalls, railTour } from './railwayPlan.js'
-import { kozern, kozernHeights, assemblyHeights, proshyanHeights } from './kozernPlan.js'
+import { railwayWalls, railTour } from './railwayPlan.js'
+import { kozern } from './kozernPlan.js'
 import { khanBridge, bridgeWalls } from './khanjyanBridge.js'
 import { davtashenDeck } from './davtashenPlan.js'
 import { onKievyan, belowDeck } from './kievyanPlan.js'
-import { hillHeights, westTour } from './westPlan.js'
+import { westTour } from './westPlan.js'
 import { siteWalls } from './westHill.js'
 import { maisonFlight, printHeights, arshak, komitasPool, frontage } from './printPlan.js'
-import { southPlot, southHeight, printHouse } from './southernBlocks.js'
-import { ridgeHeight, ridgeCode } from './norkHomes.js'
-import {
-  lower,
-  doctor,
-  outlook,
-  scope,
-  medicalId,
-  reginehId,
-  ivyId,
-  rotundaId,
-  upperId,
-  baseWalls,
-  supports,
-  nork,
-} from './norkPlan.js'
+import { southPlot, printHouse } from './southernBlocks.js'
+import { lower, doctor, outlook, scope, rotundaId, baseWalls, supports, nork } from './norkPlan.js'
 export { nork, arshak, westTour, kozern, railTour, kogh, narDos }
-import { terminal, terminalId, terminalWalls, alexId, kilikia } from './kilikiaPlan.js'
+import { terminal, terminalId, terminalWalls, kilikia } from './kilikiaPlan.js'
 export { kilikia }
-import { edgeCode, yardHeight, yardFace } from './noragyugh.js'
+import { yardFace } from './noragyugh.js'
 import { squareStops, kerb as zodiac, structures as aznavourWalls } from './aznavourPlan.js'
-import { cathedralStops, kocharHeights } from './kocharPlan.js'
+import { cathedralStops } from './kocharPlan.js'
 import { church, churchId, cathedralWalls, statueBase, forecourt } from './cathedralPlan.js'
-import { gorgeStops, riverHeights, diningHeights } from './argishtiPlan.js'
+import { gorgeStops } from './argishtiPlan.js'
 import { barriers, banks, victory, riverFrame, onVictory, roadLevel } from './gorgePlan.js'
 import { reachWater, reachBridges, bridgeRails } from './hrazdanReach.js'
-import { monuments, museumHeights, museumStops } from './museumPlan.js'
+import { monuments, museumStops } from './museumPlan.js'
 import { khanjyan, projects, westWing } from './kentronWorksPlan.js'
 import { gallery, galleryWalls } from './gallerySteps.js'
 import { squarePatio, patioWalls } from './squarePatioPlan.js'
 import { hotelWing } from './kingPapPlan.js'
 import { amiryanWalls } from './amiryanPlan.js'
-import { centreStops, centreHeights } from './centrePlan.js'
+import { centreStops } from './centrePlan.js'
 import { garden as fountainAlley, parkWalls } from './shahumyanPlan.js'
-import { easternStops, eastHeights, stadiumId, stadiumSite, stadiumWalls } from './eastPlan.js'
+import { easternStops, stadiumId, stadiumSite, stadiumWalls } from './eastPlan.js'
 import { libraryId, courtSite, undergroundWalls } from './metroCourt.js'
 import { cuts } from './metroCuts.js'
 import { metroHouseId } from './metroGateYard.js'
 import { stationId } from './metroGateYouthPlan.js'
-import { westStops, westHeights } from './kondPlan.js'
-import { laneHeight, kondParcel } from './kondHomes.js'
-import { southernStops, southHeights, centralPool } from './stationPlan.js'
-import { crossHeights, crossStops, chessCorner, chessWalls } from './crossroadsPlan.js'
+import { westStops } from './kondPlan.js'
+import { southernStops, centralPool } from './stationPlan.js'
+import { crossStops, chessCorner, chessWalls } from './crossroadsPlan.js'
 import { galleryShops, tumanyanLift } from './tashirPlan.js'
-import { aramStops, aramHeights, manukyanId, manukyanFootprint } from './aramPlan.js'
+import { aramStops } from './aramPlan.js'
 import { market, marketWalls, bazaar } from './vernissagePlan.js'
 import { ai9Stop } from './campusNinePlan.js'
 import { poolProbes, isahakyanStops } from './isahakyanPlan.js'
-import { writersCourt, writersId, writersStop, writersWalls } from './writersCourt.js'
+import { writersCourt, writersStop, writersWalls } from './writersCourt.js'
 import { courtView } from './abovyanCourt.js'
-import { administration, adminHeight, hallHeight, upperAdministration } from './medicalPlan.js'
-import { metronomeId, upperHeights, abovyanStops } from './upperPlan.js'
+import { administration, hallHeight, upperAdministration } from './medicalPlan.js'
+import { metronomeId, abovyanStops } from './upperPlan.js'
 import { court, courtWalls, frontHall } from './matenadaranPlan.js'
-import { mashtotsStops, mashtotsHeights } from './mashtotsPlan.js'
+import { mashtotsStops } from './mashtotsPlan.js'
 import {
   plots,
   gardenFence,
   housePins,
   avenueIds,
-  avenueHeights,
-  baghramyanHouses,
 } from './baghramyanPlan.js'
 import roadRoom from './roadRoom.json' with { type: 'json' }
 import { fitCrossing, makeRoom } from './roadRoom.js'
 import { layout } from './roadMarkings.js'
-import { oldTown, historicStops } from './oldTownPlan.js'
+import { historicStops } from './oldTownPlan.js'
 import { gardenWalk, pond, aragast, bridges } from './gardenPlan.js'
-import { civicPins, mosquePassage } from './civicPlan.js'
+import { civicPins } from './civicPlan.js'
 import { houseProfile } from './address.js'
 import { elevation } from './elevation.js'
 import { kiosk, solids as letterWalls, letterSite } from './alphabetWallPlan.js'
@@ -200,15 +137,12 @@ import {
   cascadeDrop,
   yard,
 } from './sites.js'
-import { lakeCentre, avenueObstacles, northBuildings, avenueCoords, swanWalk } from './northPlan.js'
+import { lakeCentre, avenueObstacles, avenueCoords, swanWalk } from './northPlan.js'
 import { treeContact, winter } from './season.js'
 import { board, rinkGate, winterContact } from './winterPlan.js'
-import { basin, facades, abovyanHeights } from './republicPlan.js'
+import { basin } from './republicPlan.js'
 // Coordinates are in metres, east and south. The detailed street map is
 // separated from the compressed story locations so either can be revisited.
-// Tamanyan 7 has no level tag. Three rows over the dark stone plinth
-// in the east view, measured here from the higher end of the steps.
-const cascadeHeights = new Map([[49773089, 14.91]])
 export const east = -6000,
   south = 3000
 export { inCentre } from './sites.js'
@@ -302,7 +236,7 @@ for (const pin of pins) {
 export const size = 144
 const gridKey = (i, j) => i * 2000 + j
 const grid = (x, z, s) => gridKey(Math.floor(x / s), Math.floor(z / s))
-function expand(coords) {
+export function expand(coords) {
   const pts = new Array(coords.length >> 1)
   for (let i = 0; i < pts.length; i++)
     pts[i] = { x: east + coords[2 * i] * 0.1, z: south + coords[2 * i + 1] * 0.1 }
@@ -363,6 +297,7 @@ function addTo(gridMap, s, pts, pad, value) {
   spread(gridMap, s, minX - pad, minZ - pad, maxX + pad, maxZ + pad, value)
 }
 function spread(gridMap, s, minX, minZ, maxX, maxZ, value) {
+  if (gridMap.overlaps && !gridMap.overlaps(minX, minZ, maxX, maxZ)) return
   for (let i = Math.floor(minX / s); i <= Math.floor(maxX / s); i++)
     for (let j = Math.floor(minZ / s); j <= Math.floor(maxZ / s); j++) {
       const key = gridKey(i, j),
@@ -395,20 +330,30 @@ export function makeNetwork(data, room = roadRoom) {
     if (!vertices.has(key)) vertices.set(key, { ...p, links: [], id: vertices.size })
     return vertices.get(key)
   }
+  const work = build()
+  if (data.incremental) return work
+  for (;;) {
+    const part = work.next()
+    if (part.done) return part.value
+  }
+  function* build() {
+  let batch = 0
   // Relative route costs favour avenues over cutting through a residential
   // block. The straight-line heuristic remains a valid lower bound.
   const travel = { A: 1, B: 1.09, C: 1.22, D: 1.34, E: 1.57 }
   for (const [index, [n, mapped, one, coords]] of data.roads.entries()) {
-    if (oldDrive(expand(coords))) continue
-    const made = makeRoom(expand(coords), mapped, room)
+    const points = expand(coords)
+    if (oldDrive(points)) continue
+    const made = makeRoom(points, mapped, room)
     const [en, hy] = data.names[n],
       pts = made.pts.map(vertex), w = made.width
-    const street = { type: 'road', en, hy, pts, w, one, row: index, marking: layout(w, one, data.markings?.[index], mapped) }
+    const street = { type: 'road', en, hy, pts, w, one, row: data.roadRows?.[index] ?? index, cls: data.roadClass?.[index], marking: layout(w, one, data.markings?.[index], mapped) }
     street.cost = arabkirArea(pts[0]) ? (travel[data.roadClass?.[index]] ?? 1) : 1
     // Underground parking aisles at Freedom Square belong below the promenade.
     // Retain their connectivity for free driving, hide the surface markings.
     const [cross, along] = avenueCoords(pts[0])
     const garage = !en && w === 4.4 && along > 0 && along < 90 && Math.abs(cross) < 28
+    if (!(++batch % 72)) yield
     if (!garage) addTo(features, size, pts, 18, street)
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1],
@@ -451,6 +396,8 @@ export function makeNetwork(data, room = roadRoom) {
   const signals = [],
     marked = [],
     fixtures = new CellMap()
+  if (data.overlaps) for (const grid of [walls, buildings, ceilings, features, fixtures])
+    grid.overlaps = data.overlaps
   for (const [kind, u, v, a, value] of data.fixtures || []) {
     const x = east + u * 0.1,
       z = south + v * 0.1
@@ -466,12 +413,14 @@ export function makeNetwork(data, room = roadRoom) {
     const { x, z } = yard.world(u, v)
     addTo(fixtures, size, [{ x, z }], 0, { kind: 'tree', x, z, angle: 0, value, garden: true })
   }
-  for (const [kind, ...coords] of surfaces) {
+  for (const [kind, ...coords] of data.surfaces ?? hardscape) {
+    if (!(++batch % 72)) yield
     const rings = coords.map(expand),
       pts = rings[0]
     addTo(features, size, pts, 3, { type: 'surface', kind, pts, rings })
   }
   addTo(features, size, yardGround[0], 3, { type: 'surface', kind: 'asphalt', pts: yardGround[0], rings: yardGround })
+  yield
   const hallPools = []
   let lovers = [],
     poplavok = [],
@@ -483,6 +432,7 @@ export function makeNetwork(data, room = roadRoom) {
     ['path', data.paths],
   ]) {
     for (const [w, c] of items) {
+      if (!(++batch % 72)) yield
       const pts = expand(c)
       // Use the same mapped outline for the reflecting surface, coping and collision.
       if (type === 'park' && w === 2 && poolProbes.some((p) => insidePolygon(pts, p.x, p.z)))
@@ -500,227 +450,57 @@ export function makeNetwork(data, room = roadRoom) {
   // Put the missing historic frontage in the same collision, address,
   // landmark and streaming indexes as its neighbours. Preserve the input map.
   const footways = pedestrianRoutes(east, south)
-  const withHeritage = data.blocks.concat(
-    [[manukyanId, aramHeights.get(manukyanId), manukyanFootprint]],
-    southInfill,
-    noragyughInfill,
-    missingRows(data.blocks),
-  )
-  for (const [index, [id, height, c]] of withHeritage.entries()) {
-    const originalRing = expand(c)
-    const pts = mosquePassage(id, originalRing, east, south)
-    const built = index > data.blocks.length ? missingProfile(id, pts) : undefined
-    const profile =
-      built ? built : id === manukyanId
-        ? {
-            en: 'Aram Street',
-            hy: 'Արամի փողոց',
-            number: '9',
-            use: 'house',
-            floors: 2,
-            sign: 1,
-            material: 'tuff',
-            front: 0,
-            pin: 0,
-            roof: '',
-            reconstructed: true,
-            door: {
-              x: east - 162.7 - 12.1 * 0.878,
-              z: south + 565.8 - 11.2 * 0.878,
-              nx: 11.2 / Math.hypot(11.2, 12.1),
-              nz: -12.1 / Math.hypot(11.2, 12.1),
-            },
-          }
-        : index > data.blocks.length
-          ? {
-              en: '',
-              hy: '',
-              number: '',
-              use: 'yes',
-              material: '',
-              roof: '',
-              floors: 0,
-              pin: 0,
-              sign: 1,
-              front: 0,
-              measured: 0,
-              estimate: 0,
-              supplement: true,
-            }
-          : houseProfile(data, index, pts)
-    attachSurvey(profile, id, c, pts)
-    const edge = profile && edgeCode(id, c[0], c[1])
-    if (edge) profile.courtEdges = edge
-    const ridge = profile && ridgeCode(id, c[0], c[1])
-    if (ridge) profile.ridge = ridge
-    if (profile && !edge && !ridge) {
-      const plot = southPlot(id, c[0], c[1])
-      if (plot) profile.southPlot = plot
-      else if (!profile.en && !profile.hy) {
-        const parcel = kondParcel(id, c[0], c[1])
-        if (parcel) profile.laneParcel = parcel
-        else {
-          const court = courtCode(id, c[0], c[1])
-          if (court) profile.court = court
-        }
-      }
-    }
-    const plotHeight =
-      fitCascade(profile, id, pts) ??
-      fitProspect(profile, id, c, pts) ??
-      fitSoutheast(profile, id, c, pts) ??
-      fitPlaza(profile, id, c, pts) ??
-      fitNoragyugh(profile, id, c, pts) ??
-      fitAygestan(profile, id, c, pts) ??
-      fitCore(profile, id, c, pts) ??
-      fitDowntown(profile, id, c, pts) ??
-      fitSouthwest(profile, id, c, pts)
-    const fractionalHeight = fitReviewedStoreys(profile, id, c) ?? fitRecordedLevels(profile, id, c)
-    const small = profile && !profile.floors && !profile.measured
-    // Five upper tiers are visible above the shops on the two new Leo frontages.
-    if (small && (id === 1010865547 || id === 1010866047)) profile.estimate = 6
-    if (small && (id === 563571177 || id === 424279797)) profile.estimate = 1
-    if (small && id === 1009503964) profile.estimate = 5
-    if (id === serviceId && !profile.floors && !profile.measured) profile.estimate = 1
-    if (small && id === 1303482091) profile.estimate = 2
-    if (small && id === 119497695) profile.estimate = 3
-    if (small && id === 1106849083) profile.estimate = 1 // Balu under the tower at 21A
-    // Abovyan 29 has two original storeys and the pale third storey.
-    if (id === writersId && !profile.floors && !profile.measured) profile.estimate = 3
-    const gardenPavilion = small && (id === parkKitchen || id === diningPavilion)
-    if (gardenPavilion || id === 1381533993 || id === 995267343) profile.estimate = 1
-    const inferred =
-      small && ['garage', 'garages', 'kiosk', 'service'].includes(profile.use)
-        ? 3.25
-        : small && ['house', 'detached', 'semidetached_house', 'terrace'].includes(profile.use)
-          ? Math.min(7.1, height)
-          : small && profile.estimate
-            ? Math.min(80, profile.estimate * 3.24 + 0.85)
-            : height
-    const h =
-      id === medicalId
-        ? 15.64
-        : id === reginehId
-          ? 14.08
-          : id === ivyId
-            ? 12.84
-            : id === rotundaId
-              ? 11.16
-              : id === upperId
-                ? 13.3
-                : id === terminalId
-                  ? 12.96
-                  : id === alexId
-                    ? 11.33
-                    : id === churchId
-                      ? 57
-                      : id === 446861635
-                        ? 30
-                        : (ringHeights.get(id) ??
-                          charentsHeights.get(id) ??
-                          cascadeHeights.get(id) ??
-                          charentsStreetHeights.get(id) ??
-                          hanraHeights.get(id) ??
-                          artsHeights.get(id) ??
-                          diningHeights.get(id) ??
-                          centralHeights.get(id) ??
-                          wallHeights.get(id) ??
-                          nalHeights.get(id) ??
-                          moskovyanHeights.get(id) ??
-                          saryanHeights.get(id) ??
-                          pushkinHeights.get(id) ??
-                          teryanHeights.get(id) ??
-                          teryanStreetHeights.get(id) ??
-                          narHeights.get(id) ??
-                          koghHeights.get(id) ??
-                          railHeights.get(id) ??
-                          kozernHeights.get(id) ??
-                          assemblyHeights.get(id) ??
-                          proshyanHeights.get(id) ??
-                          hillHeights.get(id) ??
-                          printHeights.get(id) ??
-                          facades.get(id) ??
-                          abovyanHeights.get(id) ??
-                          northBuildings.get(id)?.[0] ??
-                          kocharHeights.get(id) ??
-                          riverHeights.get(id) ??
-                          fractionalHeight ??
-                          plotHeight ??
-                          museumHeights.get(id) ??
-                          centreHeights.get(id) ??
-                          eastHeights.get(id) ??
-                          westHeights.get(id) ??
-                          (small ? paronyanHeights.get(id) : undefined) ??
-                          (small && id === rustaveliShop ? 6.61 : undefined) ??
-                          southHeights.get(id) ??
-                          crossHeights.get(id) ??
-                          aramHeights.get(id) ??
-                          (id === administration ? adminHeight : undefined) ??
-                          upperHeights.get(id) ??
-                          mashtotsHeights.get(id) ??
-                          avenueHeights.get(id) ??
-                          baghramyanHouses.get(id)?.height ??
-                          oldTown.get(id)?.height ??
-                          laneHeight(
-                            profile,
-                            ridgeHeight(
-                              profile,
-                              yardHeight(profile, southHeight(profile, inferred, pts), pts),
-                              pts,
-                            ),
-                            pts,
-                          ))
-    const yardRecord = yardUse(id, c)
-    // The narrow wing of Charents 1Բ and the main wing share a cornice
-    // across Aygestan 9th Street. The small footprint alone suggested two floors.
-    // Pak Shuka's tall arch spans the front hall. The rear wing stays low.
-    const abovyanEnd = id === squareHospital && pts.length === 19
-    const known =
-      // At 43 the street eave meets the dish just above the raised pipe.
-      // Retain the mapped level count in the address data.
-      id === writersId && !profile.measured && !profile.floors ? 10.66 :
-      gardenPavilion ? upperHeights.get(id) :
-      // The fanlights and stepped panel at 69 occupy almost half the street width in height.
-      id === 33292769 && !profile.measured ? 14.38 :
-      id === 464941050 && !profile.measured ? 4.795 :
-      abovyanEnd ? hospitalTop :
-      id === 82550823 && c[0] === -9235 && !profile.measured
-        ? 21.44
-        : id === 544115992 && !profile.measured && !profile.floors
-          ? 17.05
-          : small && id === 1384565857 && yardRecord?.[0] === 'utility'
-            ? 3.86
-            : h
-    // What somebody has seen on a photo of this very house wins over all tables.
-    const fact = profile ? factOf(id, c) : undefined
-    const actual = fact ? fitFact(fact, profile, known) : known
-    fitCampus(profile, id, c, pts, actual)
+  const withHeritage = data.blocks.concat(data.supplements)
+  for (const [index, [id, actual, c]] of withHeritage.entries()) {
+    if (!(++batch % 72)) yield
+    const detail = data.details[index]
+    const pts = detail?.outline ?? expand(c)
+    const profile = index < data.blocks.length ? houseProfile(data, index, pts) : {}
+    if (detail) finishProfile(profile, detail, data.layouts, id)
+    if (detail?.entries) placeEntries(profile, pts, detail.entries)
     const building = { id, h: actual, pts, profile, type: 'block' }
     const siteKey = id + ',' + c[0] + ',' + c[1]
     narrowPassage(building, siteKey)
-    // The narrow cinema wing is suspended over a drive. Its outer wall
-    // can be seen from the courtyard walk, not from below the seats.
-    if (siteKey === '260281399,2090,3670') building.courtOnly = true
-    // Both rear Buzand houses used to share the same distant kerb view.
-    if (siteKey === '534599511,-4692,4328' || siteKey === '534599512,-4820,4502') building.courtOnly = true
-    const courtPlan = innerCourtPlans[siteKey]
-    if (courtPlan)
-      building.courts = courtPlan.map(([x, z, r, ring]) => ({
+    if (detail?.courtOnly) building.courtOnly = true
+    if (detail?.quarry !== undefined) building.quarry = detail.quarry
+    if (detail?.courts)
+      building.courts = detail.courts.map(([x, z, r, ring]) => ({
         x: east + x / 10,
         z: south + z / 10,
         r: r / 10,
         pts: expand(ring),
       }))
-    const survey = roofObservation(id, c)
-    if (survey) building.roofSurvey = survey
-    else {
-      // A corner may share its ID with a separate wing in the same block.
-      const earlier = earlierRoofs[siteKey]
-      if (earlier) building.earlierRoof = earlier
-      else roofless.push([siteKey, building])
+    if (detail?.roofSurvey) building.roofSurvey = detail.roofSurvey
+    else if (detail?.earlierRoof) building.earlierRoof = detail.earlierRoof
+    else roofless.push(building)
+    if (detail?.plotOrigin) building.plotOrigin = detail.plotOrigin
+    if (detail?.overRoad) {
+      const span = expand(detail.overRoad)
+      const ceiling = Math.max(...span.map(p => elevation(p.x, p.z))) + 4.3
+      const top = Math.max(...pts.map(p => elevation(p.x, p.z))) + actual
+      building.overRoad = { pts: span, ceiling, top }
+      suspend(span, top, { ceiling })
     }
-    if (fact) attachFact(building, fact)
-    if (pts[0] !== originalRing[0]) building.plotOrigin = originalRing[0]
+    if (detail?.wing) {
+      const { ring, floors } = detail.wing
+      const base = +(floors * 3.24 + 0.85).toFixed(2)
+      const grade = Math.max(...pts.map(p => elevation(p.x, p.z)))
+      if (detail.wing.towers) {
+        // Only the low deck is continuous. Leave the gaps open to the camera.
+        const towers = detail.wing.towers.map(({name, levels, ring}) => {
+          const pts = expand(ring), height = +(levels * 3.24 + 0.85).toFixed(2)
+          suspend(pts, grade + height, { ceiling: grade + base - 0.01 })
+          return { name, pts, levels, height, tint: 0xb6afa2 }
+        })
+        building.upperWing = { towers, base, floors, tint: 0x777a6f }
+      } else {
+        const wing = expand(ring)
+        building.upperWing = { pts: wing, base, floors, rise: actual - base, tint: 0xaa9590 }
+        suspend(wing, grade + actual, { ceiling: grade + base - 0.01 })
+      }
+    }
+    const abovyanEnd = id === squareHospital && pts.length === 19
+    if (detail?.fact) attachFact(building, detail.fact)
     if (id === 473409342 && pts.length === 8) {
       // The mapped five levels apply to the central watch tower only.
       // Local axis of the projecting wall on the Nalbandyan forecourt.
@@ -759,19 +539,27 @@ export function makeNetwork(data, room = roadRoom) {
       const grade = Math.max(...pts.map((p) => elevation(p.x, p.z)))
       suspend(wing, grade + actual, { ceiling: grade + hallHeight - 0.01 })
     }
-    if (yardRecord) building.yardUse = planYardUse(building, yardRecord)
-    markRustaveliDoor(building)
+    if (detail?.yard) building.yardUse = planYardUse(building, detail.yard)
     blocks.push(building)
     // The Yeraz ring houses keep their address here. Their walls, with every
     // passage left open, follow below.
     if (houseAt.has(id) || doubled.has(id)) continue
-    if (id === chalet.id) building.h = chalet.h
-    if (id === kiosk.id) building.h = kiosk.h
     if (id === chalet.id || id === sail || id === kiosk.id) building.custom = true
     // Keep the footprint and address. The stadium's stands get their own
     // collisions, while the library and shopping gallery are underground.
     if (id === 15806889 || id === 18474969 || id === stadiumId || id === libraryId || id === metronomeId || id === metroHouseId || id === stationId)
       continue
+    if (id === gateId) {
+      const gate = serviceGate(east, south, elevation)
+      building.plotOrigin = pts[0]
+      building.pts = gate.pts
+      building.curb = gate
+      building.custom = true
+      addTo(features, size, gate.pts, 6, building)
+      registerSite(gate.site, gate.walls)
+      suspend(gate.pts, gate.level + actual, { ceiling: gate.level + gate.clearance })
+      continue
+    }
     addTo(features, size, pts, 6, building)
     if (id === sail) continue
     if (shadeId(id)) {
@@ -845,13 +633,15 @@ export function makeNetwork(data, room = roadRoom) {
       }
     }
     const upTo = building.watch ? 10.6 : (building.upperWing?.base ?? building.h)
+    // The tower deck stays level while the ground falls toward Komitas.
+    const deckTop = building.upperWing?.towers && building.upperWing.base + Math.max(...pts.map(p => elevation(p.x, p.z)))
     for (const ring of plan?.below ?? [base]) {
       addTo(buildings, 32, ring, 0, building.courts ? { pts: ring, courts: building.courts } : { pts: ring })
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i],
           b = ring[(i + 1) % ring.length]
         if (distance(a, b) < 0.01) continue
-        addWall(walls, new Wall(a, b, upTo))
+        addWall(walls, deckTop ? wallOf(a, b, { h: deckTop, site: { top: deckTop } }) : new Wall(a, b, upTo))
       }
     }
   }
@@ -859,10 +649,12 @@ export function makeNetwork(data, room = roadRoom) {
   // their IDs and addresses in the normal indexes and build the collision
   // shapes from the same offsets as the street furniture. A future extract
   // that includes the full footprint takes priority over the approximation.
+  yield
   const extras = new Map(curbSites(east, south, elevation).map(b => [b.id, b]))
   for (const b of blocks) extras.delete(b.id)
   for (const b of extras.values()) {
     const { site, walls: local, clearance, level } = b.curb
+    if (data.overlaps && !b.pts.some(p=>data.overlaps(p.x-10,p.z-10,p.x+10,p.z+10))) continue
     blocks.push(b)
     addTo(features, size, b.pts, 6, b)
     registerSite(site, local)
@@ -887,7 +679,7 @@ export function makeNetwork(data, room = roadRoom) {
     }
   }
   // The building sites of today: a frame behind a fence, nobody can enter either.
-  for (const { id, rings, yards, top, profile } of missingSites(blocks)) {
+  for (const { id, rings, yards, top, profile } of data.works ?? missingSites(blocks)) {
     const enclose = (pts, h, wall) => {
       addTo(buildings, 32, pts, 0, { pts, h, site: wall.site ?? { top: h, y: 0, workSite: id } })
       for (const [i, a] of pts.entries()) {
@@ -915,13 +707,17 @@ export function makeNetwork(data, room = roadRoom) {
   }
   const inYard = (ring) => ring.map(([x, z]) => yard.world(x, z))
   for (const q of houses) {
+    // Stepped houses use a fixed grade including the passage spans.
+    // A site marks an absolute wall height in contact() and rayDistance().
+    const site = q.roof
+    const h = q.roof ? q.top : q.cornice
     for (const pts of q.wings.map(inYard)) {
-      addTo(features, size, pts, 6, { type: 'block', pts, h: eaves, custom: true })
-      addTo(buildings, 32, pts, 0, { pts })
+      addTo(features, size, pts, 6, { type: 'block', pts, h: q.cornice, custom: true })
+      addTo(buildings, 32, pts, 0, { pts, h, site })
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i],
           b = pts[(i + 1) % pts.length]
-        addWall(walls, new Wall(a, b, eaves))
+        addWall(walls, wallOf(a, b, { h, site }))
       }
     }
   }
@@ -970,12 +766,20 @@ export function makeNetwork(data, room = roadRoom) {
       if (frame === yard && o.y > 3) continue
       const c = Math.cos(o.angle || 0),
         s = Math.sin(o.angle || 0)
-      const pts = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([a, b]) => frame.world(o.x + a * o.w * c - b * o.d * s, o.z + a * o.w * s + b * o.d * c))
+      // Use exactly the same transformed corners as the mesh, including
+      // custom site transforms. Skip remote sites before constructing four
+      // wall records, posts or terrain samples. A wall reaches 2 m past
+      // its edge in the collision grid, including across a square seam.
+      const ux = o.w * c, uz = o.w * s, vx = o.d * s, vz = o.d * c
+      const p0 = frame.world(o.x - ux + vx, o.z - uz - vz)
+      const p1 = frame.world(o.x + ux + vx, o.z + uz - vz)
+      const p2 = frame.world(o.x + ux - vx, o.z + uz + vz)
+      const p3 = frame.world(o.x - ux - vx, o.z - uz + vz)
+      if (data.overlaps && !data.overlaps(
+        Math.min(p0.x, p1.x, p2.x, p3.x) - 2, Math.min(p0.z, p1.z, p2.z, p3.z) - 2,
+        Math.max(p0.x, p1.x, p2.x, p3.x) + 2, Math.max(p0.z, p1.z, p2.z, p3.z) + 2,
+      )) continue
+      const pts = [p0, p1, p2, p3]
       const h = o.top + (frame === yard ? elevation(pts[0].x, pts[0].z) : 0)
       // As thin as a trunk. See roomForTree in treeSites.js.
       const post = Math.max(o.w, o.d) < 0.36 ? frame.world(o.x, o.z) : null
@@ -989,6 +793,7 @@ export function makeNetwork(data, room = roadRoom) {
       }
     }
   }
+  yield
   for (const court of aramCourts) registerSite(court, court.walls)
   registerSite(summerSite, hallWalls)
   registerSite(khanBridge, bridgeWalls)
@@ -1005,6 +810,7 @@ export function makeNetwork(data, room = roadRoom) {
   registerSite(belfry, parishObstacles)
   registerSite(screen, screenBays(elevation))
   registerSite(toumanian, gardenBanks)
+  yield
   registerSite(office, officeWalls)
   registerSite(service, serviceWalls)
   registerSite(letterSite, letterWalls(elevation))
@@ -1045,6 +851,7 @@ export function makeNetwork(data, room = roadRoom) {
       })),
     )
   }
+  yield
   registerSite(frontage('press'), [{ x: 0, z: 1.245, w: 8.155, d: 1.245, y: 0, top: 6.71 }])
   registerSite(sarmenSite, courtScreens)
   for (const [site, walls] of eminWalls) registerSite(site, walls)
@@ -1086,6 +893,7 @@ export function makeNetwork(data, room = roadRoom) {
     ...railwayWalls,
   ])
     registerSite(f, w)
+  yield
   registerSite(terminal, terminalWalls)
   registerSite(church, cathedralWalls)
   registerSite(forecourt, statueBase)
@@ -1102,6 +910,7 @@ export function makeNetwork(data, room = roadRoom) {
   registerSite(training, trainingWalls)
   registerSite(pyunik, pyunikWalls)
   registerSite(clay, clayWalls)
+  yield
   registerSite(yard, yerazWalls)
   registerSite(lawns[0][0], smallGoals)
   registerSite(market, marketWalls)
@@ -1175,6 +984,7 @@ export function makeNetwork(data, room = roadRoom) {
   for (const b of blocks) {
     const p = b.profile
     let fraction, front
+    if (!(++batch % 72)) yield
     const entrancePlan =
       p?.southeast ?? p?.plaza ?? p?.noragyugh ?? p?.aygestan ?? p?.core ?? p?.downtown ?? p?.southwest
     if (entrancePlan) {
@@ -1202,6 +1012,7 @@ export function makeNetwork(data, room = roadRoom) {
       nz = (p.sign * (d.x - a.x)) / w
     if (!p.pin) p.gate = { x, z, nx, nz }
     const kerb = nearest(x, z)
+    if (!kerb) continue
     const gap = kerb.d - kerb.edge.street.w / 2
     if (gap < 2.46 || gap > 15 || (kerb.x - x) * nx + (kerb.z - z) * nz < kerb.d * 0.66) continue
     const pts = [
@@ -1228,6 +1039,8 @@ export function makeNetwork(data, room = roadRoom) {
   const fallen = ({ site }, r) => site?.of && (site.of.down || (r > 0.63 && site.of.kind === 'tree'))
   // The thing q takes along what lies within half a width and half a depth around it.
   function claim(q, w, d) {
+    q.claimWidth = w
+    q.claimDepth = d
     const c = Math.cos(q.angle ?? 0), s = Math.sin(q.angle ?? 0), found = new Map()
     const within = (p) => {
       const x = p.x - q.x, z = p.z - q.z
@@ -1236,7 +1049,7 @@ export function makeNetwork(data, room = roadRoom) {
     for (const { a, b, site } of query(walls, q.x, q.z, 24)) if (site) found.set(site, found.get(site) !== false && within(a) && within(b))
     for (const [site, all] of found) if (all) site.of = q
   }
-  function contact(x, z, r, y = 0, moving = false, own = false) {
+  function contact(x, z, r, y = 0, moving = false, own = false, parking = false) {
     const fir = treeContact(x, z, r, y) || (moving && winterContact(x, z, r, y))
     if (fir) return fir
     const skating = moving && winter.value
@@ -1246,6 +1059,7 @@ export function makeNetwork(data, room = roadRoom) {
     const near = query(walls, x, z, 24)
     for (let k = 0; k < near.length; k++) {
       const edge = near[k]
+      if (parking && edge.site?.yardObject) continue
       if (own && itself(edge, x, z)) continue
       if (moving && fallen(edge, r)) continue
       if (edge.site?.deck && y < edge.h - 3.5) continue
@@ -1274,9 +1088,10 @@ export function makeNetwork(data, room = roadRoom) {
     }
     return best < r * r ? { x: nearX, z: nearZ } : null
   }
-  function solid(x, z, y = 0, moving = false, own = false) {
+  function solid(x, z, y = 0, moving = false, own = false, parking = false) {
     return query(buildings, x, z, 32).some(
       (b) =>
+        !(parking && b.site?.yardObject) &&
         !(own && itself(b, x, z)) &&
         !(moving && b.site?.of?.down) &&
         (!b.site ||
@@ -1392,10 +1207,12 @@ export function makeNetwork(data, room = roadRoom) {
     roofed: false,
     awaited: true,
     addRoofs(more) {
-      for (const [key, building] of roofless) {
-        if (!more[key]) continue
-        building.earlierRoof = more[key]
-        if (building.fact) attachFact(building, building.fact)
+      for (const building of roofless) {
+        const roof = more[plotId(building, east, south)]
+        if (roof) {
+          building.earlierRoof = roof
+          if (building.fact) attachFact(building, building.fact)
+        }
       }
       roofless.length = 0
     },
@@ -1404,6 +1221,8 @@ export function makeNetwork(data, room = roadRoom) {
     hallPools,
     lovers,
     poplavok,
+    parkingContact: (x, z, r) => contact(x, z, r, 0, false, false, true),
+    parkingSolid: (x, z) => solid(x, z, 0, false, false, true),
     registerSite,
     pool,
     lake,
@@ -1420,6 +1239,10 @@ export function makeNetwork(data, room = roadRoom) {
     claim,
     rayDistance,
     route,
+    matchRoad({a, b, street}) {
+      return query(roads, a.x, a.z, 64).find(e => e.street.row === street.row &&
+        e.a.x === a.x && e.a.z === a.z && e.b.x === b.x && e.b.z === b.z)
+    },
     signals: junctions(signals, (x, z) => query(roads, x, z, 64), marked),
     fixtures: (i, j) => fixtures.get(gridKey(i, j)) || [],
     features: (i, j) => features.get(gridKey(i, j)) || [],
@@ -1427,13 +1250,26 @@ export function makeNetwork(data, room = roadRoom) {
     contains: (x, z) => insidePolygon(outline, x, z),
     // A phone lets go of the map with the rest of the city, see cityGone.js.
     forget() {
+      // One old map pin or traffic light must not retain every linked road.
+      for (const node of vertices.values()) node.links.length=0
       for (const q of [walls, buildings, ceilings, roads, features, vertices, fixtures]) q.clear()
       for (const q of [edges, blocks, passages, footways, gardens, roofless]) q.length = 0
       for (const key of Object.keys(data)) delete data[key]
     },
   }
+  }
+}
+// Survey tools and the initial loading screen exhaust the same generator
+// synchronously. While driving, callers can instead yield between batches.
+export function networkSteps(data) {
+  data.incremental = true
+  try { return makeNetwork(data) } finally { delete data.incremental }
 }
 export let streets
+export function useStreets(network) {
+  streets = network
+  loadBasin(network.pool)
+}
 // The roofs far from the first square. They come when the city already stands, and
 // nobody has to wait for them: what is out of sight gets built after they are here.
 // A file can also hang. After a while the houses are built with plainer roofs, and get
@@ -1465,9 +1301,8 @@ export async function loadStreets() {
   streets = makeNetwork(data)
   streets.officialNames = [...data.names, ...data.streetBook, ...data.gardens.map(([, en, hy]) => [en, hy])]
   // The streets are made from the raw map, and nobody reads it again except for the
-  // shops and the street furniture, which also asks for the class of the roads.
-  // A phone needs that memory for the walls.
-  for (const part of ['blocks', 'profiles', 'paths', 'parks', 'markings', 'roads']) delete data[part]
+  // shops and the street furniture. A phone needs that memory for the walls.
+  for (const part of ['blocks', 'profiles', 'supplements', 'details', 'layouts', 'roads', 'paths', 'parks', 'markings', 'roadClass']) delete data[part]
   loadBasin(streets.pool)
   // Somebody who arrives in another part of the city sees those roofs first.
   if (new URLSearchParams(location.search).has('start') || location.hash) await loadRoofs()

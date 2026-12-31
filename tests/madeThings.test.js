@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { all, bring, hit, moving, take, update, world } from '../src/breaking.js'
-import { bringMade, ruleOf, thingOf } from '../src/madeThings.js'
+import { bringMade, ruleOf, thingOf, storyProps } from '../src/madeThings.js'
 import { carWalls } from '../src/carWalls.js'
 import { makeNetwork } from '../src/streets.js'
 import { recoil, stallOn } from '../src/dynamics.js'
@@ -103,10 +103,18 @@ test('the walls of a thing go with it, and those beside it stay', () => {
 
 test('story places keep their own way, and nothing is handed over twice', () => {
   const near = place(20, 40), far = place()
-  const list = [near.bench, far.bench]
-  assert.equal(bringMade(list, { bring, claim: () => {} }), 1)
+  const list = [far.bench]
+  const placeInAvan = place(20, 40)
+  const result = storyProps(list, () => {
+    list.push(near.bench)
+    return near.group
+  })
+  assert.equal(result, near.group)
+  list.push(placeInAvan.bench)
+  assert.equal(bringMade(list, { bring, claim: () => {} }), 2)
   assert.equal(list.length, 0)
-  assert.equal(all().length, 1)
+  assert.equal(all().length, 2)
+  assert.equal(placeInAvan.bench.of, all()[1].q)
   assert.equal(near.bench.of, undefined)
   assert.equal(far.bench.of, all()[0].q)
   take('place 1')

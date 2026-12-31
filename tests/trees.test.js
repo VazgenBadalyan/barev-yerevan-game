@@ -236,3 +236,16 @@ test('the flat pictures of far trees get every value that the leaves are cut out
   const card = text.slice(text.indexOf('export function cardMaterial'))
   for (const name of names) assert.match(card, new RegExp(`${name} = `), name)
 })
+
+test('Yard checks see a short wall across a drawing seam and keep the strict distance limit', () => {
+  // The building appears only in the tile on the negative side of x=0.
+  const house = { type:'block', id:1, profile:{}, h:5, pts:[
+    { x:-5, z:4 }, { x:-1, z:4 }, { x:-1, z:7 }, { x:-5, z:7 },
+  ] }
+  const lawn = lawns({ features:(i,j) => i===-1 && j===0 ? [house] : [] })
+  assert.ok(lawn.yard(1.39999, 5))
+  assert.ok(!lawn.yard(1.4, 5))
+  assert.ok(!lawn.yard(1.40001, 5))
+  assert.ok(lawn.yard(.5, 8))
+  assert.ok(!lawn.yard(1, 9))
+})

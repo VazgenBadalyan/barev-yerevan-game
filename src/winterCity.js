@@ -7,7 +7,7 @@ import { fairyLights } from './fairyLights.js'
 import { winter } from './season.js'
 import { glowMaterial, winterMaterial } from './winterSheet.js'
 import * as draw from './winterThings.js'
-import { addSolid, board, gate, iceLevel, inPlace, places, spare } from './winterPlan.js'
+import { retireSolids, addSolid, board, gate, iceLevel, inPlace, places, spare } from './winterPlan.js'
 import { drawMark, drawShop, drawString, lampMarks, shopSolids, streetStrings, tile, tileOf } from './winterStreets.js'
 import { elevation } from './elevation.js'
 import { avenueCoords, swanWalk } from './northPlan.js'
@@ -242,10 +242,16 @@ const group = (list, at) => {
 export function winterCity() {
   const built = new Map(),
     blocks = new Map()
-  let fronts, strings
+  const shopWalls = new Set()
+  let fronts, strings, previousShops
   const reach = phone ? 150 : 215
   // Slots come and go with the tiles of the city, the decorations go with them.
   function dress(p, tiles, shops, busy) {
+    if (shops !== previousShops) {
+      previousShops = shops
+      retireSolids(shopWalls)
+      fronts = strings = undefined
+    }
     if (!winter.value) {
       for (const b of blocks.values()) if (b) b.visible = false
       return
@@ -253,7 +259,10 @@ export function winterCity() {
     if (!fronts) {
       fronts = group(shops, (q) => q)
       strings = group(streetStrings(streets), (q) => q)
-      for (const s of shops) for (const q of shopSolids(s)) addSolid(q)
+      for (const s of shops) for (const q of shopSolids(s)) {
+        shopWalls.add(q)
+        addSolid(q)
+      }
       spare(p)
       return
     }

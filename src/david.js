@@ -1,10 +1,12 @@
 import { forecourt } from './cathedralPlan.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PI, mesh, std, orb, box, cyl, solid, beginProp, endProp } from './engine.js'
+import { renderer, scene, PI, mesh, std, orb, box, cyl, solid, beginProp, endProp } from './engine.js'
 import { streets } from './streets.js'
 import { frame } from './sites.js'
 import { centralPool } from './stationPlan.js'
+import { mirrored } from './finer.js'
+import { preparePoolReflection } from './poolReflection.js'
 import { reflectingSurface } from './squareWater.js'
 
 // Sweep tapering sections through the masses of the casting. Radii use the
@@ -215,6 +217,7 @@ export function stationFountain(build) {
   const pool = reflectingSurface(clock, centralPool, rim, true)
   pool.name = 'Սասունցի Դավիթ'
   pool.position.y = 0.223
+  const prepare = preparePoolReflection(renderer, scene, pool, mirrored)
   const spray = new T.BufferGeometry()
   const drops = new T.BufferAttribute(new Float32Array(360 * 3), 3)
   drops.setUsage(T.DynamicDrawUsage)
@@ -256,6 +259,7 @@ export function stationFountain(build) {
   return (p, t) => {
     const d = Math.hypot(p.x - centralPool.x, p.z - centralPool.z)
     group.visible = coping.visible = d < 568
+    prepare(d, t)
     pool.visible = d < 121
     if (!pool.visible) return
     clock.value = t

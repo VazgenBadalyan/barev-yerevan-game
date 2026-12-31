@@ -1,4 +1,3 @@
-import survey from './courtSurvey.json' with { type: 'json' }
 import { enclosed, condenser } from './livedIn.js'
 import { dress } from './frontDress.js'
 
@@ -216,9 +215,6 @@ export function isCoffeeMenu(index) {
 }
 
 const plates = new Map(signs.flatMap(([ids], i) => ids.map((id) => [id, i])))
-export function courtCode(id, x, z) {
-  return survey[id + ',' + x + ',' + z] || null
-}
 const metals = [0x506766, 0x915747, 0x5c6f79, 0x75786a, 0x76635b, 0x51625a, 0x965e4b, 0x676968]
 const doors = [0x285854, 0x364644, 0x6f392c, 0x344b5a, 0x72452f, 0x415749]
 const stone = [0xc79376, 0x997c6e, 0xd0a47d, 0xb6816b, 0xc8a386, 0xc7a999]

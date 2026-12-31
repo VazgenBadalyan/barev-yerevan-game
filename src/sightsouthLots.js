@@ -31,11 +31,13 @@ export function roadRoom(net, x, z, skip) {
   return best
 }
 
+// Survey before filling yards. A retained car or shed from the previous
+// road must not turn a parking area back into an empty patch on the next visit.
 // Lanes side by side with nothing between them: [{ pts }], corners of the field.
 function found(net) {
-  let list = lanes.get(net)
+  let list = lanes.get(net.blocks ?? net)
   if (list) return list
-  lanes.set(net, (list = []))
+  lanes.set(net.blocks ?? net, (list = []))
   const all = net.edges.filter((e) => isLane(e.street) && e.length > 26)
   const grid = new Map()
   for (const e of all) {
@@ -69,7 +71,7 @@ function found(net) {
             for (const t of [0.35, 0.5, 0.65]) {
               const x = e.a.x + e.nx * s - e.nz * d * t,
                 z = e.a.z + e.nz * s + e.nx * d * t
-              if (net.contact(x, z, 1.2) || designed(x, z) || inGreen(net, x, z)) free = false
+              if ((net.parkingContact ?? net.contact)(x, z, 1.2) || designed(x, z) || inGreen(net, x, z)) free = false
             }
           if (free) root.set(top(e), top(o))
         }
@@ -100,7 +102,7 @@ function found(net) {
         n = 0
       for (let s = u0 + 3; s < u1 - 2; s += 3, n++) {
         const p = point(s, d)
-        if (net.contact(p.x, p.z, 2) || inGreen(net, p.x, p.z) || roadRoom(net, p.x, p.z, isLane) < 2.6) bad++
+        if ((net.parkingContact ?? net.contact)(p.x, p.z, 2) || inGreen(net, p.x, p.z) || roadRoom(net, p.x, p.z, isLane) < 2.6) bad++
       }
       return bad < n * 0.25
     }
@@ -115,7 +117,7 @@ function inGreen(net, x, z) {
 }
 
 // Rows of bays between the lanes of one field.
-function layout(net, { pts, rings = [pts], mapped }) {
+function layout(net, { pts, rings = [pts], mapped }, inferred) {
   const first = pts[0],
     luck = (n) => hash(Math.round(first.x) + '/' + Math.round(first.z) + n)
   const holes = rings.slice(1)
@@ -128,6 +130,30 @@ function layout(net, { pts, rings = [pts], mapped }) {
   const near = new Set()
   for (let i = Math.floor(box.west / size); i <= Math.floor(box.east / size); i++)
     for (let j = Math.floor(box.north / size); j <= Math.floor(box.south / size); j++) for (const f of net.features(i, j)) near.add(f)
+  // Neighbouring sets of parallel lanes can suggest two fields on the
+  // same apron. Give the larger field priority. Use every tile
+  // touched by the lot so approaching from another side gives the same
+  // answer. Mapped lots take precedence over inferred ones in crowded().
+  const shared = new Set()
+  const consider = (other) => {
+    if (other.pts === pts || shared.has(other)) return
+    const q = other.pts
+    if (q.every(p=>p.x<=box.west) || q.every(p=>p.x>=box.east) ||
+        q.every(p=>p.z<=box.north) || q.every(p=>p.z>=box.south)) return
+    if (!mapped) {
+      const otherArea = Math.abs(area(q))
+      if (otherArea < lot.area || (otherArea === lot.area &&
+          (q[0].x < first.x || (q[0].x === first.x && q[0].z < first.z)))) return
+    }
+    shared.add(other)
+  }
+  if (mapped) {
+    for (const f of near) if (f.type === 'surface' && f.kind === 'lot') consider(f)
+  } else {
+    for (let i = Math.floor(box.west / size); i <= Math.floor(box.east / size); i++)
+      for (let j = Math.floor(box.north / size); j <= Math.floor(box.south / size); j++)
+        for (const f of inferred.get(i * 2000 + j) ?? []) consider(f)
+  }
   const ways = [],
     paths = []
   for (const f of near) {
@@ -237,10 +263,12 @@ function layout(net, { pts, rings = [pts], mapped }) {
     for (const s of [-1, 0, 1])
       for (const t of [-1, -0.33, 0.33, 1]) {
         const p = point(u + s * hu, v + t * hv)
+        if (shared.size) for (const f of shared)
+          if (insidePolygon(f.pts,p.x,p.z) && !f.rings?.some((r,i)=>i>0 && insidePolygon(r,p.x,p.z))) return false
         if (!inside(p.x, p.z) || roadRoom(net, p.x, p.z) < 0.02 || designed(p.x, p.z) || busy(p.x, p.z)) return false
       }
     const p = point(u, v)
-    return !net.solid(p.x, p.z) && !net.contact(p.x, p.z, Math.min(hu, hv) + 0.5)
+    return !(net.parkingSolid ?? net.solid)(p.x, p.z) && !(net.parkingContact ?? net.contact)(p.x, p.z, Math.min(hu, hv) + 0.5)
   }
   const taken = []
   const large = lot.area > 1400
@@ -300,8 +328,8 @@ function layout(net, { pts, rings = [pts], mapped }) {
 
 // All car parks that touch one tile, worked out when somebody comes near.
 export function lotsOf(net, i, j) {
-  let known = parks.get(net)
-  if (!known) parks.set(net, (known = { plans: new Map(), tiles: null }))
+  let known = parks.get(net.blocks ?? net)
+  if (!known) parks.set(net.blocks ?? net, (known = { plans: new Map(), tiles: null }))
   if (!known.tiles) {
     known.tiles = new Map()
     for (const f of found(net)) {
@@ -322,7 +350,7 @@ export function lotsOf(net, i, j) {
   return list.flatMap(({ f, mapped }) => {
     let plan = known.plans.get(f)
     if (plan === undefined) {
-      plan = layout(net, { pts: f.pts, rings: f.rings, mapped })
+      plan = layout(net, { pts: f.pts, rings: f.rings, mapped }, known.tiles)
       // Two lanes that only happen to run side by side are no car park.
       if (!mapped && (plan.stalls.length < 16 || plan.area > 58 * plan.stalls.length || crowded(net, plan))) plan = null
       known.plans.set(f, plan)

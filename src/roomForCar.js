@@ -74,5 +74,17 @@ export function freeSpot(at, { height, closed, taken, road }) {
         const q = place(d, side)
         if (q && right(d, q) && !closed(q) && !taken(q, roomy)) return q
       }
+  // On steep, narrow streets the queue can extend beyond the permitted
+  // change in height. Look beside it only if the entire car fits on the
+  // road. Keep this last so ordinary arrivals stay in their usual lane.
+  if (r) for (const d of along) for (const side of [-2.12, 2.12]) {
+    const q = place(d, side)
+    if (!level(hypot(d, side), q) || closed(q) || taken(q, false)) continue
+    const fits = probes.every((s) => {
+      const lane = road(q.x + sin(yaw) * s, q.z - cos(yaw) * s)
+      return lane && lane.d + 1.1 <= lane.w / 2
+    })
+    if (fits) return q
+  }
   return { x, y, z, yaw }
 }

@@ -14,7 +14,7 @@ def points(c):
     return [(x / 10, z / 10) for x, z in zip(c[::2], c[1::2])]
 
 
-def entrance_tree(source):
+def entrance_tree(source, within=None):
     entrances = []
     nodes = osmium.FileProcessor(source).with_filter(
         osmium.filter.EntityFilter(osmium.osm.NODE)
@@ -22,14 +22,14 @@ def entrance_tree(source):
     for node in nodes:
         if node.tags.get('entrance') not in ('yes', 'main', 'staircase', 'shop'):
             continue
-        if 44.45 < node.lon < 44.59 and 40.13 < node.lat < 40.255:
+        if (within(node) if within else 44.45 < node.lon < 44.59 and 40.13 < node.lat < 40.255):
             entrances.append(sh.Point((node.lon-44.515)*85160, (40.185-node.lat)*111040))
     return sh.STRtree(entrances)
 
 
-def enrich(data, buildings, source, district=None):
+def enrich(data, buildings, source, district=None, within=None):
     tags = {i: t for i, t, _ in buildings}
-    entrances = entrance_tree(source)
+    entrances = entrance_tree(source, within)
     streets, names, lines = {}, [], []
     for en, hy in data['names']:
         if en and hy:
@@ -165,7 +165,7 @@ def enrich(data, buildings, source, district=None):
 if __name__ == '__main__':
     root = Path(__file__).resolve().parents[1]
     cache = root / 'work/kentron'
-    out = root / 'public/map/kentron.json'
+    out = root / 'tools/map-source/kentron.json'
     data = json.loads(out.read_text())
     stamp, _, _, buildings, _, ring = json.loads((cache/'raw-districts.json').read_text())
     assert stamp == data['timestamp']

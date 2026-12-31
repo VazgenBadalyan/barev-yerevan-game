@@ -1,3 +1,4 @@
+import { plotId } from '../src/plotVisit.js'
 // Kievyan Street, Isakov Avenue and the head of the bridge as people know them: what
 // somebody would notice who walks from the bridge up to Barekamutyun.
 import { test } from 'node:test'
@@ -121,7 +122,8 @@ test('neighbours differ in stone or in design, and no ground floor is black', ()
 })
 test('every fact names a house of the map, says where it was seen and is the one in use', () => {
   for (const [name, fact] of Object.entries(facts)) {
-    const outlines = net.blocks.filter((b) => b.fact === fact)
+    const outlines = net.blocks.filter(b => String(b.id) === name || plotId(b, -6000, 3000) === name)
+    for (const b of outlines) assert.deepEqual(b.fact, fact, name)
     assert.ok(outlines.length, name + ' is not in use')
     assert.ok(fact.source?.length > 10, name)
     if (fact.height) for (const b of outlines) assert.equal(b.h, fact.height, name)

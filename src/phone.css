@@ -97,6 +97,23 @@
     min-width: 0;
     margin: 0;
   }
+  #hud:not(.cab) #area {
+    display: block;
+    margin: 0 0 0 4px;
+    font-size: 10px;
+    line-height: 14px;
+    letter-spacing: 0.7px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 3px #000, 0 0 6px #000a;
+  }
+  @media (max-width: 350px) {
+    #hud:not(.cab) #area {
+      font-size: 9px;
+      letter-spacing: 0;
+    }
+  }
   #hud:not(.cab) #place {
     display: block;
     overflow: hidden;

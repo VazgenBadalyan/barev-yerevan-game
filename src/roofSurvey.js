@@ -1,12 +1,4 @@
-import observations from './roofObservations.json' with { type: 'json' }
 import { roofKind, sheetUv } from './tinRoof.js'
-
-// Centimetres relative to the unmodified first point of each OSM part.
-// Source dates, coverage and modelling limits stay in the offline inspector.
-const ids = new Set(Object.keys(observations).map((k) => parseInt(k, 10)))
-export function roofObservation(id, coords) {
-  if (ids.has(id)) return observations[[id, coords[0], coords[1]].join(',')]
-}
 
 export function surveyedRoof(record, origin, top, f, site = null) {
   const [style, paint, degrees, coords, tris, sides, extras, ridges, pigments] = record

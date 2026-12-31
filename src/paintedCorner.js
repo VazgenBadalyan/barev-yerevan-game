@@ -1,3 +1,4 @@
+import { buildingParts } from './cityRecords.js'
 import { box, cyl, orb, decal, paint, std, PI } from './engine.js'
 import { elevation } from './elevation.js'
 import { streets } from './streets.js'
@@ -86,7 +87,8 @@ function fresco(bay) {
   return std(0xffffff, { map, alphaTest: 0.43 })
 }
 export function paintedCorner(site, base) {
-  const { pts } = streets.blocks.find((b) => b.id === 991664993)
+  const pts = buildingParts(streets, 991664993)[0]?.pts
+  if (!pts) return
   for (let j = 3; j <= 6; j++) {
     const a = pts[j],
       d = pts[j + 1],

@@ -1,3 +1,4 @@
+import { upstairs } from './sites.js'
 import * as T from 'three'
 import { solid, scene, mesh, std, mat, PI, V, damp, clamp } from './engine.js'
 import { X, Z, F, fittings } from './interior.js'
@@ -5,7 +6,7 @@ import { chime, stereo } from './sound.js'
 import { toast, el, say } from './hud.js'
 
 export const adontsStart = () => V(X, 0, 108.8)
-export const upstairs = (p) => p.x > 130 && p.y > 12
+export { upstairs }
 export const lobby = (p) => Math.abs(p.x - X) < 4.65 && p.z > Z + 3.9 && p.z < Z + 10.55 && p.y < 3
 export const inside = (p) => upstairs(p) || lobby(p)
 const entrance = V(X, 0, Z + 10)

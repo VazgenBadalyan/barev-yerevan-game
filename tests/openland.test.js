@@ -33,7 +33,9 @@ test('the land has the use of the houses around it', () => {
     for (let a = -90; a <= 90; a += 15) for (let b = -90; b <= 90; b += 15) count[useAt(net, x + a, z + b)] = (count[useAt(net, x + a, z + b)] ?? 0) + 1
     assert.equal(Object.entries(count).sort((a, b) => b[1] - a[1])[0][0], use, `${name}: ${JSON.stringify(count)}`)
   }
-  assert.equal(useAt(net, -3300, 2600), 'open')
+  // Nork 5th Street now has houses with gardens. Keep an empty hillside probe too.
+  assert.equal(useAt(net, -3300, 2600), 'garden')
+  assert.equal(useAt(net, -2600, 4600), 'open')
 })
 
 test('trees stand off the roads, the paths, the walls and the ways to the doors', () => {

@@ -1,0 +1,66 @@
+[
+  {
+    "id": 56995039, "street": "Գրիբոյեդով փողոց", "number": "15Ա",
+    "question": "One listing describes a five-storey stone building. Confirm the entrance and count the window rows independently. Keep the letter suffix.",
+    "sources": [
+      ["Fourth-floor flat", "https://www.list.am/en/item/23459026"]
+    ]
+  },
+  {
+    "id": 73566810, "street": "Գրիբոյեդով փողոց", "number": "42",
+    "question": "Two listings for stone buildings give four and five storeys. Check the ground floor and the roof against this outline.",
+    "sources": [
+      ["Four storeys", "https://www.list.am/ru/item/24245753"],
+      ["Five storeys", "https://www.list.am/ru/item/995495588"]
+    ]
+  },
+  {
+    "id": 73566853, "street": "Գրիբոյեդով փողոց", "number": "44",
+    "question": "The five-storey listing describes stone construction. The fourteen-storey listing refers to Komitas Park. Locate each building before choosing a height.",
+    "sources": [
+      ["Stone building", "https://www.list.am/item/22343027"],
+      ["New tower", "https://www.list.am/ru/item/24239109"],
+      ["Project location", "https://www.komitaspark.am/ru/p/about-district"]
+    ]
+  },
+  {
+    "id": 195120695, "street": "Գրիբոյեդով փողոց", "number": "48/5",
+    "question": "The listings disagree on the number of storeys. Check the tower and entrance against this specific footprint. Number 48/6 is separate.",
+    "sources": [
+      ["Fourteen storeys", "https://www.list.am/ru/item/995150496"],
+      ["Sixteen storeys", "https://www.list.am/item/995354883"]
+    ]
+  },
+  {
+    "id": 1492612857, "street": "Գրիբոյեդով փողոց", "number": "48/6",
+    "question": "Match the four buildings to the roof sections on a site plan before setting any individual height.",
+    "sources": [
+      ["Developer’s project description", "https://promgroup.am/en/project/park-avenue/"]
+    ]
+  },
+  {
+    "id": 516006508, "street": "Մամիկոնյանց փողոց", "number": "45/1",
+    "question": "The project directory lists 14 storeys while two apartments list 16. Check the roofline and whether the count includes public floors. Keep number 45 separate.",
+    "sources": [
+      ["14 floors in the project directory", "https://karucapatoxic.am/en/111"],
+      ["Second floor of 16", "https://www.list.am/en/item/23985115"],
+      ["Third floor of 16", "https://www.list.am/en/item/995485055"]
+    ]
+  },
+  {
+    "id": 1257343952, "street": "Վաղարշ Վաղարշյան փողոց", "number": "22",
+    "question": "The two descriptions give four and five storeys. Match the entrances to this outline and count the window rows above street level.",
+    "sources": [
+      ["Fourth floor of four", "https://www.estate.am/en/2-rooms-apartment-sale-in-arabkir-yerevan-d11699"],
+      ["Third floor of five", "https://www.list.am/en/item/19430091"]
+    ]
+  },
+  {
+    "id": 1104135166, "street": "Կիևյան փողոց", "number": "17",
+    "question": "Listings for number 17 give four and five storeys. Confirm the entrance and any change in roof height. Keep number 19 separate.",
+    "sources": [
+      ["Four-storey listing", "https://www.list.am/ru/item/18913710"],
+      ["Five-storey listing", "https://www.list.am/ru/item/24187011"]
+    ]
+  }
+]

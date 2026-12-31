@@ -46,7 +46,6 @@ import {
 import { addressViews } from './innerHomes.js'
 import aznavourSurvey from './aznavourSurvey.json' with { type: 'json' }
 import { churchName } from './cathedralPlan.js'
-import riverGrade from './gorgeGrade.json' with { type: 'json' }
 import { shore, onVictory, inGorge, araratStep } from './gorgePlan.js'
 import { garden as alley, pools } from './shahumyanPlan.js'
 import { tashirEntrances, galleryWalk } from './tashirPlan.js'
@@ -139,7 +138,9 @@ function eastMap(c) {
 import { inMarket, marketLeg } from './vernissagePlan.js'
 import { museumName } from './matenadaranPlan.js'
 import shopWalks from './shopWalks.json' with { type: 'json' }
-import { addressIndex, key as addressKey } from './address.js'
+import { key as addressKey } from './address.js'
+import { addressMatch, mapFile, searchAddresses } from './mapData.js'
+import { overview, districtHit, districtStops, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
 import { alsoOffer, dropdown, searchNames } from './mapSearch.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
 import { hill, onSteps, siteName, localShops } from './sites.js'
@@ -385,7 +386,7 @@ export function navigation() {
     ...streetArt,
     letterVisit,
   ]
-  let addresses, nearYards
+  let nearYards
   let destination = null,
     route = [],
     guidance = null,
@@ -555,16 +556,19 @@ export function navigation() {
    <div class="find"><input id="street" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="roads" placeholder="Street, address or place…" aria-label="Find a street or place"><ul id="roads" role="listbox" aria-labelledby="street" translate="no" hidden></ul></div>
    <button id="less" aria-label="Zoom out">−</button><button id="more" aria-label="Zoom in">+</button></div>
    <div class="mapSurface"><canvas id="atlas" width="1680" height="822" aria-label="Select a road for a route"></canvas><span id="districtNote" hidden></span></div>
-   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="streetArt">Street art</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
+   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="districts">Districts</button><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="streetArt">Street art</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
    <div class="actions"><button class="primary" id="go">Set route</button><button id="visit" hidden>Visit on foot</button><button id="jump">Drive here</button><button id="clear">Clear route</button><button id="story">Story &amp; activities</button><button id="back">Resume</button></div>
    <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a id="data" download="kentron.json">Map data</a> · <a id="riverData" href="#" download="gorgeGrade.json">River</a> · <a id="squareData" href="#" download="aznavourSurvey.json">Square</a> · <a id="yardData" href="#" download="noragyughEdges.json">Yards</a> · <a id="ridgeData" href="#" download="norkWalls.json">Nork</a> · <a id="pressData" href="#" download="southernWalls.json">South</a> · ODbL 1.0 · Some shop names: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a></footer></article>`
     const get = (id) => panel.querySelector('#' + id)
-    get('data').href = window.bundleFiles?.['map/kentron.json'] || './map/kentron.json'
+    for (const [id,path] of [['data','map/kentron.json'], ['riverData','map/city/river.json']]) {
+      const link = get(id)
+      if (!window.bundleFiles) link.href = mapFile(path)
+      else link.onclick = () => { link.href = window.bundleFiles[path] }
+    }
     for (const [link, data] of [
       ['yardData', yardData],
       ['ridgeData', ridgeData],
       ['pressData', pressData],
-      ['riverData', riverGrade],
       ['squareData', aznavourSurvey],
     ])
       get(link).onclick = (e) => {
@@ -583,8 +587,9 @@ export function navigation() {
       z = p.z,
       scale = 0.35
     let path = routeTo(p, q, driving)
-    const streetsByName = new Map()
-    for (const e of streets.edges) {
+    const cityParks = streets.cues?.parks ?? streets.gardens
+    const streetsByName = streets.graph?.streetsByName(p) ?? new Map()
+    if (!streets.graph) for (const e of streets.edges) {
       for (const key of [e.street.en, e.street.hy]) {
         if (!key) continue
         const older = streetsByName.get(key)
@@ -592,7 +597,7 @@ export function navigation() {
       }
     }
     let choices = pins
-    nearYards ??= [...yardStops(streets), ...passageStops(streets), ...streetWalks()]
+    nearYards ??= [...yardStops(streets), ...(streets.cues?.passages?.map(q => ({...q,drop:{...(streets.graph??streets).nearest(q.drop.x,q.drop.z),...q.drop}})) ?? passageStops(streets)), ...streetWalks()]
     const localNames = new Map()
     for (const d of [
       ...pins,
@@ -629,7 +634,7 @@ export function navigation() {
       ...nork,
       ...arshak,
       ...tashirEntrances,
-      ...streets.gardens,
+      ...cityParks,
       ...kozern,
       ...narDos,
       ...teryan,
@@ -649,7 +654,50 @@ export function navigation() {
       const stop = { ...p, name, node, shopFront: true, walk: [p], guide: 'Street view' }
       for (const label of [name, alias]) if (label && !localNames.has(label)) shopNames.set(label, stop)
     }
-    addresses ??= addressIndex(streets)
+    let atlas, districtLabels = []
+    const input = get('street')
+    const searchIndex = searchAddresses()
+    let selection = 0
+    let resolving = false
+    function pendingAddress(active) {
+      resolving = active
+      get('visit').disabled = get('jump').disabled = active
+      get('go').disabled = active || !path.length
+    }
+    function changed() {
+      if (resolving) pendingAddress(false)
+      return ++selection
+    }
+    input.addEventListener('input', changed)
+    const isCurrent = version => version === selection && input.isConnected && get('street') === input
+    const loadAddresses = async (key, version) => {
+      try {
+        return await searchIndex.lookup(key)
+      } catch {
+        if (isCurrent(version)) get('detail').textContent = 'Address search is offline. Try again when connected.'
+        return new Map()
+      }
+    }
+    function showOverview() {
+      if (!atlas) return
+      const view = fitDistricts(atlas, w, h)
+      x = view.x
+      z = view.z
+      scale = view.scale
+      destinationsTab(districtStops)
+      canvas.scrollIntoView({ block: 'center', inline: 'nearest' })
+    }
+    get('districts').onclick = async () => {
+      const version = changed()
+      try {
+        const result = await overview()
+        if (!isCurrent(version)) return
+        atlas = result
+        showOverview()
+      } catch {
+        if (isCurrent(version)) get('detail').textContent = 'District map unavailable. Try again when connected.'
+      }
+    }
     const homes = new Map(
       [
         ...addressViews(east, south),
@@ -697,22 +745,43 @@ export function navigation() {
         .map((pin) => [pin.id, pin]),
     )
     const beyond = [...alsoOffer].map((name) => [name, name])
-    const offers = { places: [...localNames, ...beyond], streets: streetsByName, houses: addresses.matches, shops: shopNames }
-    const list = dropdown(get('street'), get('roads'), (typed) => searchNames(typed, offers), () => search())
-    get('districtNote').textContent = arabkirNote
+    const offers = { places: [...localNames, ...beyond], streets: streetsByName, shops: shopNames }
+    const list = dropdown(input, get('roads'), (typed, update) => {
+      const key = addressKey(typed), version = selection
+      // Streets, places and shops are local. Fill in the house numbers
+      // when their initial arrives, without holding up the first results.
+      if (key.length < 2) searchIndex.close()
+      else loadAddresses(key, version).then(houses => {
+        if (isCurrent(version) && input.value === typed && houses.size)
+          update(searchNames(typed, { ...offers, houses }))
+      })
+      return searchNames(typed, offers)
+    }, () => search())
     function paint() {
-      get('districtNote').hidden = !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
+      const wide = atlas && scale < .134
+      const note = get('districtNote')
+      note.textContent = wide ? 'Select a district name or zoom in to pick a street.' : arabkirNote
+      get('districts').setAttribute('aria-pressed', String(!!wide || choices === districtStops))
+      for (const [key, list] of Object.entries(tabLists))
+        get(key).setAttribute('aria-pressed', !wide && (list === choices || (key==='landmarks' && choices[0]===pins[0])))
+      note.hidden = !wide && !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
       c.save()
       c.fillStyle = '#101923'
       c.fillRect(0, 0, w, h)
       c.translate(w / 2, h / 2)
       c.scale(scale, scale)
       c.translate(-x, -z)
-      line(c, streets.outline, '#23323e', 0, true)
+      if (atlas) drawDistricts(c, atlas, scale)
+      line(c, streets.outline, wide ? 'rgba(20,107,91,.58)' : '#23323e', 0, true)
       const items = new Set()
-      for (let i = Math.floor((x - w / 2 / scale) / size); i <= (x + w / 2 / scale) / size; i++)
-        for (let j = Math.floor((z - h / 2 / scale) / size); j <= (z + h / 2 / scale) / size; j++)
-          for (const f of streets.features(i, j)) items.add(f)
+      const dx = w/2/scale, dz = h/2/scale
+      if (streets.graph && !wide)
+        for (const road of streets.graph.roads(x-dx-18,z-dz-18,x+dx+18,z+dz+18)) items.add(road)
+      // Never request squares to fill the map. Detailed overlays come from
+      // the active tiles only. Distant roads use the permanent route graph.
+      if (!wide) for (let i=Math.floor((x-dx)/size); i<=(x+dx)/size; i++)
+        for (let j=Math.floor((z-dz)/size); j<=(z+dz)/size; j++)
+          for (const f of streets.features(i,j)) if (!streets.graph || f.type!=='road') items.add(f)
       for (const f of items)
         if (f.type === 'park' || (scale > 0.58 && f.type === 'block'))
           line(c, f.pts, f.type === 'block' ? '#364753' : f.w === 2 ? '#347595' : '#35594d', 0, true)
@@ -741,7 +810,8 @@ export function navigation() {
       c.strokeStyle = '#101923'
       c.fillStyle = '#fff'
       const taken = []
-      for (const pin of choices) {
+      districtLabels = wide ? districtNames(c, atlas, scale, streets.outline, p, q) : []
+      for (const pin of wide ? [] : choices) {
         const px = (pin.x - x) * scale,
           py = (pin.z - z) * scale
         if (Math.abs(px) > w / 2 + 150 || Math.abs(py) > h / 2 + 24) continue
@@ -772,7 +842,7 @@ export function navigation() {
           : 'Drive here'
       get('visit').textContent = q.tour || (q.climb ? 'Start climb' : 'Visit on foot')
       get('visit').hidden = !q.walk?.at(-1)?.visit
-      get('go').disabled = !path.length
+      get('go').disabled = resolving || !path.length
       get('detail').textContent = [
         name,
         // The street's Armenian name too, unless the game is in Armenian already.
@@ -836,6 +906,7 @@ export function navigation() {
         .join('   ·   ')
     }
     function choose(pos, title, recenter = false) {
+      changed()
       if (pos.walk) {
         const walk = pos.entrance ? (pos.viaView ? [pos.walk[0], pos.entrance] : [pos.entrance]) : pos.walk
         const lookout = pos.entrance ? pos.walk[0] : pos.lookout
@@ -972,7 +1043,7 @@ export function navigation() {
       westTour,
       tashir: tashirEntrances,
       streetArt,
-      parks: streets.gardens,
+      parks: cityParks,
       wishes: cardStops(p),
     }
     function sectionFor(q) {
@@ -1014,11 +1085,17 @@ export function navigation() {
           westTour,
           tashirEntrances,
           streetArt,
-          streets.gardens,
+          cityParks,
         ].find((list) => list.includes(q)) || pins
       )
     }
     function destinationsTab(list) {
+      changed()
+      if (list !== districtStops && atlas && scale < .134 && list.length) {
+        x = list[0].x
+        z = list[0].z
+        scale = .35
+      }
       choices =
         list === pins ? [pins[0], arnoStop, tashirStop, ...pins.slice(1).filter((p) => p !== arnoStop)] : list
       panel
@@ -1079,7 +1156,7 @@ export function navigation() {
       x = east - 520
       z = south + 100
       scale = 0.266
-      destinationsTab(streets.gardens)
+      destinationsTab(cityParks)
     }
     get('boulevard').onclick = () => {
       x = east - 838
@@ -1159,33 +1236,44 @@ export function navigation() {
       destinationsTab(tabLists.wishes)
     }
     destinationsTab(sectionFor([...localNames.values()].find((q) => q.name === name)))
-    function search() {
+    async function search() {
       const v = get('street').value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan')
       if (!v) return
-      const entry = addresses.matches.get(addressKey(v))
-      if (entry) {
-        const pin = homes.get(entry.id)
-        if (pin) destinationsTab(sectionFor(pin))
-        return choose(pin || addresses.locate(entry), entry.name, true)
-      }
-      const cleanName = (t) => t.toLowerCase().replace(/[’']/g, '').trim()
-      const place =
-        [...localNames].find(([k]) => cleanName(k) === cleanName(v))?.[1] ||
-        localNames.get(get('street').value) ||
-        [...shopNames].find(([k]) => cleanName(k) === cleanName(v))?.[1] ||
-        [...localNames].find(([k]) => k.toLowerCase().includes(v))?.[1]
-      if (place) {
+      const version = changed()
+      // A selected local result must replace the previous pin synchronously.
+      // A shard need only be consulted before trying partial matches.
+      const cleanName = t => t.toLowerCase().replace(/[’']/g, '').trim()
+      const exact = names => [...names].find(([k]) => cleanName(k) === cleanName(v))?.[1]
+      function showPlace(place) {
         destinationsTab(sectionFor(place))
         return choose(place, place.name, true)
       }
-      const e =
-        streetsByName.get(get('street').value) ||
-        [...streetsByName].find(([k]) => k.toLowerCase().includes(v))?.[1]
+      const showStreet = e => choose({ x: e.a.x + e.dx * 0.5, z: e.a.z + e.dz * 0.5 }, e.street.en, true)
+      const local = exact(localNames) || exact(shopNames)
+      if (local) return showPlace(local)
+      const street = streetsByName.get(input.value) || exact(streetsByName)
+      // A numbered street may have exactly the name of a house, as on
+      // Northern Ray 2. Resolve the building before the street midpoint.
+      if (street && !/\d/.test(v)) return showStreet(street)
+      pendingAddress(true)
+      const matches = await loadAddresses(addressKey(v), version)
+      if (!isCurrent(version) || input.value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan') !== v) return
+      pendingAddress(false)
+      const entry = addressMatch(matches, addressKey(v), street && v)
+      if (entry) {
+        const pin = homes.get(entry.id)
+        if (pin) destinationsTab(sectionFor(pin))
+        return choose(pin || entry.destination, entry.name, true)
+      }
+      if (street) return showStreet(street)
+      const place = [...localNames].find(([k]) => k.toLowerCase().includes(v))?.[1]
+      if (place) return showPlace(place)
+      const e = [...streetsByName].find(([k]) => k.toLowerCase().includes(v))?.[1]
       if (!e && addressKey(v).length >= 2) {
         const shop = [...shopNames].find(([k]) => addressKey(k).startsWith(addressKey(v)))?.[1]
         if (shop) return choose(shop, shop.name, true)
       }
-      if (e && v) choose({ x: e.a.x + e.dx * 0.5, z: e.a.z + e.dz * 0.5 }, e.street.en, true)
+      if (e) showStreet(e)
     }
     get('street').onchange = search
     get('street').onkeydown = (e) => {
@@ -1206,8 +1294,16 @@ export function navigation() {
         z: z + (((e.clientY - r.top) / r.height - 0.5) * h) / scale,
       }
     }
-    let down = null
+    let down = null, revealActions = false
+    // On touch, moving the page during pointerup sends the following
+    // click to whichever street button slides under the finger.
+    canvas.onclick = () => {
+      if (revealActions) get('jump').scrollIntoView({ block: 'nearest' })
+      revealActions = false
+    }
     canvas.onpointerdown = (e) => {
+      changed()
+      revealActions = false
       canvas.setPointerCapture(e.pointerId)
       down = { point: toWorld(e), x: e.clientX, z: e.clientY }
     }
@@ -1224,13 +1320,29 @@ export function navigation() {
           pin = choices
             .filter((a) => distance(a, pos) * scale < 29)
             .sort((a, b) => distance(a, pos) - distance(b, pos))[0]
-        choose(pin || pos, pin?.name)
+        const district = districtHit(districtLabels, scale, pos)
+        if (district) {
+          choose(district, district.name, true)
+          revealActions = true
+        } else if (atlas && scale < .134) {
+          x = pos.x
+          z = pos.z
+          scale = .135
+          paint()
+        } else if (pin || streets.contains(pos.x,pos.z) || streets.nearest(pos.x,pos.z).d < 55)
+          choose(pin || pos, pin?.name)
+        else get('detail').textContent = 'Outside the playable streets. Choose a road inside the highlighted area.'
       }
       down = null
     }
     canvas.onpointercancel = () => (down = null)
     function zoom(f) {
-      scale = Math.max(0.112, Math.min(16, scale * f))
+      changed()
+      if (scale*f < .134 && !atlas) {
+        get('districts').click()
+        return
+      }
+      scale = Math.max(.026, Math.min(16, scale * f))
       paint()
     }
     canvas.onwheel = (e) => {
@@ -1243,26 +1355,25 @@ export function navigation() {
       select(q, name)
       close()
     }
+    function travel(point, route) {
+      const title = route ? name : ''
+      drive({ ...point, name }, () => {
+        select(route, title)
+        close()
+      })
+    }
     get('visit').onclick = () => {
       if (!q.walk?.at(-1)?.visit) return
-      select(null, '')
-      drive(q.lookout || q.walk.at(-1))
-      if (q.tour || q.climb) select(q, name)
-      close()
+      travel(q.lookout || q.walk.at(-1), q.tour || q.climb ? q : null)
     }
     get('jump').onclick = () => {
       if (q.driveIn) {
         // Both access roads are two-way. Start facing the yard whichever way the map edge runs.
         const { x, z, yaw } = q.driveIn
         const lane = streets.nearest(x, z)
-        select(null, '')
-        drive({ ...lane, x, z, yaw })
-        close()
-        return
+        return travel({ ...lane, x, z, yaw }, null)
       }
-      select(q.walk ? q : null, q.walk ? name : '')
-      drive(q.driveFrom ? streets.nearest(q.driveFrom.x, q.driveFrom.z) : q.drop || q)
-      close()
+      travel(q.driveFrom ? streets.nearest(q.driveFrom.x, q.driveFrom.z) : q.drop || q, q.walk ? q : null)
     }
     get('clear').onclick = () => {
       select(null, '')
@@ -1285,6 +1396,7 @@ export function navigation() {
     get guidance() {
       return guidance?.text || ''
     },
+    get route() { return route },
     get marker() {
       return guidance === null ? destination : guidance?.point
     },

@@ -9,13 +9,27 @@ import { findBlock, newKit, run } from '../src/living/plan.js'
 import { painting, pictures } from '../src/muralArt.js'
 import { muralCards, streetArt, works } from '../src/muralGuide.js'
 import { murals } from '../src/muralPlan.js'
-import { ahead, choose, far, lineFrame, near, roadShape, wallFrame, wallShape } from '../src/muralShape.js'
+import { ahead, choose, far, lineFrame, muralHere, near, roadShape, wallFrame, wallShape } from '../src/muralShape.js'
 
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))
 const net = map.makeNetwork(data)
 const frameOf = (m) => (m.line ? lineFrame(...m.line) : wallFrame(...m.wall, net))
 const onWalls = murals.filter((m) => !m.ground)
 const inside = (q, m) => q.x > m.from && q.x < m.to && q.y + q.h / 2 > m.bottom && q.y + q.h / 2 < m.top
+
+test('The street art follows its own buildings and terrain across district visits', () => {
+  const city = { blocks: [], resident: () => false }
+  assert.deepEqual(murals.filter(plan => muralHere(plan, city)), [])
+  const narekatsi = murals.find(plan => plan.key === 'narekatsi')
+  city.blocks = [findBlock(net, narekatsi.wall[0])]
+  assert.deepEqual(murals.filter(plan => muralHere(plan, city)), [narekatsi])
+  city.blocks = net.blocks
+  city.resident = () => true
+  assert.ok(murals.every(plan => muralHere(plan, city)))
+  city.blocks = []
+  city.resident = () => false
+  assert.deepEqual(murals.filter(plan => muralHere(plan, city)), [])
+})
 
 test('every picture has a drawing, a place and a size that phones and graphics cards can take', () => {
   assert.equal(new Set(murals.map((m) => m.key)).size, murals.length)

@@ -301,12 +301,18 @@ export function shahumyan(build) {
       lights.push(l)
     }
   })
-  const effects = new Map()
-  for (const part of [...lane.children, ...wet.children]) {
-    const m = part.material
-    if (m?.isShaderMaterial || m?.isMeshBasicMaterial) effects.set(m.vertexShader || m.type, part)
+  // A first visit to northern Kentron may leave this park unbuilt.
+  // Queue its reflection samples only once both groups have their meshes.
+  const reflections = () => {
+    const effects = new Map()
+    for (const part of [...lane.children, ...wet.children]) {
+      const m = part.material
+      if (m?.isShaderMaterial || m?.isMeshBasicMaterial) effects.set(m.vertexShader || m.type, part)
+    }
+    prepareReflection(...effects.values())
   }
-  prepareReflection(...effects.values())
+  if (lane.userData.arrive) lane.userData.finish = reflections
+  else reflections()
   return (p, t) => {
     statue.visible = Math.hypot(p.x - garden.origin.x, p.z - garden.origin.z) < 401
     lane.visible = Math.hypot(p.x + 6360, p.z - 3920) < 446

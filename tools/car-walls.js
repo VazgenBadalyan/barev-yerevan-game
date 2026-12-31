@@ -13,9 +13,17 @@
 // After an edit the dev server gives a file a new address, and any other address would
 // start a second, empty city. Ask for the one the game itself uses, and in full, because
 // the server adds a word to short ones.
+// Pass { i, j } to survey a single download square. Regenerate the
+// index after installing the merged wall file. The extra margin allows a
+// long rail or a bench on the boundary to be scanned from either side.
+import { onStreetMap } from '../src/sites.js'
+import { squareSide, squareKey, replaceWalls } from '../src/citySquares.js'
+import existing from '../src/carWalls.json' with { type: 'json' }
+
 const game = await (await fetch('/src/impacts.js')).text()
 const running = (file) => import(location.origin + game.match(new RegExp(`"(${file}[^"]*)"`))[1])
-const { carWall } = await running('/src/carWalls.js')
+// A region change replaces carWall. Keep the live module binding.
+const collision = await running('/src/carWalls.js')
 const { ground } = await running('/src/terrain.js')
 const { postAt } = await running('/src/posts.js')
 const { all: breakable } = await running('/src/breaking.js')
@@ -50,7 +58,7 @@ function falls(x, z, y) {
 }
 // The same questions that the game asks for a car, see impacts.js.
 const blocked = (x, z, g) =>
-  streets.contact(x, z, R, g, true) || streets.solid(x, z, g, true) || carWall(x, z, R, g) || postAt(x, z, R, g, true) || falls(x, z, g)
+  streets.contact(x, z, R, g, true) || streets.solid(x, z, g, true) || collision.carWall(x, z, R, g) || postAt(x, z, R, g, true) || falls(x, z, g)
 const free = (x, z, g) => !blocked(x, z, g)
 
 function bounds() {
@@ -91,7 +99,9 @@ async function drivable({ x0, x1, z0, z1 } = bounds()) {
   }
   const reach = (x, z, y) => {
     const i = Math.round((x - x0) / S), j = Math.round((z - z0) / S)
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (Math.abs(level[i + a + (j + b) * w] - y) < 1.2) return true
+    if (i < 0 || i >= w || j < 0 || j >= h) return false
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++)
+      if (i+a >= 0 && i+a < w && Math.abs(level[i + a + (j + b) * w] - y) < 1.2) return true
     return false
   }
   return { reach, count, w, h, x0, z0, level }
@@ -121,7 +131,7 @@ const levels = [0.36, 0.5, 0.7, 0.95, 1.2]
 // than its middle, and the side of steps or of a terrace, whose top is ground for a car too.
 function box(b, reach, points = []) {
   const e = b.m, hy = 0.5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])), top = e[13] + hy, low = e[13] - hy
-  if (!(e[12] < -1250)) return
+  if (!onStreetMap(e[12], e[14])) return
   // A pillar under a bridge has two floors: the road on top of it, and the one it stands on.
   const floors = Math.abs(ground(e[12], e[14], top - 0.3) - ground(e[12], e[14], low + 0.3)) > 1 ? [top - 0.3, low + 0.3] : [top - 0.3]
   if (floors.every((y) => { const g = ground(e[12], e[14], y); return top < g - 2 || low > g + 3 })) return
@@ -248,7 +258,7 @@ async function scanShapes(others, reach, area) {
       const m = o.matrixWorld.clone()
       if (o.isInstancedMesh) { o.getMatrixAt(c, m); m.premultiply(o.matrixWorld) }
       const e = m.elements, sphere = g.boundingSphere.clone().applyMatrix4(m)
-      if (sphere.center.x - sphere.radius > -1250 || !(sphere.radius < 6000) || outside(sphere.center.x, sphere.center.z, sphere.radius)) continue
+      if (!(sphere.radius < 6000) || outside(sphere.center.x, sphere.center.z, sphere.radius)) continue
       if (sphere.radius < 60) {
         const y = ground(sphere.center.x, sphere.center.z, sphere.center.y)
         if (sphere.center.y - sphere.radius > y + 30 || sphere.center.y + sphere.radius < y - 30) continue
@@ -459,6 +469,7 @@ async function visit(hits) {
     s ? s.list.push(h.o) : stops.push({ x: h.x, z: h.z, at: h.at, list: [h.o] })
   }
   const go = async ([x, z, y], ms) => {
+    if (!test.readyAt({ x, z }) && !await test.travelTo({ x, z })) throw Error('Interrupted survey visit')
     test.warp(new V(x, y, z), 0)
     await drawn(ms)
     for (const h of all) {
@@ -488,7 +499,7 @@ const plain = ({ id, x, z, y, best, at, lo, hi }) => ({ id, x: +x.toFixed(3), z:
 const result = (boxes, shapes) => ({ boxes: boxes.filter(hard).flatMap((b) => pieces(b).map((p) => ({ ...p, id: b.id + b.c }))), shapes: shapes.filter(hard).map(plain) })
 // What always stands. The work can be shared by several windows, each with its own part.
 export async function sights(part = 0, parts = 1) {
-  carWall.take('list')
+  collision.carWall.take('list')
   const { boxes, shapes } = await look(part, parts)
   await visit([...boxes, ...shapes].filter(hard))
   return result(boxes, shapes)
@@ -497,46 +508,85 @@ export async function sights(part = 0, parts = 1) {
 // streets, the rails of a bridge, a square that is laid out when somebody comes.
 export async function alongStreets(part = 0, parts = 1, wide = 216) {
   const { x0, x1, z0, z1 } = bounds(), stops = [], out = { boxes: [], shapes: [] }, { test } = window, V = test.player.group.position.constructor
-  for (let x = x0 + wide; x < x1 + wide; x += 2 * wide) for (let z = z0 + wide; z < z1 + wide; z += 2 * wide)
-    if (streets.edges.some((e) => Math.abs((e.a.x + e.b.x) / 2 - x) < wide && Math.abs((e.a.z + e.b.z) / 2 - z) < wide)) stops.push([x, z])
-  const forget = keepShapes(root().getObjectByProperty('isMesh', true))
-  // A car that only touches a wall is still beside it, as in src/carWalls.js.
-  for (const [x, z] of stops.filter((_, i) => i % parts === part)) {
-    const at = streets.nearest(x, z, true)
-    test.warp(new V(at.x, 0, at.z), 0)
-    // Until nothing new has come for a second.
-    for (let n = -1, same = 0, k = 0; same < 8 && k < 160; k++) {
-      await new Promise((r) => setTimeout(r, 125))
-      const now = test.renderer.info.memory.geometries
-      same = now === n ? same + 1 : 0
-      n = now
-    }
-    const area = { x, z, wide }, side = wide + 40, inside = (h) => hard(h) && h.best > 0.25 && Math.abs(h.x - x) <= wide && Math.abs(h.z - z) <= wide
-    const map = await drivable({ x0: x - side, x1: x + side, z0: z - side, z1: z + side }), { boxes, others } = things(root(), area)
-    const points = [], a = (await scanBoxes(boxes, map.reach, points)).filter(inside), b = points.concat(await scanShapes(others, map.reach, area)).filter(inside)
-    await visit([...a, ...b])
-    const found = result(a, b)
-    out.boxes.push(...found.boxes)
-    out.shapes.push(...found.shapes)
+  // The active edge list alone would survey just the neighbourhood at startup.
+  const hasRoad = (x, z) => {
+    const inside = (a, b) => Math.abs((a.x + b.x) / 2 - x) < wide && Math.abs((a.z + b.z) / 2 - z) < wide
+    if (!streets.graph) return streets.edges.some(e => inside(e.a, e.b))
+    for (const { pts } of streets.graph.roads(x-wide, z-wide, x+wide, z+wide))
+      for (let k=1; k<pts.length; k++) if (inside(pts[k-1], pts[k])) return true
+    return false
   }
-  forget()
+  for (let x = x0 + wide; x < x1 + wide; x += 2 * wide) for (let z = z0 + wide; z < z1 + wide; z += 2 * wide)
+    if (hasRoad(x, z)) stops.push([x, z])
+  const forget = keepShapes(root().getObjectByProperty('isMesh', true))
+  try {
+    // A car that only touches a wall is still beside it, as in src/carWalls.js.
+    for (const [x, z] of stops.filter((_, i) => i % parts === part)) {
+      const at = streets.nearest(x, z, true)
+      if (!at || !await test.travelTo(at)) throw Error('Interrupted street survey')
+      test.warp(new V(at.x, 0, at.z), 0)
+      await settle()
+      const area = { x, z, wide }, side = wide + 40, inside = (h) => hard(h) && h.best > 0.25 && Math.abs(h.x - x) <= wide && Math.abs(h.z - z) <= wide
+      const map = await drivable({ x0: x - side, x1: x + side, z0: z - side, z1: z + side }), { boxes, others } = things(root(), area)
+      const points = [], a = (await scanBoxes(boxes, map.reach, points)).filter(inside), b = points.concat(await scanShapes(others, map.reach, area)).filter(inside)
+      await visit([...a, ...b])
+      const found = result(a, b)
+      out.boxes.push(...found.boxes)
+      out.shapes.push(...found.shapes)
+    }
+  } finally {
+    forget()
+  }
   return out
 }
-function save(made) {
+async function settle() {
+  const { test } = window
+  // Until nothing new has come for a second.
+  for (let n = -1, same = 0, k = 0; same < 8 && k < 160; k++) {
+    await new Promise((r) => setTimeout(r, 125))
+    const now = test.renderer.info.memory.geometries
+    same = now === n ? same + 1 : 0
+    n = now
+  }
+}
+function save(made, region) {
+  const encoded = written(made)
+  const data = region ? replaceWalls(existing, encoded, squareKey(region.i, region.j)) : encoded
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(written(made)) + '\n'], { type: 'application/json' }))
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data) + '\n'], { type: 'application/json' }))
   a.download = 'carWalls.json'
   a.click()
-  return { boxes: made.boxes.length, posts: made.posts.length }
+  return { boxes: data.boxes[0].length, posts: data.posts[0].length }
 }
 // Each list counts for the search of the next, so nothing is written down twice.
-const count = (made) => carWall.bring('list', [
+const count = (made) => collision.carWall.bring('list', [
   ...made.boxes.map((o) => ({ ...o, c: Math.cos(o.a), s: Math.sin(o.a) })),
   ...made.posts.map((p) => ({ x: p.x, z: p.z, w: 0, d: 0, c: 1, s: 0, low: Math.max(p.lo, p.y - 0.5), top: Math.min(p.hi, p.y + 3) })),
 ])
 const joined = (a, b) => ({ boxes: [...a.boxes, ...b.boxes], posts: [...a.posts, ...b.posts] })
 export const packed = ({ boxes, shapes }) => pack(boxes, shapes)
-export default async function carWalls() {
+export default async function carWalls(region) {
+  if (region) {
+    const { i, j } = region
+    if (!Number.isInteger(i) || !Number.isInteger(j)) throw Error('Expected integer square coordinates')
+    const x = (i + 0.5) * squareSide, z = (j + 0.5) * squareSide, wide = squareSide / 2 + 80
+    const test = window.test, V = test.player.group.position.constructor
+    if (!await test.travelTo({ x, z })) throw Error('Interrupted square survey')
+    test.warp(new V(x, ground(x, z), z), 0)
+    await settle()
+    if (!streets.resident(x, z)) throw Error('Square outside playable area')
+    const current = collision.carWall, saved = current.take('list')
+    try {
+      const { reach } = await drivable({ x0: x - wide, x1: x + wide, z0: z - wide, z1: z + wide })
+      const { boxes, others } = things(root(), { x, z, wide })
+      const points = [], a = await scanBoxes(boxes, reach, points)
+      const b = points.concat(await scanShapes(others, reach, { x, z, wide }))
+      await visit([...a, ...b].filter(hard))
+      return save(packed(result(a, b)), region)
+    } finally {
+      current.bring('list', saved)
+    }
+  }
   const first = packed(await sights())
   count(first)
   return save(joined(first, packed(await alongStreets())))
@@ -569,7 +619,7 @@ async function detours({ w, x0, z0, level }) {
     let shut = false
     for (let k = 0.5; k < e.length && !shut; k += 1) {
       const x = e.a.x + e.nx * k, z = e.a.z + e.nz * k, g = ground(x, z)
-      shut = carWall(x, z, R, g) && !streets.contact(x, z, R, g) && !streets.solid(x, z, g)
+      shut = collision.carWall(x, z, R, g) && !streets.contact(x, z, R, g) && !streets.solid(x, z, g)
     }
     if (!shut) continue
     const from = at(e.a.x, e.a.z), to = at(e.b.x, e.b.z), far = e.length * 3 + 60
@@ -586,14 +636,14 @@ async function detours({ w, x0, z0, level }) {
   return out
 }
 export async function check() {
-  const list = carWall.take('list'), before = await drivable()
-  carWall.bring('list', list)
+  const list = collision.carWall.take('list'), before = await drivable()
+  collision.carWall.bring('list', list)
   const { map, boxes, shapes } = await look()
   const open = [...boxes, ...shapes].filter(hard).filter((h) => h.best > 0.25)
   // Parked cars that something new holds from both sides.
   const cars = window.test.vehicles.filter((v) => {
     const { x, z, y } = v.pos, a = Math.PI - v.group.rotation.y
-    return [1, -1].every((s) => [0, 1, 2, 3].some((k) => [-1.32, 0, 1.32].some((p) => carWall(x + Math.sin(a) * (p + s * k), z - Math.cos(a) * (p + s * k), R, y))))
+    return [1, -1].every((s) => [0, 1, 2, 3].some((k) => [-1.32, 0, 1.32].some((p) => collision.carWall(x + Math.sin(a) * (p + s * k), z - Math.cos(a) * (p + s * k), R, y))))
   })
   return {
     open: open.map((h) => ({ x: Math.round(h.x), z: Math.round(h.z), deep: h.best, what: h.id })),

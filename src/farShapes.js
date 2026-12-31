@@ -107,6 +107,7 @@ function kindOf(type, style, b) {
   return style.util || b.profile.use === 'industrial' ? faces.sheds : style.floors > 8 ? faces.tower : faces.stalin
 }
 function deck(b, type, style, id) {
+  if (b.upperWing?.towers) return b.upperWing.tint
   const p = b.profile,
     q = p.cascade ?? p.prospect ?? p.campus ?? p.southeast ?? p.plaza ?? p.noragyugh ?? p.aygestan ?? p.core ?? p.downtown ?? p.southwest
   const palette = p.roof === 'flat' || b.h > 20 || p.use === 'commercial' ? roofFlat : roofMetal
@@ -138,7 +139,7 @@ export function farHouse(out, b, style, type, sight = false) {
     foot = low - 1.4
   const { mark } = house
   const kind = kindOf(type, style, b),
-    floors = Math.max(1, Math.min(60, style.floors)),
+    floors = Math.max(1, Math.min(60, b.upperWing?.towers ? b.upperWing.floors : style.floors)),
     storey = h / floors,
     width = bays[kind]
   const wall = style.tint ?? 0xb79a83
@@ -147,7 +148,7 @@ export function farHouse(out, b, style, type, sight = false) {
     small = type === 'low' ? lowPlan(b, style) : null
   if (flats?.wall !== wall) flats = null
   if (small?.wall !== wall) small = null
-  const ring = (points, outline, y0, y1, tint, holes) => {
+  const ring = (points, outline, y0, y1, tint, holes, rows = 0) => {
     const s = Math.sign(area(points)) * (holes ? -1 : 1) || 1
     for (let k = 0; k < points.length; k++) {
       const a = points[k],
@@ -158,7 +159,7 @@ export function farHouse(out, b, style, type, sight = false) {
       if (l < 0.3) continue
       const nx = (s * dz) / l,
         nz = (-s * dx) / l
-      let face = kind,
+      let face = rows ? faces.tower : kind,
         paint = tint
       if (flats && outline) {
         const { role } = wallRole(b, flats, k)
@@ -168,12 +169,12 @@ export function farHouse(out, b, style, type, sight = false) {
       if (l < width * 0.6) face = faces.blank
       const n = Math.max(1, Math.round(l / width)),
         shop = outline && k === p.front && style.shop && floors > 1 ? 8 : 0,
-        v0 = (top - y0) / storey,
-        v1 = (top - y1) / storey
-      const i = out.vertex(a.x, y0, a.z, nx, 0, nz, paint, seed, 0, v0, tile, face + shop + mark, floors)
-      out.vertex(d.x, y0, d.z, nx, 0, nz, paint, seed, n, v0, tile, face + shop + mark, floors)
-      out.vertex(d.x, y1, d.z, nx, 0, nz, paint, seed, n, v1, tile, face + shop + mark, floors)
-      out.vertex(a.x, y1, a.z, nx, 0, nz, paint, seed, 0, v1, tile, face + shop + mark, floors)
+        v0 = rows || (top - y0) / storey,
+        v1 = rows ? 0 : (top - y1) / storey
+      const i = out.vertex(a.x, y0, a.z, nx, 0, nz, paint, seed, 0, v0, tile, face + shop + mark, rows || floors)
+      out.vertex(d.x, y0, d.z, nx, 0, nz, paint, seed, n, v0, tile, face + shop + mark, rows || floors)
+      out.vertex(d.x, y1, d.z, nx, 0, nz, paint, seed, n, v1, tile, face + shop + mark, rows || floors)
+      out.vertex(a.x, y1, a.z, nx, 0, nz, paint, seed, 0, v1, tile, face + shop + mark, rows || floors)
       if (s < 0) {
         out.triangle(i, i + 1, i + 2)
         out.triangle(i, i + 2, i + 3)
@@ -184,6 +185,11 @@ export function farHouse(out, b, style, type, sight = false) {
     }
   }
   ring(pts, true, foot, top, wall)
+  if (b.overRoad) {
+    const span = b.overRoad
+    ring(span.pts, false, span.ceiling, span.top, wall)
+    flat(out, span.pts, null, span.top, deck(b, type, style, id), house)
+  }
   for (const c of b.courts ?? []) ring(c.pts, false, foot, top, wall, true)
 
   const survey = !sight && !b.upperWing && (b.roofSurvey ?? b.earlierRoof)
@@ -245,7 +251,13 @@ export function farHouse(out, b, style, type, sight = false) {
     return
   }
   flat(out, pts, b.courts, top, tint, house)
-  if (b.upperWing) {
+  if (b.upperWing?.towers) {
+    for (const t of b.upperWing.towers) {
+      const peak = high + t.height
+      ring(t.pts, false, top, peak, 0xd2cabd, false, t.levels - b.upperWing.floors)
+      flat(out, t.pts, null, peak, t.tint, house)
+    }
+  } else if (b.upperWing) {
     const up = b.upperWing.pts,
       peak = high + b.h
     ring(up, false, top, peak, 0xd2aa7c)

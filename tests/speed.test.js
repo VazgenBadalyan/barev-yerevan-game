@@ -188,3 +188,37 @@ test('small steps share a frame, so a block does not take longer than it has to'
   }
   assert.ok(calls <= 5 && longest <= 5, `${calls} frames, ${longest} ms`)
 })
+
+test('a busy drive can postpone only two distant turns, even when the camera changes direction', () => {
+  const log = []
+  const create = builder(function* ({ i }) {
+    try {
+      log.push(i)
+      yield
+      log.push(i * 10)
+    } finally {
+      log.push(-i)
+    }
+  }, 0)
+  const a = { i: 1, j: 1 }, b = { i: 2, j: 1 }
+  const distant = () => true
+  assert.equal(create.defer(undefined, distant), false)
+  assert.equal(create.defer({ ...a, urgent: true }, distant), false)
+  assert.equal(create.defer(a, () => false), false)
+  assert.equal(create.defer(a, distant), true)
+  assert.equal(create.defer(b, distant), true)
+  assert.equal(create.defer(a, distant), false)
+  assert.deepEqual(log, [])
+  assert.equal(create(a, false), false)
+  assert.equal(create.defer(b, distant), true)
+  // The new request is far away but the unfinished block is now close.
+  assert.equal(create.defer(b, m => m.i === 2), false)
+  assert.equal(create(b, false), true)
+  assert.deepEqual(log, [1, 10, -1])
+  assert.equal(create.defer(b, distant), true)
+  assert.equal(create.defer(b, distant), true)
+  create.cancel()
+  assert.equal(create.defer(b, distant), true)
+  assert.equal(create(b, true), true)
+  assert.deepEqual(log, [1, 10, -1, 2, 20, -2])
+})

@@ -75,3 +75,28 @@ test('No list of the browser is left on the map, some browsers never show it', (
   const map = readFileSync(new URL('../src/navigation.js', import.meta.url), 'utf8')
   assert.doesNotMatch(map, /<datalist|list="roads"/)
 })
+
+test('Late house results respect keyboard choices, dismissal and subsequent searches', () => {
+  const { input, list } = page()
+  const updates = [], chosen = []
+  const it = dropdown(input, list, (typed, update) => {
+    updates.push(update)
+    return [typed + ' Street']
+  }, () => chosen.push(input.value))
+  const type = value => { input.value = value; input.dispatchEvent({ type:'input' }) }
+  const press = key => it.key({ key, preventDefault() {} })
+  type('Ab')
+  type('Ko')
+  updates[0](['Abovyan 18'])
+  assert.equal(list.children[0].dataset.name, 'Ko Street')
+  press('ArrowDown')
+  updates[1](['Ko 1','Ko Street'])
+  press('Enter')
+  assert.deepEqual(chosen,['Ko Street'])
+  for (const dismiss of [() => press('Escape'), () => input.dispatchEvent({type:'blur'}), () => it.close()]) {
+    type('Ab')
+    dismiss()
+    updates.at(-1)(['Abovyan 18'])
+    assert.equal(list.hidden,true)
+  }
+})

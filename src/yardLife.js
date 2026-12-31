@@ -17,6 +17,7 @@ import { bring, take } from './breaking.js'
 import { ruleOf } from './madeThings.js'
 import { build, groundOf, Heap, order } from './yardShapes.js'
 import { CarStand } from './carFleet.js'
+import { spaces } from './parkingSpaces.js'
 
 const wind = { value: 0 }
 let material
@@ -106,18 +107,38 @@ class YardTile extends T.Object3D {
     this.middle = { x: (plan.i + 0.5) * size, z: (plan.j + 0.5) * size }
     this.mesh = null
     this.stands = new Map() // number of the car -> CarStand
+    this.cars = plan.cars
+    spaces.add(this)
     // kentron.js lets go of a tile by its geometry.
     this.geometry = {
       dispose: () => {
+        spaces.remove(this)
         this.clear()
         stand(plan, -1)
       },
     }
   }
+  contains(x, z, margin) {
+    return Math.abs(x - this.middle.x) <= size / 2 + margin && Math.abs(z - this.middle.z) <= size / 2 + margin
+  }
+  change(k, vacant) {
+    const c = this.cars[k]
+    c.vacant = vacant
+    this.plan.solids[c.solid].ceiling = vacant ? Infinity : null
+    this.stands.get(k)?.show(false)
+    this.stands.delete(k)
+    this.x = 1e9
+    if (this.parts) {
+      this.parts.setVacant(k, vacant)
+      const index = this.mesh.geometry.index
+      index.clearUpdateRanges()
+      index.needsUpdate = true
+    }
+  }
   // The real cars around a place, or none at all.
   park(x, z) {
     this.plan.cars.forEach((c, k) => {
-      const near = Math.hypot(c.x - x, c.z - z) < real
+      const near = !c.vacant && Math.hypot(c.x - x, c.z - z) < real
       let stand = this.stands.get(k)
       if (!near) {
         stand?.show(false)
@@ -193,6 +214,7 @@ class YardTile extends T.Object3D {
       parts.dress(this.x, this.z, near + 7, 60, real)
       this.park(this.x, this.z)
       g.index.clearUpdateRanges()
+      if (parts.farDirty) g.index.addUpdateRange(0, parts.far)
       g.index.addUpdateRange(...parts.close)
       g.index.addUpdateRange(...parts.shadow)
       g.index.needsUpdate = true
@@ -211,8 +233,12 @@ class YardTile extends T.Object3D {
     g.setAttribute('patch2', new T.BufferAttribute(heap.uv.slice(0, n * 2), 2))
     g.setAttribute('sheet', new T.BufferAttribute(heap.sheet.slice(0, n * 4), 4))
     this.parts = order(heap)
+    this.cars.forEach((c, k) => {
+      if (c.vacant) this.parts.setVacant(k, true)
+    })
     this.x = this.z = 1e9
     g.setIndex(new T.BufferAttribute(this.parts.list, 1))
+    g.index.onUpload(() => { this.parts.farDirty = false })
     g.computeBoundingBox()
     g.computeBoundingSphere()
     this.top = g.boundingBox.max.y
@@ -239,13 +265,18 @@ class YardTile extends T.Object3D {
   }
 }
 
-// Plans stay: a tile that comes back looks the same, even though the trees around it
-// were planted anew. Its walls cannot be taken off the map again, so while the tile
-// is away their underside is lifted to the sky: everything passes beneath.
+// Keep yards through changes in drawing distance. The street streamer
+// drops them only when their whole tile leaves the resident region.
 const plans = new Map()
 function stand(plan, by) {
   plan.users = (plan.users ?? 0) + by
   for (const o of plan.solids.concat(plan.floors)) o.ceiling = plan.users > 0 ? null : Infinity
+  // A cached plan may be returning after its loan was released out of sight.
+  if (plan.users) for (const c of plan.cars) {
+    if (!c.vacant) continue
+    if (plan.users === 1 && by === 1) c.vacant = false
+    else plan.solids[c.solid].ceiling = Infinity
+  }
 }
 // Called for each new tile, after its trees, lamps and benches are known.
 export function yardLife(i, j, group, wood, stuff) {
@@ -253,7 +284,13 @@ export function yardLife(i, j, group, wood, stuff) {
   let plan = plans.get(key)
   if (!plan) {
     plans.set(key, (plan = planYard(streets, i, j, wood, stuff, undefined, undefined, sweptStrips())))
-    streets.registerSite(frame(0, 0, 0), plan.solids.concat(plan.floors))
+    for (const o of plan.solids) o.yardObject = true
+    for (const o of plan.floors) o.yardObject = true
+    const forget = streets.registerSite(frame(0, 0, 0), plan.solids.concat(plan.floors))
+    streets.whenTileLeaves?.(i, j, () => {
+      forget()
+      plans.delete(key)
+    })
   }
   stand(plan, 1)
   furnished.push([i, j])

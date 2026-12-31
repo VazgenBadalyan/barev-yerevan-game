@@ -116,7 +116,8 @@ const t = new T.Object3D(),
   upright = new T.Matrix4().elements
 export function forest() {
   let batch, ids, landmarks, known = 0, felled = 0
-  const spots = [], arrived = []
+  const spots = [], arrived = [], courtyard = []
+  let story
   const kinds = new Map()
   function geometry(i, middle) {
     const key = i * 2 + (middle ? 1 : 0)
@@ -209,20 +210,29 @@ export function forest() {
   // Single trees at the sights. They are planted one by one while the city is built.
   function sights() {
     if (known === planted.length) return
+    const added = planted.slice(known)
     known = planted.length
-    landmarks?.parent?.remove(landmarks)
-    landmarks?.dispose()
-    const group = new T.Group(), first = spots.length
-    for (const mark of planted.slice(first)) {
+    const first = spots.length
+    for (const mark of added) {
       const { inst, h, type, lime = 0 } = mark
       inst.updateWorldMatrix(true, false)
       inst.matrixWorld.decompose(at, facing, size)
       const { x, y, z } = at,
         kind = type === 1 ? leafy[Math.floor(chance(x * 0.31 + z) * leafy.length)] : type
-      spots.push(Object.assign([x, z, capped(kind, h * size.x), kind, lime], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x }))
-      mark.spot = spots.at(-1)
+      mark.spot = Object.assign([x, z, capped(kind, h * size.x), kind, lime], { y, turn: angles.setFromQuaternion(facing, 'YXZ').y, stretch: size.y / size.x })
+      if (mark.story) courtyard.push(mark.spot)
+      else spots.push(mark.spot)
     }
-    landmarks = farTrees(group, spots)
+    // The story courtyard is built in one pass. Its own group hides these
+    // cards at street level in Avan. Do not register them as city obstacles.
+    if (!story && courtyard.length) {
+      story = added.find(mark => mark.story).story
+      farTrees(story, courtyard).frustumCulled = false
+    }
+    if (first === spots.length) return
+    landmarks?.parent?.remove(landmarks)
+    landmarks?.dispose()
+    landmarks = farTrees(new T.Group(), spots)
     landmarks.frustumCulled = false
     scene.add(landmarks)
     // Those that stood already have a new picture, and what lies there has none.
@@ -230,13 +240,13 @@ export function forest() {
     const fresh = spots.slice(first)
     treeThings(fresh, looks, landmarks, first)
     // What belongs to a tree but is drawn on its own falls with it, see breaking.js.
-    for (const { heart, spot } of planted.slice(first)) if (heart && spot.thing) Object.assign(spot.thing, { parts: [heart], frame: upright })
+    for (const { heart, spot } of added) if (heart && spot.thing) Object.assign(spot.thing, { parts: [heart], frame: upright })
     arrived.push(...fresh)
   }
   const tufts = grass()
   return {
     fill(points, p) {
-      fill(points.concat(spots), p)
+      fill(points.concat(story?.visible ? courtyard : spots), p)
       updateStumps()
     },
     get count() {

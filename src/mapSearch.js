@@ -89,7 +89,24 @@ export function dropdown(input, list, names, pick) {
     input.setAttribute('aria-expanded', !!found.length)
     mark(-1)
   }
-  const close = () => show([])
+  // A late address page cannot reopen a dismissed list, replace a newer
+  // search or move the keyboard highlight to a different destination.
+  let revision = 0
+  function suggest() {
+    const current = ++revision
+    const typed = input.value
+    const update = found => {
+      if (revision !== current || input.value !== typed) return
+      const selected = list.children[active]?.dataset.name
+      show(found)
+      if (selected) mark(found.indexOf(selected))
+    }
+    show(names(typed, update))
+  }
+  function close() {
+    revision++
+    show([])
+  }
   function take(name) {
     input.value = name
     picked = true
@@ -98,8 +115,8 @@ export function dropdown(input, list, names, pick) {
     picked = false
     close()
   }
-  input.addEventListener('input', () => (picked ? pick() : show(names(input.value))))
-  input.addEventListener('focus', () => input.value && show(names(input.value)))
+  input.addEventListener('input', () => (picked ? pick() : suggest()))
+  input.addEventListener('focus', () => input.value && suggest())
   input.addEventListener('blur', close)
   // A press on the list leaves the field where it is, or the list would be gone before the click.
   list.addEventListener('mousedown', (e) => e.preventDefault())

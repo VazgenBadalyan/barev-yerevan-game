@@ -1,11 +1,14 @@
-import { size } from './streets.js'
+import { size, east, south } from './streets.js'
 import { elevation } from './elevation.js'
 import { offRoad } from './walkPlan.js'
 
-// The map knows 448 bins. More stand where people sit and wait, one to a stretch
-// of pavement. All are boxes in the street furniture batch of their tile.
+// Keep every mapped bin. Add a few more where people sit and wait, one
+// to a stretch of pavement. The tile batches them with its street furniture.
 const iron = 0x2f3634, slat = 0x3d4a43, metal = 0x7b7d76, hole = 0x0c0d0d
-const apart = 30
+// Space the optional props farther apart on the outer roads. Leave the
+// dense central streets alone. Decide the spacing from world coordinates,
+// so a neighbour sees the same candidates on both sides of a tile boundary.
+const spacing = q => Math.abs(q.x - east) < 3000 && q.z > south - 3000 && q.z < south + 2200 ? 30 : 60
 const random = (n) => {
   const x = Math.sin(n * 53.13 + 1.7) * 31415.93
   return x - Math.floor(x)
@@ -46,7 +49,7 @@ export function binSites(streets, i, j) {
         break
       }
     }
-  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < apart
+  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < Math.min(spacing(a), spacing(b))
   return wanted.filter((q) => Math.floor(q.x / size) === i && Math.floor(q.z / size) === j &&
     !bins.some((b) => near(b, q)) && !wanted.some((o) => o !== q && o.first > q.first && near(o, q)))
 }

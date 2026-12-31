@@ -26,7 +26,7 @@ const button = (k, label) => `<button type="button" data-k="${k}"><kbd>${names[k
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 
-export function narekChase({ pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won }) {
+export function narekChase({ request, pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won }) {
   const hud = document.getElementById('hud'), root = document.createElement('div')
   root.id = 'narekRun'
   root.hidden = true
@@ -58,7 +58,7 @@ export function narekChase({ pink, contacts, fleet, garage, enter, exit, clear, 
     }) })
     const snore = [0, 1, 2].map(() => { const s = new T.Sprite(z.clone()); s.visible = false; scene.add(s); return s })
     const entry = { car: truck, own: true, order: -1, speed: 0, rolling: 0, edge: null, dir: 1, along: 0, nose, ends: [{ pos: V() }, { pos: V() }] }
-    line ??= towLine(route, streets.near, lanePlan(garage))
+    line ??= towLine(route, streets.towNear ?? streets.near, lanePlan(garage))
     made = { truck, body, snore, entry, decor: weddingDecor(), things: clutter() }
   }
   // The off-roader itself rides on the bed, and goes back to its place afterwards.
@@ -209,7 +209,14 @@ export function narekChase({ pink, contacts, fleet, garage, enter, exit, clear, 
     sway = damp(sway, clamp(swing * run.v * 0.011, -0.07, 0.07), 4, dt)
     truck.group.rotation.z += sway
     truck.update(dt, run.v, clamp(angleTo(yaw, Math.atan2(B.x - F.x, B.z - F.z)) / 0.4, -1, 1), run.block > 0.05 || !run.running)
-    entry.edge = leg.edge
+    // Local traffic compares edges by identity. Reconnect after each region change.
+    if (entry.leg !== leg || entry.network !== streets.edges) {
+      entry.leg = leg
+      entry.network = streets.edges
+      const { a, b } = leg.edge
+      entry.edge = streets.near(a.x, a.z).find(e =>
+        e.a.x === a.x && e.a.z === a.z && e.b.x === b.x && e.b.z === b.z) ?? leg.edge
+    }
     entry.dir = leg.dir
     entry.along = clamp(run.s - leg.s, 0, leg.edge.length)
     entry.rolling = entry.speed = run.v
@@ -341,6 +348,7 @@ export function narekChase({ pink, contacts, fleet, garage, enter, exit, clear, 
   function start() {
     if (!made) make()
     if (!line) return
+    if (request(at(4, 0, spot), 'Where is Narek?', start)) return
     if (!phase) tally('mission started', { mission: 'narek' })
     for (const o of made.things) o.live = o.view.visible = false
     run = chase()

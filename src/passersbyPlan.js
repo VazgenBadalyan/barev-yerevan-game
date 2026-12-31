@@ -29,9 +29,9 @@ const lively = /^(Abovyan|Saryan|Tumanyan|Pushkin|Mesrop Mashtots|Amiryan|Nalban
 const empty = /Highway|Riverbank|Isakov|Tunnel|Bridge|Kievyan|Dilijan|Aygedzor Lane/i
 const shopBooks = new WeakMap()
 function shopsNear(net, x, z) {
-  let book = shopBooks.get(net)
+  let book = shopBooks.get(net.blocks ?? net)
   if (!book) {
-    shopBooks.set(net, (book = new Map()))
+    shopBooks.set(net.blocks ?? net, (book = new Map()))
     for (const [, u, v] of net.data.shops ?? []) {
       const key = floor((u / 10 - 6000) / 40) + ',' + floor((v / 10 + 3000) / 40)
       book.set(key, (book.get(key) ?? 0) + 1)
@@ -44,8 +44,8 @@ function shopsNear(net, x, z) {
 const books = new WeakMap()
 // People on 100 m of one side of this piece of street.
 export function crowdOf(edge, net) {
-  if (!books.has(net)) books.set(net, new WeakMap())
-  const book = books.get(net)
+  if (!books.has(net.blocks ?? net)) books.set(net.blocks ?? net, new WeakMap())
+  const book = books.get(net.blocks ?? net)
   if (book.has(edge)) return book.get(edge)
   const f = edge.street
   let n = 0
@@ -238,8 +238,8 @@ export function enter(net, edge, along, side, wish, way) {
 // The zebras of the map: from which pavement to which one, and the lights there.
 const crossings = new WeakMap()
 export function wayAcross(net, fixture) {
-  if (!crossings.has(net)) crossings.set(net, new Map())
-  const book = crossings.get(net)
+  if (!crossings.has(net.blocks ?? net)) crossings.set(net.blocks ?? net, new Map())
+  const book = crossings.get(net.blocks ?? net)
   if (!book.has(fixture)) book.set(fixture, across(net, fixture))
   return book.get(fixture)
 }
@@ -341,8 +341,8 @@ export const mayCross = (way, time) => walkTime(way.arms, way.length, time)
 const pathBooks = new WeakMap()
 export const pathKey = (p) => round(p.x * 5) + ',' + round(p.z * 5)
 export function pathsOf(net, i, j) {
-  if (!pathBooks.has(net)) pathBooks.set(net, { nodes: new Map(), done: new Set(), legs: new Map() })
-  const book = pathBooks.get(net),
+  if (!pathBooks.has(net.blocks ?? net)) pathBooks.set(net.blocks ?? net, { nodes: new Map(), done: new Set(), legs: new Map() })
+  const book = pathBooks.get(net.blocks ?? net),
     key = i + ',' + j
   if (!book.legs.has(key)) {
     const legs = []
@@ -388,7 +388,7 @@ export function nextOnPath(net, from, at, dice) {
     l = hypot(dx, dz) || 1
   let best = null,
     score = -Infinity
-  for (const { to, leg } of pathBooks.get(net)?.nodes.get(pathKey(at)) ?? []) {
+  for (const { to, leg } of pathBooks.get(net.blocks ?? net)?.nodes.get(pathKey(at)) ?? []) {
     const u = to.x - at.x,
       v = to.z - at.z,
       straight = (u * dx + v * dz) / (l * hypot(u, v))

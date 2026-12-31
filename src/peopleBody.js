@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { winter } from './season.js'
-import { coat as tailored, hemOf, keepsAll } from './peopleCoats.js'
+import { coat as tailored, hemOf, keepsAll, quilted } from './peopleCoats.js'
 import data from './peopleData.json' with { type: 'json' }
 
 // The figure of one person: which things are worn (the last number of _zone),
@@ -36,7 +36,7 @@ export function thin(at, index, size = 0.04) {
       sizes[c]++
     }
   }
-  const own = [], spots = [], islands = []
+  const own = [], spots = [], islands = [], slot = [], leader = [], nearest = []
   for (let c = 0; c < first.length; c++) {
     const n = sizes[c]
     if (n < 2) continue
@@ -63,24 +63,30 @@ export function thin(at, index, size = 0.04) {
       if (far < least) { least = far; best = i }
     }
     const x = p.getX(best), y = p.getY(best), z = p.getZ(best)
+    // Everyone on the same texture island aims for the same point. Find
+    // its closest corner once, keeping the first corner in a tie.
     for (let k = 0; k < n; k++) {
-      let lead = own[k], near = Infinity
-      for (let j = 0; j < n; j++) {
-        if (islands[j] !== islands[k]) continue
-        const i = own[j], d = Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z)
-        if (d < near) { near = d; lead = i }
-      }
-      to[own[k]] = lead
+      let j = 0
+      while (j < k && islands[j] !== islands[k]) j++
+      slot[k] = j
+      const i = own[k], d = Math.hypot(p.getX(i) - x, p.getY(i) - y, p.getZ(i) - z)
+      if (j === k || d < nearest[j]) { nearest[j] = d; leader[j] = i }
     }
+    for (let k = 0; k < n; k++) to[own[k]] = leader[slot[k]]
   }
-  const out = new Uint32Array(index.length), seen = new Set()
+  // Reuse the cell links as heads of short lists of faces at the lowest
+  // corner. The first appearance determines the original winding.
+  const out = new Uint32Array(index.length), heads = next.fill(-1), links = new Int32Array(index.length / 3)
   let length = 0
-  for (let i = 0; i < index.length; i += 3) {
+  face: for (let i = 0; i < index.length; i += 3) {
     const a = to[index[i]], b = to[index[i + 1]], c = to[index[i + 2]]
     if (a === b || b === c || a === c) continue
-    const low = Math.min(a, b, c), high = Math.max(a, b, c), key = triple(low, a + b + c - low - high, high)
-    if (seen.has(key)) continue
-    seen.add(key)
+    const low = Math.min(a, b, c), high = Math.max(a, b, c), sum = a + b + c
+    for (let j = heads[low]; j >= 0; j = links[j / 3]) {
+      if (out[j] + out[j + 1] + out[j + 2] === sum && Math.max(out[j], out[j + 1], out[j + 2]) === high) continue face
+    }
+    links[length / 3] = heads[low]
+    heads[low] = length
     out[length++] = a
     out[length++] = b
     out[length++] = c
@@ -108,7 +114,7 @@ export function hairLast(zone, list) {
   return [firm.subarray(0, n), hair]
 }
 // near, middle and far, one after the other in a single index
-function levels(g, index) {
+function levels(g, index, padded = false) {
   const { _zone: zone } = g.attributes
   let calm = new Uint32Array(index.length), kept = 0
   // The outer strands of the hair are only seen from close by.
@@ -121,9 +127,12 @@ function levels(g, index) {
   calm = calm.slice(0, kept)
   // Aram is modelled finer than the others, but not from afar.
   const fine = calm.length > 45000
-  let size = fine ? 0.061 : 0.04, far = thin(g.attributes, calm, size)
-  // Pleats, open hair and quilted coats are finer than a cell: wider cells for them.
-  for (let i = 0; i < 4 && far.length > 12000; i++) far = thin(g.attributes, calm, size *= 1.1)
+  // Quilted coats always need the fourth enlargement. Skip four discarded
+  // meshes when a new pedestrian first enters the driver's view.
+  let size = fine ? 0.061 : 0.04
+  if (padded) for (let i = 0; i < 4; i++) size *= 1.1
+  let far = thin(g.attributes, calm, size)
+  for (let i = 0; !padded && i < 4 && far.length > 12000; i++) far = thin(g.attributes, calm, size *= 1.1)
   if (fine) calm = thin(g.attributes, calm, 0.026)
   const all = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(index.length + calm.length + far.length)
   const steps = []
@@ -156,14 +165,24 @@ function chosen(source, wear) {
   }
   return out.slice(0, n)
 }
+// Clothes hidden by the coat can differ between two summer outfits. Share
+// only within an original mesh and discard the table with its last user.
+const outfits = new WeakMap()
+let wardrobes = new WeakMap()
 function fill(g, source, wear) {
+  let wardrobe = wardrobes.get(source)
+  if (!wardrobe) wardrobes.set(source, wardrobe = new Map())
+  outfits.set(g, wardrobe)
   for (const [key] of plan) g.setAttribute(key, source.attributes[key])
   return levels(g, chosen(source, wear))
 }
 const summer = new Map(), cold = new WeakMap()
 // A phone on Mount Aragats empties the shapes of the city, see cityGone.js. Whoever is
 // made after that starts from the files again and not from one of those.
-export const forgetBodies = () => summer.clear()
+export const forgetBodies = () => {
+  summer.clear()
+  wardrobes = new WeakMap()
+}
 // arrive(callback) is asked when the figure is still on its way.
 export function summerBody(n, source, wear = [], arrive) {
   const key = n + '|' + wear.join()
@@ -183,9 +202,10 @@ export function summerBody(n, source, wear = [], arrive) {
 export function winterBody(base, n) {
   if (!isHere(base)) return base
   if (cold.has(base)) return cold.get(base)
-  const g = new T.BufferGeometry(), v = base.attributes
-  const coat = tailored(n, v, figure(n)), extra = coat.attributes.position.count
-  const [start, length] = base.userData.levels[0], kept = [], map = new Map()
+  const v = base.attributes
+  const [start, length] = base.userData.levels[0]
+  const wardrobe = outfits.get(base)
+  const indices = base.index.array
   const hem = hemOf(n) + 0.03, all = keepsAll(n)
   const stays = (i) => {
     if (all) return true
@@ -195,27 +215,57 @@ export function winterBody(base, n) {
     if (kind === 9 || kind === 2) return y < hem
     return kind !== 4 || y > 0.55
   }
-  for (let i = start; i < start + length; i += 3) {
-    const t = [0, 1, 2].map((c) => base.index.array[i + c])
-    if (!t.some(stays)) continue
-    for (const c of t) { if (!map.has(c)) map.set(c, map.size); kept.push(map.get(c)) }
+  // chosen() selects whole clothing zones by the first corner. A zone
+  // either contributes exactly the same surviving faces or none at all.
+  const visible = i => stays(indices[i]) || stays(indices[i + 1]) || stays(indices[i + 2])
+  let key
+  if (wardrobe) {
+    let mask = 0
+    for (let i = start; i < start + length; i += 3) {
+      const bit = 1 << v._zone.getW(indices[i])
+      if (!(mask & bit) && visible(i)) mask |= bit
+    }
+    key = n + '|' + mask
+    const same = wardrobe.get(key)
+    if (same) {
+      cold.set(base, same)
+      return same
+    }
   }
-  const from = [...map.keys()]
+  const g = new T.BufferGeometry()
+  const coat = tailored(n, v, figure(n)), extra = coat.attributes.position.count
+  const kept = new Uint32Array(length + coat.index.count)
+  const map = new Int32Array(v.position.count).fill(-1)
+  const from = new Uint32Array(v.position.count)
+  let vertices = 0, used = 0
+  for (let i = start; i < start + length; i += 3) {
+    if (!visible(i)) continue
+    for (let k = i; k < i + 3; k++) {
+      const c = indices[k]
+      if (map[c] < 0) {
+        map[c] = vertices
+        from[vertices++] = c
+      }
+      kept[used++] = map[c]
+    }
+  }
   for (const [key, size] of plan) {
-    const a = new Float32Array((from.length + extra) * size), own = v[key], add = coat.attributes[key]
-    from.forEach((i, k) => { for (let c = 0; c < size; c++) a[k * size + c] = own.getComponent(i, c) })
-    if (add) for (let i = 0; i < extra * size; i++) a[from.length * size + i] = add.array[i]
+    const a = new Float32Array((vertices + extra) * size), own = v[key], add = coat.attributes[key]
+    for (let k = 0; k < vertices; k++)
+      for (let c = 0; c < size; c++) a[k * size + c] = own.getComponent(from[k], c)
+    if (add) a.set(add.array, vertices * size)
     g.setAttribute(key, new T.BufferAttribute(a, size))
   }
   // The neck is slimmer inside the collar than in the open air.
   const p = g.attributes.position
-  for (let k = 0; k < from.length && !all; k++) {
+  for (let k = 0; k < vertices && !all; k++) {
     const x = p.getX(k), y = p.getY(k), z = p.getZ(k)
     if (v._zone.getX(from[k]) < 5 && y > 0.45 && y < 0.62) { const t = 0.7 + 0.3 * T.MathUtils.smoothstep(y, 0.55, 0.615); p.setXYZ(k, x * t, y, z * t) }
   }
-  for (const i of coat.index.array) kept.push(i + from.length)
+  for (const i of coat.index.array) kept[used++] = i + vertices
   g.userData = { n }
-  levels(g, kept)
+  levels(g, kept.subarray(0, used), quilted(n))
+  wardrobe?.set(key, g)
   cold.set(base, g)
   return g
 }

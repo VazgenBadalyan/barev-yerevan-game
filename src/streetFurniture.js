@@ -37,7 +37,7 @@ export function about(street, net = streets) {
   if (street.row === undefined) return unknown
   let book = books.get(net)
   if (!book) books.set(net, (book = []))
-  return (book[street.row] ??= { cls: net.data.roadClass?.[street.row] ?? 'D', wired: wired.has(street.row) })
+  return (book[street.row] ??= { cls: street.cls ?? net.data.roadClass?.[street.row] ?? 'D', wired: wired.has(street.row) })
 }
 // Metres from here to the edge of the closest road, negative on a road.
 export function roadGap(x, z, net = streets) {
@@ -52,8 +52,8 @@ export function roadGap(x, z, net = streets) {
 // such a corner, this answers how far it must be from the middle of the arc.
 const cornerBooks = new WeakMap()
 function cornerAt(x, z, net) {
-  if (!cornerBooks.has(net)) cornerBooks.set(net, new Map())
-  const book = cornerBooks.get(net),
+  if (!cornerBooks.has(net.blocks ?? net)) cornerBooks.set(net.blocks ?? net, new Map())
+  const book = cornerBooks.get(net.blocks ?? net),
     i = floor(x / size),
     j = floor(z / size),
     key = i * 4096 + j
@@ -187,9 +187,9 @@ export function local(q, u, v) {
 
 const houseBooks = new WeakMap()
 function houses(net, x, z, reach) {
-  let book = houseBooks.get(net)
+  let book = houseBooks.get(net.blocks ?? net)
   if (!book) {
-    houseBooks.set(net, (book = new Map()))
+    houseBooks.set(net.blocks ?? net, (book = new Map()))
     for (const b of net.blocks) {
       if (b.curb || b.custom) continue
       let u = 0,
@@ -514,7 +514,7 @@ export const solidOf = (kind) => sizeOf(kind)?.[2]
 // they say how high they are. Trees, grass and yards ask without a height when
 // they choose their places. They must get the same answer before and after a
 // tile is furnished, so these things are not walls of the network.
-export function stand(q, net = streets) {
+export function stand(q, net = streets, cells) {
   if (!net.furnished) guard(net)
   const c = cos(q.angle),
     s = sin(q.angle)
@@ -528,6 +528,7 @@ export function stand(q, net = streets) {
         const key = i * 65536 + j
         if (!net.furnished.has(key)) net.furnished.set(key, [])
         net.furnished.get(key).push(box)
+        cells?.push([key, box])
       }
   }
 }
@@ -619,12 +620,32 @@ const plainThings = new Set(['bin', 'bench', 'pair', 'cabinet', 'containers', 'n
 const apart = { poster: ['poster', 34], coffee: ['coffee', 140], kiosk: ['kiosk', 90], containers: ['container', 60], scooters: ['scooter', 34], rack: ['rack', 70], cabinet: ['cabinet', 30] }
 
 const plans = new Map()
+// Keep the boxes of standing tiles when the road network changes. This
+// index owns only street things. Never remove a café terrace sharing a cell.
+export function restoreFurniture(net) {
+  for (const { list, cells } of plans.values()) {
+    cells.length = 0
+    for (const item of list) stand(item, net, cells)
+  }
+}
+export function forgetFurniture(key, net = streets) {
+  const plan = plans.get(key)
+  if (!plan) return
+  plans.delete(key)
+  for (const [cell, box] of plan.cells) {
+    const row = net.furnished?.get(cell)
+    if (!row) continue
+    const i = row.indexOf(box)
+    if (i >= 0) row.splice(i,1)
+    if (!row.length) net.furnished.delete(cell)
+  }
+}
 // Everything on one tile of the map. site: i, j, items, crossings, entries,
 // trees [x, z], boxes of the older furniture, posts, owns(x, z), free(x, z),
 // recorded fixtures. The answer is kept, so solid things stand only once.
 export function streetThings(site, net = streets) {
   const key = site.i * 2000 + site.j
-  if (net === streets && plans.has(key)) return plans.get(key)
+  if (net === streets && plans.has(key)) return plans.get(key).list
   const { items, crossings, entries, trees, boxes, posts, owns, free, recorded = [], shopTaken = () => false } = site
   const list = []
   const grid = new Set()
@@ -835,8 +856,9 @@ export function streetThings(site, net = streets) {
     }
   }
   list.push(...barrier(items, owns, settle(crossings, arms).concat(crossings), net))
-  for (const q of list) stand(q, net)
-  if (net === streets) plans.set(key, list)
+  const cells = net === streets ? [] : null
+  for (const q of list) stand(q, net, cells)
+  if (cells) plans.set(key, { list, cells })
   return list
 }
 

@@ -19,7 +19,7 @@ import {
   nextBoard,
   byTrain,
 } from '../src/railwayPlan.js'
-import { kondParcel } from '../src/kondHomes.js'
+import { kondParcel } from '../tools/surveys/kondHomes.js'
 import parcels from '../src/kondLanesData.json' with { type: 'json' }
 import { civicIds } from '../src/civicPlan.js'
 const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url)))

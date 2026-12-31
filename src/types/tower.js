@@ -259,6 +259,11 @@ export function tower(wall) {
   const half = w / 2,
     code = stripes(plan.design, w, building.id + wall.k)
   const q = { ...wall, f, half, plan, code, bay: w / code.length, bottom: Math.min(grade(-half), grade(half)) - 0.71 }
+  // The upper walls stand on their own rings, away from the deck edges.
+  if (building.upperWing?.towers) {
+    base({ ...q, plan: { ...plan, base: 0x89684d, wall: 0xb99974 }, side: true })
+    return true
+  }
   f.panel(0, wall.ground + 2 * step, top + 0.9, 0, w, plan.wall, plan.surface, 0.96)
   base(q)
   walls[plan.design](q)

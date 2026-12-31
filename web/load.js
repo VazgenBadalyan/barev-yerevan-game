@@ -145,14 +145,17 @@ canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 
 function boot() {
   const file = document.currentScript.dataset.game
+  let map = document.currentScript.dataset.city || './map/city/index.json'
+  // iPhones before iOS 16.4 cannot unpack it, so they get the same list as it is.
+  if (typeof DecompressionStream === 'undefined') map = map.replace('/index.bin', '/index.json')
   window.cityBuild = /-([\w-]+)\.js$/.exec(file)?.[1] || ''
-  if (!phone) return start(file)
+  if (!phone) return start(file, map)
   window.phoneStart = watchPhoneStart(window)
   if (window.phoneStart.interrupted) return window.cityLoadFailed({ type: 'interrupted' })
-  if (remembered() === fromAragats) setTimeout(() => start(file), clearing)
-  else start(file)
+  if (remembered() === fromAragats) setTimeout(() => start(file, map), clearing)
+  else start(file, map)
 }
-function start(file) {
+function start(file, map) {
   if (phone) {
     // Use the actual game canvas. Three.js reuses this context, so the
     // capability check never creates a second GPU surface or a second city.
@@ -170,13 +173,18 @@ function start(file) {
   }
   const ask = (url) => early(fetch(url).then(async (reply) => (reply.ok ? new Response(await reply.blob()) : reply)))
   // The map comes along with the game.
-  const map = './map/kentron.json'
   window.cityMap = early(
     steady(async () => {
       const reply = await fetch(map)
       if (!reply.ok) throw missing(map, reply.status)
+      // The packaged site can start inflating its index during script download.
+      // Read the complete stream within steady so a truncated transfer retries.
+      const index = map.endsWith('/index.bin')
+        ? new Response(reply.body.pipeThrough(new DecompressionStream('gzip')))
+        : reply
+      const body = await index.blob()
       resumed()
-      return new Response(await reply.blob())
+      return new Response(body)
     }),
   )
   let game,

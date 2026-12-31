@@ -4,11 +4,14 @@ import { crown, skirt, treeActive, winter } from './season.js'
 import { fairyLights } from './fairyLights.js'
 
 const turn = Math.PI * 2
+const tip = crown + 1.3
 const radius = (h) => 0.16 + (skirt - 0.72) * ((crown - h) / (crown - 2)) ** 0.94
 const polar = (r, a, y) => [r * Math.cos(a), y, r * Math.sin(a)]
 const honey = [1, 0.59, 0.19],
   ivory = [1, 0.88, 0.61],
-  amber = [1, 0.34, 0.045]
+  amber = [1, 0.34, 0.045],
+  gold = [1, 0.69, 0.27],
+  ice = [0.22, 0.72, 1]
 
 // All boughs, the embroidered drum and the folded star share one solid mesh.
 function sculpture(group, phone, random) {
@@ -53,8 +56,8 @@ function sculpture(group, phone, random) {
     }
   }
 
-  const pine = [0.006, 0.036, 0.027]
-  ring(1.99, radius(2) - 0.6, crown, 0, pine, [0.024, 0.086, 0.051])
+  const pine = [0.005, 0.028, 0.019]
+  ring(1.99, radius(2) - 0.6, crown, 0, pine, [0.018, 0.066, 0.038])
   const tiers = phone ? 34 : 47
   for (let row = 0; row < tiers; row++) {
     const h = 2.1 + ((crown - 2.45) * row) / tiers
@@ -67,9 +70,9 @@ function sculpture(group, phone, random) {
       const tip = polar(r + 0.04 + random() * 0.43, a, y - 0.13)
       const stem = polar(Math.max(0.01, r - 0.73), a, h + length)
       const spine = polar(r + 0.04, a, y + length * 0.52)
-      const light = 0.36 + 0.7 * random()
+      const light = 0.16 + 0.34 * random()
       const fir = [0.036 * light, 0.153 * light, 0.095 * light]
-      const dust = random() < 0.38 ? [0.205 * light, 0.289 * light, 0.312 * light] : fir
+      const dust = random() < 0.24 ? [0.205 * light, 0.289 * light, 0.312 * light] : fir
       for (const side of [-1, 1]) {
         const fin = polar(r - 0.05, a + ((side * turn) / n) * 0.91, y + 0.23)
         triangle(stem, fin, spine, pine, fir, dust)
@@ -85,12 +88,12 @@ function sculpture(group, phone, random) {
   // the museum and give the short side view a second pair of gold facets.
   ring(crown - 0.49, 0.16, crown + 0.83, 0.12, bronze, honey)
   const star = (a) => {
-    const r = a % 2 ? 0.75 : a % 4 ? 1.56 : 2.03
+    const r = a % 2 ? 0.4 : a % 4 ? 0.92 : 1.42
     const x = r * Math.cos((a * turn) / 16)
-    return [x * Math.cos(angle), crown + 1.68 + r * Math.sin((a * turn) / 16), x * Math.sin(angle)]
+    return [x * Math.cos(angle), tip + r * Math.sin((a * turn) / 16), x * Math.sin(angle)]
   }
   for (const side of [-1, 1]) {
-    const point = [-Math.sin(angle) * 0.62 * side, crown + 1.68, Math.cos(angle) * 0.62 * side]
+    const point = [-Math.sin(angle) * 0.4 * side, tip, Math.cos(angle) * 0.4 * side]
     for (let j = 0; j < 16; j++)
       triangle(point, star(j), star(j + 1), [5, 3, 0.94], j % 2 ? bronze : [3, 1.65, 0.34], honey)
   }
@@ -113,7 +116,7 @@ function ornaments(group, phone, random) {
   const transform = new T.Matrix4()
   for (let i = 0; i < count; i++) {
     const h = 2.43 + 27 * (1 - Math.sqrt(random()))
-    const size = (0.14 + 0.24 * random()) * (1 - h * 0.016)
+    const size = (0.11 + 0.17 * random()) * (1 - h * 0.016)
     transform.makeScale(size, size * 1.03, size)
     transform.setPosition(...polar(radius(h) + 0.22, i * 2.4, h))
     balls.setMatrixAt(i, transform)
@@ -129,6 +132,10 @@ export function winterSquare(scene, phone) {
   function arch({ X, Z, cos, sin, width }, r, spring, height) {
     fronts.push({ X, Z, cos, sin, width, r, spring, height })
   }
+  let clock
+  function tower({ X, Z, cos, sin }) {
+    clock = { X, Z, cos, sin }
+  }
   let square
   function update(t, nearby, darkness) {
     if (!nearby || !winter.value) {
@@ -136,17 +143,61 @@ export function winterSquare(scene, phone) {
       return
     }
     if (!square) {
-      square = buildSquare(phone, fronts)
+      square = buildSquare(phone, fronts, clock)
       fronts.length = 0
       scene.add(square)
     }
     square.visible = true
     square.update(t, darkness)
   }
-  return { arch, update }
+  return { arch, tower, update }
 }
 
-function buildSquare(phone, fronts) {
+// The front of the clock tower: a net of golden lights around the clock and the
+// gateway, with pale blue stars, and strings round the columns above.
+const towerStars = [
+  [-4.9, 19.4],
+  [4.7, 20.5],
+  [-3.9, 15.6],
+  [3.6, 16.2],
+  [5.7, 14.6],
+  [-5.8, 13.6],
+  [0.2, 13.8],
+  [-4.1, 11.3],
+  [4.2, 11.9],
+  [0.1, 11],
+  [-2.4, 9.9],
+  [3.1, 9.9],
+  [-5.4, 7.2],
+  [5.2, 7.9],
+]
+function towerLights(phone, random, put) {
+  const step = phone ? 0.62 : 0.42
+  for (let y = 0.7; y < 22.6; y += step)
+    for (let x = -6.5; x < 6.6; x += step) {
+      const u = x + (random() - 0.5) * step * 0.9,
+        v = y + (random() - 0.5) * step * 0.9
+      if (Math.abs(u) < 4 && (v < 6 || Math.hypot(u, v - 6) < 4)) continue
+      if (Math.hypot(u, v - 18.64) < 2.95) continue
+      if (towerStars.some(([X, Y]) => Math.hypot(u - X, v - Y) < 0.62)) continue
+      put(u, v, 0.14, random() < 0.7 ? gold : random() < 0.8 ? honey : ice, 0.5)
+    }
+  for (const [x, y] of towerStars)
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 0.22 : 0.52,
+        a = (turn * i) / 10 + turn / 4
+      put(x + r * Math.cos(a), y + r * Math.sin(a), 0.2, ice, 0.78)
+    }
+  const ring = phone ? 30 : 48
+  for (let i = 0; i < ring; i++)
+    put(2.78 * Math.cos((turn * i) / ring), 18.64 + 2.78 * Math.sin((turn * i) / ring), 0.2, honey, 0.72)
+  for (let x = -6.9; x <= 6.9; x += step * 0.8) put(x, 29.75, 0.75, honey, 0.8)
+  for (let k = -2; k <= 2; k++)
+    for (let y = 23.7; y < 29.1; y += step * 0.55)
+      put(k * 2.65 + 0.4 * (random() - 0.5) * 1.6, y, -0.2, random() < 0.75 ? gold : ivory, 0.5)
+}
+
+function buildSquare(phone, fronts, clock) {
   let seed = 9876
   function random() {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -176,6 +227,12 @@ function buildSquare(phone, fronts) {
       light((r + 0.26) * Math.cos(a), spring + (r + 0.26) * Math.sin(a), 0.46, 1.14)
     for (let y = 1; y < spring; y += step) for (const side of [-1, 1]) light(side * (r + 0.26), y, 0.53, 1.14)
   }
+  if (clock)
+    towerLights(phone, random, (x, y, d, color, size) => {
+      const { X, Z, cos, sin } = clock
+      arches.push(X + x * cos + d * sin - centre.x, y, Z - x * sin + d * cos - centre.z)
+      lamps.push(...color, size)
+    })
   square.add(fairyLights(arches, lamps, time, night))
   sculpture(tree, phone, random)
   ornaments(tree, phone, random)
@@ -195,42 +252,37 @@ function treeLights(phone, random, time, night) {
     points.push(...point)
     bulbs.push(...color, size)
   }
-  // A warm field beneath scalloped pearl garlands, with small vertical
-  // cascades of amber lights. Keep the same outline at both detail levels.
-  for (let i = 0; i < (phone ? 4300 : 9200); i++) {
-    const h = 2 + 29.8 * (1 - Math.sqrt(random()))
-    light(
-      polar(radius(h) + 0.02 + random() * 0.44, turn * random(), h),
-      i % 6 ? honey : ivory,
-      0.19 + random() * 0.42,
-    )
-  }
-  for (let k = 0; k < 10; k++) {
-    const y = 2.63 + 2.88 * k,
-      n = Math.ceil(radius(y) * (phone ? 24 : 40))
+  // As on the square in December 2026: small golden lights in close level
+  // rows, from the drum to the star, so that little of the green shows.
+  const rows = phone ? 40 : 52,
+    gap = phone ? 0.165 : 0.106
+  for (let k = 0; k < rows; k++) {
+    const y = 2.12 + ((crown - 2.4) * k) / rows,
+      n = Math.ceil((turn * (radius(y) + 0.3)) / gap),
+      start = turn * random()
     for (let j = 0; j < n; j++) {
-      const a = (turn * j) / n
-      const h = y + 0.94 * (1 - k * 0.066) * Math.pow(Math.cos(a * 4 + k * 0.76), 2)
-      light(polar(radius(h) + 0.5, a, h), j % 3 ? honey : ivory, 0.67)
-      light(polar(radius(h) + 0.43, a, h + 0.32), amber, 0.35)
+      const a = start + (turn * (j + 0.6 * random())) / n
+      const h = y + 0.1 * Math.abs(Math.sin(a * 11 + k)) + 0.2 * random()
+      const kind = random()
+      light(
+        polar(radius(h) + 0.16 + 0.3 * random(), a, h),
+        kind < 0.62 ? gold : kind < 0.8 ? ivory : kind < 0.985 ? honey : ice,
+        0.38 + 0.26 * random(),
+      )
     }
-  }
-  for (let i = 0; i < 32; i++) {
-    for (let h = 2; h < 31.88; h += phone ? 0.4 : 0.28)
-      light(polar(radius(h) + 0.42, (turn * i) / 32 + 0.033 * h, h), i % 4 ? amber : ivory, 0.42)
   }
   for (const y of [0.31, 1.91])
     for (let i = 0; i < 160; i++) light(polar(skirt + 0.03, (turn * i) / 160, y), honey, 0.46)
   for (let i = 0; i < 8; i++) {
     const a = (turn * i) / 8
-    const x = (i % 2 ? 1.56 : 2.03) * Math.cos(a)
+    const x = (i % 2 ? 0.92 : 1.42) * Math.cos(a)
     light(
-      [x * Math.cos(angle), crown + 1.68 + (i % 2 ? 1.56 : 2.03) * Math.sin(a), x * Math.sin(angle)],
+      [x * Math.cos(angle), tip + (i % 2 ? 0.92 : 1.42) * Math.sin(a), x * Math.sin(angle)],
       ivory,
-      1.25,
+      0.8,
     )
   }
   for (const side of [-1, 1])
-    light([-Math.sin(angle) * side * 0.66, crown + 1.68, Math.cos(angle) * side * 0.66], honey, 6.4)
+    light([-Math.sin(angle) * side * 0.44, tip, Math.cos(angle) * side * 0.44], gold, 4.6)
   return fairyLights(points, bulbs, time, night)
 }

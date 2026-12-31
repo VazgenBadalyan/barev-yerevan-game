@@ -1,3 +1,5 @@
+import { localPlates } from './localPlates.js'
+import { buildingParts, plateLabels, regionalIndex } from './cityRecords.js'
 import { buildingEight, annex, serviceWing } from './ysuFront.js'
 import { school, schoolRoof, medicalEntry, facultySign, tower, headHouse } from './campusFronts.js'
 import { sosId } from './kingPapPlan.js'
@@ -8,6 +10,7 @@ import { surveyedRoof } from './roofSurvey.js'
 import { openWall } from './footwayCut.js'
 import { vineWall, courtyardFace } from './vineCourtWalls.js'
 import { footwayInterior } from './footwayWalls.js'
+import { komitasTowers } from './komitasTowers.js'
 import { hospitalUpper } from './abovyanHospitals.js'
 import { squareHospital } from './centralHeights.js'
 import { adminUpper } from './medicalCourt.js'
@@ -112,7 +115,6 @@ import { baghramyanStudy, baghramyanWall } from './baghramyanBlocks.js'
 import { komitasWall, komitasFace, komitasSigns } from './komitas.js'
 import { Stone, masonry } from './stonework.js'
 import { wallPlates } from './wallPlates.js'
-import { factOf } from './houseFacts/index.js'
 import { acquireWriter } from './panelWriter.js'
 
 // A neighbourhood influences the fallback materials, never the address.
@@ -303,21 +305,30 @@ export function character(b) {
   return style
 }
 
-// One shared atlas combines street plates and recurring numbers. All text
-// comes from the same address records used by the navigator.
+// The address records are shared. Individual blocks paint only what they display.
+function shopBays(net) {
+  const retailers = new Map()
+  for (const line of net.data.shops.concat(streetExtras)) {
+    const [id, u, v, nx, nz, w] = shopBay(line)
+    // These shops have their own window geometry. Reserving the same bays
+    // for generic shops would leave an empty stone panel under each sign.
+    if (id === 532973770 || id === 464941052 || archedDress(id, line[8])) continue
+    if (customStores.has(id) && buildingParts(net, id).some(b => {
+      const p = b.plotOrigin ?? b.pts[0]
+      return b.id === id && b.fact?.type && Math.round((p.x - east) * 10) === line[12] && Math.round((p.z - south) * 10) === line[13]
+    })) continue
+    if (!retailers.has(id)) retailers.set(id, [])
+    retailers.get(id).push({ x: east + u / 10, z: south + v / 10, nx, nz, w, role: line[9], x0: line[12], z0: line[13] })
+  }
+  return retailers
+}
 let shared
 function materials() {
   if (shared) return shared
-  const rows = new Map(),
-    numbers = new Map()
-  for (const { profile: p } of streets.blocks) {
-    if (!p?.number || !p.door) continue
-    const street = p.hy || p.en
-    if (street && !rows.has(street)) rows.set(street, rows.size)
-    if (!numbers.has(p.number)) numbers.set(p.number, numbers.size)
-  }
-  const width = 2048,
-    header = Math.ceil(rows.size / 8) * 32
+  // Texture coordinates remain stable when another square arrives.
+  const labels = streets.cues?.labels ?? plateLabels(streets.blocks)
+  const [rows, numbers] = labels.map(list => new Map(list.map((value, i) => [value, i])))
+  const header = Math.ceil(rows.size / 8) * 32
   const signStart = header + Math.ceil(numbers.size / 32) * 46
   const titles = [
     ...fascia,
@@ -333,8 +344,7 @@ function materials() {
     ...southwestSigns,
     ...komitasSigns,
   ]
-  const height = signStart + Math.ceil(titles.length / 4) * 86
-  const atlas = paint(width, height, (c) => {
+  const sheet = ({ width, height, cells }) => paint(width, height, (c) => {
     c.fillStyle = '#123a59'
     c.fillRect(0, 0, width, height)
     c.textAlign = 'center'
@@ -343,22 +353,17 @@ function materials() {
     c.strokeStyle = '#f5e3b7'
     c.lineWidth = 1.4
     c.font = '700 19px "Noto Sans Armenian", sans-serif'
-    for (const [title, i] of rows) {
-      const x = (i % 8) * 256,
-        y = 32 * Math.floor(i / 8)
+    for (const { kind, index, left: x, top: y } of cells) if (kind === 'street') {
       c.strokeRect(x + 3, y + 3, 250, 26)
-      c.fillText(title, x + 128, y + 16, 241)
+      c.fillText(labels[0][index], x + 128, y + 16, 241)
     }
     c.font = 'bold 33px "Noto Sans Armenian", sans-serif'
-    for (const [num, i] of numbers) {
-      const x = (i % 32) * 64,
-        y = header + 46 * Math.floor(i / 32)
+    for (const { kind, index, left: x, top: y } of cells) if (kind === 'number') {
       c.strokeRect(x + 2, y + 2, 60, 42)
-      c.fillText(num, x + 32, y + 24, 55)
+      c.fillText(labels[1][index], x + 32, y + 24, 55)
     }
-    for (const [i, [title, bg, fg]] of titles.entries()) {
-      const x = (i % 4) * 512,
-        y = signStart + Math.floor(i / 4) * 86
+    for (const { kind, index: i, left: x, top: y } of cells) if (kind === 'shop') {
+      const [title, bg, fg] = titles[i]
       c.fillStyle = bg
       c.fillRect(x, y, 512, 86)
       if (i - fascia.length === yardLabels.ringo || i - fascia.length === yardLabels.ringoMenu) {
@@ -432,34 +437,32 @@ function materials() {
       if (isCoffeeMenu(i - fascia.length)) drawCoffeeMenu(c, x, y)
     }
   })
-  const retailers = new Map()
-  for (const line of streets.data.shops.concat(streetExtras)) {
-    const [id, u, v, nx, nz, w] = shopBay(line)
-    // These shops have their own window geometry. Reserving the same bays
-    // for generic shops would leave an empty stone panel under each sign.
-    if (id === 532973770 || id === 464941052 || archedDress(id, line[8])) continue
-    // The windows of these shops went away together with the old front.
-    if (customStores.has(id) && factOf(id, line.slice(12))?.type) continue
-    if (!retailers.has(id)) retailers.set(id, [])
-    retailers.get(id).push({ x: east + u / 10, z: south + v / 10, nx, nz, w, role: line[9], x0: line[12], z0: line[13] })
-  }
+  const activeShops = regionalIndex(streets, shopBays)
+  const retailers = { get: id => activeShops().get(id) }
   shared = {
     stone: masonry(1),
     signStart,
     komitasStart: titles.length - komitasSigns.length,
-    signs: std(0xffffff, { map: atlas, side: T.DoubleSide }),
+    sheet,
     rows,
     numbers,
     header,
-    width,
-    height,
     retailers,
   }
   return shared
 }
 
+function blockSigns(geometry, map) {
+  const signs = std(0xffffff, { map, side: T.DoubleSide })
+  geometry.addEventListener('dispose', () => {
+    map?.dispose()
+    signs.dispose()
+  })
+  return signs
+}
+
 export function homes(group, trim) {
-  const { stone, signStart, komitasStart, signs, rows, numbers, header, width, height, retailers } =
+  const { stone, signStart, komitasStart, sheet, rows, numbers, header, retailers } =
     materials()
   const b = new Stone(stone, true, 0, local, true),
     pos = [],
@@ -470,7 +473,7 @@ export function homes(group, trim) {
         top = j >= 2
       const [X, Z] = f.point(x + (right ? 0.5 : -0.5) * w, depth)
       pos.push(X, y + (top ? 0.5 : -0.5) * h, Z)
-      uv.push((u + (right ? dx - 1 : 1)) / width, 1 - (v + (top ? 1 : dy - 1)) / height)
+      uv.push(u + (right ? dx - 1 : 1), v + (top ? 1 : dy - 1))
     }
   }
   // The enamel plates of the address: [column, row] in the atlas is the number, a
@@ -501,6 +504,24 @@ export function homes(group, trim) {
       return hospitalUpper(b, building, top)
     }
     if (id === administration && building.upperWing) return adminUpper(b, building, top)
+    if (building.upperWing?.towers) return komitasTowers(b, building.upperWing, top)
+    if (building.upperWing?.rise) {
+      const {pts, rise} = building.upperWing
+      for (const [i,a] of pts.entries()) {
+        const d = pts[(i+1)%pts.length]
+        const face = b.edge([a.x,a.z],[d.x,d.z])
+        face.panel(0, top-0.02, top+rise, 0, face.width, 0xcba984, 1)
+        const n = Math.floor(face.width/2.8)
+        const tiers = Math.max(1, Math.round(rise / 3.24))
+        const step = rise / tiers
+        for (let level = 0; level < tiers; level++) {
+          const base = top + level * step
+          for (let j=0;j<n;j++)
+            face.panel(((j+0.5)/n-0.5)*face.width, base+0.8, base+step-0.6, 0.03, 1.28, 0x4e5257, 21)
+        }
+      }
+      return
+    }
     if (building.upperWing) return mashtotsUpper(b, building.upperWing.pts, top)
     // The glass bank and the red restaurant fascia both meet flat roofs.
     // The yellow corner house keeps the traced ridge but it is barely
@@ -518,6 +539,9 @@ export function homes(group, trim) {
       roofBits(building, traced, pts[0], top, (x, y, z, w, h, d, a, col) => trim.push([x, y, z, w, h, d, a, col]), f)
       return
     }
+    // The deck already has an open inner ring. A procedural ridge or
+    // rooftop prop based only on the outer vertices would close the well.
+    if (building.courts) return
     if (building.watch) return watchStoreys(b, building.watch, top)
     if (own === 401842306) return // Flat roof above the glass showroom at Komitas 47.
     if (own === 1195288868) return // Low metal covering built from the street side.
@@ -1252,15 +1276,21 @@ export function homes(group, trim) {
     // Hand-composed landmarks and shop windows retain their own openings.
     const exact =
       !face && !util && !planned && !tamanyan && !customStores.has(id) && !lane && !style.yard && !style.kogh
-    const doors = exact ? wallEntries(p, k, occupied) : []
-    const reserves = (x, r) => occupied(x, r) || doors.some((q) => Math.abs(q.offset - x) < r + 0.741)
+    const mappedGarage = util && p.entrances?.some(q => q.type === 6)
+    const mapped = exact || mappedGarage ? wallEntries(p, k, occupied) : []
+    // On a surveyed primary entrance keep the building's own portal, trim
+    // and street plate. Only the position comes from the setback survey.
+    const front = primary && mapped.length === 1 && mapped[0].front ? mapped[0] : null
+    const doors = front ? [] : mapped
+    const reserves = (x, r) => occupied(x, r) || doors.some((q) => Math.abs(q.offset - x) < r + (q.type === 6 ? 1.6 : 0.741))
     if (doors.length) drawEntries(doors, f, add, (x) => elevation(...f.point(x, 0)), top)
     if (face || avenue) {
       const sign = (i, u, y, d, l, t) =>
         plaque(f, u, y, l, t, (i % 4) * 512, signStart + Math.floor(i / 4) * 86, 512, 86, d)
       const base = avenue ? Math.max(ya, yd) : ground
       const area = avenue ? { ...avenue, grade: (x) => elevation(...f.point(x, 0)) - base } : null
-      if (area && exact && p.entrances?.some((q) => q.edge === k)) {
+      if (area && front) area.doorX = front.offset
+      else if (area && exact && p.entrances?.some((q) => q.edge === k)) {
         area.doorBay = -1
         area.hasMappedDoor = true
       }
@@ -1301,8 +1331,8 @@ export function homes(group, trim) {
       }
       return
     }
-    const doorX = Math.max(-w / 2 + 1, Math.min(w / 2 - 1, p.pin ? (p.pin / 100 - 0.5) * p.sign * w : 0))
-    const yDoor = primary ? elevation(p.door.x, p.door.z) : ground
+    const doorX = front?.offset ?? Math.max(-w / 2 + 1, Math.min(w / 2 - 1, p.pin ? (p.pin / 100 - 0.5) * p.sign * w : 0))
+    const yDoor = front ? elevation(front.x, front.z) : primary ? elevation(p.door.x, p.door.z) : ground
     const store = occupied(doorX, 1.11) || doors.length > 0
     const typed = typeWall({
       b,
@@ -1352,7 +1382,7 @@ export function homes(group, trim) {
       }
       const shade = kond ? pick([0x287570, 0x765039, 0x505850, 0x3d6865], id) : pick(ink, id)
       if (util) {
-        if (primary || w > 4.5) {
+        if (!mappedGarage && (primary || w > 4.5)) {
           const n = Math.max(1, Math.floor(w / 3.29))
           for (let j = 0; j < n; j++) {
             const x = ((j + 0.5) * w) / n - w / 2
@@ -1527,6 +1557,8 @@ export function homes(group, trim) {
     if (!pos.length) return
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    const map = sheet(localPlates(uv, header, signStart))
+    const signs = blockSigns(geo, map)
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.computeVertexNormals()
     group.add(new T.Mesh(geo, signs))

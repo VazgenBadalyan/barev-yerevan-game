@@ -19,7 +19,7 @@ const data = JSON.parse(readFileSync(new URL('../public/map/kentron.json', impor
 const net = makeNetwork(data)
 // Every fifth tile of the city that has houses.
 const tiles = []
-for (let i = -72; i < -9; i++)
+for (let i = -72; i < 13; i++)
   for (let j = -20; j < 42; j++) if ((i * 7 + j * 3) % 5 === 0 && net.features(i, j).some((f) => f.type === 'block')) tiles.push([i, j])
 const times = []
 const plans = tiles.map(([i, j]) => {
@@ -394,4 +394,18 @@ test('the yards have the cars of their district, and no pickup of steel', () => 
       assert.ok(Math.abs(o.d * 2 - real[body].long) < 0.2 && Math.abs(o.w * 2 - real[body].wide) < 0.2, body)
     }
   assert.ok(seen > 100, String(seen))
+})
+
+test('The parking survey ignores temporary yard objects while player and car collisions keep them', () => {
+  const site = frame(0, 0, 0)
+  const obstacle = { x: 8300, z: 9000, w: 1, d: 1, top: 3 }
+  net.registerSite(site, [{ ...obstacle, yardObject: true }, { ...obstacle, x: 8310 }])
+  for (const x of [8300, 8310]) {
+    const edge = x + 1.1
+    assert.ok(net.solid(x, 9000))
+    assert.ok(net.contact(edge, 9000, 0.35))
+    assert.ok(net.contact(edge, 9000, 0.93))
+    assert.equal(!!net.parkingSolid(x, 9000), x === 8310)
+    assert.equal(!!net.parkingContact(edge, 9000, 0.5), x === 8310)
+  }
 })

@@ -26,7 +26,10 @@ export function plotVisit(net, b) {
   // Demirchyan and stands above the sight line to the low roof datum.
   const bakery = b.id === 1344566106
   // The car wash faces the service drive, beside its narrow address wall.
-  const front = bakery || b.id === 1042654424
+  // Approach the mall from Arshakuniats. The nearest wall along
+  // entrance C leads onto the one-way ramp into underground parking.
+  const mall = b.id === 33771226 && b.overRoad
+  const front = mall ? 0 : bakery || b.id === 1042654424
     ? 2
     : ((p?.southeast || p?.plaza || p?.noragyugh || p?.aygestan || p?.core || p?.downtown || p?.southwest)
         ?.front ?? p?.front)

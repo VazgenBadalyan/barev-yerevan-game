@@ -555,6 +555,15 @@ export function order(heap) {
   const items = heap.items
   const lists = heap.index.map((l) => new Index(l.list.subarray(0, l.n)))
   const out = { list, far: start, close: [start, 0], shadow: [start + most, 0] }
+  // Cars are stamped first, in plan order. Hide a vacant bay in the far
+  // mesh too. Keep the original indices so the car can return without a rebuild.
+  out.setVacant = (k, vacant) => {
+    const q = items[k], a = q.from[CAR], b = q.to[CAR]
+    q.vacant = vacant
+    if (vacant) list.fill(0, a, b)
+    else list.set(lists[CAR].subarray(a, b), a)
+    out.farDirty = true
+  }
   let end = 0
   const add = (item, cls) => {
     const a = item.from[cls],
@@ -571,7 +580,7 @@ export function order(heap) {
     items.forEach((q, k) => {
       const d = away[k]
       add(q, FAR)
-      if (d >= real) add(q, CAR)
+      if (d >= real && !q.vacant) add(q, CAR)
       if (d < small) {
         add(q, NEAR)
         add(q, THIN)
@@ -582,7 +591,7 @@ export function order(heap) {
     end = out.shadow[0]
     items.forEach((q, k) => {
       if (away[k] > shade) return
-      if (away[k] >= real) add(q, CAR)
+      if (away[k] >= real && !q.vacant) add(q, CAR)
       add(q, FAR)
       add(q, NEAR)
     })

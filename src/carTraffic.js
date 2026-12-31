@@ -270,8 +270,16 @@ function behindView(q) {
 // ---------------------------------------------------------------- driving
 
 // One plan of the kerbs for the traffic and for the parked cars themselves.
-let shared
-export const cityKerbs = (garage) => (shared ??= kerbPlan(streets, garage.map((c) => ({ x: c.pos.x, z: c.pos.z }))))
+let shared, kerbRoads, parkedAtStart
+export function cityKerbs(garage) {
+  if (kerbRoads !== streets.edges) {
+    kerbRoads = streets.edges
+    // A moving player car cannot change permanent parking bays on a swap.
+    parkedAtStart ??= garage.map(c => ({ x:c.pos.x, z:c.pos.z }))
+    shared = kerbPlan(streets, parkedAtStart)
+  }
+  return shared
+}
 
 // All entries of the traffic, for tests and for measuring.
 export const drivers = { fleet: [] }
@@ -285,7 +293,7 @@ const resting = (v) => crowd.share < 1 && (!!v.bus || ((v.order * 7) % 20) / 20 
 
 export function localTraffic(fleet, crossers = []) {
   drivers.fleet = fleet
-  const roads = neighbourhoodRoads()
+  let roads, network
   let order = 0
   for (const v of fleet) {
     if (!v.central) continue
@@ -308,7 +316,29 @@ export function localTraffic(fleet, crossers = []) {
     stepping = null
   let routes = null
   const begin = (garage) => {
-    routes = timetable()
+    network = streets.edges
+    roads = neighbourhoodRoads()
+    if (!routes) routes = timetable()
+    else {
+      routes.reconnect()
+      for (const v of movers) {
+        if (!v.edge) continue
+        const edge = streets.matchRoad(v.edge)
+        if (!edge) {
+          leave(v)
+          continue
+        }
+        v.edge = edge
+        if (v.next) {
+          const next = streets.matchRoad(v.next.edge)
+          v.next = next ? { ...v.next, edge:next } : undefined
+        }
+        v.entry = null
+      }
+      arms = null
+      queue = []
+      clock = 0
+    }
     ways = crossingPlan()
     kerb = cityKerbs(garage)
     plan = lanePlan(garage, kerb, streets)
@@ -320,7 +350,7 @@ export function localTraffic(fleet, crossers = []) {
   // Populate the block once on arrival, with staggered queues already at
   // red lights. During a drive replacements enter beyond the near field.
   function neighbourhood(p) {
-    if (origin && distance(origin, p) < 24) return
+    if (arms && origin && distance(origin, p) < 24) return
     const jump = !origin || distance(origin, p) > 115
     origin = p.clone()
     arms = streets.signals.arms.filter((a) => distance(a, p) < horizon + 40)
@@ -668,8 +698,8 @@ export function localTraffic(fleet, crossers = []) {
   }
 
   return (v, dt, p, active, garage, velocity) => {
-    if (!inCentre(p.x)) return
-    if (!plan) begin(garage)
+    if (!inCentre(p.x, p.z)) return
+    if (!plan || network !== streets.edges) begin(garage)
     if (fleet.length !== size) {
       size = fleet.length
       movers = fleet.filter((o) => o.central)
@@ -719,7 +749,7 @@ export function localTraffic(fleet, crossers = []) {
       if (v.pause > 0 || !(v.bus ? daylight.index < 3 || v.order % 4 === 0 : onShift(v.order, daylight.index, car.service))) return
       join(v, p)
       // Where there is no room now, there will be none in the next frame either.
-      if (!v.edge) return void (v.pause = v.recycled ? 0.35 : 0)
+      if (!v.edge) return void (v.pause = 0.35)
     }
     if (car.service) {
       v.responding = !v.stopped && responding(car.service, streets.signals.time)

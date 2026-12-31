@@ -33,11 +33,24 @@ function placeDistrict(frame, build, centre = frame === yard ? yard.world(208, 5
   scene.add(group)
   for (const tree of vegetation.slice(index))
     tree.userData.site = frame.world(tree.position.x, tree.position.z)
-  streets.registerSite(frame, obstacles.splice(offset))
-  return (p, t) => {
+  const removeSite=streets.registerSite(frame, obstacles.splice(offset))
+  const update = (p, t) => {
     group.visible = Math.hypot(p.x - centre.x, p.z - centre.z) < range
-    tick?.(t, p)
+    if (typeof tick==='function') tick(t,p)
   }
+  // Stone.finish returns the house's own façade and masonry material. Its
+  // diffuse map, window labels and instanced primitive shapes are shared.
+  if(tick?.isMesh) update.retire = () => {
+    scene.remove(group)
+    removeSite?.()
+    tick.geometry.dispose()
+    tick.material.dispose()
+    group.traverse(o=>{ if(o.isInstancedMesh) o.dispose() })
+    for(let i=vegetation.length-1;i>=0;i--)
+      if(vegetation[i].parent===group)vegetation.splice(i,1)
+    group.clear()
+  }
+  return update
 }
 function entrance() {
   const X = 208
@@ -68,7 +81,7 @@ function entrance() {
 }
 export function connectedDistricts() {
   return withSeed(6037, () => {
-    const stairs = placeDistrict(hill, () => {
+    const makeStairs = () => placeDistrict(hill, () => {
       const start = jetCount()
       garden(true)
       cascade(true)
@@ -90,7 +103,7 @@ export function connectedDistricts() {
     })
     // The houses of Yeraz go up one at a time as the player comes near, the
     // closest first. Nothing is added to the opening at Republic Square.
-    const adonts = placeDistrict(yard, () => {
+    const makeAdonts = () => placeDistrict(yard, () => {
       entrance()
       frontages(yard)
       westGardens()
@@ -98,7 +111,15 @@ export function connectedDistricts() {
     const waiting = houses.map((q) => [yard.world(q.x, q.z), () => buildHouse(q)])
     waiting.push([yard.world(600, -20), buildSite], [yard.world(430, -10), eastGardens], [yard.world(750, -170), yerazPark])
     const standing = []
+    const north = yard.world(208,52)
+    let stairs, adonts
+    const activate = p => {
+      if (!stairs && Math.hypot(p.x-hill.origin.x, p.z-hill.origin.z)<875) stairs = withSeed(6037, makeStairs)
+      if (!adonts && Math.hypot(p.x-north.x, p.z-north.z)<780) adonts = withSeed(6037, makeAdonts)
+    }
+    activate(streets.spawn ?? hill.origin)
     return (p, t) => {
+      activate(p)
       let next = -1,
         nearest = 640
       waiting.forEach(([c], i) => {
@@ -107,11 +128,18 @@ export function connectedDistricts() {
       })
       if (next >= 0) {
         const [[c, build]] = waiting.splice(next, 1)
-        standing.push(placeDistrict(yard, build, c, 640))
+        standing.push({c,build,show:placeDistrict(yard,build,c,640)})
       }
-      for (const show of standing) show(p, t)
-      stairs(p, t)
-      adonts(p, t)
+      for(let i=standing.length-1;i>=0;i--) {
+        const {show,c,build}=standing[i]
+        if(show.retire && Math.hypot(c.x-p.x,c.z-p.z)>1250) {
+          show.retire()
+          standing.splice(i,1)
+          waiting.push([c,build])
+        } else show(p,t)
+      }
+      stairs?.(p, t)
+      adonts?.(p, t)
     }
   })
 }

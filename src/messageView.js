@@ -36,6 +36,10 @@ export function messageView(city) {
       moved.projectionMatrix.copy(camera.projectionMatrix)
       moved.updateMatrixWorld()
     },
+    // Changes when other streets are loaded.
+    get region() {
+      return mountain ? null : city.region?.()
+    },
     // A message of the other place is far out of sight, whatever its height.
     floor(x, z, y) {
       if (onAragats({ x, z }) !== !!mountain) return 0

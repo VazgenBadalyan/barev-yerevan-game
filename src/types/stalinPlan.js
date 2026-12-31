@@ -4,7 +4,7 @@ import { mashtotsHouses } from '../mashtotsPlan.js'
 import { upperHomes } from '../upperPlan.js'
 import { aramHomes } from '../aramPlan.js'
 import { crossHomes } from '../crossroadsPlan.js'
-import { shopsOn, surfaceOf } from '../houseFacts/index.js'
+import { shopsOn, surfaceOf } from '../factWalls.js'
 import drawn from './stalinMap.json' with { type: 'json' }
 
 // What one tuff house looks like: its design, its colours and which of its

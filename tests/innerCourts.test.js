@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import data from '../public/map/kentron.json' with { type: 'json' }
 import farRoofs from '../public/map/roofs.json' with { type: 'json' }
+import arabkir from '../tools/map-source/arabkir.json' with { type: 'json' }
 import plans from '../src/innerCourtPlans.json' with { type: 'json' }
 import { makeNetwork, insidePolygon, east, south } from '../src/streets.js'
 import { plotId } from '../src/plotVisit.js'
@@ -12,12 +13,14 @@ const net = makeNetwork(data)
 net.addRoofs(farRoofs)
 const blocks = net.blocks.filter((b) => b.courts)
 test('Each inner outline is assigned to one exact wing and carries real wall collisions', () => {
-  assert.equal(blocks.length, 9)
-  assert.equal(blocks.flatMap((b) => b.courts).length, 11)
+  assert.equal(blocks.length, 15)
+  assert.equal(blocks.flatMap((b) => b.courts).length, 17)
+  assert.deepEqual(blocks.map(b=>plotId(b,east,south)).sort(), Object.keys({...plans,...arabkir.courts}).sort())
   for (const b of blocks) {
     const key = plotId(b, east, south)
-    assert.equal(b.courts.length, plans[key].length)
-    assert.ok(b.earlierRoof || b.roofSurvey)
+    assert.equal(b.courts.length, (plans[key] || arabkir.courts[key]).length)
+    if (plans[key]) assert.ok(b.earlierRoof || b.roofSurvey)
+    else assert.ok(!b.earlierRoof && !b.roofSurvey)
     for (const { x, z, pts } of b.courts) {
       const y = elevation(x, z) + 2
       assert.equal(net.solid(x, z, y), false)
@@ -89,4 +92,20 @@ test('Solar collectors on the gorge roof clear its open shaft', () => {
     () => false,
   )
   assert.ok(count > 24)
+})
+
+test('Arabkir wells leave room at the centre and keep pedestrians and cars inside the same walls', () => {
+  for (const b of blocks.filter(b => arabkir.courts[plotId(b, east, south)])) {
+    const [{ x, z, pts }] = b.courts
+    const y = elevation(x, z)
+    for (const radius of [0.37, 0.95]) {
+      assert.ok(!net.contact(x, z, radius, y))
+      for (const [i, a] of pts.entries()) {
+        const d = pts[(i + 1) % pts.length]
+        const midX = (a.x + d.x) / 2, midZ = (a.z + d.z) / 2
+        const reach = radius * 0.9 / Math.hypot(d.x - a.x, d.z - a.z)
+        assert.ok(net.contact(midX - (d.z - a.z) * reach, midZ + (d.x - a.x) * reach, radius, y))
+      }
+    }
+  }
 })

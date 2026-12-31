@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 import { chassis, propel, stepCount, suspension } from '../src/dynamics.js'
 import { ground, tyreSurface, rise, run, levels } from '../src/terrain.js'
 
+import { setStorySet } from '../src/sites.js'
+
+// The suspension fixture below travels in the original unrotated Cascade
+// coordinates. The same x,z in the street map are on a hill in Avan.
+// onTheSteps.test.js also samples the rotated, mapped Cascade.
+test.before(() => setStorySet(true))
+test.after(() => setStorySet(false))
+
 function vehicle(z, lift = 0) {
   const x = -20.45
   return {

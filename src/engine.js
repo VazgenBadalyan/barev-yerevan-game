@@ -141,9 +141,10 @@ export function resize(budget) {
 resize()
 // Painted pictures, see shelf.js. It has to know when the renderer is asking.
 export const shelf = new Shelf()
-// What is far behind the player leaves the graphics chip of a phone for a while.
-export const resting = phone ? placeRest({ picture: (texture) => shelf.rest(texture) }) : null
-if (resting) beforePicture(() => resting.look())
+// Retire rebuildable graphics for distant landmarks on both layouts. Keep
+// the same delay for quick turns and the one-place-per-frame disposal limit.
+export const resting = placeRest({ picture: (texture) => shelf.rest(texture) })
+beforePicture(() => resting.look())
 let pictures = 0
 export const finish = phone || recovery || new URLSearchParams(location.search).get('finish') === '0' ? null : finishing(renderer, evening)
 if (finish) opening.needs(finish.prepare, finish.trust)
@@ -935,11 +936,32 @@ export function shade(x, y, z, w, d, angle = 0) {
 export function decal(m, x, y, z, w, h, ry = 0, rx = 0) {
   submit(plane, m, x, y, z, w, h, 1, rx, ry, 0, 0xffffff, false)
 }
-let staticParts = []
+let staticParts = [], lateFixtures
 export function indexStreetFixtures() {
   const update = streetFixtures(scene, staticParts)
   staticParts = null
-  return update
+  return (eye, density) => {
+    update(eye, density)
+    lateFixtures?.(eye, density)
+  }
+}
+// The deferred centre spans multiple frames. Collect only its batches,
+// never the vehicles or scenery submitted between those frames.
+export function centreFixtures(advance) {
+  const parts = []
+  return steps => {
+    flush()
+    const before = staticParts
+    staticParts = parts
+    try {
+      const step = advance(steps)
+      flush()
+      if (step.done) lateFixtures = streetFixtures(scene, parts)
+      return step
+    } finally {
+      staticParts = before
+    }
+  }
 }
 export function flush() {
   for (const { g, m, list, shadow } of batches.values()) {
@@ -995,14 +1017,14 @@ export function solid(x, z, w, d, y = 0, height = 2) {
 // animate its own material. A one-letter plaque needs fewer texels than
 // a bilingual shop fascia, especially at a nearly square aspect ratio.
 const signMaps = new Map()
-export function label(text, bg = '#402825', fg = '#fff0d8', ratio = 6) {
+export function label(text, bg = '#402825', fg = '#fff0d8', ratio = 6, cache = signMaps) {
   const width = Math.min(
     768,
     Math.max(224, Math.ceil(Math.max(ratio * 82, String(text).length * 30) / 32) * 32),
   )
   const height = Math.round(width / ratio)
   const key = JSON.stringify([text, bg, fg, width, height])
-  let map = signMaps.get(key)
+  let map = cache?.get(key)
   if (!map) {
     map = paint(width, height, (c, w, h) => {
       c.fillStyle = bg
@@ -1013,7 +1035,7 @@ export function label(text, bg = '#402825', fg = '#fff0d8', ratio = 6) {
       c.font = '700 ' + Math.round(h * 0.58) + 'px "Noto Sans Armenian", "Inter Variable", sans-serif'
       c.fillText(text, w * 0.5, h * 0.52, w * 0.93)
     })
-    signMaps.set(key, map)
+    cache?.set(key, map)
   }
   return std(0xffffff, { map, transparent: true, alphaTest: 0.35 })
 }

@@ -1,3 +1,9 @@
+import { streetCuts } from './groundMesh.js'
+import { sight } from './sightIds.js'
+import { retireTiles } from './citySquares.js'
+import { onRegion, setCentreBuilder, setSurfaceBuilder, distantFiles } from './cityStream.js'
+import { buildPlace } from './buildPlace.js'
+import { makeDavtashen } from './davtashenBridge.js'
 import { lanePlanting } from './moskovyanLane.js'
 import isakovTrees from './isakovTrees.json' with { type: 'json' }
 import avenueTrees from './avenueTrees.json' with { type: 'json' }
@@ -24,6 +30,7 @@ import {
 } from './streetLighting.js'
 import { vegetation, treeHeight } from './vegetation.js'
 import { pitGround } from './cascadePitPlan.js'
+import { refreshLand } from './openLandGround.js'
 import { paintSurfaces, keys } from './groundCover.js'
 import { groundMaterial, holes } from './groundMaterial.js'
 import { noteGrass, turf } from './turf.js'
@@ -45,9 +52,10 @@ import { observatoryID } from './observatory.js'
 import { paveLane18 } from './isahakyanPlan.js'
 import { fieldPaint, ayasTrees, ayasBounds } from './ayasField.js'
 import { atTheStart } from './roofRange.js'
-import { nextBlocks, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
+import { nextBlocks, blockMargin, blockRest, distantPavement, pavementUpgrade } from './streaming.js'
 import { winter } from './season.js'
-import { phone, renderer, smoothGraphics, loose } from './engine.js'
+import { phone, renderer, smoothGraphics, loose, opening, centreFixtures } from './engine.js'
+import { prepareViews } from './cityPrep.js'
 import { churchPaving } from './pushkinPlan.js'
 import { trimCells, detailCount } from './streetDetail.js'
 import { teryanPaving } from './teryanPlan.js'
@@ -100,7 +108,6 @@ import noragyughTrees from './noragyughTrees.json' with { type: 'json' }
 import { metronomeId, upperSites, upperPlazas } from './upperPlan.js'
 import { court, drawnCourt } from './matenadaranPlan.js'
 import { plots } from './baghramyanPlan.js'
-import { gallery } from './tashir.js'
 import { gardenPaving } from './gardens.js'
 import { clearGarden } from './gardenPlan.js'
 import { curbDetails } from './curbSites.js'
@@ -110,17 +117,18 @@ import { openTrees } from './openLandTrees.js'
 import { paintLand } from './openLand.js'
 import { landUse, openSurface } from './openLandMap.js'
 import { designed as builtByHand } from './yardPlan.js'
-import { kerbside, lampPost, lampRow, lightHeads, poolOf, streetThings, tilePoles, tileWires, visited } from './streetFurniture.js'
+import { forgetFurniture, restoreFurniture, kerbside, lampPost, lampRow, lightHeads, poolOf, streetThings, tilePoles, tileWires, visited } from './streetFurniture.js'
 import { streetFurniture } from './streetFurnitureDraw.js'
 import { openBuzand, buzandTrees, buzandCourt } from './buzandFronts.js'
 import { farCity, farGround, tileStands } from './farCity.js'
+import { late } from './lateCode.js'
+import { steady } from './steady.js'
 import { roofFlat, roofMetal } from './farShapes.js'
 import { paintWater, waterTime } from './waterCover.js'
 import { riverBanks, updateBanks } from './riverBanks.js'
 import { homes, character } from './housefronts.js'
 import { civicIds, reserve, gardenTrees } from './civicPlan.js'
 import { lavash } from './sites.js'
-import { places } from './places.js'
 import { insidePolygon } from './streets.js'
 import deghatanTrees from './deghatanTrees.json' with { type: 'json' }
 import kondGardens from './kondGardens.json' with { type: 'json' }
@@ -131,22 +139,14 @@ import { livingStreets } from './living/index.js'
 import { paintedWalls } from './murals.js'
 import { furnish, isTaken, livingDoors, livingTrees, pavedByHand, paveLiving, shopTaken } from './living/plan.js'
 import { yard, inCourt, neighbourCourt, hill, arcadeBlock, onSteps } from './sites.js'
-import { streetArt } from './streetArt.js'
-import { swanLake } from './swanLake.js'
 import { winterCity } from './winterCity.js'
 import { alley, approaches, forumLamps, lakeLawn, offAlley, parades, wingWalks } from './sightcentreReserve.js'
 import { letterBed, letterGround } from './alphabetWallPlan.js'
 import { gerdaGround } from './gerdaMemorialPlan.js'
 import { avenueCoords, northBuildings } from './northPlan.js'
-import { northernFacades } from './northBuildings.js'
-import { paveNorth, northCrossings, promenadeStreet } from './northStreet.js'
-import { plazaDetails } from './squareDetails.js'
+import { paveNorth, northCrossings } from './northStreet.js'
 import { westWing } from './kentronWorksPlan.js'
-import { buildKentronWorks } from './kentronWorks.js'
-import { squareBuildings } from './republicBuildings.js'
-import { ornaments, underlay, plaza } from './squareGround.js'
-import { squareWater } from './squareWater.js'
-import { abovyan } from './abovyan.js'
+import { underlay, plaza } from './squareGround.js'
 import { facades, centre, plazaPoint, abovyanHeights } from './republicPlan.js'
 import * as T from 'three'
 import { scene, textures, mat, mesh, std, label, paint, paintNow, camera, V } from './engine.js'
@@ -156,7 +156,6 @@ import { metroTrees } from './metroFronts.js'
 import { courtBasin, courtPaving, gorgeTrees, pool } from './dzorapiCourt.js'
 import { upperLaneTrees } from './upperLaneFronts.js'
 import wineTrees from './wineTrees.json' with { type: 'json' }
-import { landmarks } from './landmarks.js'
 import { builder } from './perfBuild.js'
 import { perfDraw } from './perfDraw.js'
 
@@ -973,7 +972,7 @@ function pavement(i, j, items, remote = false, maskOnly = false) {
             touchesNoragyugh(x + size / 2, z + size / 2, size / 2) ||
             touchesKond(x + size / 2, z + size / 2, size / 2)
           ? 48
-          : 1
+          : streetCuts(x, z, size, elevation)
   const geo = new T.PlaneGeometry(size, size, cuts, cuts)
   if (cuts > 1) {
     const pos = geo.attributes.position
@@ -1070,17 +1069,6 @@ function roofCover() {
   return roof
 }
 // Buildings that have a model of their own in another file.
-const sight = ({ id }) =>
-  id === westWing ||
-  id === libraryId ||
-  id === metronomeId ||
-  civicIds.has(id) ||
-  id === 446861635 ||
-  id === 1267677 ||
-  id === 15806889 ||
-  facades.has(id) ||
-  abovyanHeights.has(id) ||
-  northBuildings.has(id)
 // House by house, so that no single frame has to wait for a whole block.
 function* shell(items, material, roofs, group) {
   const walls = [],
@@ -1148,7 +1136,7 @@ function* shell(items, material, roofs, group) {
     roofTint.setHex(
       b.roofSurvey?.[1] ??
         b.earlierRoof?.[1] ??
-        b.profile?.roofColor ??
+        (b.upperWing?.towers ? b.upperWing.tint : b.profile?.roofColor) ??
         q?.roof ??
         (q ? 0x706c65 : palette[id % palette.length]),
     )
@@ -1165,11 +1153,34 @@ function* shell(items, material, roofs, group) {
         roofRGB.push(roofTint.r, roofTint.g, roofTint.b)
       }
     }
-    if (b.upperWing) {
-      // The white membrane ends at the step above the red lower roof.
-      roofTint.setHex(b.upperWing.tint)
-      const high = b.upperWing.pts,
-        peak = topY + original.h - h
+    // Use the same span for the roof, the underside seen from the
+    // service lane and the overhead camera collision. Only the mouths
+    // need an end face. The other edges touch the surveyed walls.
+    if (b.overRoad) {
+      const { pts: span, ceiling, top } = b.overRoad
+      const faces = T.ShapeUtils.triangulateShape(span.map(p => new T.Vector2(p.x, p.z)), [])
+      for (const face of faces) for (const y of [top, ceiling]) {
+        for (const i of y === top ? face : [...face].reverse()) {
+          const { x, z } = span[i]
+          tops.push(x, y, z)
+          roofUV.push((x - span[0].x) / 7, (z - span[0].z) / 9)
+          roofRGB.push(roofTint.r, roofTint.g, roofTint.b)
+        }
+      }
+      for (const k of span.length === 4 ? [1, 3] : [span.length - 1]) {
+        const a = span[k], d = span[(k + 1) % span.length]
+        for (const [p, y] of [[a, ceiling], [d, ceiling], [d, top], [a, ceiling], [d, top], [a, top]]) {
+          walls.push(p.x, y, p.z)
+          uv.push(p === a ? 0 : distance(a, d) / 16, y === top ? levels : 1)
+          styles.push((style % 2) * 0.5, style < 2 ? 0.5 : 0)
+          colors.push(0.78, 0.68, 0.61)
+        }
+      }
+    }
+    if (b.upperWing) for (const part of b.upperWing.towers ?? [b.upperWing]) {
+      roofTint.setHex(part.tint)
+      const high = part.pts,
+        peak = topY + (part.height ?? original.h) - h
       const topRings = T.ShapeUtils.triangulateShape(
         high.map((p) => new T.Vector2(p.x, p.z)),
         [],
@@ -1913,31 +1924,15 @@ function treesAndLights(i, j, group, poles) {
   }
   return { wood: treesHere, heads, things: posts.concat(things), wires }
 }
+const centreCode = late(() => import('./centrePlaces.js'))
 // pace(part): lets the page breathe, and says how much of the centre stands.
 export async function centreWorld(pace) {
-  const updatePlaces = await places((part) => pace(part * 0.8))
-  landmarks()
-  await pace(0.80)
-  buildKentronWorks()
-  await pace(0.82)
-  const lights = squareBuildings(),
-    water = squareWater(),
-    details = plazaDetails()
-  await pace(0.84)
-  ornaments()
-  await pace(0.86)
-  abovyan()
-  await pace(0.88)
-  const updateDining = northernFacades()
-  await pace(0.90)
-  const updatePlanters = promenadeStreet()
-  const underground = gallery()
-  await pace(0.92)
-  streetArt()
-  await pace(0.94)
-  const { update: lake, water: lakeSurface } = swanLake(),
-    newYear = winterCity()
-  await pace(0.96)
+  const northBridge = makeDavtashen(buildPlace)
+  const idle=()=>{}
+  let landmarks={underground:idle, updatePlanters:idle, updateDining:idle, updatePlaces:idle,
+    water:idle, lake:idle, lights:idle, details:idle}
+  if (streets.cues?.water) landmarks = await (await steady(centreCode)).buildCentre(pace)
+  const newYear = winterCity()
   const material = facadeMaterial(),
     roofs = roofCover()
   await pace(0.98)
@@ -1957,6 +1952,10 @@ export async function centreWorld(pace) {
     leaves = fallenLeaves(scene, tiles),
     grass = turf(scene, tiles, border, holes('court')),
     birds = pigeons(scene, tiles)
+  // Leave the phone's staged startup and its recovery policy alone.
+  const prepareBirds = !phone && renderer.extensions.has('KHR_parallel_shader_compile')
+    ? bird => prepareViews(renderer, scene, camera, [bird], scene.children.find(q => q.camera && q.getRenderTarget))
+    : undefined
   // Houses that are drawn as the map says hide what is behind them.
   const perf = perfDraw(
     (b) =>
@@ -1993,18 +1992,26 @@ export async function centreWorld(pace) {
       remote,
     )
     group.add(ground)
-    // The plain ground of the far city below it goes away in the same frame.
-    ground.userData.atOnce = true
-    yield
-    const buildings = items.filter(
-      (b) =>
-        b.type === 'block' &&
-        !b.custom &&
-        Math.floor(b.pts[0].x / size) === i &&
-        Math.floor(b.pts[0].z / size) === j,
-    )
-    yield* shell(buildings, material, roofs, group)
-    yield
+    // A region swap can interrupt either yield. The texture also owns a
+    // canvas on the shelf, even if this group never reached the scene.
+    let buildings, complete = false
+    try {
+      // The plain ground of the far city below it goes away in the same frame.
+      ground.userData.atOnce = true
+      yield
+      buildings = items.filter(
+        (b) =>
+          b.type === 'block' &&
+          !b.custom &&
+          Math.floor(b.pts[0].x / size) === i &&
+          Math.floor(b.pts[0].z / size) === j,
+      )
+      yield* shell(buildings, material, roofs, group)
+      yield
+      complete = true
+    } finally {
+      if (!complete) releaseGraphics(group, ground)
+    }
     retail(i, j, group)
     const lamps = []
     const { wood, heads, things, wires } = treesAndLights(i, j, group, lamps)
@@ -2020,27 +2027,60 @@ export async function centreWorld(pace) {
     wood.low.push(...plan.plants ?? [])
     lightsChanged()
     scene.add(group)
-    tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, things, wires, remote, plan })
+    const occluders = perf.outlines?.(buildings, i * 2000 + j)
+    tiles.set(i * 2000 + j, { i, j, group, wood, ground, lamps, heads, things, wires, remote, plan, occluders })
     perf.changed()
     tileStands(i, j, true)
   }
   canopy.tiles = tiles
-  const create = builder(({ i, j, remote }) => building(i, j, remote))
-  function dispose(slot) {
+  let create
+  onRegion(net => {
+    refreshLand(net)
+    // A half-built tile belongs to the graph on which it was started.
+    create?.cancel()
+    create = builder(({ i, j, remote }) => building(i, j, remote))
+    if (net.resident) retireTiles(tiles, size, net.resident, dispose)
+    restoreFurniture(net)
+    perf.changed()
+    lastX = Infinity
+  })
+  setSurfaceBuilder(p=>{
+    const missing=nextBlocks(p.x,p.z,size,tiles,0,0,252,true)
+    for(const m of missing) if(m.urgent && streets.resident((m.i+.5)*size,(m.j+.5)*size))
+      create({ i: m.i, j: m.j, remote: false }, true)
+  }, updateLiving.prepare, () => {
+    renderer.domElement.removeEventListener('webglcontextrestored', restoreTiles)
+    create?.cancel()
+    // Leave meshes attached for letCityGo's shared-resource walk. Remove
+    // registrations before car walls and the street network go away.
+    for (const slot of tiles.values()) unregister(slot)
+    tiles.clear()
+    updateLiving.retire?.()
+    farHouses.dispose()
+    updateGround.dispose()
+  })
+  function unregister(slot) {
+    plain.delete(slot.i * 2000 + slot.j)
+    forgetFurniture(slot.i * 2000 + slot.j)
     carWall.take(slot.i * 2000 + slot.j)
     lightsChanged()
     perf.changed()
     tileStands(slot.i, slot.j, false)
     clearPosts(slot.i * 2000 + slot.j)
     takeBreakables(slot.i * 2000 + slot.j)
+  }
+  function dispose(slot) {
+    unregister(slot)
     scene.remove(slot.group)
-    for (const obj of slot.group.children) {
+    releaseGraphics(slot.group, slot.ground)
+  }
+  function releaseGraphics(group, ground) {
+    for (const obj of group.children) {
       if (obj.isInstancedMesh) obj.dispose()
       else obj.geometry.dispose()
     }
-    const surface = slot.ground.material.map
-    surface.dispose()
-    slot.ground.material.dispose()
+    ground.material.map.dispose()
+    ground.material.dispose()
   }
   // Trees at the sights belong to no block. They stand from when their place is built.
   let groves = 0
@@ -2049,7 +2089,7 @@ export async function centreWorld(pace) {
     if (!come.length) return
     const blocks = new Map()
     for (const t of come) {
-      if (!t.thing || !inCentre(t[0])) continue
+      if (!t.thing || !inCentre(t[0], t[1])) continue
       const key = Math.floor(t[0] / size) + ' ' + Math.floor(t[1] / size)
       if (blocks.has(key)) blocks.get(key).push(t)
       else blocks.set(key, [t])
@@ -2065,17 +2105,37 @@ export async function centreWorld(pace) {
   }
   // The walls of a block are only kept by the graphics card (stonework.js). When it
   // has lost them, the blocks are built again, those close by before the next picture.
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
+  function restoreTiles() {
     for (const slot of tiles.values()) dispose(slot)
     tiles.clear()
     lastX = Infinity
     firstSquare = true
-  })
-  const base = farGround(),
-    farHouses = farCity(sight)
-  return (p, t) => {
+  }
+  renderer.domElement.addEventListener('webglcontextrestored', restoreTiles)
+  let { underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = landmarks
+  if(!streets.cues?.water) {
+    let making
+    async function build({buildCentre}, advance) {
+      let last=performance.now()
+      const built=await buildCentre(async ()=>{
+        if(performance.now()-last<4)return
+        await new Promise(requestAnimationFrame)
+        last=performance.now()
+      }, centreFixtures(advance))
+      ;({ underground, updatePlanters, updateDining, updatePlaces, lakeSurface, water, lake, lights, details } = built)
+      setCentreBuilder(null)
+    }
+    setCentreBuilder({
+      load: () => steady(centreCode),
+      build: (module, advance) => making ??= build(module, advance).catch(error => { making = null; throw error }),
+    })
+  }
+  const updateGround = farGround(distantFiles),
+    farHouses = farCity(distantFiles)
+  return (p, t, busyStreet = false) => {
     const began = performance.now()
     breeze.value = t
+    northBridge(p, t)
     updateLiving(p, tiles)
     updateMurals(p)
     underground(p, t)
@@ -2088,9 +2148,9 @@ export async function centreWorld(pace) {
     const nearbySquare = distance(p, centre) < 430
     lights(t, p, nearbySquare)
     if (nearbySquare) details(t)
-    const active = inCentre(p.x)
+    const active = inCentre(p.x, p.z)
     halos.visible = active
-    base.visible = active
+    updateGround(p, active)
     // Phones see that far only from the terraces above the city.
     const wideView = active && camera.far > 900
     farHouses.update(p, wideView)
@@ -2121,8 +2181,10 @@ export async function centreWorld(pace) {
     }
     for (const slot of tiles.values()) slot.group.userData.signals?.()
     const view = camera.matrixWorld.elements
-    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], blocksTo, firstSquare).filter(
-      (m) => !streets.awaited || m.urgent || roofsHere(m),
+    const wanted = nextBlocks(p.x, p.z, size, tiles, -view[8], -view[10], blocksTo, firstSquare,
+      (m) => (!streets.awaited || m.urgent || roofsHere(m)) &&
+        (!streets.resident || streets.resident((m.i+.5)*size,(m.j+.5)*size)) &&
+        (m.urgent || updateLiving.ready(m.i*2000+m.j)),
     )
     // The ground nearby cannot wait. Blocks further away take turns with the
     // game, so a slower computer gets a few smooth frames after each of them.
@@ -2132,6 +2194,8 @@ export async function centreWorld(pace) {
     // Nor do they come on top of other work in the same frame.
     const start = performance.now(),
       full = start - began > 5
+    const pausedBlock = busyStreet && !prime && !full &&
+      create.defer(missing[0], ({ i, j }) => distantPavement(i, j, size, p))
     let done = false
     const build = ({ i, j }, whole) => {
       if (!streets.roofed && !roofsHere({ i, j })) plain.add(i * 2000 + j)
@@ -2140,7 +2204,7 @@ export async function centreWorld(pace) {
     }
     for (const m of missing) {
       const whole = m.urgent || prime
-      if (whole || !full) build(m, whole)
+      if (whole || (!full && !pausedBlock)) build(m, whole)
     }
     // Built before all roofs were here, for somebody who was faster than the file.
     // One after another, so that no part of the city goes away meanwhile.
@@ -2167,7 +2231,7 @@ export async function centreWorld(pace) {
     walkLights(p)
     leaves(p, t, smoothGraphics)
     grass(winter.value ? null : p, smoothGraphics, t)
-    birds(p, t, smoothGraphics)
+    birds(p, t, smoothGraphics, opening.open ? prepareBirds : undefined)
     updateLights(p, tiles, halos)
     updateFurniture(p, tiles, smoothGraphics)
     touched.clear()
@@ -2178,8 +2242,9 @@ export async function centreWorld(pace) {
     const seen = treeRange()
     const nearby = []
     for (const [key, slot] of tiles) {
-      const r = Math.hypot((slot.i + 0.5) * size - p.x, (slot.j + 0.5) * size - p.z)
-      if (r > blocksTo + 74) {
+      const dx = (slot.i + 0.5) * size - p.x, dz = (slot.j + 0.5) * size - p.z
+      const r = Math.hypot(dx, dz)
+      if (r > blocksTo + blockMargin(phone, dx, dz, view, p.x - lastX, p.z - lastZ)) {
         dispose(slot)
         tiles.delete(key)
         continue

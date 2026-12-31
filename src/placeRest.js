@@ -1,6 +1,6 @@
 import { BufferGeometry, Texture } from 'three'
 
-// A phone builds a place when somebody first comes near it, and then has it for good. After
+// The game builds a place when somebody first comes near it and keeps its model. After
 // ten minutes in the city that was a hundred places behind the player, each of them twice:
 // here, and on the graphics card. So a place that has been out of sight for a while gives the
 // card its part back. Everything that made it stays here. When somebody returns, the card

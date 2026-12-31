@@ -1,3 +1,4 @@
+import { buildingParts } from './cityRecords.js'
 import { winterSquare } from './winterSquare.js'
 import { buildSquarePatio } from './squarePatio.js'
 import { galleryCrown, galleryId } from './galleryCrown.js'
@@ -47,7 +48,7 @@ function clockFace() {
   })
   return flat(0xffffff, { map: dial })
 }
-function clockTower(b, tickers) {
+function clockTower(b, tickers, decorations) {
   // The gateway is centred on the service drive underneath Government House.
   const x = 85.3,
     z = -71.65,
@@ -56,6 +57,7 @@ function clockTower(b, tickers) {
   for (let j = 0; j < 4; j++) {
     const f = b.frame(x, z, a + (j * PI) / 2).shift(0, 6.9)
     const w = 13.8
+    if (j === 0) decorations.tower(f)
     if (j % 2 === 0) {
       f.arch(0, 6, 3.75, 0, 12, w, 6.91, 'pass')
       f.panel(0, 12, 22.9, 0, w)
@@ -265,7 +267,7 @@ function steps(f, flight) {
 function gallery(b) {
   museumFront(b)
   museumBanners(b.frame(7.5, -142, -0.044))
-  const block = streets.blocks.find((q) => q.id === galleryId)
+  const block = buildingParts(streets, galleryId)[0]
   if (block) galleryCrown(b, block)
 }
 let seal
@@ -357,8 +359,7 @@ function frontage(id, x, z) {
 }
 function shell(b, id) {
   const h = facades.get(id)
-  for (const block of streets.blocks) {
-    if (block.id !== id) continue
+  for (const block of buildingParts(streets, id)) {
     const pts = block.pts.map(plazaPoint)
     const outline = pts.map((v) => new T.Vector2(...v))
     const reverse = T.ShapeUtils.area(outline) > 0
@@ -457,7 +458,7 @@ export function squareBuildings() {
   streets.registerSite?.(frame(0, 0, 0), [{ ...slit, w: 0.2, d: gap.half, angle, top: 12 }])
   // The hotel forecourt canopy occupies its own imported outline.
   const patio = buildSquarePatio(hotel)
-  clockTower(government, tickers)
+  clockTower(government, tickers, decorations)
   const animate = flyingFlag(government)
   // Return along Nalbandyan. Leave the square-facing side of the gateway clear.
   governmentWing(government, mat.bulb)

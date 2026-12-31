@@ -90,12 +90,25 @@ test('Doors of private houses stand on the ground, windows above it and under th
       if (isLeaf(q)) continue // a glazed door reaches down to the step
       const y = q.pts.map((p) => p[1])
       assert.ok(Math.max(...y) < top + 0.05 + ridge, `${b.id} window above the roof`)
-      assert.ok(Math.min(...y) > ground - 0.1, `${b.id} window in the ground`)
+      // The custom hall on Baghramyan follows the sloping street at
+      // each bay. A single elevation taken at the uphill corner is wrong.
+      if (b.yardUse) {
+        for (const [x,h,z] of q.pts) assert.ok(h>elevation(x,z)-.1, `${b.id} below the street`)
+      } else assert.ok(Math.min(...y) > ground - 0.1, `${b.id} window in the ground`)
     }
     const leaf = panels.some(isLeaf)
     if (leaf) seen++
   }
   assert.ok(seen > 100, String(seen))
+})
+
+test('The two mapped storeys at Tsaturyan 34/2 have room below the eaves', () => {
+  const [b, s] = low.find(([b]) => b.id === 641816640)
+  assert.equal(b.profile.floors, 2)
+  const { panels, top } = draw(b, s, [b.profile.front])
+  const glass = panels.filter((q) => isGlass(q.kind))
+  assert.ok(glass.length)
+  for (const panel of glass) assert.ok(panel.pts.every(([, y]) => y <= top + 0.05))
 })
 
 test('Outside stairs are solid, stand clear of the roads and leave room to walk past', () => {
@@ -176,4 +189,15 @@ test('Surfaces of different colour do not lie in one plane, where they would fli
     }
   assert.ok(walls > 800)
   assert.ok(bad.length < walls * 0.01, bad.join(' '))
+})
+
+test('The eight lower windows of Baghramyan 11 clear the sloping street', () => {
+  const [b,s] = houses.find(([b])=>b.id===82683527)
+  assert.ok(b.yardUse)
+  const {panels,ground} = draw(b,s,[2])
+  // One bay is shuttered. Its sill follows the same grade as the glass.
+  const glass = panels.filter(q=>(isGlass(q.kind) || q.kind===39 || q.kind===43) && q.pts[0][1]<ground+3)
+  assert.equal(glass.length,8)
+  for (const q of glass) for (const [x,y,z] of q.pts)
+    assert.ok(y-elevation(x,z)>.8)
 })

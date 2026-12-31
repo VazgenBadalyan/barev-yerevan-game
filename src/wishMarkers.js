@@ -29,6 +29,7 @@ export function wishMarkers(camera, shelf, stories, city, book, open) {
     dir = new Vector3(),
     quiet = quietMessages()
   let version = '',
+    region = null,
     items = [],
     close = null
   // In front of the camera and on the screen.
@@ -106,7 +107,11 @@ export function wishMarkers(camera, shelf, stories, city, book, open) {
       if (version !== now) {
         version = now
         rebuild()
+      } else if (region !== camera.region) {
+        // The exact ground of a district arrives with its streets.
+        for (const { card, pos } of items) pos.y = camera.floor(pos.x, pos.z, card.spot.y) + 2.75
       }
+      region = camera.region
       const visible = []
       for (const q of items) {
         const d = q.pos.distanceTo(camera.position)

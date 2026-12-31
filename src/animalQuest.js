@@ -25,6 +25,7 @@ export function animalQuest(game) {
   const helped = new Set(), mark = new T.Vector3()
   let at = null // { q, name, tap, stage, me, walk: follower, left: how often left behind }
 
+  const needsRide = q => !game.here() || hypot(q.x - p.x, q.z - p.z) > walkable
   const paused = () => !!nav.destination && !nav.destination.paws
   const find = () => {
     for (const [plan, me] of animals.awake) if (plan.name?.en === at.name) return me
@@ -250,6 +251,18 @@ export function animalQuest(game) {
     get place() {
       return at?.name ?? ''
     },
+    // Only plan the transfer here. The owner starts the quest after the
+    // destination streets and their collision data are ready.
+    travelTarget(action) {
+      if (action === 'leave') return
+      if (quest.pending) {
+        if (at.stage !== 'find' && at.me && needsRide(at.me)) return at.me
+        return
+      }
+      if (quest.missing) return
+      const [[x, z]] = nextDog(dogs, p, helped).come
+      if (needsRide({x, z})) return {x, z}
+    },
     start(action) {
       if (action === 'leave') {
         const { name } = at ?? {}
@@ -259,7 +272,7 @@ export function animalQuest(game) {
       if (quest.pending) {
         // Again on the way.
         const { stage, me } = at
-        if (stage !== 'find' && me && (!game.here() || hypot(me.x - p.x, me.z - p.z) > walkable)) {
+        if (stage !== 'find' && me && needsRide(me)) {
           // He has gone to the other end of the town: back to where it waits.
           const q = world.findOpen(me.x + 2.4, me.z, 5, 0.4) ?? me
           game.travel({ x: q.x, z: q.z, visit: true, pitch: -0.12, yaw: atan2(me.x - q.x, q.z - me.z) })
@@ -279,7 +292,7 @@ export function animalQuest(game) {
       game.leaveStory()
       if (paused()) nav.select(null, '')
       const [[x, z], [u, v]] = q.come
-      if (!game.here() || hypot(x - p.x, z - p.z) > walkable) game.travel({ x, z, visit: true, pitch: -0.05, yaw: atan2(u - x, z - v) })
+      if (needsRide({x, z})) game.travel({ x, z, visit: true, pitch: -0.05, yaw: atan2(u - x, z - v) })
       enter('find')
       return 'Find ' + at.name
     },

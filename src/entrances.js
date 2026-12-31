@@ -1,24 +1,19 @@
-import survey from './entranceSurvey.json' with { type: 'json' }
-
-// Key by the mapped ID and first point. A single ID can have several rings.
-// Distances in the extract follow the original edge, before reversing it to
-// face the pavement. Keep both world coordinates and facade-local offsets.
-export function attachSurvey(profile, id, c, pts) {
-  const record = survey[[id, c[0], c[1]]]
-  if (!profile || !record || pts.length * 2 !== c.length) return
-  const [entries, wall, roof] = record
-  if (wall != null) profile.wallColor = wall
-  if (roof != null) profile.roofColor = roof
-  if (!entries.length) return
+// Positions are stored as centimetres along a surveyed edge. Project them
+// into world coordinates using the same edge as the visible façade.
+export function placeEntries(profile, pts, entries) {
   const s = profile.sign
-  profile.entrances = entries.map(([edge, cm, type]) => {
+  profile.entrances = entries.map(([edge, cm, type, design]) => {
     const a = pts[edge],
       b = pts[(edge + 1) % pts.length],
       w = Math.hypot(b.x - a.x, b.z - a.z)
     const u = cm / 100,
       dx = (b.x - a.x) / w,
       dz = (b.z - a.z) / w
-    return { edge, type, offset: s * (u - w / 2), x: a.x + dx * u, z: a.z + dz * u, nx: -dz * s, nz: dx * s }
+    const door = { edge, type, offset: s * (u - w / 2), x: a.x + dx * u, z: a.z + dz * u, nx: -dz * s, nz: dx * s }
+    if (design === 'front') door.front = true
+    // The shop painter already draws the glass door, step and lettering.
+    if (design === 'shop') door.shop = true
+    return door
   })
   // These are exterior details. Keep the existing walking targets aligned
   // with the collision openings of enterable buildings.
@@ -26,7 +21,32 @@ export function attachSurvey(profile, id, c, pts) {
 
 export function wallEntries(profile, edge, occupied) {
   if (!profile.entrances) return []
-  return profile.entrances.filter((q) => q.edge === edge && !occupied(q.offset, 0.73))
+  return profile.entrances.filter((q) => q.edge === edge && !q.shop && !occupied(q.offset, 0.73))
+}
+
+// The adjacent threshold and the end of the wall limit each leaf.
+function openingRoom(entries, i, width) {
+  const x = entries[i].offset
+  const before = entries[i - 1],
+    after = entries[i + 1]
+  return Math.min(
+    width / 2 - Math.abs(x),
+    before ? Math.abs(x - before.offset) / 2 : Infinity,
+    after ? Math.abs(x - after.offset) / 2 : Infinity,
+  )
+}
+
+// The widest panel of a garage includes its frame. Leave space on either
+// side for the meter box and keep the pipe away from the moving leaves.
+export function meterPosition(entries, edge, width, preferred) {
+  if (!entries?.some(q => q.edge === edge && q.type === 6)) return preferred
+  const row = entries.filter(q => q.edge === edge)
+  const clear = u => row.every((q, i) => {
+    const half = Math.min(openingRoom(row, i, width) - 0.01, q.type === 6 ? 1.6 : 1.04)
+    return Math.abs(q.offset - u) > half + 0.18
+  })
+  if (clear(preferred)) return preferred
+  return clear(-preferred) ? -preferred : null
 }
 
 // Each entry uses the existing wall and trim batches. Glazing, transom,
@@ -35,15 +55,18 @@ export function drawEntries(entries, f, add, grade, top) {
   for (let i = 0; i < entries.length; i++) {
     const { offset: x, type } = entries[i],
       y = grade(x)
-    const before = entries[i - 1],
-      after = entries[i + 1]
-    const room = Math.min(
-      f.width / 2 - Math.abs(x),
-      before ? Math.abs(x - before.offset) / 2 : Infinity,
-      after ? Math.abs(x - after.offset) / 2 : Infinity,
-    )
+    const room = openingRoom(entries, i, f.width)
     const height = Math.min(2.48, top - y - 0.27)
     if (room < 0.74 || height < 1.87) continue
+    if (type === 6) {
+      // Double garage leaves, fitted to the measured space either side.
+      const width = Math.min(room * 2 - 0.14, 3.08)
+      f.panel(x, y - 0.18, y + height + 0.13, 0.04, width + 0.12, 0x484542, 21)
+      f.panel(x, y - 0.12, y + height, 0.06, width, 0x59615c, 21)
+      f.panel(x, y, y + height, 0.08, 0.057, 0x241f1d, 21)
+      add(x + 0.15, y + 1.06, 0.11, 0.16, 0.04, 0.065, 0x282526)
+      continue
+    }
     const shop = type === 3,
       service = type === 4 || type === 5
     const w = Math.min(room * 2 - 0.28, shop || type === 1 ? 1.82 : service ? 1.03 : 1.31)

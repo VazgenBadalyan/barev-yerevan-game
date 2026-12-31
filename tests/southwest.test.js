@@ -13,7 +13,8 @@ import { terraceRoofs } from '../src/terraceRoofs.js'
 import { sheetRoof } from '../src/noragyugh.js'
 import { roofKind } from '../src/tinRoof.js'
 import { southwestWall } from '../src/southwestWalls.js'
-import { hasSouthwest, southwestSigns, southwestStops } from '../src/southwestPlan.js'
+import { southwestSigns, southwestStops } from '../src/southwestPlan.js'
+import { hasSouthwest } from '../tools/surveys/southwestPlan.js'
 
 const net = makeNetwork(data)
 const plots = net.blocks.filter((b) => b.profile?.southwest)

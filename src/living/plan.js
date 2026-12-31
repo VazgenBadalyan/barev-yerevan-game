@@ -32,14 +32,15 @@ const tileOf = (x, z) => Math.floor(x / size) * 2000 + Math.floor(z / size)
 // about a second of the time in which the city opens.
 const numbered = new WeakMap()
 function housesOf(net, id) {
-  let all = numbered.get(net)
+  // The network object survives a jump, but the old blocks must not.
+  let all = numbered.get(net.blocks)
   if (all?.size !== net.blocks.length) {
     all = { size: net.blocks.length, by: new Map() }
     for (const b of net.blocks) {
       const list = all.by.get(String(b.id))
       list ? list.push(b) : all.by.set(String(b.id), [b])
     }
-    numbered.set(net, all)
+    numbered.set(net.blocks, all)
   }
   return all.by.get(id) ?? []
 }

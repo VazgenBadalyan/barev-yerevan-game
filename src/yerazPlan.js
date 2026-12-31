@@ -1,3 +1,4 @@
+import levels from './yerazLevels.json' with { type: 'json' }
 import blocks from './yerazBlocks.json' with { type: 'json' }
 import { yard, homeBlock, entrance, inCourt, sideStreet } from './sites.js'
 import { elevation } from './elevation.js'
@@ -13,7 +14,9 @@ export const level = (x, z) => {
   return elevation(p.x, p.z)
 }
 export const clearance = 4.2
-export const eaves = 30.01
+export const storey = 3.12
+export const roofHeight = floors => +(4.25 + (floors - 1) * storey + 0.8).toFixed(2)
+export const eaves = roofHeight(9)
 // The lobby of Aram's stair is a real room in the north wing of No. 6.
 export const lobby = { x: 208, front: 26.42, back: 20.12, half: 4.7 }
 const homes = [
@@ -44,12 +47,41 @@ function notch(ring) {
     r = lobby.x + lobby.half
   return [...ring.slice(0, i + 1), [l, wall(l)], [l, lobby.back], [r, lobby.back], [r, wall(r)], ...ring.slice(i + 1)]
 }
+// Cuts are fractions along the existing outer and garden edges. The part
+// rings reference their vertices first, then the cut points. Keep the ground
+// plan intact so a roof step never moves a shop front or a passage opening.
+function steppedRoof(id, plan) {
+  const data = levels[id]
+  if (!data) return
+  const outer = plan.outer, garden = plan.garden ?? []
+  const vertices = outer.concat(garden)
+  const extra = new Map()
+  for (const [i, t] of data.cuts) {
+    const ring = i < outer.length ? outer : garden
+    const j = i < outer.length ? i : i - outer.length
+    const a = ring[j], b = ring[(j + 1) % ring.length]
+    const p = a.map((x, k) => x + (b[k] - x) * t)
+    vertices.push(p)
+    if (!extra.has(a)) extra.set(a, [])
+    extra.get(a).push({ t, p })
+  }
+  const expand = ring => ring.flatMap(a => {
+    const cuts = extra.get(a)
+    return cuts ? [a, ...cuts.sort((l, r) => l.t - r.t).map(v => v.p)] : [a]
+  })
+  const sections = data.sections.map(([id, floors, indices]) => ({
+    id, floors, h: roofHeight(floors), ring: indices.map(i => vertices[i]),
+  }))
+  return { outer: expand(outer), garden: expand(garden), sections }
+}
 export const houses = homes.map(([id, number, stage]) => {
   const plan = blocks[id],
     around = [...plan.outer, ...(plan.garden ?? [])].map(([x, z]) => level(x, z))
   // One floor level per house, on its high side. Lower down the slope the
   // stone base grows into another row of shop windows.
   const base = Math.max(...around)
+  const roof = steppedRoof(id, plan)
+  const cornice = roof ? Math.min(...roof.sections.map(s => s.h)) : eaves
   const portals = plan.portals.map((g, i) => {
     const line = [0, 0.25, 0.5, 0.75, 1].map((t) => level(g.a[0] + (g.b[0] - g.a[0]) * t, g.a[1] + (g.b[1] - g.a[1]) * t))
     return { ...g, low: Math.min(...line), ceiling: Math.max(...line) + clearance, roof: plan.ceilings[i] }
@@ -66,7 +98,9 @@ export const houses = homes.map(([id, number, stage]) => {
     portals,
     base,
     low: Math.min(...around),
-    top: base + eaves,
+    roof,
+    cornice,
+    top: base + cornice,
     x: (Math.min(...xs) + Math.max(...xs)) / 2,
     z: (Math.min(...zs) + Math.max(...zs)) / 2,
   }
@@ -106,6 +140,11 @@ export const signs = [
 const l = lobby.x - lobby.half,
   r = lobby.x + lobby.half
 export const overhead = [
+  // Match the 4 cm top tolerance of solid() so there is no gap where
+  // a taller section meets the common floors below it.
+  ...houses.flatMap(q => (q.roof?.sections ?? [])
+    .filter(s => s.h > q.cornice)
+    .map(s => ({ ring: s.ring, top: q.base + s.h, ceiling: q.top - 0.04 }))),
   ...houses.flatMap((q) => q.portals.map((g) => ({ ring: g.roof, top: q.top, ceiling: g.ceiling }))),
   { ring: [[l, lobby.back], [r, lobby.back], [r, lobby.front], [l, lobby.front]], top: deck + eaves, ceiling: deck + 3.9 },
 ]

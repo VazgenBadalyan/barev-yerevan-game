@@ -115,16 +115,57 @@ test('Windows stand one above the other on every floor', () => {
   assert.ok(columns > 500, String(columns))
 })
 
+// The address book uses a mapped gate in preference to the generated door.
+// A gate can be on another side of the building, as at 26 Arshakuniats.
+function entrance(b) {
+  const { gate, door, front } = b.profile
+  if (!gate) return { k: front, d: door }
+  const k = b.pts.findIndex((a, i) => {
+    const end = b.pts[(i + 1) % b.pts.length],
+      dx = end.x - a.x,
+      dz = end.z - a.z,
+      t = ((gate.x - a.x) * dx + (gate.z - a.z) * dz) / (dx * dx + dz * dz)
+    return t >= 0 && t <= 1 && Math.hypot(gate.x - a.x - dx * t, gate.z - a.z - dz * t) < 0.001
+  })
+  assert.ok(k >= 0, `${b.id} gate off the wall`)
+  return { k, d: gate }
+}
+
+function clearDoor(b, d, flat) {
+  // The leaf of the door reaches the ground and no window lies across it.
+  const y = elevation(d.x, d.z)
+  const mine = flat.filter(({ pts }) => Math.hypot((pts[0][0] + pts[1][0]) / 2 - d.x, (pts[0][2] + pts[1][2]) / 2 - d.z) < 0.3)
+  const leaf = mine.some((q) => Math.abs(q.y0 - y) < 0.15 && q.y1 - y > 1.9 && q.x1 - q.x0 < 2)
+  assert.ok(!mine.some((q) => isWindow(q.kind) && q.y0 < y + 1.5), `${b.id} window in the door`)
+  return leaf
+}
+
+test('The entrance around the corner at 26 Arshakuniats has a clear door', () => {
+  const [b, s] = blocks.find(([b]) => b.id === 173300303)
+  const { k, d } = entrance(b)
+  assert.equal(k, b.profile.southwest.front)
+  assert.notEqual(k, b.profile.front)
+  const { flat } = onWall(b, k, draw(b, s, [k]))
+  assert.ok(clearDoor(b, d, flat))
+})
+
 test('Nothing on a block of flats stands in the way of people', () => {
   let doors = 0,
     balconies = 0
   for (const [b, s] of every(blocks, 17)) {
-    const k = b.profile.front,
+    const { k, d } = entrance(b),
       picture = draw(b, s, [k])
     const { flat, boxes, w } = onWall(b, k, picture)
     for (const { x0, x1, z1, y0, y1, pts } of flat) {
       // In an inner corner the next wall of the house comes forward, that is no balcony.
       if (x1 < 0 || x0 > w - 0.1 || z1 < 0.4) continue
+      // steps() also draws the short return wall around an inside corner.
+      // Require its actual two endpoints, including the 3 cm end overlap
+      // and 5.2 cm plinth offset. A projecting balcony still gets checked.
+      const a = b.pts[(k + 1) % b.pts.length], end = b.pts[(k + 2) % b.pts.length]
+      const at = (p, q) => Math.hypot(p[0] - q.x, p[2] - q.z) < 0.062
+      if (Math.hypot(end.x - a.x, end.z - a.z) < 1.78 &&
+          pts.some(p => at(p, a)) && pts.some(p => at(p, end)) && pts.every(p => at(p, a) || at(p, end))) continue
       balconies++
       const ground = Math.max(...pts.map((p) => elevation(p[0], p[2])))
       assert.ok(y0 > ground + 2.1 || y1 < ground + 0.35, `${b.id} ${sovietPlan(b, s).name} surface ${z1} m out at ${y0 - ground}`)
@@ -134,12 +175,7 @@ test('Nothing on a block of flats stands in the way of people', () => {
       const ground = elevation(q[0], q[2])
       assert.ok(y - high / 2 > ground + 2 || y + high / 2 < ground + 0.45, `${b.id} box ${at[1]} m out at ${y - ground}`)
     }
-    // The leaf of the door reaches the ground and no window lies across it.
-    const d = b.profile.door,
-      y = elevation(d.x, d.z)
-    const mine = flat.filter(({ pts }) => Math.hypot((pts[0][0] + pts[1][0]) / 2 - d.x, (pts[0][2] + pts[1][2]) / 2 - d.z) < 0.3)
-    if (mine.some((q) => Math.abs(q.y0 - y) < 0.15 && q.y1 - y > 1.9 && q.x1 - q.x0 < 2)) doors++
-    assert.ok(!mine.some((q) => isWindow(q.kind) && q.y0 < y + 1.5), `${b.id} window in the door`)
+    if (clearDoor(b, d, flat)) doors++
   }
   assert.ok(balconies > 1000, String(balconies))
   assert.ok(doors > every(blocks, 17).length * 0.85, String(doors))

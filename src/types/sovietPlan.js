@@ -1,4 +1,4 @@
-import { surfaceOf } from '../houseFacts/index.js'
+import { surfaceOf } from '../factWalls.js'
 
 // Which house a Soviet block is: its series, colours and the order of its bays.
 // Only numbers here, so that the tests and the far city can ask as well.

@@ -119,3 +119,20 @@ test('museum walks clear buildings, fixed cars and basins and stop in drinking r
     }
   }
 })
+
+test('preparing or cancelling a trail jump cannot charge a star or clear a drink',()=>{
+  const {book,trail,jumps}=setup()
+  assert.equal(trail.travelTarget(),springs)
+  assert.equal(trail.pending,false)
+  trail.choose('start',beside(springs),springs)
+  trail.drink(springs,beside(springs))
+  assert.equal(trail.travelTarget('jump'),second)
+  assert.equal(trail.travelTarget('restart'),springs)
+  assert.equal(trail.stars,3)
+  assert.equal(book.drank.size,1)
+  assert.ok(trail.canJump())
+  assert.deepEqual(jumps,[])
+  trail.choose('jump',beside(second))
+  assert.equal(trail.stars,2)
+  assert.deepEqual(jumps,[second.id])
+})

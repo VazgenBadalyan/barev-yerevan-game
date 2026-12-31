@@ -1,4 +1,4 @@
-import data from './carWalls.json' with { type: 'json' }
+import { allWalls } from '#city-obstacles'
 
 // Things a car or the player on foot can hit: parapets, flower beds, columns, steps. Buildings and fences are
 // in streets.js, and stop people and cars alike. What is drawn there and what is solid there
@@ -71,6 +71,8 @@ export function carWalls({ boxes, posts }) {
   // Walls that stand for a thing a car can knock over go when it falls, see breaking.js.
   // The thing q takes those along that lie within half a width and half a depth around it.
   contact.claim = (q, w, d) => {
+    q.carClaimWidth = w
+    q.carClaimDepth = d
     const c = Math.cos(q.angle ?? 0), s = Math.sin(q.angle ?? 0), near = new Set()
     for (const i of [-2, 0, 2]) for (const j of [-2, 0, 2]) for (const o of cells.get(cell(q.x + i, q.z + j)) ?? []) near.add(o)
     for (const o of near) {
@@ -125,8 +127,15 @@ export function carWalls({ boxes, posts }) {
     }
     return [...gone]
   }
+  contact.restoreInto = next => {
+    for (const [key, items] of blocks) if (key !== 'list') next.bring(key, items)
+  }
   // The list itself is one block too: tools/car-walls.js lifts it out and looks at the rest.
   contact.bring('list', listed)
   return contact
 }
-export const carWall = carWalls(data)
+export let carWall = allWalls && carWalls(allWalls)
+export function useCarWalls(next) {
+  if (next && carWall !== next) carWall?.restoreInto(next)
+  carWall = next
+}

@@ -28,7 +28,11 @@ import {
 
 const net = makeNetwork(JSON.parse(readFileSync(new URL('../public/map/kentron.json', import.meta.url))))
 test('Paronyan, Dzorapi, Leo and both hotel wings have wall plans which fit the mapped buildings', () => {
-  const pieces = net.blocks.filter((b) => /^(Hakob Paronyan|Dzorapi|Leo) Street$/i.test(b.profile.en))
+  // There is a second Hakob Paronyan Street west of the Hrazdan.
+  // Keep the full 108-building test within the original neighbourhood.
+  const streets = net.blocks.filter((b) => /^(Hakob Paronyan|Dzorapi|Leo) Street$/i.test(b.profile.en))
+  const pieces = streets.filter((b) => b.pts[0].x > -10000)
+  assert.ok(streets.some((b) => b.id === 1041972915 && b.pts[0].x < -14000 && b.profile.en === 'Hakob Paronyan Street'))
   assert.equal(pieces.length, 108)
   assert.equal(pieces.filter((b) => civicIds.has(b.id)).length, 2)
   for (const b of pieces) assert.ok(civicIds.has(b.id) || paronyanHomes.has(b.id))

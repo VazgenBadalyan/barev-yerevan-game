@@ -1,13 +1,6 @@
-// Yard uses are matched to one polygon each. Take the entrance and wall
-// exposure from the parcel plan. An address alone cannot identify a wall.
-import uses from './yardUses.json' with { type: 'json' }
 import { elevation } from './elevation.js'
 import { frame } from './sites.js'
 
-const known = new Set(Object.keys(uses).map((k) => +k.split(',')[0]))
-export function yardUse(id, c) {
-  return known.has(id) ? uses[[id, c[0], c[1]]] : undefined
-}
 const len = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const avg = (pts, k) => pts.reduce((s, a) => s + a[k], 0) / pts.length
 const directions = [-1, 1]

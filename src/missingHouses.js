@@ -60,6 +60,14 @@ const first = 3.9,
   storey = 3.2
 export const fenceHeight = 2.2
 export const workSites = []
+
+// Regional files hold individual sites. Wait for a yard to come into range
+// and leave all other sites queued, including the next one in sight.
+export function nextSite(waiting, x, z, reach) {
+  const n = waiting.findIndex(site => site.yards.some(yard =>
+    yard.pts.some(p => Math.hypot(p.x - x, p.z - z) < reach)))
+  return n < 0 ? undefined : waiting.splice(n, 1)[0]
+}
 export function missingSites(blocks) {
   const known = new Set(blocks.map((b) => b.id))
   workSites.length = 0

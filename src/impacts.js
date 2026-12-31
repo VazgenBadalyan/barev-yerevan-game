@@ -1,3 +1,4 @@
+import { distanceUpTo } from './distance.js'
 import { sprayDuck } from './albaPlan.js'
 import { khorovats, atGrill, brazier, sprayCoals } from './khorovats.js'
 import { sprayNote } from './isahakyanPlan.js'
@@ -31,13 +32,13 @@ import { overlapOf } from './trafficFlow.js'
 import { dent } from './dents.js'
 
 const lawn = (x, z) =>
-  Math.abs(x) < 6.5 && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
+  Math.abs(x) < 6.5 && !inCentre(x, z) && parks.some(([center, length]) => Math.abs(z - center) < length / 2)
 const forward = (a) => V(Math.sin(a), 0, -Math.cos(a))
 const carDir = (v) => forward(PI - v.group.rotation.y)
 function surface(x, z, wheel, y) {
   tyreSurface(x, z, wheel, y)
   // Not on a bridge, on steps or in a court above or below the street.
-  const stone = inCentre(x) && stoneUnder(x, z)
+  const stone = inCentre(x, z) && stoneUnder(x, z)
   if (stone && Math.abs(wheel.floor - elevation(x, z)) < 0.2) wheel.floor += stone
   if (lawn(x, z)) wheel.floor = 0.082
 }
@@ -69,7 +70,7 @@ export function chaseSurface(cars, blocked, rail) {
 }
 
 export function onMap(x, z, r = 0) {
-  if (inCentre(x)) return streets.contains(x, z)
+  if (inCentre(x, z)) return streets.contains(x, z)
   if (x > 109 - r)
     return (
       (x <= 296 - r && z > 93 + r && z < 111 - r) ||
@@ -159,9 +160,9 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   Object.assign(broken, {
     most: phone ? 12 : 24,
     ground,
-    wall: (x, z, r, y) => (inCentre(x) ? streets.contact(x, z, r, y, true) : null),
+    wall: (x, z, r, y) => (inCentre(x, z) ? streets.contact(x, z, r, y, true) : null),
     lane(x, z) {
-      if (!inCentre(x)) return false
+      if (!inCentre(x, z)) return false
       const { d, edge } = streets.nearest(x, z)
       return d < edge.street.w / 2 + 0.3
     },
@@ -236,7 +237,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       z = pos.z + dodge.z * way
     dodge.left -= dt
     if (dodge.left <= 0 || actor.hit) actor.dodge = null
-    if (actor.hit || !inCentre(x) || streets.contact(x, z, 0.3, pos.y)) return
+    if (actor.hit || !inCentre(x, z) || streets.contact(x, z, 0.3, pos.y)) return
     pos.set(x, ground(x, z, pos.y), z)
     actor.body.group.position.copy(pos)
   }
@@ -303,7 +304,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     const y = ground(x, z, p.y)
     if (
       onMap(x, z, 0.18) &&
-      (!inCentre(x) || !streets.contact(x, z, 0.2, y, true)) &&
+      (!inCentre(x, z) || !streets.contact(x, z, 0.2, y, true)) &&
       Math.abs(y - ground(p.x, p.z, p.y)) < 0.55 &&
       !obstacles.some((o) => !o.down && near(x, z, o, 0.19) && overlapsHeight(o, y))
     )
@@ -336,14 +337,14 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       const X = x + dir.x * s,
         Z = z + dir.z * s
       // It takes along what stands in its way, like the player's car.
-      const lost = inCentre(X) && breaks(X, Z, 0.9, p.y, s, dir, own, car.mass)
+      const lost = inCentre(X, Z) && breaks(X, Z, 0.9, p.y, s, dir, own, car.mass)
       if (lost) {
         own.x += lost.x
         own.z += lost.z
         own.w = clampTo(own.w + lost.w, 3)
       }
       const into = (wall) => wall && wall.x * h.v.x + wall.z * h.v.z < 0 && Math.hypot(wall.x, wall.z) > 1e-6 && V(wall.x, 0, wall.z).normalize()
-      const wall = inCentre(X) && (into(streets.contact(X, Z, 0.9, p.y, true)) || into(carWall(X, Z, 0.9, p.y)) || into(postAt(X, Z, 0.9, p.y, true)))
+      const wall = inCentre(X, Z) && (into(streets.contact(X, Z, 0.9, p.y, true)) || into(carWall(X, Z, 0.9, p.y)) || into(postAt(X, Z, 0.9, p.y, true)))
       if (wall) {
         own.rx = dir.x * s - wall.x * 0.9
         own.rz = dir.z * s - wall.z * 0.9
@@ -428,7 +429,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       const shut = heavy(v) || next || circles(v).some((s) => {
         const X = x + dir.x * s,
           Z = z + dir.z * s
-        if (!inCentre(X)) return !onMap(X, Z, 0.9) || obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, v.pos.y))
+        if (!inCentre(X, Z)) return !onMap(X, Z, 0.9) || obstacles.some((o) => !o.down && near(X, Z, o, 0.86) && overlapsHeight(o, v.pos.y))
         return into(streets.contact(X, Z, 0.88, v.pos.y, true)) || into(carWall(X, Z, 0.88, v.pos.y)) || into(postAt(X, Z, 0.88, v.pos.y, true))
       })
       const own = v === mine ? going : paceOf(v),
@@ -453,7 +454,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
 
   // Resolve the nearest contact along the ray, including scenery between the player and an actor.
   function trace(origin, dir, range, own, ignoreBody) {
-    let best = inCentre(origin.x) ? streets.rayDistance(origin, dir, range) : range,
+    let best = inCentre(origin.x, origin.z) ? streets.rayDistance(origin, dir, range) : range,
       victim = null,
       vehicle = null,
       obstacle = null
@@ -715,18 +716,37 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
       return { x, z, up, vx: velocity.x, vz: velocity.z, sx: cos * left, sz: -sin * left }
     }
   }
+  // People move between drive calls. A hit changes velocity but leaves
+  // their position in place until the next crowd update. Preserve actor
+  // order and refresh even mid-step if a slide leaves the covered square.
+  const candidates = []
+  const reach = 1.25, margin = 4
+  let centreX, centreZ
+  function peopleAt(x, z) {
+    if (Math.abs(x - centreX) <= margin && Math.abs(z - centreZ) <= margin) return candidates
+    centreX = x
+    centreZ = z
+    candidates.length = 0
+    for (const actor of people) {
+      if (actor.inactive) continue
+      const p = actor.body.pos
+      if (Math.abs(p.x - x) <= margin + reach && Math.abs(p.z - z) <= margin + reach) candidates.push(actor)
+    }
+    return candidates
+  }
+
   // Whoever stands in front of a car at this place falls. s: which end of the car it is.
   function knockDown(car, s, X, Y, Z, motion, force, velocity) {
+    if (force < 0.38) return
     const at = V(X, Y + 0.59, Z)
-    for (const actor of people) {
+    for (const actor of peopleAt(X, Z)) {
       if (actor.inactive) continue
       const q = actor.body.pos
       if (
-        force < 0.38 ||
         actor.hit?.time < 0.88 ||
         q.y - Y > 1.56 ||
         Y - q.y > 1.48 ||
-        dist(at, q) > 1.25
+        distanceUpTo(at, q, reach) > reach
       )
         continue
       impacts++
@@ -822,6 +842,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
     const p = car.pos,
       b = car.body
     mine = car
+    centreX = Infinity
     const steps = stepCount(dt),
       h = dt / steps
     let landing = 0,
@@ -847,7 +868,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           oz = p.z + before.z * s
         // First what gives way, then what stops the car. The other way round it would hit an
         // invisible wall where the lamp is already falling.
-        if (inCentre(X)) breakThrough(car, X, Y, Z, s, dir, velocity)
+        if (inCentre(X, Z)) breakThrough(car, X, Y, Z, s, dir, velocity)
         let normal = null,
           post = false
         if (!onMap(X, Z, radius)) {
@@ -858,7 +879,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
           ).normalize()
           if (!normal.lengthSq()) normal = motion.clone().negate()
         }
-        if (inCentre(X)) {
+        if (inCentre(X, Z)) {
           const into = (wall) => wall && wall.x * (X - ox) + wall.z * (Z - oz) < 0 && V(wall.x, 0, wall.z).normalize()
           // Trees and lamp posts are as hard as walls.
           normal =
@@ -1003,7 +1024,7 @@ export function interactions(people, garage, fleet, onNote, onCoals, onDuck, onS
   function tyres(car, velocity, drift, dt) {
     const speed = velocity.length(), slide = drift ? 1 : car.body.slide || 0
     const p = car.pos
-    if ((!inCentre(p.x) && p.z < 1.8) || onSteps(p.x, p.z) || car.body.load < 0.05 || Math.abs(speed) < 3)
+    if ((!inCentre(p.x, p.z) && p.z < 1.8) || onSteps(p.x, p.z) || car.body.load < 0.05 || Math.abs(speed) < 3)
       return
     dustTime -= dt
     const dir = carDir(car)

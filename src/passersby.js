@@ -20,7 +20,7 @@ const clamp = (v, lo, hi) => max(lo, min(hi, v))
 // Pieces of street and of paths around a place, each with its part of the people.
 // Most of them go to the streets that one can see from here.
 function surroundings(net) {
-  let origin = null,
+  let network, origin = null,
     out = null
   const ray = { x: 0, y: 0.02, z: 0 }
   const open = (p, x, z) => {
@@ -31,7 +31,8 @@ function surroundings(net) {
     return net.rayDistance({ x: p.x, y: p.y + 1.7, z: p.z }, ray, l) > l - 9
   }
   return (p) => {
-    if (origin && distance(origin, p) < 18) return out
+    if (network === net.edges && origin && distance(origin, p) < 18) return out
+    network = net.edges
     origin = { x: p.x, z: p.z }
     const list = [],
       stops = [],
@@ -384,6 +385,7 @@ export function passersby(locals, net = streets) {
     return 1
   }
   const doors = new Map()
+  let blocks
   function atDoor(x, z) {
     const i = floor(x / 144),
       j = floor(z / 144),
@@ -393,13 +395,17 @@ export function passersby(locals, net = streets) {
   }
 
   return (p, dt = 1 / 60) => {
-    if (!inCentre(p.x)) {
+    if (!inCentre(p.x, p.z)) {
       last = null
       return
     }
     if (!last || distance(last, p) > 60) fresh = 45
     else if (fresh > 0) fresh--
     last = { x: p.x, z: p.z }
+    if (blocks !== net.blocks) {
+      blocks = net.blocks
+      doors.clear()
+    }
     const sites = around(p)
     let busy = 0,
       work = 3,

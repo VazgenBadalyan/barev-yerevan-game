@@ -3,15 +3,28 @@ import { strict as assert } from 'node:assert'
 import { readFileSync, statSync } from 'node:fs'
 import map from '../public/map/kentron.json' with { type: 'json' }
 import data from '../src/missingHouses.json' with { type: 'json' }
-import { fenceHeight, workSites } from '../src/missingHouses.js'
+import { fenceHeight, workSites, nextSite } from '../src/missingHouses.js'
 import facts from '../src/houseFacts/missing.js'
 import { makeNetwork, insidePolygon } from '../src/streets.js'
 import { addressIndex, key } from '../src/address.js'
 import { elevation } from '../src/elevation.js'
-import { drawTower, tower, towards } from '../src/missingHousesTower.js'
+import { carWall } from '../src/carWalls.js'
+import { drawTower, tower, towards, feet, footLevels } from '../src/missingHousesTower.js'
 
 const net = makeNetwork(map)
 const sites = [...workSites]
+
+test('A phone can draw one visible building site at a time after a street change', () => {
+  const [a, b] = sites
+  const { x, z } = b.yards[0].pts[0]
+  const waiting = [a, b]
+  assert.equal(nextSite(waiting, x, z, 0), undefined)
+  assert.equal(nextSite(waiting, x, z, 0.1), b)
+  assert.deepEqual(waiting, [a])
+  assert.equal(nextSite(waiting, x, z, Infinity), a)
+  assert.equal(nextSite(waiting, x, z, Infinity), undefined)
+})
+
 const byId = new Map()
 for (const b of net.blocks) byId.set(b.id, [...(byId.get(b.id) ?? []), b])
 // Points every 40 cm along a closed line, with the wall they belong to.
@@ -200,8 +213,17 @@ test('The television tower stands on the hill of Nork, 312 m high and seen from 
   assert.ok(Math.abs(top - tower.ground - 312) < 1, String(top - tower.ground))
   assert.ok(Math.min(...at.map((p) => p[1])) < tower.ground, 'its feet reach the slope')
   for (const [x, , z] of at) assert.ok(Math.hypot(x - tower.x, z - tower.z) < 42)
-  // Outside the part of the city where one can walk, so nobody can run through it.
-  for (let a = 0; a < 6.3; a += 0.2) assert.ok(!net.contains(tower.x + 45 * Math.cos(a), tower.z + 45 * Math.sin(a)))
+  // Nork-Marash is playable. All three girder bases must be supported
+  // by the local ground and stop the player, leaving the middle open.
+  assert.ok(Math.abs(tower.ground-elevation(tower.x,tower.z))<0.01)
+  for (const [i,[x,z]] of feet.entries()) {
+    assert.ok(net.contains(x,z))
+    const y=elevation(x,z)
+    assert.ok(Math.abs(y-footLevels[i])<0.01)
+    assert.ok(carWall(x,z,0.45,y))
+    assert.ok(carWall(x,z,0.93,y))
+  }
+  assert.equal(carWall(tower.x,tower.z,0.93,tower.ground),null)
   for (const [x, z] of [[-8112, 2955], [-8775, 2268], [-5872, 2040], [-4300, 4300]]) {
     let m
     towards({ set: (...a) => (m = a) }, x, 50, z)

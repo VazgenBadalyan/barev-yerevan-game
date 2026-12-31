@@ -1,3 +1,4 @@
+import { plotId } from '../src/plotVisit.js'
 import facts from '../src/houseFacts/missing.js'
 import { checkStreetWalls } from './checkStreetWalls.js'
 import test from 'node:test'
@@ -13,7 +14,7 @@ import extra from '../src/southInfill.json' with { type: 'json' }
 import elevations from '../src/southElevations.json' with { type: 'json' }
 
 // Houses whose floors nobody had written down when the table was made.
-const guessed = new Set(Object.values(facts))
+const guessed = b => Object.hasOwn(facts, b.id) || Object.hasOwn(facts, plotId(b, -6000, 3000))
 const net = makeNetwork(data)
 const plots = net.blocks.filter((b) => b.profile?.southeast)
 test('Southeast plans bind to exact rings and preserve mapped levels, heights and entrances', () => {
@@ -32,7 +33,7 @@ test('Southeast plans bind to exact rings and preserve mapped levels, heights an
   )
   assert.equal(csv.filter((r) => r.includes('map_action=pano')).length, 53)
   assert.equal(csv.filter((r) => r.includes('!1e3')).length, 32)
-  assert.equal(plots.filter((b) => b.profile.floors && !guessed.has(b.fact)).length, 102)
+  assert.equal(plots.filter((b) => b.profile.floors && !guessed(b)).length, 102)
   assert.equal(
     plots.reduce((n, b) => n + (b.profile.entrances?.length || 0), 0),
     8,
@@ -48,7 +49,7 @@ test('Southeast plans bind to exact rings and preserve mapped levels, heights an
     assert.equal(record[9], q.sides[q.front])
     assert.ok(q.sides[q.front].match(/[^-]/))
     assert.ok(q.sides.every((s) => /^[wplcbtgsvma-]*$/.test(s)))
-    if (!guessed.has(fact)) {
+    if (!guessed({id,pts})) {
       assert.ok(q.floors > 0 && h / q.floors >= 2.5, key)
       if (p.floors) assert.equal(q.floors, p.floors)
       if (p.measured || p.floors) assert.equal(h, source.get(key), key)

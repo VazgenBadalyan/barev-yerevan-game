@@ -48,7 +48,7 @@ for (const count of [52, 116, 128, 136, 140]) {
 }
 export const summit = y
 export function ground(x, z, y) {
-  if (inCentre(x)) {
+  if (inCentre(x, z)) {
     const stairs =
       summerFloor(x, z, y) ??
       bridgeFloor(x, z, y) ??
@@ -98,6 +98,10 @@ export function ground(x, z, y) {
     x = step.x
     z = step.z
   }
+  return storyGround(x, z)
+}
+
+export function storyGround(x, z) {
   if (z >= 0) return 0
   for (const L of levels) {
     if (-z < L.end) {
@@ -117,7 +121,7 @@ export function tyreSurface(x, z, wheel, y) {
   // How far the edges of steps stand out above the place where the tyre stands.
   wheel.edges = 0
   wheel.floor = ground(x, z, y) + 0.008
-  const mapped = inCentre(x)
+  const mapped = inCentre(x, z)
   if (mapped) {
     const path = summitWalk(x, z, y, wheel)
     if (path != null) {

@@ -105,6 +105,9 @@ export function reflectingSurface(time, centre, rim, lake = false, otherPools = 
   water.rotation.x = -PI / 2
   water.position.set(centre.x, level, centre.z)
   water.name = lake ? 'Swan Lake' : 'Dancing fountains · reflecting pool'
+  // Construction yields before the first distance check. A default-visible
+  // pond would render the whole reflected scene during those frames.
+  water.visible = false
   scene.add(water)
   const refresh = phoneMirror()
   if (phone) water.camera.layers.set(reflectedScenery)

@@ -2,7 +2,7 @@ import { Group, Vector3, Vector4 } from 'three'
 
 // Build the player's ground and any touching seams first. A jump across
 // town used to build every tile in a 202 m radius in one frame.
-export function nextBlocks(x, z, side, loaded, aheadX, aheadZ, range, prime = false) {
+export function nextBlocks(x, z, side, loaded, aheadX, aheadZ, range, prime = false, eligible) {
   const col = Math.floor(x / side),
     row = Math.floor(z / side)
   const queue = []
@@ -18,7 +18,8 @@ export function nextBlocks(x, z, side, loaded, aheadX, aheadZ, range, prime = fa
       const urgent = gapX * gapX + gapZ * gapZ <= 14 * 14
       const ahead = dx * aheadX + dz * aheadZ
       const weight = prime ? r2 : r2 - 0.46 * Math.sqrt(r2) * ahead
-      queue.push({ i, j, urgent, weight })
+      const tile = { i, j, urgent, weight }
+      if (!eligible || eligible(tile)) queue.push(tile)
     }
   }
   queue.sort((a, b) => b.urgent - a.urgent || a.weight - b.weight)
@@ -29,6 +30,18 @@ export function nextBlocks(x, z, side, loaded, aheadX, aheadZ, range, prime = fa
   while (end < queue.length && queue[end].urgent) end++
   if (queue.length > end) queue.length = end
   return queue
+}
+
+// Keep the full build radius in every direction. A phone can give back
+// the extra scenery sooner if the camera is leaving it and the whole
+// square is behind the camera. The back axis is column 3 of matrixWorld.
+// A 144 m square reaches less than 102 m from its centre. Leave another
+// 11 m before trimming it, and 20 m of travel for a quick reversal.
+export function blockMargin(phone, dx, dz, view, travelX, travelZ) {
+  if (!phone || !Number.isFinite(travelX) || !Number.isFinite(travelZ)) return 74
+  const behind = dx * view[8] + dz * view[10] > 113
+  const leaving = dx * travelX + dz * travelZ < 0
+  return behind && leaving ? 20 : 74
 }
 
 // When the next far block may be built: after about twice the time the last one

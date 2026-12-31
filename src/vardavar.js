@@ -43,7 +43,7 @@ const intro = `
   <div id="v-card" hidden><small id="v-kicker"></small><strong id="v-result"></strong><p id="v-report"></p>
     <button id="v-next"></button><button id="v-leave">Leave festival</button>
   </div>`
-export function createVardavar({ record, player, enter, exit, award, canvas, held }) {
+export function createVardavar({ request, record, player, enter, exit, award, canvas, held }) {
   const hud = byId('hud'),
     panel = document.createElement('section')
   panel.id = 'vardavar'
@@ -100,6 +100,9 @@ export function createVardavar({ record, player, enter, exit, award, canvas, hel
     exit()
   }
   function start(index = 0, onFoot) {
+    const site = rounds[index], spot = site.start
+    const destination = onFoot && index === 0 ? { ...spot, x: onFoot.x, z: onFoot.z } : spot
+    if (request(destination, site.name, () => start(index, onFoot && destination))) return
     if (!index) tally('mission started', { mission: 'vardavar' })
     clear()
     replies.clear()
@@ -117,8 +120,7 @@ export function createVardavar({ record, player, enter, exit, award, canvas, hel
     el('danger').textContent = ''
     el('message').textContent = ''
     el('combo').textContent = ''
-    const spot = game.site.start
-    enter(onFoot && index === 0 ? { ...spot, x: onFoot.x, z: onFoot.z } : spot)
+    enter(destination)
     view ??= waterScene(player)
     view.reset(game)
   }

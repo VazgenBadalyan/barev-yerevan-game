@@ -60,7 +60,7 @@ export const stops = [
   },
 ]
 
-export function homecoming({ travel, action, chime, open }) {
+export function homecoming({ request, travel, action, chime, open }) {
   const hud = document.getElementById('hud')
   const launch = document.createElement('button')
   launch.id = 'backHome'
@@ -116,10 +116,14 @@ export function homecoming({ travel, action, chime, open }) {
     k.textContent = key
     button.prepend(k)
   }
-  function visit(i) {
+  function visit(i, walking = false, fresh = false) {
+    // The old postcard and stop survive a cancelled download. Suppress
+    // warp's trip exit only during the synchronous arrival itself.
+    if (request(stops[i].spot, stops[i].name, () => visit(i, walking, fresh))) return
+    if (fresh) frames = []
     index = -1
     view = timer = 0
-    walk = false
+    walk = walking
     status = ''
     travel({ ...stops[i].spot, visit: true })
     index = i
@@ -129,8 +133,7 @@ export function homecoming({ travel, action, chime, open }) {
     render(i < frames.length ? 'done' : 'ready')
   }
   function start() {
-    frames = []
-    visit(0)
+    visit(0, false, true)
   }
   function advance() {
     if (index < 0) return
@@ -143,8 +146,7 @@ export function homecoming({ travel, action, chime, open }) {
       return
     }
     if (index === 3) {
-      visit(3)
-      walk = true
+      visit(3, true)
     } else if (index === 4) view = 2.5
     else if (index !== 0 || !show.active) action('Key' + stops[index].key)
   }

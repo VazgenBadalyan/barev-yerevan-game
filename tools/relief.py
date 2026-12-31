@@ -56,7 +56,7 @@ h+=(rise-h)*ease((98-np.abs(x-49))/58)*ease((-z-583)/57)*ease((z+1018)/91)
 # the upper carriageways of Davtashen Bridge. The profile is estimated.
 from shapely.geometry import LineString
 from shapely.ops import linemerge
-roads=json.loads((root/'public/map/kentron.json').read_text())
+roads=json.loads((root/'tools/map-source/kentron.json').read_text())
 walk=linemerge([LineString([(u/10,v/10) for u,v in zip(c[::2],c[1::2])])
                 for i,_,_,c in roads['roads']
                 if roads['names'][i][0]=='Hrazdan Riverbank Road' and c[1]<=-11100])

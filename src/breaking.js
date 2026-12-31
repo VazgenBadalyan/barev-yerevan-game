@@ -80,6 +80,17 @@ export function take(key) {
   }
 }
 export const all = () => [...tiles.values()].flat()
+
+// A drawn bench can survive its old collision grid. Attach the replacement
+// walls to the same object, including its fallen state. No old grid survives.
+export function reclaim(net, cars) {
+  for (const list of tiles.values()) for (const { q } of list) {
+    if (q.claimWidth === undefined && q.carClaimWidth === undefined) continue
+    if (!net.resident(q.x, q.z)) continue
+    if (q.claimWidth !== undefined) net.claim(q, q.claimWidth, q.claimDepth)
+    if (q.carClaimWidth !== undefined) cars.claim(q, q.carClaimWidth, q.carClaimDepth)
+  }
+}
 // The tree that stands or stood there.
 export const treeAt = (x, z) => cells.get(cell(x, z))?.find(({ q, rule }) => rule.what === 'tree' && hypot(q.x - x, q.z - z) < 0.6)?.q
 

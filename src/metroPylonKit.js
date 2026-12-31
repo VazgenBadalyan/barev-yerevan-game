@@ -140,8 +140,19 @@ export function bays(parent, group, places, { tints, slips, name = 'bays', mirro
 // The bays of a hall in two grades: fine ones around you, rough ones further away and for
 // the mirror in the floor. What lies behind your back or beside your view is not drawn.
 // fine and rough: groups from a heap; without a rough one there is one grade and nothing
-// for the floor. near: how far the fine ones reach. middle, round: a ball around a bay.
-export function rows(parent, fine, rough, places, { tints, slips, name = 'bays', near = 13, middle = 7, round = 5.4 } = {}) {
+// for the floor. near: how far the fine ones reach. middle, round: a circle around a bay, seen
+// from above. It is measured, because a bay that is larger than its circle goes missing while a
+// corner of it can still be seen.
+export function around(...groups) {
+  const all = new T.Box3()
+  for (const g of groups) for (const o of g?.children ?? []) {
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+    all.union(o.geometry.boundingBox)
+  }
+  const { min: a, max: b } = all, middle = (a.x + b.x) / 2
+  return { middle, round: hypot(b.x - middle, max(-a.z, b.z)) + 0.05 }
+}
+export function rows(parent, fine, rough, places, { tints, slips, name = 'bays', near = 13, middle = around(fine, rough).middle, round = around(fine, rough).round } = {}) {
   const n = places.length, turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1), v = new T.Vector3(), at = new T.Matrix4()
   const places16 = new Float32Array(16 * n), slides = slips && new Float32Array(places.flatMap((_, i) => slips(i))), centres = []
   places.forEach(({ x = 0, z = 0, turn: ry = 0 }, i) => {

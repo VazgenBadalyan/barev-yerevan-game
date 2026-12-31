@@ -1,36 +1,30 @@
-import { inCentre } from './sites.js'
-import { levelYeraz } from './yerazGround.js'
+import { ridge, nork, kond, northern, base, sample, extendedElevation } from '#city-terrain'
 import { davtashenDeck, deckGrade } from './davtashenPlan.js'
 import { onKievyan, deckY, belowDeck } from './kievyanPlan.js'
 import { complexGrade } from './westHill.js'
-import nork from './norkGrade.json' with { type: 'json' }
-import ridge from './noragyughGrade.json' with { type: 'json' }
 import { courtBounds, cathedralGrade } from './cathedralPlan.js'
 import { inGorge, gorgeHeight, onVictory } from './gorgePlan.js'
 import { nearReach, cutReach, onReachBridge, deckRise } from './hrazdanReach.js'
-import { terraceRelief } from './paronyanPlan.js'
 import { riseAt } from './saryanRise.js'
 import { yardGround } from './metroGateYard.js'
-import baseKond from './kondHeight.json' with { type: 'json' }
-const kond = terraceRelief(baseKond)
 const west = -6000 + kond.x0,
   north = 3000 + kond.z0
-const eastEdge = west + kond.cell * (kond.rows[0].length - 1),
-  southEdge = north + kond.cell * (kond.rows.length - 1)
+const eastEdge = west + kond.cell * ((kond.width ?? kond.rows[0].length) - 1),
+  southEdge = north + kond.cell * ((kond.height ?? kond.rows.length) - 1)
 export function touchesKond(x, z, margin = 0) {
   return x + margin >= west && x - margin < eastEdge && z + margin >= north && z - margin < southEdge
 }
 const x0 = ridge.x0 - 6000,
   z0 = ridge.z0 + 3000
-const x1 = x0 + ridge.cell * (ridge.rows[0].length - 1),
-  z1 = z0 + ridge.cell * (ridge.rows.length - 1)
+const x1 = x0 + ridge.cell * ((ridge.width ?? ridge.rows[0].length) - 1),
+  z1 = z0 + ridge.cell * ((ridge.height ?? ridge.rows.length) - 1)
 export function touchesNoragyugh(x, z, margin = 0) {
   return x + margin >= x0 && x - margin < x1 && z + margin >= z0 && z - margin < z1
 }
 const nx = nork.x0 - 6000,
   nz = nork.z0 + 3000
-const right = nx + nork.cell * (nork.rows[0].length - 1),
-  bottom = nz + nork.cell * (nork.rows.length - 1)
+const right = nx + nork.cell * ((nork.width ?? nork.rows[0].length) - 1),
+  bottom = nz + nork.cell * ((nork.height ?? nork.rows.length) - 1)
 export function touchesNork(x, z, pad = 0) {
   return x + pad >= nx && x - pad < right && z + pad >= nz && z - pad < bottom
 }
@@ -39,65 +33,26 @@ function gridFloor(x, z, wheel, grid, west, north) {
     b = (z - north) / grid.cell
   const i = Math.floor(a),
     j = Math.floor(b)
-  const row = grid.rows[j],
-    next = grid.rows[j + 1],
+  const nw = sample(grid,j,i), ne = sample(grid,j,i+1),
+    sw = sample(grid,j+1,i), se = sample(grid,j+1,i+1),
     u = a - i,
     v = b - j
-  const top = row[i] * (1 - u) + row[i + 1] * u,
-    bottom = next[i] * (1 - u) + next[i + 1] * u
+  const top = nw * (1 - u) + ne * u,
+    bottom = sw * (1 - u) + se * u
   if (wheel) {
     wheel.grade = ((top - bottom) / grid.cell) * 0.01
-    wheel.gradeX = (((row[i] - row[i + 1]) * (1 - v) + (next[i] - next[i + 1]) * v) / grid.cell) * 0.01
+    wheel.gradeX = (((nw - ne) * (1 - v) + (sw - se) * v) / grid.cell) * 0.01
   }
   return (top * (1 - v) + bottom * v) * 0.01
 }
 
 import { gradeCourt } from './matenadaranPlan.js'
 import { gardenLevel } from './gardenPlan.js'
-import surveyedGrid from './relief.json' with { type: 'json' }
-import northern from './arabkirRelief.json' with { type: 'json' }
 const northX = northern.x0 - 6000, northZ = northern.z0 + 3000
-const northMax = northX + northern.cell * (northern.rows[0].length - 1)
-const joinZ = northZ + northern.cell * (northern.rows.length - 1)
+const northMax = northX + northern.cell * ((northern.width ?? northern.rows[0].length) - 1)
+const joinZ = northZ + northern.cell * ((northern.height ?? northern.rows.length) - 1)
+
 const runOut = 700
-
-// The coarse hillside tilted the entire walk in front of the arch and
-// buried the lower windows opposite it. Ease the lane into its own bench
-// west of the Cascade, without disturbing the stair levels. Same samples
-// for the street mesh, collision, vehicle suspension and wall footings.
-// Interpolated art direction, decimetres, starting at local (-36,-876).
-const grid = surveyedGrid.slice()
-const upperLane = [
-  [641, 699, 729, 758],
-  [685, 743, 755, 778],
-  [722, 768, 771, 792],
-  [752, 784, 786, 804],
-  [776, 795, 799, 814],
-  [790, 807, 811, 822],
-  [801, 817, 822, 830],
-  [809, 827, 832, 838],
-  [814, 831, 838, 846],
-]
-for (const [i, heights] of upperLane.entries()) {
-  const z = (3000 - 876 + 1560) / 12 - i
-  grid[z] = grid[z].slice()
-  grid[z].splice((-6000 - 36 + 9840) / 12, heights.length, ...heights)
-}
-
-// The excavation beyond the museum is below the ridge. Remove the
-// interpolated hump in its centre, keeping the west service lane intact.
-for (let z = -876; z >= -996; z -= 12) {
-  const j = (4560 + z) / 12
-  grid[j] = grid[j].slice()
-  for (let x = 12; x <= 108; x += 12) {
-    const i = (3840 + x) / 12,
-      edge = Math.min(1, (x - 6) / 22, (114 - x) / 22)
-    const floor = 753 + Math.max(0, -z - 927) * 1.36
-    grid[j][i] = Math.round(grid[j][i] * (1 - edge) + Math.min(grid[j][i], floor) * edge)
-  }
-}
-
-levelYeraz(grid)
 
 // Smoothed Skadi elevation samples on a 12 m grid. Return the downhill
 // components, in metres per metre, for the four independent suspension probes.
@@ -109,7 +64,9 @@ function land(x, z, wheel) {
   if (touchesNoragyugh(x, z)) return gridFloor(x, z, wheel, ridge, x0, z0)
   const u = Math.max(0, Math.min(639.99999, (x + 9840) / 12)),
     v = Math.max(0, Math.min(379.99999, (z + 1560) / 12))
-  if (!inCentre(x) || z >= 2820) {
+  // The pilot height field ends here. The signed survey supplies the
+  // eastern streets and blends into the original flat story terrain.
+  if (x >= -1250 || z >= 2820) {
     if (wheel) wheel.grade = wheel.gradeX = 0
     return complexGrade(x, z, 0, wheel)
   }
@@ -117,10 +74,10 @@ function land(x, z, wheel) {
     j = Math.floor(v),
     a = u - i,
     b = v - j
-  const p = grid[j][i],
-    q = grid[j][i + 1],
-    r = grid[j + 1][i],
-    s = grid[j + 1][i + 1]
+  const p = sample(base,j,i),
+    q = sample(base,j,i+1),
+    r = sample(base,j+1,i),
+    s = sample(base,j+1,i+1)
   // A clamped first row previously left the northern river corridor flat.
   // Blend the height and its derivatives so tyre probes feel the same slope.
   if (z < joinZ && x > northX && x < northMax && z >= northZ) {
@@ -143,7 +100,7 @@ function land(x, z, wheel) {
     if (d > 0) {
       const row = Math.min(639.99999, (cx + 9840) / 12),
         k = Math.floor(row),
-        first = grid[0][k] + (grid[0][k + 1] - grid[0][k]) * (row - k)
+        first = sample(base, 0, k) + (sample(base, 0, k + 1) - sample(base, 0, k)) * (row - k)
       const height = (p + (q - p) * a) / 10 + d * d * (3 - 2 * d) * (elevation(cx, cz) - first / 10)
       if (wheel) {
         wheel.gradeX = elevation(x - 0.5, z) - elevation(x + 0.5, z)
@@ -167,6 +124,10 @@ function land(x, z, wheel) {
 }
 // The piece of the Hrazdan that the map leaves out is cut into all of that.
 export function elevation(x, z, wheel) {
+  if (extendedElevation) return extendedElevation(x, z, wheel, pilotElevation)
+  return pilotElevation(x, z, wheel)
+}
+function pilotElevation(x, z, wheel) {
   const map = land(x, z, wheel) + riseAt(x, z, wheel),
     y = yardGround(x, z, map)
   if (wheel && y !== map) {
