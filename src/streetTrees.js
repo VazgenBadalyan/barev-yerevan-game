@@ -27,12 +27,13 @@ function nursery() {
     first[name] = shapes.length
     for (let v = 0; v < s.variants; v++) shapes.push({ name, variant: v, height: s.h })
   }
-  const album = photographer(renderer, shapes.length, phone)
+  const plain = foliageMaterial(map, false),
+    album = photographer(renderer, shapes.length, phone, plain)
   kit = {
     first,
     shapes,
     album,
-    plain: foliageMaterial(map, false),
+    plain,
     leaves: foliageMaterial(map, !phone),
     shade: foliageShadow(map),
     far: cardMaterial(album.texture, album.lines, !phone),
@@ -42,6 +43,8 @@ function nursery() {
   kit.card.computeBoundingSphere()
   return kit
 }
+// What the trees nearby and those further away are drawn with.
+export const foliage = () => nursery()
 // Grown when the first one of its kind is planted.
 function shape(i) {
   const s = nursery().shapes[i]

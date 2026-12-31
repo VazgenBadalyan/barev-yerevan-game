@@ -55,6 +55,7 @@ import { pickCab, pickCar, zoneAt } from './carMix.js'
 import { roundLook } from './cyberWatch.js'
 import { avenuePoint, avenueAngle } from './northPlan.js'
 import { cityPoint, angle as squareAngle } from './republicPlan.js'
+import { screenCrowd } from './screenSpot.js'
 import { lilit, fountainWelcome } from './fountainWelcome.js'
 import { pail } from './waterKit.js'
 import { komitasWalks } from './komitasPlan.js'
@@ -284,7 +285,12 @@ export function population() {
       welcome = fountainWelcome(crowd.at(-1))
       const group = welcome.host.body.group
       welcome.bucket = mesh(pail(0xff681e), std(0xffffff, { vertexColors: true }), 0, 0, 0, false, group)
-    } else add(i % 7, a.x, a.z, b.x, b.z, i % 5 === 0 ? 0 : rnd(0.72, 1.41), i * 0.97)
+    } else {
+      const speed = i % 5 === 0 ? 0 : rnd(0.72, 1.41),
+        q = screenCrowd[i]
+      if (q) add(i % 7, q.from.x, q.from.z, q.to.x, q.to.z, q.still ? 0 : speed, q.heading)
+      else add(i % 7, a.x, a.z, b.x, b.z, speed, i * 0.97)
+    }
   }
   for (let i = 0; i < 6; i++) {
     const side = i % 2 ? 7 : -6.6,

@@ -23,6 +23,10 @@ import { pondView, hideVapour } from './pondTerrace.js'
 import { homecoming } from './homecoming.js'
 import { openKeepsake } from './keepsake.js'
 import { leaveWish, wishCard } from './wishCard.js'
+import { screenPrompt, screenVisit } from './screenVisit.js'
+import { firstView, screenPlace, screenView } from './screenSpot.js'
+import { city } from './cityWishes.js'
+import { liked } from './hearts.js'
 import { softly } from './softly.js'
 import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook, mountainMissions } from './missionBook.js'
@@ -270,7 +274,7 @@ import {
   warmNow,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
-import { keepSpot, keptSpot } from './sameSpot.js'
+import { keepSpot, keptSpot, waitingSpot } from './sameSpot.js'
 import { whyClosed } from './whyClosed.js'
 import {
   trimVehicleRigs,
@@ -1157,7 +1161,16 @@ export function game(world, home) {
     const corner = document.createElement('div')
     corner.className = 'aragatsCorner'
     corner.append(b)
-    panel.querySelector('#atlas').before(corner)
+    // On a phone the card stands above the list of places, so that the map stays free.
+    // It moves over when the phone is turned.
+    const roomy = matchMedia('(min-width: 700px) and (min-height: 521px)'), lists = panel.querySelector('.mapLists'), map = panel.querySelector('#atlas')
+    const settle = () => {
+      if (!map.isConnected) return roomy.removeEventListener('change', settle)
+      if (roomy.matches) map.before(corner)
+      else lists.prepend(corner)
+    }
+    roomy.addEventListener('change', settle)
+    settle()
     // Typing its name and Enter works as well, or picking it from the list. Leaving
     // the field for another button is not a call.
     const street = panel.querySelector('#street')
@@ -1534,6 +1547,22 @@ export function game(world, home) {
     const q = inCentre(p.x, p.z) && dist(p, point(east + 6, south - 24)) > 60 ? p : pins[0]
     centreTravel(streets.nearest(q.x, q.z, true))
   }
+  // On foot to a spot in the road: the pavement next to it, on the side with more room.
+  function kerbside({ x, z }) {
+    const road = streets.nearest(x, z)
+    if (!road) return
+    const { nx, nz, street } = road.edge, level = ground(road.x, road.z)
+    // Further out where lanes run side by side.
+    for (const out of [1.7, 1.1, 2.6, 3.6, 5, 7, 10, 14, 19])
+      for (const side of [1, -1]) {
+        const far = side * (street.w / 2 + out), q = { x: road.x - nz * far, z: road.z + nx * far }
+        // Beside a bridge is the bottom of the gorge.
+        if (Math.abs(ground(q.x, q.z) - level) > 1.5) continue
+        if (!onMap(q.x, q.z, 0.36) || blocked(q.x, q.z, 0.36, ground(q.x, q.z))) continue
+        const other = streets.nearest(q.x, q.z)
+        if (other.d >= other.edge.street.w / 2 + 0.4) return q
+      }
+  }
   function centreTravel(location, arrived) {
     const dest=location??{x:east+2,z:south-24}
     const name=location?.name || location?.edge?.street?.en || (location?'Yerevan':'Opera')
@@ -1543,7 +1572,8 @@ export function game(world, home) {
     arcade.finish()
     home.resetVisit()
     if (location?.visit) {
-      const place = point(location.x, location.z, location.y)
+      const beside = location.kerb && kerbside(location)
+      const place = beside ? point(beside.x, beside.z) : point(location.x, location.z, location.y)
       if (nearMetro(place.x, place.z) && location.y < 0) place.y = location.y
       warp(place, location.yaw)
       pitch = location.pitch
@@ -1566,13 +1596,13 @@ export function game(world, home) {
     const destinations = [
       ['C', 'Cascade'],
       ['G', 'Republic Square'],
-      ['T', 'Northern Ave.'],
-      ['I', 'Underground'],
-      ['H', 'Adonts'],
-      ['U', 'Monument drive'],
-      ['L', 'Lavash'],
       ['', 'Opera'],
+      ['T', 'Northern Ave.'],
       ['A', 'Mount Aragats'],
+      ['L', 'Lavash'],
+      ['H', 'Adonts'],
+      ['I', 'Underground'],
+      ['U', 'Monument drive'],
     ]
     const buttons = destinations
       .map(
@@ -1585,12 +1615,10 @@ export function game(world, home) {
           '</button>',
       )
       .join('')
-    panel
-      .querySelector('canvas, .story-start')
-      .insertAdjacentHTML(
-        'beforebegin',
-        '<nav class="destinations" aria-label="Fast travel"><small>FAST TRAVEL</small>' + buttons + '</nav>',
-      )
+    const bar = '<nav class="destinations" aria-label="Fast travel"><small>FAST TRAVEL</small>' + buttons + '</nav>',
+      map = panel.querySelector('.mapTrips')
+    if (map) map.innerHTML = bar
+    else panel.querySelector('.story-start').insertAdjacentHTML('beforebegin', bar)
     if (canTravelHome() && !trip.active) {
       const button = document.createElement('button')
       button.dataset.homecoming = ''
@@ -1599,7 +1627,8 @@ export function game(world, home) {
         showScene('')
         trip.start()
       }
-      panel.querySelector('.destinations small').after(button)
+      if (map) map.firstChild.append(button)
+      else panel.querySelector('.destinations small').after(button)
       const wish = document.createElement('button')
       wish.textContent = leaveWish
       wish.onclick = () => {
@@ -2311,6 +2340,7 @@ export function game(world, home) {
     if (speaker?.terrace || speaker?.counter) return conversation(null)
     if (!driving && !speaker && taxi.ready(p)) return softly(rideToAragats)
     if (!driving && care.takes(el('prompt').dataset.text)) return care.press()
+    if (!driving && el('prompt').dataset.text === screenPrompt) return bigScreen.open()
     if (!driving && el('prompt').dataset.text === gerdaPrompt) return showScene('building', gerdaCard)
     if (!driving && el('prompt').dataset.text === lakeCar.text) return lakeCar.go()
     if (!driving && !speaker && !air && !arcade.type && valet.ready(p)) {
@@ -2764,6 +2794,7 @@ export function game(world, home) {
     if (roofView) return roofView.action(k)
     if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
+    if (bigScreen.active && k !== 'KeyV') return bigScreen.press(k)
     if (cake.active && k !== 'KeyV') return cake.press(k)
     if (narek.active && k !== 'KeyV') return narek.press(k)
     if (ensemble.active && ['Escape', 'KeyM'].includes(k)) {
@@ -2908,10 +2939,10 @@ export function game(world, home) {
       if (!e.repeat) feast.press(e.code)
       return
     }
-    keys.add(e.code)
+    if (!bigScreen.active) keys.add(e.code)
     if (!e.repeat) action(e.code)
-    // The key that opened the writing bubble is not its first letter.
-    if (document.activeElement?.localName === 'textarea') e.preventDefault()
+    // The key that opened the writing bubble, or the big screen, is not its first letter.
+    if (/^(textarea|input)$/.test(document.activeElement?.localName)) e.preventDefault()
   })
   addEventListener('keyup', (e) => {
     keys.delete(e.code)
@@ -3856,6 +3887,7 @@ export function game(world, home) {
     begun ??= p.clone()
     fresh &&= !driving && dist(p, begun) < 2.5
     el('hud').classList.toggle('fresh', fresh)
+    if (!prompt && !driving && !air && !fresh && bigScreen.ready(p)) prompt = screenPrompt
     if (!prompt && !driving && !air && !fresh) prompt = wishes.prompt
     if (!prompt && !driving && !air && atGerda(p)) prompt = gerdaPrompt
     prompt = lakeCar.tick(p, dt, t, prompt, !driving && !scooter.active && !air && !arcade.type)
@@ -3907,6 +3939,12 @@ export function game(world, home) {
   }
   let breakfastTray
   function cam(dt) {
+    if (bigScreen.active) {
+      bigScreen.view(camera, dt)
+      player.obj.visible = true
+      sunlight(p.x, p.y, p.z)
+      return
+    }
     if (valet.active) {
       valet.view(camera, dt)
       player.obj.visible = true
@@ -4558,6 +4596,35 @@ export function game(world, home) {
     }
     return saved
   }
+  // The big screen on Republic Square. It comes once the city is open.
+  const bigScreen = screenVisit({
+    scene,
+    evening,
+    city,
+    hud: el('hud'),
+    me: () => liked.me,
+    game: () => document.documentElement.lang,
+    first: !waitingSpot() && !new URLSearchParams(location.search).get('start') && !location.hash,
+    linked: new URLSearchParams(location.search).get('start') === 'screen' ? new URLSearchParams(location.search).get('id') : '',
+    may: () => opening.open && (!hello.left || !!new URLSearchParams(location.search).get('id')),
+    chime,
+    toast,
+    halt() {
+      input.reset()
+      keys.clear()
+      stick.x = stick.y = 0
+      velocity.set(0, 0, 0)
+    },
+    // The camera goes back to the player.
+    free: () => camera.clearViewOffset(),
+    where: () => p,
+    cars: () => contacts.cars,
+    face() {
+      yaw = heading = headingTo(p, screenPlace)
+      pitch = 0
+      player.group.rotation.y = PI - yaw
+    },
+  })
   const messagesAt = messageView({
     camera,
     floor: ground,
@@ -4665,6 +4732,10 @@ export function game(world, home) {
     nav.select({ ...drop, ...q, drop }, q.name)
     startParliamentWalk(nav.destination)
     pageTitle(q.name)
+  }
+  else if (arrival === 'screen') {
+    centreTravel(screenView())
+    pageTitle('Republic Square')
   }
   else if (arrival === 'cake') cake.start()
   else if (arrival === 'narek') narek.start()
@@ -4995,6 +5066,9 @@ export function game(world, home) {
     pageTitle('Dinner at Lavash')
   } else {
     visitSquare(!!winter.value)
+    const q = firstView(camera.aspect < 1)
+    warp(point(q.x, q.z), q.yaw)
+    pitch = q.pitch
   }
   const snow = snowfall(scene, phone)
   function nearbyVegetation(high) {
@@ -5022,6 +5096,7 @@ export function game(world, home) {
       speaker ||
       listening ||
       feast ||
+      bigScreen.active ||
       dinner ||
       show.active ||
       trip.active ||
@@ -5359,7 +5434,8 @@ export function game(world, home) {
     nameOver(dt, alone && !driving && !care.busy ? animals.named(p.x, p.z) : null)
     showMetroEntry(hideGuide)
     guide.update(hideGuide || !metroPin.hidden, driving ? null : p)
-    wishes.update(hideGuide || trip.active, p)
+    wishes.update(hideGuide || trip.active || bigScreen.active, p)
+    bigScreen.update(dt, p)
     discover(p, hideGuide || care.busy || !!care.show, t)
     if (!photo) {
       marker(
@@ -5406,7 +5482,7 @@ export function game(world, home) {
     else renderer.render(scene, camera)
     rounding(dt)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
-    else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
+    else trip.offer(!driving && !nav.destination && (dist(p, overlook) < 13 || (!!begun && dist(p, begun) < 13)) && canTravelHome())
     wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || narek.active || !!arcade.type)
     home.capture(renderer.domElement)
     repairs.tick(dt, renderer.domElement, { driving, speed: driving ? hSpeed.length() : velocity.length(), busy: onDuty() })
@@ -5414,6 +5490,7 @@ export function game(world, home) {
   }
   if (import.meta.env.DEV)
     window.test = {
+      bigScreen,
       animals,
       care,
       get quest() {
@@ -5534,6 +5611,8 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
+    // Only when it stands there. Without it the first button is the drive.
+    screen: () => (bigScreen.screen ? () => bigScreen.open() : null),
     // For phoneLog.js.
     going: () => ({ driving: !!driving, x: p.x, z: p.z }),
     spot: savedSpot,

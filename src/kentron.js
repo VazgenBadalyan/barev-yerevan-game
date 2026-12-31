@@ -1028,6 +1028,19 @@ function facadeMaterial() {
   return m
 }
 const reusableBox = new T.BoxGeometry()
+export function roofMaterial(map) {
+  const roof = std(0xffffff, { map, vertexColors: true, side: T.DoubleSide })
+  roof.onBeforeCompile = (s) => {
+    s.uniforms.winter = winter
+    s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `vec3 frost=diffuseColor.rgb*vec3(.71,.79,.91);
+       #include <color_fragment>
+       diffuseColor.rgb=mix(diffuseColor.rgb,frost,winter*.72);`,
+    )
+  }
+  return roof
+}
 function roofCover() {
   const map = paint(512, 512, (c, w, h) => {
     c.fillStyle = '#ededed'
@@ -1056,17 +1069,7 @@ function roofCover() {
     }
   })
   map.wrapT = map.wrapS = T.RepeatWrapping
-  const roof = std(0xffffff, { map, vertexColors: true, side: T.DoubleSide })
-  roof.onBeforeCompile = (s) => {
-    s.uniforms.winter = winter
-    s.fragmentShader = 'uniform float winter;\n' + s.fragmentShader.replace(
-      '#include <color_fragment>',
-      `vec3 frost=diffuseColor.rgb*vec3(.71,.79,.91);
-       #include <color_fragment>
-       diffuseColor.rgb=mix(diffuseColor.rgb,frost,winter*.72);`,
-    )
-  }
-  return roof
+  return roofMaterial(map)
 }
 // Buildings that have a model of their own in another file.
 // House by house, so that no single frame has to wait for a whole block.

@@ -1,0 +1,557 @@
+/* The map and everything that takes you somewhere, see open() in navigation.js.
+   On a phone the map fills the screen and a sheet lies over its lower end. On a wide
+   screen the same pieces stand in a column beside the map. */
+#panel:has(.travelMap) {
+  padding: 0;
+  overflow: hidden;
+}
+#panel article.travelMap {
+  --line: #ffffff24;
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #101923;
+  text-align: left;
+}
+.travelMap #atlas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  touch-action: none;
+}
+.travelMap button {
+  margin: 0;
+  min-height: 0;
+}
+.mapTop {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: calc(12px + env(safe-area-inset-top)) 12px 0;
+  pointer-events: none;
+}
+.mapTop > * {
+  pointer-events: auto;
+}
+.mapFind {
+  display: flex;
+  align-items: center;
+  background: #15212df7;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #0007;
+}
+.mapFind .find {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+/* From 16 pixels on, an iPhone does not enlarge the page when you type. */
+.mapFind input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0 6px 0 17px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: white;
+  font: 600 17px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+}
+.mapFind input::placeholder {
+  color: #c3ced6;
+  font-weight: 500;
+}
+.mapFind:focus-within {
+  border-color: var(--gold);
+}
+.mapFind #back {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  background: none;
+  font-size: 18px;
+}
+.travelMap #roads {
+  top: calc(100% + 8px);
+  left: -1px;
+  right: auto;
+  width: calc(100% + 54px);
+  max-height: min(380px, 44vh);
+  max-height: min(380px, 44dvh);
+  border-radius: 14px;
+}
+.travelMap #roads li {
+  font-size: 15px;
+  padding: 13px 12px;
+}
+.mapTrips .destinations {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 10px -12px 0;
+  padding: 0 12px 8px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.mapTrips .destinations small {
+  display: none;
+}
+.travelMap .mapTrips button {
+  flex: none;
+  white-space: nowrap;
+  padding: 11px 15px;
+  font-size: 13.5px;
+  color: white;
+  background: #15212df2;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.travelMap .mapTrips button:first-of-type,
+.travelMap .mapTrips button[data-homecoming] {
+  background: var(--gold);
+  color: #17202a;
+  border-color: transparent;
+}
+.mapZoom {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  top: calc(138px + env(safe-area-inset-top));
+  display: grid;
+  gap: 8px;
+}
+.travelMap .mapZoom button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+  background: #15212df2;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.travelMap #districtNote {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  right: 68px;
+  top: calc(138px + env(safe-area-inset-top));
+  bottom: auto;
+  max-width: 330px;
+  margin: 0;
+  padding: 10px 13px;
+  font-size: 13px;
+  line-height: 1.4;
+  background: #101923e8;
+  border-left: 3px solid #65d4c6;
+  border-radius: 9px;
+  pointer-events: none;
+}
+.mapSheet {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 62vh;
+  max-height: 62dvh;
+  box-sizing: border-box;
+  padding: 14px 14px calc(8px + env(safe-area-inset-bottom));
+  background: #131e29;
+  border-top: 1px solid var(--line);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -12px 40px #0009;
+}
+.mapTabs {
+  display: flex;
+  flex: none;
+  gap: 7px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.travelMap .mapTabs button {
+  flex: none;
+  padding: 11px 13px;
+  font-size: 13px;
+  border-radius: 11px;
+}
+.travelMap button[aria-pressed='true'] {
+  background: #9ee4d5;
+  color: #10211e;
+}
+.mapLists {
+  display: none;
+  min-height: 0;
+  flex-direction: column;
+}
+[data-view='districts'] .mapLists,
+[data-view='places'] .mapLists,
+[data-view='highlights'] .mapLists {
+  display: flex;
+  max-height: 44vh;
+  max-height: 44dvh;
+}
+.mapKinds {
+  display: none;
+  flex: none;
+  gap: 6px;
+  padding: 10px 0 2px;
+}
+[data-view='places'] .mapKinds {
+  display: flex;
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.travelMap .mapKinds button {
+  flex: none;
+  padding: 8px 11px;
+  font-size: 12.5px;
+  border-radius: 9px;
+}
+.travelMap .stops {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  margin: 6px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff50 transparent;
+}
+.travelMap .stops button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 4px;
+  font-size: 15.5px;
+  font-weight: 600;
+  text-align: left;
+  background: none;
+  border-radius: 0;
+  border-bottom: 1px solid #ffffff17;
+}
+.travelMap .stops button small {
+  color: #9fb0bc;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: right;
+}
+.travelMap .stops button[aria-pressed='true'] {
+  background: none;
+  color: var(--gold);
+}
+.mapLists .aragatsCorner {
+  display: none;
+  height: auto;
+}
+[data-view='places'] .mapLists .aragatsCorner {
+  display: block;
+  order: 1;
+}
+[data-view='places'] .mapKinds { order: 0 }
+[data-view='places'] .stops { order: 2 }
+.mapLists #aragatsPin {
+  position: static;
+  width: 100%;
+  margin-top: 10px;
+}
+.mapChosen {
+  display: none;
+  position: relative;
+}
+[data-view='chosen'] .mapChosen {
+  display: block;
+}
+/* On a phone what is chosen has the sheet to itself, and the way there the map. */
+[data-view='chosen'] .mapTabs,
+[data-view='chosen'] .mapTrips {
+  display: none;
+}
+[data-view='chosen'] .mapZoom,
+.travelMap[data-view='chosen'] #districtNote {
+  top: calc(80px + env(safe-area-inset-top));
+}
+.mapChosen h2 {
+  margin: 2px 46px 0 2px;
+  font: italic 800 29px/1.05 'Barlow Condensed', 'Noto Sans Armenian', sans-serif;
+  overflow-wrap: anywhere;
+}
+.mapChosen #detail {
+  margin: 7px 2px 0;
+  color: #c3ced6;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.travelMap #unpick {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 15px;
+  border-radius: 50%;
+}
+.mapGo {
+  display: flex;
+  gap: 9px;
+  margin-top: 15px;
+}
+.travelMap .mapGo button {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 13px 8px 12px;
+  border-radius: 15px;
+  text-align: center;
+}
+.mapGo b {
+  display: block;
+  font-size: 17.5px;
+  font-weight: 750;
+}
+.travelMap .mapGo small {
+  display: block;
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: inherit;
+  opacity: 0.8;
+}
+.mapGo button:disabled {
+  opacity: 0.45;
+}
+.mapMore {
+  display: flex;
+  gap: 8px;
+  margin-top: 9px;
+}
+.travelMap .mapMore button {
+  flex: 1;
+  padding: 11px 8px;
+  font-size: 13px;
+  background: #ffffff0d;
+  border-radius: 12px;
+}
+.mapMore button[hidden] {
+  display: none;
+}
+.travelMap footer {
+  flex: none;
+  margin: 9px 2px 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #93a3af;
+}
+.travelMap footer a,
+.travelMap footer summary {
+  color: #93a3af;
+}
+.travelMap footer details {
+  display: inline;
+  margin-left: 10px;
+}
+.travelMap footer summary {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.travelMap footer .mapHelp {
+  display: block;
+}
+/* Wide: a window with a column and the map. A phone on its side has it too. */
+@media (min-width: 700px), (min-width: 560px) and (orientation: landscape) {
+  #panel article.travelMap {
+    inset: 0;
+    margin: auto;
+    width: min(1240px, 96vw);
+    height: min(800px, 94vh);
+    height: min(800px, 94dvh);
+    border: 1px solid #ffffff2b;
+    border-radius: 20px;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / clamp(290px, 31%, 372px) minmax(0, 1fr);
+  }
+  .travelMap #atlas {
+    position: relative;
+    grid-area: 1 / 2 / 3 / 3;
+    min-height: 0;
+  }
+  .mapTop,
+  .mapSheet {
+    position: relative;
+    grid-column: 1;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    max-height: none;
+    min-height: 0;
+  }
+  .mapTop {
+    grid-row: 1;
+    padding: 18px 18px 0;
+  }
+  .mapSheet {
+    grid-row: 2;
+    padding: 12px 18px 14px;
+  }
+  .mapFind {
+    box-shadow: none;
+  }
+  /* The trips lie over the map, so that the column keeps to what you look for. */
+  .mapTop {
+    position: static;
+  }
+  .mapTrips,
+  [data-view='chosen'] .mapTrips {
+    display: block;
+    position: absolute;
+    z-index: 3;
+    top: 14px;
+    left: calc(clamp(290px, 31%, 372px) + 14px);
+    right: 14px;
+    pointer-events: none;
+  }
+  .mapTrips .destinations {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+  .travelMap .mapTrips button {
+    padding: 8px 12px;
+    font-size: 12.5px;
+    pointer-events: auto;
+  }
+  .travelMap .mapTrips button:first-of-type:not([data-homecoming]) {
+    background: #15212df2;
+    color: white;
+    border-color: var(--line);
+  }
+  .mapTabs {
+    flex-wrap: wrap;
+  }
+  .travelMap .mapTabs button {
+    padding: 9px 11px;
+    font-size: 12.5px;
+  }
+  .mapLists,
+  [data-view='districts'] .mapLists,
+  [data-view='places'] .mapLists,
+  [data-view='highlights'] .mapLists {
+    display: flex;
+    flex: 1;
+    max-height: none;
+  }
+  [data-view='chosen'] .mapTabs {
+    display: flex;
+  }
+  .travelMap .stops button {
+    padding: 10px 6px;
+    font-size: 14px;
+  }
+  .travelMap .stops button:hover {
+    background: #ffffff10;
+  }
+  [data-view='chosen'] .mapChosen {
+    flex: none;
+    margin-top: 10px;
+    padding-top: 16px;
+    border-top: 1px solid #ffffff1c;
+  }
+  .mapZoom,
+  [data-view='chosen'] .mapZoom {
+    top: auto;
+    right: 16px;
+    bottom: 16px;
+  }
+  .travelMap #districtNote,
+  .travelMap[data-view='chosen'] #districtNote {
+    top: auto;
+    left: calc(clamp(290px, 31%, 372px) + 16px);
+    right: auto;
+    bottom: 84px;
+  }
+  .travelMap > .aragatsCorner {
+    position: absolute;
+    z-index: 2;
+    left: calc(clamp(290px, 31%, 372px) + 16px);
+    bottom: 16px;
+    height: auto;
+  }
+  .travelMap > .aragatsCorner #aragatsPin {
+    position: static;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 700px) and (pointer: fine) {
+  [data-view='places'] .mapKinds {
+    flex-wrap: wrap;
+    max-height: 104px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+  .travelMap .mapKinds button {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+}
+/* A phone on its side: no room for two rows of trips above the list. */
+@media (min-width: 560px) and (max-height: 520px) {
+  #panel article.travelMap {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding-left: env(safe-area-inset-left);
+  }
+  .mapTrips .destinations {
+    flex-wrap: nowrap;
+  }
+  .mapTop { padding: 10px 12px 0 }
+  .travelMap #districtNote,
+  .travelMap[data-view='chosen'] #districtNote { bottom: 14px }
+  .mapSheet { padding: 8px 12px 6px }
+  .mapFind input,
+  .mapFind #back { height: 42px }
+  .mapTabs { flex-wrap: nowrap }
+  [data-view='chosen'] .mapLists,
+  [data-view='chosen'] .mapTabs { display: none }
+  [data-view='chosen'] .mapChosen {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin-top: 0;
+    padding-top: 4px;
+    border: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  .travelMap #unpick { top: 0; right: 0 }
+  .mapGo { margin-top: 10px }
+}

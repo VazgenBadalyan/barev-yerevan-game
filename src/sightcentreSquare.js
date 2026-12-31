@@ -19,6 +19,17 @@ species.globe = {
   leaf: ['elm'], bark: 'barkElm', variants: 2, airy: 0, crown: (t) => 0.3 + 0.7 * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)),
 }
 export const globe = plants.globe
+export function heartLeaves(map) {
+  const leaf = new T.MeshLambertMaterial({ color: 0xd8e6b4, map, vertexColors: true })
+  leaf.userData.cut = true // see firstSight.js
+  leaf.onBeforeCompile = (s) => {
+    s.uniforms.winter = winter
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float winter;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(winter>.5)discard;')
+  }
+  return leaf
+}
 // A tree that is cut every spring is so dense that no light comes through: behind
 // the leaves lies a dark round heart. In winter it is gone and the twigs are bare.
 // places: { x, y, z, h, tree }, tree as it is in planted. A car that fells it takes the heart along.
@@ -38,15 +49,7 @@ export function hearts(places) {
     uv.setXY(i, ((cells.box % columns) + 0.02 + u * 0.96) / columns, (Math.floor(cells.box / columns) + 0.02 + v * 0.96) / rows)
   }
   g.setAttribute('color', new T.BufferAttribute(tint, 3))
-  const leaf = new T.MeshLambertMaterial({ color: 0xd8e6b4, map: leafPicture(phone), vertexColors: true })
-  leaf.userData.cut = true // see firstSight.js
-  leaf.onBeforeCompile = (s) => {
-    s.uniforms.winter = winter
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float winter;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(winter>.5)discard;')
-  }
-  const all = new T.InstancedMesh(g, leaf, places.length), m = new T.Matrix4()
+  const all = new T.InstancedMesh(g, heartLeaves(leafPicture(phone)), places.length), m = new T.Matrix4()
   for (const [i, { x, y, z, h }] of places.entries())
     all.setMatrixAt(i, m.compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), x), new T.Vector3(1, h / 3.8, 1)))
   all.receiveShadow = true
@@ -137,6 +140,15 @@ export function lamp(x, z, turn = 0) {
   post.light = lampAt(p.x, p.z)
 }
 
+export function flowers(map) {
+  const m = std(0xffffff, { map, alphaTest: 0.42, side: T.DoubleSide, roughness: 1 })
+  m.onBeforeCompile = (s) => {
+    s.uniforms.winter = winter
+    // Nothing flowers under the snow.
+    s.vertexShader = 'uniform float winter;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y-=winter*.6;')
+  }
+  return m
+}
 // Petunias in rows. Two leaning ribbons a row carry a painted picture of the
 // plants, so the bed stays full from above and from the side.
 function petunias() {
@@ -166,13 +178,7 @@ function petunias() {
     }
   })
   picture.wrapS = T.RepeatWrapping
-  const m = std(0xffffff, { map: picture, alphaTest: 0.42, side: T.DoubleSide, roughness: 1 })
-  m.onBeforeCompile = (s) => {
-    s.uniforms.winter = winter
-    // Nothing flowers under the snow.
-    s.vertexShader = 'uniform float winter;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y-=winter*.6;')
-  }
-  return m
+  return flowers(picture)
 }
 let bloom
 // Beds are [x, z, width, depth] in a frame given by "place", rows along the depth.

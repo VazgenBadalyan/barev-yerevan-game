@@ -112,6 +112,8 @@
     "Quick controls": "Как играть",
     "Close quick controls": "Закрыть",
     "Drive around Yerevan": "Покататься на машине",
+    "Write on the big screen": "Написать на экране",
+    "Everyone on Republic Square sees it": "Это увидит вся площадь Республики",
     "Deliver a wedding cake": "Довезти свадебный торт",
     "Find the 2026 highlights": "Найти моменты 2026",
     "Leave a message": "Оставить пару слов",
@@ -310,6 +312,15 @@
    "name": "Map",
    "read": false,
    "lines": {
+    "Teleport": "Телепорт",
+    "Be there now": "Сразу на месте",
+    "Navigate": "Маршрут",
+    "Where to?": "Куда?",
+    "Places": "Места",
+    "Looking for it…": "Ищем…",
+    "Nothing found. Try another spelling.": "Ничего не нашлось. Попробуй написать иначе.",
+    "Back to the list": "Назад к списку",
+    "Map and travel": "Карта и поездки",
     "Yerevan": "Ереван",
     "Find a street or place": "Найди улицу или место",
     "Street, address or place…": "Искать…",
@@ -5210,6 +5221,31 @@
     "Put on the apron": "Надеть фартук",
     "Make a vase": "Сделать вазу",
     "Araratyan 82": "Араратян, 82"
+   }
+  },
+  {
+   "name": "Big screen",
+   "read": false,
+   "lines": {
+    "Your words": "Твои слова",
+    "Put it up": "На экран",
+    "Or start with one of these": "Или начни с готового",
+    "Everyone on the square can see it.": "Это увидят все на площади.",
+    "That would be too long. Make it a little shorter first.": "Получится слишком длинно. Сначала немного сократи.",
+    "Going up…": "Сейчас появится…",
+    "It did not go through. Try again.": "Не отправилось. Попробуй ещё раз.",
+    "On the big screen now": "Сейчас на большом экране",
+    "Almost there": "Почти готово",
+    "Send the link. It opens right here, with your words on the screen.": "Отправь ссылку. Она откроется прямо здесь, с твоими словами на экране.",
+    "Only you see it for now. We read it first, then it goes up for everyone.": "Пока это видишь только ты. Сначала прочитаем мы, потом увидят все.",
+    "Write another": "Написать ещё",
+    "Copied. Now send it.": "Скопировано. Теперь отправь.",
+    "It is up. Everyone can see it now.": "Уже на экране. Теперь это видят все.",
+    "For you, on the big screen": "Для тебя, на большом экране",
+    "Write one too": "Я тоже хочу",
+    "Walk around Yerevan": "Гулять по Еревану",
+    "That’s enough for one day. Come back tomorrow.": "На сегодня достаточно. Приходи завтра.",
+    "Too many messages are waiting to be read. Try again tomorrow.": "Слишком много сообщений ждут своей очереди. Попробуй завтра."
    }
   }
  ]

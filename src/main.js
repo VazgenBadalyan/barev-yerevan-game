@@ -13,9 +13,14 @@ import './style.css'
 import { firstWalk } from './firstWalk.js'
 import { closer } from './carFleet.js'
 import { herdArrives, herdStaysAway } from './animalHerd.js'
+import { outlook } from './arrival.js'
+import { firstSurfaces, putAway } from './firstSurfaces.js'
+import { foliage } from './streetTrees.js'
+import { headlamp } from './streetLighting.js'
+import { keepSpot } from './sameSpot.js'
+import { screenEarly } from './screenSpot.js'
 import { load, sharpen, closeCars, animalBodies, shelf, flush, withSeed, scene, loose, planted, resting, opening, phone, renderer, phoneStart, indexStreetFixtures, welcomeLate, extras, half } from './engine.js'
 import { whenItsTurn } from './extras.js'
-import { keepSpot } from './sameSpot.js'
 import { clearAir, sights } from './air.js'
 import { winter } from './season.js'
 import { city, skyline } from './city.js'
@@ -26,11 +31,12 @@ import { storyHome } from './storyHome.js'
 import { game } from './game.js'
 import { startLanguage, streetWords } from './language.js'
 import { startCounting, tally } from './counting.js'
-import { tidied, tidyFirst, tidyUp } from './tidyUp.js'
+import { safari, tidied, tidyFirst, tidyUp } from './tidyUp.js'
 import { arrivals } from './whenNear.js'
 import { phoneLog } from './phoneLog.js'
 import { watchPicture } from './lostPicture.js'
 import './mapSearch.css'
+import './travelMap.css'
 import './phone.css'
 import './tablet.css'
 // The page gets to draw, and files that have arrived meanwhile get unpacked.
@@ -53,6 +59,8 @@ async function init() {
     bar.firstElementChild.style.width = part * 100 + '%'
     text.textContent = (building ? 'Opening the streets · ' : 'Loading the city · ') + Math.floor(part * 100) + '%'
   }
+  const view = outlook(location, window)
+  if (view === 'screen') screenEarly()
   const files = await Promise.all([
     startLanguage(),
     startCity(phone).then(() => streetWords(streets.officialNames)),
@@ -83,6 +91,36 @@ async function init() {
     await pace(part)
     return build()
   }
+  // Slow computers and phones need long for the graphics programs, so they begin with
+  // them now. iPhones are fast at it, and have no memory to spare while the city is built.
+  const likely = []
+  if (view && opening.early && !(phone && safari)) {
+    // The trees are photographed while the city is built, and that cannot wait. Behind all
+    // the others in the queue it would stop the page for many seconds.
+    try {
+      foliage().album.ask()
+    } catch (error) {
+      console.warn('The pictures of the trees come later', error)
+    }
+    const festival = new URLSearchParams(location.search).get('start') === 'vardavar'
+    for (const make of firstSurfaces({ view, snow: winter.value > 0 && !festival })) {
+      await pace(0)
+      try {
+        const thing = make()
+        likely.push(thing)
+        opening.foretell([thing], [headlamp])
+      } catch (error) {
+        console.warn('One graphics program comes later', error)
+      }
+    }
+  }
+  // What stands behind the player is drawn with some of them too.
+  opening.settled().then(() => putAway(likely))
+  if (import.meta.env.DEV)
+    opening.whole().then(() => {
+      const fit = opening.foretold
+      if (fit) console.info(`${fit.early} of ${fit.needed} programs of the first picture were asked for early, see firstSurfaces.js. Late: ${fit.late.join(', ') || 'none'}. For nothing: ${fit.idle.join(', ') || 'none'}.`)
+    })
   const ararat = await step(0, skyline)
   // Only the apartment needs the original miniature city. Its coordinates
   // overlap Avan, so keep the whole set separate on the return journey.

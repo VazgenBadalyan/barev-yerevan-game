@@ -1,0 +1,289 @@
+#screenSheet {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(var(--covered, 0px) + max(14px, env(safe-area-inset-bottom)));
+  width: min(880px, 100vw - 24px);
+  transform: translateX(-50%);
+  padding: 18px 20px 16px;
+  border-radius: 22px;
+  border: 1px solid #e9c68447;
+  background: linear-gradient(180deg, #14161dee, #0b0d13f7);
+  box-shadow: 0 -10px 60px #0009, inset 0 1px 0 #ffe9b81f;
+  backdrop-filter: blur(18px);
+  animation: sheetIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  touch-action: manipulation;
+  transition: opacity 0.45s, transform 0.45s;
+}
+#screenSheet.away {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 40px);
+  animation: none;
+}
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 50px);
+  }
+}
+#screenSheet h2 {
+  margin: 0 44px 12px 2px;
+  font: 600 19px/1.25 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  letter-spacing: -0.01em;
+}
+#screenSheet .shut {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: none;
+  color: #fffc;
+}
+#screenSheet .shut svg {
+  width: 20px;
+  height: 20px;
+}
+#screenSheet form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 10px;
+}
+#screenSheet .field {
+  position: relative;
+  min-width: 0;
+}
+#screenSheet textarea {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  max-height: 134px;
+  padding: 12px 18px;
+  resize: none;
+  border: 1px solid #e9c68466;
+  border-radius: 15px;
+  outline: 0;
+  color: #ffe9b8;
+  background: #ffffff0d;
+  font: 500 21px/28px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  user-select: text;
+}
+#screenSheet textarea::placeholder {
+  color: #ffffff80;
+}
+#screenSheet textarea:focus {
+  border-color: #f3d58f;
+  box-shadow: 0 0 0 3px #e9c6842e;
+}
+/* How many letters are left, once there are few. */
+#screenSheet .left {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  color: #ffffff8c;
+  font: 500 11px/1 'Inter Variable', sans-serif;
+  pointer-events: none;
+}
+#screenSheet .gold {
+  min-height: 54px;
+  padding: 0 26px;
+  border-radius: 15px;
+  color: #2a1a05;
+  background: linear-gradient(180deg, #fbe6b0, #e5b861 55%, #d6a044);
+  box-shadow: 0 1px 0 #fff6d9 inset, 0 8px 26px #d99f3a3d;
+  font-weight: 700;
+  font-size: 16px;
+  white-space: nowrap;
+}
+#screenSheet .gold:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+#screenSheet .wishes > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+#screenSheet .or {
+  margin: 13px 0 7px 2px;
+  color: #ffffffa6;
+  font-size: 13px;
+  line-height: 1.35;
+}
+#screenSheet .wishes button,
+#screenSheet .langs button,
+#screenSheet .more button {
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 20px;
+  border: 1px solid #ffffff26;
+  color: #ffffffd9;
+  background: #ffffff0a;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.2;
+}
+#screenSheet .wishes button:hover {
+  transform: none;
+}
+#screenSheet [aria-pressed='true'] {
+  border-color: #efcd86 !important;
+  color: #ffe7b0 !important;
+  background: #e9c6842b !important;
+}
+#screenSheet .foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+#screenSheet .foot p {
+  flex: 1;
+  margin: 0;
+  color: #ffffffa6;
+  font-size: 13px;
+  line-height: 1.35;
+}
+#screenSheet .foot p.trouble {
+  color: #ffc2a8;
+}
+#screenSheet .langs {
+  display: flex;
+  gap: 4px;
+}
+#screenSheet .langs button {
+  min-width: 44px;
+  padding: 7px 10px;
+  border-color: transparent;
+  font-size: 13px;
+}
+#screenSheet .done {
+  text-align: center;
+  padding: 4px 6px 2px;
+}
+#screenSheet .done small {
+  color: #e9c684;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#screenSheet .done b {
+  display: block;
+  margin: 2px 0 4px;
+  color: transparent;
+  background: linear-gradient(180deg, #fff6da 20%, #f0cd88 52%, #cf9443 62%, #f6dda0 85%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  font: 550 clamp(36px, 9vw, 52px)/1.25 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  overflow-wrap: anywhere;
+}
+/* A whole message runs over several lines, and stays clear of the button in the corner. */
+#screenSheet .done b.long {
+  margin: 4px 0 12px;
+  padding: 0 34px;
+  font-size: clamp(21px, 5.4vw, 32px);
+}
+#screenSheet .done b.plain {
+  color: #f6dda0;
+  background: none;
+}
+#screenSheet .done p {
+  max-width: 34em;
+  margin: 0 auto 14px;
+  color: #ffffffc4;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+#screenSheet .more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+#screenSheet .more button {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 15px;
+  font-size: 15px;
+}
+#screenSheet .more .gold {
+  border: 0;
+  color: #2a1a05;
+  background: linear-gradient(180deg, #fbe6b0, #e5b861 55%, #d6a044);
+  font-weight: 700;
+  padding: 0 34px;
+}
+#screenSheet button:focus-visible {
+  outline: 2px solid #ffe7b0;
+  outline-offset: 2px;
+}
+@media (max-width: 670px) {
+  #screenSheet {
+    padding: 15px 14px 12px;
+  }
+  #screenSheet h2 {
+    font-size: 17px;
+    margin-bottom: 10px;
+  }
+  #screenSheet .gold {
+    padding: 0 18px;
+  }
+  #screenSheet textarea {
+    padding: 13px 14px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+  /* Three rows to swipe sideways. All ten below each other would cover the screen itself. */
+  #screenSheet .wishes {
+    margin: 0 -14px;
+    padding: 0 14px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  #screenSheet .wishes > div {
+    width: max(100%, 610px);
+  }
+}
+@media (max-height: 480px) {
+  #screenSheet {
+    width: min(600px, 62vw);
+    padding: 10px 12px;
+  }
+  #screenSheet :is(h2, .or) {
+    display: none;
+  }
+  #screenSheet .wishes {
+    margin-top: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #screenSheet .wishes > div {
+    width: auto;
+    flex-wrap: nowrap;
+  }
+  #screenSheet .wishes button {
+    white-space: nowrap;
+  }
+  #screenSheet form {
+    margin-right: 44px;
+  }
+}
+/* The keyboard leaves room for the message and the button, and for the screen above. */
+@media (pointer: coarse) and (max-width: 670px), (pointer: coarse) and (max-height: 480px) {
+  #screenSheet.typing :is(.or, .wishes, .foot) {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-height: 480px) {
+  #screenSheet.typing textarea {
+    max-height: 80px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #screenSheet {
+    animation: none;
+  }
+}

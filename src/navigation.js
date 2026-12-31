@@ -1,6 +1,6 @@
 import { streetArt } from './muralGuide.js'
 import { letterVisit } from './matenadaranVisits.js'
-import { english, say } from './words.js'
+import { say } from './words.js'
 import { taps } from './invitations.js'
 import { arabkirArea, arabkirNote } from './sites.js'
 import { courtLeg } from './courtAccess.js'
@@ -141,7 +141,7 @@ import shopWalks from './shopWalks.json' with { type: 'json' }
 import { key as addressKey } from './address.js'
 import { addressMatch, mapFile, searchAddresses } from './mapData.js'
 import { overview, districtHit, districtStops, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
-import { alsoOffer, dropdown, searchNames } from './mapSearch.js'
+import { alsoOffer, dropdown, houseNumber, searchNames } from './mapSearch.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
 import { hill, onSteps, siteName, localShops } from './sites.js'
 import { tashirStop, avenueNames, placeName, avenuePoint, avenueCoords } from './northPlan.js'
@@ -551,14 +551,31 @@ export function navigation() {
     c.restore()
   }
   function open(panel, p, yaw, close, drive, story, driving) {
-    panel.innerHTML = `<article class="atlas">
-   <div class="atlasHead"><div><small>ԵՐԵՎԱՆ &nbsp; / &nbsp; ՔԱՐՏԵԶ</small><h1>Yerevan</h1></div>
-   <div class="find"><input id="street" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="roads" placeholder="Street, address or place…" aria-label="Find a street or place"><ul id="roads" role="listbox" aria-labelledby="street" translate="no" hidden></ul></div>
-   <button id="less" aria-label="Zoom out">−</button><button id="more" aria-label="Zoom in">+</button></div>
-   <div class="mapSurface"><canvas id="atlas" width="1680" height="822" aria-label="Select a road for a route"></canvas><span id="districtNote" hidden></span></div>
-   <div class="atlas-tabs" aria-label="Map destinations"><small>ROUTE TO</small><button id="districts">Districts</button><button id="landmarks">Landmarks</button><button id="wishes">2026 highlights</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="streetArt">Street art</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div><div class="stops"></div><p id="detail"></p><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span>
-   <div class="actions"><button class="primary" id="go">Set route</button><button id="visit" hidden>Visit on foot</button><button id="jump">Drive here</button><button id="clear">Clear route</button><button id="story">Story &amp; activities</button><button id="back">Resume</button></div>
-   <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a id="data" download="kentron.json">Map data</a> · <a id="riverData" href="#" download="gorgeGrade.json">River</a> · <a id="squareData" href="#" download="aznavourSurvey.json">Square</a> · <a id="yardData" href="#" download="noragyughEdges.json">Yards</a> · <a id="ridgeData" href="#" download="norkWalls.json">Nork</a> · <a id="pressData" href="#" download="southernWalls.json">South</a> · ODbL 1.0 · Some shop names: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a></footer></article>`
+    // Search and one-tap trips on top, the map behind, and a sheet that always shows
+    // what is chosen and how to get there. On a wide screen both stand beside the map.
+    panel.innerHTML = `<article class="travelMap" data-view="browse" role="dialog" aria-label="Map and travel">
+   <canvas id="atlas" aria-label="Select a road for a route"></canvas>
+   <header class="mapTop">
+     <div class="mapFind"><div class="find"><input id="street" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="roads" placeholder="Where to?" aria-label="Find a street or place"><ul id="roads" role="listbox" aria-labelledby="street" translate="no" hidden></ul></div>
+     <button id="back" aria-label="Resume">✕</button></div>
+     <div class="mapTrips"></div>
+   </header>
+   <span id="districtNote" role="status" hidden></span>
+   <div class="mapZoom"><button id="more" aria-label="Zoom in">+</button><button id="less" aria-label="Zoom out">−</button></div>
+   <section class="mapSheet">
+     <div class="mapTabs" aria-label="Map destinations"><button id="districts">Districts</button><button id="places">Places</button><button id="wishes">2026 highlights</button><button id="story">Story &amp; activities</button></div>
+     <div class="mapLists">
+       <div class="mapKinds"><button id="landmarks">Landmarks</button><button id="oldTown">Abovyan</button><button id="boulevard">Baghramyan</button><button id="mashtots">Mashtots</button><button id="vernissage">Vernissage</button><button id="parks">Parks</button><button id="streetArt">Street art</button><button id="tumanyan">Tumanyan</button><button id="sayatNova">Sayat-Nova</button><button id="tigran">Tigran Mets</button><button id="khorenatsi">Khorenatsi</button><button id="kond">Kond</button><button id="saryan">Saryan</button><button id="nalbandyan">Nalbandyan</button><button id="hanra">Hanrapetutyan</button><button id="charents">Charents</button><button id="ringWalk">Circular Park</button><button id="campus">University</button><button id="kingPap">King Pap</button><button id="shahumyan">Shahumyan</button><button id="artsWalk">Cascade</button><button id="isahakyan">Isahakyan</button><button id="komitas">Komitas</button><button id="moskovyan">Moskovyan</button><button id="nork">Nork</button><button id="kozern">Parliament</button><button id="narDos">Nar-Dos</button><button id="teryan">Teryan</button><button id="pushkin">Pushkin</button><button id="kogh">Koghbatsi</button><button id="railTour">Railway</button><button id="westTour">Hamalir</button><button id="arshak">Arena</button><button id="kilikia">Kilikia</button><button id="aznavour">Aznavour</button><button id="cathedral">Cathedral</button><button id="gorge">Hrazdan</button><button id="tashir">Tashir</button></div>
+       <div class="stops"></div>
+     </div>
+     <div class="mapChosen">
+       <button id="unpick" aria-label="Back to the list">✕</button>
+       <h2 id="chosen"></h2><p id="detail"></p>
+       <div class="mapGo"><button class="primary" id="teleport"><b>Teleport</b><small></small></button><button id="go"><b>Navigate</b><small></small></button></div>
+       <div class="mapMore"><button id="other"></button><button id="clear">Clear route</button></div>
+     </div>
+     <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><details><summary>Map data</summary><a id="data" download="kentron.json">Map data</a> · <a id="riverData" href="#" download="gorgeGrade.json">River</a> · <a id="squareData" href="#" download="aznavourSurvey.json">Square</a> · <a id="yardData" href="#" download="noragyughEdges.json">Yards</a> · <a id="ridgeData" href="#" download="norkWalls.json">Nork</a> · <a id="pressData" href="#" download="southernWalls.json">South</a> · ODbL 1.0 · Some shop names: <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a><span class="mapHelp">Click a road · Drag to pan · Zoom in for blue pulpulak dots</span></details></footer>
+   </section></article>`
     const get = (id) => panel.querySelector('#' + id)
     for (const [id,path] of [['data','map/kentron.json'], ['riverData','map/city/river.json']]) {
       const link = get(id)
@@ -579,14 +596,37 @@ export function navigation() {
       }
     const canvas = get('atlas'),
       c = canvas.getContext('2d'),
-      w = canvas.width,
-      h = canvas.height
+      page = panel.firstElementChild
+    let w = 0, h = 0, room = { x: 0, z: 0, wide: 0, high: 0 }
+    // The drawing has 2.2 dots for each dot of the page, which its letters and lines are
+    // made for. On a phone the sheet and the search lie over it, so its middle is higher.
+    function measure() {
+      const at = canvas.getBoundingClientRect()
+      if (!at.width) return false
+      const dense = Math.min(2.2, Math.sqrt(4.6e6 / (at.width * at.height)))
+      const wide = Math.round(at.width * dense), high = Math.round(at.height * dense)
+      if (canvas.width !== wide) canvas.width = wide
+      if (canvas.height !== high) canvas.height = high
+      const over = panel.querySelector('.mapSheet').getBoundingClientRect(), trips = panel.querySelector('.mapTrips').getBoundingClientRect(),
+        top = trips.height ? trips : panel.querySelector('.mapFind').getBoundingClientRect()
+      const covered = over.left < at.right - 8 && over.right > at.left + 8
+      const from = top.left < at.right - 8 && top.right > at.left + 8 ? Math.max(0, top.bottom - at.top) * dense : 0,
+        to = covered ? high - Math.max(0, at.bottom - over.top) * dense : high
+      w = wide
+      h = high
+      room = { x: wide / 2, z: (from + Math.max(from + 120, to)) / 2, wide, high: Math.max(120, to - from) }
+      return true
+    }
+    measure()
+    // The views of the streets were chosen on a map of 1680 to 822.
+    const fitted = (zoom) => zoom * Math.min(room.wide / 1680, room.high / 822)
+    const far = () => 0.134 * Math.min(1, room.wide / 1680)
     let q = destination || streets.nearest(p.x, p.z, !(inGorge(p.x, p.z) && p.y < -4), p.y),
       name = destination ? label : streetName(q)
     let x = p.x,
       z = p.z,
-      scale = 0.35
-    let path = routeTo(p, q, driving)
+      scale = Math.max(0.29, fitted(0.35))
+    let path = [], picked = false, message = '', sign = ''
     const cityParks = streets.cues?.parks ?? streets.gardens
     const streetsByName = streets.graph?.streetsByName(p) ?? new Map()
     if (!streets.graph) for (const e of streets.edges) {
@@ -600,6 +640,8 @@ export function navigation() {
     nearYards ??= [...yardStops(streets), ...(streets.cues?.passages?.map(q => ({...q,drop:{...(streets.graph??streets).nearest(q.drop.x,q.drop.z),...q.drop}})) ?? passageStops(streets)), ...streetWalks()]
     const localNames = new Map()
     for (const d of [
+      // First, so that a place of the same name goes before its district.
+      ...districtStops,
       ...pins,
       ...destinations,
       ...metroVisits,
@@ -661,31 +703,52 @@ export function navigation() {
     let resolving = false
     function pendingAddress(active) {
       resolving = active
-      get('visit').disabled = get('jump').disabled = active
+      get('teleport').disabled = get('other').disabled = active
       get('go').disabled = active || !path.length
     }
     function changed() {
       if (resolving) pendingAddress(false)
+      message = ''
       return ++selection
     }
-    input.addEventListener('input', changed)
+    const looking = 'Looking for it…'
+    // What went wrong stands on the map, also while nothing is chosen.
+    function tell(text) {
+      message = text
+      paint()
+    }
+    // Leaving what was chosen brings back the list it was picked from.
+    let listed = 'browse'
+    function show(view) {
+      page.dataset.view = view
+      if (view !== 'chosen') listed = view
+      get('places').setAttribute('aria-pressed', view === 'places')
+      measure()
+    }
+    input.addEventListener('input', () => {
+      const said = message
+      changed()
+      if (said) paint()
+    })
     const isCurrent = version => version === selection && input.isConnected && get('street') === input
     const loadAddresses = async (key, version) => {
       try {
         return await searchIndex.lookup(key)
       } catch {
-        if (isCurrent(version)) get('detail').textContent = 'Address search is offline. Try again when connected.'
+        if (isCurrent(version)) tell('Address search is offline. Try again when connected.')
         return new Map()
       }
     }
     function showOverview() {
       if (!atlas) return
-      const view = fitDistricts(atlas, w, h)
+      show('districts')
+      destinationsTab(districtStops)
+      measure()
+      const view = fitDistricts(atlas, room.wide, room.high)
       x = view.x
       z = view.z
       scale = view.scale
-      destinationsTab(districtStops)
-      canvas.scrollIntoView({ block: 'center', inline: 'nearest' })
+      paint()
     }
     get('districts').onclick = async () => {
       const version = changed()
@@ -695,7 +758,7 @@ export function navigation() {
         atlas = result
         showOverview()
       } catch {
-        if (isCurrent(version)) get('detail').textContent = 'District map unavailable. Try again when connected.'
+        if (isCurrent(version)) tell('District map unavailable. Try again when connected.')
       }
     }
     const homes = new Map(
@@ -751,30 +814,45 @@ export function navigation() {
       // Streets, places and shops are local. Fill in the house numbers
       // when their initial arrives, without holding up the first results.
       if (key.length < 2) searchIndex.close()
-      else loadAddresses(key, version).then(houses => {
-        if (isCurrent(version) && input.value === typed && houses.size)
-          update(searchNames(typed, { ...offers, houses }))
-      })
+      else {
+        // On a weak connection the houses take a while: say so, or it looks stuck.
+        let waiting = true
+        setTimeout(() => waiting && isCurrent(version) && tell(looking), 700)
+        loadAddresses(key, version).then((houses) => {
+          waiting = false
+          if (isCurrent(version) && message === looking && !resolving) tell('')
+          if (isCurrent(version) && input.value === typed && houses.size)
+            update(searchNames(typed, { ...offers, houses }))
+        })
+      }
       return searchNames(typed, offers)
-    }, () => search())
+    }, () => {
+      search()
+      settle()
+    })
+    // The keyboard of a phone would lie over what was found.
+    function settle() {
+      if (matchMedia('(pointer: coarse)').matches) input.blur()
+    }
     function paint() {
-      const wide = atlas && scale < .134
+      if (!w && !measure()) return
+      const wide = atlas && scale < far()
       const note = get('districtNote')
-      note.textContent = wide ? 'Select a district name or zoom in to pick a street.' : arabkirNote
-      get('districts').setAttribute('aria-pressed', String(!!wide || choices === districtStops))
+      note.textContent = message || (wide ? 'Select a district name or zoom in to pick a street.' : arabkirNote)
+      get('districts').setAttribute('aria-pressed', String(page.dataset.view === 'districts'))
       for (const [key, list] of Object.entries(tabLists))
-        get(key).setAttribute('aria-pressed', !wide && (list === choices || (key==='landmarks' && choices[0]===pins[0])))
-      note.hidden = !wide && !(arabkirArea(q) || arabkirArea({ x, z }) || arabkirArea(p) || choices === komitas)
+        get(key).setAttribute('aria-pressed', key === 'wishes' ? page.dataset.view === 'highlights' : list === choices || (key === 'landmarks' && choices[0] === pins[0]))
+      note.hidden = !message && !(room.wide > 1200 && room.high > 1000 && (wide || (picked && arabkirArea(q)) || choices === komitas))
       c.save()
       c.fillStyle = '#101923'
       c.fillRect(0, 0, w, h)
-      c.translate(w / 2, h / 2)
+      c.translate(room.x, room.z)
       c.scale(scale, scale)
       c.translate(-x, -z)
       if (atlas) drawDistricts(c, atlas, scale)
       line(c, streets.outline, wide ? 'rgba(20,107,91,.58)' : '#23323e', 0, true)
       const items = new Set()
-      const dx = w/2/scale, dz = h/2/scale
+      const dx = w/2/scale, dz = Math.max(room.z, h-room.z)/scale
       if (streets.graph && !wide)
         for (const road of streets.graph.roads(x-dx-18,z-dz-18,x+dx+18,z+dz+18)) items.add(road)
       // Never request squares to fill the map. Detailed overlays come from
@@ -799,22 +877,22 @@ export function navigation() {
       chevrons(c, items, scale)
       if(scale>1.85){
         for(const tap of taps){
-          if(Math.abs(tap.x-x)*scale>w/2 || Math.abs(tap.z-z)*scale>h/2)continue
+          if(Math.abs(tap.x-x)>dx || Math.abs(tap.z-z)>dz)continue
           dot(c,tap,'#103850',9/scale)
           dot(c,tap,'#6ae0fa',5.8/scale)
         }
       }
-      line(c, [p, ...path], gold, 7 / scale)
+      if (picked) line(c, [p, ...path], gold, 7 / scale)
       c.font = 'bold ' + 25 / scale + 'px "Inter Variable", "Noto Sans Armenian", sans-serif'
       c.lineWidth = 7 / scale
       c.strokeStyle = '#101923'
       c.fillStyle = '#fff'
       const taken = []
-      districtLabels = wide ? districtNames(c, atlas, scale, streets.outline, p, q) : []
+      districtLabels = wide ? districtNames(c, atlas, scale, streets.outline, p, picked ? q : null) : []
       for (const pin of wide ? [] : choices) {
         const px = (pin.x - x) * scale,
           py = (pin.z - z) * scale
-        if (Math.abs(px) > w / 2 + 150 || Math.abs(py) > h / 2 + 24) continue
+        if (Math.abs(px) > w / 2 + 150 || Math.abs(py) > dz * scale + 24) continue
         const title = say(pin.name)
         const width = c.measureText(title).width * scale + 28
         const hidden = taken.some(([u, v, r]) => Math.abs(py - v) < 34 && u < px + width && px < r)
@@ -831,22 +909,24 @@ export function navigation() {
         c.strokeText(...args)
         c.fillText(...args)
       }
-      dot(c, q, gold, 13 / scale)
+      if (picked) dot(c, q, gold, 13 / scale)
       arrow(c, p, yaw, 1.53 / scale)
       c.restore()
       const meters = path.reduce((n, v, i) => n + distance(v, i ? path[i - 1] : p), 0)
-      get('jump').textContent = q.driveIn
-        ? q.driveIn.label || 'Drive through arch'
-        : q.driveFrom
-          ? 'Drive under bridge'
-          : 'Drive here'
-      get('visit').textContent = q.tour || (q.climb ? 'Start climb' : 'Visit on foot')
-      get('visit').hidden = !q.walk?.at(-1)?.visit
+      if (!picked) return
+      // You arrive the way you travel, and the other way is one button further.
+      const byCar = q.driveIn ? q.driveIn.label || 'Drive through arch' : q.driveFrom ? 'Drive under bridge' : '',
+        onFoot = q.tour || (q.climb ? 'Start climb' : '')
+      get('teleport').lastElementChild.textContent = (arrives() === 'car' ? byCar : onFoot) || 'Be there now'
+      get('other').textContent = arrives() === 'car' ? onFoot || 'Visit on foot' : byCar || 'Drive here'
+      get('go').lastElementChild.textContent = path.length ? 'Follow the gold line' : 'No through route from here'
       get('go').disabled = resolving || !path.length
+      get('teleport').disabled = get('other').disabled = resolving
+      // In Armenian the name on the house stands first.
+      get('chosen').textContent = (document.documentElement.lang === 'hy' && sign) || name
       get('detail').textContent = [
-        name,
         // The street's Armenian name too, unless the game is in Armenian already.
-        say(name) !== (q.drop || q).edge.street.hy && (q.drop || q).edge.street.hy,
+        document.documentElement.lang === 'hy' && sign ? name : say(name) !== (sign || (q.drop || q).edge.street.hy) && (sign || (q.drop || q).edge.street.hy),
         q.marketOrder && (q.craft ? 'E to browse' : 'E to order'),
         q.driveFrom && 'Follow the river to the southern bend',
         q.climb &&
@@ -896,23 +976,23 @@ export function navigation() {
           ? 'E to enter · ' + q.hint
           : q.gallery &&
             (q.lift ? 'E for the lift to Tashir Street' : 'E to descend · shops ahead on the left'),
-        !path.length
-          ? 'No through route from here'
-          : meters < 1000
+        path.length && (meters < 1000
             ? Math.round(meters) + ' m'
-            : (meters / 1000).toFixed(1) + ' km',
+            : (meters / 1000).toFixed(1) + ' km'),
       ]
         .filter(Boolean)
         .join('   ·   ')
     }
-    function choose(pos, title, recenter = false) {
+    function choose(pos, title, recenter = false, hy = '') {
       changed()
+      sign = hy
       if (pos.walk) {
         const walk = pos.entrance ? (pos.viaView ? [pos.walk[0], pos.entrance] : [pos.entrance]) : pos.walk
         const lookout = pos.entrance ? pos.walk[0] : pos.lookout
         const anchor = pos.curb || (pos.id ? walk[0] : pos)
+        // The fountain walk and the dogs give a plain point: the road there belongs to it.
         const drop =
-          pos.drop ||
+          (pos.drop && (pos.drop.edge ? pos.drop : { ...streets.nearest(pos.drop.x, pos.drop.z), ...pos.drop })) ||
           streets.nearest(
             anchor.x,
             anchor.z,
@@ -972,17 +1052,19 @@ export function navigation() {
       q = pos.via ? { ...q, via: pos.via } : scenic(streets, p, q)
       name = title || streetName(q)
       for (const b of panel.querySelectorAll('.stops button'))
-        b.setAttribute('aria-pressed', english(b) === (pos.name || name))
+        b.setAttribute('aria-pressed', b.dataset.name === (pos.name || name))
       if (q.via?.length && name === 'Adonts') name += ' via Monument'
       path = routeTo(p, q, driving)
+      picked = true
+      show('chosen')
       if (recenter && choices === aznavour && distance(p, q) < 58 && q.tour !== 'Walk to Tashir') {
         x = east + 161
         z = south + 364
-        scale = 10.7
+        scale = fitted(10.7)
       } else if (recenter && q.tour === 'Walk to Tashir' && distance(p, toTashir.curb) < 55) {
         x = east + 53
         z = south + 419
-        scale = 6.55
+        scale = fitted(6.55)
       } else if (recenter) {
         x = (p.x + q.x) / 2
         z = (p.z + q.z) / 2
@@ -995,15 +1077,16 @@ export function navigation() {
             z1 = Math.max(...zs)
           x = (x0 + x1) / 2
           z = (z0 + z1) / 2
-          scale = Math.min(0.86, (w * 0.77) / (x1 - x0 + 1), (h * 0.79) / (z1 - z0 + 1))
+          scale = Math.min(0.86, (room.wide * 0.77) / (x1 - x0 + 1), (room.high * 0.79) / (z1 - z0 + 1))
         } else
           scale = Math.min(
             0.86,
-            (w * 0.79) / (Math.abs(p.x - q.x) + 1),
-            (h * 0.75) / (Math.abs(p.z - q.z) + 1),
+            (room.wide * 0.79) / (Math.abs(p.x - q.x) + 1),
+            (room.high * 0.75) / (Math.abs(p.z - q.z) + 1),
           )
       }
       paint()
+      farther()
     }
     const tabLists = {
       landmarks: pins,
@@ -1091,63 +1174,32 @@ export function navigation() {
     }
     function destinationsTab(list) {
       changed()
-      if (list !== districtStops && atlas && scale < .134 && list.length) {
+      if (list !== districtStops && atlas && scale < far() && list.length) {
         x = list[0].x
         z = list[0].z
-        scale = .35
+        scale = fitted(.35)
       }
       choices =
         list === pins ? [pins[0], arnoStop, tashirStop, ...pins.slice(1).filter((p) => p !== arnoStop)] : list
-      panel
-        .querySelector('.stops')
-        .classList.toggle(
-          'avenue',
-          list === tumanyan ||
-            list === sayatNova ||
-            list === tigran ||
-            list === kond ||
-            list === ringWalk ||
-            list === charents ||
-            list === hanra ||
-            list === nalbandyan ||
-            list === campus ||
-            list === kingPap ||
-            list === shahumyan ||
-            list === artsWalk ||
-            list === aznavour ||
-            list === kozern ||
-            list === narDos ||
-            list === teryan ||
-            list === komitas ||
-            list === pushkin ||
-            list === kogh ||
-            list === railTour ||
-            list === westTour ||
-            list === arshak ||
-            list === nork ||
-            list === kilikia ||
-            list === cathedral ||
-            list === gorge ||
-            list === moskovyan ||
-            list === tashirEntrances ||
-            list === streetArt ||
-            list === saryan ||
-            list === khorenatsi ||
-            list === vernissage ||
-            list === isahakyan ||
-            list === abovyan ||
-            list === boulevard ||
-            list === mashtots,
-        )
-      for (const [key, values] of Object.entries(tabLists))
-        get(key).setAttribute('aria-pressed', list === values)
       panel.querySelector('.stops').replaceChildren()
       panel.querySelector('.stops').scrollTop = 0
       for (const pin of choices) {
         const b = document.createElement('button')
-        b.textContent = pin.name
-        b.setAttribute('aria-pressed', pin.name === name)
-        b.onclick = () => choose(pin, pin.name, true)
+        b.dataset.name = pin.name
+        b.append(document.createElement('span'))
+        b.firstChild.textContent = pin.name
+        // As on the signs in the street.
+        if (pin.hy && pin.hy !== pin.name && document.documentElement.lang !== 'hy') {
+          const sign = document.createElement('small')
+          sign.translate = false
+          sign.textContent = pin.hy
+          b.append(sign)
+        }
+        b.setAttribute('aria-pressed', picked && pin.name === name)
+        b.onclick = () => {
+          input.value = ''
+          choose(pin, pin.name, true)
+        }
         panel.querySelector('.stops').append(b)
       }
       paint()
@@ -1155,13 +1207,13 @@ export function navigation() {
     get('parks').onclick = () => {
       x = east - 520
       z = south + 100
-      scale = 0.266
+      scale = fitted(0.266)
       destinationsTab(cityParks)
     }
     get('boulevard').onclick = () => {
       x = east - 838
       z = south - 866
-      scale = 0.762
+      scale = fitted(0.762)
       destinationsTab(boulevard)
     }
     for (const [id, centreX, centreZ, zoom = 0.483] of [
@@ -1200,42 +1252,47 @@ export function navigation() {
       get(id).onclick = () => {
         x = east + centreX
         z = south + centreZ
-        scale = zoom
+        scale = fitted(zoom)
         destinationsTab(tabLists[id])
       }
     }
     get('vernissage').onclick = () => {
       x = east - 135
       z = south + 584
-      scale = 0.517
+      scale = fitted(0.517)
       destinationsTab(vernissage)
     }
     get('mashtots').onclick = () => {
       x = east - 305
       z = south + 206
-      scale = 0.374
+      scale = fitted(0.374)
       destinationsTab(mashtots)
     }
     get('isahakyan').onclick = () => {
       x = east + 322
       z = south - 256
-      scale = 0.524
+      scale = fitted(0.524)
       destinationsTab(isahakyan)
     }
     get('oldTown').onclick = () => {
       x = east + 520
       z = south - 58
-      scale = 0.512
+      scale = fitted(0.512)
       destinationsTab(abovyan)
     }
     get('landmarks').onclick = () => destinationsTab(pins)
+    get('places').onclick = () => {
+      show('places')
+      destinationsTab(choices === districtStops || choices === tabLists.wishes ? pins : choices)
+    }
     get('wishes').onclick = () => {
+      show('highlights')
       x = east - 60
       z = south + 200
-      scale = 0.34
+      scale = fitted(0.34)
       destinationsTab(tabLists.wishes)
     }
-    destinationsTab(sectionFor([...localNames.values()].find((q) => q.name === name)))
+    destinationsTab(sectionFor(destination && [...localNames.values()].find((q) => q.name === name)))
     async function search() {
       const v = get('street').value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan')
       if (!v) return
@@ -1256,14 +1313,17 @@ export function navigation() {
       // Northern Ray 2. Resolve the building before the street midpoint.
       if (street && !/\d/.test(v)) return showStreet(street)
       pendingAddress(true)
+      tell(looking)
       const matches = await loadAddresses(addressKey(v), version)
       if (!isCurrent(version) || input.value.toLowerCase().trim().replace(/\bbagramyan\b/g, 'baghramyan') !== v) return
       pendingAddress(false)
-      const entry = addressMatch(matches, addressKey(v), street && v)
+      if (message === looking) message = ''
+      const house = houseNumber(v)
+      const entry = addressMatch(matches, addressKey(v), street && v) || (house.number && [...matches].find(([k]) => house.of(k) === house.number)?.[1])
       if (entry) {
         const pin = homes.get(entry.id)
         if (pin) destinationsTab(sectionFor(pin))
-        return choose(pin || entry.destination, entry.name, true)
+        return choose(pin || entry.destination, entry.name, true, entry.hy)
       }
       if (street) return showStreet(street)
       const place = [...localNames].find(([k]) => k.toLowerCase().includes(v))?.[1]
@@ -1273,9 +1333,21 @@ export function navigation() {
         const shop = [...shopNames].find(([k]) => addressKey(k).startsWith(addressKey(v)))?.[1]
         if (shop) return choose(shop, shop.name, true)
       }
-      if (e) showStreet(e)
+      if (e) return showStreet(e)
+      if (!message) tell('Nothing found. Try another spelling.')
     }
-    get('street').onchange = search
+    // Whoever touches something else has given up typing: what they touched counts, and
+    // a search now would move the map or renew the list under their finger.
+    let elsewhere = false
+    page.addEventListener('pointerdown', (e) => (elsewhere = !e.target.closest('.find')), true)
+    input.addEventListener('input', () => (elsewhere = false))
+    get('street').onchange = () => elsewhere || search()
+    input.onfocus = () => {
+      elsewhere = false
+      input.select()
+    }
+    // An iPhone pushes the page up for its keyboard and does not always bring it back.
+    input.onblur = () => globalThis.scrollTo?.(0, 0)
     get('street').onkeydown = (e) => {
       e.stopPropagation()
       // Enter and Escape belong to the keyboard while it still puts a word together.
@@ -1284,65 +1356,100 @@ export function navigation() {
       if (e.key === 'Enter') {
         list.close()
         search()
+        settle()
       }
       if (e.key === 'Escape') close()
     }
-    const toWorld = (e) => {
+    const spot = (e) => {
       const r = canvas.getBoundingClientRect()
-      return {
-        x: x + (((e.clientX - r.left) / r.width - 0.5) * w) / scale,
-        z: z + (((e.clientY - r.top) / r.height - 0.5) * h) / scale,
-      }
+      return { u: ((e.clientX - r.left) / r.width) * w - room.x, v: ((e.clientY - r.top) / r.height) * h - room.z }
     }
-    let down = null, revealActions = false
-    // On touch, moving the page during pointerup sends the following
-    // click to whichever street button slides under the finger.
-    canvas.onclick = () => {
-      if (revealActions) get('jump').scrollIntoView({ block: 'nearest' })
-      revealActions = false
+    const toWorld = (e) => {
+      const { u, v } = spot(e)
+      return { x: x + u / scale, z: z + v / scale }
+    }
+    let down = null
+    // One finger moves the map, two fingers bring it closer.
+    const fingers = new Map()
+    const pinch = () => {
+      const [a, b] = [...fingers.values()]
+      return { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2, apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) }
     }
     canvas.onpointerdown = (e) => {
       changed()
-      revealActions = false
+      input.blur()
       canvas.setPointerCapture(e.pointerId)
-      down = { point: toWorld(e), x: e.clientX, z: e.clientY }
+      fingers.set(e.pointerId, e)
+      down = fingers.size === 1 ? { point: toWorld(e), x: e.clientX, z: e.clientY } : null
+      if (fingers.size === 2) down = { pinch: pinch(), point: toWorld(pinch()), scale }
     }
     canvas.onpointermove = (e) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e)
       if (!down) return
-      const pos = toWorld(e)
+      let at = e
+      if (down.pinch) {
+        if (fingers.size !== 2) return
+        at = pinch()
+        const wanted = down.scale * (at.apart / Math.max(1, down.pinch.apart))
+        farther(wanted)
+        scale = limited(wanted)
+      }
+      const pos = toWorld(at)
       x += down.point.x - pos.x
       z += down.point.z - pos.z
       paint()
     }
     canvas.onpointerup = (e) => {
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.z) < 5) {
+      fingers.delete(e.pointerId)
+      if (down && !down.pinch && Math.hypot(e.clientX - down.x, e.clientY - down.z) < 5) {
+        input.value = ''
         const pos = toWorld(e),
           pin = choices
             .filter((a) => distance(a, pos) * scale < 29)
             .sort((a, b) => distance(a, pos) - distance(b, pos))[0]
         const district = districtHit(districtLabels, scale, pos)
-        if (district) {
-          choose(district, district.name, true)
-          revealActions = true
-        } else if (atlas && scale < .134) {
+        if (district) choose(district, district.name, true)
+        else if (atlas && scale < far()) {
           x = pos.x
           z = pos.z
-          scale = .135
+          scale = far() * 1.01
           paint()
         } else if (pin || streets.contains(pos.x,pos.z) || streets.nearest(pos.x,pos.z).d < 55)
           choose(pin || pos, pin?.name)
-        else get('detail').textContent = 'Outside the playable streets. Choose a road inside the highlighted area.'
+        else tell('Outside the playable streets. Choose a road inside the highlighted area.')
       }
       down = null
     }
-    canvas.onpointercancel = () => (down = null)
+    canvas.onpointercancel = (e) => {
+      fingers.delete(e.pointerId)
+      down = null
+    }
+    // Without the districts every road of the city would be drawn at each move of a finger.
+    const limited = (scale) => Math.max(atlas ? 0.02 : far(), Math.min(16, scale))
+    // From far away the map shows the districts.
+    let fetching = false
+    async function farther(wanted = scale) {
+      if (wanted >= far() || atlas || fetching) return
+      const version = selection
+      fetching = true
+      try {
+        const map = await overview()
+        fetching = false
+        atlas = map
+        if (!input.isConnected) return
+        // Still the same wish: go there.
+        if (isCurrent(version) && !fingers.size) scale = limited(wanted)
+        paint()
+      } catch {
+        fetching = false
+        if (isCurrent(version)) tell('District map unavailable. Try again when connected.')
+      }
+    }
     function zoom(f) {
       changed()
-      if (scale*f < .134 && !atlas) {
-        get('districts').click()
-        return
-      }
-      scale = Math.max(.026, Math.min(16, scale * f))
+      const wanted = scale * f
+      scale = limited(wanted)
+      farther(wanted)
       paint()
     }
     canvas.onwheel = (e) => {
@@ -1362,11 +1469,15 @@ export function navigation() {
         close()
       })
     }
-    get('visit').onclick = () => {
-      if (!q.walk?.at(-1)?.visit) return
-      travel(q.lookout || q.walk.at(-1), q.tour || q.climb ? q : null)
+    const walkable = () => !!q.walk?.at(-1)?.visit
+    const arrives = () => (driving || ((q.driveIn || q.driveFrom) && !walkable()) ? 'car' : 'foot')
+    function onFoot() {
+      if (walkable()) return travel(q.lookout || q.walk.at(-1), q.tour || q.climb ? q : null)
+      // A point on a road: you stand beside it, not in front of the cars.
+      const { x, z, yaw } = q
+      travel({ x, z, yaw, pitch: 0.04, visit: true, kerb: true }, null)
     }
-    get('jump').onclick = () => {
+    function byCar() {
       if (q.driveIn) {
         // Both access roads are two-way. Start facing the yard whichever way the map edge runs.
         const { x, z, yaw } = q.driveIn
@@ -1374,6 +1485,16 @@ export function navigation() {
         return travel({ ...lane, x, z, yaw }, null)
       }
       travel(q.driveFrom ? streets.nearest(q.driveFrom.x, q.driveFrom.z) : q.drop || q, q.walk ? q : null)
+    }
+    get('teleport').onclick = () => (arrives() === 'car' ? byCar() : onFoot())
+    get('other').onclick = () => (arrives() === 'car' ? onFoot() : byCar())
+    get('unpick').onclick = () => {
+      changed()
+      picked = false
+      input.value = ''
+      show(listed === 'browse' ? listed : choices === districtStops ? 'districts' : choices === tabLists.wishes ? 'highlights' : 'places')
+      for (const b of panel.querySelectorAll('.stops button')) b.setAttribute('aria-pressed', false)
+      paint()
     }
     get('clear').onclick = () => {
       select(null, '')
@@ -1384,6 +1505,14 @@ export function navigation() {
     get('story').onclick = story
     if (destination) choose(destination, label, true)
     else paint()
+    // A phone is turned, a window changes its size, a longer list moves the sheet.
+    const watch = new ResizeObserver(() => {
+      if (!canvas.isConnected) return watch.disconnect()
+      if (measure()) paint()
+    })
+    watch.observe(canvas)
+    watch.observe(panel.querySelector('.mapSheet'))
+    watch.observe(panel.querySelector('.mapTrips'))
   }
   return {
     open,

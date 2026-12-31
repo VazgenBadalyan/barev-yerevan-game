@@ -102,7 +102,7 @@ function draw(q){
     const on=document.createElement('p')
     on.dataset.under=''
     on.dir='auto'
-    on.textContent='Comment on: '+(q.about||'a message')
+    on.textContent=q.screen?'For the big screen on Republic Square':'Comment on: '+(q.about||'a message')
     card.append(on)
   }
   const picture=(which,alt)=>{
@@ -120,7 +120,7 @@ function draw(q){
   }
   words.dir='auto'
   words.textContent=q.wish
-  about.textContent=[(q.name||'No name')+(q.via?' ('+q.via[0].toUpperCase()+q.via.slice(1)+')':''),q.place||'Yerevan',ago(q.made)].join('  ·  ')
+  about.textContent=[(q.screen?'Big screen':q.name||'No name')+(q.via?' ('+q.via[0].toUpperCase()+q.via.slice(1)+')':''),q.place||'Yerevan',ago(q.made)].join('  ·  ')
   row.className='choices'
   for(const [label,to] of views[view].choices){
     const b=document.createElement('button')

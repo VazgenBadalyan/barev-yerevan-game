@@ -6,7 +6,8 @@ import { cityPoint } from './republicPlan.js'
 // The visible halo and the pool below it share the same measured lamp locations.
 export const squareLamps = [
   ...[-30, 46].flatMap((x) => [-86, -104, -122].map((z) => [x, z])),
-  ...[-26, -13, 28, 41].map((x) => [x, -53]),
+  // The first one stood at -26 until the big screen came (screenSpot.js).
+  ...[-22, -13, 28, 41].map((x) => [x, -53]),
   [-71, -29],
   [-90, -4],
   [-63, 51],
@@ -185,8 +186,9 @@ export function updateLights(p, tiles, halos) {
 
 // One shadow-free beam for the occupied car, including on slopes and steps.
 // Keep the light count stable across time changes and getting in and out.
-export function drivingLight(scene) {
-  const light = new T.SpotLight(0xfff9ec, 0, 42, 0.59, 0.68, 1.2)
+// It is here from the start, because every program depends on how many lights there are.
+export const headlamp = new T.SpotLight(0xfff9ec, 0, 42, 0.59, 0.68, 1.2)
+export function drivingLight(scene, light = headlamp) {
   scene.add(light, light.target)
   return (car) => {
     light.intensity = car ? 138 * evening.value : 0

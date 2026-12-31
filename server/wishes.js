@@ -1,15 +1,18 @@
 // The wishes people leave in the city. A new wish waits until somebody approves
 // it. Until then nobody else can read it. The same code runs beside `npm run dev`
 // and on a host: it needs only a small SQL database and a web request.
+import { begin, languageOf, languages, readText, skies, startOf, wishOf } from '../src/bigScreenWishes.js'
 import { insideApp } from '../src/signWays.js'
 import { onAragats } from '../src/aragatsSpot.js'
 import { commentId, packSpot, readSpot, tidy, tidyComment, tidyWish, wishId, wishLink } from '../src/wishLink.js'
 import { answerNotes, isEmail, noteTables } from './answerNotes.js'
 import { approvePage } from './approvePage.js'
 import { code, digest } from './codes.js'
+import { atOnce, named } from './firstNames.js'
 import { cleanJpeg, fromText, toText } from './jpeg.js'
 import { language, messagePage } from './messagePage.js'
 import { nearestView } from '../src/nearestView.js'
+import { screenPage } from './screenPage.js'
 import { muteBook, muteSays, muteTables } from './mutes.js'
 import { countedTable, savedCount } from './savedCount.js'
 import { signDesk, signLimits, signedPage } from './signIn.js'
@@ -38,6 +41,16 @@ export const limits = {
   reports: 3,
   // A photo shows real people, so one report hides it until you look again.
   photoReports: 1,
+  // Messages for the big screen from one internet connection in a day. Many phones share one.
+  screenPerDay: 200,
+  // How many of them can be own words, because somebody has to read each one: from one
+  // connection, and from one browser.
+  screenWordsPerDay: 120,
+  screenWordsEach: 20,
+  // The newest messages on it, and how many of them one browser and one connection can have.
+  screen: 24,
+  screenEach: 4,
+  screenLine: 12,
   // A player hears about this many of their own messages at once.
   news: 20,
   // Near one spot, and in the whole city. The choice changes every day.
@@ -45,6 +58,8 @@ export const limits = {
   shown: 400,
 }
 const states = ['waiting', 'shown', 'refused']
+// What a message on the big screen has where a comment has the one it answers.
+const onScreen = 'screen'
 const tables = [
   `CREATE TABLE IF NOT EXISTS wishes (id TEXT PRIMARY KEY, wish TEXT NOT NULL, name TEXT NOT NULL,
     place TEXT NOT NULL, at TEXT NOT NULL, state TEXT NOT NULL, made INTEGER NOT NULL,
@@ -376,7 +391,7 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     if (!q.words || JSON.stringify([sent.words, sent.name]).length > 4000) return sorry(400, 'Write something first.')
     if (!(await isHere(wish))) return sorry(404, 'This message is not in the city any more.')
     await forget()
-    if ((await count('comments WHERE who = ?', who)) >= limits.commentsPerDay)
+    if ((await count('comments WHERE who = ? AND wish <> ?', who, onScreen)) >= limits.commentsPerDay)
       return sorry(429, 'That’s enough comments for one day. Come back tomorrow.')
     if (await crowded()) return sorry(503, tooMany)
     const id = 'c_' + code(10),
@@ -389,6 +404,81 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
     await sign(id, by, 'comments')
     if (notes) await notes.own(id)
     return json({ id, lock }, 201)
+  }
+  // A message for the big screen on Republic Square. It is kept like a comment on the
+  // screen, so the same yes, no and mute work for it: `words` is the message, and `name`
+  // says its language, its sky and whether somebody has to read it. The first ones, of 31 December 2026, were a name in
+  // `words`, and `name` said which of the ten lines goes before it and in which language.
+  const onIt = (q) => {
+    const [kind, lang, sky] = q.name.split(' ')
+    if (!languages.includes(lang) || (kind !== 'text' && !wishOf(kind))) return null
+    const text = kind === 'text' ? q.words : begin(kind, lang, q.words),
+      start = startOf(text)
+    // A game that was opened before then knows only a line and a name.
+    return { id: q.id, text, lang, sky: start?.sky ?? sky, ...(start?.rest ? { wish: start.key, lang: start.lang, name: start.end ? start.rest.replace(/\?$/, '') : start.rest } : {}) }
+  }
+  // Counted the same for everybody, whatever became of them, so a muted writer notices nothing.
+  async function tooManyWords(who, ip, me) {
+    const own = "wish = ? AND comments.name LIKE 'text % own'"
+    if ((await count(`comments WHERE who = ? AND ${own}`, who, onScreen)) >= limits.screenWordsPerDay) return true
+    const { browser } = await mutes.writer(connection(ip), me)
+    return !!browser && (await count(`comments JOIN writers ON writers.id = comments.id WHERE ${own} AND browser = ? AND comments.made > ?`, onScreen, browser, now() - day)) >= limits.screenWordsEach
+  }
+  async function putUp(request, who, ip) {
+    const sent = Object(await body(request, 2000)),
+      old = sent.text === undefined
+    if (old && !(wishOf(sent.wish) && languages.includes(sent.lang) && readText(sent.name))) return sorry(400, 'Unknown choice')
+    const text = named(readText(old ? begin(sent.wish, sent.lang, readText(sent.name)) : sent.text))
+    if (!text) return sorry(400, 'Write something first.')
+    await forget()
+    if ((await count('comments WHERE who = ? AND wish = ?', who, onScreen)) >= limits.screenPerDay) return sorry(429, 'That’s enough for one day. Come back tomorrow.')
+    const up = atOnce(text)
+    if (!up && (await tooManyWords(who, ip, sent.me))) return sorry(429, 'That’s enough for one day. Come back tomorrow.')
+    if (await crowded()) return sorry(503, tooMany)
+    const id = 'c_' + code(10),
+      lock = code(24),
+      lang = startOf(text)?.lang ?? languageOf(text, sent.lang),
+      sky = startOf(text)?.sky ?? (skies.includes(sent.sky) ? sent.sky : skies[0]),
+      kind = ['text', lang, sky, up ? 'known' : 'own'].join(' ')
+    let { state, decided } = await receive(id, ip, sent.me)
+    if (state === 'waiting' && up) [state, decided] = ['shown', now()]
+    await db.run(
+      'INSERT INTO comments (id, wish, words, name, state, made, decided, lock, who) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ...[id, onScreen, text, kind, state, now(), decided, await digest(lock), who],
+    )
+    // A muted writer gets the same answer as everybody.
+    return json({ lock, up, ...onIt({ id, words: text, name: kind }) }, 201)
+  }
+  async function screen() {
+    const rows = await db.all(
+      "SELECT comments.id, words, name, who, COALESCE(browser, '') AS browser FROM comments LEFT JOIN writers ON writers.id = comments.id WHERE wish = ? AND state = 'shown' ORDER BY decided DESC, comments.id LIMIT 240",
+      onScreen,
+    )
+    const list = [],
+      each = new Map(),
+      had = new Set()
+    for (const q of rows) {
+      const one = onIt(q),
+        same = one?.text.toLowerCase(),
+        // A family on one WiFi is many people. Without a browser code the connection counts.
+        most = [[q.browser || q.who, limits.screenEach], ['line ' + q.who, limits.screenLine]].filter(([from]) => from && from !== 'line ')
+      if (!one || had.has(same) || most.some(([from, n]) => (each.get(from) || 0) >= n)) continue
+      had.add(same)
+      for (const [from] of most) each.set(from, (each.get(from) || 0) + 1)
+      list.push(one)
+      if (list.length === limits.screen) break
+    }
+    return json(list, 200, { 'cache-control': 'public, max-age=10' })
+  }
+  async function oneOnIt(id) {
+    const [q] = await db.all('SELECT id, words, name, state, made, decided FROM comments WHERE id = ? AND wish = ?', id, onScreen)
+    // The link of a muted writer opens like every other, unless it got a No of its own later. Only the square leaves it out.
+    const one = q && onIt(q)
+    return one && (q.state === 'shown' || (q.state === 'refused' && q.decided - q.made < 2000 && atOnce(one.text) && (await mutes.caught(id)))) ? one : null
+  }
+  async function screenMessage(id) {
+    const one = await oneOnIt(id)
+    return one ? json(one) : sorry(404, 'This is not on the screen.')
   }
   // An email for news about the city. It goes to the chat of the person who decides, and
   // this answer waits for that, because the chat is the only place that has it.
@@ -497,7 +587,13 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       ...[...values, ...values, limit],
     )
     // A comment makes sense only next to the message it answers.
-    for (const q of rows) if (q.under) q.about ||= builtIn(q.under)?.wish || ''
+    for (const q of rows) {
+      if (q.under === onScreen) {
+        // The person who decides reads what would be on the screen.
+        const one = onIt({ id: q.id, words: q.wish, name: q.name })
+        Object.assign(q, { wish: one?.text ?? q.wish, screen: true, name: '', place: 'Republic Square' })
+      } else if (q.under) q.about ||= builtIn(q.under)?.wish || ''
+    }
     return mutes.explain(rows)
   }
   async function review(url) {
@@ -619,6 +715,11 @@ export function wishServer({ db, key, salt, now = Date.now, first: builtIn = () 
       return hidden ? then(response, () => bot.tell(first)) : response
     }
     if (first === 'm' && wishId(second) && /^(GET|HEAD)$/.test(method)) return card(second, request, home)
+    if (first === 'screen' && !second && method === 'GET') return screen()
+    if (first === 'screen' && commentId(second) && method === 'GET') return screenMessage(second)
+    if (first === 'screen' && !second && method === 'POST') return then(counted(await putUp(request, await who(), ip)), () => bot.tell())
+    if (first === 'm' && commentId(second) && /^(GET|HEAD)$/.test(method))
+      return screenPage({ one: await oneOnIt(second), home, lang: language(request.headers.get('accept-language')), head: method === 'HEAD' })
     if (first === 'news' && !second && method === 'GET') return news(new URL(request.url))
     if (first === 'welcome' && !second && method === 'GET') return welcome()
     if (wishId(first) && second === 'photo' && method === 'GET') return photo(first, request)

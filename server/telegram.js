@@ -49,10 +49,11 @@ const more = { inline_keyboard: [[{ text: 'Show them', callback_data: 'more' }]]
 export function card(q, home) {
   const lines = []
   if (q.reports) lines.push((q.reports === 1 ? '1 person' : q.reports + ' people') + ' reported this. It is hidden until you decide.', '')
-  if (q.under) lines.push('Comment on: ' + (q.about || 'a message'), '')
+  if (q.screen) lines.push('For the big screen on Republic Square:', '')
+  else if (q.under) lines.push('Comment on: ' + (q.about || 'a message'), '')
   const before = lines.map((line) => line + '\n').join('')
   const name = (q.name || 'No name') + (q.via ? ' · signed in with ' + signNames[q.via] : '')
-  const after = [q.under ? name : name + ' · ' + (q.place || 'Yerevan'), q.unseen ? unseen : q.face && faces[q.photo ? 'beside' : 'alone'], stands[q.state], q.state === 'refused' && q.muted && '🔇 ' + muteSays(q)].filter(Boolean).join('\n\n')
+  const after = [q.screen ? '' : q.under ? name : name + ' · ' + (q.place || 'Yerevan'), q.unseen ? unseen : q.face && faces[q.photo ? 'beside' : 'alone'], stands[q.state], q.state === 'refused' && q.muted && '🔇 ' + muteSays(q)].filter(Boolean).join('\n\n')
   const buttons = [choices[q.state], writer(q)].filter((row) => row.length).map((row) => row.map(([text, to, style]) => ({ text, callback_data: to + ':' + q.id, ...(style && { style }) })))
   const spot = q.state === 'shown' && q.at && home?.startsWith('https:') && readSpot(q.at.split(','))
   if (spot) buttons.push([{ text: 'See it in the city', url: wishLink(home + '/', { ...q, spot }) }])

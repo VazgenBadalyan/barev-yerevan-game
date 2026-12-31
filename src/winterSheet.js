@@ -444,9 +444,8 @@ export function winterSheet() {
 
 // The light of the bulbs is drawn by fairyLights. Here only shelves, signs and
 // painted bars shine a little, more after dark.
-export function winterMaterial() {
-  const map = winterSheet(),
-    side = phone ? 1024 : 2048
+export function winterMaterial(map = winterSheet()) {
+  const side = phone ? 1024 : 2048
   const patch = (s) => {
     s.uniforms.dusk = evening
     s.vertexShader = s.vertexShader

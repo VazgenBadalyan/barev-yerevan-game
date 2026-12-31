@@ -136,8 +136,8 @@ export function streetFurniture(scene) {
   }
 }
 
-function solidMaterial() {
-  const material = new T.MeshStandardMaterial({ map: picture(), vertexColors: true, roughness: 0.6, metalness: 0.12 })
+export function solidMaterial(map = picture()) {
+  const material = new T.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.6, metalness: 0.12 })
   // Lamps and posters shine in the evening, snow lies on what looks up.
   material.onBeforeCompile = (s) => {
     s.uniforms.dusk = evening

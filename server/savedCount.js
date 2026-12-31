@@ -23,13 +23,13 @@ export function savedCount({ db, place, post = (...q) => fetch(...q) }) {
         `SELECT id, made, EXISTS (SELECT 1 FROM photos WHERE wish = wishes.id) AS photo FROM wishes WHERE id IN (${marks(ids)}) ORDER BY made`,
         ...ids,
       )
-      const replies = await db.all(`SELECT id, made FROM comments WHERE id IN (${marks(ids)}) ORDER BY made`, ...ids)
+      const replies = await db.all(`SELECT id, made, wish = 'screen' AS screen FROM comments WHERE id IN (${marks(ids)}) ORDER BY made`, ...ids)
       const event = (name, made, more = {}) => ({
         event: name,
         timestamp: new Date(Number(made)).toISOString(),
         properties: { distinct_id: 'the site itself', $process_person_profile: false, $geoip_disable: true, $lib: 'barev-yerevan-server', ...more },
       })
-      const batch = [...rows.map((q) => event('message saved', q.made, { photo: !!q.photo })), ...replies.map((q) => event('comment saved', q.made))]
+      const batch = [...rows.map((q) => event('message saved', q.made, { photo: !!q.photo })), ...replies.map((q) => event(q.screen ? 'screen name saved' : 'comment saved', q.made))]
       const r = await post(place.host + '/batch/', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

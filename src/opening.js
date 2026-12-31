@@ -32,6 +32,8 @@ const handful = 6
 const fresh = 2
 const nothing = () => {}
 const eye = new Camera()
+// The name of a thing, or of the first one around it that has a name.
+const called = (q) => (q ? q.name || called(q.parent) : 'something without a name')
 
 // The renderer only reads these two methods from the thing it prepares. done hears of
 // each right after its turn.
@@ -96,13 +98,17 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
     little = new Set(), // programs of the first picture that draw only small things
     beginning = null,
     filling = null,
-    rounds = 3 // so often it looks for what turned up meanwhile
+    rounds = 3, // so often it looks for what turned up meanwhile
+    foretold = null // how well the early ones fitted
   const sight = firstSight(renderer, now),
     out = new Set(), // things of the city that stay out of its pictures for now
     needs = new Map(), // which programs a thing of the first picture is drawn with
+    told = new Set(), // programs that were asked for before the city stood
+    cuts = [],
     also = [],
     after = [],
     greeting = [],
+    settling = [],
     // What each surface is drawn with, for every way it is used.
     looks = new WeakMap()
   function remember(q, material = q.material) {
@@ -140,6 +146,7 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
   function trust() {
     careful = false
     out.clear()
+    cuts.length = 0
     filling = null
     for (const one of also) one.trust?.()
   }
@@ -233,7 +240,7 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
     }
     for (const one of also) if (!one.asked) for (const program of ((one.asked = true), one.prepare(camera))) needed.add(program)
     if (sight.can) {
-      const cut = sight.prepare(all.filter(worthAsking))
+      const cut = [...cuts, ...sight.prepare(all.filter(worthAsking))]
       const questions = first.filter(worthAsking), sure = first.filter((q) => !worthAsking(q))
       wait(sure)
       yield
@@ -399,6 +406,7 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
   }
   function* everything(camera, { drive, arrive }) {
     if (parallel) yield* around(camera, drive?.())
+    settle()
     arrive.drive()
     // One new thing at a time.
     yield* pause(arrive.rest)
@@ -413,6 +421,11 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
       arrive.reflections()
       arrive.done?.('reflections')
     }
+  }
+  let settled = false
+  function settle() {
+    settled = true
+    for (const use of settling.splice(0)) use()
   }
   // A phone gets one extra after another, and goes without some, see extras.js.
   function* turn({ may }, name) {
@@ -547,6 +560,24 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
       }
       return true
     },
+    // Whether it helps to ask before the city stands.
+    get early() {
+      return parallel && state === 'new' && !renderer.getContext?.().isContextLost()
+    },
+    // Asks for the programs of things that only look like those of the first picture, while
+    // the city is still being built, see firstSurfaces.js. later: lights that come with it.
+    // Nobody waits for these here: hold does, for those that the picture needs.
+    foretell(things, later = []) {
+      if (!this.early) return
+      const own = new Set(renderer.info.programs)
+      if (sight.can) cuts.push(...sight.prepare(things.filter(worthAsking)))
+      for (const q of ask(things, eye, lit([...lamps(), ...later]))) if (!own.has(q)) told.add(q)
+    },
+    // How well that fitted the first picture: how many of its programs were asked for early,
+    // who had to wait for a large one all the same, and which ones nobody needed.
+    get foretold() {
+      return foretold
+    },
     // Programs that every picture goes through. prepare(camera) asks for them. trust() hears
     // that nobody can tell when they are ready, so there is no point in waiting.
     needs: (prepare, trust) => also.push({ prepare, trust }),
@@ -575,6 +606,8 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
     // for its programs then, not while people wait for the city.
     greeted: () => (begun ? Promise.resolve() : new Promise((ok) => greeting.push(ok))),
     whole: () => (drawn && !out.size && !after.length ? Promise.resolve() : new Promise((ok) => after.push(ok))),
+    // settled: resolves once everything around the player has its programs too.
+    settled: () => (settled ? Promise.resolve() : new Promise((ok) => settling.push(ok))),
     // Called after every picture. Brings what the first one went without: the
     // first drive, which has cars and a view of its own, the shadows and the
     // reflections. "arrive" is told when each of them can be drawn.
@@ -586,6 +619,7 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
       } catch (error) {
         // Without the preparation they come all the same, which is better than never.
         console.warn('The rest of the city could not be prepared', error)
+        settle()
         following = unprepared(arrive)
         if (!following.next().done) return
       }
@@ -599,6 +633,12 @@ export function openingView(renderer, scene, now = () => performance.now(), tidy
       if (begun || state !== 'open') return
       begun = true
       openedAt = now()
+      if (told.size) {
+        const used = new Set([...needs.values()].flat())
+        // Names, and not the things: those may leave with the city.
+        const late = [...needs].filter(([q, list]) => q.isMesh && list.some((p) => !told.has(p)) && [q.material].flat().some((m) => !m.isShaderMaterial))
+        foretold = { early: [...used].filter((p) => told.has(p)).length, needed: used.size, late: [...new Set(late.map(([q]) => called(q)))], idle: [...told].filter((p) => !used.has(p)).map((p) => p.name || p.type) }
+      }
       needs.clear()
       for (const hello of greeting.splice(0)) hello()
     },

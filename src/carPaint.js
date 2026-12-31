@@ -27,14 +27,15 @@ export function carTable(most) {
   return table
 }
 
-export function carSurface(table) {
+// inks, skins: draw the two sheets, once somebody needs them.
+export function carSurface(table, inks = inkSheet, skins = skinSheet) {
   const material = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0 })
   material.name = 'cars'
   const ink = { value: null },
     skin = { value: null }
   material.onBeforeCompile = (s) => {
-    ink.value ??= inkSheet()
-    skin.value ??= skinSheet()
+    ink.value ??= inks()
+    skin.value ??= skins()
     Object.assign(s.uniforms, { carTable: { value: table }, carInk: ink, carSkin: skin, carNight: evening, carWinter: winter })
     s.vertexShader =
       `attribute vec4 tint, part;

@@ -103,7 +103,7 @@ const houseColor = `
  }
  diffuseColor.rgb=stone;
 `
-function houseMaterial() {
+export function houseMaterial() {
   const m = std(0xffffff, { roughness: 0.86 })
   m.name = 'Far houses'
   m.onBeforeCompile = (s) => {
@@ -137,7 +137,7 @@ function houseMaterial() {
 
 // The cards of streetTrees.js, without those of tiles in full detail.
 let cards
-function treeMaterial(original) {
+export function treeMaterial(original) {
   if (cards) return cards
   cards = original.clone()
   cards.customProgramCacheKey = () => 'far trees'
@@ -360,7 +360,7 @@ export function farGround(compressed) {
   return update
 }
 
-function groundMaterial(plan, overview, uv) {
+export function groundMaterial(plan, overview, uv) {
   const material = std(0xffffff, { roughness: 0.95 })
   material.name = 'Far ground'
   material.userData.cut = true // see firstSight.js

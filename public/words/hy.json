@@ -112,6 +112,8 @@
     "Quick controls": "Ինչպես խաղալ",
     "Close quick controls": "Փակել",
     "Drive around Yerevan": "Շրջել մեքենայով",
+    "Write on the big screen": "Գրիր մեծ էկրանին",
+    "Everyone on Republic Square sees it": "Կտեսնեն բոլորը՝ Հանրապետության հրապարակում",
     "Deliver a wedding cake": "Հասցնել հարսանեկան տորթը",
     "Find the 2026 highlights": "Գտնել 2026-ի պահերը",
     "Leave a message": "Գրառում թողնել",
@@ -310,6 +312,15 @@
    "name": "Map",
    "read": false,
    "lines": {
+    "Teleport": "Տելեպորտ",
+    "Be there now": "Միանգամից տեղում",
+    "Navigate": "Երթուղի",
+    "Where to?": "Ո՞ւր գնանք",
+    "Places": "Տեղեր",
+    "Looking for it…": "Փնտրում ենք…",
+    "Nothing found. Try another spelling.": "Ոչինչ չգտնվեց։ Փորձիր ուրիշ կերպ գրել։",
+    "Back to the list": "Վերադառնալ ցուցակին",
+    "Map and travel": "Քարտեզ և ճամփորդություն",
     "Yerevan": "Երևան",
     "Find a street or place": "Գտիր փողոց կամ տեղ",
     "Street, address or place…": "Փնտրել…",
@@ -3914,6 +3925,31 @@
     "Put on the apron": "Գոգնոցը հագնել",
     "Make a vase": "Ծաղկաման պատրաստել",
     "Araratyan 82": "Արարատյան 82"
+   }
+  },
+  {
+   "name": "Big screen",
+   "read": false,
+   "lines": {
+    "Your words": "Քո գրառումը",
+    "Put it up": "Գրել էկրանին",
+    "Or start with one of these": "Կամ սկսիր սրանցից մեկով",
+    "Everyone on the square can see it.": "Հրապարակում բոլորը կտեսնեն։",
+    "That would be too long. Make it a little shorter first.": "Շատ երկար կստացվի։ Նախ մի քիչ կրճատիր։",
+    "Going up…": "Հիմա կերևա…",
+    "It did not go through. Try again.": "Չուղարկվեց։ Նորից փորձիր։",
+    "On the big screen now": "Հիմա մեծ էկրանին է",
+    "Almost there": "Քիչ մնաց",
+    "Send the link. It opens right here, with your words on the screen.": "Ուղարկիր հղումը. կբացվի հենց այստեղ, և էկրանին կլինի քո գրածը։",
+    "Only you see it for now. We read it first, then it goes up for everyone.": "Առայժմ միայն դու ես տեսնում։ Նախ մենք կկարդանք, հետո կերևա բոլորին։",
+    "Write another": "Գրել ևս մեկը",
+    "Copied. Now send it.": "Պատճենված է։ Հիմա ուղարկիր։",
+    "It is up. Everyone can see it now.": "Էկրանին է։ Հիմա բոլորը կտեսնեն։",
+    "For you, on the big screen": "Քեզ համար՝ մեծ էկրանին",
+    "Write one too": "Ես էլ եմ ուզում գրել",
+    "Walk around Yerevan": "Շրջել Երևանում",
+    "That’s enough for one day. Come back tomorrow.": "Այսօրվա համար հերիք է։ Վաղը նորից արի։",
+    "Too many messages are waiting to be read. Try again tomorrow.": "Շատ գրառումներ են սպասում։ Վաղը նորից փորձիր։"
    }
   }
  ]

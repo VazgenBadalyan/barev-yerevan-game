@@ -219,7 +219,8 @@ export const views = 4
 export const frame = { width: 160, height: 192, columns: 16 }
 // Takes pictures of shapes from four sides, without light. The light is added
 // when they are shown. "count" is the number of shapes there will be.
-export function photographer(renderer, count, phone) {
+// material: what they are drawn with, for ask().
+export function photographer(renderer, count, phone, material) {
   const lines = Math.ceil((count * views) / frame.columns),
     k = phone ? 0.5 : 1,
     w = frame.width * k,
@@ -296,6 +297,20 @@ export function photographer(renderer, count, phone) {
   return {
     texture: album.texture,
     lines,
+    // Asks for the two programs of a picture, long before the first one is taken. A program
+    // also depends on the sheet it draws on, and there is no light in the studio.
+    ask() {
+      const before = renderer.getRenderTarget(),
+        tree = new T.Mesh(print.geometry, material)
+      try {
+        renderer.setRenderTarget(film)
+        renderer.compile(tree, camera, studio)
+        renderer.setRenderTarget(album)
+        renderer.compile(wall, camera)
+      } finally {
+        renderer.setRenderTarget(before)
+      }
+    },
     // Gives back how high the picture is, in heights of the tree.
     add(i, geometry, material, height) {
       geometry.computeBoundingBox()

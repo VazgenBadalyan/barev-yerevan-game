@@ -6,6 +6,27 @@ import { overlook } from './republicPlan.js'
 import { komitas } from './komitasPlan.js'
 import { waitingSpot } from './sameSpot.js'
 
+// The place of a message or a highlight that somebody sent as a link.
+function linked(params) {
+  const pin=params.get('start')==='card'?pins.find(([id])=>id===params.get('card')):null
+  return pin?{x:pin[1],z:pin[2]}:readSpot((params.get('at')||'').split(','))
+}
+// What the first picture shows: the big screen on Republic Square, the museum across from it,
+// streets somewhere else, or nothing of these on Mount Aragats and in the apartment.
+export function outlook(location, page) {
+  const back=waitingSpot(page)
+  if (back) return back.up || savedApartment(back) || onAragats(back) ? '' : 'streets'
+  const params=new URLSearchParams(location.search), start=params.get('start')
+  if (start==='aragats') return ''
+  if (start==='wish' || start==='card') {
+    // Two buttons of the front page name no place, and a link may have one that is gone.
+    const q=linked(params)
+    return !q ? 'museum' : onAragats(q) ? '' : 'streets'
+  }
+  if (start==='screen' || start==='vardavar') return 'museum'
+  return start || location.hash ? 'streets' : 'screen'
+}
+
 // Decide this before requesting geometry. Reading a crash recovery point must
 // leave the one-shot record intact until game() has restored the whole visit.
 export function arrivalSite(location, page, starts, plotKey) {
@@ -15,8 +36,7 @@ export function arrivalSite(location, page, starts, plotKey) {
   const params=new URLSearchParams(location.search)
   const start=params.get('start')
   if (start==='wish' || start==='card') {
-    const pin=start==='card'?pins.find(([id])=>id===params.get('card')):null
-    const q=pin?{x:pin[1],z:pin[2]}:readSpot((params.get('at')||'').split(','))
+    const q=linked(params)
     if(q && onStreetMap(q.x, q.z) && !onAragats(q))return {x:q.x,z:q.z}
   }
   if (starts && Object.hasOwn(starts,start)) {

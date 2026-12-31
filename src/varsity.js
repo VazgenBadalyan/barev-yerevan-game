@@ -68,44 +68,8 @@ function shell(t, u) {
 // jacket. How much of their width is left at this distance from the middle and this height.
 export const underJacket = (x, h) => (x < 0.215 ? 1 - 0.075 * fade(h, -0.062, -0.036) : 1)
 
-export function varsity(root, body, badge) {
-  const m = new T.MeshStandardMaterial({
-    map: woven(),
-    vertexColors: true,
-    side: T.DoubleSide,
-    roughness: 0.91,
-  })
-  const parts = [panel(new T.Group(), m, 70, 88, shell, { closed: true, inside: true }).geometry]
-  // A pair of pearly snap fasteners on each row, perfectly attached to the placket.
-  for (const sign of [-1, 1])
-    for (let j = 0; j < 7; j++) {
-      const h = 0.017 + j * 0.084
-      const x = sign * (0.077 - 0.042 * fade(h, 0.02, 0.473))
-      let t = 0
-      for (let i = 0; i < 14; i++) t += (shell(t, 0)[1] < h ? 1 : -1) * 0.5 ** (i + 1)
-      const u = Math.asin(abs(x) / section(cut, t)[1]) / (2 * PI)
-      const z = shell(t, sign * u)[2]
-      const g = new T.SphereGeometry(0.0071, 10, 6).scale(1, 1, 0.59).translate(x, h, z + 0.0015)
-      const tone = new Float32Array(g.attributes.position.count * 3).fill(1)
-      g.setAttribute('color', new T.BufferAttribute(tone, 3))
-      parts.push(g)
-    }
-  const g = mergeGeometries(parts)
-  const ids = [],
-    weights = [],
-    p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i),
-      wa = fade(y, 0.018, 0.21),
-      wb = fade(y, 0.21, 0.46)
-    ids.push(0, 1, 2, 0)
-    weights.push(1 - wa, wa - wb, wb, 0)
-  }
-  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
-  g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
-  const fasteners = new Float32Array(p.count)
-  fasteners.fill(1, parts[0].attributes.position.count)
-  g.setAttribute('fastener', new T.BufferAttribute(fasteners, 1))
+export function knit(map, badge) {
+  const m = new T.MeshStandardMaterial({ map, vertexColors: true, side: T.DoubleSide, roughness: 0.91 })
   m.customProgramCacheKey = () => 'varsity-knit-2'
   m.onBeforeCompile = (s) => {
     s.uniforms.badge = { value: badge }
@@ -193,6 +157,42 @@ export function varsity(root, body, badge) {
           '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.3,pattern.w);',
         )
   }
+  return m
+}
+
+export function varsity(root, body, badge) {
+  const m = knit(woven(), badge)
+  const parts = [panel(new T.Group(), m, 70, 88, shell, { closed: true, inside: true }).geometry]
+  // A pair of pearly snap fasteners on each row, perfectly attached to the placket.
+  for (const sign of [-1, 1])
+    for (let j = 0; j < 7; j++) {
+      const h = 0.017 + j * 0.084
+      const x = sign * (0.077 - 0.042 * fade(h, 0.02, 0.473))
+      let t = 0
+      for (let i = 0; i < 14; i++) t += (shell(t, 0)[1] < h ? 1 : -1) * 0.5 ** (i + 1)
+      const u = Math.asin(abs(x) / section(cut, t)[1]) / (2 * PI)
+      const z = shell(t, sign * u)[2]
+      const g = new T.SphereGeometry(0.0071, 10, 6).scale(1, 1, 0.59).translate(x, h, z + 0.0015)
+      const tone = new Float32Array(g.attributes.position.count * 3).fill(1)
+      g.setAttribute('color', new T.BufferAttribute(tone, 3))
+      parts.push(g)
+    }
+  const g = mergeGeometries(parts)
+  const ids = [],
+    weights = [],
+    p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i),
+      wa = fade(y, 0.018, 0.21),
+      wb = fade(y, 0.21, 0.46)
+    ids.push(0, 1, 2, 0)
+    weights.push(1 - wa, wa - wb, wb, 0)
+  }
+  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
+  g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
+  const fasteners = new Float32Array(p.count)
+  fasteners.fill(1, parts[0].attributes.position.count)
+  g.setAttribute('fastener', new T.BufferAttribute(fasteners, 1))
   const jacket = new T.SkinnedMesh(g, m)
   jacket.name = 'Yerevan varsity jacket'
   jacket.castShadow = jacket.receiveShadow = true
