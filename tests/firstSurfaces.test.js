@@ -62,3 +62,10 @@ test('Afterwards only the surfaces that the city uses itself stay', () => {
     assert.ok(!gone.has(own))
   }
 })
+test('Ground, kerbs and paint are asked for as the plain tiles of the city use them', async () => {
+  const { cutsAt } = await import('../src/metroCuts.js')
+  const plain = cutsAt(-6000, 3000, 102)
+  assert.equal(plain, '')
+  const keys = new Set(all({ view: 'streets' }).map(({ material }) => material.customProgramCacheKey()))
+  for (const kind of ['ground', 'kerb', 'road paint']) assert.ok(keys.has(kind + plain), kind)
+})

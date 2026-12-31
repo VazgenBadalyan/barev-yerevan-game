@@ -851,6 +851,8 @@ export function game(world, home) {
   // around the goal, so that the first picture there does not stand still.
   const besideRoad=(sights)=>({...sights,async prepare(p) {
     await sights.prepare(p)
+    // Before the first picture the opening does this itself, and only for what shows.
+    if(!opening.open)return
     await Promise.race([warmNow(oneOfEach(scene)).catch((error)=>console.warn(error)),new Promise((ok)=>setTimeout(ok,2500))])
   }})
   const travel=districtTravel({
@@ -4605,8 +4607,10 @@ export function game(world, home) {
     me: () => liked.me,
     game: () => document.documentElement.lang,
     first: !waitingSpot() && !new URLSearchParams(location.search).get('start') && !location.hash,
-    linked: new URLSearchParams(location.search).get('start') === 'screen' ? new URLSearchParams(location.search).get('id') : '',
+    linked: !waitingSpot()?.out && new URLSearchParams(location.search).get('start') === 'screen' ? new URLSearchParams(location.search).get('id') : '',
     may: () => opening.open && (!hello.left || !!new URLSearchParams(location.search).get('id')),
+    // Down in the metro or at the lake nobody stands before the screen.
+    busy: () => !!outing.active,
     chime,
     toast,
     halt() {

@@ -253,8 +253,8 @@ async function makeScreen({ scene, evening }) {
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt))
 const second = (n) => new Promise((done) => setTimeout(done, n * 1000))
 
-// tools: { scene, evening, city, me, game, hud, halt, face, free, chime, toast, linked, first }
-export async function openScreen({ scene, evening, city, me, game, hud, halt, face, free, where, cars, chime, toast, linked, first }) {
+// tools: { scene, evening, city, me, game, hud, halt, face, free, chime, toast, linked, first, busy }
+export async function openScreen({ scene, evening, city, me, game, hud, halt, face, free, where, cars, chime, toast, linked, first, busy = () => false }) {
   const glass = await makeScreen({ scene, evening })
   const turns = screenTurns({ lang: game() })
   let left = 0,
@@ -372,7 +372,7 @@ export async function openScreen({ scene, evening, city, me, game, hud, halt, fa
     rising = 0
     card?.sheet.classList.remove('away')
   }
-  if (guest) greet()
+  if (guest && !busy()) greet()
   return {
     ready: true,
     glass,

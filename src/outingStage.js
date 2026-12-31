@@ -94,7 +94,13 @@ export function outingStage({ id, title, small = '', player, held: steer, input,
 
   // Words over somebody's head. who: { pos, eyes } or a person of outingPeople.js.
   const bubble = $('.crowdReply'), over = new T.Vector3()
-  let speaker = null, speaking = 0
+  let speaker = null, speaking = 0, kept = null
+  // A narrow screen has the task above and the words close to it. kept: how far down the
+  // words have to end there, and how far to the right the task reaches.
+  function room() {
+    const { right, bottom } = $('.task').getBoundingClientRect()
+    return { right, low: bottom ? bottom + bubble.offsetHeight + 10 : 0 }
+  }
   function speak(who, [hy, en], seconds = 4) {
     speaker = who
     speaking = seconds
@@ -102,6 +108,7 @@ export function outingStage({ id, title, small = '', player, held: steer, input,
     bubble.firstChild.textContent = hy
     bubble.firstChild.hidden = !hy
     bubble.lastChild.textContent = en
+    kept = null
   }
   function caption(dt) {
     if (!speaker) return
@@ -115,7 +122,9 @@ export function outingStage({ id, title, small = '', player, held: steer, input,
     }
     bubble.hidden = over.z >= 1
     const half = min(124, innerWidth * 0.44)
-    const x = clamp(innerWidth * 0.5 * (1 + over.x), half, innerWidth - half), y = max(130, innerHeight * 0.5 * (1 - over.y))
+    const x = clamp(innerWidth * 0.5 * (1 + over.x), half, innerWidth - half)
+    if (!bubble.hidden) kept ??= room()
+    const y = max(130, kept && x - half < kept.right ? kept.low : 0, innerHeight * 0.5 * (1 - over.y))
     bubble.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translate(-50%,-100%)`
     bubble.style.opacity = min(1, speaking * 5)
   }

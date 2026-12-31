@@ -76,7 +76,7 @@ export const firstSurfaces = ({ view = 'screen', small = phone, snow = winter.va
     elsewhere = !screen && !(small && museum)
   let ground
   const list = [
-    () => one((ground = groundMaterial(map, { x: 0, z: 0, span: 1, designed: false, metro: false }))),
+    () => one((ground = groundMaterial(map, { x: 0, z: 0, span: 1, designed: false, metro: '' }))),
     elsewhere && (() => one(kerbMaterial(ground))),
     () => one(masonry()),
     square && (() => one(motley('rose'))),
@@ -84,7 +84,7 @@ export const firstSurfaces = ({ view = 'screen', small = phone, snow = winter.va
     // The seven springs stand at the edge of the square.
     square && (() => batch(pulpulakStone())),
     () => batch(carSurface(null, nothing, nothing)),
-    (elsewhere || (screen && !small)) && (() => one(real(paintMaterial(false)))),
+    (elsewhere || (screen && !small)) && (() => one(real(paintMaterial('')))),
     screen && !small && (() => one(shopMaterial(null))),
     !screen && (() => one(farGround(map, map, [1, 1, 0, 0]))),
     () => body(complexionMaterial(models.aram.scene.getObjectByProperty('isMesh', true).material, 10, 8, 0xffffff, new T.Vector4(), [0, 0])),
