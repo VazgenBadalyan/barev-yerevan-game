@@ -15,7 +15,7 @@ const car = '<path d="M4.6 10.4 6.3 5.900A2.300 2.300 0 0 1 8.500 4.400h7a2.300 
 // own character says hello. Then there is one thing to press.
 // Every game input goes through, so the welcome never costs a move or a click.
 // hello: turns, waves and tells when that is over. Returns what ends it early.
-// screen: puts a name on the big screen in front of them. drive: what is offered while
+// screen: writes on the big screen in front of them. drive: what is offered while
 // the screen is not there. Both return what to do, or null when that is not possible.
 export function firstWalk(hud, { hello, screen, drive }) {
   if (new URLSearchParams(location.search).has('start') || location.hash || hud.hidden) return
@@ -47,7 +47,7 @@ export function firstWalk(hud, { hello, screen, drive }) {
     if (offered || events.signal.aborted) return
     offered = true
     choice = screen?.() ? 'screen' : 'drive'
-    button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${choice === 'screen' ? gold : car}</svg><span>${choice === 'screen' ? 'Put a name on the screen' : 'Drive around Yerevan'}</span>`
+    button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${choice === 'screen' ? gold : car}</svg><span>${choice === 'screen' ? 'Write on the big screen' : 'Drive around Yerevan'}</span>`
     hud.classList.remove('hello')
     hud.append(card)
   }

@@ -1,5 +1,7 @@
-// What people can wish on the big screen on Republic Square, one line above the name. The
-// server knows a wish by its key, so a key never changes and never gets another meaning.
+// What people write on the big screen on Republic Square: a whole message in their own
+// words. These ten lines are only a start. Pressing one puts it into the field.
+import { tidy } from './wishLink.js'
+
 export const wishes = [
   { key: 'newyear', sky: 'night', en: 'Happy New Year,', hy: 'Շնորհավոր Նոր տարի,', ru: 'С Новым годом,' },
   { key: 'love', sky: 'rose', en: 'I love you,', hy: 'Սիրում եմ քեզ,', ru: 'Я люблю тебя,' },
@@ -14,33 +16,85 @@ export const wishes = [
 ]
 export const languages = ['en', 'hy', 'ru']
 export const wishOf = (key) => wishes.find((q) => q.key === key)
-export const nameSize = 16
+export const skies = ['night', 'rose', 'gold', 'dawn']
+export const textSize = 80
 
-// One first name, or two: Ani, Анна-Мария, Հովհաննես, Mary Ann. No numbers, signs or links.
-export function tidyName(value) {
-  const line = String(value ?? '')
-    .normalize('NFC')
-    .replace(/[՚’‘`´]/g, "'")
-    .replace(/[^\p{L}\p{M}' -]/gu, '')
-    .replace(/\s+/g, ' ')
-    .replace(/^[' -]+/, '')
-  return Array.from(line).slice(0, nameSize).join('')
-}
-export const readName = (value) => {
-  let name = tidyName(value).replace(/[' -]+$/, '')
-  if (Array.from(name).length < 2) return ''
-  // Somebody typed it with Caps Lock on.
-  if (name.length > 3 && name === name.toUpperCase()) name = name.toLowerCase()
-  return name.replace(/(^|[ -])(\p{Ll})/gu, (_, gap, letter) => gap + letter.toUpperCase())
-}
-// An Armenian name gets an Armenian wish, whatever language the game speaks.
-export const languageOf = (name, game = 'en') =>
-  /\p{Script=Armenian}/u.test(name) ? 'hy' : /\p{Script=Cyrillic}/u.test(name) ? 'ru' : languages.includes(game) ? game : 'en'
+const long = (text) => Array.from(text).length
+const plain = (text) => text.replace(/[’‘`´]/g, "'").toLowerCase()
+const starts = wishes
+  .flatMap(({ key, sky, end, ...q }) => languages.map((lang) => ({ key, sky, lang, end: end?.[lang] || '', bare: q[lang].slice(0, -1) })))
+  .sort((a, b) => b.bare.length - a.bare.length)
 
-// The two lines on the screen.
-export function wordsOf({ wish, name, lang }) {
-  const q = wishOf(wish)
-  return { sky: q.sky, top: q[lang], name: name + (q.end?.[lang] || '') }
+// A message as it goes up. A comma at the end was waiting for a name that never came.
+export function readText(value) {
+  const line = tidy(value, textSize)
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1')
+    .replace(/^[\s,]+/, '')
+    .replace(/[\s,\u200d]+([?!.…]*)$/u, '$1')
+  return long(line) > 1 && /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(line) ? line : ''
 }
-// When nobody has put a name there yet, and between the names.
-export const invitation = { en: 'Here could be', hy: 'Այստեղ կարող է լինել', ru: 'Здесь может быть' }
+// Which of the ten lines a message begins with, and what follows its comma. loose: also
+// without a comma, so "I love you so much" begins with "I love you" too.
+export function startOf(text, loose = false) {
+  for (const q of starts) {
+    if (plain(text.slice(0, q.bare.length)) !== plain(q.bare)) continue
+    const rest = text.slice(q.bare.length)
+    if (/^[\s,?!.…]*$/u.test(rest)) return { ...q, rest: '' }
+    if (/^\s*,/.test(rest) || (loose && /^\s/.test(rest))) return { ...q, rest: rest.replace(/^\s*,?\s*/, '') }
+  }
+  return null
+}
+export const begin = (key, lang, rest = '') => wishOf(key)[lang] + ' ' + rest
+// The language of a message, by its letters. Latin ones say nothing about it.
+export const languageOf = (text, game = 'en') =>
+  /\p{Script=Armenian}/u.test(text) ? 'hy' : /\p{Script=Cyrillic}/u.test(text) ? 'ru' : languages.includes(game) ? game : 'en'
+
+// What the screen shows: a small line above, when there is one, and the big gold words.
+// "Happy New Year, Ani" has the name in gold, and so has "Mama, I love you" its end.
+export function wordsOf({ text, sky }) {
+  const q = startOf(text)
+  let top = '',
+    big = text
+  if (q?.rest) [top, big] = [text.slice(0, text.length - q.rest.length).trim(), q.rest]
+  else if (!q) {
+    const parts = text.split(/,\s+/)
+    if (parts.length === 2 && long(parts[0]) <= 40 && long(parts[1]) > 1 && long(parts[1]) <= 18) [top, big] = [parts[0] + ',', parts[1]]
+  }
+  if (top) big = big.replace(/^\p{Ll}/u, (c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c))
+  if (q?.end && !/[?!.…]$/u.test(big)) big += q.end
+  return { sky: q?.sky ?? (skies.includes(sky) ? sky : skies[0]), top, big }
+}
+// Breaks the big words into the lines that let them be biggest. width(word) is for letters
+// of size one. Another line has to be worth it, so a name never breaks without a reason.
+export function linesOf(big, { width, room, tall, most, lead = 1.16 }) {
+  const words = big.split(' '),
+    wide = words.map(width),
+    gap = width(' ')
+  const run = (a, b) => wide.slice(a, b).reduce((sum, w) => sum + w + gap, -gap)
+  // The breaks that leave the widest line as short as it can be.
+  const split = (from, n) => {
+    if (n === 1) return { at: [], widest: run(from, words.length) }
+    let best = null
+    for (let i = from + 1; i <= words.length - n + 1; i++) {
+      const rest = split(i, n - 1),
+        widest = Math.max(run(from, i), rest.widest)
+      if (!best || widest < best.widest) best = { at: [i, ...rest.at], widest }
+    }
+    return best
+  }
+  let best = null
+  for (let n = 1; n <= Math.min(3, words.length); n++) {
+    const { at, widest } = split(0, n),
+      // Several lines keep a little air above and below.
+      size = Math.min(most, room / widest, tall / (n * lead + (n > 1 ? 0.2 : 0)))
+    if (!best || size > best.size * 1.15) best = { size, lines: [0, ...at].map((a, i) => words.slice(a, at[i]).join(' ')) }
+  }
+  return best
+}
+// Between the messages the screen says that there is room for yours.
+const invitation = {
+  en: ['Here could be', 'Your words'],
+  hy: ['Այստեղ կարող է լինել', 'Քո գրառումը'],
+  ru: ['Здесь могут быть', 'Твои слова'],
+}
+export const invite = (lang) => ({ sky: 'night', top: (invitation[lang] ?? invitation.en)[0], big: (invitation[lang] ?? invitation.en)[1] })

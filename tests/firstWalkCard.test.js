@@ -155,7 +155,7 @@ test('The big screen is offered when it stands there, and the drive when it does
   for (const on of [true, false]) {
     const q = page({ screen: { on } })
     mock.timers.tick(4000)
-    assert.ok(q.drive.innerHTML.includes(on ? 'Put a name on the screen' : 'Drive around Yerevan'))
+    assert.ok(q.drive.innerHTML.includes(on ? 'Write on the big screen' : 'Drive around Yerevan'))
     q.drive.onclick()
     assert.deepEqual([q.did, q.shown], [['hello', on ? 'screen' : 'drive', 'enough'], false])
   }
@@ -164,7 +164,7 @@ test('The big screen is offered when it stands there, and the drive when it does
   mock.timers.tick(1000)
   late.on = true
   mock.timers.tick(3000)
-  assert.ok(q.drive.innerHTML.includes('Put a name on the screen'))
+  assert.ok(q.drive.innerHTML.includes('Write on the big screen'))
 }))
 
 test('People who answered the older button get this one once', clock(() => {

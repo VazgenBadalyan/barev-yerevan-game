@@ -1,5 +1,6 @@
-// Paints one picture for the big screen on Republic Square. The card where you write the
-// name shows the same picture, so what you see there is what goes up.
+// Paints one picture for the big screen on Republic Square. While you write, the screen
+// shows the same picture, so what you see there is what goes up.
+import { linesOf } from './bigScreenWishes.js'
 import armenian from '@fontsource/noto-sans-armenian/files/noto-sans-armenian-armenian-500-normal.woff2?url'
 
 export const wide = 1024,
@@ -19,7 +20,7 @@ export function prepare() {
   ready ??= Promise.all([
     new Promise((ok) => {
       const image = new Image()
-      // Without its mountain the screen still shows the name.
+      // Without its mountain the screen still shows the words.
       image.onload = () => ok((mountain = image))
       image.onerror = () => ok(null)
       image.src = globalThis.bundleFiles?.['textures/screen-ararat.webp'] || './textures/screen-ararat.webp'
@@ -131,8 +132,8 @@ function wheel(k, y, reach, r = 15) {
   k.restore()
 }
 
-// words: { sky, top, name }
-export function paint(canvas, { sky: name, top, name: who }) {
+// words: { sky, top, big }, see wordsOf.
+export function paint(canvas, { sky: name, top, big }) {
   if (canvas.width !== wide) {
     canvas.width = wide
     canvas.height = tall
@@ -147,16 +148,22 @@ export function paint(canvas, { sky: name, top, name: who }) {
   g.addColorStop(1, '#00000000')
   k.fillStyle = g
   k.fillRect(0, 0, wide, tall)
-  if (!top && !who) return canvas
-  k.fillStyle = '#fbf1dc'
-  k.shadowColor = '#00000080'
-  k.shadowBlur = 10
-  fit(k, top, 880, 50, 430)
-  k.fillText(top, wide / 2, 92)
-  k.shadowColor = 'transparent'
-  const s = fit(k, who, 900, 170, 500)
+  if (!top && !big) return canvas
+  if (top) {
+    k.fillStyle = '#fbf1dc'
+    k.shadowColor = '#00000080'
+    k.shadowBlur = 10
+    fit(k, top, 880, 50, 430)
+    k.fillText(top, wide / 2, 92)
+    k.shadowColor = 'transparent'
+  }
+  k.font = `500 100px ${face}`
+  const lead = 1.16,
+    { size: s, lines } = linesOf(big, { width: (word) => k.measureText(word).width / 100, room: 900, tall: top ? 197 : 264, most: 170, lead })
+  k.font = `500 ${s}px ${face}`
   // Short lines sit a little lower, so the picture stays in balance.
-  gold(k, who, 197 + s * 0.42, s)
+  const middle = (top ? 197 : 172) + s * 0.07
+  lines.forEach((line, i) => gold(k, line, middle + (i - (lines.length - 1) / 2) * lead * s + s * 0.35, s))
   wheel(k, 340, 260)
   return canvas
 }

@@ -1,6 +1,7 @@
-// The sheet below the big screen: a first name, ten wishes, one button. What you type is
-// on the screen itself at once, for you alone, until you put it up.
-import { languageOf, readName, tidyName, wishes } from './bigScreenWishes.js'
+// The sheet below the big screen: one field for the whole message, ten lines to start with
+// and one button. What you type is on the screen itself at once, for you alone, until you
+// put it up.
+import { begin, languageOf, readText, skies, startOf, textSize, wishes } from './bigScreenWishes.js'
 import { shareButtons, shareMenu } from './shareButtons.js'
 import { tally } from './counting.js'
 import './bigScreenCard.css'
@@ -9,28 +10,67 @@ import './bigScreenCard.css'
 const say = (line) => line
 const names = { hy: 'Հայ', ru: 'Рус', en: 'Eng' }
 const cross = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+const touch = () => matchMedia('(pointer: coarse)').matches
 
-// draft(q) shows it to the one who writes, put(q) → { id, name, up }, link(id) → address.
-// guest: the name somebody came for by a link. Then it is shown first, with two ways on.
-export function screenCard({ game = 'en', first = 'newyear', guest = null, draft, put, link, closed, rise }) {
+// draft(q) shows it to the one who writes, put(q) → { id, text, up }, link(id) → address.
+// guest: the message somebody came for by a link. Then it is shown first, with two ways on.
+export function screenCard({ game = 'en', guest = null, draft, put, link, closed, rise }) {
   const sheet = document.createElement('section')
   sheet.id = 'screenSheet'
   sheet.setAttribute('role', 'dialog')
-  const q = { name: '', wish: first, lang: game },
+  const q = { text: '', sky: skies[0], lang: game },
     find = (part) => sheet.querySelector(part)
   let chosen = '',
+    // Their own words, while one of the ten lines stands in their place.
+    own = '',
     busy = false
+  // The ten lines speak the language of the message, or the one that was chosen.
   const choose = () => {
-    q.lang = chosen || languageOf(q.name, game)
+    const now = startOf(q.text)
+    q.lang = now?.lang || chosen || languageOf(q.text, game)
+    if (now) q.sky = now.sky
     for (const b of sheet.querySelectorAll('.wishes button')) {
       const w = wishes.find((w) => w.key === b.dataset.wish)
-      // The comma belongs to the name that follows.
+      // The comma belongs to what follows.
       b.textContent = w[q.lang].replace(/,$/, '') + (w.end?.[q.lang] || '')
       b.lang = q.lang
-      b.setAttribute('aria-checked', String(w.key === q.wish))
+      b.setAttribute('aria-pressed', String(w.key === now?.key))
     }
     for (const b of sheet.querySelectorAll('.langs button')) b.setAttribute('aria-pressed', String(b.dataset.lang === q.lang))
-    find('.gold').disabled = !readName(q.name)
+    find('.gold').disabled = !readText(q.text)
+    const left = textSize - Array.from(q.text).length
+    find('.left').textContent = left <= 20 ? left : ''
+  }
+  // The field grows with the message.
+  function grow() {
+    const field = find('textarea')
+    field.style.height = 'auto'
+    field.style.height = field.scrollHeight + 2 + 'px'
+  }
+  function fill(text) {
+    const field = find('textarea')
+    q.text = field.value = Array.from(text).slice(0, textSize).join('')
+    note(say('Everyone on the square can see it.'))
+    choose()
+    grow()
+    draft(q, true)
+    // On a phone the keyboard would hide the other lines, so it waits for a touch.
+    if (touch()) return
+    field.focus()
+    field.setSelectionRange(field.value.length, field.value.length)
+  }
+  // One of the ten lines goes in front of what is there: "Ani" becomes "I love you, Ani",
+  // and so does "Happy New Year, Ani". More than one word makes room for it, and comes
+  // back when the line is pressed again.
+  function start(key) {
+    const now = startOf(q.text)
+    if (now?.key === key) return fill(own || now.rest), (own = '')
+    const short = /^[\p{L}\p{M}'’-]*$/u.test(q.text.trim())
+    const rest = now ? now.rest : short ? q.text.trim() : ''
+    if (!now && !short) own = q.text
+    const lang = now?.lang || chosen || languageOf(rest, game),
+      text = begin(key, lang, rest)
+    fill(Array.from(text).length > textSize ? begin(key, lang) : text)
   }
   function note(line, trouble = false) {
     const p = find('.foot p')
@@ -40,68 +80,70 @@ export function screenCard({ game = 'en', first = 'newyear', guest = null, draft
   function write() {
     sheet.className = ''
     sheet.dataset.waits = ''
-    sheet.setAttribute('aria-label', say('Whose name goes up?'))
+    sheet.setAttribute('aria-label', say('Write on the big screen'))
     sheet.innerHTML = `<button class="shut" type="button" aria-label="${say('Close')}">${cross}</button><h2></h2>
-      <form><input name="name" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="gold"></button></form>
-      <div class="wishes" role="radiogroup" translate="no" data-own>${wishes.map((w) => `<button type="button" role="radio" data-wish="${w.key}"></button>`).join('')}</div>
+      <form><div class="field"><textarea name="text" rows="1" maxlength="${textSize}" autocomplete="off" spellcheck="false" enterkeyhint="done"></textarea><i class="left" aria-hidden="true"></i></div><button class="gold"></button></form>
+      <p class="or"></p>
+      <div class="wishes" role="group" translate="no" data-own><div>${wishes.map((w) => `<button type="button" data-wish="${w.key}"></button>`).join('')}</div></div>
       <div class="foot"><p role="status"></p><div class="langs" translate="no" data-own>${Object.entries(names).map(([lang, word]) => `<button type="button" data-lang="${lang}">${word}</button>`).join('')}</div></div>`
-    find('h2').textContent = say('Whose name goes up?')
+    find('h2').textContent = say('Write on the big screen')
     find('form .gold').textContent = say('Put it up')
-    find('.wishes').setAttribute('aria-label', say('Choose the words'))
-    const input = find('input')
-    input.placeholder = say('First name')
-    input.setAttribute('aria-label', say('First name'))
-    input.value = q.name
-    note(say('Only a first name. Everyone on the square can see it.'))
-    input.oninput = (e) => {
+    find('.or').textContent = say('Or start with one of these')
+    find('.wishes').setAttribute('aria-label', say('Or start with one of these'))
+    const field = find('textarea')
+    field.placeholder = say('Your words')
+    field.setAttribute('aria-label', say('Your words'))
+    field.value = q.text
+    note(say('Everyone on the square can see it.'))
+    field.oninput = (e) => {
       // Letters that are still being put together must not be touched.
-      if (e.isComposing) return
-      const tidy = tidyName(input.value)
-      if (tidy !== input.value) input.value = tidy
-      q.name = tidy
+      if (!e.isComposing && /[\r\n]/.test(field.value)) field.value = field.value.replace(/\s*[\r\n]+\s*/g, ' ')
+      // Some Android keyboards send only the new line and not the key.
+      if (e.inputType === 'insertLineBreak' && touch()) field.blur()
+      q.text = field.value
+      own = ''
       choose()
+      grow()
       draft(q)
     }
-    input.onfocus = () => sheet.classList.add('typing')
-    input.onblur = () => sheet.classList.remove('typing')
-    // On a phone the keyboard lay over the ten wishes, so its button first shows those.
-    input.onkeydown = (e) => {
-      if (e.key !== 'Enter' || e.isComposing || !matchMedia('(pointer: coarse)').matches) return
+    field.onfocus = () => sheet.classList.add('typing')
+    field.onblur = () => sheet.classList.remove('typing')
+    // On a phone the keyboard lies over the ten lines, so its button first shows those.
+    field.onkeydown = (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
       e.preventDefault()
-      input.blur()
+      if (touch()) field.blur()
+      else send()
     }
     find('form').onsubmit = (e) => {
       e.preventDefault()
       send()
     }
-    for (const b of sheet.querySelectorAll('.wishes button'))
-      b.onclick = () => {
-        q.wish = b.dataset.wish
-        choose()
-        draft(q, true)
-      }
+    for (const b of sheet.querySelectorAll('.wishes button')) b.onclick = () => start(b.dataset.wish)
     for (const b of sheet.querySelectorAll('.langs button'))
       b.onclick = () => {
         chosen = b.dataset.lang
+        const now = startOf(q.text)
+        if (now) return fill(begin(now.key, chosen, now.rest))
         choose()
         draft(q, true)
       }
     find('.shut').onclick = close
     choose()
     draft(q)
-    if (!matchMedia('(pointer: coarse)').matches) input.focus()
+    if (!touch()) field.focus()
   }
   async function send() {
-    const name = readName(q.name)
-    if (!name || busy) return name || note(say('Write a first name first.'), true)
+    const text = readText(q.text)
+    if (!text || busy) return text || note(say('Write something first.'), true)
     busy = true
-    find('input').blur()
+    find('textarea').blur()
     find('.gold').disabled = true
     note(say('Going up…'))
     try {
-      const sent = await put({ ...q, name })
-      // Which of the ten it was, never whose name.
-      const which = q.wish
+      const sent = await put({ ...q, text })
+      // Which of the ten lines it was, or none of them. Never what it says.
+      const which = startOf(text)?.key ?? 'own words'
       tally('put on the big screen', { which, lang: q.lang, waits: !sent.up })
       sheet.classList.add('away')
       await rise({ ...q, ...sent })
@@ -120,19 +162,20 @@ export function screenCard({ game = 'en', first = 'newyear', guest = null, draft
       <div class="more"><button type="button" class="gold" data-share></button><button type="button" data-link></button><button type="button" data-again></button></div><p role="status"></p></div>`
     sheet.setAttribute('aria-label', say('On the big screen now'))
     find('small').textContent = sent.up ? say('On the big screen now') : say('Almost there')
-    find('b').textContent = sent.name
-    find('.done p').textContent = sent.up ? say('Send the link. It opens right here, with this name on the screen.') : say('Only you see it for now. We read unusual names first, it takes a few minutes.')
+    find('b').textContent = sent.text
+    find('b').classList.toggle('long', sent.text.length > 18)
+    find('.done p').textContent = sent.up ? say('Send the link. It opens right here, with your words on the screen.') : say('Only you see it for now. We read it first, then it goes up for everyone.')
     find('[data-share]').textContent = say('Share')
     find('[data-link]').textContent = say('Copy link')
-    find('[data-again]').textContent = say('Another name')
+    find('[data-again]').textContent = say('Write another')
     find('[data-again]').onclick = () => {
-      q.name = ''
+      q.text = own = ''
       write()
     }
     find('.shut').onclick = close
     if (sent.up) {
       const url = link(sent.id)
-      shareButtons(find, { menu: shareMenu() ? () => navigator.share({ url }) : null, text: () => url, copied: say('Copied. Send it to the one whose name it is.'), what: 'screen' })
+      shareButtons(find, { menu: shareMenu() ? () => navigator.share({ url }) : null, text: () => url, copied: say('Copied. Now send it.'), what: 'screen' })
     } else find('[data-share]').hidden = find('[data-link]').hidden = true
   }
   function greet() {
@@ -141,8 +184,9 @@ export function screenCard({ game = 'en', first = 'newyear', guest = null, draft
     sheet.innerHTML = `<button class="shut" type="button" aria-label="${say('Close')}">${cross}</button><div class="done"><small></small><b translate="no" data-own></b>
       <div class="more"><button type="button" class="gold" data-again></button><button type="button" data-walk></button></div></div>`
     find('small').textContent = say('For you, on the big screen')
-    find('b').textContent = guest.name
-    find('[data-again]').textContent = say('Put up a name too')
+    find('b').textContent = guest.text
+    find('b').classList.toggle('long', guest.text.length > 18)
+    find('[data-again]').textContent = say('Write one too')
     find('[data-walk]').textContent = say('Walk around Yerevan')
     find('[data-again]').onclick = write
     find('[data-walk]').onclick = find('.shut').onclick = close
@@ -153,7 +197,11 @@ export function screenCard({ game = 'en', first = 'newyear', guest = null, draft
   }
   // The keyboard of a phone lies over the page. The sheet stays above it.
   const eye = window.visualViewport
-  const above = () => sheet.style.setProperty('--covered', Math.max(0, Math.round(innerHeight - eye.height - eye.offsetTop)) + 'px')
+  const above = () => {
+    sheet.style.setProperty('--covered', Math.max(0, Math.round(innerHeight - eye.height - eye.offsetTop)) + 'px')
+    // A turned phone breaks the lines elsewhere.
+    if (find('textarea')) grow()
+  }
   eye?.addEventListener('resize', above)
   // Nothing typed or pressed here is for the game.
   for (const kind of ['keydown', 'keyup', 'pointerdown', 'touchstart', 'wheel'])
@@ -168,7 +216,7 @@ export function screenCard({ game = 'en', first = 'newyear', guest = null, draft
     sheet,
     close,
     // Its yes came while the sheet still says that it waits.
-    approved: (id) => sheet.dataset.waits === id && done({ ...q, name: readName(find('b').textContent), id, up: true }),
+    approved: (id) => sheet.dataset.waits === id && done({ ...q, text: find('b').textContent, id, up: true }),
     // How much of the window lies below the picture.
     covers: () => (sheet.classList.contains('away') || !sheet.isConnected ? 0 : Math.min(0.72, Math.max(0, 1 - sheet.getBoundingClientRect().top / innerHeight))),
     stop: () => eye?.removeEventListener('resize', above),

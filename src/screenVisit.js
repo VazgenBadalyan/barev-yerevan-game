@@ -1,8 +1,8 @@
 // What the game knows about the big screen: when it is worth loading, when somebody can
-// put a name on it, and where the camera is meanwhile. The rest is in bigScreen.js.
+// write on it, and where the camera is meanwhile. The rest is in bigScreen.js.
 import { nearScreen, screenCode, screenPlace } from './screenSpot.js'
 
-export const screenPrompt = 'Put a name on the screen'
+export const screenPrompt = 'Write on the big screen'
 
 export function screenVisit(tools) {
   let screen = null,
@@ -20,7 +20,7 @@ export function screenVisit(tools) {
         again = performance.now() + 30000
       })
   }
-  // Somebody came to see one name, so nothing waits for the first look at the square.
+  // Somebody came to see one message, so nothing waits for the first look at the square.
   if (tools.linked) screenCode().catch(() => {})
   // It is the first thing people see, so it is there before the picture opens.
   else if (tools.first) bring()

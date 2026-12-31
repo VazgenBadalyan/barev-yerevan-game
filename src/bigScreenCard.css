@@ -49,26 +49,43 @@
 #screenSheet form {
   display: grid;
   grid-template-columns: 1fr auto;
+  align-items: start;
   gap: 10px;
 }
-#screenSheet input {
+#screenSheet .field {
+  position: relative;
   min-width: 0;
-  height: 54px;
-  padding: 0 18px;
+}
+#screenSheet textarea {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  max-height: 134px;
+  padding: 12px 18px;
+  resize: none;
   border: 1px solid #e9c68466;
   border-radius: 15px;
   outline: 0;
   color: #ffe9b8;
   background: #ffffff0d;
-  font: 500 21px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
+  font: 500 21px/28px 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   user-select: text;
 }
-#screenSheet input::placeholder {
+#screenSheet textarea::placeholder {
   color: #ffffff80;
 }
-#screenSheet input:focus {
+#screenSheet textarea:focus {
   border-color: #f3d58f;
   box-shadow: 0 0 0 3px #e9c6842e;
+}
+/* How many letters are left, once there are few. */
+#screenSheet .left {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  color: #ffffff8c;
+  font: 500 11px/1 'Inter Variable', sans-serif;
+  pointer-events: none;
 }
 #screenSheet .gold {
   min-height: 54px;
@@ -85,11 +102,16 @@
   opacity: 0.45;
   box-shadow: none;
 }
-#screenSheet .wishes {
+#screenSheet .wishes > div {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  margin: 13px 0 0;
+}
+#screenSheet .or {
+  margin: 13px 0 7px 2px;
+  color: #ffffffa6;
+  font-size: 13px;
+  line-height: 1.35;
 }
 #screenSheet .wishes button,
 #screenSheet .langs button,
@@ -107,7 +129,6 @@
 #screenSheet .wishes button:hover {
   transform: none;
 }
-#screenSheet [aria-checked='true'],
 #screenSheet [aria-pressed='true'] {
   border-color: #efcd86 !important;
   color: #ffe7b0 !important;
@@ -158,6 +179,13 @@
   font: 550 clamp(36px, 9vw, 52px)/1.25 'Inter Variable', 'Noto Sans Armenian', sans-serif;
   overflow-wrap: anywhere;
 }
+/* A whole message runs over several lines, and stays clear of the button in the corner. */
+#screenSheet .done b.long {
+  padding: 0 34px;
+  color: #f6dda0;
+  background: none;
+  font-size: clamp(21px, 5.4vw, 32px);
+}
 #screenSheet .done p {
   max-width: 34em;
   margin: 0 auto 14px;
@@ -199,8 +227,24 @@
   #screenSheet .gold {
     padding: 0 18px;
   }
-  /* The keyboard leaves room for the name and the button, and for the screen above. */
-  #screenSheet.typing :is(.wishes, .foot) {
+  #screenSheet textarea {
+    padding: 13px 14px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+  /* Three rows to swipe sideways. All ten below each other would cover the screen itself. */
+  #screenSheet .wishes {
+    margin: 0 -14px;
+    padding: 0 14px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  #screenSheet .wishes > div {
+    width: max(100%, 610px);
+  }
+  /* The keyboard leaves room for the message and the button, and for the screen above. */
+  #screenSheet.typing :is(.or, .wishes, .foot) {
     display: none;
   }
 }
@@ -209,12 +253,17 @@
     width: min(600px, 62vw);
     padding: 10px 12px;
   }
-  #screenSheet h2 {
+  #screenSheet :is(h2, .or) {
     display: none;
   }
   #screenSheet .wishes {
-    flex-wrap: nowrap;
+    margin-top: 10px;
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #screenSheet .wishes > div {
+    width: auto;
+    flex-wrap: nowrap;
   }
   #screenSheet .wishes button {
     white-space: nowrap;

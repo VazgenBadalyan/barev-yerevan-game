@@ -2,13 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { limits, wishServer } from '../server/wishes.js'
-import { known } from '../server/firstNames.js'
+import { atOnce, known, named } from '../server/firstNames.js'
 import { card } from '../server/telegram.js'
 import { sqlite } from '../server/local.mjs'
 import { cityPoint } from '../src/republicPlan.js'
 import { atScreen, beforeScreen, firstView, screenEarly } from '../src/screenSpot.js'
 import { screenTurns } from '../src/screenTurns.js'
-import { languageOf, languages, nameSize, readName, tidyName, wishes, wordsOf } from '../src/bigScreenWishes.js'
+import { begin, invite, languageOf, languages, linesOf, readText, startOf, textSize, wishes, wordsOf } from '../src/bigScreenWishes.js'
 
 const key = 'a-key-only-for-this-test'
 async function city() {
@@ -20,120 +20,179 @@ async function city() {
     return { status: r.status, body: await r.json() }
   }
   const admin = (method, path, body) => ask(method, 'approve/' + path, { body, headers: { authorization: 'Bearer ' + key } })
-  const put = (name, more = {}, ip) => ask('POST', 'screen', { body: { name, wish: 'newyear', lang: 'hy', ...more }, ip })
-  const names = async () => (await ask('GET', 'screen')).body.map((q) => q.name)
-  return { clock, ask, admin, put, names }
+  const put = (text, more = {}, ip) => ask('POST', 'screen', { body: { text, lang: 'hy', ...more }, ip })
+  const texts = async () => (await ask('GET', 'screen')).body.map((q) => q.text)
+  return { clock, db, ask, admin, put, texts }
 }
 
-test('There are ten wishes, each in three languages and with its own key', () => {
+test('There are ten lines to start with, each in three languages and with its own key', () => {
   assert.equal(wishes.length, 10)
   assert.equal(new Set(wishes.map((q) => q.key)).size, 10)
-  for (const q of wishes) for (const lang of languages) assert.ok(q[lang].endsWith(','), q.key + ' ' + lang)
-  assert.deepEqual(wordsOf({ wish: 'marry', name: 'Kate', lang: 'en' }), { sky: 'rose', top: 'Will you marry me,', name: 'Kate?' })
-  assert.equal(wordsOf({ wish: 'marry', name: 'Анна', lang: 'ru' }).name, 'Анна')
+  for (const q of wishes)
+    for (const lang of languages) {
+      assert.ok(q[lang].endsWith(','), q.key + ' ' + lang)
+      // Pressing one and writing on is found again, so another one can take its place.
+      const { key, rest } = startOf(begin(q.key, lang, 'Ани'))
+      assert.deepEqual([key, rest], [q.key, 'Ани'])
+      assert.equal(startOf(begin(q.key, lang)).rest, '')
+      assert.ok(Array.from(begin(q.key, lang)).length < textSize - 30)
+    }
 })
 
-test('A name has only letters, one or two words, and a capital', () => {
-  assert.equal(readName('  анна-мария '), 'Анна-Мария')
-  assert.equal(readName('mary ann'), 'Mary Ann')
-  assert.equal(readName('NARINE'), 'Narine')
-  assert.equal(readName('Անահիտ'), 'Անահիտ')
-  assert.equal(readName('www.site.am/1'), 'Wwwsiteam')
-  assert.equal(readName('❤️ 123 .'), '')
-  assert.equal(readName('A'), '')
-  assert.equal(readName("O'Neil"), "O'Neil")
-  assert.ok(Array.from(tidyName('ա'.repeat(60))).length <= nameSize)
-  assert.equal(readName('a\u202eb'), 'Ab')
-  // Typing a space between two names must not eat it.
-  assert.equal(tidyName('Mary '), 'Mary ')
+test('A message goes up the way it was typed, without what was left open at its end', () => {
+  assert.equal(readText('  Мама,  я тебя люблю ❤️ '), 'Мама, я тебя люблю ❤️')
+  assert.equal(readText('Happy New Year, '), 'Happy New Year')
+  assert.equal(readText('Will you marry me, ?'), 'Will you marry me?')
+  assert.equal(readText('Hi\u202e there\nYerevan'), 'Hi there Yerevan')
+  assert.equal(readText('👨‍👩‍👧 2027'), '👨‍👩‍👧 2027')
+  assert.equal(readText('a' + '\u0301'.repeat(30) + 'b').length < 6, true)
+  for (const none of ['', ' ', ', ,', '?!', 'A', null, undefined]) assert.equal(readText(none), '')
+  assert.equal(Array.from(readText('ա'.repeat(200))).length, textSize)
 })
 
-test('The wish follows the letters of the name', () => {
+test('The name is big and what stands before it small, any other message is all big', () => {
+  const both = (text) => Object.values(wordsOf({ text, sky: 'gold' }))
+  assert.deepEqual(both('I love you, narine'), ['rose', 'I love you,', 'Narine'])
+  assert.deepEqual(both('Will you marry me, Kate'), ['rose', 'Will you marry me,', 'Kate?'])
+  assert.deepEqual(both('Will you marry me, Kate?'), ['rose', 'Will you marry me,', 'Kate?'])
+  assert.deepEqual(both('Давай поженимся, Анна'), ['rose', 'Давай поженимся,', 'Анна'])
+  assert.deepEqual(both('Happy New Year'), ['night', '', 'Happy New Year'])
+  assert.deepEqual(both('Happy New Year, Ani, Aram and Nare'), ['night', 'Happy New Year,', 'Ani, Aram and Nare'])
+  assert.deepEqual(both('Мама, я тебя люблю'), ['gold', 'Мама,', 'Я тебя люблю'])
+  assert.deepEqual(both('Ani, Aram, Nare'), ['gold', '', 'Ani, Aram, Nare'])
+  assert.deepEqual(both('I love you so much'), ['gold', '', 'I love you so much'])
+  assert.deepEqual(both('Barevner from LA'), ['gold', '', 'Barevner from LA'])
+  assert.equal(wordsOf({ text: 'Hello', sky: 'pink' }).sky, 'night')
+  assert.equal(startOf('you’re late AGAIN, Aram').key, 'late')
+  assert.equal(startOf("You're late again, Aram").key, 'late')
+  for (const lang of [...languages, 'de']) assert.ok(invite(lang).top && invite(lang).big)
+})
+
+test('Long messages break into two or three lines, a name never does without a reason', () => {
+  const box = { width: (word) => word.length * 0.6, room: 900, tall: 264, most: 170 }
+  assert.deepEqual(linesOf('Narine', box).lines, ['Narine'])
+  assert.deepEqual(linesOf('Mary Ann', box).lines, ['Mary Ann'])
+  const { lines, size } = linesOf('My dear grandma in Gyumri, I will come to see you very soon, I promise', box)
+  assert.ok(lines.length > 1 && lines.length < 4)
+  assert.ok(size > 40)
+  assert.equal(lines.join(' '), 'My dear grandma in Gyumri, I will come to see you very soon, I promise')
+  for (const line of lines) assert.ok(box.width(line) * size < 901)
+  assert.deepEqual(linesOf('W'.repeat(80), box).lines.length, 1)
+})
+
+test('A message has the language of its letters', () => {
   assert.equal(languageOf('Անահիտ', 'en'), 'hy')
   assert.equal(languageOf('Анна', 'hy'), 'ru')
   assert.equal(languageOf('Emma', 'ru'), 'ru')
   assert.equal(languageOf('Emma', 'de'), 'en')
 })
 
-test('A known first name goes up at once, everything else waits for a yes', async () => {
-  const { ask, admin, put, names } = await city()
-  const ani = await put('անահիտ')
+test('A ready line and a known first name go up at once, own words wait for a yes', async () => {
+  const { ask, admin, put, texts } = await city()
+  const ani = await put('Շնորհավոր Նոր տարի, անահիտ')
   assert.equal(ani.status, 201)
   assert.equal(ani.body.up, true)
-  assert.deepEqual((await ask('GET', 'screen')).body, [{ id: ani.body.id, wish: 'newyear', lang: 'hy', name: 'Անահիտ' }])
-  const odd = await put('Zzyzx')
-  assert.equal(odd.body.up, false)
-  assert.deepEqual(await names(), ['Անահիտ'])
-  assert.equal((await ask('GET', 'screen/' + odd.body.id)).status, 404)
+  assert.equal(ani.body.text, 'Շնորհավոր Նոր տարի, Անահիտ')
+  const [first] = (await ask('GET', 'screen')).body
+  assert.deepEqual([first.id, first.text, first.lang, first.sky], [ani.body.id, 'Շնորհավոր Նոր տարի, Անահիտ', 'hy', 'night'])
+  const own = await put('Grandma, I passed the exam!', { lang: 'en', sky: 'gold' })
+  assert.equal(own.body.up, false)
+  assert.equal((await texts()).length, 1)
+  assert.equal((await ask('GET', 'screen/' + own.body.id)).status, 404)
   const [waiting] = (await admin('GET', 'list')).body.wishes
-  assert.equal(waiting.wish, 'Շնորհավոր Նոր տարի, Zzyzx')
+  assert.equal(waiting.wish, 'Grandma, I passed the exam!')
   assert.ok(waiting.screen)
-  await admin('POST', odd.body.id, { state: 'shown' })
-  assert.equal((await names()).length, 2)
-  assert.equal((await ask('GET', 'screen/' + odd.body.id)).body.name, 'Zzyzx')
+  await admin('POST', own.body.id, { state: 'shown' })
+  assert.equal((await texts()).length, 2)
+  assert.deepEqual((await ask('GET', 'screen/' + own.body.id)).body, { id: own.body.id, text: 'Grandma, I passed the exam!', lang: 'en', sky: 'gold' })
   // Taken down again, and removed by its writer.
-  await admin('POST', odd.body.id, { state: 'refused' })
+  await admin('POST', own.body.id, { state: 'refused' })
   assert.equal((await ask('DELETE', ani.body.id, { headers: { 'x-wish-lock': ani.body.lock } })).status, 200)
-  assert.deepEqual(await names(), [])
+  assert.deepEqual(await texts(), [])
 })
 
-test('Two known names in one go up, one unknown word in it does not', () => {
-  assert.ok(known('Анна-Мария'))
-  assert.ok(known('Mary Ann'))
-  assert.ok(!known('Анна Дура'))
-  assert.ok(!known('Nikol'))
+test('Only words that nobody can hurt with go up without a yes', () => {
+  for (const good of ['Happy New Year', 'С Новым годом!', 'Happy New Year, Ani', 'I love you, mama ❤️', 'Ani', 'Barev, Ani, Aram and Nare!', 'Happy New Year Ani', 'С Новым годом Анна!', 'Բարև՛, Անի և Արամ', 'I miss you so much, Mary Ann']) assert.ok(atOnce(good), good)
+  for (const wait of ['Happy New Year, Jesus Loves You', 'I love you so much', 'Barev, Anna Dura', 'Ani 🇹🇷', 'Happy New Year, 🖕', 'Ani www.site.am', 'and', 'Barev, and', 'Barev, Nikol', 'You’re late again, 123', '❤️']) assert.ok(!atOnce(wait), wait)
+  assert.ok(known('Анна-Мария') && known('Mary Ann') && !known('Анна Дура') && !known(''))
+  assert.equal(named('Barev, NARINE and mary ann!'), 'Barev, Narine and Mary Ann!')
+  assert.equal(named('ani'), 'Ani')
+  assert.equal(named('Happy New Year ani'), 'Happy New Year Ani')
+  assert.equal(named('Barev, my DEAR city'), 'Barev, my DEAR city')
 })
 
-test('The server takes only its own ten wishes and real letters', async () => {
-  const { put } = await city()
-  assert.equal((await put('Ani', { wish: 'constructor' })).status, 400)
-  assert.equal((await put('Ani', { lang: 'xx' })).status, 400)
-  assert.equal((await put('123')).status, 400)
-  assert.equal((await put({ a: 1 }, { wish: ['newyear'] })).status, 400)
+test('The server takes only real words, and puts its own sky behind a ready line', async () => {
+  const { ask, put } = await city()
+  for (const none of ['', ' , ', '?', null, 7]) assert.equal((await put(none)).status, 400, String(none))
+  assert.equal((await ask('POST', 'screen', { body: {} })).status, 400)
+  const odd = (await put({ a: 1 }, { sky: ['gold'], lang: { b: 2 } })).body
+  assert.deepEqual([odd.sky, odd.lang, odd.up], ['night', 'en', false])
+  assert.equal((await put('I love you, Ani', { sky: 'gold' })).body.sky, 'rose')
+  assert.equal(Array.from((await put('б'.repeat(300))).body.text).length, textSize)
 })
 
+test('Names that were put up before whole messages stay, and an older game still understands', async () => {
+  const { ask, db, texts } = await city()
+  assert.deepEqual(await texts(), [])
+  await db.run("INSERT INTO comments (id, wish, words, name, state, made, decided, lock, who) VALUES ('c_0000000001', 'screen', 'Hayko', 'newyear en', 'shown', 1, 1, 'x', 'y')")
+  assert.deepEqual(await texts(), ['Happy New Year, Hayko'])
+  const { body } = await ask('POST', 'screen', { body: { name: 'Kate', wish: 'marry', lang: 'en' } })
+  assert.deepEqual([body.up, body.name, body.text], [true, 'Kate', 'Will you marry me, Kate'])
+  assert.deepEqual((await ask('GET', 'screen')).body.map((q) => [q.wish, q.lang, q.name]), [['marry', 'en', 'Kate'], ['newyear', 'en', 'Hayko']])
+  for (const bad of [{ name: 'Ani', wish: 'constructor', lang: 'en' }, { name: 'Ani', wish: 'newyear', lang: 'xx' }, { name: '', wish: 'newyear', lang: 'en' }]) assert.equal((await ask('POST', 'screen', { body: bad })).status, 400)
+})
+
+const hello = (name) => 'Barev, ' + name
 test('One person cannot fill the whole screen', async () => {
-  const { put, names, clock } = await city()
-  for (const name of ['Ani', 'Aram', 'Anna', 'Arman', 'Armen', 'Nare']) await put(name)
-  assert.equal((await names()).length, limits.screenEach)
+  const { put, texts, clock } = await city()
+  for (const name of ['Ani', 'Aram', 'Anna', 'Arman', 'Armen', 'Nare']) await put(hello(name))
+  assert.equal((await texts()).length, limits.screenEach)
   clock.now += 1000
-  await put('Emma', {}, '10.0.0.2')
-  assert.equal((await names())[0], 'Emma')
-  // The same name with the same wish takes one turn.
-  await put('Emma', {}, '10.0.0.3')
-  assert.equal((await names()).filter((q) => q === 'Emma').length, 1)
+  await put(hello('Emma'), {}, '10.0.0.2')
+  assert.equal((await texts())[0], hello('Emma'))
+  // The same message takes one turn, whoever sends it.
+  await put(hello('emma'), {}, '10.0.0.3')
+  assert.equal((await texts()).filter((q) => q === hello('Emma')).length, 1)
 })
 
 test('A family on one WiFi has room for all its names, one connection not for the whole screen', async () => {
-  const { ask, put, names } = await city()
+  const { ask, put, texts } = await city()
   const many = ['Ani', 'Aram', 'Anna', 'Arman', 'Armen', 'Nare', 'Emma', 'David', 'Kate', 'Tigran', 'Mane', 'Lilit', 'Gor', 'Hayk']
-  for (const [i, name] of many.slice(0, 6).entries()) await put(name, { me: String(i).repeat(24) })
-  assert.equal((await names()).length, 6)
-  for (const [i, name] of many.slice(6).entries()) await put(name, { me: 'abcdefgh'[i].repeat(24) })
-  assert.equal((await names()).length, limits.screenLine)
-  // Names do not use up the comments of the same connection.
+  for (const [i, name] of many.slice(0, 6).entries()) await put(hello(name), { me: String(i).repeat(24) })
+  assert.equal((await texts()).length, 6)
+  for (const [i, name] of many.slice(6).entries()) await put(hello(name), { me: 'abcdefgh'[i].repeat(24) })
+  assert.equal((await texts()).length, limits.screenLine)
+  // The screen does not use up the comments of the same connection.
   for (let i = many.length; i < limits.commentsPerDay + 1; i++) assert.equal((await put('Ani')).status, 201)
-  assert.ok(limits.namesPerDay > limits.commentsPerDay)
+  assert.ok(limits.screenPerDay > limits.commentsPerDay)
   const { body } = await ask('POST', '', { body: { wish: 'Barev', name: 'A', place: 'B', at: ['1', '2', '0', '0'] } })
   assert.equal((await ask('POST', body.id + '/comments', { body: { words: 'Hi' } })).status, 201)
 })
 
+test('One connection can ask for so many own words a day, ready lines go on', async () => {
+  const { put } = await city()
+  for (let i = 0; i < limits.screenWordsPerDay; i++) assert.equal((await put('Own words number ' + i)).status, 201)
+  assert.equal((await put('One too many')).status, 429)
+  assert.equal((await put('Barev, Ani')).status, 201)
+  assert.equal((await put('Own words from a neighbour', {}, '10.0.0.2')).status, 201)
+})
+
 test('A muted writer cannot put up even a known name, and is not told', async () => {
-  const { ask, put, names, admin } = await city()
-  const bad = await put('Qwerty', { me: 'a'.repeat(24) })
+  const { ask, put, texts, admin } = await city()
+  const bad = await put('Something rude', { me: 'a'.repeat(24) })
   await admin('POST', bad.body.id, { mute: true })
-  const next = await put('Ani', { me: 'a'.repeat(24) })
+  const next = await put('Barev, Ani', { me: 'a'.repeat(24) })
   assert.equal(next.body.up, true)
-  assert.deepEqual(await names(), [])
-  assert.equal((await ask('GET', 'screen/' + next.body.id)).body.name, 'Ani')
-  // The one that got a No of its own is gone, and so is an unusual one.
+  assert.deepEqual(await texts(), [])
+  assert.equal((await ask('GET', 'screen/' + next.body.id)).body.text, 'Barev, Ani')
+  // The one that got a No of its own is gone, and so are own words.
   assert.equal((await ask('GET', 'screen/' + bad.body.id)).status, 404)
-  const odd = await put('Zzyzx', { me: 'a'.repeat(24) })
+  const odd = await put('One more thing', { me: 'a'.repeat(24) })
   assert.equal(odd.body.up, false)
   assert.equal((await ask('GET', 'screen/' + odd.body.id)).status, 404)
 })
 
-test('Names never show up as comments or messages', async () => {
+test('The words on the screen never show up as comments or messages', async () => {
   const { ask, put } = await city()
   const { body } = await put('Ani')
   assert.deepEqual((await ask('GET')).body, [])
@@ -157,26 +216,33 @@ test('Every line of the card is there in Armenian and Russian', () => {
   }
 })
 
-test('A shared name opens a page with the name on it, and nothing else on the address', async () => {
-  const db = await sqlite(':memory:')
-  const handle = wishServer({ db, key, salt: 'salt' })
+test('A shared message opens a page with its words, and nothing else on the address', async () => {
+  const db = await sqlite(':memory:'),
+    handle = wishServer({ db, key, salt: 'salt' })
   const page = async (id, method = 'GET') => handle(new Request('https://city/m/' + id, { method }), 'm/' + id, '10.0.0.1')
-  const { id } = await (await handle(new Request('https://city/screen', { method: 'POST', body: JSON.stringify({ name: 'Անահիտ', wish: 'waits', lang: 'hy' }) }), 'screen', '10.0.0.1')).json()
+  const send = async (text, more) => (await handle(new Request('https://city/screen', { method: 'POST', body: JSON.stringify({ text, ...more }) }), 'screen', '10.0.0.1')).json()
+  const { id } = await send('Երևանը քեզ սպասում է, Անահիտ')
   const shown = await page(id),
     html = await shown.text()
   assert.equal(shown.status, 200)
   assert.match(html, /<meta property="og:title" content="Անահիտ, քո անունը/)
   assert.match(html, new RegExp('start=screen&amp;id=' + id))
-  assert.match(html, /<h1[^>]*>Անահիտ<\/h1>/)
+  assert.match(html, /<p>Երևանը քեզ սպասում է,<\/p><h1[^>]*><span>Անահիտ<\/span><\/h1>/)
   assert.equal(await (await page(id, 'HEAD')).text(), '')
-  // One that waits for its yes says no name at all.
-  const odd = await (await handle(new Request('https://city/screen', { method: 'POST', body: JSON.stringify({ name: 'Zzyzx', wish: 'waits', lang: 'ru' }) }), 'screen', '10.0.0.1')).json()
-  const waits = await page(odd.id)
+  // One that waits for its yes says nothing at all. After it the page has every word.
+  const own = await send('Grandma <b>Rosa</b>, we are coming home in the summer', { lang: 'en', sky: 'dawn' })
+  const waits = await page(own.id)
   assert.equal(waits.status, 404)
-  assert.doesNotMatch(await waits.text(), /Zzyzx/)
+  assert.doesNotMatch(await waits.text(), /Rosa/)
+  await handle(new Request('http://city/approve/' + own.id, { method: 'POST', body: JSON.stringify({ state: 'shown' }), headers: { authorization: 'Bearer ' + key } }), 'approve/' + own.id, '10.0.0.1')
+  const words = await (await page(own.id)).text()
+  assert.match(words, /og:title" content="“Grandma &#60;b&#62;Rosa/)
+  assert.match(words, /screen\/dawn\.jpg/)
+  assert.doesNotMatch(words, /<b>|undefined|null/)
+  assert.ok(words.match(/<h1.*<\/h1>/)[0].split('<span>').length > 2)
 })
 
-test('The page of a name has its four skies and one picture for the chats, all light', async () => {
+test('The page of a message has its four skies and one picture for the chats, all light', async () => {
   const { readdirSync, readFileSync, statSync } = await import('node:fs')
   const { wishes } = await import('../src/bigScreenWishes.js')
   const files = [...new Set(wishes.map((q) => q.sky)), 'link'].map((name) => name + '.jpg').sort()
@@ -186,32 +252,32 @@ test('The page of a name has its four skies and one picture for the chats, all l
 })
 test('Everybody on the list gets a turn, also when the list is asked for again and again', () => {
   const turns = screenTurns({ lang: 'en', now: new Date(2027, 1, 1) })
-  const list = Array.from({ length: 24 }, (_, i) => ({ id: 'c_' + i, name: 'N' + i, wish: 'love', lang: 'en' }))
+  const list = Array.from({ length: 24 }, (_, i) => ({ id: 'c_' + i, text: 'N' + i, sky: 'rose', lang: 'en' }))
   const seen = new Map()
   turns.set(list)
   for (let i = 0; i < 90; i++) {
     if (i % 5 === 4) turns.set(list)
-    const { name } = turns.next()
-    seen.set(name, (seen.get(name) || 0) + 1)
+    const { big } = turns.next()
+    seen.set(big, (seen.get(big) || 0) + 1)
   }
-  for (const q of list) assert.ok(seen.get(q.name) >= 2, q.name)
-  assert.ok(seen.get('Your name') >= 2)
+  for (const q of list) assert.ok(seen.get(q.text) >= 2, q.text)
+  assert.ok(seen.get('Your words') >= 2)
   // Whoever is new comes next, and nobody is skipped or seen twice because of it.
   const some = screenTurns({ lang: 'en' })
   some.set(list.slice(0, 5))
-  assert.deepEqual([some.next().name, some.next().name], ['N0', 'N1'])
-  some.set([{ ...list[9], id: 'c_new', name: 'New' }, ...list.slice(1, 5)])
-  assert.deepEqual([some.next().name, some.next().name, some.next().name], ['New', 'N2', 'N3'])
+  assert.deepEqual([some.next().big, some.next().big], ['N0', 'N1'])
+  some.set([{ ...list[9], id: 'c_new', text: 'New' }, ...list.slice(1, 5)])
+  assert.deepEqual([some.next().big, some.next().big, some.next().big], ['New', 'N2', 'N3'])
 })
-test('After each stranger comes the name somebody is there for', () => {
+test('After each stranger comes the message somebody is there for', () => {
   const turns = screenTurns({ lang: 'en', now: new Date(2027, 1, 1) })
-  turns.set(['Anna', 'Emma', 'David'].map((name, i) => ({ id: 'c_' + i, name, wish: 'love', lang: 'en' })))
-  turns.invite({ id: 'c_9', name: 'Narine', wish: 'love', lang: 'en' })
-  const seen = Array.from({ length: 6 }, () => turns.next().name)
-  assert.equal(seen.filter((name) => name === 'Narine').length, 3)
+  turns.set(['Anna', 'Emma', 'David'].map((name, i) => ({ id: 'c_' + i, text: 'I love you, ' + name, lang: 'en' })))
+  turns.invite({ id: 'c_9', text: 'I love you, Narine', lang: 'en' })
+  const seen = Array.from({ length: 6 }, () => turns.next().big)
+  assert.equal(seen.filter((big) => big === 'Narine').length, 3)
   assert.equal(new Set(seen).size, 4)
 })
-test('A name can be put up from both sides, but not from its edge or from far away', async () => {
+test('The screen can be written on from both sides, but not from its edge or from far away', async () => {
   const { atScreen, nearScreen } = await import('../src/screenSpot.js')
   for (const [x, z, near] of [[0, 9, true], [0, -9, true], [0, 0.2, false], [11, 5, false], [0, 15, false], [0, -13, false]]) assert.equal(nearScreen({ ...atScreen(x, z), y: 0.2 }), near, `${x} ${z}`)
 })

@@ -11,7 +11,7 @@ test('The welcome says hello and offers one thing that the game can start, in ev
   for (const id of ['hello\\(over\\)', 'screen:', 'drive:']) assert.match(offered, new RegExp(`^    ${id} `, 'm'))
   for (const language of ['hy', 'ru']) {
     const words = JSON.parse(read(`public/words/${language}.json`)).lines ?? JSON.parse(read(`public/words/${language}.json`))
-    for (const line of ['Put a name on the screen', 'Drive around Yerevan']) {
+    for (const line of ['Write on the big screen', 'Drive around Yerevan']) {
       assert.ok(card.includes(`'${line}'`), line)
       const said = JSON.stringify(words).match(new RegExp(`"${line}":"([^"]+)"`))?.[1]
       assert.ok(said, language)

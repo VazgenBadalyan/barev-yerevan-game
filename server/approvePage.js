@@ -120,7 +120,7 @@ function draw(q){
   }
   words.dir='auto'
   words.textContent=q.wish
-  about.textContent=[(q.screen?'First name':q.name||'No name')+(q.via?' ('+q.via[0].toUpperCase()+q.via.slice(1)+')':''),q.place||'Yerevan',ago(q.made)].join('  ·  ')
+  about.textContent=[(q.screen?'Big screen':q.name||'No name')+(q.via?' ('+q.via[0].toUpperCase()+q.via.slice(1)+')':''),q.place||'Yerevan',ago(q.made)].join('  ·  ')
   row.className='choices'
   for(const [label,to] of views[view].choices){
     const b=document.createElement('button')

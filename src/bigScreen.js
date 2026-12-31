@@ -1,4 +1,4 @@
-// The big screen on Republic Square. Names that people put there take turns, eight seconds
+// The big screen on Republic Square. What people write there takes turns, eight seconds
 // each: the next one comes in a sweep of gold dust. A slab of dark stone holds it.
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -6,8 +6,8 @@ import { carWall } from './carWalls.js'
 import { atScreen, beforeScreen, screenPlace as at, screenWalls } from './screenSpot.js'
 import { paint, prepare, tall as high, wide as across } from './bigScreenPaint.js'
 import { screenCard } from './bigScreenCard.js'
-import { screenTurns, usual } from './screenTurns.js'
-import { readName, tidyName, wordsOf } from './bigScreenWishes.js'
+import { screenTurns } from './screenTurns.js'
+import { invite, readText, wordsOf } from './bigScreenWishes.js'
 
 export { prepare }
 const face = '"Screen Armenian","Noto Sans Armenian","Inter Variable",sans-serif'
@@ -267,25 +267,25 @@ export async function openScreen({ scene, evening, city, me, game, hud, halt, fa
     side = 1
   const eye = { set: false, side: 0, away: 20, y: 5, low: 0, fov: 55, drift: 0 }
   const refresh = () => city.screen().then(turns.set, () => {})
-  // At the start the city greets everybody, and the names take over when they are here.
+  // At the start the city greets everybody, and the messages take over when they are here.
   if (city.on) {
-    const names = refresh()
-    if (!first) await names
+    const texts = refresh()
+    if (!first) await texts
   }
-  // Somebody opened a link to one name. When it is gone, the others are still there.
+  // Somebody opened a link to one message. When it is gone, the others are still there.
   const guest = linked && city.on ? await city.onScreen(linked).catch(() => null) : null
   if (guest) turns.invite(guest)
   else glass.show(turns.next(), 0)
   if (first) left = 5
 
-  // An empty field still shows where the name will be.
+  // An empty field shows where the words will be.
   const words = (q) => {
-    const typed = tidyName(q.name)
-    return typed ? wordsOf({ ...q, name: readName(typed) || typed }) : { ...wordsOf({ ...q, name: '' }), name: '…' }
+    const text = readText(q.text)
+    return text ? wordsOf({ ...q, text }) : { ...invite(game()), sky: q.sky }
   }
-  const dark = (q) => ({ sky: wordsOf({ ...q, name: '' }).sky, top: '', name: '' })
+  const dark = (q) => ({ sky: wordsOf(q).sky, top: '', big: '' })
   async function look(id) {
-    // An unusual name waits for a yes. The one who wrote it hears when it has one.
+    // Own words wait for a yes. The one who wrote it hears when it has one.
     if (!waits || waits.id !== id) return
     try {
       const q = await city.onScreen(id)
@@ -316,7 +316,6 @@ export async function openScreen({ scene, evening, city, me, game, hud, halt, fa
     for (const v of aside) v.stand.show(false)
     card = screenCard({
       game: game(),
-      first: usual(),
       guest,
       draft: (q, wave) => {
         rising = 0
@@ -324,7 +323,7 @@ export async function openScreen({ scene, evening, city, me, game, hud, halt, fa
       },
       put: (q) => city.putUp({ ...q, me: me() }),
       link: (id) => new URL('/m/' + id, city.home).href,
-      // The screen goes dark for a breath, the camera steps back, and the name comes.
+      // The screen goes dark for a breath, the camera steps back, and the words come.
       async rise(q) {
         went = true
         rising = 1
@@ -349,7 +348,7 @@ export async function openScreen({ scene, evening, city, me, game, hud, halt, fa
         rising = 0
         for (const v of aside) v.stand.show(true)
         aside = []
-        // Nobody left a name, so the empty line does not stay.
+        // Nobody put anything up, so what they tried does not stay.
         left = went || guest ? 8 : 0.3
         hud.hidden = false
         free()
@@ -357,7 +356,7 @@ export async function openScreen({ scene, evening, city, me, game, hud, halt, fa
       },
     })
   }
-  // The name comes up before the eyes of the one it is for.
+  // The message comes up before the eyes of the one it is for.
   async function greet() {
     glass.show(dark(guest), 0)
     open(guest)
@@ -385,7 +384,7 @@ export async function openScreen({ scene, evening, city, me, game, hud, halt, fa
     press(k) {
       if (k === 'Escape') card?.close()
     },
-    // The whole picture above the sheet, and one slow step back when the name goes up.
+    // The whole picture above the sheet, and one slow step back when the message goes up.
     view(camera, dt) {
       const upright = camera.aspect < 1,
         low = rising ? (upright ? 0.34 : 0.1) : card.covers(),

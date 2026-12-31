@@ -1,3 +1,5 @@
+import { startOf } from '../src/bigScreenWishes.js'
+
 // First names that go up on the big screen at once. Every other word waits for a yes, so
 // nobody can put an insult on the square. A name that is missing here is no problem: it
 // only takes a little longer. Kept in small letters. Names that people use to provoke
@@ -26,5 +28,26 @@ sahak sam samantha samuel samvel sandra sara sarah sargis sarkis saro sasha sate
 mom mum mommy mama dad daddy papa grandma grandpa granny tatik papik mayrik hayrik babushka dedushka sister brother honey darling sweetheart everyone friends yerevan armenia glendale
 `
 export const firstNames = new Set(names.split(/\s+/).filter(Boolean))
-// Two names in one, like Anna-Maria or Mary Ann, need both to be known.
-export const known = (name) => name.toLowerCase().split(/[ -]/).every((q) => firstNames.has(q))
+// Two names in one, like Anna-Maria, or several, like Ani and Aram, all need to be known.
+const between = new Set(['and', 'և', 'եւ', 'ու', 'и', '&'])
+// What people put after a name when they are glad.
+const cheer = /[\s!?.…❤♥💛🧡💙💜💚🤍😘😍🥰🎄🎉✨🥳🎆🎇⭐🌟🥂\ufe0f]+$/u
+const split = (text) => text.toLowerCase().split(/[\s,-]+/).filter(Boolean)
+export const known = (text) => {
+  const words = split(text.replace(cheer, ''))
+  return words.some((q) => firstNames.has(q)) && words.every((q) => firstNames.has(q) || between.has(q))
+}
+// One of the ten ready lines alone, a known name alone, or the one after the other, with a
+// comma or without. All other words are somebody's own and wait for a yes.
+export function atOnce(text) {
+  const q = startOf(text, true)
+  return q && !q.rest ? true : known(q ? q.rest : text)
+}
+// "narine" and "NARINE" both go up as Narine.
+export function named(text) {
+  const q = startOf(text, true),
+    rest = q ? q.rest : text
+  if (!known(rest)) return text
+  const name = rest.toLowerCase().replace(/(^|[\s,-])(\p{Ll}[\p{L}\p{M}]*)/gu, (all, gap, word) => (between.has(word) ? all : gap + word[0].toUpperCase() + word.slice(1)))
+  return text.slice(0, text.length - rest.length) + name
+}
