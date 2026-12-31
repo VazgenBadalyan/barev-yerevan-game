@@ -356,15 +356,17 @@ function underSidings(p, a, b, fine) {
       p.quad(...(way > 0 ? q : q.reverse()), look.void)
       continue
     }
+    // Behind the last mouth the ground falls, and the ceiling stays below it.
+    const lid = (v) => -0.42 - (z === farEnd ? 0.03 * abs(v - z) : 0)
     let last = z
     for (const d of [2, 5, 9, 14, 20, 28]) {
       const u = z - way * d, k = 0.8 * exp(-(d - 1.5) / 6.5), pair = u < last ? [u, last] : [last, u], c = { c: shadeOf(0x857d70, k), k: d > 20 ? dark : plain }
-      p.sweep(pair, (v) => [[track(v, -1) - wallAt, -0.42], [track(v, -1) - wallAt, bed(v) - 0.2], [track(v, 1) + wallAt, bed(v) - 0.2], [track(v, 1) + wallAt, -0.42]], [c, { ...c, k: d > 20 ? dark : stones }, c])
-      p.sweep(pair, (v) => [[track(v, -1) - wallAt, -0.42], [track(v, 1) + wallAt, -0.42]], [{ c: shadeOf(0x8a857a, k * 0.7), k: d > 20 ? dark : plain }], { turn: true })
+      p.sweep(pair, (v) => [[track(v, -1) - wallAt, lid(v)], [track(v, -1) - wallAt, bed(v) - 0.2], [track(v, 1) + wallAt, bed(v) - 0.2], [track(v, 1) + wallAt, lid(v)]], [c, { ...c, k: d > 20 ? dark : stones }, c])
+      p.sweep(pair, (v) => [[track(v, -1) - wallAt, lid(v)], [track(v, 1) + wallAt, lid(v)]], [{ c: shadeOf(0x8a857a, k * 0.7), k: d > 20 ? dark : plain }], { turn: true })
       for (const side of [-1, 1]) for (const o of [-0.76, 0.76]) p.sweep(pair, (v) => [[track(v, side) + o - 0.036, rail(v)], [track(v, side) + o + 0.036, rail(v)]], [{ c: shadeOf(0xa09b92, k), k: plain }])
       last = u
     }
-    const w1 = track(last, -1) - wallAt, e1 = track(last, 1) + wallAt, q = [[w1, bed(last) - 0.3, last], [e1, bed(last) - 0.3, last], [e1, -0.42, last], [w1, -0.42, last]]
+    const w1 = track(last, -1) - wallAt, e1 = track(last, 1) + wallAt, q = [[w1, bed(last) - 0.3, last], [e1, bed(last) - 0.3, last], [e1, lid(last), last], [w1, lid(last), last]]
     p.quad(...(way > 0 ? q : q.reverse()), look.void)
   }
 }
