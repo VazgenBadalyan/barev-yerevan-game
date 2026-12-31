@@ -2,12 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { signedPages, trimSurvey } from '../tools/signed-pages.mjs'
 import { extendedElevation, installTerrain, stageTerrain, signedBytes } from '../src/expandedTerrain.js'
+import { roughGround } from '../src/roughGround.js'
+import overview from '../src/roughGround.json' with { type: 'json' }
 
 const fallback=(x,z,wheel)=>{
   if (wheel) wheel.gradeX=wheel.grade=0
   return 4
 }
 const height=(x,z,wheel)=>extendedElevation(x,z,wheel,fallback)
+// Beyond the loaded pages lies the rough survey of the outer city.
+const rough=roughGround(overview), away=(x,z)=>rough(x,z) ?? 4
 function fixture(side,blend=false) {
   const n=side/12, width=2*n+5, height=n+5
   const bytes=Buffer.alloc(width*height*3)
@@ -25,13 +29,13 @@ for(const side of [288,576]) {
     const [west,east]=fixture(side)
     const stage=stageTerrain([west])
     assert.equal(signedBytes(),0)
-    assert.equal(height(-2,0),4)
+    assert.equal(height(-2,0),away(-2,0))
     const remove=stage()
     assert.equal(signedBytes(),2*(side/12+5)**2)
     const edge=height(1,8)
     assert.ok(edge<0)
     const restore=stageTerrain([east])()
-    assert.equal(height(-42,0),4)
+    assert.equal(height(-42,0),away(-42,0))
     assert.equal(height(1,8),edge)
     const wheel={}
     assert.equal(height(0,0,wheel),-130)
@@ -41,10 +45,10 @@ for(const side of [288,576]) {
     assert.throws(()=>stageTerrain([{signed:[0,0,side,true,'AA==']}]))
     assert.equal(height(0,0),-130)
     restore()
-    assert.equal(height(42,0),4)
+    assert.equal(height(42,0),away(42,0))
     remove()
     assert.equal(signedBytes(),0)
-    assert.equal(height(-1,0),4)
+    assert.equal(height(-1,0),away(-1,0))
   })
   test('Signed terrain differentiates the blend at '+side+' m',()=>{
     installTerrain(fixture(side,true))

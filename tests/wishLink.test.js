@@ -42,7 +42,7 @@ test('Edited links cannot supply a broken position or hidden text', () => {
     assert.equal(readWish('?start=wish&at=' + at).spot, null, at)
   assert.equal(readWish('?start=lavash&at=1,2,3,4'), null)
   const { spot: far } = readWish('?start=wish&at=1,2,3,900,99999')
-  assert.ok(far.pitch <= 0.72 && far.y <= 300)
+  assert.ok(far.pitch <= 0.72 && far.y <= 500)
   const words = new URLSearchParams({ place: 'a\u202Eb\n\u0000c', wish: 'z'.repeat(900) })
   const link = readWish('?start=wish', '#' + words)
   assert.equal(link.place, 'a b c')

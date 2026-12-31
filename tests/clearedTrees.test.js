@@ -36,6 +36,9 @@ test('a tree that is cleared from the road leaves the picture, and comes back wi
   }
   assert.equal(shown(), 2)
   world.lane = () => true
+  // Here is Avan, high above the old city.
+  const ground = world.ground
+  world.ground = () => list[0].thing.y
   hit(0, -0.95, 0.93, list[0].thing.y, 1.32, { x: 0, z: 1 }, { x: 0, z: 26 }, 1680)
   const wait = (seconds, eye, unseen) => { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60, eye, [], unseen) }
   wait(8, { x: 0, z: 0 }, () => false)
@@ -48,5 +51,6 @@ test('a tree that is cleared from the road leaves the picture, and comes back wi
   assert.equal(list[0].thing.down, undefined)
   assert.equal(shown(), 2, 'it stands again')
   world.lane = () => false
+  world.ground = ground
   take(1)
 })
