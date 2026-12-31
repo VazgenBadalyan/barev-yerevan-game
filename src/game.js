@@ -22,6 +22,10 @@ import { pondView, hideVapour } from './pondTerrace.js'
 import { homecoming } from './homecoming.js'
 import { openKeepsake } from './keepsake.js'
 import { leaveWish, wishCard } from './wishCard.js'
+import { screenPrompt, screenVisit } from './screenVisit.js'
+import { firstView, screenPlace, screenView } from './screenSpot.js'
+import { city } from './cityWishes.js'
+import { liked } from './hearts.js'
 import { softly } from './softly.js'
 import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook, mountainMissions } from './missionBook.js'
@@ -263,7 +267,7 @@ import {
   cityOver,
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
-import { keepSpot, keptSpot } from './sameSpot.js'
+import { keepSpot, keptSpot, waitingSpot } from './sameSpot.js'
 import { whyClosed } from './whyClosed.js'
 import {
   trimVehicleRigs,
@@ -2263,6 +2267,7 @@ export function game(world, home) {
     if (speaker?.terrace || speaker?.counter) return conversation(null)
     if (!driving && !speaker && taxi.ready(p)) return softly(rideToAragats)
     if (!driving && care.takes(el('prompt').dataset.text)) return care.press()
+    if (!driving && el('prompt').dataset.text === screenPrompt) return bigScreen.open()
     if (!driving && el('prompt').dataset.text === gerdaPrompt) return showScene('building', gerdaCard)
     if (!driving && !speaker && !air && !arcade.type && valet.ready(p)) {
       keys.clear()
@@ -2721,6 +2726,7 @@ export function game(world, home) {
     if (roofView) return roofView.action(k)
     if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
+    if (bigScreen.active && k !== 'KeyV') return bigScreen.press(k)
     if (cake.active && k !== 'KeyV') return cake.press(k)
     if (narek.active && k !== 'KeyV') return narek.press(k)
     if (ensemble.active && ['Escape', 'KeyM'].includes(k)) {
@@ -2865,10 +2871,10 @@ export function game(world, home) {
       if (!e.repeat) feast.press(e.code)
       return
     }
-    keys.add(e.code)
+    if (!bigScreen.active) keys.add(e.code)
     if (!e.repeat) action(e.code)
-    // The key that opened the writing bubble is not its first letter.
-    if (document.activeElement?.localName === 'textarea') e.preventDefault()
+    // The key that opened the writing bubble, or the big screen, is not its first letter.
+    if (/^(textarea|input)$/.test(document.activeElement?.localName)) e.preventDefault()
   })
   addEventListener('keyup', (e) => {
     keys.delete(e.code)
@@ -3812,6 +3818,7 @@ export function game(world, home) {
     begun ??= p.clone()
     fresh &&= !driving && dist(p, begun) < 2.5
     el('hud').classList.toggle('fresh', fresh)
+    if (!prompt && !driving && !air && !fresh && bigScreen.ready(p)) prompt = screenPrompt
     if (!prompt && !driving && !air && !fresh) prompt = wishes.prompt
     if (!prompt && !driving && !air && atGerda(p)) prompt = gerdaPrompt
     prompt = care.offer(prompt, !driving && !scooter.active && !scooter.falling && !air && !fresh && !(arcade.type || speaker || coffeeShot || roomShot || sip || line.active || focus.aiming || indoors || shopping()))
@@ -3862,6 +3869,12 @@ export function game(world, home) {
   }
   let breakfastTray
   function cam(dt) {
+    if (bigScreen.active) {
+      bigScreen.view(camera, dt)
+      player.obj.visible = true
+      sunlight(p.x, p.y, p.z)
+      return
+    }
     if (valet.active) {
       valet.view(camera, dt)
       player.obj.visible = true
@@ -4513,6 +4526,35 @@ export function game(world, home) {
     }
     return saved
   }
+  // The big screen on Republic Square. It comes once the city is open.
+  const bigScreen = screenVisit({
+    scene,
+    evening,
+    city,
+    hud: el('hud'),
+    me: () => liked.me,
+    game: () => document.documentElement.lang,
+    first: !waitingSpot() && !new URLSearchParams(location.search).get('start') && !location.hash,
+    linked: new URLSearchParams(location.search).get('start') === 'screen' ? new URLSearchParams(location.search).get('id') : '',
+    may: () => opening.open && (!hello.left || !!new URLSearchParams(location.search).get('id')),
+    chime,
+    toast,
+    halt() {
+      input.reset()
+      keys.clear()
+      stick.x = stick.y = 0
+      velocity.set(0, 0, 0)
+    },
+    // The camera goes back to the player.
+    free: () => camera.clearViewOffset(),
+    where: () => p,
+    cars: () => contacts.cars,
+    face() {
+      yaw = heading = headingTo(p, screenPlace)
+      pitch = 0
+      player.group.rotation.y = PI - yaw
+    },
+  })
   const messagesAt = messageView({
     camera,
     floor: ground,
@@ -4614,6 +4656,10 @@ export function game(world, home) {
     nav.select({ ...drop, ...q, drop }, q.name)
     startParliamentWalk(nav.destination)
     pageTitle(q.name)
+  }
+  else if (arrival === 'screen') {
+    centreTravel(screenView())
+    pageTitle('Republic Square')
   }
   else if (arrival === 'cake') cake.start()
   else if (arrival === 'narek') narek.start()
@@ -4944,6 +4990,9 @@ export function game(world, home) {
     pageTitle('Dinner at Lavash')
   } else {
     visitSquare(!!winter.value)
+    const q = firstView(camera.aspect < 1)
+    warp(point(q.x, q.z), q.yaw)
+    pitch = q.pitch
   }
   const snow = snowfall(scene, phone)
   function nearbyVegetation(high) {
@@ -4971,6 +5020,7 @@ export function game(world, home) {
       speaker ||
       listening ||
       feast ||
+      bigScreen.active ||
       dinner ||
       show.active ||
       trip.active ||
@@ -5304,7 +5354,8 @@ export function game(world, home) {
     nameOver(dt, alone && !driving && !care.busy ? animals.named(p.x, p.z) : null)
     showMetroEntry(hideGuide)
     guide.update(hideGuide || !metroPin.hidden, driving ? null : p)
-    wishes.update(hideGuide || trip.active, p)
+    wishes.update(hideGuide || trip.active || bigScreen.active, p)
+    bigScreen.update(dt, p)
     discover(p, hideGuide || care.busy || !!care.show, t)
     if (!photo) {
       marker(
@@ -5351,7 +5402,7 @@ export function game(world, home) {
     else renderer.render(scene, camera)
     rounding(dt)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
-    else trip.offer(!driving && !nav.destination && dist(p, overlook) < 13 && canTravelHome())
+    else trip.offer(!driving && !nav.destination && (dist(p, overlook) < 13 || (!!begun && dist(p, begun) < 13)) && canTravelHome())
     wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || narek.active || !!arcade.type)
     home.capture(renderer.domElement)
     repairs.tick(dt, renderer.domElement, { driving, speed: driving ? hSpeed.length() : velocity.length(), busy: onDuty() })
@@ -5359,6 +5410,7 @@ export function game(world, home) {
   }
   if (import.meta.env.DEV)
     window.test = {
+      bigScreen,
       animals,
       care,
       get quest() {
@@ -5479,6 +5531,8 @@ export function game(world, home) {
       hello.left ? hello.after.push(use) : use()
     },
     drive: () => driveKentron,
+    // Only when it stands there. Without it the first button is the drive.
+    screen: () => (bigScreen.screen ? () => bigScreen.open() : null),
     // For phoneLog.js.
     going: () => ({ driving: !!driving, x: p.x, z: p.z }),
     spot: savedSpot,

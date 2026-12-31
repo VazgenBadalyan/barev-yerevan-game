@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { firstWalk } from '../src/firstWalk.js'
 
 // Just enough of a page for the welcome: what listens, what is on screen, what is kept.
-function page({ busy = {}, strict = false, greets = 3100, search = '', kept = {} } = {}) {
+function page({ busy = {}, strict = false, greets = 3100, search = '', kept = {}, screen } = {}) {
   const listeners = {}, did = [], classes = new Set()
-  const drive = { dataset: { first: 'drive' } }, hovered = { on: false }
+  const drive = {}, hovered = { on: false }
   let shown = false
   const card = {
     setAttribute() {},
@@ -21,7 +21,7 @@ function page({ busy = {}, strict = false, greets = 3100, search = '', kept = {}
   globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) }
   globalThis.document = { createElement: () => card, getElementById: () => panel }
   globalThis.window = { addEventListener: (type, use, { signal }) => { listeners[type] = use; signal.addEventListener('abort', () => delete listeners[type]) } }
-  const open = () => firstWalk(hud, { hello: (over) => (did.push('hello'), greets && setTimeout(over, greets), () => did.push('enough')), drive: () => () => !busy.on && did.push('drive') })
+  const open = () => firstWalk(hud, { hello: (over) => (did.push('hello'), greets && setTimeout(over, greets), () => did.push('enough')), screen: screen && (() => screen.on && (() => !busy.on && did.push('screen'))), drive: () => () => !busy.on && did.push('drive') })
   const key = (code, target = {}) => listeners.keydown?.({ code, key: code, target, preventDefault() {}, stopImmediatePropagation() {} })
   open()
   return { open, key, click: (button) => listeners.pointerdown?.({ target: { closest: () => button } }), drive, card, panel, hovered, did, kept, classes, get shown() { return shown } }
@@ -149,4 +149,26 @@ test('A hello that never ends does not hold back the rest of the city', clock(()
   assert.deepEqual(q.did, ['hello'])
   mock.timers.tick(200)
   assert.deepEqual([q.did, q.shown], [['hello', 'enough'], true])
+}))
+
+test('The big screen is offered when it stands there, and the drive when it does not', clock(() => {
+  for (const on of [true, false]) {
+    const q = page({ screen: { on } })
+    mock.timers.tick(4000)
+    assert.ok(q.drive.innerHTML.includes(on ? 'Put a name on the screen' : 'Drive around Yerevan'))
+    q.drive.onclick()
+    assert.deepEqual([q.did, q.shown], [['hello', on ? 'screen' : 'drive', 'enough'], false])
+  }
+  // A slow connection: it comes while the hello is still going on.
+  const late = { on: false }, q = page({ screen: late })
+  mock.timers.tick(1000)
+  late.on = true
+  mock.timers.tick(3000)
+  assert.ok(q.drive.innerHTML.includes('Put a name on the screen'))
+}))
+
+test('People who answered the older button get this one once', clock(() => {
+  const q = page({ kept: { 'yerevan.firstWalk.v2': '1' } })
+  mock.timers.tick(4000)
+  assert.equal(q.shown, true)
 }))

@@ -1,21 +1,23 @@
 import { tally } from './counting.js'
 
-// People who saw the older card, with the controls only, get the button once.
-const seenKey = 'yerevan.firstWalk.v2'
+// People who answered the older card, with the drive, get this one once.
+const seenKey = 'yerevan.firstWalk.v3'
 // Walking and looking around do not answer the question. The button stays for a
 // while longer, and comes back on the next visit if nobody answered it.
 const strolling = /^(Key[WASDQ]|Arrow|Space|Shift)/
 const patience = 15000
 // Longer than the hello takes, also on a slow phone. Then the button comes anyway.
 const longest = 7000
+const gold = '<path d="M4 3.500h16A1.500 1.500 0 0 1 21.500 5v10a1.500 1.500 0 0 1-1.500 1.500h-7v2.500h3.500a1 1 0 0 1 0 2h-9a1 1 0 0 1 0-2H11v-2.500H4A1.500 1.500 0 0 1 2.500 15V5A1.500 1.500 0 0 1 4 3.500zm8 2.900-1.150 2.450-2.700.33 1.980 1.850-.5 2.670L12 12.400l2.370 1.300-.5-2.670 1.980-1.850-2.700-.33z"/>'
 const car = '<path d="M4.6 10.4 6.3 5.900A2.300 2.300 0 0 1 8.500 4.400h7a2.300 2.300 0 0 1 2.200 1.500l1.700 4.500a2.600 2.600 0 0 1 1.900 2.500v5.300a1.300 1.300 0 0 1-1.300 1.300h-1.400a1.300 1.300 0 0 1-1.300-1.300v-.9H6.700v.9a1.300 1.300 0 0 1-1.300 1.300H4a1.300 1.300 0 0 1-1.300-1.300v-5.300a2.600 2.600 0 0 1 1.900-2.500zm2.500-.2h9.800l-1.200-3.200a.6.600 0 0 0-.6-.4H8.900a.6.600 0 0 0-.6.400zM6.300 15a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500zm11.400 0a1.250 1.250 0 1 0 0-2.500 1.250 1.250 0 0 0 0 2.500z"/>'
 
 // An ordinary first arrival. The city has the screen to itself while the player's
 // own character says hello. Then there is one thing to press.
 // Every game input goes through, so the welcome never costs a move or a click.
 // hello: turns, waves and tells when that is over. Returns what ends it early.
-// drive: returns what to do, or null when that is not possible.
-export function firstWalk(hud, { hello, drive }) {
+// screen: puts a name on the big screen in front of them. drive: what is offered while
+// the screen is not there. Both return what to do, or null when that is not possible.
+export function firstWalk(hud, { hello, screen, drive }) {
   if (new URLSearchParams(location.search).has('start') || location.hash || hud.hidden) return
   try {
     if (localStorage.getItem(seenKey)) return
@@ -27,7 +29,7 @@ export function firstWalk(hud, { hello, drive }) {
   card.id = 'firstWalk'
   card.setAttribute('aria-label', 'Quick controls')
   card.innerHTML = `
-    <button type="button" data-first="drive"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${car}</svg><span>Drive around Yerevan</span></button>
+    <button type="button"></button>
     <dl>
       <dt><kbd>WASD</kbd></dt><dd>Walk or drive</dd>
       <dt>Drag</dt><dd>Look around</dd>
@@ -38,12 +40,14 @@ export function firstWalk(hud, { hello, drive }) {
   const events = new AbortController()
   const capture = { capture: true, signal: events.signal }
   const panel = document.getElementById('panel')
-  const button = card.querySelector('[data-first="drive"]')
-  let looking, leaving, coming, offered
+  const button = card.querySelector('button')
+  let looking, leaving, coming, offered, choice
   const offer = () => {
     clearTimeout(coming)
     if (offered || events.signal.aborted) return
     offered = true
+    choice = screen?.() ? 'screen' : 'drive'
+    button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${choice === 'screen' ? gold : car}</svg><span>${choice === 'screen' ? 'Put a name on the screen' : 'Drive around Yerevan'}</span>`
     hud.classList.remove('hello')
     hud.append(card)
   }
@@ -53,7 +57,7 @@ export function firstWalk(hud, { hello, drive }) {
   }, hello ? longest : 0)
   const enough = hello?.(offer)
   // answered: chosen or closed on purpose, so it does not have to come back.
-  function dismiss(choice, answered) {
+  function dismiss(answer, answered) {
     clearInterval(looking)
     clearTimeout(leaving)
     clearTimeout(coming)
@@ -66,7 +70,7 @@ export function firstWalk(hud, { hello, drive }) {
     } catch {
       // The button still works without persistent storage.
     }
-    tally('first choice', { choice })
+    tally('first choice', { choice: answer })
   }
   function stroll() {
     if (leaving) return
@@ -80,8 +84,8 @@ export function firstWalk(hud, { hello, drive }) {
   }
   button.onclick = () => {
     // Not now, in the middle of a jump for example. The game says why and the button waits.
-    if (drive()?.() === false) return
-    dismiss('drive', true)
+    if ((choice === 'screen' ? screen : drive)()?.() === false) return
+    dismiss(choice, true)
   }
   const look = () => {
     // The player went for the map, the missions or something else by themselves.

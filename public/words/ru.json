@@ -112,6 +112,8 @@
     "Quick controls": "Как играть",
     "Close quick controls": "Закрыть",
     "Drive around Yerevan": "Покататься на машине",
+    "Put a name on the big screen": "Вывести имя на большой экран",
+    "Everyone on Republic Square sees it": "Его увидит вся площадь Республики",
     "Deliver a wedding cake": "Довезти свадебный торт",
     "Find the 2026 highlights": "Найти моменты 2026",
     "Leave a message": "Оставить пару слов",
@@ -4866,6 +4868,34 @@
     "The Eternal Alphabet": "Вечный алфавит",
     "The letters of the Armenian alphabet in steel and brass, made for the year 2015. Vahan Balasanyan drew them. The wall runs up Mashtots Avenue from Sarmen Street to the Matenadaran, and some fields carry two letters.": "Буквы армянского алфавита из стали и латуни, сделаны к 2015 году. Их нарисовал Ваган Баласанян. Стена поднимается по проспекту Маштоца от улицы Сармена к Матенадарану, на некоторых полях по две буквы.",
     "Vahan Balasanyan, 2015 · Mashtots Avenue": "Ваган Баласанян, 2015 · проспект Маштоца"
+   }
+  },
+  {
+   "name": "Big screen",
+   "read": false,
+   "lines": {
+    "Put a name on the screen": "Вывести имя на экран",
+    "Whose name goes up?": "Чьё имя покажем?",
+    "First name": "Имя",
+    "Put it up": "На экран",
+    "Choose the words": "Выбери слова",
+    "Only a first name. Everyone on the square can see it.": "Только имя, без фамилии. Его увидят все на площади.",
+    "Write a first name first.": "Сначала напиши имя.",
+    "Write a first name.": "Напиши имя.",
+    "Going up…": "Сейчас появится…",
+    "It did not go through. Try again.": "Не отправилось. Попробуй ещё раз.",
+    "On the big screen now": "Сейчас на большом экране",
+    "Almost there": "Почти готово",
+    "Send the link. It opens right here, with this name on the screen.": "Отправь ссылку. Она откроется прямо здесь, с этим именем на экране.",
+    "Only you see it for now. We read unusual names first, it takes a few minutes.": "Пока его видишь только ты. Необычные имена мы сначала читаем, это займёт несколько минут.",
+    "Another name": "Другое имя",
+    "Copied. Send it to the one whose name it is.": "Скопировано. Отправь тому, чьё это имя.",
+    "It is up. Everyone can see it now.": "Имя на экране. Теперь его видят все.",
+    "For you, on the big screen": "Для тебя, на большом экране",
+    "Put up a name too": "Я тоже хочу",
+    "Walk around Yerevan": "Гулять по Еревану",
+    "That’s enough names for one day. Come back tomorrow.": "На сегодня имён достаточно. Приходи завтра.",
+    "Too many names are waiting. Try again tomorrow.": "Слишком много имён ждут своей очереди. Попробуй завтра."
    }
   }
  ]

@@ -6,7 +6,8 @@ import { cityPoint } from './republicPlan.js'
 // The visible halo and the pool below it share the same measured lamp locations.
 export const squareLamps = [
   ...[-30, 46].flatMap((x) => [-86, -104, -122].map((z) => [x, z])),
-  ...[-26, -13, 28, 41].map((x) => [x, -53]),
+  // The first one stood at -26 until the big screen came (screenSpot.js).
+  ...[-22, -13, 28, 41].map((x) => [x, -53]),
   [-71, -29],
   [-90, -4],
   [-63, 51],

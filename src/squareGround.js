@@ -178,7 +178,7 @@ export function ornaments() {
     for (const z of [-86, -104, -122]) lamp(x, z)
     for (const z of [-95, -113]) bench(x, z, x < 0 ? -PI / 2 : PI / 2)
   }
-  for (const x of [-26, -13, 28, 41]) {
+  for (const x of [-22, -13, 28, 41]) {
     lamp(x, -53)
     planter(x, -78)
     bench(x, -56, PI)

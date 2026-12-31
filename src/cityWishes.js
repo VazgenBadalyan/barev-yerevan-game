@@ -195,6 +195,10 @@ export function cityWishes(get = (...q) => fetch(...q), pinned = firstPins) {
         body: JSON.stringify({ ...words, ...(me ? { me } : {}), ...card }),
       }, card ? 20000 : 10000)
     },
+    // First names on the big screen of Republic Square, the newest first, or one of them.
+    screen: () => ask('/screen'),
+    onScreen: (id) => (commentId(id) ? ask('/screen/' + id) : Promise.reject(new Error('Unknown name'))),
+    putUp: ({ name, wish, lang, me }) => ask('/screen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, wish, lang, me }) }),
     // Who hears about answers to your own message, and where. The lock shows it is yours.
     listeners: (id, lock) => ask('/' + id + '/tell', { headers: { 'x-wish-lock': lock } }),
     // q: { way: 'telegram' or 'email', email, me, lang }. Sending an email takes a while.

@@ -112,6 +112,8 @@
     "Quick controls": "Ինչպես խաղալ",
     "Close quick controls": "Փակել",
     "Drive around Yerevan": "Շրջել մեքենայով",
+    "Put a name on the big screen": "Գրիր անուն մեծ էկրանին",
+    "Everyone on Republic Square sees it": "Կտեսնեն բոլորը՝ Հանրապետության հրապարակում",
     "Deliver a wedding cake": "Հասցնել հարսանեկան տորթը",
     "Find the 2026 highlights": "Գտնել 2026-ի պահերը",
     "Leave a message": "Գրառում թողնել",
@@ -3569,6 +3571,34 @@
     "The Eternal Alphabet": "Հայոց գրերի երթ",
     "The letters of the Armenian alphabet in steel and brass, made for the year 2015. Vahan Balasanyan drew them. The wall runs up Mashtots Avenue from Sarmen Street to the Matenadaran, and some fields carry two letters.": "Հայոց այբուբենի տառերը՝ պողպատից և արույրից, պատրաստված 2015 թվականի համար։ Դրանք գծել է Վահան Բալասանյանը։ Պատը Մաշտոցի պողոտայով բարձրանում է Սարմենի փողոցից դեպի Մատենադարան, որոշ դաշտերում երկու տառ կա։",
     "Vahan Balasanyan, 2015 · Mashtots Avenue": "Վահան Բալասանյան, 2015 · Մաշտոցի պողոտա"
+   }
+  },
+  {
+   "name": "Big screen",
+   "read": false,
+   "lines": {
+    "Put a name on the screen": "Գրիր անուն էկրանին",
+    "Whose name goes up?": "Ո՞ւմ անունը գրենք",
+    "First name": "Անունը",
+    "Put it up": "Գրել էկրանին",
+    "Choose the words": "Ընտրիր մաղթանքը",
+    "Only a first name. Everyone on the square can see it.": "Միայն անունը՝ առանց ազգանվան։ Հրապարակում բոլորը կտեսնեն։",
+    "Write a first name first.": "Նախ գրիր անունը։",
+    "Write a first name.": "Գրիր անունը։",
+    "Going up…": "Հիմա կերևա…",
+    "It did not go through. Try again.": "Չուղարկվեց։ Նորից փորձիր։",
+    "On the big screen now": "Հիմա մեծ էկրանին է",
+    "Almost there": "Քիչ մնաց",
+    "Send the link. It opens right here, with this name on the screen.": "Ուղարկիր հղումը. կբացվի հենց այստեղ, և էկրանին կլինի այս անունը։",
+    "Only you see it for now. We read unusual names first, it takes a few minutes.": "Առայժմ միայն դու ես տեսնում։ Անսովոր անունները նախ կարդում ենք, մի քանի րոպե է տևում։",
+    "Another name": "Ուրիշ անուն",
+    "Copied. Send it to the one whose name it is.": "Պատճենված է։ Ուղարկիր նրան, ում անունն է։",
+    "It is up. Everyone can see it now.": "Էկրանին է։ Հիմա բոլորը կտեսնեն։",
+    "For you, on the big screen": "Քեզ համար՝ մեծ էկրանին",
+    "Put up a name too": "Ես էլ եմ ուզում գրել",
+    "Walk around Yerevan": "Շրջել Երևանում",
+    "That’s enough names for one day. Come back tomorrow.": "Այսօրվա համար անունները հերիք են։ Վաղը նորից արի։",
+    "Too many names are waiting. Try again tomorrow.": "Շատ անուններ են սպասում։ Վաղը նորից փորձիր։"
    }
   }
  ]
