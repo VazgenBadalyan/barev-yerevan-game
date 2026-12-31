@@ -27,14 +27,13 @@ js = """
 import { elevation } from './src/elevation.js'
 import { readFileSync } from 'node:fs'
 import { installTerrain } from '#city-terrain'
-import { terrainPages } from './tools/terrain-pages.mjs'
-import { readGround } from './tools/signed-pages.mjs'
+import { readGround, signedPages } from './tools/signed-pages.mjs'
 import { squareAt } from './src/citySquares.js'
 const points=JSON.parse(readFileSync(0))
 if(process.argv.includes('--expanded')) {
   const index={squares:{},side:576},files=new Map()
   for(const [x,z] of points) index.squares[squareAt(x,z)]={}
-  terrainPages({index,files},()=>{},false,readGround())
+  signedPages({index,files},readGround())
   installTerrain([...files.values()].map(p=>p.ground))
 }
 process.stdout.write(JSON.stringify(points.map(([x,z])=>elevation(x,z))))

@@ -1,4 +1,5 @@
 import { mapData } from './mapData.js'
+import { say } from './words.js'
 
 // A road in each district, close to a recognizable stop. Label positions
 // on the overview are for typesetting and can fall on roofs or steep slopes.
@@ -100,11 +101,11 @@ export function drawDistricts(c, atlas, scale) {
 // Work in canvas pixels so a label keeps its clearance at every zoom.
 // Place unobstructed names first. A marker in Kanaker must not push the
 // district name over Nork-Marash. The atlas has only twelve entries.
-export function districtLabels(atlas, scale, armenian, width, markers) {
+export function districtLabels(atlas, scale, armenian, width, markers, translate = name => name) {
   const placed = markers.map(({x,z},i)=>({x:x*scale,z:z*scale,w:i?19:31,h:i?19:31}))
   const overlaps = (a,b) => Math.abs(a.x-b.x)<a.w+b.w && Math.abs(a.z-b.z)<a.h+b.h
   const rows = atlas.districts.map(([,name,hy,x,z])=>{
-    const title = armenian ? hy : name
+    const title = armenian ? hy : translate(name)
     const words = scale<.074 && title.length>=10 ? title.split(/[- ]/) : [title]
     return {name,words,x:x*scale,z:z*scale,w:Math.max(...words.map(width))/2+6,h:words.length*12.5+3}
   })
@@ -157,7 +158,7 @@ export function districtNames(c, atlas, scale, outline, player, target) {
   c.font = 'bold '+(scale<.06?21:25)/scale+'px "Inter Variable","Noto Sans Armenian",sans-serif'
   const markers = target ? [player,target] : [player]
   const labels = districtLabels(atlas, scale, document.documentElement.lang==='hy',
-    word=>c.measureText(word).width*scale,markers)
+    word=>c.measureText(word).width*scale,markers,say)
   c.fillStyle = '#f3f8fa'
   for (const {x,z,words} of labels) {
     for (const [i,word] of words.entries()) {

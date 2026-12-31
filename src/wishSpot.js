@@ -7,6 +7,6 @@ export function readSpot(at) {
   // Without taking lists apart: the loading screen runs this in browsers from 2019 too.
   const n = at.map(Number)
   const spot = { x: n[0], z: n[1], yaw: (n[2] * Math.PI) / 180, pitch: clamp((n[3] * Math.PI) / 180, -0.87, 0.72) }
-  if (n.length > 4) spot.y = clamp(n[4], -20, 300)
+  if (n.length > 4) spot.y = clamp(n[4], -200, 500)
   return spot
 }

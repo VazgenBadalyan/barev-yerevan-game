@@ -145,7 +145,9 @@ canvas.addEventListener('webglcontextlost', window.cityLoadFailed)
 
 function boot() {
   const file = document.currentScript.dataset.game
-  const map = document.currentScript.dataset.city || './map/city/index.json'
+  let map = document.currentScript.dataset.city || './map/city/index.json'
+  // iPhones before iOS 16.4 cannot unpack it, so they get the same list as it is.
+  if (typeof DecompressionStream === 'undefined') map = map.replace('/index.bin', '/index.json')
   window.cityBuild = /-([\w-]+)\.js$/.exec(file)?.[1] || ''
   if (!phone) return start(file, map)
   window.phoneStart = watchPhoneStart(window)

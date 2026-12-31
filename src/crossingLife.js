@@ -4,11 +4,12 @@ import { walkTick } from './sound.js'
 
 // The ticking of the walk lights, for those who cannot see them. Who crosses there is
 // in passersby.js.
-let around = [], origin = null, beat = -1
+let around = [], plan = null, origin = null, beat = -1
 function crossingsNear(p) {
-  if (!origin || distance(origin, p) > 20) {
+  if (!origin || plan !== crossingsOf(streets) || distance(origin, p) > 20) {
     origin = { x: p.x, z: p.z }
-    around = crossingsOf(streets).filter((c) => distance(c, p) < 60)
+    plan = crossingsOf(streets)
+    around = plan.filter((c) => distance(c, p) < 60)
   }
   return around
 }

@@ -151,11 +151,9 @@ const fragmentShader = `
   }`
 
 export function walkSignals(scene) {
-  let mesh, all, lastX = Infinity, lastZ = Infinity, fallen = 0
+  let mesh, all, plan, lastX = Infinity, lastZ = Infinity, fallen = 0
   const clock = { value: 0 }
   function build() {
-    all = []
-    for (const c of crossingsOf(streets)) for (let k = 0; k < 2; k++) if (c.posts[k]) all.push([c, post(c, k), c.posts[k]])
     const geometry = new T.PlaneGeometry(side, side * 3)
     geometry.setAttribute('phase', new T.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(T.DynamicDrawUsage))
     const uniforms = T.UniformsUtils.clone(T.UniformsLib.fog)
@@ -174,6 +172,11 @@ export function walkSignals(scene) {
       return
     }
     if (!mesh) build()
+    if (plan !== crossingsOf(streets)) {
+      plan = crossingsOf(streets)
+      all = plan.flatMap((c) => [0, 1].filter((k) => c.posts[k]).map((k) => [c, post(c, k), c.posts[k]]))
+      lastX = Infinity
+    }
     clock.value = streets.signals.time % 240
     if (Math.hypot(p.x - lastX, p.z - lastZ) < 8 && fallen === drawn.signals) return
     fallen = drawn.signals

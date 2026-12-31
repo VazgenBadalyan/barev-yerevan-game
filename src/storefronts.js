@@ -2,7 +2,7 @@ import { onRegion } from './cityStream.js'
 import { placeShops, visitedPlaces } from './shopSites.js'
 export { placeShops, visitedPlaces }
 import { elevation } from './elevation.js'
-import { paint } from './engine.js'
+import { paint, renderer } from './engine.js'
 import * as city from './streets.js'
 import { streetLetters } from './shopLetters.js'
 import { shopMaterial, shopShadow } from './shopMaterial.js'
@@ -28,6 +28,15 @@ export function shopBatches() {
   }
   plan()
   const lettersFor = streetLetters(paint)
+  // The program of the shop fronts goes with the last material that uses it, and making
+  // it again costs a pause in the middle of a drive. So the last pair that was drawn stays.
+  let last
+  function retire(mesh) {
+    const pair = [mesh.material, mesh.customDepthMaterial]
+    if (last && !renderer.properties.get(mesh.material).currentProgram) return pair.forEach((m) => m.dispose())
+    last?.forEach((m) => m.dispose())
+    last = pair
+  }
   const tiles = new Map()
   function tile({x, z}) {
     const key = Math.floor(x / size) * 2000 + Math.floor(z / size)
@@ -68,8 +77,7 @@ export function shopBatches() {
     const skin = mesh.geometry
     skin.addEventListener('dispose', () => {
       picture.dispose()
-      mesh.material.dispose()
-      mesh.customDepthMaterial.dispose()
+      retire(mesh)
     })
     if (!loose.length) return
     bring(skin, loose.map(([s, from, count]) => fallingSign(s, elevationOf(s), { skin, from, count })))

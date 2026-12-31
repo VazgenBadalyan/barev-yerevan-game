@@ -10,6 +10,7 @@ import { east, south, streets, size } from '../streets.js'
 import { accept, piecesOn, reset, survey, wanted } from './plan.js'
 import { parkedCars } from './cars.js'
 import { files } from './load/list.js'
+import { late } from '../lateCode.js'
 import { LivingTile, sample } from './tiles.js'
 
 const nameFrom = (path) => path.slice(path.lastIndexOf('/') + 1, -3)
@@ -23,7 +24,8 @@ export async function livingStreets() {
     ask = new URLSearchParams(location.search).get('living')
   if (ask && ask !== '0' && !names.length) console.error('There is no living street "' + ask + '"')
   const paged = streets.detail && !ask
-  const nearby = nearbyStreets(name => files[paths[name]](), size, phone ? 496 : 528)
+  const code = {}
+  const nearby = nearbyStreets(name => (code[name] ??= late(files[paths[name]]))(), size, phone ? 496 : 528)
   let lastX = Infinity, lastZ = Infinity
   function approach(p) {
     lastX = p.x

@@ -17,6 +17,7 @@ import { driveSpeed } from '../tools/drive-pauses.mjs'
 
 test('Delayed phone launch keeps the packaged manifest and entry after the inline script ends', async () => {
   const source = readFileSync(new URL('../web/load.js',import.meta.url),'utf8')
+  for (const old of [false, true]) {
   const scripts = [], urls = []
   const document = {
     currentScript:{dataset:{game:'./assets/game-abc.js',city:'./map/city/index.bin'}},
@@ -28,13 +29,16 @@ test('Delayed phone launch keeps the packaged manifest and entry after the inlin
     watchPhoneStart:()=>({recovery:true}), remembered:()=>1, fromAragats:1, clearing:2500,
     setTimeout(fn,ms) { assert.equal(ms,2500); resume=fn },
     steady:fn=>fn(), fetch:url=>{urls.push(url);return new Promise(()=>{})},
+    ...(!old && { DecompressionStream }),
   }
   runInNewContext(source.slice(source.indexOf('function boot()'),source.indexOf('waitingRoom(document'))+'\nboot()',sandbox)
   document.currentScript=null
   assert.deepEqual(urls,[])
   resume()
-  assert.deepEqual(urls,['./map/city/index.bin'])
+  // iPhones before iOS 16.4 cannot unpack it and take the plain list.
+  assert.deepEqual(urls,['./map/city/index.' + (old ? 'json' : 'bin')])
   assert.deepEqual(scripts,['./assets/game-abc.js'])
+  }
 })
 
 test('Only drawing code near the approach loads, even with repeated and negative tile keys', async () => {

@@ -1,6 +1,7 @@
 // Package the production Vite output for a static server, including subdirectories.
 // The desktop package keeps original normal maps, masks and interface assets.
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync, statSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync, statSync, renameSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -204,7 +205,13 @@ const loader = buildSync({
   define: { 'import.meta.env': JSON.stringify({ COUNTING: counts, WISHES: process.env.YEREVAN_WISHES || '' }) },
 }).outputFiles[0].text
 put('map/city/index.bin', gzipSync(readFileSync('dist/map/city/index.json'), {level:9}))
-const bootstrap = `<script data-game="${entry[1]}" data-city="./map/city/index.bin">
+// Every map gets a folder of its own, see mapFile in src/mapData.js.
+const streets = createHash('sha256')
+for (const name of readdirSync(dir + 'map/city').sort()) streets.update(name).update(readFileSync(dir + 'map/city/' + name))
+const cityFolder = 'map/city-' + streets.digest('hex').slice(0, 10) + '/'
+renameSync(dir + 'map/city', dir + cityFolder)
+const bootstrap = `<script data-game="${entry[1]}" data-city="./${cityFolder}index.bin">
+window.cityFolder=${JSON.stringify(cityFolder)};
 window.webTextures=${JSON.stringify(textures)};
 window.phoneTextures=${JSON.stringify(phone)};
 window.sharperPictures=${JSON.stringify(sharper)};

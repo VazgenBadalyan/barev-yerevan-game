@@ -264,6 +264,7 @@ import {
 } from './engine.js'
 import { bringUp, mirrored, shaded } from './finer.js'
 import { keepSpot, keptSpot } from './sameSpot.js'
+import { whyClosed } from './whyClosed.js'
 import {
   trimVehicleRigs,
   point,
@@ -824,9 +825,19 @@ export function game(world, home) {
     runStart = 0
   const canRun = () => !driving && !runIndex && dist(p, promenade[0]) < 5.8
   let safeRoad, queuedTrip
+  // Nothing moves while the streets arrive, so the motor may not go on either.
+  const silently=view=>({...view,
+    show(name){ quiet(true); view.show(name) },
+    hide(){ view.hide(); if(!paused)quiet(false,driving) },
+  })
   const travel=districtTravel({
-    view:travelView(),ready:readyAt,load:travelTo,cancel:cancelRegion,
+    view:silently(travelView()),ready:readyAt,load:travelTo,cancel:cancelRegion,
     here:()=>spot.here(),
+    async failed(still) {
+      if (!window.cityAgain || await whyClosed() !== 'renewed' || !still()) return
+      keepSpot(savedSpot({ forReload: true }))
+      window.cityAgain('new version')
+    },
     reset(){ queuedTrip=undefined;input.reset();keys.clear();stick.x=stick.y=0 },
     restore(q) {
       if (q.scene === 'apartment') {
@@ -2555,7 +2566,7 @@ export function game(world, home) {
       arcade.finish()
       return
     }
-    stop = driving ? -1 : stops.findIndex((v) => dist(p, v) < 2.44)
+    stop = driving ? -1 : stops.findIndex((v) => dist(p, v) < 2.44 && inCentre(p.x, p.z) !== !!v.story)
     const available = driving ? null : nearestCar()
     if (!driving && stop >= 0 && !available) {
       arcade.enter(stop)
@@ -3722,7 +3733,7 @@ export function game(world, home) {
         }
       }
     }
-    stop = driving ? -1 : stops.findIndex((v) => dist(p, v) < 2.44)
+    stop = driving ? -1 : stops.findIndex((v) => dist(p, v) < 2.44 && inCentre(p.x, p.z) !== !!v.story)
     if (stop >= 0 && !nearby?.pos)
       prompt =
         (stops[stop].cafe?.books || stops[stop].cafe?.craft
@@ -4465,9 +4476,20 @@ export function game(world, home) {
       return true
     },
   }
+  function savedSpot({ forReload = false } = {}) {
+    const saved = { ...(travel.origin ?? spot.here()), ...pockets() }
+    // Reloads resume on foot. The parked car can return to this bay
+    // after the spawn check, so save a clear exit while it is still here.
+    if (forReload && !travel.origin && !yerevan && !aragats.active && driving && p === car.pos && inCentre(p.x, p.z)) {
+      const q = besideCar()
+      if (q) Object.assign(saved, { x: q.x, y: q.y, z: q.z })
+    }
+    return saved
+  }
   const messagesAt = messageView({
     camera,
     floor: ground,
+    region: () => streets.activeSquares,
     clear: (dir, far) => streets.rayDistance(camera.position, dir, far) >= far - 0.6,
   })
   const wishes = wishCard({
@@ -4963,12 +4985,14 @@ export function game(world, home) {
     }
     if (paused || document.hidden || cake.paused || narek.paused) return quality.reset()
     if (!aragats.active && !upstairs(p)) {
-      followRoad(p,driving?hSpeed:velocity,nav.route)
-      if(!readyAt(p)) {
-        travel.barrier(p,safeRoad)
+      // A train of the children's railway takes the picture along, not the player.
+      const at=rail.active?camera.position:p
+      followRoad(at,driving?hSpeed:velocity,nav.route)
+      if(!readyAt(at)) {
+        travel.barrier(at,safeRoad)
         return quality.reset()
       }
-      if(!safeRoad || dist(safeRoad,p)>28) {
+      if(!rail.active && (!safeRoad || dist(safeRoad,p)>28)) {
         if(readyAt(p,105)) safeRoad={x:p.x,y:p.y,z:p.z,yaw:driving?rideYaw:yaw,pitch}
       }
     }
@@ -5430,16 +5454,7 @@ export function game(world, home) {
     drive: () => driveKentron,
     // For phoneLog.js.
     going: () => ({ driving: !!driving, x: p.x, z: p.z }),
-    spot: ({ forReload = false } = {}) => {
-      const saved = { ...(travel.origin ?? spot.here()), ...pockets() }
-      // Reloads resume on foot. The parked car can return to this bay
-      // after the spawn check, so save a clear exit while it is still here.
-      if (forReload && !travel.origin && !yerevan && !aragats.active && driving && p === car.pos && inCentre(p.x, p.z)) {
-        const q = besideCar()
-        if (q) Object.assign(saved, { x: q.x, y: q.y, z: q.z })
-      }
-      return saved
-    },
+    spot: savedSpot,
     back: back && (back.from ?? 'here'),
   }
 }

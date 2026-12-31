@@ -1,9 +1,14 @@
 import { missing, steady } from './steady.js'
 
+// The streets on the site have their version in the name of the folder. A page that is
+// open during a release gets no answer, instead of new streets for an old list of them.
+export const mapFile = path => window.bundleFiles?.[path] ||
+  './' + path.replace('map/city/', window.cityFolder || 'map/city/')
+
 export function mapData(name, signal, bytes=false, extension='json') {
   const path = 'map/'+name+'.'+extension
   return steady(async () => {
-    const response = await fetch(window.bundleFiles?.[path] || './'+path, {signal})
+    const response = await fetch(mapFile(path), {signal})
     if (!response.ok) throw missing(path,response.status)
     return bytes ? response.arrayBuffer() : response.json()
   }, {signal})

@@ -281,11 +281,18 @@ async function replace(plan,spawn,progress,fast) {
   const {index}=current
   const job={controller,key:plan.key,spawn,fast}
   pending=job
-  const timeout=setTimeout(()=>controller.abort(new Error('The road took too long to load')),15000)
+  // On a weak connection the whole way can take long. Only a stop ends it.
+  let timeout
+  const alive=()=>{
+    clearTimeout(timeout)
+    timeout=setTimeout(()=>controller.abort(new Error('The road took too long to load')),15000)
+  }
+  const report=amount=>{ alive(); progress?.(amount) }
+  alive()
   try {
     const wanted=batchFiles(plan.files)
     const [files,extra,landOverview]=await Promise.all([
-      readPages(plan.files,signal,fast?6:4,(n,total)=>progress?.(.6*n/total),!fast,wanted),
+      readPages(plan.files,signal,fast?6:4,(n,total)=>report(.6*n/total),!fast,wanted),
       plan.centre ? central ?? mapData('city/centre',signal) : null,
       readLand(spawn,streets.cues.landOverview,name=>packedMap(name,signal)),
     ])
@@ -293,13 +300,13 @@ async function replace(plan,spawn,progress,fast) {
     const cues={...shared,...extra,landOverview}
     const builder=regionSteps(index,files,plan.active,streets.graph,cues,spawn)
     let fraction=.6
-    const region=await buildInFrames(builder,signal,()=>progress?.(fraction+=(.83-fraction)*.17),fast?9:3)
+    const region=await buildInFrames(builder,signal,()=>report(fraction+=(.83-fraction)*.17),fast?9:3)
     files.clear()
-    progress?.(.84)
+    report(.84)
     // No network dependency may strand the player on a different graph.
     // Resolve central code and facade imports against the candidate first.
     const [roofs, centreModule] = await duringLoad(signal, Promise.all([
-      readPages(region.roofs,signal,4,(n,total)=>progress?.(.84+.1*n/total),!fast,wanted),
+      readPages(region.roofs,signal,4,(n,total)=>report(.84+.1*n/total),!fast,wanted),
       extra && prepareCentre?.load(),
       prepareStreets?.(region.net, spawn),
     ]))
@@ -310,7 +317,7 @@ async function replace(plan,spawn,progress,fast) {
     region.net.awaited=false
     if(extra) central=extra
     if (centreModule && prepareCentre) {
-      await duringLoad(signal, prepareCentre.build(centreModule, steps => centreStep(region, steps)))
+      await duringLoad(signal, prepareCentre.build(centreModule, steps => { alive(); return centreStep(region, steps) }))
       signal.throwIfAborted()
     }
     // No yield after this point. Escape can always return to the old graph
@@ -332,7 +339,9 @@ async function replace(plan,spawn,progress,fast) {
 }
 
 // Check only after meaningful movement. Hysteresis avoids discarding a
-// nearly complete replacement for every change to the steering angle.
+// nearly complete replacement for every change to the steering angle. What is
+// on its way still reaches more than 200 m ahead after such a distance. With a
+// shorter one a car on 3G outran every load and stood before an empty road.
 export function followRoad(p,motion=still,route) {
   if(!current || !inCentre(p.x, p.z) || pending?.fast)return
   if(last && Math.hypot(p.x-last.x,p.z-last.z)<18 && Math.hypot(motion.x-last.dx,motion.z-last.dz)<13)return
@@ -343,7 +352,7 @@ export function followRoad(p,motion=still,route) {
     failure=undefined
     return
   }
-  if(pending && (pending.key===plan.key || Math.hypot(p.x-pending.spawn.x,p.z-pending.spawn.z)<65))return
+  if(pending && (pending.key===plan.key || Math.hypot(p.x-pending.spawn.x,p.z-pending.spawn.z)<300))return
   if(plan.key===failure?.key)return
   replace(plan,{x:p.x,z:p.z},null,false).catch(()=>{})
 }

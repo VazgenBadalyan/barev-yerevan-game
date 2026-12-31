@@ -120,6 +120,8 @@ import { forgetFurniture, restoreFurniture, kerbside, lampPost, lampRow, lightHe
 import { streetFurniture } from './streetFurnitureDraw.js'
 import { openBuzand, buzandTrees, buzandCourt } from './buzandFronts.js'
 import { farCity, farGround, tileStands } from './farCity.js'
+import { late } from './lateCode.js'
+import { steady } from './steady.js'
 import { roofFlat, roofMetal } from './farShapes.js'
 import { paintWater, waterTime } from './waterCover.js'
 import { riverBanks, updateBanks } from './riverBanks.js'
@@ -1920,13 +1922,14 @@ function treesAndLights(i, j, group, poles) {
   }
   return { wood: treesHere, heads, things: posts.concat(things), wires }
 }
+const centreCode = late(() => import('./centrePlaces.js'))
 // pace(part): lets the page breathe, and says how much of the centre stands.
 export async function centreWorld(pace) {
   const northBridge = makeDavtashen(buildPlace)
   const idle=()=>{}
   let landmarks={underground:idle, updatePlanters:idle, updateDining:idle, updatePlaces:idle,
     water:idle, lake:idle, lights:idle, details:idle}
-  if (streets.cues?.water) landmarks = await (await import('./centrePlaces.js')).buildCentre(pace)
+  if (streets.cues?.water) landmarks = await (await steady(centreCode)).buildCentre(pace)
   const newYear = winterCity()
   const material = facadeMaterial(),
     roofs = roofCover()
@@ -2121,7 +2124,7 @@ export async function centreWorld(pace) {
       setCentreBuilder(null)
     }
     setCentreBuilder({
-      load: () => import('./centrePlaces.js'),
+      load: () => steady(centreCode),
       build: (module, advance) => making ??= build(module, advance).catch(error => { making = null; throw error }),
     })
   }

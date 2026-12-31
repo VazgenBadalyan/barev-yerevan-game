@@ -133,7 +133,16 @@ export function offRoad(streets, q, r, corners = true) {
 
 const plans = new WeakMap()
 const tile = 144
+// The streets stay the same object when the region around the player changes, but their
+// lights are new ones. A pole that stood there before is the same pole: a tile that stays
+// has drawn it, and a car may have knocked it over.
 export function crossingsOf(streets) {
-  if (!plans.has(streets)) plans.set(streets, planCrossings(streets, tile))
-  return plans.get(streets)
+  const { arms } = streets.signals, before = plans.get(streets)
+  if (before?.arms === arms) return before.list
+  const spot = (q) => Math.round(q.x * 10) + ' ' + Math.round(q.z * 10)
+  const poles = new Map((before?.list ?? []).flatMap((c) => c.posts.filter(Boolean).map((q) => [spot(q), q])))
+  const list = planCrossings(streets, tile)
+  for (const c of list) c.posts = c.posts.map((q) => q && (poles.get(spot(q)) ?? q))
+  plans.set(streets, { arms, list })
+  return list
 }

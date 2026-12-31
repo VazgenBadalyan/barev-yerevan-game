@@ -227,7 +227,7 @@ export function* places(pace) {
   const sights = [
     build(lavash, 'Լավաշ · 21 Tumanyan', terrace),
     build(frame(east + 187, south - 1210, 2.2), 'Հաղթանակի զբոսայգի', arch),
-    build(mother, 'Մայր Հայաստան', () => { refineMother = motherSquare(silhouette.take()) }),
+    build(mother, 'Մայր Հայաստան', () => { refineMother = motherSquare(silhouette.take()) }, undefined, true),
     build(frame(east + 342, south - 1320, 0.817), 'Radisson Blu', hotel),
     build(bridgeSite, 'Լամբադա', bridge),
   ]

@@ -459,6 +459,7 @@ export function makeNetwork(data, room = roadRoom) {
     const siteKey = id + ',' + c[0] + ',' + c[1]
     narrowPassage(building, siteKey)
     if (detail?.courtOnly) building.courtOnly = true
+    if (detail?.quarry !== undefined) building.quarry = detail.quarry
     if (detail?.courts)
       building.courts = detail.courts.map(([x, z, r, ring]) => ({
         x: east + x / 10,

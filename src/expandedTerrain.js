@@ -1,11 +1,13 @@
-// Share the ordinary survey window and
-// its rollback with cityStream. Never retain the encoded page or source grid.
-import { stageTerrain as stagePilot } from './localTerrain.js'
-export * from './localTerrain.js'
+// The outer city: every street square brings its own heights, and in between lies a
+// rough survey. Never retain the encoded page or source grid.
+import { roughGround } from './roughGround.js'
+import overview from './roughGround.json' with { type: 'json' }
+export * from './oldSurvey.js'
 
 const step=12, pad=2
 const key=(i,j)=>i+65536*j
 let current
+const rough=roughGround(overview)
 
 function unpack([i,j,side,whole,text]) {
   if (![288,576].includes(side) || !Number.isInteger(i) || !Number.isInteger(j) ||
@@ -22,16 +24,11 @@ function unpack([i,j,side,whole,text]) {
 }
 
 export function stageTerrain(pages) {
-  const next=new Map(), original=[]
+  const next=new Map()
   let size=0, left=Infinity, right=-Infinity, top=Infinity, bottom=-Infinity
   for (const page of pages) {
-    if (!page?.signed) {
-      original.push(page)
-      continue
-    }
-    const {signed,...pilot}=page
-    original.push(pilot)
-    const item=unpack(signed)
+    if (!page?.signed) continue
+    const item=unpack(page.signed)
     const id=key(item.i,item.j)
     if ((size && size!==item.side) || next.has(id)) throw Error('Inconsistent ground window')
     size=item.side
@@ -41,13 +38,11 @@ export function stageTerrain(pages) {
     bottom=Math.max(bottom,(item.j+1)*size+pad*step)
     next.set(id,item)
   }
-  const install=stagePilot(original)
   const window=size?{size,tiles:next,left,right,top,bottom}:null
   return () => {
     const old=current
-    const rollback=install()
     current=window
-    return () => { current=old; rollback() }
+    return () => { current=old }
   }
 }
 export function installTerrain(pages) {
@@ -72,11 +67,11 @@ function adjacent(tiles,i,j,side,x,z) {
 export function extendedElevation(x,z,wheel,pilot) {
   // Most distant terrain probes lie outside every signed page, even its apron.
   if (!current || x<current.left || x>=current.right || z<current.top || z>=current.bottom)
-    return pilot(x,z,wheel)
+    return rough(x,z,wheel) ?? pilot(x,z,wheel)
   const {size,tiles}=current
   const i=Math.floor(x/size), j=Math.floor(z/size)
   const page=tiles.get(key(i,j)) ?? adjacent(tiles,i,j,size,x,z)
-  if(!page) return pilot(x,z,wheel)
+  if(!page) return rough(x,z,wheel) ?? pilot(x,z,wheel)
   const {dm,mask,n}=page
   const a=x/step-page.i*(size/step), b=z/step-page.j*(size/step)
   const col=Math.floor(a), row=Math.floor(b)

@@ -2,8 +2,7 @@
 // Build into memory only. Never add the inactive districts to the public map.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { readGround } from './signed-pages.mjs'
-import { terrainPages } from './terrain-pages.mjs'
+import { readGround, signedPages } from './signed-pages.mjs'
 import { areaAt } from '../src/region.js'
 import { squareAt, squareFiles } from '../src/citySquares.js'
 import { elevation, streetFloor } from '../src/elevation.js'
@@ -20,7 +19,7 @@ for (const side of [576,288]) {
   const east=x0+(width-pad-1)*step,south=z0+(height-pad-1)*step
   for(let x=west;x<east;x+=side) for(let z=north;z<south;z+=side)
     index.squares[squareAt(x,z,side)]={local:false,shared:[]}
-  terrainPages({index,files},()=>{},false,grid)
+  signedPages({index,files},grid)
   const pages=keys=>squareFiles(index,keys).map(k=>files.get(k).ground)
   // Check every edge two ways with only the square on one side resident.
   const overlap=new Map()

@@ -568,20 +568,11 @@ class Sites extends T.Object3D {
     return nextSite(this.waiting, x, z, reach)
   }
   update(camera) {
-    if (!textures.republic || !streets) return
-    const sites = streets.detail?.works ?? workSites
-    if (this.sites !== sites) {
-      this.sites = sites
-      this.distant ??= new Map()
-      const present = new Set(sites.map(q=>q.id))
-      for (const cache of [this.distant,this.near]) for (const [id,mesh] of cache) {
-        if (present.has(id)) continue
-        mesh.traverse(o=>o.geometry?.dispose())
-        this.remove(mesh)
-        cache.delete(id)
-      }
-      this.waiting = sites.filter(q=>!this.distant.has(q.id))
-    }
+    // From the Cascade the cranes show far beyond the streets that are loaded, so all
+    // of them stay, whatever the region.
+    const sites = streets?.cues?.works ?? workSites
+    if (!textures.republic || !sites.length) return
+    this.waiting ??= [...sites]
     if (!this.tower) {
       this.material = masonry(1)
       const h = new Heap()
@@ -599,9 +590,7 @@ class Sites extends T.Object3D {
     if (next) {
       const h = new Heap()
       drawSite(h, next)
-      const mesh = h.finish(this.material, 'Building site shell ' + next.id)
-      this.distant.set(next.id,mesh)
-      this.add(mesh)
+      this.add(h.finish(this.material, 'Building site shell ' + next.id))
       return
     }
     const reach = phone ? 70 : smoothGraphics ? 100 : 170

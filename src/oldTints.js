@@ -28,6 +28,8 @@ const redder = (hex) => {
 }
 // Which quarry a house belongs to: one that none of its neighbours has, as far as
 // five are enough. Decided once for the whole city, in the order of the map.
+// A page of streets knows only a few of them, so tools/build-squares.mjs deals for all
+// and writes the answer into the houses.
 let quarries = null
 function deal() {
   quarries = new Map()
@@ -63,23 +65,24 @@ export function streetTint(b, style, tint) {
   const { id, profile: p, fact } = b
   if (tint == null || style.historic || style.court || style.util) return tint
   // The wings of one house on the map are one house.
-  const wing = quarries?.has(id) && walls.get(id)
+  const wing = (b.quarry !== undefined || quarries?.has(id)) && walls.get(id)
   if (wing) return wing
   let c = tint
   if (fact?.wall == null && p.wallColor == null && !p.material) {
     const n = stir(id | 0)
-    if (!quarries && streets.blocks?.length) deal()
+    if (b.quarry === undefined && !quarries && streets.blocks?.length) deal()
     const bright = ((tint >> 16) & 255) + ((tint >> 8) & 255)
     // Black tuff: one house in twenty, never a tower, and those that are dark already.
     if (style.floors < 7 && n % 20 === 0) c = dark[(n >>> 6) % 3]
     else if (bright > 230) {
-      c = redder(blend(tint, stones[quarries?.get(id) ?? n % 5], 0.24 + ((n >>> 9) % 22) / 100))
+      c = redder(blend(tint, stones[b.quarry ?? quarries?.get(id) ?? n % 5], 0.24 + ((n >>> 9) % 22) / 100))
     }
   }
   walls.set(id, c)
   return c
 }
 export const tintOf = (id) => walls.get(id)
+export const quarryOf = (id) => (walls.has(id) ? quarries?.get(id) : undefined)
 
 const a = new Color(),
   b = new Color()

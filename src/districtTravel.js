@@ -1,6 +1,6 @@
 // Each trip keeps a coordinate and a callback. A late completion, including
 // a retry after a different choice, never moves the player.
-export function districtTravel({view,ready,load,cancel,here,reset,restore}) {
+export function districtTravel({view,ready,load,cancel,here,reset,restore,failed}) {
   let job,applying=false
   function apply(fn) {
     applying=true
@@ -23,6 +23,8 @@ export function districtTravel({view,ready,load,cancel,here,reset,restore}) {
     } catch(error) {
       if(job!==trip)return
       view.fail(error,()=>{ if(job===trip)start({...trip}) },back)
+      // After a release these streets are gone from the site, and no Retry brings them.
+      failed?.(()=>job===trip)
     }
   }
   function back() {

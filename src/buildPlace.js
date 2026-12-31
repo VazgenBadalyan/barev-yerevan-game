@@ -4,7 +4,8 @@ import { elevation } from './elevation.js'
 import { streets } from './streets.js'
 import { whenNear } from './whenNear.js'
 
-export function buildPlace(site, name, draw, datum) {
+// afar: seen from beyond the loaded streets, and so built without them.
+export function buildPlace(site, name, draw, datum, afar = false) {
   const { x, z } = site.origin,
     h = datum ?? elevation(x, z)
   const o = new T.Group()
@@ -29,7 +30,8 @@ export function buildPlace(site, name, draw, datum) {
   // Part of another place, which puts it where it belongs afterwards.
   const loose = !x && !z
   const start = streets.spawn
-  if (!loose && start && Math.hypot(x - start.x, z - start.z) > 450) whenNear(o, fill)
+  if (!loose && start && Math.hypot(x - start.x, z - start.z) > 450)
+    whenNear(o, fill, () => afar || (streets.resident?.(x, z) ?? true))
   else fill()
   scene.add(o)
   return o

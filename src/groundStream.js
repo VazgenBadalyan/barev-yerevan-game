@@ -1,6 +1,6 @@
 import { NoColorSpace, Texture, TextureLoader } from 'three'
 import { groundColumns, groundRows, groundLayout, groundFrame } from './groundPages.js'
-import { mapData } from './mapData.js'
+import { mapData, mapFile } from './mapData.js'
 
 // Always draw the overview. Ask the GPU which pieces of ground actually
 // showed through the streets, then bring just those up to full resolution.
@@ -17,7 +17,7 @@ export function groundStream(renderer, camera, phone, material, cache) {
     texture.anisotropy = phone ? 2 : 8
     return texture
   }
-  const overview = configure(new TextureLoader().load(window.bundleFiles?.[path] || './' + path))
+  const overview = configure(new TextureLoader().load(mapFile(path)))
   const coarse = material(overview, overview, [1, 1, 0, 0])
   const testing = new Set(), resident = new Set(), pages = new Set()
   let now = 0, inactive, pending = 0

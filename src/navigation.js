@@ -139,7 +139,7 @@ import { inMarket, marketLeg } from './vernissagePlan.js'
 import { museumName } from './matenadaranPlan.js'
 import shopWalks from './shopWalks.json' with { type: 'json' }
 import { key as addressKey } from './address.js'
-import { addressMatch, searchAddresses } from './mapData.js'
+import { addressMatch, mapFile, searchAddresses } from './mapData.js'
 import { overview, districtHit, districtStops, fitDistricts, drawDistricts, districtNames } from './districtMap.js'
 import { alsoOffer, dropdown, searchNames } from './mapSearch.js'
 import { scenic, roadTrip, nextTurn, walkingLeg } from './driveRoute.js'
@@ -562,8 +562,8 @@ export function navigation() {
     const get = (id) => panel.querySelector('#' + id)
     for (const [id,path] of [['data','map/kentron.json'], ['riverData','map/city/river.json']]) {
       const link = get(id)
-      link.href = './'+path
-      if (window.bundleFiles) link.onclick = () => { link.href = window.bundleFiles[path] }
+      if (!window.bundleFiles) link.href = mapFile(path)
+      else link.onclick = () => { link.href = window.bundleFiles[path] }
     }
     for (const [link, data] of [
       ['yardData', yardData],

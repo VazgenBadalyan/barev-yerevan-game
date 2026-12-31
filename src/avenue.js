@@ -101,7 +101,7 @@ const abovyanCafes = [
   },
 ]
 export const stops = [
-  ...cafes.map((c) => Object.assign(point(c.x - Math.sign(c.x) * 2.1, c.z), { name: c.name, cafe: c })),
+  ...cafes.map((c) => Object.assign(point(c.x - Math.sign(c.x) * 2.1, c.z), { name: c.name, cafe: c, story: true })),
   ...tracks.map(([x, z, name]) => {
     const q = hill.world(x, z)
     return Object.assign(point(q.x, q.z), { name })

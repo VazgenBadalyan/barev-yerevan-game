@@ -118,6 +118,26 @@ export function splitCity({data, roofs, walls, surfaces}, side = squareSide, det
   return { index, files, late }
 }
 
+// Every square the player may enter needs an entry, or the road ends there for good.
+export function openSquares(index, contains, outline, step = 12) {
+  const { side, squares } = index
+  const xs = outline.map(p => p.x), zs = outline.map(p => p.z)
+  const least = v => v.reduce((a, b) => Math.min(a, b)), most = v => v.reduce((a, b) => Math.max(a, b))
+  let added = 0
+  for (const key of squaresInBounds([least(xs), least(zs), most(xs), most(zs)], side)) {
+    if (squares[key]) continue
+    const [i, j] = key.split('_').map(Number)
+    search: for (let x = i * side + step / 2; x < (i + 1) * side; x += step)
+      for (let z = j * side + step / 2; z < (j + 1) * side; z += step)
+        if (contains(x, z)) {
+          squares[key] = { local: false, shared: [] }
+          added++
+          break search
+        }
+  }
+  return added
+}
+
 export function writeCity(dir, city) {
   mkdirSync(dir,{recursive:true})
   const write = (name,data) => writeFileSync(resolve(dir,name+'.bin'), gzipSync(stringify(data),{level:9}))

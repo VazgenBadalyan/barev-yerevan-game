@@ -1,3 +1,4 @@
+import { gunzip } from './gunzip.js'
 import { mapData } from './mapData.js'
 
 // Only cache compressed files. Inflation must give each reader a fresh
@@ -7,8 +8,7 @@ export async function packedMap(name, signal, cache, wanted, parse) {
   const cached = cache?.take(name)
   const bytes = cached ?? await mapData('city/' + name, signal, true, 'bin')
   signal?.throwIfAborted()
-  const stream = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))
-  const plain = await new Response(stream).arrayBuffer()
+  const plain = await gunzip(bytes)
   signal?.throwIfAborted()
   const data = parse ? await parse(plain) : plain
   signal?.throwIfAborted()
