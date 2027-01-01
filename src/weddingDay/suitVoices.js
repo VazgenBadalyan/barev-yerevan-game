@@ -13,7 +13,7 @@ export const parts = {
   'narek-hello': [81.103, 2.697], 'narek-mine': [84.151, 3.145], 'narek-nardi': [87.646, 4.056], 'narek-pocket': [92.051, 3.166],
   'narek-ring': [95.568, 3.628], 'narek-tell': [99.546, 1.197], 'narek-vartan': [101.093, 4.645], 'narek-velvet': [106.088, 4.495],
   'narek-who': [110.933, 6.269], 'narek-wife': [117.552, 5.154],
-  'aram-got': [128.772, 1.551], 'aram-blue': [130.673, 3.734], 'aram-velvet': [134.757, 4.502], 'aram-there': [139.609, 0.995],
+  'aram-got': [145.307, 1.66], 'aram-blue': [130.673, 3.734], 'aram-velvet': [134.757, 4.502], 'aram-there': [139.609, 0.995],
   'narek-three': [140.953, 4.004],
 }
 // Which recording belongs to what Narek and Aram say.
