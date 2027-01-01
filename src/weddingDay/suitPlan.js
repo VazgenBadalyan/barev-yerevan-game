@@ -21,14 +21,15 @@ export const rail = (along = 0) => out(1.35, along)
 const near = out(1.95), far = { u: 13.5, v: -0.87 }
 export const line = { from: near, to: far, long: hypot(far.u - near.u, far.v - near.v), y: 5.62 }
 export const onLine = (s) => ({ u: near.u + ((far.u - near.u) * s) / line.long, v: near.v + ((far.v - near.v) * s) / line.long })
-// The three that count. At first they hang over the yard, out of reach: her pulling brings them
-// over the roofs, and then to her. She has taken in what gets to `taken`.
+// The three that count, and where they hang once she has pulled the line in: one over the first
+// roof, one before the gap, and the black one at the far end, next to her. Until then all of
+// them are `shift` metres further out. What gets to `taken` she has taken in.
 export const suits = {
-  blue: { s: 25, color: 0x5fa8d6, name: 'The powder blue one', says: 'That’s my uncle’s suit, from 1978. He got famous in it. Not the good kind of famous.' },
-  velvet: { s: 23.2, color: 0x7b1e4b, name: 'The velvet one', says: 'Velvet. With gold buttons. Like I’m a sofa.' },
-  black: { s: 21.2, color: 0x1b1c22, name: 'The black one', says: 'That’s the one, Aram! Give it here!' },
+  blue: { s: 15, color: 0x5fa8d6, name: 'The powder blue one', says: 'That’s my uncle’s suit, from 1978. He got famous in it. Not the good kind of famous.' },
+  velvet: { s: 12.2, color: 0x7b1e4b, name: 'The velvet one', says: 'Velvet. With gold buttons. Like I’m a sofa.' },
+  black: { s: 4.7, color: 0x1b1c22, name: 'The black one', says: 'That’s the one, Aram! Give it here!' },
 }
-export const taken = 1.1, tug = 1.9
+export const taken = 1.1, shift = 9
 // Where a second try begins.
 export const start = { u: 8.2, v: -9.8 }
 
@@ -68,19 +69,20 @@ export function scolding(said, { y = 0 } = {}) {
   return [[4, y > 2], [2, y > 1]].find(([i, now]) => now && left.includes(i))?.[0] ?? left[0]
 }
 
-// She pulls in her washing until somebody climbs. From then on she never looks away. Slippers, and after every fifth
-// the pan. But pulling in the line takes both her hands: while she pulls, nothing flies. That is
-// the time to run. A slipper throws him off his feet. The pan ends it.
-export const slippers = 5, pulling = 2.3
+// She pulls the line in once, when he comes into the yard. Then she minds it, until somebody
+// climbs. From then on she never looks away. Slippers, and after every fifth the pan. A slipper
+// throws him off his feet. The pan ends it.
+export const slippers = 5, pulling = 5.5
 export function theft(random = Math.random) {
   const s = {
-    time: 0, phase: 'steal', left: 0, next: 0.9, pull: 0, seen: false, spotted: false, moved: 0, hits: 0, stars: 0,
-    carrying: '', gone: [], thrown: [], told: [], line: '', said: 9, down: 0, her: { along: 0, ...rail() }, wind: 0,
+    time: 0, phase: 'steal', left: 0, next: 0.6, pull: 0, seen: false, spotted: false, moved: 0, hits: 0, stars: 0,
+    carrying: '', thrown: [], told: [], line: '', said: 9, down: 0, her: { along: 0, ...rail() }, wind: 0,
   }
+  const back = []
   let count = 0, wait = 0.7, called = false
   const say = (i) => { s.told.push(i); s.line = scolds[i]; s.said = 0 }
-  s.at = (k) => onLine(suits[k].s - s.moved)
-  s.hanging = (k) => k !== s.carrying && !s.gone.includes(k)
+  s.at = (k) => onLine(suits[k].s + shift - s.moved)
+  s.hanging = (k) => k !== s.carrying && !back.includes(k)
   // me: { u, v, y, vu, vv }. Says what happened in this moment, or nothing.
   s.step = (dt, me) => {
     s.time += dt
@@ -93,21 +95,13 @@ export function theft(random = Math.random) {
       s.spotted = true
       say(scolding(s.told))
       event = { kind: 'seen' }
-      // She drops the line.
-      s.pull = 0
-      s.next = 5.5
     }
-    // With a suit in his hand she lets go of the line and only throws.
     if (s.pull > 0) {
       const d = min(dt, s.pull)
       s.pull -= d
-      s.moved += (tug * d) / pulling
-      for (const k of Object.keys(suits)) if (s.hanging(k) && suits[k].s - s.moved <= taken) (s.gone.push(k), (event = { kind: 'taken', suit: k }))
-      if (s.gone.includes('black') && !s.carrying) return (s.phase = 'gone'), event
-    } else if (!s.carrying && (s.next -= dt) <= 0 && !called) {
+      s.moved = s.pull ? s.moved + (shift * d) / pulling : shift
+    } else if (s.next > 0 && (s.next -= dt) <= 0) {
       s.pull = pulling
-      s.next = s.spotted ? 5.6 + random() * 1.4 : 3.2 + random()
-      wait = pulling + 0.45
       event ??= { kind: 'pull' }
     }
     const wish = max(-balcony.walk, min(balcony.walk, (me.u - balcony.u) * R * 0.12 + (me.v - balcony.v) * R * 0.12))
@@ -162,10 +156,9 @@ export function theft(random = Math.random) {
   }) ?? '')
   s.take = (k) => {
     // The one he had goes back on the line, where this one was.
-    if (s.carrying) s.gone.push(s.carrying)
+    if (s.carrying) back.push(s.carrying)
     s.carrying = k
-    // Now it is personal. She lets go of the line.
-    s.pull = 0
+    // Now it is personal.
     wait = 0.7
     // He speaks first.
     s.said = -0.5

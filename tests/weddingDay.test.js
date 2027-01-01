@@ -73,20 +73,17 @@ test('The crates are the only way up, and the roofs are open', () => {
   }
   assert.ok(!suit.solidAt(suit.start.u, suit.start.v, 0.3, 0) && suit.solidAt(-4.9, 4.6, 0.3, 0) && !suit.solidAt(-4.9, 4.6, 0.3, suit.roof))
 })
-test('She sees him when he climbs, pulls the line in with both hands, and throws in between', () => {
-  // At first no suit hangs within reach of a roof.
-  const from = suit.theft(dice(1)), roofs = suit.blocks.slice(1)
-  for (const k of Object.keys(suit.suits)) {
-    const q = from.at(k)
-    for (const b of roofs) assert.ok(Math.hypot(Math.max(0, Math.abs(q.u - b.u) - b.w / 2), Math.max(0, Math.abs(q.v - b.v) - b.d / 2)) > 1.5, k)
-  }
-  // From the yard nobody is seen and nothing is thrown. After about a minute the suit is hers.
+test('She pulls the line in once, sees him when he climbs, and throws', () => {
+  // She pulls once. Then the black one hangs over the far end of the far roof, and stays there.
   for (const seed of [3, 4]) {
-    const s = suit.theft(dice(seed)), me = { u: 6, v: -7, y: 0, vu: 0, vv: 0 }
-    while (s.phase === 'steal' && s.time < 200) assert.notEqual(s.step(0.03, me)?.kind, 'seen')
-    assert.ok(s.phase === 'gone' && !s.spotted && !s.hits && !s.thrown.length && s.time > 50 && s.time < 90, `${s.phase} ${s.time}`)
-    const c = suit.theft(dice(seed))
-    assert.equal(c.step(0.03, { ...me, y: 1.5 }).kind, 'seen')
+    const s = suit.theft(dice(seed)), me = { u: 6, v: -7, y: 0, vu: 0, vv: 0 }, what = []
+    while (s.time < 90) what.push(s.step(0.03, me)?.kind)
+    assert.deepEqual(what.filter(Boolean), ['pull'])
+    assert.ok(s.phase === 'steal' && !s.spotted && s.moved === suit.shift)
+    const at = Object.fromEntries(Object.keys(suit.suits).map((k) => [k, s.at(k)]))
+    for (const q of Object.values(at)) assert.equal(suit.topAt(q.u, q.v, suit.roof), suit.roof)
+    assert.ok(at.blue.u > at.velvet.u && at.velvet.u > 0 && at.black.u < -6)
+    assert.equal(s.step(0.03, { ...me, y: 1.5 }).kind, 'seen')
   }
   // Who stands still on the roof: slippers first, then she calls for the pan, and only the pan ends it.
   const s = suit.theft(dice(5)), what = []
@@ -120,7 +117,6 @@ test('With the suit in his hand she lets go of the line and throws, and the car 
   assert.equal(s.near(me), 'black')
   s.take('black')
   for (let i = 0; i < 400; i++) s.step(0.03, { u: 5, v: -8, y: 0, vu: 0, vv: 0 })
-  assert.equal(s.moved, 0)
   assert.ok(s.thrown.length)
   assert.ok(!s.hanging('black'))
   s.hits = 0

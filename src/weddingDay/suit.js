@@ -9,7 +9,7 @@ import { file, parts, recorded, scoldNames } from './suitVoices.js'
 import { barber, courtyard, placeOf } from './places.js'
 import { cast, clock, groom, model, person, poses, set, snowy, soft } from './stage.js'
 import { guide } from './drives.js'
-import { balcony, blocks, flying, line, onLine, rail, roof, solidAt, start, suits, taken, theft, topAt } from './suitPlan.js'
+import { balcony, blocks, flying, line, onLine, rail, roof, shift, solidAt, start, suits, taken, theft, topAt } from './suitPlan.js'
 
 const { world, local } = placeOf(courtyard)
 const { sin, cos, min, max, hypot, atan2, abs, PI } = Math
@@ -31,6 +31,7 @@ const talks = {
     ['Something happened, you have to help me. Vartan has my suit.', 'Why does Vartan have it?'],
     ['We were playing nardi, I was good and drunk, and it’s gone.', 'You bet your WEDDING suit?'],
     ['He took it home, his wife washed it and hung it out. Go, take it, come back. She doesn’t know you.', 'You mean steal it?'],
+    ['There are three suits on that line. Mine is the black one. Don’t bring me another.', 'The black one. Got it'],
     ['It’s not stealing. It’s mine. Yesterday it was mine.', 'Give me the keys'],
   ],
   after: [
@@ -39,6 +40,13 @@ const talks = {
     ['It was in my pocket last night. I showed it to everybody.', 'Who is everybody?'],
     ['The one who made the khorovats, the nardi player, the taxi driver… Come, we’re going to Vernissage.', 'Drive, let’s go'],
   ],
+}
+
+// What Aram thinks when he comes up to one of them.
+const thoughts = {
+  blue: 'This one is a suit too. My grandfather had one like it. Should I take it?',
+  velvet: 'Velvet. That’s not a suit, that’s a curtain. But it’s close…',
+  black: 'There it is, the black one!',
 }
 
 // A flat shape with round edges, as cloth has them.
@@ -313,6 +321,7 @@ function badge(busy) {
 
 export function suit(ctx) {
   const { ui, game } = ctx, p = game.player.pos
+  const thought = new Set()
   let hinted = false, next = null, run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 9
   let stage = '', said = 0, warned = 0, car = null, home = null, reached = false, left = null, exit = false, score = 0, stuck = 0, rest = { x: 0, z: 0 }
   const voices = spoken(file, parts), at = V(), floor = ground(courtyard.x, courtyard.z)
@@ -347,7 +356,7 @@ export function suit(ctx) {
     place.add(rope)
     const signs = [false, true].map((k) => { const o = badge(k); scene.add(o); return o })
     const hung = Object.fromEntries(Object.entries(suits).map(([k, s]) => [k, garment(s.color)]))
-    const wash = [[4.4, 1, 1.1, 3], [6.4, 0.6, 0.7, 5], [8.2, 0.9, 1.15, 4], [11.8, 0.8, 1, 2], [15.3, 0.75, 0.9, 1], [18.6, 0.95, 1.2, 0]].map(([s, w, h, c]) => ({ s, o: linen(w, h, c) }))
+    const wash = [[4.4, 1, 1.1, 3], [6.4, 0.6, 0.7, 5], [8.2, 0.9, 1.15, 4], [11.8, 0.8, 1, 2], [15.3, 0.75, 0.9, 1], [18.6, 0.95, 1.2, 0], [22.7, 0.6, 0.8, 2]].map(([s, w, h, c]) => ({ s, o: linen(w, h, c) }))
     for (const o of [...Object.values(hung), ...wash.map((q) => q.o)]) {
       o.rotation.y = slope
       place.add(o)
@@ -415,7 +424,7 @@ export function suit(ctx) {
 intro: { title: 'The suit' },
     get pause() {
       return stage === 'yard' || stage === 'walk'
-        ? 'Get up on the garages by the crates. She sees you as soon as you climb, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.'
+        ? 'Get up on the garages by the crates. She sees you as soon as you climb, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. The black suit hangs at the far end. Take it and run to the car.'
         : stage === 'return' || stage === 'home' ? 'Drive back to the barber’s on Mashtots, park, and give Narek the suit.' : 'Get in the car and follow the gold route to Vartan’s yard. Park where you like: you will need the car in a hurry.'
     },
     get holds() { return stage === 'talk' || stage === 'after' },
@@ -532,10 +541,9 @@ intro: { title: 'The suit' },
     },
     view(dt, age, phase) {
       if (stage !== 'yard') return chat(dt)
-      // After a failure: him on the ground, or her and the empty line.
-      const h = made.tatik.pos, gone = run.phase === 'gone'
-      const a = gone ? world(-5.4, 0.8) : { x: p.x + sin(age * 0.12 + 0.6) * 3.1, z: p.z + cos(age * 0.12 + 0.6) * 3.1 }
-      ctx.film.look(dt, { x: a.x, y: gone ? floor + 5.6 : p.y + 1.9, z: a.z }, gone ? { x: h.x, y: floor + 5, z: h.z } : { x: p.x, y: p.y + 0.35, z: p.z }, 46, 3)
+        // After a failure: him on the ground.
+      const a = { x: p.x + sin(age * 0.12 + 0.6) * 3.1, z: p.z + cos(age * 0.12 + 0.6) * 3.1 }
+      ctx.film.look(dt, { x: a.x, y: p.y + 1.9, z: a.z }, { x: p.x, y: p.y + 0.35, z: p.z }, 46, 3)
     },
   }
   // ---------------------------------------------------------------- the barber's
@@ -714,6 +722,7 @@ intro: { title: 'The suit' },
     last = null
     nest()
     hinted = false
+    thought.clear()
   }
   // After a failure: at once in the yard, the car where he left it.
   function again() {
@@ -737,7 +746,6 @@ intro: { title: 'The suit' },
       // Said once, when it matters.
       if (!hinted) (aram('Both her hands are on the rope. Now!', 3.4), (hinted = true))
     }
-    if (what === 'taken') chime()
     if (what === 'seen') whistle()
     if (what === 'throw') (actionSound('splash', 0.5), (pant = 0))
     if (what === 'miss') event.with === 'pan' ? impact() : actionSound('splash', 0.35)
@@ -758,16 +766,15 @@ intro: { title: 'The suit' },
     const w = on(run.her.along)
     h.pos.x = w.x
     h.pos.z = w.z
-    h.look(run.pull > 0 || !run.spotted ? lookout() : p)
+    h.look(!run.spotted ? lookout() : p)
     draw(dt)
     h.tick(dt)
     const root = ui.root.classList
     root.toggle('spotted', warned > 0)
-    root.toggle('dark', run.phase !== 'steal' && run.phase !== 'gone')
+    root.toggle('dark', run.phase !== 'steal')
     if (run.phase === 'caught') {
       return ctx.fail('Մորքուր　/　Auntie', 'Knocked out by the pan', '“Give me my pan back!”　When she calls Vartan, the pan comes next. Get out of the big red ring.')
     }
-    if (run.phase === 'gone') return ctx.fail('Վարդան　/　Vartan', 'He is trying it on', 'She has pulled the suit in, and it fits him. Every time she pulls, it gets closer to her. That is also when you can run.')
     show()
   }
   // While she pulls she looks along the line.
@@ -837,7 +844,7 @@ intro: { title: 'The suit' },
       o.position.set(w.u, line.y - 0.1, -w.v)
       o.rotation.set(sway * sin(t * 2.1 + i), made.slope, 0.03 * sin(t * 3 + i))
     }
-    Object.keys(suits).forEach((k, i) => hang(made.hung[k], suits[k].s - run.moved, run.hanging(k), i))
+    Object.keys(suits).forEach((k, i) => hang(made.hung[k], suits[k].s + shift - run.moved, run.hanging(k), i))
     made.wash.forEach((q, i) => hang(q.o, q.s - run.moved, true, i + 4))
     const used = {}
     let ring = 0
@@ -862,12 +869,18 @@ intro: { title: 'The suit' },
   function show() {
     const near = run.near(me), k = run.carrying, away = atCar()
     prompt = near ? (k ? 'Swap for ' : 'Take ') + suits[near].name.toLowerCase() : away ? 'Drive off' : ''
-    const up = me.y > 1.6, busy = run.pull > 0
-    ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', run.phase === 'out' ? 'Bonk.' : warned ? 'THE PAN! Move!' : k ? 'To the car!' : !up ? 'Up the crates!' : busy ? 'Her hands are full. Run!' : 'She throws! Keep moving')
-    ui.root.classList.toggle('safe', busy && up && !warned)
-    ui.root.classList.toggle('spot', !busy && (run.seen || !!warned))
-    ui.bars([{ name: 'Suit to her', value: run.hanging('black') ? 1 - (suits.black.s - run.moved - taken) / (suits.black.s - taken) : 0, bad: true, out: !run.hanging('black') }])
-    ui.facts(k ? 'You have a suit. Run to the car.' : run.at('black').u > 6.4 ? 'She is pulling the suits over the roofs. Wait for the black one.' : 'Get the black one off the line.')
+    const up = me.y > 1.6
+    ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', run.phase === 'out' ? 'Bonk.' : warned ? 'THE PAN! Move!' : k ? 'To the car!' : !up ? 'Up the crates!' : 'She throws! Keep moving')
+    ui.root.classList.toggle('spot', run.seen || !!warned)
+    ui.bars([])
+    ui.facts(k ? 'You have a suit. Run to the car.' : 'The black one is at the far end.')
+    // What he thinks of each one, once, when nobody else is talking.
+    const by = up && !k && !run.down && Object.keys(suits).find((q) => { const o = run.at(q); return !thought.has(q) && hypot(me.u - o.u, me.v - o.v) < 2.3 })
+    if (by && run.said > 1.5 && !voices.busy) {
+      thought.add(by)
+      run.said = 0
+      aram(thoughts[by], 2.6)
+    }
     if (k) {
       const g = way(me, local(car.pos.x, car.pos.z)), w = world(g.u, g.v)
       at.set(w.x, floor, w.z)

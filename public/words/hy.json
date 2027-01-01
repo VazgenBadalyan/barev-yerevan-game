@@ -4360,12 +4360,10 @@
     "Vartan’s yard": "Վարդանենց բակը",
     "Knocked out by the pan": "Թավան կպավ",
     "Vartan": "Վարդան",
-    "He is trying it on": "Փորձում ա վրեն",
     "Drive off": "Քշել",
     "Bonk.": "Դը՛մփ։",
     "THE PAN! Move!": "ԹԱՎԱ՛Ն։ Փախի՛",
     "To the car!": "Վազի՛ մեքենան",
-    "Suit to her": "Կոստյումը՝ իր մոտ",
     "He lost it at nardi. You get it back. Quietly.": "Նարդիով կրվել ա։ Դու հետ կբերես։ Կամաց։",
     "The black suit, without a single slipper.": "Սև կոստյումը՝ առանց մի տապշկա ուտելու։",
     "The black suit. Vartan is still looking for it.": "Սև կոստյումը։ Վարդանը մինչև հիմա ման ա գալիս։",
@@ -4396,13 +4394,9 @@
     "One suit found, one ring lost.": "Մի կոստյում գտանք, մի մատանի կորցրինք։",
     "Go in": "Մտնել",
     "Narek lost his wedding suit at nardi. Now it hangs on Auntie’s washing line, and she is pulling it in. Up over the garages, dodge her slippers, and be gone before the pan comes.": "Նարեկը հարսանիքի կոստյումը նարդիով կրվել ա։ Հիմա մորքուրի պարանին ա, ու ինքը լվացքը հավաքում ա։ Բարձրացի ավտոտնակների վրա, տապշկաներից փախի ու գնա, քանի թավան չի եկել։",
-    "Get up on the garages by the crates. She sees you as soon as you climb, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.": "Արկղերից բարձրացի ավտոտնակների վրա։ Հենց բարձրանաս, կտեսնի քեզ, տեղդ մի՛ կանգնի։ Կարմիր օղակ՝ տապշկա, մի կողմ թռի։ Մեծ կարմիր օղակ՝ թավա։ Երբ պարանն ա քաշում, երկու ձեռքն էլ զբաղված ա. վազի՛։ Սև կոստյումը վերցրու, քանի իր մոտ չի հասել, ու վազի մեքենան։",
-    "She has pulled the suit in, and it fits him. Every time she pulls, it gets closer to her. That is also when you can run.": "Կոստյումը քաշեց իր մոտ, ու Վարդանի վրա լավ ա նստում։ Ամեն քաշելուց կոստյումն իրեն ա մոտենում։ Բայց հենց էդ ժամանակ էլ կարաս վազես։",
     "Both her hands are on the rope. Now!": "Երկու ձեռքով պարանն ա քաշում։ Հիմա՛",
-    "Her hands are full. Run!": "Ձեռքերը զբաղված են։ Վազի՛",
     "She throws! Keep moving": "Շպրտում ա։ Մի՛ կանգնի",
     "Up the crates!": "Արկղերով վերև",
-    "Get the black one off the line.": "Պարանից սևը վերցրու։",
     "Stuck? R puts the car back on the road.": "Խրվե՞լ ես։ R-ը մեքենան հետ կդնի ճանապարհին։",
     "Yeah, what happened?": "Հա, ի՞նչ ա եղել։",
     "Something’s up. Come to Mashtots, I’m at the barber’s, we’ll talk… Come quick. And not a word to Ani.": "Մի բան կա, արի Մաշտոց, վարսավիրի մոտ եմ, կխոսենք… Շուտ արի։ Ու Անիին բան չասես։",
@@ -4419,8 +4413,14 @@
     "Come down, boy, you’ll fall and hurt yourself!": "Այ տղա, իջի՛ր։ Կընկնես, մի տեղդ կցավա։",
     "“Give me my pan back!”　When she calls Vartan, the pan comes next. Get out of the big red ring.": "«Թավաս հետ տո՛ւր»։　Երբ Վարդանին ա կանչում, հաջորդը թավան ա։ Դուրս արի մեծ կարմիր օղակից։",
     "Drive, let’s go": "Քշի՛, գնացինք",
-    "She is pulling the suits over the roofs. Wait for the black one.": "Կոստյումները քաշում ա տանիքների վրա։ Սպասի սևին։",
-    "More coming soon": "Շարունակությունը՝ շուտով"
+    "More coming soon": "Շարունակությունը՝ շուտով",
+    "There are three suits on that line. Mine is the black one. Don’t bring me another.": "Պարանին երեք կոստյում կա։ Իմը սևն ա։ Ուրիշը չբերես։",
+    "The black one. Got it": "Սևը։ Ջոգի",
+    "Velvet. That’s not a suit, that’s a curtain. But it’s close…": "Վելվետ… Սա կոստյում չի, վարագույր ա։ Բայց մոտիկ ա…",
+    "There it is, the black one!": "Հրե՛ն սևը։",
+    "The black one is at the far end.": "Սևը ամենավերջում ա։",
+    "Get up on the garages by the crates. She sees you as soon as you climb, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. The black suit hangs at the far end. Take it and run to the car.": "Արկղերից բարձրացի ավտոտնակների վրա։ Հենց բարձրանաս, կտեսնի քեզ, տեղդ մի՛ կանգնի։ Կարմիր օղակ՝ տապշկա, մի կողմ թռի։ Մեծ կարմիր օղակ՝ թավա։ Սև կոստյումը ամենավերջում ա։ Վերցրու ու վազի մեքենան։",
+    "This one is a suit too. My grandfather had one like it. Should I take it?": "Էս էլ ա կոստյում… Պապս սենց մեկը ուներ։ Վերցնե՞մ։"
    }
   }
  ]
