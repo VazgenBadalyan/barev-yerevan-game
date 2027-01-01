@@ -18,11 +18,14 @@ export const sleepTalk = [
   [0.45, 'Who keeps honking…'],
   [0.7, 'Ugh, I feel sick… I’m about to throw up…'],
 ]
-// What Aram shouts out of the window meanwhile.
+// What Aram shouts out of the window meanwhile, and what the driver thinks of it.
 export const shouts = [
-  [0, 'Nar! Nar, wake up!'],
-  [0.34, 'Man, how did you fall asleep on that?'],
+  [0, 'Aram', 'Nar! Nar, wake up!'],
+  [0.24, 'Driver', 'What are you honking for, brother? I’m just doing my job.'],
+  [0.5, 'Aram', 'Man, how did you fall asleep on that?'],
 ]
+// Everybody may finish his sentence: seconds for a line.
+const takes = (line) => 0.9 + line.length * 0.055
 export const scolds = ['Careful, there’s a man on that car!', 'Sorry, Narek!', 'Careful, that car is only rented!']
 
 export function chase() {
@@ -38,10 +41,11 @@ export function chase() {
     if (c.phase !== 'sleep' || quiet > 0 || d > reach) return false
     quiet = 0.38
     c.wake = min(1, c.wake + 0.022 + 0.026 * (1 - d / reach))
-    const next = sleepTalk[c.spoken]
-    const shout = shouts[c.shouted]
-    if (next && c.wake >= next[0]) { say('Narek', next[1]); c.spoken++ }
-    else if (shout && c.wake >= shout[0] && c.said > 2.5) { say('Aram', shout[1]); c.shouted++ }
+    const next = sleepTalk[c.spoken], shout = shouts[c.shouted]
+    if (c.said < takes(c.line) && c.wake < 1) return true
+    // They take turns.
+    if (next && c.wake >= next[0] && !(shout && c.shouted <= c.spoken && c.wake >= shout[0])) { say('Narek', next[1]); c.spoken++ }
+    else if (shout && c.wake >= shout[0]) { say(shout[1], shout[2]); c.shouted++ }
     if (c.wake >= 1) { c.phase = 'awake'; say('Narek', 'Where am I?! Stop! STOP!') }
     return true
   }

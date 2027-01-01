@@ -7,6 +7,7 @@ import { chapters, dayBook, hearsay, order, patience, shown } from '../src/weddi
 import { missions, scoreBook, story } from '../src/missionBook.js'
 import * as suit from '../src/weddingDay/suitPlan.js'
 import { parts, recorded, scoldNames } from '../src/weddingDay/suitVoices.js'
+import * as chase from '../src/narekVoices.js'
 import * as ring from '../src/weddingDay/ringPlan.js'
 import * as door from '../src/weddingDay/doorPlan.js'
 import * as convoy from '../src/weddingDay/convoyPlan.js'
@@ -291,4 +292,11 @@ test('Every recorded line of the suit is in the file, and Auntie says what fits'
   for (let i = 0; i < 12; i++) told.push(suit.scolding(told, { y: 5 }))
   assert.equal(new Set(told.slice(0, 5)).size, 5)
   assert.ok(!told.includes(5))
+})
+test('Every line of the chase has its recording, and the file has nothing else', () => {
+  const code = ['../src/narekChase.js', '../src/narekPlan.js', '../src/weddingDay/opening.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('')
+  for (const [text, name] of Object.entries(chase.recorded)) assert.ok(code.includes(text) && chase.parts[name], text)
+  assert.equal(new Set(Object.values(chase.recorded)).size, Object.keys(chase.parts).length)
+  const line = Object.values(chase.parts).sort((a, b) => a[0] - b[0])
+  line.forEach(([from, long], i) => assert.ok(!line[i + 1] || from + long < line[i + 1][0]))
 })

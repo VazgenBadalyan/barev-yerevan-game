@@ -10,7 +10,8 @@ import { streets } from './streets.js'
 import { streetFloor } from './elevation.js'
 import { roadLevel } from './gorgePlan.js'
 import { ground } from './terrain.js'
-import { carHorn, chime, hushRadio, impact, readyHorn } from './sound.js'
+import { carHorn, chime, hushRadio, impact, readyHorn, spoken } from './sound.js'
+import { file, parts, recorded } from './narekVoices.js'
 import { crowd } from './carTraffic.js'
 import { tally } from './counting.js'
 import { followLine } from './followLine.js'
@@ -38,6 +39,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     <div class="keys">${button('KeyR', 'Recover')}${button('Escape', 'Pause')}</div>
     <article></article>`
   hud.append(root)
+  const voices = spoken(file, parts)
   const q = (s) => root.querySelector(s)
   const label = (el, s) => { if (english(el) !== s) el.textContent = s }
   let phase = '', run = null, made = null, line = null, off = 0, goal = 0, rest = 0, pace = 0, sway = 0, jam = 0, tumbled = null, last = null, stuck = 0, held = 0, age = 0, bend = 0, next = 0, thrown = 0, home = null, up = 0, dist = 40, player = null, shown = ''
@@ -321,6 +323,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     age = to === 'drive' || (to === 'saved' && word) ? age : 0
     clear()
     root.hidden = false
+    if (to === 'pause') voices.stop()
     hud.classList.add('cab')
     hud.classList.toggle('cabStopped', phase !== 'drive')
     root.classList.toggle('running', phase === 'drive' || phase === 'talk')
@@ -382,7 +385,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     before(v.pos, v.group.rotation.y, 11)
     phase = 'stage'
     rolling = 0
-    return { car: v, yaw: q.yaw, truck: made.truck.pos, leash, roll: (v) => (rolling = v) }
+    return { car: v, yaw: q.yaw, truck: made.truck.pos, leash, voices, roll: (v) => (rolling = v) }
   }
   function start() {
     if (!made) make()
@@ -391,6 +394,9 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     tally('mission started', { mission: 'narek' })
     // He goes on from where he has got to meanwhile.
     const on = phase === 'stage', q = on ? { x: player.pos.x, z: player.pos.z, yaw: Math.PI - player.group.rotation.y } : prepare()
+    for (const k of Object.keys(warned)) delete warned[k]
+    long = 0
+    voices.ready()
     hushRadio(true)
     readyHorn()
     crowd.share = 0.3
@@ -403,11 +409,12 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
   }
   // The truck has stopped. A few words, and then the card.
   const after = [['Driver', 'I only tow the car. What’s on top is none of my business.'], ['Narek', 'Aram, jan… why am I on a car?'], ['Aram', 'You tell me. You’re getting married today, remember?'], ['Narek', 'Oh man, it’s eleven, I’m late for the barber’s. Gotta go, I’ll call you.'], ['Aram', 'Go, quick, don’t be late.']]
-  let word = 0, left = 0, rolling = 0
+  let word = 0, left = 0, rolling = 0, long = 0
+  const warned = {}
   function speak(i) {
     word = i
     const [who, text] = after[i - 1] ?? ['Narek', run.line]
-    left = 1.4 + text.length * 0.055
+    left = (voices.say(recorded[text]) || 1.05 + text.length * 0.055) + 0.35
     shown = who + '|' + text
     const talk = q('.talk')
     talk.hidden = false
@@ -416,6 +423,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
   }
   function leave() {
     phase = ''
+    voices.stop()
     hushRadio(false)
     crowd.share = 1
     clear()
@@ -464,13 +472,17 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     label(q('.far strong'), run.away ? `${Math.max(0, grace - run.away).toFixed(1)} s` : `${Math.round(dist)} / ${leash} m`)
     q('.horn').hidden = awake
     q('.horn').classList.toggle('near', dist <= reach)
-    const talk = q('.talk'), says = run.line && run.said < 3.4 ? run.who + '|' + run.line : run.time < 5 && dist < leash * 0.9 ? 'Aram|There he is, on the roof of the pink one!' : dist > leash * 0.8 ? 'Aram|They’re getting away!' : player.harm > smokes ? 'Aram|The engine is smoking!' : ''
+    const talk = q('.talk'), says = run.line && run.said < Math.max(3.4, long) ? run.who + '|' + run.line : run.time < 5 && dist < leash * 0.9 ? 'Aram|There he is, on the roof of the pink one!' : dist > leash * 0.8 ? 'Aram|They’re getting away!' : player.harm > smokes ? 'Aram|The engine is smoking!' : ''
     if (says !== shown) {
       shown = says
       talk.hidden = !says
       const [who, text] = says.split('|')
       talk.querySelector('b').textContent = who ?? ''
       talk.querySelector('span').textContent = text ?? ''
+      // What he says about the drive itself, not again and again.
+      const own = text && text !== run.line
+      if (text && !(own && (voices.busy || run.time < warned[text]))) long = voices.say(recorded[text])
+      if (own) warned[text] = Math.max(warned[text] ?? 0, run.time + 12)
     }
     // An arrow over the groom, or at the edge of the picture on his side.
     spot.copy(made.body.pos)

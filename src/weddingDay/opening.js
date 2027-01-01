@@ -1,6 +1,7 @@
 // The morning of the wedding day: Aram stands at the Cascade, Ani calls, and a tow truck
 // drives by with something pink on it. From the wheel on it is "Where is Narek?" (narekChase.js).
 import { ringing } from '../sound.js'
+import { recorded } from '../narekVoices.js'
 import { stand } from './places.js'
 
 const { atan2, hypot, sin, cos, max } = Math
@@ -20,15 +21,16 @@ export function opening(ctx) {
   function say(i) {
     const [text, reply, sight = ''] = call[i]
     const answer = () => {
+      const long = scene.voices.say(recorded[reply]) || read(reply)
       // He sees it in the middle of the sentence.
-      turn = sight && !look ? { left: read(reply) * 0.5, to: sight } : null
-      ui.talk('Aram', reply, read(reply))
-      wait(read(reply), () => (ui.talk(''), call[i + 1] ? say(i + 1) : run()))
+      turn = sight && !look ? { left: long * 0.58, to: sight } : null
+      ui.talk('Aram', reply, long + 0.2)
+      wait(long + 0.2, () => (ui.talk(''), call[i + 1] ? say(i + 1) : run()))
     }
     if (!text) return answer()
     look = ''
     ui.ask({ who: 'Ani　·　☎', text }, [{ label: reply }], () => ((next = null), answer()))
-    wait(read(text) + 0.4, () => ui.answer('Digit1'))
+    wait((scene.voices.say(recorded[text]) || read(text)) + 0.35, () => ui.answer('Digit1'))
   }
   function run() {
     stage = 'run'
@@ -70,7 +72,7 @@ export function opening(ctx) {
     stop() {
       stage = look = prompt = ''
       next = rings = turn = null
-      if (!kept) game.tow.leave()
+      if (!kept) (scene?.voices.stop(), game.tow.leave())
     },
     press(k) {
       if (next && ['KeyE', 'Enter', 'Space', 'Digit1'].includes(k)) return (next.left = 0), true
@@ -80,7 +82,14 @@ export function opening(ctx) {
       return true
     },
     play(dt) {
-      if (rings !== null && (rings += dt) > 1.7) (rings = null), say(0)
+      if (rings !== null) {
+        // It rings until her voice has arrived, but not for ever.
+        const before = rings, { voices } = scene
+        rings += dt
+        voices.ready()
+        if (rings > 1.7 && (voices.here || !voices.awake || rings > 8)) (rings = null), say(0)
+        else if (Math.floor(rings / 2.6) > Math.floor(before / 2.6)) ringing()
+      }
       if (turn && (turn.left -= dt) <= 0) (look = turn.to), (turn = null), ctx.film.cut(), scene.roll(0.7)
       if (next && (next.left -= dt) <= 0) {
         const { go } = next
