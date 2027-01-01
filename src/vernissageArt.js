@@ -215,36 +215,43 @@ export function goods(kind) {
 }
 // The market displays and the apartment use the very same texture objects.
 // Only the living room rug and the dining room frame accept replacements.
+// The apartment is built on the first visit, so a stall can come first: what
+// is bought and on show is kept here, and the apartment takes it from here.
 const pieces = {}
-export function furnishing(kind, original) {
-  const material = original.clone()
+function record(kind, material, original) {
+  const items = kind === 'art' ? [...goods('art'), ...goods('saryan')] : goods(kind)
   let saved = {}
   try {
     saved = JSON.parse(localStorage.getItem('yerevan.vernissage.' + kind)) || {}
   } catch {}
-  const items = kind === 'art' ? [...goods('art'), ...goods('saryan')] : goods(kind)
   const owned = new Set(items.map((_, i) => i).filter((i) => saved.owned?.includes?.(i)))
-  const active = owned.has(saved.active) ? saved.active : -1
   const state = {
+    items,
     owned,
-    active,
+    active: owned.has(saved.active) ? saved.active : -1,
     select(i) {
       state.active = i
       if (i >= 0) owned.add(i)
-      material.map = items[i]?.map || original.map
+      if (material) material.map = items[i]?.map || original.map
       try {
         localStorage.setItem('yerevan.vernissage.' + kind, JSON.stringify({ owned: [...owned], active: i }))
       } catch {}
     },
   }
-  material.map = items[active]?.map || original.map
+  return state
+}
+export function furnishing(kind, original) {
+  const material = original.clone()
+  const state = record(kind, material, original)
+  material.map = state.items[state.active]?.map || original.map
   pieces[kind] = state
   return material
 }
 export function craftMenu(menu, kind, cash, charge, close, visit, underground = false) {
   const park = kind === 'saryan',
     offset = park ? goods('art').length : 0
-  const state = pieces[park ? 'art' : kind],
+  const key = park ? 'art' : kind
+  const state = (pieces[key] ??= record(key, null)),
     items = goods(kind),
     rug = kind === 'rugs'
   function browse() {
