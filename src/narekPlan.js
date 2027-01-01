@@ -18,10 +18,9 @@ export const sleepTalk = [
   [0.45, 'Who keeps honking…'],
   [0.7, 'Ugh, I feel sick… I’m about to throw up…'],
 ]
-// What Aram shouts out of the window meanwhile, and what the driver thinks of it.
+// What Aram shouts out of the window meanwhile.
 export const shouts = [
   [0, 'Aram', 'Nar! Nar, wake up!'],
-  [0.24, 'Driver', 'What are you honking for, brother? I’m just doing my job.'],
   [0.5, 'Aram', 'Man, how did you fall asleep on that?'],
 ]
 // Everybody may finish his sentence: seconds for a line.
@@ -104,7 +103,6 @@ export function chase() {
     if (c.block >= 1 && c.v < 0.7) {
       c.phase = 'saved'
       c.stars = c.dents <= 2 && c.time < 180 ? 3 : c.dents <= 5 && c.time < 270 ? 2 : 1
-      say('Narek', 'Aram?! …What time is it?')
     }
     c.away = d > leash ? c.away + dt : 0
     if (c.away > grace) c.phase = 'lost'

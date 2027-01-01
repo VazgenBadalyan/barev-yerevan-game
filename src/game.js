@@ -3087,6 +3087,8 @@ export function game(world, home) {
   // The groom's wedding rental is the pink one that parks at the Cascade.
   const narek = narekChase({
     request: travel.request,
+    hero: player,
+    blocked: overlaps,
     // The car he will chase them with, before anybody sits in it.
     park(q) {
       const v = squareCars[2]
@@ -5622,7 +5624,7 @@ export function game(world, home) {
     }
     cam(dt)
     if (cake.update(dt, p, carSpeed, car.body)) player.obj.visible = false
-    if (narek.update(dt, p, carSpeed)) player.obj.visible = false
+    if (narek.update(dt, p, carSpeed)) player.obj.visible = narek.onFoot
     day.tick(dt, p, carSpeed)
     updateAim(dt, u, v)
     // After the walk has moved his arms.

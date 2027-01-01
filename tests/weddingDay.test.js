@@ -294,7 +294,7 @@ test('Every recorded line of the suit is in the file, and Auntie says what fits'
   assert.ok(!told.includes(5))
 })
 test('Every line of the chase has its recording, and the file has nothing else', () => {
-  const code = ['../src/narekChase.js', '../src/narekPlan.js', '../src/weddingDay/opening.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('')
+  const code = ['../src/narekChase.js', '../src/narekPlan.js', '../src/narekEnding.js', '../src/weddingDay/opening.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('')
   for (const [text, name] of Object.entries(chase.recorded)) assert.ok(code.includes(text) && chase.parts[name], text)
   assert.equal(new Set(Object.values(chase.recorded)).size, Object.keys(chase.parts).length)
   const line = Object.values(chase.parts).sort((a, b) => a[0] - b[0])

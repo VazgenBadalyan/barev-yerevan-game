@@ -17,6 +17,7 @@ import { tally } from './counting.js'
 import { followLine } from './followLine.js'
 import { chase, grace, leash, nose, reach, tail, tumble, yard } from './narekPlan.js'
 import { weddingDecor } from './weddingDecor.js'
+import { ending } from './narekEnding.js'
 import { ragdoll } from './ragdoll.js'
 import { dead, smokes } from './carHealth.js'
 import { bed, clutter, front, rear, towTruck } from './towTruck.js'
@@ -27,7 +28,7 @@ const button = (k, label) => `<button type="button" data-k="${k}"><kbd>${names[k
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 
-export function narekChase({ request, park, pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won, failed }) {
+export function narekChase({ request, park, hero, blocked, pink, contacts, fleet, garage, enter, exit, clear, recover, slow, nudge, won, failed }) {
   const hud = document.getElementById('hud'), root = document.createElement('div')
   root.id = 'narekRun'
   root.hidden = true
@@ -238,7 +239,9 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     const lie = 1 - up
     truck.group.localToWorld(body.pos.set(0, bed.y + pink.roof - 0.02 + 0.14 * lie - 0.62 * up, bed.z - 0.72 * lie - 0.28 * up))
     body.group.rotation.set(truck.group.rotation.x - (Math.PI / 2) * lie, truck.group.rotation.y, roll, 'YXZ')
-    pose(body.bones, up)
+    if (end) end.sit(body.bones)
+    else pose(body.bones, up)
+    if (end?.down) body.group.visible = false
     body.expression.x = run.phase === 'sleep' ? 1 : body.expression.x
     for (const [i, s] of made.snore.entries()) {
       const k = (age * 0.42 + i / 3) % 1
@@ -320,7 +323,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
   // ---------------------------------------------------------------- what is shown
   function mode(to) {
     phase = to
-    age = to === 'drive' || (to === 'saved' && word) ? age : 0
+    age = to === 'drive' || to === 'saved' ? age : 0
     clear()
     root.hidden = false
     if (to === 'pause') voices.stop()
@@ -350,6 +353,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
   }
   // The truck with its load, some metres before whoever stands at `pos` and looks along `a`.
   function prepare() {
+    clearEnd()
     for (const o of made.things) o.live = o.view.visible = false
     run = chase()
     off = goal = rest = pace = sway = jam = stuck = bend = up = next = held = 0
@@ -407,22 +411,23 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     if (!on) before(player.pos, player.group.rotation.y)
     mode('drive')
   }
-  // The truck has stopped. A few words, and then the card.
-  const after = [['Driver', 'I only tow the car. What’s on top is none of my business.'], ['Narek', 'Aram, jan… why am I on a car?'], ['Aram', 'You tell me. You’re getting married today, remember?'], ['Narek', 'Oh man, it’s eleven, I’m late for the barber’s. Gotta go, I’ll call you.'], ['Aram', 'Go, quick, don’t be late.']]
-  let word = 0, left = 0, rolling = 0, long = 0
+  // The truck has stopped: what they say then is in narekEnding.js.
+  let end = null, rolling = 0, long = 0
   const warned = {}
-  function speak(i) {
-    word = i
-    const [who, text] = after[i - 1] ?? ['Narek', run.line]
-    left = (voices.say(recorded[text]) || 1.05 + text.length * 0.055) + 0.35
-    shown = who + '|' + text
+  function speak(who, text = '') {
     const talk = q('.talk')
-    talk.hidden = false
+    talk.hidden = !who
     talk.querySelector('b').textContent = who
     talk.querySelector('span').textContent = text
+    return text ? voices.say(recorded[text]) || 1.05 + text.length * 0.055 : 0
+  }
+  function clearEnd() {
+    end?.hide()
+    end = null
   }
   function leave() {
     phase = ''
+    clearEnd()
     voices.stop()
     hushRadio(false)
     crowd.share = 1
@@ -443,7 +448,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
       }
       return
     }
-    if (phase === 'talk') return ['KeyE', 'Space', 'Escape', 'KeyR'].includes(k) ? void (left = 0) : undefined
+    if (phase === 'talk') return ['KeyE', 'Space', 'Escape', 'KeyR'].includes(k) ? void end.skip() : undefined
     if (k === 'KeyR') return start()
     if (phase === 'pause') {
       if (k === 'KeyE' || k === 'Escape') return mode('drive')
@@ -511,7 +516,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
       spot.set(q.x, q.y + 1.6, q.z)
     }
     // The card covers the lower half of the picture.
-    camera.lookAt(spot.x, spot.y - (phase === 'talk' ? 0.9 : 1.7), spot.z)
+    camera.lookAt(spot.x, spot.y - 1.7, spot.z)
     camera.fov = 50
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -539,8 +544,9 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
       run.s += run.v * dt
       put(dt)
       clearWay(dt, from)
-      look(dt)
-      if (phase === 'talk' && (left -= dt) <= 0) word < after.length ? speak(word + 1) : mode('saved')
+      if (phase === 'fell' || !end) look(dt)
+      else if (phase === 'saved') end.rest(dt)
+      else if (!end.tick(dt)) mode('saved')
       return true
     }
     if (phase === 'stage') {
@@ -568,8 +574,8 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     if (run.phase === 'saved') {
       chime(true)
       won(run)
+      end = ending({ truck: made.truck.group, body: made.body, hero, blocked, say: speak })
       mode('talk')
-      speak(0)
     } else if (run.phase === 'lost' || run.phase === 'yard' || run.phase === 'fell' || run.phase === 'wrecked') mode(run.phase)
     return false
   }
@@ -586,6 +592,8 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
       if (phase === 'drive') run.hit(dist < 8, hard)
     },
     get active() { return !!phase && phase !== 'stage' },
+    // At the end he stands beside the truck.
+    get onFoot() { return !!end?.onFoot && (phase === 'talk' || phase === 'saved') },
     get frozen() { return !!phase && phase !== 'drive' && phase !== 'stage' },
     get paused() { return phase === 'pause' },
     get state() { return { ...run, phase, dist, off, goal, bend } },
