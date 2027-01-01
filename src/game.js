@@ -243,6 +243,7 @@ import { dead, stutters } from './carHealth.js'
 import { walkCamera } from './walkCamera.js'
 import { carDeck, interactions, onMap, chaseSurface } from './impacts.js'
 import { postAt } from './posts.js'
+import { thingAt } from './streetFurniture.js'
 import { freeSpot, touches } from './roomForCar.js'
 import { activities, stops, vendors } from './avenue.js'
 import { hero } from './hero.js'
@@ -3237,7 +3238,10 @@ export function game(world, home) {
     perch = p.y = top
     return true
   }
-  const climber = climbing(player, { clear: (x, z, y) => !overlaps(x, z, y) && !postAt(x, z, 0.24, y), floor: underfoot })
+  // Trees, poles, signs and what stands on the pavement are no walls. He goes around them,
+  // however high his hands would reach.
+  const inReach = (x, z) => postAt(x, z, 0.24, p.y) || (inCentre(x, z) && (thingAt(x, z, 0.298, p.y) || carWall.pole(x, z, 0.22, p.y) || standsInWay(p.x, p.z, x, z, p.y)))
+  const climber = climbing(player, { clear: (x, z, y) => !inReach(x, z) && !overlaps(x, z, y), floor: underfoot })
   const faller = falling(player, { free: (x, z) => !overlaps(x, z) && !postAt(x, z, 0.24, p.y), floor: underfoot })
   // Nobody goes on a journey halfway up a wall, or brings a fall along.
   function onHisFeet() {
@@ -3461,8 +3465,11 @@ export function game(world, home) {
     const side = air && inCentre(p.x, p.z) && !shopping() && !upstairs(p) ? streets.contact(p.x, p.z, 0.298, p.y, true) : null
     if (side) {
       const l = Math.hypot(side.x, side.z) || 1, k = Math.min(0.3 - l, dt * 3) / l
-      p.x += side.x * k
-      p.z += side.z * k
+      // In a narrow gap the other side may be a house.
+      if (!streets.solid(p.x + side.x * k, p.z + side.z * k, p.y, true)) {
+        p.x += side.x * k
+        p.z += side.z * k
+      }
     }
     // Integrate world height so jumping downhill doesn't pull the player
     // down at the same speed as the steps. Hoods and roofs are walkable.
@@ -3485,7 +3492,7 @@ export function game(world, home) {
     p.y = Math.max(support, height)
     air = p.y - support
     roof = air === 0 ? vehicleBelow : null
-    const drop = faller.watch(p.y, air, jumpV)
+    const drop = faller.watch(air, jumpV)
     if (drop && !wading(p) && !shopping() && !upstairs(p) && !scooter.active && faller.land(drop, velocity)) velocity.multiplyScalar(0.15)
     if (air === 0) {
       if (jumpV < -thud && !wading(p)) {

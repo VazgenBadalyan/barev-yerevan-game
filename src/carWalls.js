@@ -108,6 +108,8 @@ export function carWalls({ boxes, posts }) {
     }
     return best
   }
+  // A pole or a sign on one: nothing to hold on to, so nobody climbs over it.
+  contact.pole = (x, z, r, y) => (cells.get(cell(x, z)) || []).some((o) => !o.w && o.top > y + step && o.low < y + tall && !o.of?.down && Math.hypot(x - o.x, z - o.z) < r)
   contact.standsIn = (x, z, r, y) => (cells.get(cell(x, z)) || []).some((o) => inTheWay(o, y) && deep(o, x, z, r))
   // Traffic lights, benches and the like come with their block of the city and go with it,
   // see standing.js. So the list holds only what no block brings along.

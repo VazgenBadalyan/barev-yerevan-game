@@ -5,7 +5,7 @@ import { face, reachFor } from './reachFor.js'
 // Coming down from high up. Arms and legs go looking for something to hold. From the height of
 // a tall wall he lands on one knee and a hand. From higher he crashes, lies there, and gets up.
 export const heavy = 2.1, crash = 4.3
-const { min, max, sin, cos, abs, PI, exp, hypot } = Math
+const { min, max, sin, cos, PI, exp, hypot } = Math
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 export const landing = (drop) => (drop >= crash ? 'crash' : drop >= heavy ? 'heavy' : null)
 // How deep he is in the knees, from 0 to 1, a while after a heavy landing.
@@ -18,7 +18,7 @@ const at = new T.Vector3(), pole = new T.Vector3(), whole = new T.Quaternion(), 
 export function falling(player, { free, floor }) {
   const { bones, group } = player, root = bones[0].parent
   const body = { group, root, bones: player.named }
-  let peak = null, before = null, fall = null, knee = 9, flail = 0, time = 0, sinking = 0
+  let most = 0, fall = null, knee = 9, flail = 0, time = 0, sinking = 0
   const last = { x: 0, z: 0 }
   // From this pose of a joint towards another.
   const towards = (i, x, y, z, w) => bones[i].quaternion.slerp(turned.setFromEuler(angle.set(x, y, z, 'XYZ')), w)
@@ -27,15 +27,13 @@ export function falling(player, { free, floor }) {
     get down() { return !!fall },
     // On one knee, before he can walk again.
     get kneeling() { return knee < 0.5 },
-    // Every frame on foot. Tells how far he fell when he comes down.
-    watch(y, air, speed) {
-      // Further than he can fall between two pictures: somebody took him elsewhere.
-      if (before !== null && abs(y - before) > 1 + abs(speed) * 0.06) peak = null
-      before = y
+    // Every frame on foot. Tells how far he fell when he comes down: how much air there was
+    // under him. Down a stair that is less than from his highest point to where he lands.
+    watch(air, speed) {
       sinking = air > 0 ? max(0, -speed) : 0
-      if (air > 0) return (peak = max(peak ?? y, y)), 0
-      const drop = peak === null ? 0 : peak - y
-      peak = null
+      if (air > 0) return (most = max(most, air)), 0
+      const drop = most
+      most = 0
       return drop
     },
     land(drop, velocity) {
@@ -53,7 +51,8 @@ export function falling(player, { free, floor }) {
     },
     stop() {
       if (fall) root.position.x = root.position.z = 0
-      fall = peak = null
+      fall = null
+      most = 0
       knee = 9
     },
     // After the walk has set his joints.

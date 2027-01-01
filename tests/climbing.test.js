@@ -86,23 +86,30 @@ test('A wall that is drawn lower than it is solid gets its real height, a trunk 
   assert.equal(tops(wall(4, 0.5, 2, 0.06, 0.06)), undefined, 'nothing to see')
 })
 
-test('A fall counts from its highest point, and a journey in the air is no fall', () => {
+test('A fall is as deep as the air under him, and a journey in the air is no fall', () => {
   const player = { bones: [{ parent: { position: { x: 0, y: 0, z: 0 } } }], group: {}, named: {} }
   const faller = falling(player, { free: () => true, floor: () => 0 })
-  const down = (from) => {
-    let drop = 0
-    for (let y = from, v = 0; y > 0; v -= 12 / 60, y += v / 60) drop = faller.watch(y, y, v)
-    return faller.watch(0, 0, 0) || drop
+  const down = (...airs) => {
+    for (const air of airs) assert.equal(faller.watch(air, -3), 0)
+    return faller.watch(0, 0)
   }
-  assert.equal(landing(down(6)), 'crash')
-  assert.ok(down(59) > 58, 'not forgotten on a long way down')
-  // Up at the Cascade he jumps and opens the map, and comes out on the square.
-  faller.watch(59.6, 0, 0)
-  faller.watch(59.9, 0.3, 4)
-  assert.equal(faller.watch(0, 0, 0), 0)
-  faller.watch(59.9, 0.3, 4)
+  assert.equal(landing(down(6, 5, 3, 1)), 'crash')
+  assert.equal(landing(down(3, 2, 0.5)), 'heavy')
+  // A jump down a stair: five metres from top to bottom, but never far above the steps.
+  assert.equal(landing(down(0.4, 1.2, 1.8, 1.9, 1)), null)
+  assert.equal(faller.watch(0, 0), 0)
+  faller.watch(8, -9)
   faller.stop()
-  assert.equal(faller.watch(0, 0, 0), 0)
+  assert.equal(faller.watch(0, 0), 0)
+})
+test('He does not climb onto a rail with a deep gap behind it', () => {
+  // A rail of 1.2 m, half a metre behind it a house, and between the two it goes down.
+  const world = (behind) => {
+    const floor = (x, z, y) => (z > 1 && z < 1.3 && y > 0.88 ? 1.2 : z >= 1.3 ? behind : 0)
+    return { floor, clear: (x, z, y) => z < 1.58 && !(y < 1.2 && z > 0.702 && z < 1.598) && floor(x, z, y) <= y + 0.62 }
+  }
+  assert.ok(climbPlan(from, 0, world(0)), 'a shallow one he can climb out of')
+  assert.equal(climbPlan(from, 0, world(-5)), null)
 })
 test('Whoever sets off on a journey stands on his feet', () => {
   const code = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8')

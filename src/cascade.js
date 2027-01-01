@@ -548,6 +548,9 @@ export function cascade(mapped = false) {
       }
       box(mat.wall, 0, top / 2 - 0.75, -end - 9, 50, top, 18)
     }
+    // For cars only: one that flies down the stairs must not come down in the planters. People
+    // may climb out to the hillside.
+    for (const sign of [-1, 1]) solid(sign * 25.24, -142, 0.5, 284, 0, summit + 2).carsOnly = true
     buildMonumentWalk()
   } else {
     for (const k of [-1, 1]) {

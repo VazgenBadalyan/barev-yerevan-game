@@ -532,12 +532,20 @@ export function stand(q, net = streets, cells) {
       }
   }
 }
+// What a car has knocked over stops nobody, see breaking.js.
+const standing = (grid, x, z, y) => (grid?.get(floor(x / 8) * 65536 + floor(z / 8)) ?? []).filter((b) => y < b.top && y > b.low && !b.of?.down && !b.of?.split)
+const inside = (b, x, z) => [(x - b.x) * b.c - (z - b.z) * b.s, (x - b.x) * b.s + (z - b.z) * b.c]
+// Is one of these things in the way here? They are solid higher than they are drawn, so
+// nobody climbs them.
+export const thingAt = (x, z, r, y, net = streets) =>
+  standing(net.furnished, x, z, y).some((b) => {
+    const [u, v] = inside(b, x, z)
+    return hypot(max(0, abs(u) - b.w), max(0, abs(v) - b.d)) < r
+  })
 function guard(net) {
   const { contact, solid } = net,
     grid = (net.furnished = new Map())
-  // What a car has knocked over stops nobody, see breaking.js.
-  const near = (x, z, y) => (grid.get(floor(x / 8) * 65536 + floor(z / 8)) ?? []).filter((b) => y < b.top && y > b.low && !b.of?.down && !b.of?.split)
-  const inside = (b, x, z) => [(x - b.x) * b.c - (z - b.z) * b.s, (x - b.x) * b.s + (z - b.z) * b.c]
+  const near = (x, z, y) => standing(grid, x, z, y)
   net.contact = (x, z, r, y, moving) => {
     let found = contact(x, z, r, y, moving)
     if (y === undefined) return found

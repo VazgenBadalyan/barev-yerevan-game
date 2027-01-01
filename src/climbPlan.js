@@ -47,14 +47,18 @@ export function climbPlan(p, facing, { clear, floor }, reach = 0.6) {
   if (floor(...at(edge + 2.2), top + 0.03) < top - deepest) return null
   // Along the top until he can stand, on it or behind it.
   // With something higher close behind, the narrow top in front of it will do.
-  let narrow = null
+  let narrow = null, gap = false
   for (let d = 0.12; d < 1.6; d += 0.08) {
     const spot = at(edge + d)
-    if (!clear(...spot, top + 0.03)) return narrow
+    // Not with a gap behind it that he would fall into and could not get out of.
+    if (!clear(...spot, top + 0.03)) return gap ? null : narrow
     const y = floor(...spot, top + 0.03)
     if (y > top + 0.4 || top - y > deepest) return null
     const onTop = y > top - 0.35
-    if (!clear(...spot, y + 0.02)) continue
+    if (!clear(...spot, y + 0.02)) {
+      if (top - y > highest) gap = true
+      continue
+    }
     const found = { angle, edge, height, top, x: spot[0], z: spot[1], y, far: d, onTop }
     if (!onTop || d > 0.34) return found
     narrow = found
