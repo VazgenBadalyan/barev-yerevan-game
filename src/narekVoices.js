@@ -3,13 +3,14 @@
 export const file = 'voice/narek-voices.mp3'
 // name: [start, length], in seconds. A line that is rewritten has to be recorded again.
 export const parts = {
-  'aram-home': [0.2, 3.309], 'aram-okay': [3.859, 7.001], 'aram-later': [11.21, 2.078], 'aram-there': [13.637, 2.005],
-  'aram-wake': [15.993, 2.231], 'aram-how': [18.573, 2.347], 'aram-away': [21.27, 0.948], 'aram-careful': [22.569, 1.97],
-  'aram-sorry': [24.889, 1.123], 'aram-rented': [26.362, 2.022], 'aram-smoke': [28.733, 1.393], 'aram-tell': [30.477, 2.941],
-  'aram-go': [33.767, 1.707], 'narek-mam': [35.824, 2.643], 'narek-who': [38.817, 1.939], 'narek-sick': [41.106, 4.706],
-  'narek-where': [46.162, 2.593], 'narek-time': [49.105, 2.334], 'narek-why': [51.789, 2.649], 'narek-late': [54.788, 5.13],
-  'narek-sunday': [60.269, 4.427], 'ani-where': [65.046, 3.739], 'ani-gone': [69.134, 3.811], 'driver-honk': [73.295, 3.665],
-  'driver-top': [77.31, 3.527],
+  'aram-home': [0.2, 3.309], 'aram-okay': [3.859, 7.001], 'aram-later': [11.21, 2.078], 'aram-there': [13.638, 2.005],
+  'aram-wake': [15.993, 2.231], 'aram-how': [18.574, 2.347], 'aram-away': [21.271, 0.948], 'aram-careful': [22.569, 1.97],
+  'aram-sorry': [24.889, 1.123], 'aram-rented': [26.362, 2.022], 'aram-smoke': [28.734, 1.393], 'aram-tell': [30.477, 2.941],
+  'aram-go': [33.768, 1.707], 'narek-mam': [35.825, 2.643], 'narek-who': [38.818, 1.939], 'narek-sick': [41.107, 4.706],
+  'narek-time': [46.163, 2.334], 'narek-why': [48.847, 2.649], 'narek-sunday': [51.846, 4.427], 'ani-where': [56.623, 3.739],
+  'ani-gone': [60.712, 3.811], 'driver-honk': [64.873, 3.665], 'driver-top': [68.888, 3.527], 'aram-see': [72.764, 2.339],
+  'aram-slept': [75.453, 1.273], 'driver-seen': [77.076, 7.017], 'narek-ararat': [84.443, 7.387], 'narek-tired': [92.18, 1.636],
+  'narek-late': [94.166, 5.761], 'narek-where': [100.277, 3.348],
 }
 // Which recording belongs to which line.
 export const recorded = {
@@ -38,4 +39,9 @@ export const recorded = {
   'He’s not at home. The wedding is today, and there’s no Narek.': 'ani-gone',
   'What are you honking for, brother? I’m just doing my job.': 'driver-honk',
   'I only tow the car. What’s on top is none of my business.': 'driver-top',
+  'There’s a man on your car, can’t you see?': 'aram-see',
+  'And you fell asleep?': 'aram-slept',
+  'I’ve seen him. He’s been up there since morning, singing. I told him to get down, he said it’s nice here, you drive.': 'driver-seen',
+  'We were drinking with the guys last night… then I wanted to see Ararat. I couldn’t see it from down there, so I climbed up.': 'narek-ararat',
+  'I was really tired.': 'narek-tired',
 }
