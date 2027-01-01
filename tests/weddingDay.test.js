@@ -12,6 +12,7 @@ import * as ring from '../src/weddingDay/ringPlan.js'
 import * as door from '../src/weddingDay/doorPlan.js'
 import * as convoy from '../src/weddingDay/convoyPlan.js'
 import * as shoe from '../src/weddingDay/shoePlan.js'
+import * as ringVoices from '../src/weddingDay/ringVoices.js'
 import * as khash from '../src/weddingDay/khashPlan.js'
 
 const jar = (text) => ({ text, getItem() { return this.text ?? null }, setItem(k, v) { this.text = v } })
@@ -300,5 +301,16 @@ test('Every line of the chase has its recording, and the file has nothing else',
   for (const [text, name] of Object.entries(chase.recorded)) assert.ok(code.includes(text) && chase.parts[name], text)
   assert.equal(new Set(Object.values(chase.recorded)).size, Object.keys(chase.parts).length)
   const line = Object.values(chase.parts).sort((a, b) => a[0] - b[0])
+  line.forEach(([from, long], i) => assert.ok(!line[i + 1] || from + long < line[i + 1][0]))
+})
+test('Every line of the ring has its recording, by the one who says it', () => {
+  const said = [...Object.values(ring.talks).flat(), ...Object.values(ring.calls).map((q) => ['', q]), ...ring.accused.filter((q) => q.no).map((q) => [q.name.split(',')[0], q.no])]
+  for (const [who, text] of said) {
+    const name = ringVoices.recorded[text]
+    assert.ok(ringVoices.parts[name] && name.startsWith(who.toLowerCase()), text)
+  }
+  assert.equal(new Set(Object.values(ringVoices.recorded)).size, Object.keys(ringVoices.parts).length)
+  assert.equal(said.length, Object.keys(ringVoices.parts).length)
+  const line = Object.values(ringVoices.parts).sort((a, b) => a[0] - b[0])
   line.forEach(([from, long], i) => assert.ok(!line[i + 1] || from + long < line[i + 1][0]))
 })

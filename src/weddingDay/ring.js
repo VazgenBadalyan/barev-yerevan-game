@@ -3,13 +3,14 @@
 import * as T from 'three'
 import { label as sign, scene, V } from '../engine.js'
 import { ground } from '../terrain.js'
-import { chime, whistle } from '../sound.js'
+import { chime, spoken, whistle } from '../sound.js'
 import { market } from '../vernissagePlan.js'
 import { Creature } from '../animalLife.js'
 import { postures } from '../animalPostures.js'
 import { herdHere } from '../animalHerd.js'
 import plan from '../animalPlan.json' with { type: 'json' }
 import { cast, clock, model, person, poses, set, turn, twoShot } from './stage.js'
+import { file, parts, recorded } from './ringVoices.js'
 import { accused, befriend, calls, calm, inquiry, stars, talks, witnesses } from './ringPlan.js'
 
 const { hypot, sin, cos, atan2, PI } = Math
@@ -78,8 +79,8 @@ export function ring(ctx) {
   const { ui, game } = ctx, p = game.player.pos, three = witnesses.map((w) => w.id)
   let made = null, run = null, pal = null, stage = '', prompt = '', near = '', t = 0, dog = null, goal = [], spot = 0, asked = 0
   // The line that is being said: who, how long still, what comes after it. side: where the camera is.
-  let line = null, side = 1, trail = [], fed = 0, age = 0, low = 0.25
-  const mouth = V(), target = V()
+  let line = null, side = 1, trail = [], fed = 0, age = 0, hush = 0, low = 0.25
+  const mouth = V(), target = V(), voices = spoken(file, parts)
   function make() {
     const props = new T.Group()
     const put = (o, [u, v], a = 0) => {
@@ -152,7 +153,7 @@ export function ring(ctx) {
       return stage === 'dog' ? 'Walk up to the dog slowly and offer him khorovats. He runs away from people who run.'
         : stage === 'return' ? 'Take the ring back to Narek.' : 'Ask Garnik at the khorovats, Rafik at the nardi board and Valod at the taxi. Then tell Narek who has the ring.'
     },
-    get holds() { return !!line || ui.asking },
+    get holds() { return hush > 0 || !!line || ui.asking },
     get prompt() { return prompt },
     get state() { return { stage, near, line: line?.text, trust: pal?.trust, meat: pal?.meat, phase: pal?.phase, startled: pal?.startled, dog: dog && [dog.x, dog.z], met: run?.met.size, wrong: run?.wrong } },
     start() {
@@ -161,6 +162,8 @@ export function ring(ctx) {
       if (!game.contacts.cars.includes(made.cab)) game.contacts.cars.push(made.cab)
       run = inquiry()
       pal = line = null
+      hush = 0
+      voices.ready()
       near = prompt = ''
       stage = 'hello'
       ui.head('ՄԱՏԱՆԻՆ　/　The ring', 'In front of Vernissage')
@@ -178,9 +181,10 @@ export function ring(ctx) {
       return true
     },
     begin() {
-      converse(talks.hello, () => walk('ask'))
+      hush = 6
     },
     stop() {
+      voices.stop()
       line = null
       stage = ''
       for (const k of ['narek', ...three]) made[k].hide()
@@ -208,6 +212,12 @@ export function ring(ctx) {
       t += dt
       age += dt
       people(dt)
+      if (hush > 0) {
+        hush -= dt
+        voices.ready()
+        if (hush < 5.4 && (voices.here || !voices.awake || hush <= 0)) (hush = 0), converse(talks.hello, () => walk('ask'))
+        return
+      }
       if (line && (line.left -= dt) <= 0) line.go()
       if (line || ui.asking) {
         prompt = ''
@@ -227,6 +237,7 @@ export function ring(ctx) {
     },
     look(dt) {
       if (stage === 'dog' && line) return toDog(dt)
+      if (hush > 0) return pair(dt, made.narek.pos, p, 0.42)
       if (!line && !ui.asking) return ctx.film.cut()
       const who = line?.who ?? 'Narek', body = made[who.toLowerCase()], other = made[near] ?? made.narek
       // Somebody across the square answers for himself.
@@ -256,17 +267,18 @@ export function ring(ctx) {
   function converse(list, then, alone = false) {
     const say = (i) => {
       if (!list[i]) {
+        voices.stop()
         line = null
         ui.talk('')
         shot = ''
         game.clear()
         return then()
       }
-      const [who, text] = list[i], long = lasts(text)
+      const [who, text] = list[i], long = voices.say(recorded[text]) || lasts(text)
       for (const k of ['narek', ...three]) made[k].talks(0)
       made[who.toLowerCase()]?.talks(long)
       ui.talk(who, text, long + 1)
-      line = { who, text, alone, left: long + 0.35, go: () => say(i + 1) }
+      line = { who, text, alone, left: long + 0.3, go: () => say(i + 1) }
       ctx.turned()
     }
     age = 0
@@ -274,7 +286,7 @@ export function ring(ctx) {
   }
   const lasts = (text) => 1.3 + text.length * 0.052
   // A word in passing, while he goes on.
-  const aram = (text, who = 'Aram') => ui.talk(who, text, lasts(text) + 0.6)
+  const aram = (text, who = 'Aram') => ui.talk(who, text, (voices.say(recorded[text]) || lasts(text)) + 0.6)
   function walk(to) {
     stage = to
     near = ''
