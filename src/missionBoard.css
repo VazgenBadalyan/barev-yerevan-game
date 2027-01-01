@@ -136,6 +136,91 @@
   min-height: 45px;
   letter-spacing: -0.02em;
 }
+.missionList .jobs {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+/* The card of the wedding: cream paper, one stamp for each hour of the day. */
+.weddingRow {
+  min-width: 0;
+  padding: 12px 12px 11px;
+  border-radius: 14px;
+  background: #f3ead9;
+}
+.missionList .weddingRow h3 {
+  color: #7b1e2f;
+  letter-spacing: 0.09em;
+}
+.weddingRow > div {
+  display: grid;
+  grid-template-columns: repeat(var(--tiles, 5), minmax(0, 1fr));
+  gap: 6px;
+}
+.weddingRow .soon {
+  display: grid;
+  place-items: center;
+  padding: 7px 8px;
+  border: 1px dashed #7b1e2f40;
+  border-radius: 8px;
+  color: #9a8c80;
+  font-size: 13px;
+  text-align: center;
+}
+#panel .missionList .weddingRow [data-job] {
+  display: block;
+  min-height: 0;
+  padding: 7px 8px;
+  color: #2a2320;
+  background: #fff;
+  border: 1px solid #7b1e2f26;
+}
+.missionList .weddingRow [data-job] kbd {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  background: none;
+  color: #7b1e2f;
+  font-size: 12px;
+}
+.missionList .weddingRow [data-job] b {
+  font-size: 13px;
+  line-height: 1.08;
+  min-height: 2.16em;
+}
+.missionList .weddingRow [data-job] small {
+  color: #7a6a5f;
+  margin-top: 2px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.missionList .weddingRow [data-job] em {
+  color: #c08a10;
+}
+#panel .missionList .weddingRow .locked {
+  background: #fff6;
+  color: #9a8c80;
+}
+#panel .missionList .weddingRow .now {
+  border: 2px solid #7b1e2f;
+}
+#panel .missionList .weddingRow [data-job][aria-current] {
+  background: #ffe9b8;
+  border-color: #c08a10;
+  box-shadow: none;
+}
+.missionList .weddingRow [data-job][aria-current] kbd {
+  background: none;
+  color: #7b1e2f;
+}
+.missionList .scene.dark img {
+  filter: brightness(0.22) saturate(0.4);
+}
+.missionList [data-play]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .browseJobs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -312,6 +397,11 @@
   }
 }
 
+@media (max-width: 560px) {
+  .weddingRow > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 480px) {
   .browseJobs {
     grid-template-columns: minmax(0, 1fr);

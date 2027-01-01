@@ -15,15 +15,22 @@ const rams = { sleep: 6, awake: 8 }
 
 export const sleepTalk = [
   [0.22, 'Mmm… five more minutes, mam…'],
-  [0.45, 'Who is honking at a wedding…'],
-  [0.7, 'Wedding… whose wedding?'],
+  [0.45, 'Who keeps honking…'],
+  [0.7, 'Ugh, I feel sick… I’m about to throw up…'],
 ]
-export const scolds = ['Oops. Gently, he’s on the roof!', 'Sorry, Narek!', 'Careful, that car is only rented!']
+// What Aram shouts out of the window meanwhile.
+export const shouts = [
+  [0, 'Aram', 'Nar! Nar, wake up!'],
+  [0.5, 'Aram', 'Man, how did you fall asleep on that?'],
+]
+// Everybody may finish his sentence: seconds for a line.
+const takes = (line) => 0.9 + line.length * 0.055
+export const scolds = ['Careful, there’s a man on that car!', 'Sorry, Narek!', 'Careful, that car is only rented!']
 
 export function chase() {
   const c = {
-    phase: 'sleep', s: 3, v: 0, wake: 0, block: 0, time: 0, away: 0, dents: 0, honks: 0,
-    close: false, off: false, line: '', who: '', said: 0, spoken: 0, stars: 0, hurt: 0,
+    phase: 'sleep', s: 3, v: 0, wake: 0, block: 0, time: 0, away: 0, dents: 0, honks: 0, shouted: 0,
+    close: false, off: false, line: '', who: '', said: 9, spoken: 0, stars: 0, hurt: 0,
   }
   let quiet = 0
   const say = (who, line) => { c.who = who; c.line = line; c.said = 0 }
@@ -33,9 +40,12 @@ export function chase() {
     if (c.phase !== 'sleep' || quiet > 0 || d > reach) return false
     quiet = 0.38
     c.wake = min(1, c.wake + 0.022 + 0.026 * (1 - d / reach))
-    const next = sleepTalk[c.spoken]
-    if (next && c.wake >= next[0]) { say('Narek', next[1]); c.spoken++ }
-    if (c.wake >= 1) { c.phase = 'awake'; say('Narek', 'Վա՜յ, where am I?! STOP THE TRUCK!') }
+    const next = sleepTalk[c.spoken], shout = shouts[c.shouted]
+    if (c.said < takes(c.line) && c.wake < 1) return true
+    // They take turns.
+    if (next && c.wake >= next[0] && !(shout && c.shouted <= c.spoken && c.wake >= shout[0])) { say('Narek', next[1]); c.spoken++ }
+    else if (shout && c.wake >= shout[0]) { say(shout[1], shout[2]); c.shouted++ }
+    if (c.wake >= 1) { c.phase = 'awake'; say('Narek', 'Where am I?! Stop! STOP!') }
     return true
   }
   // hard: how much speed it cost, in m/s.
@@ -93,7 +103,6 @@ export function chase() {
     if (c.block >= 1 && c.v < 0.7) {
       c.phase = 'saved'
       c.stars = c.dents <= 2 && c.time < 180 ? 3 : c.dents <= 5 && c.time < 270 ? 2 : 1
-      say('Narek', 'Aram?! …What time is the wedding?')
     }
     c.away = d > leash ? c.away + dt : 0
     if (c.away > grace) c.phase = 'lost'

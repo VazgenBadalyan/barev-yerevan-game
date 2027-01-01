@@ -33,9 +33,11 @@ import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook, mountainMissions } from './missionBook.js'
 import { beat, doing, trouble, tally } from './counting.js'
 import { followLine } from './followLine.js'
+import { shown } from './weddingDay/chapters.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
 import { narekChase } from './narekChase.js'
+import { weddingDay } from './weddingDay/weddingDay.js'
 import { discovery } from './discovery.js'
 import { invitations, invitationAt, taps, nearestTap, stampBook } from './invitations.js'
 import { supperConversation } from './terraceTalk.js'
@@ -82,7 +84,7 @@ import {
   hayasaVisit,
   hotelLift,
 } from './paronyanPlan.js'
-import { churchBells } from './sound.js'
+import { churchBells, hushRadio } from './sound.js'
 import {
   lakeOrder,
   waterside,
@@ -411,7 +413,7 @@ function keyRow(d, k) {
 }
 export function game(world, home) {
   const penalties = penaltyGame()
-  let valet, toys
+  let valet, toys, day
   const player = hero(),
     people = population(),
     cars = traffic(people.crossers),
@@ -530,7 +532,7 @@ export function game(world, home) {
     if (id !== 'vardavar' || stars === 3) tally('mission finished', { mission: id, stars })
     return keepScore(id, stars)
   }
-  let lastJob = 'cake'
+  let lastJob = ''
   const discover = discovery(el('hud'), camera, streets, book)
   let feast = null,
     sip = null
@@ -592,8 +594,27 @@ export function game(world, home) {
     centreTravel(q.spot)
     toast(q.greeting ?? (q.prompt ? 'E   ·   ' + q.prompt : 'E to order   ·   ' + q.hint), 4)
   }
+  // A chapter of the wedding day, when the ones before it are done.
+  function chapter(id) {
+    if (day.open(id)) return day.start(id)
+    toast('First: ' + (day.book.next?.title ?? ''), 4)
+  }
+  // After a chapter that is a mission of its own comes the next one.
+  let goOn = '', gaveUp = ''
+  const failedAt = (id) => {
+    gaveUp = id
+    day.book.failed(id)
+  }
+  function onward() {
+    const id = goOn
+    goOn = ''
+    if (id) day.offer(id)
+    else if (gaveUp) day.instead(gaveUp)
+    gaveUp = ''
+  }
   // One of the missions from the board.
   function startJob(id, actionName) {
+    if (shown.some((q) => q.id === id)) return chapter(id)
     const found = challenges.find(([key]) => id === key)
     if (found) return action('Digit' + found[5])
     takeInvitation(id, actionName)
@@ -611,6 +632,7 @@ export function game(world, home) {
       keys.clear()
       quality.reset()
       if (success) records.record(q.id, stars)
+      if (success && q.id === 'wedding') setTimeout(() => !day.active && !feast && day.offer('wedding'), 2600)
       if (success && book.stamp(q.id)) collected(q.id)
       else toast(success ? 'Ապրես   ·   ' + q.title : 'Back in Yerevan')
     }
@@ -710,7 +732,7 @@ export function game(world, home) {
     },
   )
   // What a wild drive would cost the city. Missions have their own cards.
-  const onDuty = () => !free || photo || trip.active || festival.active || cake.active || narek.active || valet.active || toys.active || !!quest?.active || !!arcade.type
+  const onDuty = () => !free || photo || day.active || trip.active || festival.active || cake.active || narek.active || valet.active || toys.active || !!quest?.active || !!arcade.type
   const repairs = repairCard(el('hud'))
   // Skating: how far along the stroke he is and how much of it shows.
   let gliding = false,
@@ -1764,6 +1786,7 @@ export function game(world, home) {
       return missionBoard(links, {
         scores: records.scores,
         book,
+        day: day.book,
         last: lastJob,
         trail,
         quest,
@@ -2757,7 +2780,7 @@ export function game(world, home) {
   function canAim() {
     if (outing.active) return false
     if (aragats.active) return aragats.canAim && !paused
-    if (cake.active || narek.active || valet.active || toys.active || scooter.active || scooter.falling) return false
+    if (cake.active || narek.active || day.active || valet.active || toys.active || scooter.active || scooter.falling) return false
     if (ensemble.active || festival.active) return false
     if (
       line.active ||
@@ -2815,6 +2838,9 @@ export function game(world, home) {
     if (valet.active && k !== 'KeyV') return valet.press(k)
     if (feast) return feast.press(k)
     if (bigScreen.active && k !== 'KeyV') return bigScreen.press(k)
+    if (day.active && k !== 'KeyV' && day.press(k)) return
+    // On the way through the wedding day nothing else begins.
+    if (day.active && !/^(Key[WASDQV]|Space|Shift|Arrow)/.test(k)) return
     if (cake.active && k !== 'KeyV') return cake.press(k)
     if (narek.active && k !== 'KeyV') return narek.press(k)
     if (ensemble.active && ['Escape', 'KeyM'].includes(k)) {
@@ -2868,7 +2894,7 @@ export function game(world, home) {
     if (line.active && k !== 'KeyE' && k !== 'KeyP') return
     if (k === 'Digit2' && !photo) return takeInvitation('nardi')
     if (k === 'Digit3' && !photo) return workTheLot()
-    if (k === 'Digit5' && !photo) return cake.start()
+    if (k === 'Digit5' && !photo) return chapter('cake')
     if (k === 'Digit4' && !photo) return narek.start()
     if (k === 'Digit1' && !photo) return festival.start()
     if (!going && ((k === 'KeyC' && !focus.aiming) || (k === 'KeyL' && !arcade.type) || /^Key[HUIBGT]$/.test(k)))
@@ -3032,16 +3058,24 @@ export function game(world, home) {
       stick.x = stick.y = 0
     },
     recover: reset,
+    failed: () => failedAt('cake'),
     won(s) {
       money(s.tip)
       records.record('cake', s.stars)
+      goOn = 'cake'
+      day.photo('cake')
     },
     exit() {
       nav.select(null, '')
       previousMode = ''
       mission()
+      onward()
     },
     join: function deliver(tiers, leave) {
+      goOn = ''
+      gaveUp = ''
+      // Without a cake, but there. The day goes on.
+      if (!records.scores.cake) day.book.skip('cake')
       const q = invitations.find((a) => a.id === 'wedding')
       if (travel.request(q.spot, q.title, () => deliver(tiers, leave))) return
       leave()
@@ -3053,8 +3087,18 @@ export function game(world, home) {
   // The groom's wedding rental is the pink one that parks at the Cascade.
   const narek = narekChase({
     request: travel.request,
+    hero: player,
+    blocked: overlaps,
+    // The car he will chase them with, before anybody sits in it.
+    park(q) {
+      const v = squareCars[2]
+      v.pos.set(q.x, ground(q.x, q.z), q.z)
+      v.group.rotation.set(0, PI - q.yaw, 0)
+      return v
+    },
     pink: garage.find((v) => v.stand?.tone === pink),
     contacts, fleet: cars.fleet, garage,
+    failed: () => failedAt('narek'),
     enter(q) {
       showScene('')
       flameView = null
@@ -3088,12 +3132,104 @@ export function game(world, home) {
     won(s) {
       money(500 * s.stars)
       records.record('narek', s.stars)
+      day.book.mark({ dents: s.dents })
+      goOn = 'narek'
+      day.photo('narek')
     },
     exit() {
       nav.select(null, '')
       previousMode = ''
       mission()
+      onward()
     },
+  })
+  day = weddingDay({
+    request: travel.request,
+    player, records, money, contacts, fleet: cars.fleet, garage, streets, nav, people, camera,
+    get animals() { return animals },
+    vehicle,
+    pink: garage.find((v) => v.stand?.tone === pink),
+    on: {
+      narek: () => narek.start(),
+      cake: () => cake.start(),
+      wedding() {
+        centreTravel(invitations.find((q) => q.id === 'wedding').spot)
+        join(invitations.find((q) => q.id === 'wedding'))
+      },
+    },
+    tow: { stage: narek.stage, leave: narek.unstage },
+    back: mission,
+    enter() {
+      showScene('')
+      flameView = null
+      leaveStory()
+      arcade.finish()
+      home.resetVisit()
+      coffeeShot = roomShot = sip = null
+      quest.drop()
+      nav.select(null, '')
+      hushRadio(true)
+    },
+    exit() {
+      hushRadio(false)
+      el('hud').classList.remove('cab', 'cabStopped')
+      player.obj.visible = true
+      nav.select(null, '')
+      previousMode = ''
+      mission()
+    },
+    clear() {
+      input.reset()
+      keys.clear()
+      stick.x = stick.y = 0
+    },
+    // While a card is open the buttons of the city step back.
+    stopped(on) {
+      el('hud').classList.toggle('cabStopped', on)
+      el('hud').classList.toggle('cab', on || day.driving)
+      if (!driving) player.obj.visible = true
+    },
+    // On his feet at this place.
+    place(q) {
+      warp(point(q.x, q.z, q.y), q.yaw)
+      pitch = q.pitch ?? -0.05
+    },
+    // He turns there, and the camera behind him.
+    face(a) {
+      yaw = a
+      player.group.rotation.y = PI - a
+    },
+    // In a car, on the road.
+    drive(v, q) {
+      warp(point(q.x, q.z), q.yaw)
+      placeVehicle(v, q.x, q.z, q.yaw, q.street)
+      boost = 1
+      return v
+    },
+    knock(x, z) {
+      velocity.x += x
+      velocity.z += z
+      viewKick = 0.6
+    },
+    // Off his feet, with this push.
+    trip(x, z, y = 1) {
+      climber.stop?.()
+      velocity.set(0, 0, 0)
+      jumpV = air = 0
+      faller.trip({ x, y, z })
+      viewKick = 1
+    },
+    get down() { return faller.down },
+    // The time of the day: asked, or set in minutes.
+    daylight(minutes) {
+      if (minutes === undefined) return daylight.minutes
+      daylight.resume(minutes)
+    },
+    recover: reset,
+    velocity: () => velocity,
+    speed: () => hSpeed,
+    blocked: overlaps,
+    held,
   })
   const festival = createVardavar({
     request: travel.request,
@@ -3154,6 +3290,7 @@ export function game(world, home) {
   function blocked(x, z, r, height) {
     if (cartHit(x, z, r, height)) return true
     if (toys?.hit(x, z, r)) return true
+    if (day?.hit(x, z, r, height)) return true
     if (boardYard.hit(x,z,r) || fountainField.hit(x, z, r, height)) return true
     if (!onMap(x, z)) return true
     if (Math.abs(x - lavash.origin.x) < 24 && Math.abs(z - lavash.origin.z) < 24) {
@@ -3215,7 +3352,7 @@ export function game(world, home) {
   }
   // What holds him up at this place, with his feet at y or a little lower.
   function underfoot(x, z, y) {
-    let top = Math.max(ground(x, z, y), topAt(x, z, y))
+    let top = Math.max(ground(x, z, y), topAt(x, z, y), day.top(x, z, y))
     for (const v of contacts.cars) {
       if (Math.abs(v.pos.x - x) > 3 || Math.abs(v.pos.z - z) > 3) continue
       const deck = carDeck(v, x, z, 0.095)
@@ -3280,7 +3417,7 @@ export function game(world, home) {
     here: () => inCentre(p.x, p.z),
     missing: () => !herdComes(),
     cars: () => contacts.cars,
-    elsewhere: () => cake.active || festival.active || valet.active,
+    elsewhere: () => cake.active || festival.active || valet.active || day.active,
     call: (name) => replies.say({ body: player }, { hy: 'Արի՛, ' + name.hy, en: 'Come, ' + name.en + '!' }),
     win(stars) {
       records.record('paws', stars)
@@ -3476,7 +3613,7 @@ export function game(world, home) {
     const floor = shopping() ? galleryFloor : upstairs(p) ? F : ground(p.x, p.z, p.y)
     // His foot is still on the edge of the ledge he stepped onto.
     if (perch !== null && (Math.abs(p.y - perch) > 0.05 || air > 0 || !overlaps(p.x, p.z, perch - 0.1))) perch = null
-    let support = shopping() || upstairs(p) ? floor : Math.max(floor, topAt(p.x, p.z, p.y), perch ?? -Infinity),
+    let support = shopping() || upstairs(p) ? floor : Math.max(floor, topAt(p.x, p.z, p.y), day.top(p.x, p.z, p.y), perch ?? -Infinity),
       vehicleBelow = null
     for (const v of contacts.cars) {
       if (Math.abs(p.x - v.pos.x) > 3 || Math.abs(p.z - v.pos.z) > 3) continue
@@ -3570,6 +3707,7 @@ export function game(world, home) {
         v / length,
         penalties.swing,
       )
+      day.posture(dt)
       if (scooter.active) scooter.pose()
       glide = gliding && !air && !scooter.active ? damp(glide, clamp(footSpeed / 2.4, 0, 1), 5, dt) : 0
       if (gliding && !air && !scooter.active) {
@@ -3603,12 +3741,13 @@ export function game(world, home) {
     const before = contacts.impacts
     if (wading(car.pos) && car.body.load > 0.05)
       hSpeed.multiplyScalar(Math.exp(-dt * (0.22 + 0.012 * hSpeed.length())))
-    const was = narek.active && { x: hSpeed.x, z: hSpeed.z }
+    const was = (narek.active || day.driving) && { x: hSpeed.x, z: hSpeed.z }
     // The taxi and the cake have their own rules for a bad drive: the car smokes, but it keeps going.
-    contacts.worst = trip.active || cake.active ? stutters : 1
+    contacts.worst = trip.active || cake.active || day.driving ? stutters : 1
     const next = contacts.drive(car, dt, hSpeed, rideYaw, steer, v, turbo, drift)
     if (cake.active && before !== contacts.impacts) cake.impact()
     if (narek.active && before !== contacts.impacts) narek.impact(Math.hypot(hSpeed.x - was.x, hSpeed.z - was.z))
+    if (day.driving && before !== contacts.impacts) day.impact(Math.hypot(hSpeed.x - was.x, hSpeed.z - was.z))
     rideYaw = next.yaw
     carSpeed = next.speed
     if (dead(car) && stalled !== car && !narek.active)
@@ -3968,6 +4107,7 @@ export function game(world, home) {
     if (!driving && !arcade.type && toys.ready(p)) prompt = toys.prompt(p)
     if (valet.active) prompt = ''
     if (toys.active) prompt = handheld.matches ? 'Get off' : ''
+    if (day.active) prompt = ''
     // It often stands beside a parked car. Whoever is that close means the scooter.
     if (!driving && !arcade.type && (!prompt || prompt.startsWith('Drive the ')) && scooter.ready(p)) prompt = 'Ride the scooter'
     if (scooter.active) prompt = handheld.matches ? 'Get off' : ''
@@ -3981,6 +4121,7 @@ export function game(world, home) {
     prompt = lakeCar.tick(p, dt, t, prompt, !driving && !scooter.active && !air && !arcade.type)
     prompt = care.offer(prompt, !driving && !scooter.active && !scooter.falling && !air && !fresh && !(arcade.type || speaker || coffeeShot || roomShot || sip || line.active || focus.aiming || indoors || shopping()))
     if (arcade.type || speaker || coffeeShot || roomShot || sip) prompt = ''
+    if (day.active) (nearby = null), (prompt = day.prompt)
     el('spray').hidden = el('aim').hidden = !canAim()
     if (el('touch').dataset.mode !== arcade.type) {
       el('touch').dataset.mode = arcade.type
@@ -4577,7 +4718,7 @@ export function game(world, home) {
   const pinShape = new T.OctahedronGeometry(0.157),
     pinColor = flat(0x50dcff)
   function showCars(place, garageOnly = false) {
-    const show = !garageOnly && !driving && !photo && !speaker && !panoramaTime && !inside(p)
+    const show = !garageOnly && !day.active && !driving && !photo && !speaker && !panoramaTime && !inside(p)
     const centre = inCentre(p.x, p.z)
     const lift = 2.33 + 0.12 * Math.sin(t * 3)
     let count = 0
@@ -4828,7 +4969,8 @@ export function game(world, home) {
     pageTitle('Republic Square')
   }
   else if (arrival === 'cake') cake.start()
-  else if (arrival === 'narek') narek.start()
+  else if (arrival === 'narek') day.start('narek')
+  else if (['suit', 'ring', 'door', 'convoy', 'shoe', 'khash', 'album'].includes(arrival)) day.start(arrival)
   else if (arrival === 'vardavar') festival.start()
   else if (arrival === 'metro') centreTravel(stations[2].door)
   else if (arrival === 'aragats') visitAragats()
@@ -5198,6 +5340,7 @@ export function game(world, home) {
       assembly.active ||
       concert.active ||
       narek.active ||
+      day.active ||
       festival.active
     )
   function frame(now) {
@@ -5226,7 +5369,7 @@ export function game(world, home) {
       }
       return quality.reset()
     }
-    if (paused || document.hidden || cake.paused || narek.paused) return quality.reset()
+    if (paused || document.hidden || cake.paused || narek.paused || day.paused) return quality.reset()
     if (!aragats.active && !outing.active && !upstairs(p)) {
       // A train of the children's railway takes the picture along, not the player.
       const at=rail.active?camera.position:p
@@ -5334,9 +5477,9 @@ export function game(world, home) {
       if (!input.dragging && t - lastDrag > 1.33) yaw = toys.follow(yaw, dt)
       velocity.set(0, 0, 0)
     }
-    if (penalties.swing || festival.frozen || valet.active || toys.active) {
+    if (penalties.swing || festival.frozen || valet.active || toys.active || day.frozen) {
       u = v = 0
-      if (festival.frozen) velocity.set(0, 0, 0)
+      if (festival.frozen || day.frozen) velocity.set(0, 0, 0)
     }
     // Beside a dog or a cat: he walks up to it and kneels down.
     const tending = care.step(dt, u, v, yaw, !driving && !scooter.active && !scooter.falling && !air && !speaker && !arcade.type && !focus.aiming)
@@ -5353,7 +5496,7 @@ export function game(world, home) {
       player.group.rotation.y = PI - yaw
       player.obj.position.y = 0.007
       u = v = 0
-    } else if (cake.frozen || narek.frozen) soundscape(dt, 0, true, 0, false)
+    } else if (cake.frozen || narek.frozen || (day.frozen && driving)) soundscape(dt, 0, true, 0, false)
     else if (driving) drive(dt, u, v, shift)
     else if (scooter.falling) {
       velocity.set(0, 0, 0)
@@ -5481,7 +5624,8 @@ export function game(world, home) {
     }
     cam(dt)
     if (cake.update(dt, p, carSpeed, car.body)) player.obj.visible = false
-    if (narek.update(dt, p, carSpeed)) player.obj.visible = false
+    if (narek.update(dt, p, carSpeed)) player.obj.visible = narek.onFoot
+    day.tick(dt, p, carSpeed)
     updateAim(dt, u, v)
     // After the walk has moved his arms.
     if (valet.active) valet.pose(dt)
@@ -5564,7 +5708,7 @@ export function game(world, home) {
     updateSeason(p)
     settle(p)
     if (winter.value)
-      snow.update(t, !roomShot && !inside(p) && !shopping() && !diningCoords(p) && !inHall(p) && !inLobby(p) && !cutDry(camera.position) && !cutDry(p))
+      snow.update(t, !day.indoors && !roomShot && !inside(p) && !shopping() && !diningCoords(p) && !inHall(p) && !inLobby(p) && !cutDry(camera.position) && !cutDry(p))
     headlights(driving ? car : null)
     lensGlow(driving ? car : null, renderer.domElement.height)
     world(camera, t, busyStreet)
@@ -5586,8 +5730,9 @@ export function game(world, home) {
     rounding(dt)
     if (trip.active) trip.tick({ dt, p, driving, look, wave, pianoTime }, renderer.domElement)
     else trip.offer(!driving && !nav.destination && (dist(p, overlook) < 13 || (!!begun && dist(p, begun) < 13)) && canTravelHome())
-    wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || narek.active || !!arcade.type)
+    wishes.tick(dt, renderer.domElement, p, driving || festival.active || cake.active || narek.active || day.active || !!arcade.type)
     home.capture(renderer.domElement)
+    day.drawn(renderer.domElement)
     repairs.tick(dt, renderer.domElement, { driving, speed: driving ? hSpeed.length() : velocity.length(), busy: onDuty() })
     if (!rest.resting && opening.full) prep.step(camera, p)
   }
@@ -5610,6 +5755,7 @@ export function game(world, home) {
       book,
       cake,
       narek,
+      day,
       wishes,
       records,
       invitations,
@@ -5655,6 +5801,7 @@ export function game(world, home) {
         return car
       },
       placeVehicle,
+      face: (a) => (yaw = a),
       obstacles,
       home,
       warp,
@@ -5697,7 +5844,7 @@ export function game(world, home) {
         (pianoTime && 'piano') ||
         (toys.active && 'toy car') ||
         (photo && 'photo mode') ||
-        (driving && !cake.active && !narek.active && 'driving') ||
+        (driving && !cake.active && !narek.active && !day.active && 'driving') ||
         (focus.aiming && (focus.snow ? 'snowballs' : 'water gun')) ||
         (show.active && 'singing fountains'),
     )

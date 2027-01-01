@@ -170,6 +170,52 @@ function hornSound(body) {
     .catch(() => void horns.delete(path)))
   return horns.get(path)
 }
+// Spoken lines, many in one file. parts: { name: [start, length] } in seconds. A line has
+// one speaker; the next one cuts it off. Same mute switch as the rest.
+export function spoken(path, parts) {
+  let file = null, now = null, here = false
+  const load = () => (file ??= fetch(window.bundleFiles?.[path] || './' + path)
+    .then((r) => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer() })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .then((buffer) => ((here = true), buffer))
+    .catch((e) => ((here = true), console.warn('No voices', e), (file = Promise.resolve(null)))))
+  const stop = () => {
+    if (now?.node) {
+      now.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02)
+      now.node.stop(ctx.currentTime + 0.1)
+    }
+    now = null
+  }
+  return {
+    ready: () => void (ctx && load()),
+    stop,
+    // False while the file is still on its way. A line that is asked for now would be lost.
+    get here() { return here },
+    get awake() { return !!ctx && ctx.state === 'running' },
+    get busy() { return !!now && ctx.currentTime < now.until },
+    // near: 0…1, side: -1…1, wait: seconds. Returns how long the line is.
+    say(name, { near = 1, side = 0, wait = 0 } = {}) {
+      const part = parts[name]
+      if (!part || !ctx) return 0
+      stop()
+      const line = (now = { until: ctx.currentTime + wait + part[1] })
+      const from = ctx.currentTime + wait
+      load().then((buffer) => {
+        if (!buffer || now !== line || ctx.currentTime > from + 0.7) return
+        const node = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner()
+        node.buffer = buffer
+        gain.gain.value = 1.9 * near
+        pan.pan.value = side
+        node.connect(gain).connect(pan).connect(master)
+        const at = Math.max(from, ctx.currentTime)
+        node.start(at, part[0], part[1])
+        line.until = at + part[1]
+        Object.assign(line, { node, gain })
+      })
+      return part[1]
+    },
+  }
+}
 // Loads it, so that the first press is not late.
 export const readyHorn = (body) => void (ctx && hornSound(body))
 export function carHorn(body, times = 1) {
@@ -698,6 +744,17 @@ const ring = {
   tree: [[142, 0.2, 0.42, 'triangle', 58], [390, 0.08, 0.2, 'square', 130], [270, 0.1, 0.2, 'square', 90]],
 }
 let knocked = []
+// A dhol: the thick skin, or the thin one at the rim.
+export function dhol(low = true, strength = 1) {
+  if (!ctx || !enabled) return
+  if (low) {
+    tone(118, 0.3, 0.62 * strength, 'sine', 0, 58)
+    tone(236, 0.07, 0.2 * strength, 'triangle', 0, 120)
+  } else {
+    tone(520, 0.075, 0.2 * strength, 'triangle', 0, 310)
+    tone(1240, 0.03, 0.07 * strength, 'square', 0, 900)
+  }
+}
 export function knockSound(kind, strength = 1) {
   if (!ctx || !enabled) return
   const now = ctx.currentTime
@@ -1308,4 +1365,10 @@ export function toyHorn(kind) {
   if (kind === 'siren') for (let i = 0; i < 4; i++) tone(i % 2 ? 660 : 880, 0.2, 0.09, 'square', i * 0.2)
   else if (kind === 'tune') [659, 784, 988, 784, 1047].forEach((hz, i) => tone(hz, 0.13, 0.08, 'square', i * 0.13))
   else for (const at of [0, 0.17]) tone(620, 0.11, 0.1, 'square', at, 560)
+}
+
+// A phone that buzzes twice in his pocket.
+export function ringing() {
+  if (!enabled || !ctx) return
+  for (const at of [0, 0.75]) for (let i = 0; i < 6; i++) tone(i % 2 ? 1180 : 940, 0.06, 0.09, 'sine', at + i * 0.075)
 }

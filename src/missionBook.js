@@ -104,7 +104,53 @@ const invited = [
 ]
 // A mission in a real company is only there when the company has said yes.
 export const encounters = invited.filter(([id]) => agreed[id] !== false)
-export const missions = [...challenges, ...encounters]
+// The other chapters of Narek's wedding day (weddingDay/chapters.js). The chase, the cake and
+// the party at Dvin are above.
+export const story = [
+  [
+    'suit',
+    'The suit',
+    'Henry Verneuil Street',
+    'Narek lost his wedding suit at nardi. Now it hangs on Auntie’s washing line, and she is pulling it in. Up over the garages, dodge her slippers, and be gone before the pan comes.',
+    'The black suit, without a single slipper.',
+  ],
+  [
+    'ring',
+    'Who has the ring?',
+    'Vernissage',
+    'Narek had it at midnight. He had nothing at breakfast. Ask three people who remember more than he does, name the one who has it, and get it back. Gently.',
+    'One question each, the right name at once, and no running.',
+  ],
+  [
+    'door',
+    'The door',
+    'Saryan Street',
+    'No groom gets through without paying. Talk her brothers down, whisper Narek the right answers, and dance until the ribbon falls.',
+    'All three hearts, and almost every step on the beat.',
+  ],
+  [
+    'convoy',
+    'The convoy',
+    'Saryan Street → Dvin',
+    'Lead the wedding cars across town. Honk so that everybody knows, but keep Uncle Vahan, Gagik and six salads behind you.',
+    'All cars together, a loud street, and at Dvin within four and a half minutes.',
+  ],
+  [
+    'shoe',
+    'The stolen shoe',
+    'In front of Dvin',
+    'Somebody pulled the shoe off the bride’s foot and wants money for it. Five guests know something and one of them lies. Then run.',
+    'The right name at once, and caught within a minute.',
+  ],
+  [
+    'khash',
+    'Khash at seven',
+    'Dvin → Lavash',
+    'The sun is up, the party is over, and four people need khash. They also need you to brake very, very gently.',
+    'Nobody gets sick, and the khash is still hot.',
+  ],
+]
+export const missions = [...challenges, ...encounters, ...story]
 // These two are given on Mount Aragats, a scene of its own. The ones at the lake and in the
 // workshop are in outingPlaces.js.
 export const mountainMissions = ['aragats', 'storm']

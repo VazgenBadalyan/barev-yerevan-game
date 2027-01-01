@@ -124,7 +124,7 @@ const button = (k, label) =>
   '</kbd>' +
   label +
   '</button>'
-export function cakeRun({ request, enter, exit, clear, recover, nav, won, join }) {
+export function cakeRun({ request, enter, exit, clear, recover, nav, won, failed, join }) {
   // There are no keys to name on a touch screen.
   const touch = matchMedia('(pointer: coarse)').matches
   const hud = document.getElementById('hud')
@@ -306,7 +306,10 @@ export function cakeRun({ request, enter, exit, clear, recover, nav, won, join }
     run.step(dt, p, v, body.yawRate, body.hang, body.load)
     if (s.layers < layers) baking.drop(s.layers, v, s.roll)
     baking.update(s)
-    if (!s.layers) return mode('lost')
+    if (!s.layers) {
+      failed?.()
+      return mode('lost')
+    }
     if (leg !== s.leg) {
       route()
       chime(false)

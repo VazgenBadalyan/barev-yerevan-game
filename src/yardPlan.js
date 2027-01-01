@@ -20,6 +20,7 @@ import { bodies } from './carBodies.js'
 import { lookOf, paintOf, pickCar, zoneAt } from './carMix.js'
 import { simpleOf } from './yardCars.js'
 import { inTheWay, lot as gameLot, toLot, toWorld } from './parkingGuyPlan.js'
+import { grounds, inGrounds } from './weddingDay/places.js'
 import { planLand } from './openLand.js'
 import { openSurface } from './openLandMap.js'
 import { onAsphalt } from './openLandGround.js'
@@ -86,6 +87,7 @@ export function designed(x, z) {
   if (Math.abs(x - gameLot.x) < 20 && Math.abs(z - gameLot.z) < 20 && inTheWay(toLot(x, z))) return true
   // The metro: its stairs, and the open line south of the centre.
   if (cutClear(x, z, 0)) return true
+  if (inGrounds(x, z)) return true
   return (keepRows.get(Math.floor(z / kept.cell)) ?? []).some(([a, b]) => x >= a && x < b)
 }
 
@@ -404,6 +406,7 @@ export function survey(net, i, j, wood, stuff, east, south, strips = []) {
     g.band(q.x - dx, q.z - dz, q.x + dx, q.z + dz, 1.15, keep, 0)
   }
   for (const [u, v, r] of calm) if (Math.abs(u - g.x - 84) < r + 90 && Math.abs(v - g.z - 84) < r + 90) g.disc(u, v, r, keep)
+  for (const q of grounds) if (Math.abs(q.x - g.x - 84) < q.reach + 90 && Math.abs(q.z - g.z - 84) < q.reach + 90) g.disc(q.x, q.z, q.reach, keep)
   if (Math.abs(gameLot.x - g.x - 84) < 120 && Math.abs(gameLot.z - g.z - 84) < 120) {
     const a = toWorld(0, -6),
       b = toWorld(0, 15)

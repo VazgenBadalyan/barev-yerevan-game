@@ -7,18 +7,25 @@ import { service } from '../src/servicePlan.js'
 import { readFileSync, existsSync } from 'node:fs'
 import { makeNetwork } from '../src/streets.js'
 import { invitations } from '../src/invitations.js'
+import { order } from '../src/weddingDay/chapters.js'
 test('Mission posters, local stars and replay safeguards cover the entire menu', () => {
   assert.deepEqual(missions.map(([id]) => id).sort(), [
     'aragats',
     'brutents',
     'cake',
+    'convoy',
+    'door',
+    'khash',
     'khinkali',
     'nardi',
     'narek',
     'parking',
     'paws',
+    'ring',
     'sevan',
+    'shoe',
     'storm',
+    'suit',
     'vardavar',
     'water',
     'wedding',
@@ -31,7 +38,8 @@ test('Mission posters, local stars and replay safeguards cover the entire menu',
   // Whatever the board shows, the game knows where it starts.
   const outingMissions = Object.values(outingPlaces).flatMap((q) => q.missions ?? [])
   assert.deepEqual(Object.keys(agreed), outingMissions, 'each of the two companies can be left out')
-  const known = new Set([...challenges.map((q) => q[0]), ...invitations.map((q) => q.id), ...mountainMissions, ...outingMissions])
+  const known = new Set([...challenges.map((q) => q[0]), ...invitations.map((q) => q.id), ...mountainMissions, ...outingMissions, ...order])
+  known.delete('album')
   assert.deepEqual(new Set(missions.map((q) => q[0])), known)
   for (const id of outingMissions) assert.ok(placeOf(id), id + ' has a place')
   let jar = '{"family":2,"retired":3,"cake":99,"rent":2}'

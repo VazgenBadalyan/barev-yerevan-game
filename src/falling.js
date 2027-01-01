@@ -49,6 +49,15 @@ export function falling(player, { free, floor }) {
       }
       return how
     },
+    // Something throws him off his feet: over the edge too, if there is one.
+    trip(velocity) {
+      if (fall) return
+      const { x, z } = group.position
+      fall = { velocity: new T.Vector3(velocity.x, velocity.y ?? 1, velocity.z), doll: null, lies: false }
+      last.x = x
+      last.z = z
+      peak = null
+    },
     stop() {
       if (fall) root.position.x = root.position.z = 0
       fall = null
@@ -66,7 +75,17 @@ export function falling(player, { free, floor }) {
         if (!fall.lies) {
           const from = { x: p.x, z: p.z }, back = new T.Vector3()
           fall.lies = fall.doll.fall(dt, under, (q) => (free(q.x, q.z) ? ((from.x = q.x), (from.z = q.z), null) : back.set(from.x - q.x, 0, from.z - q.z)))
-        } else if (fall.doll.rise(dt, under)) fall = null
+        } else {
+          const x = p.x, z = p.z, open = free(x, z), up = fall.doll.rise(dt, under)
+          // Getting up he shifts his feet, but never into the wall he lies next to.
+          if (open && !free(p.x, p.z)) {
+            if (free(x, p.z)) p.x = x
+            else if (free(p.x, z)) p.z = z
+            else (p.x = x), (p.z = z)
+            p.y = under(p)
+          }
+          if (up) fall = null
+        }
         last.x = p.x
         last.z = p.z
         player.fitSleeves()
