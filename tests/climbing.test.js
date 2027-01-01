@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { climbPlan, highest } from '../src/climbPlan.js'
 import { curve, moves } from '../src/climbing.js'
 import { fixes } from '../tools/wallMeasure.mjs'
-import { kneel, landing, recover } from '../src/falling.js'
+import { falling, kneel, landing, recover } from '../src/falling.js'
 
 // A wall across the way from z = 1, `thick` metres deep and `top` high, and the ground behind it.
 const wall = (top, thick, behind = 0) => {
@@ -83,4 +84,28 @@ test('A wall that is drawn lower than it is solid gets its real height, a trunk 
   assert.equal(tops(wall(1.8, 0.8, 0.95, 2.9)), undefined, 'a parasol over a table')
   assert.equal(tops(wall(0.4, 0.4, 3.9, 0.9)), undefined, 'a trunk')
   assert.equal(tops(wall(4, 0.5, 2, 0.06, 0.06)), undefined, 'nothing to see')
+})
+
+test('A fall counts from its highest point, and a journey in the air is no fall', () => {
+  const player = { bones: [{ parent: { position: { x: 0, y: 0, z: 0 } } }], group: {}, named: {} }
+  const faller = falling(player, { free: () => true, floor: () => 0 })
+  const down = (from) => {
+    let drop = 0
+    for (let y = from, v = 0; y > 0; v -= 12 / 60, y += v / 60) drop = faller.watch(y, y, v)
+    return faller.watch(0, 0, 0) || drop
+  }
+  assert.equal(landing(down(6)), 'crash')
+  assert.ok(down(59) > 58, 'not forgotten on a long way down')
+  // Up at the Cascade he jumps and opens the map, and comes out on the square.
+  faller.watch(59.6, 0, 0)
+  faller.watch(59.9, 0.3, 4)
+  assert.equal(faller.watch(0, 0, 0), 0)
+  faller.watch(59.9, 0.3, 4)
+  faller.stop()
+  assert.equal(faller.watch(0, 0, 0), 0)
+})
+test('Whoever sets off on a journey stands on his feet', () => {
+  const code = readFileSync(new URL('../src/game.js', import.meta.url), 'utf8')
+  const part = (from, to) => code.slice(code.indexOf(from), code.indexOf(to, code.indexOf(from)))
+  for (const [from, to] of [['function warp(', 'updateTarget()'], ['function ride(v)', 'driving = true'], ['    begin() {', 'nav.select'], ['const rideToAragats', 'aragats.begin(true)']]) assert.match(part(from, to), /onHisFeet\(\)/, from)
 })

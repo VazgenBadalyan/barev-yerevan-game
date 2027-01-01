@@ -337,10 +337,11 @@ function english() {
 
 function anniversary() {
   // Interlocked stone fountains and a rectangular carpet border.
+  const still = freezing(std(0x497e85))
   for (const u of [-64, -48, -40, -32, -24, -16, 0, 16, 24, 32, 40, 48]) {
     const r = u === -64 ? 5.14 : 3.85
     box(0xe4d6c4, u, 0.137, 0, r * 1.48, 0.29, r * 1.48, null, 0, PI / 4)
-    box(0x497e85, u, 0.312, 0, r * 1.36, 0.087, r * 1.36, null, 0, PI / 4)
+    box(still, u, 0.312, 0, r * 1.36, 0.087, r * 1.36, null, 0, PI / 4)
     for (let j = 0; j < 8; j++) {
       const a = arc(j, 8)
       box(

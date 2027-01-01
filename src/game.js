@@ -887,6 +887,7 @@ export function game(world, home) {
         carSpeed = steer = 0
         car.body.vertical = car.body.yawRate = 0
       } else {
+        onHisFeet()
         velocity.set(0, 0, 0)
         air = jumpV = 0
         player.group.rotation.y = PI - yaw
@@ -1073,6 +1074,7 @@ export function game(world, home) {
       visit.reset()
       home.hush()
       scooter.leave()
+      onHisFeet()
       player.group.rotation.z = 0
       replies.clear()
       conversation(null)
@@ -1157,6 +1159,7 @@ export function game(world, home) {
     nav.select(null, '')
     home.resetVisit()
     conversation(null)
+    onHisFeet()
     taxi.away()
     aragats.begin(true)
   }, true)
@@ -2055,6 +2058,7 @@ export function game(world, home) {
     conversation(null)
     input.reset()
     park()
+    onHisFeet()
     roof = null
     snap = 0
     onFoot.reset()
@@ -2186,6 +2190,7 @@ export function game(world, home) {
     input.reset()
     const moving = cars.claim(v, garage)
     const inherited = v.hit?.v
+    onHisFeet()
     roof = null
     landingTime = 0
     car = v
@@ -3234,6 +3239,11 @@ export function game(world, home) {
   }
   const climber = climbing(player, { clear: (x, z, y) => !overlaps(x, z, y) && !postAt(x, z, 0.24, y), floor: underfoot })
   const faller = falling(player, { free: (x, z) => !overlaps(x, z) && !postAt(x, z, 0.24, p.y), floor: underfoot })
+  // Nobody goes on a journey halfway up a wall, or brings a fall along.
+  function onHisFeet() {
+    if (climber.active) climber.stop()
+    faller.stop()
+  }
   const climbs = (reach) => !scooter.active && !shopping() && !upstairs(p) && !diningCoords(p) && !inside(p) && climber.start(p, player.group.rotation.y, reach)
   // The dogs and cats of the streets. They walk where the player could, never on the road.
   const animals = animalCity(
@@ -5342,14 +5352,12 @@ export function game(world, home) {
       velocity.set(0, 0, 0)
       footSpeed = air = jumpV = 0
       soundscape(dt, 0, false, 0, false)
-    }
-    else if (climber.active) climb(dt)
+    } else if (climber.active) climb(dt)
     else if (faller.down) {
       velocity.set(0, 0, 0)
       footSpeed = footSlope = air = jumpV = wave = 0
       soundscape(dt, 0, false, 0, false)
-    }
-    else {
+    } else {
       if (faller.kneeling) u = v = 0
       move(dt, u, v, (shift || stick.run) && !walk && !tending)
       // In the air and against a wall: his hands find the edge.
