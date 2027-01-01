@@ -744,7 +744,7 @@ intro: { title: 'The suit' },
     root.toggle('spotted', warned > 0)
     root.toggle('dark', run.phase !== 'steal' && run.phase !== 'gone')
     if (run.phase === 'caught') {
-      return ctx.fail('Մորքուր　/　Auntie', 'Knocked out by the pan', 'When she calls Vartan, the pan comes next. Get out of the big red ring.')
+      return ctx.fail('Մորքուր　/　Auntie', 'Knocked out by the pan', '“Give me my pan back!”　When she calls Vartan, the pan comes next. Get out of the big red ring.')
     }
     if (run.phase === 'gone') return ctx.fail('Վարդան　/　Vartan', 'He is trying it on', 'She has pulled the suit in, and it fits him. Every time she pulls, it gets closer to her. That is also when you can run.')
     show()
