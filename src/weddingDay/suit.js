@@ -876,9 +876,10 @@ intro: { title: 'The suit' },
     ui.facts(k ? 'You have a suit. Run to the car.' : 'The black one is at the far end.')
     // What he thinks of each one, once, when nobody else is talking.
     const by = up && !k && !run.down && Object.keys(suits).find((q) => { const o = run.at(q); return !thought.has(q) && hypot(me.u - o.u, me.v - o.v) < 2.3 })
-    if (by && run.said > 1.5 && !voices.busy) {
+    if (by && (by === 'black' || (run.said > 1.5 && !voices.busy))) {
       thought.add(by)
-      run.said = 0
+      // She lets him finish.
+      run.said = -0.6
       aram(thoughts[by], 2.6)
     }
     if (k) {

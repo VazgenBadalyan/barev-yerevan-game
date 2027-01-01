@@ -13,9 +13,16 @@ export const parts = {
   'narek-hello': [81.103, 2.697], 'narek-mine': [84.151, 3.145], 'narek-nardi': [87.646, 4.056], 'narek-pocket': [92.051, 3.166],
   'narek-ring': [95.568, 3.628], 'narek-tell': [99.546, 1.197], 'narek-vartan': [101.093, 4.645], 'narek-velvet': [106.088, 4.495],
   'narek-who': [110.933, 6.269], 'narek-wife': [117.552, 5.154],
+  'aram-got': [128.772, 1.551], 'aram-blue': [130.673, 3.734], 'aram-velvet': [134.757, 4.502], 'aram-there': [139.609, 0.995],
+  'narek-three': [140.953, 4.004],
 }
 // Which recording belongs to what Narek and Aram say.
 export const recorded = {
+  'There are three suits on that line. Mine is the black one. Don’t bring me another.': 'narek-three',
+  'The black one. Got it': 'aram-got',
+  'This one is a suit too. My grandfather had one like it. Should I take it?': 'aram-blue',
+  'Velvet. That’s not a suit, that’s a curtain. But it’s close…': 'aram-velvet',
+  'There it is, the black one!': 'aram-there',
   'Aram! Where are you? Are you awake?': 'narek-call',
   'Yeah, what happened?': 'aram-what',
   'Something’s up. Come to Mashtots, I’m at the barber’s, we’ll talk… Come quick. And not a word to Ani.': 'narek-come',
