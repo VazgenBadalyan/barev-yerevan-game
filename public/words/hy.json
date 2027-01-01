@@ -4378,7 +4378,6 @@
     "You’re asking ME?": "Ի՞ՆՁ ես հարցնում։",
     "It was in my pocket last night. I showed it to everybody.": "Երեկ գրպանումս էր։ Բոլորին ցույց էի տալիս։",
     "Who is everybody?": "Բոլորն ո՞վ են։",
-    "Drive. I’ll shout on the way": "Քշի։ Ճանապարհին կգոռամ վրեդ",
     "Narek is calling": "Նարեկն ա զանգում",
     "To the barber’s": "Վարսավիրի մոտ",
     "The barber’s": "Վարսավիրանոց",
@@ -4397,7 +4396,7 @@
     "One suit found, one ring lost.": "Մի կոստյում գտանք, մի մատանի կորցրինք։",
     "Go in": "Մտնել",
     "Narek lost his wedding suit at nardi. Now it hangs on Auntie’s washing line, and she is pulling it in. Up over the garages, dodge her slippers, and be gone before the pan comes.": "Նարեկը հարսանիքի կոստյումը նարդիով կրվել ա։ Հիմա մորքուրի պարանին ա, ու ինքը լվացքը հավաքում ա։ Բարձրացի ավտոտնակների վրա, տապշկաներից փախի ու գնա, քանի թավան չի եկել։",
-    "Get up on the garages by the crates. She sees you at once, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.": "Արկղերից բարձրացի ավտոտնակների վրա։ Քեզ միանգամից տեսնում ա, տեղդ մի՛ կանգնի։ Կարմիր օղակ՝ տապշկա, մի կողմ թռի։ Մեծ կարմիր օղակ՝ թավա։ Երբ պարանն ա քաշում, երկու ձեռքն էլ զբաղված ա. վազի՛։ Սև կոստյումը վերցրու, քանի իր մոտ չի հասել, ու վազի մեքենան։",
+    "Get up on the garages by the crates. She sees you as soon as you climb, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.": "Արկղերից բարձրացի ավտոտնակների վրա։ Հենց բարձրանաս, կտեսնի քեզ, տեղդ մի՛ կանգնի։ Կարմիր օղակ՝ տապշկա, մի կողմ թռի։ Մեծ կարմիր օղակ՝ թավա։ Երբ պարանն ա քաշում, երկու ձեռքն էլ զբաղված ա. վազի՛։ Սև կոստյումը վերցրու, քանի իր մոտ չի հասել, ու վազի մեքենան։",
     "She has pulled the suit in, and it fits him. Every time she pulls, it gets closer to her. That is also when you can run.": "Կոստյումը քաշեց իր մոտ, ու Վարդանի վրա լավ ա նստում։ Ամեն քաշելուց կոստյումն իրեն ա մոտենում։ Բայց հենց էդ ժամանակ էլ կարաս վազես։",
     "Both her hands are on the rope. Now!": "Երկու ձեռքով պարանն ա քաշում։ Հիմա՛",
     "Her hands are full. Run!": "Ձեռքերը զբաղված են։ Վազի՛",
@@ -4417,8 +4416,10 @@
     "The one who made the khorovats, the nardi player, the taxi driver… Come, we’re going to Vernissage.": "Խորոված սարքողին, նարդի խաղացողին, տաքսիստին… Արի, գնում ենք Վերնիսաժ։",
     "Aren’t you Karine’s boy? I know your mother!": "Դու Կարինեի տղեն չե՞ս։ Ես մորդ ճանաչում եմ։",
     "Vartan, bring my slippers, and hurry up!": "Վարդան, հլը տապշկես բեր, շուտ արա։",
-    "Come down, boy, you’ll fall and hurt yourself!": "Այ տղա, մի իջիր, կընկնես, մի տեղդ կցավա։",
-    "“Give me my pan back!”　When she calls Vartan, the pan comes next. Get out of the big red ring.": "«Թավաս հետ տո՛ւր»։　Երբ Վարդանին ա կանչում, հաջորդը թավան ա։ Դուրս արի մեծ կարմիր օղակից։"
+    "Come down, boy, you’ll fall and hurt yourself!": "Այ տղա, իջի՛ր։ Կընկնես, մի տեղդ կցավա։",
+    "“Give me my pan back!”　When she calls Vartan, the pan comes next. Get out of the big red ring.": "«Թավաս հետ տո՛ւր»։　Երբ Վարդանին ա կանչում, հաջորդը թավան ա։ Դուրս արի մեծ կարմիր օղակից։",
+    "Drive, let’s go": "Քշի՛, գնացինք",
+    "She is pulling the suits over the roofs. Wait for the black one.": "Կոստյումները քաշում ա տանիքների վրա։ Սպասի սևին։"
    }
   }
  ]

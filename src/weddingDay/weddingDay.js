@@ -12,8 +12,13 @@ import { door } from './door.js'
 import { convoy } from './convoy.js'
 import { shoe } from './shoe.js'
 import { khash } from './khash.js'
+import { barber, gate } from './places.js'
+import { stops } from '../cakePlan.js'
+import { market } from '../vernissagePlan.js'
 
 const makers = { suit, ring, door, convoy, shoe, khash }
+// Where each one begins: its streets have to be there before anything is built on them.
+const places = { suit: barber, ring: market.world(0, 13), door: gate, convoy: gate, shoe: stops[1], khash: stops[1] }
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
 
 // game: { player, records, money(amount), on: { missions of their own by id }, enter(), exit(),
@@ -78,6 +83,7 @@ export function weddingDay(game) {
       game.daylight({ narek: 10, cake: 17, wedding: 18 }[which] * 60)
       return game.on[which]?.()
     }
+    if (game.request(places[which], chapters[order.indexOf(which)].title, () => start(which, again))) return
     id = which
     now = made[id] ??= makers[id](ctx)
     tally('mission started', { mission: id })

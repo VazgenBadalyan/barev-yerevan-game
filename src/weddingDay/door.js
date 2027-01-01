@@ -9,7 +9,7 @@ import { suits } from './suitPlan.js'
 import { beat, dance, first, haggle, hearts, pickQuestions, stars, tactics, whisper } from './doorPlan.js'
 
 const { world } = placeOf(spot)
-const floor = ground(spot.x, spot.z)
+let floor = 0
 const spots = { narek: [0, -0.7], aram: [1.55, -2.1], gagik: [-0.95, 1.1], hrach: [0.95, 1.1] }
 const signs = ['←', '→', '✦']
 const box = (w, h, d) => new T.BoxGeometry(w, h, d)
@@ -67,6 +67,7 @@ function veil(body) {
 }
 
 export function door(ctx) {
+  floor = ground(spot.x, spot.z)
   const { ui, game } = ctx, p = game.player.pos
   let made = null, part = '', left = hearts, t = 0, price = first, deal = null, list = [], asking = 0, choice = 0, ear = null, reel = null, share = 0, opened = 0, prompt = '', held = false, hops = [0, 0, 0, 0], sway = 0, wait = 0, beats = -1, rows = [], fine = '', flash = 0, shot = false
   function make() {

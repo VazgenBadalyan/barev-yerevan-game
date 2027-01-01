@@ -3135,6 +3135,7 @@ export function game(world, home) {
     },
   })
   day = weddingDay({
+    request: travel.request,
     player, records, money, contacts, fleet: cars.fleet, garage, streets, nav, people, camera,
     get animals() { return animals },
     vehicle,

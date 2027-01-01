@@ -37,7 +37,7 @@ const talks = {
     ['', 'Now you look like a groom'],
     ['Wait… wait. Aram. Where’s the ring?', 'You’re asking ME?'],
     ['It was in my pocket last night. I showed it to everybody.', 'Who is everybody?'],
-    ['The one who made the khorovats, the nardi player, the taxi driver… Come, we’re going to Vernissage.', 'Drive. I’ll shout on the way'],
+    ['The one who made the khorovats, the nardi player, the taxi driver… Come, we’re going to Vernissage.', 'Drive, let’s go'],
   ],
 }
 
@@ -415,7 +415,7 @@ export function suit(ctx) {
 intro: { title: 'The suit' },
     get pause() {
       return stage === 'yard' || stage === 'walk'
-        ? 'Get up on the garages by the crates. She sees you at once, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.'
+        ? 'Get up on the garages by the crates. She sees you as soon as you climb, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.'
         : stage === 'return' || stage === 'home' ? 'Drive back to the barber’s on Mashtots, park, and give Narek the suit.' : 'Get in the car and follow the gold route to Vartan’s yard. Park where you like: you will need the car in a hurry.'
     },
     get holds() { return stage === 'talk' || stage === 'after' },
@@ -554,15 +554,19 @@ intro: { title: 'The suit' },
       text = suits[run.carrying].says
       if (run.carrying !== 'black') reply = 'It’s a suit. Say thank you.'
     }
-    man.talks(voices.say(recorded[text], { wait }) || 1.2 + text.length * 0.045)
+    const line = voices.say(recorded[text], { wait })
+    man.talks(line || 1.2 + text.length * 0.045)
+    // It goes on by itself, and with a key at once.
+    next = { left: wait + (line || 1.4 + text.length * 0.055) + 0.45, go: () => ui.answer('Digit1') }
     ui.ask({ who: stage === 'call' ? 'Narek　·　☎' : 'Narek', text }, [{ label: reply }], () => {
+      next = null
       const long = voices.say(recorded[reply])
       if (!list[i + 1]) return { call: come, talk: street, after: finish }[stage]()
-      if (!long) return say(i + 1)
       // Aram says it first, then Narek goes on.
-      ui.talk('Aram', reply, long)
+      const read = long || 1 + reply.length * 0.05
+      ui.talk('Aram', reply, read)
       man.talks(0)
-      next = { left: long + 0.15, go: () => (ui.talk(''), say(i + 1)) }
+      next = { left: read + 0.15, go: () => (ui.talk(''), say(i + 1)) }
     })
   }
   function come() {
@@ -731,7 +735,7 @@ intro: { title: 'The suit' },
     if (what === 'pull') {
       actionSound('splash', 0.25)
       // Said once, when it matters.
-      if (!hinted) (aram('Both her hands are on the rope. Now!', 2.6), (hinted = true))
+      if (!hinted) (aram('Both her hands are on the rope. Now!', 3.4), (hinted = true))
     }
     if (what === 'taken') chime()
     if (what === 'seen') whistle()
@@ -754,7 +758,7 @@ intro: { title: 'The suit' },
     const w = on(run.her.along)
     h.pos.x = w.x
     h.pos.z = w.z
-    h.look(run.pull > 0 ? lookout() : p)
+    h.look(run.pull > 0 || !run.spotted ? lookout() : p)
     draw(dt)
     h.tick(dt)
     const root = ui.root.classList
@@ -813,7 +817,7 @@ intro: { title: 'The suit' },
   }
   // Over her balcony: does she throw, or are her hands full?
   function signals() {
-    if (run.phase !== 'steal') return
+    if (run.phase !== 'steal' || (!run.spotted && !run.pull)) return
     const busy = run.pull > 0, o = made.signs[+busy], w = world(rail().u, rail().v)
     o.visible = true
     o.position.set(w.x, floor + balcony.floor + 3.6, w.z)
@@ -859,11 +863,11 @@ intro: { title: 'The suit' },
     const near = run.near(me), k = run.carrying, away = atCar()
     prompt = near ? (k ? 'Swap for ' : 'Take ') + suits[near].name.toLowerCase() : away ? 'Drive off' : ''
     const up = me.y > 1.6, busy = run.pull > 0
-    ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', run.phase === 'out' ? 'Bonk.' : warned ? 'THE PAN! Move!' : k ? 'To the car!' : busy ? 'Her hands are full. Run!' : up ? 'She throws! Keep moving' : 'Up the crates!')
-    ui.root.classList.toggle('safe', busy && !warned)
+    ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', run.phase === 'out' ? 'Bonk.' : warned ? 'THE PAN! Move!' : k ? 'To the car!' : !up ? 'Up the crates!' : busy ? 'Her hands are full. Run!' : 'She throws! Keep moving')
+    ui.root.classList.toggle('safe', busy && up && !warned)
     ui.root.classList.toggle('spot', !busy && (run.seen || !!warned))
     ui.bars([{ name: 'Suit to her', value: run.hanging('black') ? 1 - (suits.black.s - run.moved - taken) / (suits.black.s - taken) : 0, bad: true, out: !run.hanging('black') }])
-    ui.facts(k ? 'You have a suit. Run to the car.' : 'Get the black one off the line.')
+    ui.facts(k ? 'You have a suit. Run to the car.' : run.at('black').u > 6.4 ? 'She is pulling the suits over the roofs. Wait for the black one.' : 'Get the black one off the line.')
     if (k) {
       const g = way(me, local(car.pos.x, car.pos.z)), w = world(g.u, g.v)
       at.set(w.x, floor, w.z)

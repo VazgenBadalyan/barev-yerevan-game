@@ -5672,7 +5672,6 @@
     "You’re asking ME?": "Ты МЕНЯ спрашиваешь?",
     "It was in my pocket last night. I showed it to everybody.": "Вчера было в кармане. Я его всем показывал.",
     "Who is everybody?": "Кому это — всем?",
-    "Drive. I’ll shout on the way": "Поехали. По дороге наору",
     "Narek is calling": "Звонит Нарек",
     "To the barber’s": "К барберу",
     "The barber’s": "Барбершоп",
@@ -5691,7 +5690,7 @@
     "One suit found, one ring lost.": "Один костюм нашли, одно кольцо потеряли.",
     "Go in": "Войти",
     "Narek lost his wedding suit at nardi. Now it hangs on Auntie’s washing line, and she is pulling it in. Up over the garages, dodge her slippers, and be gone before the pan comes.": "Нарек проиграл свадебный костюм в нарды. Теперь он висит на верёвке у тётушки, и она собирает бельё. Давай по гаражам, уворачивайся от тапок и исчезни, пока не прилетела сковорода.",
-    "Get up on the garages by the crates. She sees you at once, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.": "Заберись на гаражи по ящикам. Она видит тебя сразу, так что не стой на месте. Красный круг — тапок, отскочи. Большой красный круг — сковорода. Когда она тянет верёвку, у неё заняты обе руки: беги. Сними чёрный костюм, пока он не у неё, и беги к машине.",
+    "Get up on the garages by the crates. She sees you as soon as you climb, so keep moving. Red ring: a slipper, jump aside. Big red ring: the pan. When she pulls the line she has both hands full: run. Take the black suit before she has it, then run to the car.": "Заберись на гаражи по ящикам. Она увидит тебя, как только залезешь, так что не стой на месте. Красный круг — тапок, отскочи. Большой красный круг — сковорода. Когда она тянет верёвку, у неё заняты обе руки: беги. Сними чёрный костюм, пока он не у неё, и беги к машине.",
     "She has pulled the suit in, and it fits him. Every time she pulls, it gets closer to her. That is also when you can run.": "Она притянула костюм к себе, и он Вардану как раз. С каждым рывком он всё ближе к ней. Но именно тогда и можно бежать.",
     "Both her hands are on the rope. Now!": "Обе руки на верёвке. Сейчас!",
     "Her hands are full. Run!": "У неё заняты руки. Беги!",
@@ -5712,7 +5711,9 @@
     "Aren’t you Karine’s boy? I know your mother!": "Ты не Карине сын? Я твою мать знаю!",
     "Vartan, bring my slippers, and hurry up!": "Вардан, ну-ка неси мой тапок, живо!",
     "Come down, boy, you’ll fall and hurt yourself!": "Мальчик, слезь уже, упадёшь, ушибёшься.",
-    "“Give me my pan back!”　When she calls Vartan, the pan comes next. Get out of the big red ring.": "«Сковороду верни!»　Если зовёт Вардана — следующей летит сковорода. Выходи из большого красного круга."
+    "“Give me my pan back!”　When she calls Vartan, the pan comes next. Get out of the big red ring.": "«Сковороду верни!»　Если зовёт Вардана — следующей летит сковорода. Выходи из большого красного круга.",
+    "Drive, let’s go": "Поехали, давай",
+    "She is pulling the suits over the roofs. Wait for the black one.": "Она тянет костюмы над крышами. Жди чёрный."
    }
   }
  ]

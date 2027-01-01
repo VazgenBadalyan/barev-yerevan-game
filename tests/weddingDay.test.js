@@ -65,12 +65,20 @@ test('The crates are the only way up, and the roofs are open', () => {
   }
   assert.ok(!suit.solidAt(suit.start.u, suit.start.v, 0.3, 0) && suit.solidAt(-4.9, 4.6, 0.3, 0) && !suit.solidAt(-4.9, 4.6, 0.3, suit.roof))
 })
-test('She sees him at once, pulls the line in with both hands, and throws in between', () => {
-  // In the yard nothing is thrown, and after about a minute the suit is hers.
+test('She sees him when he climbs, pulls the line in with both hands, and throws in between', () => {
+  // At first no suit hangs within reach of a roof.
+  const from = suit.theft(dice(1)), roofs = suit.blocks.slice(1)
+  for (const k of Object.keys(suit.suits)) {
+    const q = from.at(k)
+    for (const b of roofs) assert.ok(Math.hypot(Math.max(0, Math.abs(q.u - b.u) - b.w / 2), Math.max(0, Math.abs(q.v - b.v) - b.d / 2)) > 1.5, k)
+  }
+  // From the yard nobody is seen and nothing is thrown. After about a minute the suit is hers.
   for (const seed of [3, 4]) {
     const s = suit.theft(dice(seed)), me = { u: 6, v: -7, y: 0, vu: 0, vv: 0 }
-    while (s.phase === 'steal' && s.time < 200) s.step(0.03, me)
-    assert.ok(s.phase === 'gone' && s.spotted && !s.hits && !s.thrown.length && s.time > 40 && s.time < 90, `${s.phase} ${s.time}`)
+    while (s.phase === 'steal' && s.time < 200) assert.notEqual(s.step(0.03, me)?.kind, 'seen')
+    assert.ok(s.phase === 'gone' && !s.spotted && !s.hits && !s.thrown.length && s.time > 50 && s.time < 90, `${s.phase} ${s.time}`)
+    const c = suit.theft(dice(seed))
+    assert.equal(c.step(0.03, { ...me, y: 1.5 }).kind, 'seen')
   }
   // Who stands still on the roof: slippers first, then she calls for the pan, and only the pan ends it.
   const s = suit.theft(dice(5)), what = []

@@ -3,11 +3,11 @@
 export const file = 'voice/suit-voices.mp3'
 // name: [start, length], in seconds. A line that is rewritten has to be recorded again.
 export const parts = {
-  'aram-ani': [0.2, 1.353], 'aram-bet': [1.903, 1.915], 'aram-black': [4.168, 4.353], 'aram-drive': [8.871, 2.279],
+  'aram-ani': [0.2, 1.353], 'aram-bet': [1.903, 1.915], 'aram-black': [4.168, 4.353], 'aram-drive': [123.056, 1.613],
   'aram-everybody': [11.5, 1.152], 'aram-fine': [13.002, 2.991], 'aram-groom': [16.343, 1.413], 'aram-keys': [18.106, 1.628],
   'aram-me': [20.084, 1.175], 'aram-now': [21.609, 2.834], 'aram-slipper': [24.793, 1.57], 'aram-steal': [26.713, 1.608],
   'aram-suit': [28.671, 1.693], 'aram-switch': [30.715, 1.267], 'aram-thanks': [32.331, 2.378], 'aram-way': [35.06, 0.779],
-  'aram-what': [36.189, 1.458], 'aram-why': [37.997, 1.249], 'auntie-down': [39.596, 1.407], 'auntie-fall': [41.353, 3.98],
+  'aram-what': [36.189, 1.458], 'aram-why': [37.997, 1.249], 'auntie-down': [39.596, 1.407], 'auntie-fall': [125.019, 3.403],
   'auntie-mother': [45.683, 3.554], 'auntie-slippers': [49.587, 2.956], 'auntie-vartan': [52.893, 3.208], 'auntie-washing': [56.45, 3.145],
   'narek-black': [59.945, 2.234], 'narek-blue': [62.529, 7.917], 'narek-call': [70.796, 2.75], 'narek-come': [73.896, 6.857],
   'narek-hello': [81.103, 2.697], 'narek-mine': [84.151, 3.145], 'narek-nardi': [87.646, 4.056], 'narek-pocket': [92.051, 3.166],
@@ -38,7 +38,7 @@ export const recorded = {
   'It was in my pocket last night. I showed it to everybody.': 'narek-pocket',
   'Who is everybody?': 'aram-everybody',
   'The one who made the khorovats, the nardi player, the taxi driver… Come, we’re going to Vernissage.': 'narek-who',
-  'Drive. I’ll shout on the way': 'aram-drive',
+  'Drive, let’s go': 'aram-drive',
   'It’s a suit. Say thank you.': 'aram-thanks',
   'Both her hands are on the rope. Now!': 'aram-now',
   'Auntie, jan, don’t hit me!': 'aram-slipper',

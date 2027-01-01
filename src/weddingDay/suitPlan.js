@@ -18,16 +18,17 @@ export const balcony = { u: -12.6, v: 7.9, nu: R, nv: -R, floor: 4.2, deep: 1.75
 const out = (d, along = 0) => ({ u: balcony.u + balcony.nu * d + R * along, v: balcony.v + balcony.nv * d + R * along })
 export const rail = (along = 0) => out(1.35, along)
 // The line, from her end to the pole. s: metres from her.
-const near = out(1.95), far = { u: 7.4, v: 0.95 }
+const near = out(1.95), far = { u: 13.5, v: -0.87 }
 export const line = { from: near, to: far, long: hypot(far.u - near.u, far.v - near.v), y: 5.62 }
 export const onLine = (s) => ({ u: near.u + ((far.u - near.u) * s) / line.long, v: near.v + ((far.v - near.v) * s) / line.long })
-// The three that count, and where they hang at first. She has taken in what gets to `taken`.
+// The three that count. At first they hang over the yard, out of reach: her pulling brings them
+// over the roofs, and then to her. She has taken in what gets to `taken`.
 export const suits = {
-  blue: { s: 17, color: 0x5fa8d6, name: 'The powder blue one', says: 'That’s my uncle’s suit, from 1978. He got famous in it. Not the good kind of famous.' },
-  velvet: { s: 13.6, color: 0x7b1e4b, name: 'The velvet one', says: 'Velvet. With gold buttons. Like I’m a sofa.' },
-  black: { s: 9.9, color: 0x1b1c22, name: 'The black one', says: 'That’s the one, Aram! Give it here!' },
+  blue: { s: 25, color: 0x5fa8d6, name: 'The powder blue one', says: 'That’s my uncle’s suit, from 1978. He got famous in it. Not the good kind of famous.' },
+  velvet: { s: 23.2, color: 0x7b1e4b, name: 'The velvet one', says: 'Velvet. With gold buttons. Like I’m a sofa.' },
+  black: { s: 21.2, color: 0x1b1c22, name: 'The black one', says: 'That’s the one, Aram! Give it here!' },
 }
-export const taken = 1.1, tug = 1.45
+export const taken = 1.1, tug = 1.9
 // Where a second try begins.
 export const start = { u: 8.2, v: -9.8 }
 
@@ -67,16 +68,16 @@ export function scolding(said, { y = 0 } = {}) {
   return [[4, y > 2], [2, y > 1]].find(([i, now]) => now && left.includes(i))?.[0] ?? left[0]
 }
 
-// She sees him at once and never looks away. Slippers for whoever climbs, and after every fifth
+// She pulls in her washing until somebody climbs. From then on she never looks away. Slippers, and after every fifth
 // the pan. But pulling in the line takes both her hands: while she pulls, nothing flies. That is
 // the time to run. A slipper throws him off his feet. The pan ends it.
 export const slippers = 5, pulling = 2.3
 export function theft(random = Math.random) {
   const s = {
-    time: 0, phase: 'steal', left: 0, next: 7, pull: 0, seen: false, spotted: false, moved: 0, hits: 0, stars: 0,
+    time: 0, phase: 'steal', left: 0, next: 0.9, pull: 0, seen: false, spotted: false, moved: 0, hits: 0, stars: 0,
     carrying: '', gone: [], thrown: [], told: [], line: '', said: 9, down: 0, her: { along: 0, ...rail() }, wind: 0,
   }
-  let count = 0, wait = 0.5, called = false
+  let count = 0, wait = 0.7, called = false
   const say = (i) => { s.told.push(i); s.line = scolds[i]; s.said = 0 }
   s.at = (k) => onLine(suits[k].s - s.moved)
   s.hanging = (k) => k !== s.carrying && !s.gone.includes(k)
@@ -88,10 +89,13 @@ export function theft(random = Math.random) {
     if (s.phase === 'out' && (s.left -= dt) <= 0) s.phase = 'caught'
     if (s.phase !== 'steal') return null
     let event = null
-    if (!s.spotted && s.time > 0.7) {
+    if (!s.spotted && (me.y > 1.2 || s.carrying)) {
       s.spotted = true
       say(scolding(s.told))
       event = { kind: 'seen' }
+      // She drops the line.
+      s.pull = 0
+      s.next = 5.5
     }
     // With a suit in his hand she lets go of the line and only throws.
     if (s.pull > 0) {
@@ -102,7 +106,7 @@ export function theft(random = Math.random) {
       if (s.gone.includes('black') && !s.carrying) return (s.phase = 'gone'), event
     } else if (!s.carrying && (s.next -= dt) <= 0 && !called) {
       s.pull = pulling
-      s.next = 5.6 + random() * 1.4
+      s.next = s.spotted ? 5.6 + random() * 1.4 : 3.2 + random()
       wait = pulling + 0.45
       event ??= { kind: 'pull' }
     }
@@ -112,8 +116,8 @@ export function theft(random = Math.random) {
     const far = hypot(me.u - s.her.u, me.v - s.her.v)
     // Standing in the yard is no crime. The washing is.
     const guilty = me.y > 1.2 || !!s.carrying
-    s.seen = s.time > 1 && guilty && far < 44 && sees(s.her, me)
-    if (guilty || wait > 0.5) wait -= dt
+    s.seen = s.spotted && guilty && far < 44 && sees(s.her, me)
+    if (guilty || wait > 0.7) wait -= dt
     s.wind = max(0, s.wind - dt)
     if (wait <= 0 && s.seen && s.down <= 0 && !s.pull) {
       const pan = count % (slippers + 1) === slippers
