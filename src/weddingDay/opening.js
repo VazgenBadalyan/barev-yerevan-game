@@ -1,6 +1,7 @@
 // The morning of the wedding day: Aram stands at the Cascade, Ani calls, and a tow truck
 // drives by with something pink on it. From the wheel on it is "Where is Narek?" (narekChase.js).
 import { ringing } from '../sound.js'
+import { stand } from './places.js'
 
 const { atan2, hypot, sin, cos, max } = Math
 // What she says, what he answers. look: what he sees meanwhile.
@@ -13,7 +14,7 @@ const read = (text) => 1.3 + text.length * 0.055
 
 export function opening(ctx) {
   const { ui, game } = ctx, p = game.player.pos
-  let stage = '', scene = null, next = null, rings = null, look = '', turn = null, prompt = '', kept = false
+  let stage = '', scene = null, next = null, rings = null, look = '', turn = null, prompt = '', kept = false, t = 0
   const far = () => hypot(scene.car.pos.x - p.x, scene.car.pos.z - p.z)
   function wait(left, go) { next = { left, go } }
   function say(i) {
@@ -31,6 +32,7 @@ export function opening(ctx) {
   }
   function run() {
     stage = 'run'
+    t = 0
     look = ''
     turn = null
     ctx.turned()
@@ -44,21 +46,24 @@ export function opening(ctx) {
     get holds() { return !!look },
     get prompt() { return prompt },
     get state() { return { stage, car: scene?.car.pos, truck: scene?.truck } },
-    start() {
+    // again: he was too slow. The call is over, and the truck pulls out.
+    start(again) {
       scene = game.tow.stage()
       if (!scene) return false
       const { car, yaw } = scene, c = cos(yaw), s = sin(yaw)
-      // In the garden across the street, where nobody and nothing stands.
-      const spots = [17, 15, 19, 21, 13].flatMap((out) => [6, 2, 10, -3, 14].map((on) => ({ x: car.pos.x - c * out + s * on, z: car.pos.z - s * out - c * on })))
-      const q = spots.find((o) => !game.blocked(o.x, o.z)) ?? spots[0], t = scene.truck
-      stage = 'call'
+      // At the corner of the garden: from here the way to the car is open.
+      const spots = [stand, ...[17, 15, 19, 21, 13].flatMap((out) => [-9, -6, -12, -3, 2].map((on) => ({ x: car.pos.x - c * out + s * on, z: car.pos.z - s * out - c * on })))]
+      const q = spots.find((o) => !game.blocked(o.x, o.z)) ?? spots[0], to = scene.truck
+      stage = again ? 'run' : 'call'
+      t = 0
       look = prompt = ''
       next = turn = null
       kept = false
-      game.place({ ...q, yaw: atan2(t.x - q.x, q.z - t.z) })
+      game.place({ ...q, yaw: atan2(to.x - q.x, q.z - to.z) })
       return true
     },
     begin() {
+      if (stage === 'run') return
       ringing()
       rings = 0
     },
@@ -76,7 +81,7 @@ export function opening(ctx) {
     },
     play(dt) {
       if (rings !== null && (rings += dt) > 1.7) (rings = null), say(0)
-      if (turn && (turn.left -= dt) <= 0) (look = turn.to), (turn = null), ctx.film.cut()
+      if (turn && (turn.left -= dt) <= 0) (look = turn.to), (turn = null), ctx.film.cut(), scene.roll(0.7)
       if (next && (next.left -= dt) <= 0) {
         const { go } = next
         next = null
@@ -84,9 +89,14 @@ export function opening(ctx) {
       }
       const small = 'ՈՒ՞Ր Է ՆԱՐԵԿԸ　/　Where is Narek?'
       if (stage === 'call') return ui.head(small, rings === null ? 'Ani is calling' : 'The phone is ringing')
-      const d = far()
+      // Slowly out into the street, and then not so slowly.
+      t += dt
+      scene.roll(1.6 + t * 0.22)
+      const d = far(), gone = hypot(scene.truck.x - scene.car.pos.x, scene.truck.z - scene.car.pos.z)
+      if (gone > scene.leash) return ctx.fail('Անի　/　Ani', 'They got away', '“You lost a truck with a pink car on it. With my groom on the car!”')
       prompt = d < 3.6 ? 'Get in' : ''
       ui.head(small, 'Run to the car!')
+      ui.bars([{ name: 'Distance', value: gone / scene.leash, bad: true }])
       ui.facts('They are towing Narek. After them!')
       ui.where(scene.car.pos, 2.4, Math.round(d) + ' m')
     },

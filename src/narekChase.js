@@ -345,7 +345,7 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     card.querySelector('p').textContent = words
     if (phase === 'saved') card.append(followLine('mission'))
   }
-  // The truck with its load, thirty metres before whoever stands at `pos` and looks along `a`.
+  // The truck with its load, some metres before whoever stands at `pos` and looks along `a`.
   function prepare() {
     for (const o of made.things) o.live = o.view.visible = false
     run = chase()
@@ -358,32 +358,39 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     at(4, 0, spot)
     return { x: spot.x, z: spot.z, yaw: Math.atan2(spot.dx, -spot.dz) }
   }
-  function before(pos, a) {
+  function before(pos, a, gap = 30) {
     let best = Infinity
     for (let s = -150; s < 200; s += 2) {
       line.at(s + 1, spot)
       const x = spot.x - pos.x, z = spot.z - pos.z, ahead = x * Math.sin(a) + z * Math.cos(a)
-      const off = Math.abs(Math.hypot(x, z) - 30) + (ahead < 12 ? 40 : 0)
+      const off = Math.abs(Math.hypot(x, z) - gap) + (ahead < 7 ? 40 : 0)
       if (off < best) (best = off), (run.s = s)
     }
     last = null
     put(0)
   }
-  // Before the chase: the truck waits with him on it, and the player's car stands behind.
+  // Before the chase: the truck with him on it, and right behind it the player's car. roll() lets
+  // it drive off, slowly at first. Whoever is not at the wheel in time has lost it.
   function stage() {
     if (!made) make()
     if (!line) return null
-    const q = prepare(), v = park(q)
-    before(v.pos, v.group.rotation.y)
+    prepare()
+    // Past the corner, where the street is straight.
+    at(13, 0, spot)
+    const q = { x: spot.x, z: spot.z, yaw: Math.atan2(spot.dx, -spot.dz) }, v = park(q)
+    player = v
+    before(v.pos, v.group.rotation.y, 11)
     phase = 'stage'
-    return { car: v, yaw: q.yaw, truck: made.truck.pos }
+    rolling = 0
+    return { car: v, yaw: q.yaw, truck: made.truck.pos, leash, roll: (v) => (rolling = v) }
   }
   function start() {
     if (!made) make()
     if (!line) return
     if (request(at(4, 0, spot), 'Where is Narek?', start)) return
     tally('mission started', { mission: 'narek' })
-    const q = prepare()
+    // He goes on from where he has got to meanwhile.
+    const on = phase === 'stage', q = on ? { x: player.pos.x, z: player.pos.z, yaw: Math.PI - player.group.rotation.y } : prepare()
     hushRadio(true)
     readyHorn()
     crowd.share = 0.3
@@ -391,12 +398,12 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
     shown = ''
     player = enter(q)
     // He waits on his line thirty metres from there, before the player and not behind.
-    before(player.pos, player.group.rotation.y)
+    if (!on) before(player.pos, player.group.rotation.y)
     mode('drive')
   }
   // The truck has stopped. A few words, and then the card.
   const after = [['Driver', 'I only tow the car. What’s on top is none of my business.'], ['Narek', 'Aram, jan… why am I on a car?'], ['Aram', 'You tell me. You’re getting married today, remember?'], ['Narek', 'Oh man, it’s eleven, I’m late for the barber’s. Gotta go, I’ll call you.'], ['Aram', 'Go, quick, don’t be late.']]
-  let word = 0, left = 0
+  let word = 0, left = 0, rolling = 0
   function speak(i) {
     word = i
     const [who, text] = after[i - 1] ?? ['Narek', run.line]
@@ -523,6 +530,14 @@ export function narekChase({ request, park, pink, contacts, fleet, garage, enter
       look(dt)
       if (phase === 'talk' && (left -= dt) <= 0) word < after.length ? speak(word + 1) : mode('saved')
       return true
+    }
+    if (phase === 'stage') {
+      const from = run.s, { room, lead } = steer(dt), want = Math.min(rolling, Math.sqrt(lead * lead + 14 * Math.max(0, room)))
+      run.v = run.v < want ? Math.min(want, run.v + 1.1 * dt) : Math.max(want, run.v - 9 * dt)
+      run.s += run.v * dt
+      put(dt)
+      clearWay(dt, from)
+      return false
     }
     if (phase !== 'drive') { put(dt); return false }
     const g = made.truck.group, x = p.x - g.position.x, z = p.z - g.position.z, yaw = g.rotation.y
