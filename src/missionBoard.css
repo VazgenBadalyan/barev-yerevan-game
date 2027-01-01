@@ -155,8 +155,18 @@
 }
 .weddingRow > div {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tiles, 5), minmax(0, 1fr));
   gap: 6px;
+}
+.weddingRow .soon {
+  display: grid;
+  place-items: center;
+  padding: 7px 8px;
+  border: 1px dashed #7b1e2f40;
+  border-radius: 8px;
+  color: #9a8c80;
+  font-size: 13px;
+  text-align: center;
 }
 #panel .missionList .weddingRow [data-job] {
   display: block;

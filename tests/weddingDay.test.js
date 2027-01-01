@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { translator } from '../src/words.js'
 import { captions } from '../src/weddingDay/captions.js'
-import { chapters, dayBook, hearsay, order, patience } from '../src/weddingDay/chapters.js'
+import { chapters, dayBook, hearsay, order, patience, shown } from '../src/weddingDay/chapters.js'
 import { missions, scoreBook, story } from '../src/missionBook.js'
 import * as suit from '../src/weddingDay/suitPlan.js'
 import { parts, recorded, scoldNames } from '../src/weddingDay/suitVoices.js'
@@ -18,7 +18,7 @@ const jar = (text) => ({ text, getItem() { return this.text ?? null }, setItem(k
 const dice = (n) => () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646
 
 test('One chapter opens the next, and what was won before the story began stays open', () => {
-  const scores = {}, store = jar(), book = dayBook(() => scores, store)
+  const scores = {}, store = jar(), book = dayBook(() => scores, store, order.length)
   assert.ok(book.open('narek') && !book.open('suit') && !book.open('cake'))
   assert.equal(book.next.id, 'narek')
   scores.narek = 1
@@ -35,11 +35,19 @@ test('One chapter opens the next, and what was won before the story began stays 
   assert.ok(book.canSkip('suit'))
   book.skip('suit')
   book.mark({ suit: 'blue' })
-  const later = dayBook(() => scores, store)
+  const later = dayBook(() => scores, store, order.length)
   assert.ok(later.skipped('suit') && later.open('ring') && later.marks.suit === 'blue')
   scores.suit = 3
   assert.ok(!later.skipped('suit') && later.passed('suit'))
-  for (const bad of ['x', '[]', '{"skipped":7}', '{"fails":{"nope":2,"suit":"a"},"marks":[1]}']) assert.ok(dayBook(() => ({}), jar(bad)).open('narek'), bad)
+  for (const bad of ['x', '[]', '{"skipped":7}', '{"fails":{"nope":2,"suit":"a"},"marks":[1]}']) assert.ok(dayBook(() => ({}), jar(bad), order.length).open('narek'), bad)
+})
+test('Only the first two chapters can be played for now', () => {
+  const scores = { narek: 1, cake: 3, wedding: 2 }, book = dayBook(() => scores, jar())
+  assert.ok(book.open('narek') && book.open('suit') && book.more && book.after('narek').id === 'suit')
+  scores.suit = 1
+  assert.ok(!book.after('suit') && !book.next && book.done === 2)
+  for (const id of order.slice(2)) assert.ok(!book.open(id) && !book.ready(id), id)
+  assert.deepEqual(shown.map((q) => q.id), ['narek', 'suit'])
 })
 test('Every chapter but the album is a mission with stars, and each can be told by somebody else', () => {
   for (const id of order.slice(0, -1)) {

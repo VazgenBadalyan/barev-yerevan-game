@@ -33,7 +33,7 @@ import { missionBoard } from './missionBoard.js'
 import { challenges, scoreBook, mountainMissions } from './missionBook.js'
 import { beat, doing, trouble, tally } from './counting.js'
 import { followLine } from './followLine.js'
-import { order } from './weddingDay/chapters.js'
+import { shown } from './weddingDay/chapters.js'
 import { atBakery, cartHit } from './cakePlan.js'
 import { cakeRun } from './cakeRun.js'
 import { narekChase } from './narekChase.js'
@@ -614,7 +614,7 @@ export function game(world, home) {
   }
   // One of the missions from the board.
   function startJob(id, actionName) {
-    if (order.includes(id)) return chapter(id)
+    if (shown.some((q) => q.id === id)) return chapter(id)
     const found = challenges.find(([key]) => id === key)
     if (found) return action('Digit' + found[5])
     takeInvitation(id, actionName)

@@ -57,7 +57,7 @@ export function weddingDay(game) {
       snap = true
       to('won')
       const next = book.after(id)
-      card(`ԱՊՐԵՍ　/　${stars(n)}`, title, words, [next ? ['KeyE', `${next.time}　${next.title}　→`] : ['KeyE', 'Done'], ['KeyR', 'Again'], ['Escape', 'Later']])
+      card(`ԱՊՐԵՍ　/　${stars(n)}`, title, words + (!next && book.more ? '　·　More coming soon' : ''), [next ? ['KeyE', `${next.time}　${next.title}　→`] : ['KeyE', 'Done'], ['KeyR', 'Again'], ['Escape', 'Later']])
     },
     fail(small, title, words) {
       if (phase !== 'play') return
@@ -76,6 +76,7 @@ export function weddingDay(game) {
   }
   // again: after a failure. A chapter of several parts goes on where it went wrong.
   function start(which, again = false) {
+    if (!book.ready(which)) return
     leave(true)
     if (!makers[which]) {
       if (which === 'album') return open()

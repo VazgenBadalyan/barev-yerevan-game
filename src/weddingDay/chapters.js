@@ -15,12 +15,16 @@ export const chapters = [
   { id: 'album', time: '12:00', title: 'The album', hy: 'Ալբոմը', tease: 'What really happened.' },
 ]
 export const order = chapters.map((q) => q.id)
+// So many chapters can be played for now. The others are built but not shown anywhere.
+export const ready = 2
+export const shown = chapters.slice(0, ready)
 // So many tries before somebody else may do it for him.
 export const patience = 3
 const key = 'yerevan.weddingDay.v1'
 const numbers = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => order.includes(k) && Number.isInteger(v) && v > 0))
 
-export function dayBook(scores, store) {
+export function dayBook(scores, store, count = ready) {
+  const there = (id) => order.indexOf(id) >= 0 && order.indexOf(id) < count
   const own = { skipped: new Set(), fails: {}, marks: {} }
   try {
     store ??= globalThis.localStorage
@@ -46,16 +50,20 @@ export function dayBook(scores, store) {
     // Whoever has played one before the story began may always play it again.
     open(id) {
       const i = order.indexOf(id)
+      if (!there(id)) return false
       return i === 0 || book.won(id) || own.skipped.has(id) || (i > 0 && book.passed(order[i - 1]))
     },
     before: (id) => chapters[order.indexOf(id) - 1] ?? null,
-    after: (id) => chapters[order.indexOf(id) + 1] ?? null,
+    ready: there,
+    after: (id) => (there(chapters[order.indexOf(id) + 1]?.id) ? chapters[order.indexOf(id) + 1] : null),
+    // The last one for now, and not the last of the day.
+    get more() { return count < chapters.length },
     // The first one that is still to do.
     get next() {
-      return chapters.find((q) => !book.passed(q.id)) ?? null
+      return chapters.find((q) => there(q.id) && !book.passed(q.id)) ?? null
     },
     get done() {
-      return order.filter(book.passed).length
+      return order.filter((id) => there(id) && book.passed(id)).length
     },
     failed(id) {
       own.fails[id] = (own.fails[id] ?? 0) + 1

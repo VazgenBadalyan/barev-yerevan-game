@@ -1,5 +1,5 @@
 import { challenges, encounters, missions } from './missionBook.js'
-import { chapters } from './weddingDay/chapters.js'
+import { shown as chapters } from './weddingDay/chapters.js'
 import { inviteIcon } from './inviteIcons.js'
 import { tapName } from './pulpulakTrail.js'
 import './missionBoard.css'
@@ -60,7 +60,8 @@ export function missionBoard(panel, { scores, book, day, last, choose, close, tr
       const state = won ? `<em>${stars(won)}</em>` : !open ? 'Closed' : day.skipped(q.id) ? 'Told by others' : q.id === 'album' ? 'Open' : now ? 'Now' : 'Open'
       return `<button data-job="${q.id}" data-chapter="${i + 1}" class="${[!open && 'locked', now && 'now', day.passed(q.id) && 'done'].filter(Boolean).join(' ')}"><kbd>${q.time}</kbd><span><b>${open || i === 0 ? q.title : '?'}</b><small>${state}</small></span></button>`
     }).join('')
-    return `<section class="weddingRow"><h3>ԱՆԻ ԵՎ ՆԱՐԵԿ　/　Narek’s wedding day　·　${day.done} / ${chapters.length}</h3><div>${row}</div></section>`
+    const soon = day.more ? '<div class="soon"><b>More coming soon</b></div>' : ''
+    return `<section class="weddingRow" style="--tiles:${Math.min(5, chapters.length + (soon ? 1 : 0))}"><h3>ԱՆԻ ԵՎ ՆԱՐԵԿ　/　Narek’s wedding day　·　${day.done} / ${chapters.length}</h3><div>${row}${soon}</div></section>`
   }
   panel.scrollTop = 0
   panel.innerHTML = `<article class="missionList" role="dialog" aria-modal="true" aria-label="Missions">
