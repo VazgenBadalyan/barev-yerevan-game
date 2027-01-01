@@ -3087,6 +3087,13 @@ export function game(world, home) {
   // The groom's wedding rental is the pink one that parks at the Cascade.
   const narek = narekChase({
     request: travel.request,
+    // The car he will chase them with, before anybody sits in it.
+    park(q) {
+      const v = squareCars[2]
+      v.pos.set(q.x, ground(q.x, q.z), q.z)
+      v.group.rotation.set(0, PI - q.yaw, 0)
+      return v
+    },
     pink: garage.find((v) => v.stand?.tone === pink),
     contacts, fleet: cars.fleet, garage,
     failed: () => failedAt('narek'),
@@ -3148,6 +3155,7 @@ export function game(world, home) {
         join(invitations.find((q) => q.id === 'wedding'))
       },
     },
+    tow: { stage: narek.stage, leave: narek.unstage },
     back: mission,
     enter() {
       showScene('')
@@ -3697,6 +3705,7 @@ export function game(world, home) {
         v / length,
         penalties.swing,
       )
+      day.posture(dt)
       if (scooter.active) scooter.pose()
       glide = gliding && !air && !scooter.active ? damp(glide, clamp(footSpeed / 2.4, 0, 1), 5, dt) : 0
       if (gliding && !air && !scooter.active) {
@@ -4958,7 +4967,7 @@ export function game(world, home) {
     pageTitle('Republic Square')
   }
   else if (arrival === 'cake') cake.start()
-  else if (arrival === 'narek') narek.start()
+  else if (arrival === 'narek') day.start('narek')
   else if (['suit', 'ring', 'door', 'convoy', 'shoe', 'khash', 'album'].includes(arrival)) day.start(arrival)
   else if (arrival === 'vardavar') festival.start()
   else if (arrival === 'metro') centreTravel(stations[2].door)

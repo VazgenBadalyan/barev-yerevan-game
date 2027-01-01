@@ -231,3 +231,7 @@
     margin: 3px 0 5px;
   }
 }
+/* The truck has stopped and they talk: nothing else is in the picture. */
+#narekRun.talking :is(aside, .where, .horn, .keys) {
+  display: none;
+}

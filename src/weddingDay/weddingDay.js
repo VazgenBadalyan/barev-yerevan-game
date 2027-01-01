@@ -7,18 +7,20 @@ import { crane, screen } from './stage.js'
 import { chapters, dayBook, hearsay, order } from './chapters.js'
 import { album, keepPicture } from './album.js'
 import { suit } from './suit.js'
+import { opening } from './opening.js'
+import { phone } from './phone.js'
 import { ring } from './ring.js'
 import { door } from './door.js'
 import { convoy } from './convoy.js'
 import { shoe } from './shoe.js'
 import { khash } from './khash.js'
-import { barber, gate } from './places.js'
+import { barber, gate, morning } from './places.js'
 import { stops } from '../cakePlan.js'
 import { market } from '../vernissagePlan.js'
 
-const makers = { suit, ring, door, convoy, shoe, khash }
+const makers = { narek: opening, suit, ring, door, convoy, shoe, khash }
 // Where each one begins: its streets have to be there before anything is built on them.
-const places = { suit: barber, ring: market.world(0, 13), door: gate, convoy: gate, shoe: stops[1], khash: stops[1] }
+const places = { narek: morning, suit: barber, ring: market.world(0, 13), door: gate, convoy: gate, shoe: stops[1], khash: stops[1] }
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
 
 // game: { player, records, money(amount), on: { missions of their own by id }, enter(), exit(),
@@ -26,7 +28,7 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n)
 export function weddingDay(game) {
   const { records } = game
   const book = dayBook(() => records.scores)
-  const ui = screen(press), film = crane(), made = {}
+  const ui = screen(press), film = crane(), handset = phone(game.player), made = {}
   let id = '', phase = '', now = null, age = 0, after = '', snap = false, light = null, own = ''
   const card = (...how) => {
     ui.playing(false)
@@ -45,6 +47,11 @@ export function weddingDay(game) {
       ui.act(now.action)
       document.body.classList.toggle('dayHolds', !!now.holds)
       game.stopped(false)
+    },
+    // From the first part of a chapter to the mission that it opens.
+    goTo(which) {
+      leave(true)
+      game.on[which]()
     },
     // The same picture as a moment ago goes into the album.
     picture: () => (snap = true),
@@ -81,7 +88,7 @@ export function weddingDay(game) {
     if (!makers[which]) {
       if (which === 'album') return open()
       if (light === null) light = game.daylight()
-      game.daylight({ narek: 10, cake: 17, wedding: 18 }[which] * 60)
+      game.daylight({ cake: 17, wedding: 18 }[which] * 60)
       return game.on[which]?.()
     }
     if (game.request(places[which], chapters[order.indexOf(which)].title, () => start(which, again))) return
@@ -205,6 +212,8 @@ export function weddingDay(game) {
   }
   return {
     start, press, offer, instead, book,
+    // Every frame, after he has been put into his pose.
+    posture: (dt) => handset(dt, phase === 'play' && !!now?.calls),
     // The next picture belongs to this chapter.
     photo: (which) => (own = which),
     leave: () => leave(),

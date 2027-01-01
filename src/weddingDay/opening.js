@@ -1,0 +1,101 @@
+// The morning of the wedding day: Aram stands at the Cascade, Ani calls, and a tow truck
+// drives by with something pink on it. From the wheel on it is "Where is Narek?" (narekChase.js).
+import { ringing } from '../sound.js'
+
+const { atan2, hypot, sin, cos, max } = Math
+// What she says, what he answers. look: what he sees meanwhile.
+const call = [
+  ['Aram, is Narek with you? He’s not picking up.', 'No, he’s not. He’s probably asleep at home, Ani jan'],
+  ['He’s not at home. The wedding is today, and there’s no Narek.', 'Okay, Ani jan, don’t worry. I’ll go find him and bring him… Hold on a second. What’s that pink car they’re towing?', 'truck'],
+  ['', 'Ani jan, I’ll call you a bit later', 'truck'],
+]
+const read = (text) => 1.3 + text.length * 0.055
+
+export function opening(ctx) {
+  const { ui, game } = ctx, p = game.player.pos
+  let stage = '', scene = null, next = null, rings = null, look = '', turn = null, prompt = '', kept = false
+  const far = () => hypot(scene.car.pos.x - p.x, scene.car.pos.z - p.z)
+  function wait(left, go) { next = { left, go } }
+  function say(i) {
+    const [text, reply, sight = ''] = call[i]
+    const answer = () => {
+      // He sees it in the middle of the sentence.
+      turn = sight && !look ? { left: read(reply) * 0.5, to: sight } : null
+      ui.talk('Aram', reply, read(reply))
+      wait(read(reply), () => (ui.talk(''), call[i + 1] ? say(i + 1) : run()))
+    }
+    if (!text) return answer()
+    look = ''
+    ui.ask({ who: 'Ani　·　☎', text }, [{ label: reply }], () => ((next = null), answer()))
+    wait(read(text) + 0.4, () => ui.answer('Digit1'))
+  }
+  function run() {
+    stage = 'run'
+    look = ''
+    turn = null
+    ctx.turned()
+  }
+  const own = {
+    light: 10 * 60,
+    intro: { title: 'Where is Narek?' },
+    pause: 'Run to the car, catch the tow truck and honk until Narek wakes up. Stay close, but don’t ram the truck, or he falls off.',
+    // The hand at the ear.
+    get calls() { return stage === 'call' && rings === null },
+    get holds() { return !!look },
+    get prompt() { return prompt },
+    get state() { return { stage, car: scene?.car.pos, truck: scene?.truck } },
+    start() {
+      scene = game.tow.stage()
+      if (!scene) return false
+      const { car, yaw } = scene, c = cos(yaw), s = sin(yaw)
+      // In the garden across the street, where nobody and nothing stands.
+      const spots = [17, 15, 19, 21, 13].flatMap((out) => [6, 2, 10, -3, 14].map((on) => ({ x: car.pos.x - c * out + s * on, z: car.pos.z - s * out - c * on })))
+      const q = spots.find((o) => !game.blocked(o.x, o.z)) ?? spots[0], t = scene.truck
+      stage = 'call'
+      look = prompt = ''
+      next = turn = null
+      kept = false
+      game.place({ ...q, yaw: atan2(t.x - q.x, q.z - t.z) })
+      return true
+    },
+    begin() {
+      ringing()
+      rings = 0
+    },
+    stop() {
+      stage = look = prompt = ''
+      next = rings = turn = null
+      if (!kept) game.tow.leave()
+    },
+    press(k) {
+      if (next && ['KeyE', 'Enter', 'Space', 'Digit1'].includes(k)) return (next.left = 0), true
+      if (k !== 'KeyE' || !prompt) return false
+      kept = true
+      ctx.goTo('narek')
+      return true
+    },
+    play(dt) {
+      if (rings !== null && (rings += dt) > 1.7) (rings = null), say(0)
+      if (turn && (turn.left -= dt) <= 0) (look = turn.to), (turn = null), ctx.film.cut()
+      if (next && (next.left -= dt) <= 0) {
+        const { go } = next
+        next = null
+        go()
+      }
+      const small = 'ՈՒ՞Ր Է ՆԱՐԵԿԸ　/　Where is Narek?'
+      if (stage === 'call') return ui.head(small, rings === null ? 'Ani is calling' : 'The phone is ringing')
+      const d = far()
+      prompt = d < 3.6 ? 'Get in' : ''
+      ui.head(small, 'Run to the car!')
+      ui.facts('They are towing Narek. After them!')
+      ui.where(scene.car.pos, 2.4, Math.round(d) + ' m')
+    },
+    // Across the street, onto the pink car and whoever sleeps on it.
+    look(dt) {
+      if (!look) return
+      const t = scene.truck, dx = p.x - t.x, dz = p.z - t.z, l = max(1, hypot(dx, dz)), x = dx / l, z = dz / l
+      ctx.film.look(dt, { x: t.x + x * 9.5 - z * 3, y: t.y + 4.3, z: t.z + z * 9.5 + x * 3 }, { x: t.x, y: t.y + 1.7, z: t.z }, 44, 3)
+    },
+  }
+  return own
+}
