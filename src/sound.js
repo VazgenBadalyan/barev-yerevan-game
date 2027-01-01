@@ -173,11 +173,12 @@ function hornSound(body) {
 // Spoken lines, many in one file. parts: { name: [start, length] } in seconds. A line has
 // one speaker; the next one cuts it off. Same mute switch as the rest.
 export function spoken(path, parts) {
-  let file = null, now = null
+  let file = null, now = null, here = false
   const load = () => (file ??= fetch(window.bundleFiles?.[path] || './' + path)
     .then((r) => { if (!r.ok) throw new Error(path + ' ' + r.status); return r.arrayBuffer() })
     .then((bytes) => ctx.decodeAudioData(bytes))
-    .catch((e) => (console.warn('No voices', e), (file = Promise.resolve(null)))))
+    .then((buffer) => ((here = true), buffer))
+    .catch((e) => ((here = true), console.warn('No voices', e), (file = Promise.resolve(null)))))
   const stop = () => {
     if (now?.node) {
       now.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02)
@@ -188,6 +189,8 @@ export function spoken(path, parts) {
   return {
     ready: () => void (ctx && load()),
     stop,
+    // False while the file is still on its way. A line that is asked for now would be lost.
+    get here() { return here },
     get awake() { return !!ctx && ctx.state === 'running' },
     get busy() { return !!now && ctx.currentTime < now.until },
     // near: 0…1, side: -1…1, wait: seconds. Returns how long the line is.

@@ -322,7 +322,7 @@ function badge(busy) {
 export function suit(ctx) {
   const { ui, game } = ctx, p = game.player.pos
   const thought = new Set()
-  let hinted = false, next = null, run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 9
+  let hinted = false, next = null, rings = null, run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 9
   let stage = '', said = 0, warned = 0, car = null, home = null, reached = false, left = null, exit = false, score = 0, stuck = 0, rest = { x: 0, z: 0 }
   const voices = spoken(file, parts), at = V(), floor = ground(courtyard.x, courtyard.z)
   // The way in from the street, and the frame of the barber's: z towards the street.
@@ -445,7 +445,7 @@ intro: { title: 'The suit' },
       home ??= { pos: car.pos.clone(), rot: car.group.rotation.clone() }
       exit = false
       voices.stop()
-      next = null
+      next = rings = null
       voices.ready()
       made.narek.pose(seated)
       if (again && reached) {
@@ -466,11 +466,11 @@ intro: { title: 'The suit' },
     begin() {
       if (stage !== 'call') return again()
       ringing()
-      say(0, 1.5)
+      rings = 0
     },
     stop() {
       voices.stop()
-      next = null
+      next = rings = null
       carry('')
       ui.root.classList.remove('spotted', 'dark', 'safe', 'spot')
       made.place.visible = made.salon.visible = made.pole.visible = false
@@ -524,6 +524,14 @@ intro: { title: 'The suit' },
         const { go } = next
         next = null
         go()
+      }
+      if (rings !== null) {
+        // It rings until his voice has arrived, but not for ever.
+        const before = rings
+        rings += dt
+        voices.ready()
+        if (rings > 1.5 && (voices.here || !voices.awake || rings > 8)) (rings = null), say(0)
+        else if (Math.floor(rings / 2.6) > Math.floor(before / 2.6)) ringing()
       }
       if (stage === 'call') return ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', 'Narek is calling'), people(dt)
       if (own.holds) return ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', 'At the barber’s'), people(dt)
