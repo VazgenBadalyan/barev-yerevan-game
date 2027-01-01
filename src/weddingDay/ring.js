@@ -9,13 +9,13 @@ import { Creature } from '../animalLife.js'
 import { postures } from '../animalPostures.js'
 import { herdHere } from '../animalHerd.js'
 import plan from '../animalPlan.json' with { type: 'json' }
-import { cast, clock, model, person, poses, set, turn, openSide, twoShot } from './stage.js'
-import { accused, befriend, calm, inquiry, stars, witnesses } from './ringPlan.js'
+import { cast, clock, model, person, poses, set, turn, twoShot } from './stage.js'
+import { accused, befriend, calls, calm, inquiry, stars, talks, witnesses } from './ringPlan.js'
 
 const { hypot, sin, cos, atan2, PI } = Math
 const at = (u, v) => market.world(u, v)
 // Metres in the frame of the market: the square lies in front of its rows.
-const places = { start: [2, 13], narek: [0.2, 15.4], grill: [-20, 25], nardi: [18, 24], taxi: [-23, 37] }
+const places = { start: [1.3, 17], narek: [0.2, 15.4], garnik: [-20, 25], rafik: [18, 24], valod: [-23, 37] }
 // Where he takes the bag. All of them lie off the wide way at `lane`.
 const spots = [[0, 48], [-26, 50], [22, 54], [-9.4, 58], [-13, 32], [9.2, 60], [17, 36]]
 const lane = 41
@@ -61,6 +61,12 @@ const table = () => model((put) => {
     for (const a of [-0.16, 0.16]) for (const z of [-0.16, 0.16]) put(box(0.04, 0.44, 0.04), 0x5f4028, s * 0.95 + a, 0.22, z)
   }
 })
+// What he sits on: a crate from the market.
+const crate = () => model((put) => {
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) put(box(0.62, 0.11, 0.025), i % 2 ? 0xa9814f : 0xb98f5a, 0, 0.07 + i * 0.14, s * 0.2)
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) put(box(0.025, 0.11, 0.4), i % 2 ? 0xb98f5a : 0xa9814f, s * 0.3, 0.07 + i * 0.14, 0)
+  for (let i = 0; i < 4; i++) put(box(0.64, 0.022, 0.095), 0xb08753, 0, 0.42, -0.158 + i * 0.105)
+})
 const bagOf = () => model((put) => {
   put(box(0.12, 0.16, 0.07), 0xc9a574, 0, -0.06, 0.02)
   put(box(0.1, 0.04, 0.05), 0xa98452, 0, 0.03, 0.02, 0.2)
@@ -69,8 +75,10 @@ const bagOf = () => model((put) => {
 const meatOf = () => model((put) => { for (const [x, z] of [[0, 0], [0.06, 0.03], [-0.05, 0.04]]) put(new T.IcosahedronGeometry(0.04, 0), 0x8a4524, x, 0.03, z) })
 
 export function ring(ctx) {
-  const { ui, game } = ctx, p = game.player.pos
-  let made = null, run = null, pal = null, part = '', prompt = '', near = '', t = 0, dog = null, goal = [], spot = 0, asked = 0, side = 0
+  const { ui, game } = ctx, p = game.player.pos, three = witnesses.map((w) => w.id)
+  let made = null, run = null, pal = null, stage = '', prompt = '', near = '', t = 0, dog = null, goal = [], spot = 0, asked = 0
+  // The line that is being said: who, how long still, what comes after it. side: where the camera is.
+  let line = null, side = 1, trail = [], fed = 0, age = 0, low = 0.25
   const mouth = V(), target = V()
   function make() {
     const props = new T.Group()
@@ -81,23 +89,24 @@ export function ring(ctx) {
       props.add(o)
       return o
     }
-    put(stall(), [places.grill[0], places.grill[1] - 0.9])
-    put(table(), [places.nardi[0], places.nardi[1]])
+    put(stall(), [places.garnik[0], places.garnik[1] - 0.9])
+    put(table(), [places.rafik[0], places.rafik[1]])
+    put(crate(), places.narek)
     const board = new T.Mesh(new T.PlaneGeometry(1.3, 0.4), sign('ԽՈՐՈՎԱԾ · 24/7', '#7b1e2f', '#fff3d8', 3.2))
-    put(board, [places.grill[0], places.grill[1] - 1.13]).position.y += 0.52
-    const cab = game.vehicle('elantra', ...Object.values(at(...places.taxi)), 0, 0xf2c230, true)
-    const q = at(places.taxi[0] - 2, places.taxi[1])
+    put(board, [places.garnik[0], places.garnik[1] - 1.13]).position.y += 0.52
+    const cab = game.vehicle('elantra', ...Object.values(at(...places.valod)), 0, 0xf2c230, true)
+    const q = at(places.valod[0] - 2, places.valod[1])
     cab.pos.set(q.x, ground(q.x, q.z), q.z)
     cab.group.rotation.y = -market.angle
     const meat = meatOf(), bag = bagOf()
     scene.add(props, meat, bag)
     made = {
       props, cab, meat, bag, narek: person(cast.narek),
-      grill: person(cast.garnik), nardi: person(cast.rafik), taxi: person(cast.valod),
+      garnik: person(cast.garnik), rafik: person(cast.rafik), valod: person(cast.valod),
     }
-    made.narek.pose(poses.head)
-    made.grill.pose((b) => { set(b.UpperArm_R, -0.75, 0, -0.2); set(b.LowerArm_R, -0.9 + 0.3 * sin(t * 5), 0, 0) })
-    made.taxi.pose(poses.crossed)
+    
+    made.garnik.pose((b) => { set(b.UpperArm_R, -0.75, 0, -0.2); set(b.LowerArm_R, -0.9 + 0.3 * sin(t * 5), 0, 0) })
+    made.valod.pose(poses.crossed)
     const like = plan.dogs.find((q) => q.name.en === 'Kolobak') ?? plan.dogs[0]
     if (herdHere()) {
       dog = new Creature(like.body, like.look, like.size, postures, (x, z) => ground(x, z))
@@ -126,37 +135,55 @@ export function ring(ctx) {
       }
     }
   }
+  // On the crate, his elbows on his knees, and his head in his hands while nobody talks to him.
+  const sits = (b) => {
+    const k = (low += ((stage === 'ask' && !line && !ui.asking ? 1 : 0.25) - low) * 0.12)
+    b.Chest.rotation.x += 0.2 + 0.14 * k
+    for (const [s, q] of [['L', 1], ['R', -1]]) {
+      set(b['UpperLeg_' + s], -1.5, 0, 0.14 * q), set(b['LowerLeg_' + s], 1.45, 0, 0)
+      set(b['UpperArm_' + s], -0.62 - 0.3 * k, 0, 0.12 * q), set(b['LowerArm_' + s], -0.85 - 1.1 * k, 0, -0.1 * q)
+    }
+    b.Head.rotation.x += 0.3 * k - 0.35 * (1 - k)
+  }
   const own = {
     light: 13 * 60,
-    intro: {
-      small: 'Նարեկ　/　Narek, slightly better', title: 'Who has the ring?',
-      words: '“Aram. Don’t get angry. I had the ring at midnight. I remember showing it to a man with a fire. Then there was a nardi board. Then a taxi. Then a truck, but that part you know.” Ask around on the square in front of Vernissage.',
-      go: 'Ask around',
+    intro: { title: 'Who has the ring?' },
+    get pause() {
+      return stage === 'dog' ? 'Walk up to the dog slowly and offer him khorovats. He runs away from people who run.'
+        : stage === 'return' ? 'Take the ring back to Narek.' : 'Ask Garnik at the khorovats, Rafik at the nardi board and Valod at the taxi. Then tell Narek who has the ring.'
     },
-    pause: 'Talk to the khorovats man, the nardi player and the taxi driver. The first question to each is free. Then name the one who has the ring, and get it back slowly: he doesn’t like people who run.',
+    get holds() { return !!line || ui.asking },
     get prompt() { return prompt },
-    get state() { return { part, near, trust: pal?.trust, meat: pal?.meat, phase: pal?.phase, startled: pal?.startled, dog: dog && [dog.x, dog.z], extra: run?.extra, wrong: run?.wrong } },
+    get state() { return { stage, near, line: line?.text, trust: pal?.trust, meat: pal?.meat, phase: pal?.phase, startled: pal?.startled, dog: dog && [dog.x, dog.z], met: run?.met.size, wrong: run?.wrong } },
     start() {
       if (!made) make()
       made.props.visible = made.cab.group.visible = true
       if (!game.contacts.cars.includes(made.cab)) game.contacts.cars.push(made.cab)
       run = inquiry()
-      pal = null
-      part = 'ask'
-      t = asked = 0
+      pal = line = null
+      near = prompt = ''
+      stage = 'hello'
+      ui.head('ՄԱՏԱՆԻՆ　/　The ring', 'In front of Vernissage')
+      t = asked = fed = 0
       const s = at(...places.start), n = at(...places.narek)
-      game.place({ x: s.x, z: s.z, yaw: atan2(n.x - s.x, s.z - n.z) + 0.5 })
-      made.narek.put(n.x, n.z, 0)
-      made.narek.look(p)
-      for (const k of ['grill', 'nardi', 'taxi']) {
-        const [u, v] = places[k], q = at(k === 'nardi' ? u + 1.45 : k === 'taxi' ? u + 0.3 : u, k === 'grill' ? v + 0.1 : v)
+      game.place({ x: s.x, z: s.z, yaw: atan2(n.x - s.x, s.z - n.z) })
+      made.narek.put(n.x, n.z, atan2(s.x - n.x, s.z - n.z), ground(n.x, n.z) - 0.43)
+      made.narek.pose(sits)
+      for (const k of three) {
+        const [u, v] = places[k], q = at(k === 'rafik' ? u + 1.45 : k === 'valod' ? u + 0.3 : u, k === 'garnik' ? v + 0.1 : v)
         made[k].put(q.x, q.z, PI - market.angle)
       }
       made.meat.visible = made.bag.visible = false
       dog.beast.show(false)
+      return true
+    },
+    begin() {
+      converse(talks.hello, () => walk('ask'))
     },
     stop() {
-      for (const k of ['narek', 'grill', 'nardi', 'taxi']) made[k].hide()
+      line = null
+      stage = ''
+      for (const k of ['narek', ...three]) made[k].hide()
       made.props.visible = made.cab.group.visible = made.meat.visible = made.bag.visible = false
       dog.beast.show(false)
       const i = game.contacts.cars.indexOf(made.cab)
@@ -164,90 +191,137 @@ export function ring(ctx) {
     },
     hit(x, z, r) {
       if (!made?.props.visible) return false
-      const q = at(...places.grill), n = at(...places.nardi)
-      return hypot(x - q.x, z - q.z) < 0.55 + r + 0.45 || hypot(x - n.x, z - n.z) < 0.62 + r || ['grill', 'nardi', 'taxi'].some((k) => hypot(x - made[k].pos.x, z - made[k].pos.z) < 0.3 + r)
+      const q = at(...places.garnik), n = at(...places.rafik), c = at(...places.narek)
+      return hypot(x - q.x, z - q.z) < 1 + r || hypot(x - n.x, z - n.z) < 0.62 + r || hypot(x - c.x, z - c.z) < 0.42 + r || three.some((k) => hypot(x - made[k].pos.x, z - made[k].pos.z) < 0.3 + r)
     },
     press(k) {
+      // Who has read it need not wait.
+      if (line && ['KeyE', 'Enter', 'Space'].includes(k)) return (line.left = 0), true
       if (k !== 'KeyE' || !prompt) return false
-      if (part === 'ask') near === 'narek' ? name() : talk(near)
+      if (stage === 'ask') near === 'narek' ? answer() : talk(near)
+      else if (stage === 'return') finish()
       else if (pal.ready(away())) take()
       else throwMeat()
       return true
     },
     play(dt) {
       t += dt
+      age += dt
+      people(dt)
+      if (line && (line.left -= dt) <= 0) line.go()
+      if (line || ui.asking) {
+        prompt = ''
+        ui.where(null)
+        if (dog && pal) (dog.update(dt), carryBag())
+        return
+      }
       asked += dt
-      for (const k of ['narek', 'grill', 'nardi', 'taxi']) made[k].tick(dt)
-      if (part === 'ask') {
-        near = ['grill', 'nardi', 'taxi', 'narek'].find((k) => made[k].near(p) < 2.6 && (k !== 'narek' || run.met.size)) ?? ''
-        for (const k of ['grill', 'nardi', 'taxi']) made[k].look(made[k].near(p) < 7 ? p : null)
-        prompt = near === 'narek' ? (run.ready ? 'Tell him who has it' : 'Compare notes') : near ? 'Talk to ' + witnesses.find((q) => q.id === near).who.split(',')[0] : ''
-        ui.head('ՄԱՏԱՆԻՆ　/　The ring', run.ready ? 'Tell Narek who has it' : 'Ask three witnesses')
-        ui.bars([])
-        ui.facts(run.notes.length ? run.notes : 'Khorovats, nardi, taxi. In that order, says Narek.')
-        const next = run.ready ? made.narek : ['grill', 'nardi', 'taxi'].filter((k) => !run.met.has(k)).map((k) => made[k]).sort((a, b) => a.near(p) - b.near(p))[0]
-        ui.where(next.pos, 2.15, Math.round(next.near(p)) + ' m')
-      } else chase(dt)
+      if (stage === 'ask') ask()
+      else if (stage === 'dog') chase(dt)
+      else if (stage === 'return') follow(dt)
     },
     rest(dt) {
       t += dt
-      for (const k of ['narek', 'grill', 'nardi', 'taxi']) made[k].tick(dt)
-      if (part !== 'ask') (dog.update(dt), carryBag())
+      people(dt)
+      if (pal) (dog.update(dt), carryBag())
     },
-    // While they talk: past Aram's shoulder.
     look(dt) {
-      if (!ui.asking || part !== 'ask' || !made[near]) return ctx.film.cut()
-      twoShot(ctx.film, dt, made[near].pos, p)
-    },
-    view(dt, age, phase) {
-      const n = made.narek.pos
-      if (phase === 'intro') {
-        const a = at(places.narek[0] - 1.6 + age * 0.12, places.narek[1] - 4.4)
-        ctx.film.look(dt, { x: a.x, y: n.y + 1.9, z: a.z }, { x: n.x, y: n.y + 0.85, z: n.z }, 50)
-      } else if (part !== 'ask') {
-        const a = side + sin(age * 0.2) * 0.1
-        ctx.film.look(dt, { x: dog.x + sin(a) * 2.6, y: dog.y + 1.05, z: dog.z + cos(a) * 2.6 }, { x: dog.x, y: dog.y + 0.12, z: dog.z }, 42)
-      } else ctx.film.look(dt, { x: n.x + 2.6, y: n.y + 1.7, z: n.z + 2.4 }, { x: n.x, y: n.y + 0.9, z: n.z }, 46)
-    },
-  }
-  // ---------------------------------------------------------------- the questions
-  function talk(id) {
-    const w = witnesses.find((q) => q.id === id), body = made[id]
-    body.look(p)
-    body.talks(2.5)
-    game.face(atan2(body.pos.x - p.x, p.z - body.pos.z))
-    const list = w.ask.map(([q], i) => ({ label: q, note: run.knows(id, i) ? 'again' : run.free(id) ? '' : 'costs time' }))
-    ui.ask({ who: w.who, text: run.met.has(id) ? 'Again? Alright. Ask.' : w.hello }, [...list, { label: 'Thanks, that’s all' }], (i) => {
-      if (i >= w.ask.length) return
-      const answer = run.ask(id, i)
-      body.talks(4)
-      chime()
-      ui.ask({ who: w.who, text: answer }, [{ label: 'Ask something else' }, { label: 'Thank you!' }], (j) => {
-        if (!j) return talk(id)
-        if (run.ready) ui.talk('Aram', 'A paper bag, a paw… I should talk to Narek.', 4.5)
-      })
-    })
-  }
-  function name() {
-    const body = made.narek
-    game.face(atan2(body.pos.x - p.x, p.z - body.pos.z))
-    body.talks(2)
-    if (!run.ready) return ui.ask({ who: 'Narek', text: `“So? What did they say?” You have asked ${run.met.size} of 3.` }, [{ label: 'I’ll ask the others' }], () => {})
-    ui.ask({ who: 'Narek', text: '“You’re a detective, Aram. So. Who has my ring?”' }, accused.map((q) => ({ label: q.name })), (i) => {
-      const q = accused[i]
-      if (run.accuse(q.id)) {
-        body.talks(4)
-        return ui.ask({ who: 'Narek', text: '“' + q.yes + '”' }, [{ label: 'Take the leftovers from Garnik and find him' }], find)
+      if (stage === 'dog' && line) return toDog(dt)
+      if (!line && !ui.asking) return ctx.film.cut()
+      const who = line?.who ?? 'Narek', body = made[who.toLowerCase()], other = made[near] ?? made.narek
+      // Somebody across the square answers for himself.
+      if (line?.alone) {
+        const a = body.body.group.rotation.y + 0.35
+        return ctx.film.look(dt, { x: body.pos.x + sin(a) * 2.3, y: body.pos.y + 1.6, z: body.pos.z + cos(a) * 2.3 }, { x: body.pos.x, y: body.pos.y + 1.25, z: body.pos.z }, 42)
       }
-      ui.ask({ who: witnesses.find((w) => w.id === q.id).who, text: '“' + q.no + '”' }, [{ label: 'Sorry. Think again' }], () => {})
+      who === 'Aram' ? pair(dt, p, other.pos, 0) : pair(dt, body.pos, p, who === 'Narek' && stage !== 'return' ? 0.42 : 0)
+    },
+    view(dt, a) {
+      const n = made.narek.pos, x = sin(a * 0.12 + 0.5) * 3.6, z = cos(a * 0.12 + 0.5) * 3.6
+      ctx.film.look(dt, { x: n.x + x, y: ground(n.x, n.z) + 1.5, z: n.z + z }, { x: (n.x + p.x) / 2, y: ground(n.x, n.z) + 0.7, z: (n.z + p.z) / 2 }, 48)
+    },
+  }
+  function people(dt) {
+    for (const k of ['narek', ...three]) made[k].tick(dt)
+  }
+  // ---------------------------------------------------------------- the talk
+  // Onto one, past the shoulder of the other, always from the same side of the two.
+  let shot = ''
+  function pair(dt, a, b, low) {
+    const key = a === p ? 'me' : 'you'
+    if (key !== shot) (ctx.film.cut(), (shot = key))
+    twoShot(ctx.film, dt, { x: a.x, y: ground(a.x, a.z) - low, z: a.z }, b, a === p ? -side : side)
+  }
+  // Lines one after the other, then what follows. alone: a picture of him by himself.
+  function converse(list, then, alone = false) {
+    const say = (i) => {
+      if (!list[i]) {
+        line = null
+        ui.talk('')
+        shot = ''
+        game.clear()
+        return then()
+      }
+      const [who, text] = list[i], long = lasts(text)
+      for (const k of ['narek', ...three]) made[k].talks(0)
+      made[who.toLowerCase()]?.talks(long)
+      ui.talk(who, text, long + 1)
+      line = { who, text, alone, left: long + 0.35, go: () => say(i + 1) }
+      ctx.turned()
+    }
+    age = 0
+    say(0)
+  }
+  const lasts = (text) => 1.3 + text.length * 0.052
+  // A word in passing, while he goes on.
+  const aram = (text, who = 'Aram') => ui.talk(who, text, lasts(text) + 0.6)
+  function walk(to) {
+    stage = to
+    near = ''
+    ctx.turned()
+  }
+  function facing(body) {
+    game.face(atan2(body.pos.x - p.x, p.z - body.pos.z))
+    body.look(p)
+  }
+  function ask() {
+    near = [...three.filter((k) => !run.met.has(k)), ...(run.ready ? ['narek'] : [])].find((k) => made[k].near(p) < 2.7) ?? ''
+    for (const k of three) made[k].look(made[k].near(p) < 7 ? p : null)
+    prompt = near === 'narek' ? 'Tell him who has it' : near ? 'Talk to ' + witnesses.find((w) => w.id === near).name : ''
+    ui.head('ՄԱՏԱՆԻՆ　/　The ring', run.ready ? 'Tell Narek who has it' : 'Ask around')
+    ui.bars([])
+    ui.facts(run.notes)
+    const to = made[run.next || 'narek']
+    ui.where(target.set(to.pos.x, ground(to.pos.x, to.pos.z), to.pos.z), run.ready ? 1.6 : 2.15, Math.round(to.near(p)) + ' m')
+  }
+  function talk(id) {
+    facing(made[id])
+    converse(talks[id], () => {
+      run.hear(id)
+      chime()
+      walk('ask')
     })
+  }
+  function answer() {
+    facing(made.narek)
+    converse(talks.who, choose)
+  }
+  function choose() {
+    near = 'narek'
+    ui.ask({ who: 'Narek', text: talks.who[0][1] }, accused.map((q) => ({ label: q.name })), (i) => {
+      const q = accused[i]
+      if (run.accuse(q.id)) return converse(talks.solved, find)
+      converse([[q.name.split(',')[0], q.no]], choose, true)
+    })
+    ctx.turned()
   }
   // ---------------------------------------------------------------- best man number two
   function find() {
-    part = 'dog'
+    stage = 'dog'
+    near = ''
     pal = befriend()
     pal.wait = 2
-    spot = 0
+    spot = fed = 0
     goal = []
     const q = at(...spots[0]), s = at(0, 40)
     dog.put(q.x, q.z, atan2(s.x - q.x, s.z - q.z))
@@ -255,30 +329,63 @@ export function ring(ctx) {
     made.bag.visible = true
     dog.take?.('sit')
     game.face(atan2(q.x - p.x, p.z - q.z))
-    ui.talk('Aram', 'There he is. With the bag. Slowly now. Don’t run, and offer him something better.', 5)
+    ctx.film.cut()
+    converse(talks.dog, () => ctx.turned())
+  }
+  function toDog(dt) {
+    const a = dog.yaw + 0.5 - age * 0.06
+    ctx.film.look(dt, { x: dog.x + sin(a) * 2.5, y: dog.y + 0.85, z: dog.z + cos(a) * 2.5 }, { x: dog.x, y: dog.y + 0.35, z: dog.z }, 40)
   }
   const away = () => hypot(dog.x - p.x, dog.z - p.z)
   function throwMeat() {
     const d = away(), k = Math.min(1, 3.2 / Math.max(d, 0.1)), x = p.x + (dog.x - p.x) * k, z = p.z + (dog.z - p.z) * k
-    if (d > 15) return ui.talk('Aram', 'Too far. He can’t smell it from here.', 2)
     if (!pal.offer({ x, z })) return
     made.meat.visible = true
     made.meat.position.set(x, ground(x, z), z)
-    ui.talk('Aram', ['Look. Khorovats. Fresh. Well, from yesterday.', 'Good boy. Who’s a good best man?', 'You and me, we both only want what’s best for Narek.', 'Eat, eat. No hurry. We only have a wedding.', 'That’s it. We’re friends now.', 'This is the last piece, so think about it.'][5 - pal.meat] ?? 'Here, boy.', 3)
+    aram(fed++ % 2 ? calls.eat : calls.come)
   }
+  // The ring is his again. The dog comes along: he has been promised a wedding.
   function take() {
     pal.take()
-    part = 'done'
-    const n = stars(run, pal)
-    made.bag.visible = false
-    dog.take?.('sit')
-    ctx.mark({ ring: run.wrong })
+    made.bag.visible = made.meat.visible = false
     chime(true)
-    const s = { x: p.x - (dog.x - p.x) * 0.3, z: p.z - (dog.z - p.z) * 0.3 }
-    made.narek.put(s.x + 0.9, s.z + 0.4, 0)
-    made.narek.look(dog)
-    side = openSide(dog, game.blocked, dog.yaw + 0.6)
-    ctx.win(n, 'You have the ring!', `“Best man number two! He kept it safe all night. Aram, he comes to the wedding.”　·　${clock(asked)}　·　${run.wrong} wrong ${run.wrong === 1 ? 'name' : 'names'}`)
+    aram(calls.bag)
+    trail = []
+    walk('return')
+  }
+  function follow(dt) {
+    const n = made.narek, d = n.near(p), last = trail.at(-1)
+    if (!last || hypot(last.x - p.x, last.z - p.z) > 0.7) trail.push({ x: p.x, z: p.z })
+    // In his steps, a little behind.
+    while (trail.length && hypot(trail[0].x - dog.x, trail[0].z - dog.z) < 0.6) trail.shift()
+    const q = trail[0], far = away()
+    if (q && far > 1.9) dog.go(q.x, q.z, far > 9 ? 5.6 : far > 4 ? 3.6 : far > 2.6 ? 2 : 1.3)
+    else if (dog.goal) (dog.stop(), dog.take?.('sit'))
+    dog.gaze = { x: p.x, y: p.y + 1.4, z: p.z }
+    dog.wagging = 1
+    dog.update(dt)
+    near = d < 2.7 ? 'narek' : ''
+    prompt = near ? 'Give him the ring' : ''
+    ui.head('ՄԱՏԱՆԻՆ　/　The ring', 'Take the ring to Narek')
+    ui.bars([])
+    ui.facts('')
+    ui.where(target.set(n.pos.x, ground(n.pos.x, n.pos.z), n.pos.z), 1.6, Math.round(d) + ' m')
+  }
+  function finish() {
+    const n = made.narek, a = atan2(p.x - n.pos.x, p.z - n.pos.z)
+    prompt = ''
+    near = 'narek'
+    // He gets up for it.
+    n.pose(null)
+    n.put(n.pos.x + sin(a) * 0.5, n.pos.z + cos(a) * 0.5, a)
+    facing(n)
+    dog.stop()
+    if (away() > 3) dog.put(p.x + sin(a + 0.8) * 1.4, p.z + cos(a + 0.8) * 1.4, a + PI)
+    dog.take?.('sit')
+    converse(talks.end, () => {
+      ctx.mark({ ring: run.wrong })
+      ctx.win(stars(run, pal), 'You have the ring!', `Kolobak kept it safe all night.　·　${clock(asked)}　·　${run.wrong} wrong ${run.wrong === 1 ? 'name' : 'names'}`)
+    })
   }
   function bolt() {
     // The spot that is farthest from you, but not the one he has just left.
@@ -290,7 +397,7 @@ export function ring(ctx) {
     goal = [at(du, lane), at(u, lane), at(u, v)]
     made.meat.visible = false
     whistle()
-    ui.talk('Aram', ['No no no! Slowly! Come back!', 'I ran. Why did I run?', 'Alright. He’s faster than me. Noted.'][Math.min(2, pal.startled - 1)], 3)
+    aram(calls.back)
   }
   function chase(dt) {
     const v = game.velocity(), pace = hypot(v.x, v.z), d = away()
@@ -322,12 +429,11 @@ export function ring(ctx) {
     if (pal.meat <= 0 && !pal.food && pal.trust < 0.95 && pal.phase === 'wary') {
       // Garnik has more. He always has more.
       pal.meat = 2
-      run.extra++
-      ui.talk('Garnik, khorovats', 'Hey, detective! Catch! Two more. That’s all, I have a business!', 4)
+      aram(calls.more, 'Garnik')
     }
     const ready = pal.ready(d)
-    prompt = pal.phase === 'bolting' ? '' : ready ? 'Take the paper bag' : pal.food ? '' : d < 15 ? 'Offer khorovats' : ''
-    ui.head('ՄԱՏԱՆԻՆ　/　Best man no. 2', ready ? 'Now. Gently.' : pal.phase === 'bolting' ? 'He ran away. You ran first.' : d > 15 ? 'Find him, and walk' : pace > calm ? 'Slower!' : 'Make friends')
+    prompt = pal.phase === 'bolting' ? '' : ready ? 'Take the bag' : pal.food ? '' : d < 15 ? 'Offer khorovats' : ''
+    ui.head('ՄԱՏԱՆԻՆ　/　The ring', ready ? 'Now. Gently.' : pal.phase === 'bolting' ? 'He ran away. You ran first.' : d > 15 ? 'Find him, and walk' : pace > calm ? 'Slower!' : 'Make friends')
     ui.bars([{ name: 'Trust', value: pal.trust }])
     ui.facts(`${pal.meat} ${pal.meat === 1 ? 'piece' : 'pieces'} of khorovats`)
     ui.where(target.set(dog.x, dog.y, dog.z), 1.15, Math.round(d) + ' m')

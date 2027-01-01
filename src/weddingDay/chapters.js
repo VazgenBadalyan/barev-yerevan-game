@@ -16,7 +16,7 @@ export const chapters = [
 ]
 export const order = chapters.map((q) => q.id)
 // So many chapters can be played for now. The others are built but not shown anywhere.
-export const ready = 2
+export const ready = 3
 export const shown = chapters.slice(0, ready)
 // So many tries before somebody else may do it for him.
 export const patience = 3

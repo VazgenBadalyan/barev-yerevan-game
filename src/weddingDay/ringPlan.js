@@ -1,53 +1,74 @@
 // "Who has the ring?": what the witnesses know, who really has it, and how to get it back
 // from him. No browser code.
-const { hypot, max, min } = Math
+const { max, min } = Math
 
-// Each of them answers one question for free. A second one costs two minutes of the day.
+// Who says what: [who, line]. It goes on by itself, one line after the other.
+export const talks = {
+  hello: [
+    ['Narek', 'I was here last night. I remember something… there was a fire.'],
+    ['Aram', 'Not a fire, khorovats. And then?'],
+    ['Narek', 'I remember we played nardi too. And at the end I think I got into a taxi.'],
+    ['Aram', 'You sit here and wait, I’ll go and ask around.'],
+  ],
+  garnik: [
+    ['Garnik', 'You’re Narek’s friend? Last night he danced on this table. He wrecked it. This one is new.'],
+    ['Aram', 'Sorry, Garnik jan, we’ll make it up to you. Do you remember, did he have the ring?'],
+    ['Garnik', 'Yeah, he was showing it to everybody.'],
+    ['Garnik', 'Then he wrapped a piece of meat in paper and said it was for best man number two. I thought that was you.'],
+    ['Aram', 'I’m number one.'],
+  ],
+  rafik: [
+    ['Rafik', 'You’re the groom’s friend? On Sunday he’s taking me to the village to eat. Last night he lost a whole lamb to me.'],
+    ['Aram', 'Did he play for the ring too?'],
+    ['Rafik', 'No, son. He wanted to bet it, I told him he can’t.'],
+    ['Rafik', 'He put it in the paper.'],
+  ],
+  valod: [
+    ['Valod', 'Yeah, he got into my taxi and we were about to go, but he felt sick, so I let him out.'],
+    ['Aram', 'Where?'],
+    ['Valod', 'Here, by the kerb. He sat down with a paper bag in his hand, gave the bag to somebody and shook his paw.'],
+    ['Aram', 'His hand?'],
+    ['Valod', 'No, brother, his PAW.'],
+  ],
+  who: [['Narek', 'So? Who has it?']],
+  solved: [
+    ['Aram', 'The ring was with the meat, in the bag. And you gave the bag to somebody with a paw.'],
+    ['Narek', 'Kolobak.'],
+    ['Aram', 'You gave your ring to a DOG?'],
+    ['Narek', 'And a very good dog he is.'],
+  ],
+  dog: [['Aram', 'There’s the doggy, with the bag in his mouth.']],
+  end: [
+    ['Aram', 'Here. Your ring smells of khorovats.'],
+    ['Narek', 'We found it, that’s what matters. Don’t tell Ani.'],
+    ['Aram', 'Not a word.'],
+    ['Narek', 'Kolobak is coming to the wedding too.'],
+  ],
+}
+// Said while he makes friends with the dog.
+export const calls = {
+  come: 'Come, come, I brought khorovats.', eat: 'Eat, no hurry.', back: 'Where are you running, come back!',
+  more: 'Catch! Two more pieces. Enjoy.', bag: 'Give me the bag, best man. Well done!',
+}
+// The three who met him last night, and what Aram keeps in mind from each.
 export const witnesses = [
-  {
-    id: 'grill', who: 'Garnik, khorovats', hello: 'Narek! My king! You sang on this table last night. I had to buy a new table.',
-    ask: [
-      ['Did he have the ring here?', 'He showed it to everyone. He showed it to the meat. Then he put it back in his pocket, next to a pork rib.', 'He had the ring at the khorovats place, in a pocket with a pork rib.'],
-      ['When did he leave?', 'At half past twelve. He took leftovers in paper, “for my best man number two”. I thought that was you, Aram.', 'He left with leftover meat for “best man number two”. That was not Aram.'],
-    ],
-  },
-  {
-    id: 'nardi', who: 'Rafik, nardi', hello: 'Ah, the groom. He owes me nothing. I want that written down.',
-    ask: [
-      ['Did he bet the ring?', 'He tried! I said no, son, a ring is not a checker. He wrapped it in the paper with his meat so he would not bet it again.', 'He wrapped the ring in the paper, together with the meat.'],
-      ['Who won?', 'Me. Eleven times. He bet his shoes, his watch and Sunday lunch. I am coming on Sunday.', 'Rafik won eleven games. The ring was never on the table.'],
-    ],
-  },
-  {
-    id: 'taxi', who: 'Valod, taxi', hello: 'You again. He was sick in my car. Only a little. I tell everyone.',
-    ask: [
-      ['Where did you drop him?', 'Here, at the market. He sat on the kerb and gave his whole paper bag to somebody. Very polite. He shook his paw.', 'At the market he gave the whole paper bag to somebody and shook his paw.'],
-      ['Did you see a ring?', 'I saw a pink car, a tow truck and the future. No ring.', 'Valod saw no ring in his taxi.'],
-    ],
-  },
+  { id: 'garnik', name: 'Garnik', note: 'Narek had the ring, and took meat in paper for “best man number two”.' },
+  { id: 'rafik', name: 'Rafik', note: 'The ring went into the same paper.' },
+  { id: 'valod', name: 'Valod', note: 'He gave the bag to somebody with a paw.' },
 ]
+// Who has it? no: what the wrong ones say.
 export const accused = [
-  { id: 'grill', name: 'Garnik, the khorovats man', no: 'Me? I gave him a discount! Out of my smoke!' },
-  { id: 'nardi', name: 'Rafik, the nardi player', no: 'I am a nardi player, not a thief. A nardi player waits until you give it to him.' },
-  { id: 'taxi', name: 'Valod, the taxi driver', no: 'If I had a gold ring, would I drive this car?' },
-  { id: 'dog', name: '“Best man number two”', yes: 'The paper bag. The paw. Oh no. The dog has the ring.' },
+  { id: 'garnik', name: 'Garnik, the khorovats man', no: 'Me? I gave him a discount!' },
+  { id: 'rafik', name: 'Rafik, the nardi player', no: 'I’m a nardi player, not a thief.' },
+  { id: 'valod', name: 'Valod, the taxi driver', no: 'If I had a gold ring, would I drive this car?' },
+  { id: 'dog', name: 'Kolobak, the dog' },
 ]
 export function inquiry() {
-  const s = { asked: new Set(), met: new Set(), notes: [], extra: 0, wrong: 0, solved: false }
-  const answers = (id) => [...s.asked].filter((k) => k.startsWith(id + '/')).length
-  s.ask = (id, i) => {
-    const w = witnesses.find((q) => q.id === id), k = id + '/' + i
-    if (!w?.ask[i]) return ''
-    if (!s.asked.has(k)) {
-      if (answers(id)) s.extra++
-      s.asked.add(k)
-      s.notes.push(w.ask[i][2])
-    }
-    s.met.add(id)
-    return w.ask[i][1]
-  }
-  s.knows = (id, i) => s.asked.has(id + '/' + i)
-  s.free = (id) => !answers(id)
+  const s = { met: new Set(), wrong: 0, solved: false }
+  s.hear = (id) => s.met.add(id)
+  // Whom to ask next: in the order of that night.
+  Object.defineProperty(s, 'next', { get: () => witnesses.find((w) => !s.met.has(w.id))?.id ?? '' })
+  Object.defineProperty(s, 'notes', { get: () => witnesses.filter((w) => s.met.has(w.id)).map((w) => w.note) })
   Object.defineProperty(s, 'ready', { get: () => s.met.size >= witnesses.length })
   s.accuse = (id) => {
     if (id === 'dog') s.solved = true
@@ -69,7 +90,8 @@ export function befriend() {
     if (d.phase === 'bolting') return null
     // The closer the friendlier he has to be already.
     const scared = pace > calm && near < shyAt + 1.5 * min(1, (pace - calm) / 2)
-    const pushed = near < 2.6 - 2.2 * d.trust
+    // Whoever has just thrown him something may stand closer.
+    const pushed = near < (d.food ? 1.5 : 2.4) - 2.2 * d.trust
     if ((scared || pushed) && d.wait <= 0) {
       d.startled++
       d.trust = max(0, d.trust - 0.22)
@@ -101,7 +123,7 @@ export function befriend() {
   d.take = () => { d.phase = 'done' }
   return d
 }
-export function stars({ extra, wrong }, { startled }) {
-  const faults = extra + wrong * 2 + max(0, startled - 1)
+export function stars({ wrong }, { startled }) {
+  const faults = wrong * 2 + max(0, startled - 1)
   return faults <= 1 ? 3 : faults <= 4 ? 2 : 1
 }

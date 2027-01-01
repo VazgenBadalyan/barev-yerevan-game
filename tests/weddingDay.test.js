@@ -42,13 +42,13 @@ test('One chapter opens the next, and what was won before the story began stays 
   assert.ok(!later.skipped('suit') && later.passed('suit'))
   for (const bad of ['x', '[]', '{"skipped":7}', '{"fails":{"nope":2,"suit":"a"},"marks":[1]}']) assert.ok(dayBook(() => ({}), jar(bad), order.length).open('narek'), bad)
 })
-test('Only the first two chapters can be played for now', () => {
+test('Only the first three chapters can be played for now', () => {
   const scores = { narek: 1, cake: 3, wedding: 2 }, book = dayBook(() => scores, jar())
   assert.ok(book.open('narek') && book.open('suit') && book.more && book.after('narek').id === 'suit')
-  scores.suit = 1
-  assert.ok(!book.after('suit') && !book.next && book.done === 2)
-  for (const id of order.slice(2)) assert.ok(!book.open(id) && !book.ready(id), id)
-  assert.deepEqual(shown.map((q) => q.id), ['narek', 'suit'])
+  scores.suit = scores.ring = 1
+  assert.ok(book.after('suit').id === 'ring' && !book.after('ring') && !book.next && book.done === 3)
+  for (const id of order.slice(3)) assert.ok(!book.open(id) && !book.ready(id), id)
+  assert.deepEqual(shown.map((q) => q.id), ['narek', 'suit', 'ring'])
 })
 test('Every chapter but the album is a mission with stars, and each can be told by somebody else', () => {
   for (const id of order.slice(0, -1)) {
@@ -128,18 +128,19 @@ test('With the suit in his hand she lets go of the line and throws, and the car 
   const o = { from: { u: 0, v: -5, y: 2 }, to: { u: 4, v: 3, y: 2.5 }, flight: 1.2, age: 1.2 }
   assert.ok(Math.abs(suit.flying(o).y - 2.6) < 1e-9 && suit.flying({ ...o, age: 0.5 }).y > 2.6)
 })
-test('The witnesses lead to the dog, a second question and a wrong name cost something', () => {
+test('The three witnesses lead to the dog, and a wrong name costs something', () => {
   const s = ring.inquiry()
-  for (const w of ring.witnesses) assert.ok(s.ask(w.id, 0))
-  assert.ok(s.ready && !s.extra && s.notes.length === 3)
-  s.ask('taxi', 1)
-  s.ask('taxi', 1)
-  assert.equal(s.extra, 1)
-  assert.equal(s.accuse('nardi'), false)
+  assert.equal(s.next, 'garnik')
+  s.hear('rafik')
+  assert.ok(s.next === 'garnik' && !s.ready && s.notes.length === 1)
+  for (const w of ring.witnesses) s.hear(w.id)
+  assert.ok(s.ready && !s.next && s.notes.length === 3)
+  assert.equal(s.accuse('rafik'), false)
   assert.equal(s.accuse('dog'), true)
   assert.equal(ring.stars(s, { startled: 0 }), 2)
-  assert.equal(ring.stars({ extra: 0, wrong: 0 }, { startled: 2 }), 3)
-  for (const q of ring.accused) assert.ok(q.no || q.yes)
+  assert.equal(ring.stars({ wrong: 0 }, { startled: 2 }), 3)
+  for (const q of ring.accused) assert.ok(q.no || q.id === 'dog')
+  for (const w of ring.witnesses) assert.ok(ring.talks[w.id].length)
 })
 test('The dog runs from whoever runs, and comes for the meat of whoever waits', () => {
   const wild = ring.befriend()
@@ -248,7 +249,8 @@ test('The wedding day speaks Russian and Armenian', () => {
   const said = [
     ...chapters.flatMap((q) => [q.title, q.tease]), ...Object.values(hearsay), ...story.flatMap((q) => q.slice(1)),
     ...Object.values(suit.suits).map((q) => quote(q.says)), ...Object.values(suit.suits).flatMap((q) => ['Take ' + q.name.toLowerCase(), 'Swap for ' + q.name.toLowerCase()]), ...suit.scolds,
-    ...ring.witnesses.flatMap((q) => [q.who, q.hello, ...q.ask.flat()]), ...ring.accused.flatMap((q) => [q.name, quote(q.no ?? q.yes)]),
+    ...Object.values(ring.talks).flat(2), ...Object.values(ring.calls), ...ring.witnesses.flatMap((q) => [q.name, q.note, 'Talk to ' + q.name]), ...ring.accused.flatMap((q) => [q.name, q.no ?? q.name]),
+    'Take the bag', 'Give him the ring', 'Take the ring to Narek', 'In front of Vernissage', 'Ask around', 'Kolobak kept it safe all night.　·　3:20　·　2 wrong names',
     ...door.tells.map((q) => quote(q.line)), ...Object.values(door.tactics).flatMap((q) => [q.label, q.good, q.bad]),
     ...door.questions.flatMap((q) => [`“Narek! ${q.q}”　Narek looks at you. He has no idea.`, ...q.a, ...q.says]),
     ...convoy.crew.flatMap((q) => [q.who, q.line]), ...khash.riders.flatMap((q) => [q.who, ...q.lines, q.sick]),
