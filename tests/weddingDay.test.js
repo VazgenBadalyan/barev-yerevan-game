@@ -6,7 +6,7 @@ import { captions } from '../src/weddingDay/captions.js'
 import { chapters, dayBook, hearsay, order, patience } from '../src/weddingDay/chapters.js'
 import { missions, scoreBook, story } from '../src/missionBook.js'
 import * as suit from '../src/weddingDay/suitPlan.js'
-import { parts, scoldNames } from '../src/weddingDay/suitVoices.js'
+import { parts, recorded, scoldNames } from '../src/weddingDay/suitVoices.js'
 import * as ring from '../src/weddingDay/ringPlan.js'
 import * as door from '../src/weddingDay/doorPlan.js'
 import * as convoy from '../src/weddingDay/convoyPlan.js'
@@ -265,9 +265,11 @@ test('A roof of the wedding day holds him up, also while he walks on it', () => 
 })
 
 test('Every recorded line of the suit is in the file, and Auntie says what fits', () => {
-  const said = Object.keys(suit.suits).map((q) => 'narek-' + q)
+  const code = readFileSync(new URL('../src/weddingDay/suit.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/weddingDay/suitPlan.js', import.meta.url), 'utf8')
   assert.equal(scoldNames.length, suit.scolds.length)
-  for (const name of [...said, 'auntie-washing', 'auntie-down', 'auntie-vartan']) assert.ok(parts[name], name)
+  for (const name of [...Object.values(recorded), ...scoldNames]) assert.ok(parts[name], name)
+  assert.equal(new Set([...Object.values(recorded), ...scoldNames]).size, Object.keys(parts).length)
+  for (const text of Object.keys(recorded)) assert.ok(code.includes(text), text)
   // No line reaches into the next one.
   const line = Object.values(parts).sort((a, b) => a[0] - b[0])
   line.forEach(([from, long], i) => assert.ok(long > 0.5 && (!line[i + 1] || from + long < line[i + 1][0])))

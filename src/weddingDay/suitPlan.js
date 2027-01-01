@@ -163,6 +163,8 @@ export function theft(random = Math.random) {
     // Now it is personal. She lets go of the line.
     s.pull = 0
     wait = 0.7
+    // He speaks first.
+    s.said = -0.5
   }
   s.give = () => {
     s.phase = 'done'

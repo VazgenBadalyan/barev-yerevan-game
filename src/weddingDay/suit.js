@@ -5,7 +5,7 @@ import { label as sign, scene, std, V } from '../engine.js'
 import { ground } from '../terrain.js'
 import { streets } from '../streets.js'
 import { actionSound, chime, impact, ringing, spoken, whistle } from '../sound.js'
-import { file, parts, scoldNames } from './suitVoices.js'
+import { file, parts, recorded, scoldNames } from './suitVoices.js'
 import { barber, courtyard, placeOf } from './places.js'
 import { cast, clock, groom, model, person, poses, set, snowy, soft } from './stage.js'
 import { guide } from './drives.js'
@@ -313,7 +313,7 @@ function badge(busy) {
 
 export function suit(ctx) {
   const { ui, game } = ctx, p = game.player.pos
-  let hinted = false, run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 9
+  let hinted = false, next = null, run = null, made = null, me = { u: 0, v: 0, y: 0, vu: 0, vv: 0 }, last = null, carried = null, prompt = '', t = 0, pant = 9
   let stage = '', said = 0, warned = 0, car = null, home = null, reached = false, left = null, exit = false, score = 0, stuck = 0, rest = { x: 0, z: 0 }
   const voices = spoken(file, parts), at = V(), floor = ground(courtyard.x, courtyard.z)
   // The way in from the street, and the frame of the barber's: z towards the street.
@@ -436,6 +436,7 @@ intro: { title: 'The suit' },
       home ??= { pos: car.pos.clone(), rot: car.group.rotation.clone() }
       exit = false
       voices.stop()
+      next = null
       voices.ready()
       made.narek.pose(seated)
       if (again && reached) {
@@ -456,10 +457,11 @@ intro: { title: 'The suit' },
     begin() {
       if (stage !== 'call') return again()
       ringing()
-      say(0)
+      say(0, 1.5)
     },
     stop() {
       voices.stop()
+      next = null
       carry('')
       ui.root.classList.remove('spotted', 'dark', 'safe', 'spot')
       made.place.visible = made.salon.visible = made.pole.visible = false
@@ -482,6 +484,8 @@ intro: { title: 'The suit' },
       return floor + topAt(q.u, q.v, y - floor)
     },
     press(k) {
+      // Who has read it need not wait.
+      if (next && ['KeyE', 'Enter', 'Space', 'Digit1'].includes(k)) return (next.left = 0), true
       if (own.drives) {
         if (k === 'KeyE' && exit) arrive()
         else if (k === 'KeyR') (game.recover(), (stuck = 0))
@@ -507,6 +511,11 @@ intro: { title: 'The suit' },
     },
     play(dt, _, speed = 0) {
       t += dt
+      if (next && (next.left -= dt) <= 0) {
+        const { go } = next
+        next = null
+        go()
+      }
       if (stage === 'call') return ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', 'Narek is calling'), people(dt)
       if (own.holds) return ui.head('ԿՈՍՏՅՈՒՄԸ　/　The suit', 'At the barber’s'), people(dt)
       if (own.drives) return drive(dt, speed)
@@ -538,15 +547,23 @@ intro: { title: 'The suit' },
     const k = smooth(age / 3.2), a = shop(1.5 + 0.5 * (1 - k), 2.6 + 2.1 * (1 - k)), b = shop(-0.05, 0.1)
     ctx.film.look(dt, { x: a.x, y: low + 1.5, z: a.z }, { x: b.x, y: low + 0.98, z: b.z }, 42, 3)
   }
-  function say(i) {
+  function say(i, wait = 0) {
     const list = talks[stage], man = stage === 'after' ? made.grooms[run.carrying] : made.narek
     let [text, reply] = list[i]
     if (stage === 'after' && !i) {
       text = suits[run.carrying].says
       if (run.carrying !== 'black') reply = 'It’s a suit. Say thank you.'
     }
-    man.talks(1.2 + text.length * 0.045)
-    ui.ask({ who: stage === 'call' ? 'Narek　·　☎' : 'Narek', text }, [{ label: reply }], () => (list[i + 1] ? say(i + 1) : { call: come, talk: street, after: finish }[stage]()))
+    man.talks(voices.say(recorded[text], { wait }) || 1.2 + text.length * 0.045)
+    ui.ask({ who: stage === 'call' ? 'Narek　·　☎' : 'Narek', text }, [{ label: reply }], () => {
+      const long = voices.say(recorded[reply])
+      if (!list[i + 1]) return { call: come, talk: street, after: finish }[stage]()
+      if (!long) return say(i + 1)
+      // Aram says it first, then Narek goes on.
+      ui.talk('Aram', reply, long)
+      man.talks(0)
+      next = { left: long + 0.15, go: () => (ui.talk(''), say(i + 1)) }
+    })
   }
   function come() {
     stage = 'come'
@@ -761,7 +778,7 @@ intro: { title: 'The suit' },
     return { near: max(0.55, min(1, 1.15 - d * 0.028)), side: max(-0.6, min(0.6, ((dx * e[0] + dz * e[2]) / d) * min(1, d / 5) * 0.6)) }
   }
   function aram(text, seconds) {
-    ui.talk('Aram', text, seconds)
+    ui.talk('Aram', text, max(seconds, voices.say(recorded[text])))
   }
   // Narek sees what it is, and has it on in no time.
   function give() {
@@ -786,8 +803,7 @@ intro: { title: 'The suit' },
     ctx.turned()
     ctx.picture()
     score = n
-    say(0)
-    man.talks(voices.say('narek-' + k, { wait: 0.5 }))
+    say(0, 0.5)
   }
   // The ring: the next chapter has already begun.
   function finish() {
