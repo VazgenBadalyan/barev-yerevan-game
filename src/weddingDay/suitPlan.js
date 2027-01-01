@@ -53,19 +53,18 @@ export function sees(from, to) {
 
 export const scolds = [
   'Hey, boy! Whose washing are you trying to steal?',
-  'I know your mother!',
+  'Aren’t you Karine’s boy? I know your mother!',
   'You get down from there!',
-  'I have more slippers than you have hair!',
-  'Get down! You’ll fall and hurt yourself!',
+  'Vartan, bring my slippers, and hurry up!',
+  'Come down, boy, you’ll fall and hurt yourself!',
   'Vartan! Vartan, bring the big pan!',
-  'In my day even the thieves had manners!',
 ]
 // The pan has its own line; the others when they fit, none twice before all were said.
-export function scolding(said, { carrying = '', y = 0 } = {}) {
-  const all = [0, 1, 2, 3, 4, 6], plain = said.filter((i) => i !== 5)
+export function scolding(said, { y = 0 } = {}) {
+  const all = [0, 1, 2, 3, 4], plain = said.filter((i) => i !== 5)
   if (!plain.length) return 0
   const round = plain.slice(plain.length - (plain.length % all.length)), left = all.filter((i) => !round.includes(i))
-  return [[6, carrying], [4, y > 2], [2, y > 1]].find(([i, now]) => now && left.includes(i))?.[0] ?? left[0]
+  return [[4, y > 2], [2, y > 1]].find(([i, now]) => now && left.includes(i))?.[0] ?? left[0]
 }
 
 // She sees him at once and never looks away. Slippers for whoever climbs, and after every fifth
@@ -133,7 +132,7 @@ export function theft(random = Math.random) {
         called = false
         count++
         wait = pan ? 2.8 : (s.carrying ? 0.75 : 0.95) + random() * 0.4
-        if (!pan && s.said > 4) say(scolding(s.told, { carrying: s.carrying, y: me.y }))
+        if (!pan && s.said > 4) say(scolding(s.told, { y: me.y }))
         event = { kind: 'throw', with: pan ? 'pan' : 'slipper' }
       }
     }

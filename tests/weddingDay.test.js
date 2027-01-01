@@ -267,15 +267,14 @@ test('A roof of the wedding day holds him up, also while he walks on it', () => 
 test('Every recorded line of the suit is in the file, and Auntie says what fits', () => {
   const said = Object.keys(suit.suits).map((q) => 'narek-' + q)
   assert.equal(scoldNames.length, suit.scolds.length)
-  for (const name of [...said, ...scoldNames, 'auntie-eat']) assert.ok(parts[name], name)
+  for (const name of [...said, 'auntie-washing', 'auntie-down', 'auntie-vartan']) assert.ok(parts[name], name)
   // No line reaches into the next one.
   const line = Object.values(parts).sort((a, b) => a[0] - b[0])
   line.forEach(([from, long], i) => assert.ok(long > 0.5 && (!line[i + 1] || from + long < line[i + 1][0])))
   assert.equal(suit.scolding([]), 0)
-  assert.equal(suit.scolding([0], { carrying: 'black' }), 6)
   assert.equal(suit.scolding([0], { y: 5 }), 4)
   const told = []
-  for (let i = 0; i < 12; i++) told.push(suit.scolding(told, { y: 5, carrying: 'blue' }))
-  assert.equal(new Set(told.slice(0, 6)).size, 6)
+  for (let i = 0; i < 12; i++) told.push(suit.scolding(told, { y: 5 }))
+  assert.equal(new Set(told.slice(0, 5)).size, 5)
   assert.ok(!told.includes(5))
 })

@@ -22,23 +22,22 @@ const facing = atan2(balcony.nu, -balcony.nv)
 // the button.
 const talks = {
   call: [
-    ['Aram! Where are you? Are you awake?', 'I am now. What happened?'],
-    ['Nothing happened. …Something happened. Come to the barber’s on Mashtots.', 'You’re getting a shave? NOW?'],
-    ['I’m getting married, aren’t I? Come quick. And not a word to Ani.', 'What am I not telling Ani?'],
-    ['Come, and I’ll tell you.', 'I’m on my way'],
+    ['Aram! Where are you? Are you awake?', 'Yeah, what happened?'],
+    ['Something’s up. Come to Mashtots, I’m at the barber’s, we’ll talk… Come quick. And not a word to Ani.', 'What am I not telling Ani?'],
+    ['Come, and I’ll tell you.', 'Be right there'],
   ],
   talk: [
-    ['Aram, jan… there is something I have to tell you.', 'Where’s your suit?'],
-    ['Vartan has it.', 'Why does Vartan have it?'],
-    ['We were playing nardi… and it’s gone.', 'You bet your WEDDING suit?'],
-    ['His wife washed it and hung it out. Go, take it, come back. She doesn’t know you.', 'You mean steal it?'],
-    ['It’s not stealing. It’s mine. Almost.', 'Give me the keys'],
+    ['Aram, jan, how are you, what’s new?', 'I’m fine, Nar jan. You tell me: where’s your suit?'],
+    ['Something happened, you have to help me. Vartan has my suit.', 'Why does Vartan have it?'],
+    ['We were playing nardi, I was good and drunk, and it’s gone.', 'You bet your WEDDING suit?'],
+    ['He took it home, his wife washed it and hung it out. Go, take it, come back. She doesn’t know you.', 'You mean steal it?'],
+    ['It’s not stealing. It’s mine. Yesterday it was mine.', 'Give me the keys'],
   ],
   after: [
     ['', 'Now you look like a groom'],
     ['Wait… wait. Aram. Where’s the ring?', 'You’re asking ME?'],
     ['It was in my pocket last night. I showed it to everybody.', 'Who is everybody?'],
-    ['The khorovats man, the nardi player, the taxi driver… Come, we’re going to Vernissage.', 'Drive. I’ll shout on the way'],
+    ['The one who made the khorovats, the nardi player, the taxi driver… Come, we’re going to Vernissage.', 'Drive. I’ll shout on the way'],
   ],
 }
 
@@ -745,8 +744,7 @@ intro: { title: 'The suit' },
     root.toggle('spotted', warned > 0)
     root.toggle('dark', run.phase !== 'steal' && run.phase !== 'gone')
     if (run.phase === 'caught') {
-      h.talks(voices.say('auntie-eat', { wait: 0.4 }))
-      return ctx.fail('Մորքուր　/　Auntie', 'Knocked out by the pan', '“Sit. Eat. Then you explain.”　When she calls Vartan, the pan comes next. Get out of the big red ring.')
+      return ctx.fail('Մորքուր　/　Auntie', 'Knocked out by the pan', 'When she calls Vartan, the pan comes next. Get out of the big red ring.')
     }
     if (run.phase === 'gone') return ctx.fail('Վարդան　/　Vartan', 'He is trying it on', 'She has pulled the suit in, and it fits him. Every time she pulls, it gets closer to her. That is also when you can run.')
     show()
